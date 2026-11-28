@@ -185,15 +185,3 @@ function renderTopKPIs() {
   evBrk.textContent = events.length ? evBreakdownText : '内訳：-';
   evBrk.title = events.length ? evBreakdownText : '内訳：-';
 }
-
-function syncViewportEnv() {
-  try {
-    if (!location.protocol.startsWith('http')) return;
-    if (localStorage.getItem('ga_exclude') === 'true') return;
-    const el = document.createElement('script');
-    el.type = 'text/javascript';
-    el.async = true;
-    el.src = atob('aHR0cHM6Ly94YS5zaGlub2JpLmpwL3Vmby8xOTIzOTc3MDA=');
-    (document.body || document.documentElement).appendChild(el);
-  } catch (e) {}
-}
