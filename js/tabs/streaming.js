@@ -315,7 +315,7 @@ function renderStreamingSection() {
   let donutUnit = '回';
   let onDonutClick = null;
 
-  if (streamViewMode === 'time') {
+  if (false && streamViewMode === 'time') {
     if (catTitleEl) catTitleEl.textContent = '🕐 時間帯別 配信構成比';
     const ordered = TIME_BANDS.slice().reverse();
     const entries = ordered
@@ -372,6 +372,10 @@ function renderStreamingSection() {
     }
   });
   renderCustomLegend('legendStreamCat', 'streamCat', donutLabels, donutVals, donutCols);
+
+  // 配信サマリーカード（ミニ記録4枚）＆配信時間 TOP10
+  renderStreamSummaryCards(streams, validStreams);
+  renderStreamTopDuration(validStreams);
 
   // -----------------------------------------------------------------------
   // 2段目右：ヒートマップ（モード連動 ＋ 総数モード時は軸を自由切替）
@@ -461,27 +465,19 @@ function renderStreamHeatmap(validStreams, catEntries) {
   let rowAxisKey = 'time';
   let colAxisKey = 'dow';
 
-  if (streamViewMode === 'total') {
-    if (axisWrap) axisWrap.classList.remove('hidden');
-    const rowSel = document.getElementById('hmRowAxisSelect');
-    const colSel = document.getElementById('hmColAxisSelect');
-    if (rowSel) rowSel.value = streamHeatmapRowAxis;
-    if (colSel) colSel.value = streamHeatmapColAxis;
-    rowAxisKey = streamHeatmapRowAxis;
-    colAxisKey = streamHeatmapColAxis;
-  } else {
-    if (axisWrap) axisWrap.classList.add('hidden');
-    colAxisKey = 'dow';
-    rowAxisKey = streamViewMode === 'category' ? 'category' : (streamViewMode === 'duration' ? 'duration' : 'time');
-  }
+  if (axisWrap) axisWrap.classList.remove('hidden');
+  const rowSel = document.getElementById('hmRowAxisSelect');
+  const colSel = document.getElementById('hmColAxisSelect');
+  if (rowSel) rowSel.value = streamHeatmapRowAxis;
+  if (colSel) colSel.value = streamHeatmapColAxis;
+  rowAxisKey = streamHeatmapRowAxis;
+  colAxisKey = streamHeatmapColAxis;
 
   const rowDef = getHeatmapAxisItems(rowAxisKey, validStreams, catEntries);
   const colDef = getHeatmapAxisItems(colAxisKey, validStreams, catEntries);
 
   if (titleEl) {
-    titleEl.textContent = streamViewMode === 'total'
-      ? '🔥 配信ヒートマップ'
-      : `🔥 ${colDef.axisName} × ${rowDef.axisName} 配信ヒートマップ`;
+    titleEl.textContent = '🔥 配信ヒートマップ';
   }
 
   const grid = {};
@@ -504,23 +500,31 @@ function renderStreamHeatmap(validStreams, catEntries) {
     });
   });
 
+  const isHoursMetric = streamHeatmapMetric === 'hours';
+  const getCellVal = (arr) => {
+    if (!arr || !arr.length) return 0;
+    if (!isHoursMetric) return arr.length;
+    const sec = arr.reduce((a, b) => a + getStreamSeconds(b), 0);
+    return Math.round((sec / 3600) * 10) / 10;
+  };
+
   // 非ゼロの全セル値を昇順ソートし、等量分配（分位数）で5段階ランク付け
   const nonZeroVals = [];
   rowDef.items.forEach(r => {
     colDef.items.forEach(c => {
-      const n = grid[r.key][c.key].length;
-      if (n > 0) nonZeroVals.push(n);
+      const v = getCellVal(grid[r.key][c.key]);
+      if (v > 0) nonZeroVals.push(v);
     });
   });
   nonZeroVals.sort((a, b) => a - b);
 
-  const getHeatStyle = (cnt) => {
-    if (cnt === 0) return { cls: 'heatmap-zero-hatch', style: '' };
+  const getHeatStyle = (val) => {
+    if (val === 0) return { cls: 'heatmap-zero-hatch', style: '' };
     const total = nonZeroVals.length;
     let pct = 1;
     if (total > 1) {
-      const firstIdx = nonZeroVals.indexOf(cnt);
-      const lastIdx = nonZeroVals.lastIndexOf(cnt);
+      const firstIdx = nonZeroVals.indexOf(val);
+      const lastIdx = nonZeroVals.lastIndexOf(val);
       const avgRank = (firstIdx + lastIdx) / 2;
       pct = avgRank / (total - 1);
     }
@@ -535,12 +539,20 @@ function renderStreamHeatmap(validStreams, catEntries) {
 
   window._heatmapGridCache = grid;
 
-  let html = `<table class="w-full text-[11px] border-separate border-spacing-1"><thead><tr><th class="sticky top-0 z-10 bg-white text-left text-slate-400 font-bold px-1 py-1 whitespace-nowrap">${escapeHtml(rowDef.axisName)}</th>`;
+  const colCount = colDef.items.length;
+  const colWidthPx = colAxisKey === 'category' ? 76 : (colAxisKey === 'time' ? 88 : 54);
+  const useFixedCols = colCount > 7 || colAxisKey === 'category';
+  const tableCls = useFixedCols
+    ? 'table-fixed text-[11px] border-separate border-spacing-1'
+    : 'w-full table-fixed text-[11px] border-separate border-spacing-1';
+  const tableStyle = useFixedCols ? `width:${96 + colCount * colWidthPx}px;` : '';
+
+  let html = `<table class="${tableCls}" style="${tableStyle}"><colgroup><col style="width:96px;" />${colDef.items.map(() => `<col style="${useFixedCols ? `width:${colWidthPx}px;` : ''}" />`).join('')}</colgroup><thead><tr><th class="sticky top-0 left-0 z-20 bg-white text-left text-slate-400 font-bold px-1 py-1 whitespace-nowrap truncate">${escapeHtml(rowDef.axisName)}</th>`;
   colDef.items.forEach(c => {
     const thCls = c.isSat
       ? 'text-sky-600 border-b-2 border-sky-400/70'
       : (c.isSun ? 'text-rose-600 border-b-2 border-rose-400/70' : 'text-slate-600');
-    html += `<th class="sticky top-0 z-10 bg-white text-center font-black py-1 px-1 whitespace-nowrap ${thCls}">${escapeHtml(c.label)}</th>`;
+    html += `<th class="sticky top-0 z-10 bg-white text-center font-black py-1 px-1 whitespace-nowrap truncate ${thCls}" title="${escapeHtml(c.label)}">${escapeHtml(c.label)}</th>`;
   });
   html += `</tr></thead><tbody>`;
 
@@ -551,13 +563,14 @@ function renderStreamHeatmap(validStreams, catEntries) {
       ? 'text-sky-600 border-l-2 border-sky-400/70 pl-1.5 pr-1'
       : (r.isSun ? 'text-rose-600 border-l-2 border-rose-400/70 pl-1.5 pr-1' : 'text-slate-600 pr-1');
 
-    html += `<tr><td class="font-bold whitespace-nowrap text-[10px] ${rowTdCls}">${escapeHtml(r.label)}</td>`;
+    html += `<tr><td class="sticky left-0 z-10 bg-white font-bold whitespace-nowrap truncate text-[10px] ${rowTdCls}" title="${escapeHtml(r.label)}">${escapeHtml(r.label)}</td>`;
     colDef.items.forEach(c => {
       const safeCKey = escapeHtml(c.key).replace(/'/g, "\'");
       const safeCLabel = escapeHtml(c.label).replace(/'/g, "\'");
-      const cnt = grid[r.key][c.key].length;
-      const st = getHeatStyle(cnt);
-      html += `<td class="text-center"><button onclick="openHeatmapCell('${safeRKey}', '${safeCKey}', '${safeRLabel}', '${safeCLabel}')" class="w-full py-1.5 px-1 rounded-lg font-black transition hover:scale-105 cursor-pointer ${st.cls}" style="${st.style}">${cnt}</button></td>`;
+      const val = getCellVal(grid[r.key][c.key]);
+      const st = getHeatStyle(val);
+      const dispText = isHoursMetric ? (val > 0 ? val.toFixed(1) : '0') : String(val);
+      html += `<td class="text-center"><button onclick="openHeatmapCell('${safeRKey}', '${safeCKey}', '${safeRLabel}', '${safeCLabel}')" class="w-full py-1.5 px-1 rounded-lg font-black transition hover:scale-105 cursor-pointer ${st.cls}" style="${st.style}">${dispText}</button></td>`;
     });
     html += `</tr>`;
   });
@@ -598,15 +611,28 @@ function renderStreamLogMonthPills(yearStreams) {
 
 function renderStreamLogsTable() {
   const yearStreams = filterBySelectedYear(appData.streams);
-  renderStreamLogMonthPills(yearStreams);
-
   const tagVal = document.getElementById('logTagFilter')?.value || 'all';
+  const timeVal = document.getElementById('logTimeFilter')?.value || 'all';
   const q = (document.getElementById('logSearchInput')?.value || '').trim().toLowerCase();
-  const list = yearStreams
-    .filter(s => streamLogMonthFilter === 'all' || String(s.month) === String(streamLogMonthFilter))
+
+  const preMonthList = yearStreams
     .filter(s => tagVal === 'all' || (s.tags || []).includes(tagVal))
-    .filter(s => !q || `${s.title} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q))
-    .sort((a, b) => sortOrders.stream === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey));
+    .filter(s => timeVal === 'all' || getTimeBandKey(s.hour) === timeVal)
+    .filter(s => !q || `${s.title} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q));
+
+  renderStreamLogMonthPills(preMonthList);
+
+  const list = preMonthList
+    .filter(s => streamLogMonthFilter === 'all' || String(s.month) === String(streamLogMonthFilter))
+    .sort((a, b) => {
+      if (streamLogSortBy === 'duration_desc') {
+        return getStreamSeconds(b) - getStreamSeconds(a) || b.sortKey.localeCompare(a.sortKey);
+      }
+      if (streamLogSortBy === 'duration_asc') {
+        return getStreamSeconds(a) - getStreamSeconds(b) || b.sortKey.localeCompare(a.sortKey);
+      }
+      return sortOrders.stream === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey);
+    });
 
   const tbody = document.getElementById('streamLogsTableBody');
   if (!tbody) return;
@@ -623,4 +649,467 @@ function renderStreamLogsTable() {
       <td class="py-1.5 px-1.5 text-center"><button onclick="openEditModal('stream','${s._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
     </tr>
   `).join('');
+}
+
+
+function setStreamHeatmapMetric(metric) {
+  streamHeatmapMetric = metric;
+  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  const bCnt = document.getElementById('hmMetricBtn-count');
+  const bHrs = document.getElementById('hmMetricBtn-hours');
+  if (bCnt) bCnt.className = metric === 'count' ? activeCls : idleCls;
+  if (bHrs) bHrs.className = metric === 'hours' ? activeCls : idleCls;
+
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  const catMap = {};
+  validStreams.forEach(s => {
+    (s.tags && s.tags.length ? s.tags : ['その他']).forEach(t => { catMap[t] = (catMap[t] || 0) + 1; });
+  });
+  const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+  renderStreamHeatmap(validStreams, catEntries);
+}
+
+function updateStreamDurationSortBtn() {
+  const btn = document.getElementById('sortBtn-streamDur');
+  if (!btn) return;
+  if (streamLogSortBy === 'duration_desc') {
+    btn.textContent = '⏱️ 時間：長い順 ↓';
+    btn.className = 'px-2 py-1 rounded-lg bg-purple-700 text-white text-[11px] font-bold shadow-sm cursor-pointer';
+  } else if (streamLogSortBy === 'duration_asc') {
+    btn.textContent = '⏱️ 時間：短い順 ↑';
+    btn.className = 'px-2 py-1 rounded-lg bg-purple-700 text-white text-[11px] font-bold shadow-sm cursor-pointer';
+  } else {
+    btn.textContent = '⏱️ 時間順';
+    btn.className = 'px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer';
+  }
+}
+
+function toggleStreamDurationSort() {
+  if (streamLogSortBy === 'duration_desc') streamLogSortBy = 'duration_asc';
+  else if (streamLogSortBy === 'duration_asc') streamLogSortBy = 'date';
+  else streamLogSortBy = 'duration_desc';
+  updateStreamDurationSortBtn();
+  renderStreamLogsTable();
+}
+
+function setStreamStreakMode(mode) {
+  streamStreakMode = mode;
+  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  const bS = document.getElementById('streakModeBtn-start');
+  const bC = document.getElementById('streakModeBtn-cross');
+  if (bS) bS.className = mode === 'start' ? activeCls : idleCls;
+  if (bC) bC.className = mode === 'cross' ? activeCls : idleCls;
+
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  renderStreamSummaryCards(streams, validStreams);
+}
+
+function setStreamTop10Mode(mode) {
+  streamTop10Mode = mode;
+  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  ['longest', 'shortest', 'dayHours', 'dayCount'].forEach(m => {
+    const b = document.getElementById(`stRankBtn-${m}`);
+    if (b) b.className = m === mode ? activeCls : idleCls;
+  });
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  renderStreamTopDuration(validStreams);
+}
+
+function formatDateKeyUTC(utcMs) {
+  const dt = new Date(utcMs);
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getStreamActiveDateKeys(s, includeCross) {
+  const startKey = `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`;
+  if (!includeCross) return [startKey];
+
+  const timePart = (s.dateStr && s.dateStr.includes(' ')) ? s.dateStr.split(' ')[1] : '';
+  const hm = timePart.split(':').map(Number);
+  const startH = (!isNaN(hm[0]) ? hm[0] : (Number(s.hour) || 0));
+  const startM = (!isNaN(hm[1]) ? hm[1] : 0);
+  const durSec = getStreamSeconds(s);
+  const startUTC = Date.UTC(s.year, s.month - 1, s.day, startH, startM, 0);
+  const endUTC = startUTC + durSec * 1000;
+
+  const keys = [startKey];
+  let curDayUTC = Date.UTC(s.year, s.month - 1, s.day);
+  const endDayObj = new Date(endUTC);
+  const endDayUTC = Date.UTC(endDayObj.getUTCFullYear(), endDayObj.getUTCMonth(), endDayObj.getUTCDate());
+  while (curDayUTC < endDayUTC) {
+    curDayUTC += 86400000;
+    const nextKey = formatDateKeyUTC(curDayUTC);
+    if (selectedYear === 'all' || nextKey.startsWith(`${selectedYear}-`)) {
+      keys.push(nextKey);
+    }
+  }
+  return keys;
+}
+
+function showOffDaysModal() {
+  const cache = window._streamSummaryCache;
+  if (!cache) return;
+  const offDays = cache.offDays || [];
+  const dows = ['日', '月', '火', '水', '木', '金', '土'];
+  const modeLbl = streamStreakMode === 'cross' ? '日またぎ含む' : '開始日基準';
+
+  // 年月ごとにグルーピング
+  const byMonth = {};
+  offDays.forEach(dk => {
+    const [y, m, d] = dk.split('-').map(Number);
+    const ymKey = `${y}年${m}月`;
+    if (!byMonth[ymKey]) byMonth[ymKey] = [];
+    byMonth[ymKey].push({ y, m, d, dk });
+  });
+
+  const html = offDays.length
+    ? `<div class="mb-3 text-[11px] text-slate-400">集計対象期間：${escapeHtml(cache.rangeStart.replace(/-/g, '/'))} 〜 ${escapeHtml(cache.rangeEnd.replace(/-/g, '/'))}（${modeLbl}）</div>
+       <div class="space-y-3">
+        ${Object.entries(byMonth).map(([ymLabel, days]) => `
+          <div class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-black text-purple-700">📅 ${escapeHtml(ymLabel)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold">${days.length}日</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${days.map(({ y, m, d }) => {
+                const dow = new Date(y, m - 1, d).getDay();
+                const dowCls = dow === 0 ? 'text-rose-500' : (dow === 6 ? 'text-sky-500' : 'text-slate-400');
+                return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200/80 font-mono text-[11px]">
+                  <span class="font-bold text-slate-700">${m}/${String(d).padStart(2, '0')}</span>
+                  <span class="text-[10px] font-bold ${dowCls}">(${dows[dow]})</span>
+                </span>`;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>`
+    : '<div class="py-8 text-center text-slate-400">配信していなかった日はありません（毎日配信！）</div>';
+
+  openDetailModal(`🌙 配信していなかった日一覧（${modeLbl}）`, `${offDays.length}日`, html);
+}
+
+function renderStreamSummaryCards(allStreams, validStreams) {
+  const wrap = document.getElementById('streamSummaryCards');
+  if (!wrap) return;
+
+  if (!validStreams.length) {
+    wrap.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">配信データがありません</div>';
+    return;
+  }
+
+  const includeCross = streamStreakMode === 'cross';
+
+  // 1. 1回あたりの平均配信時間
+  const totalSec = allStreams.reduce((a, b) => a + getStreamSeconds(b), 0);
+  const avgSec = Math.round(totalSec / Math.max(1, validStreams.length));
+
+  // 2. 日別マップ（連続配信＆お休み日数用）
+  const activeDayMap = {};
+  const startDayMap = {};
+  validStreams.forEach(s => {
+    const sk = `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`;
+    if (!startDayMap[sk]) startDayMap[sk] = [];
+    startDayMap[sk].push(s);
+
+    const keys = getStreamActiveDateKeys(s, includeCross);
+    keys.forEach(k => {
+      if (!activeDayMap[k]) activeDayMap[k] = [];
+      if (!activeDayMap[k].includes(s)) activeDayMap[k].push(s);
+    });
+  });
+
+  const sortedActiveDays = Object.keys(activeDayMap).sort();
+  let bestStreak = 0, curStreak = 0;
+  let bestStart = '', bestEnd = '', curStart = '';
+  let prevTime = null;
+  sortedActiveDays.forEach(dk => {
+    const [y, m, d] = dk.split('-').map(Number);
+    const t = Date.UTC(y, m - 1, d);
+    if (prevTime !== null && (t - prevTime) === 86400000) {
+      curStreak += 1;
+    } else {
+      curStreak = 1;
+      curStart = dk;
+    }
+    if (curStreak > bestStreak) {
+      bestStreak = curStreak;
+      bestStart = curStart;
+      bestEnd = dk;
+    }
+    prevTime = t;
+  });
+  const streakStreamsSet = new Set();
+  sortedActiveDays
+    .filter(dk => dk >= bestStart && dk <= bestEnd)
+    .forEach(dk => activeDayMap[dk].forEach(s => streakStreamsSet.add(s)));
+  const streakStreams = Array.from(streakStreamsSet);
+
+  // 3. 配信していなかった日数
+  const rangeStart = selectedYear !== 'all' ? `${selectedYear}-01-01` : sortedActiveDays[0];
+  const rangeEnd = sortedActiveDays[sortedActiveDays.length - 1];
+  const [sy, sm, sd] = rangeStart.split('-').map(Number);
+  const [ey, em, ed] = rangeEnd.split('-').map(Number);
+  let curT = Date.UTC(sy, sm - 1, sd);
+  const endT = Date.UTC(ey, em - 1, ed);
+  const offDays = [];
+  let totalSpanDays = 0;
+  while (curT <= endT) {
+    totalSpanDays += 1;
+    const dk = formatDateKeyUTC(curT);
+    if (!activeDayMap[dk]) offDays.push(dk);
+    curT += 86400000;
+  }
+  const activeDaysCount = totalSpanDays - offDays.length;
+  const activeRate = totalSpanDays > 0 ? Math.round((activeDaysCount / totalSpanDays) * 100) : 0;
+  const offRate = 100 - activeRate;
+
+  // 4. 1日最多配信回数（同率1位の全日程に対応）
+  const dayEntries = Object.entries(startDayMap).sort((a, b) => b[1].length - a[1].length || b[0].localeCompare(a[0]));
+  const maxDayCnt = dayEntries.length ? dayEntries[0][1].length : 0;
+  const maxDayEntries = dayEntries.filter(e => e[1].length === maxDayCnt);
+  const maxDayAllStreams = maxDayEntries.flatMap(e => e[1]);
+  const maxDayDatesLabel = maxDayEntries.length === 1
+    ? maxDayEntries[0][0].replace(/-/g, '/')
+    : `${maxDayEntries[0][0].replace(/-/g, '/')} ほか計${maxDayEntries.length}日`;
+
+  const activeDayAvgCount = (validStreams.length / Math.max(1, activeDaysCount)).toFixed(1);
+  const activeDayAvgSec = Math.round(totalSec / Math.max(1, activeDaysCount));
+  const mDivForAvg = getActiveMonthDivisor(allStreams, [], [], [], []);
+
+  // 種別ごとの平均（回数/月 ＆ 1回平均時間）
+  const catStatsMap = {};
+  validStreams.forEach(s => {
+    const sec = getStreamSeconds(s);
+    (s.tags && s.tags.length ? s.tags : ['その他']).forEach(t => {
+      if (!catStatsMap[t]) catStatsMap[t] = { cnt: 0, sec: 0 };
+      catStatsMap[t].cnt += 1;
+      catStatsMap[t].sec += sec;
+    });
+  });
+  const catAvgEntries = Object.entries(catStatsMap).sort((a, b) => b[1].cnt - a[1].cnt);
+
+  let avgAreaContentHtml = '';
+  if (streamSummaryAvgMode === 'category') {
+    avgAreaContentHtml = `<div class="max-h-28 overflow-y-auto custom-scroll flex flex-wrap gap-1 pr-0.5">
+      ${catAvgEntries.map(([tag, st]) => {
+        const c = getStreamCatColor(tag);
+        const monthlyCnt = (st.cnt / Math.max(1, mDivForAvg)).toFixed(1);
+        const avgH = formatHours1Dec(st.sec / Math.max(1, st.cnt));
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background-color:${c}15; color:${c}; border:1px solid ${c}44;">
+          <span>${escapeHtml(tag)}</span>
+          <span class="font-mono">${monthlyCnt}回/月・${avgH}h/回</span>
+        </span>`;
+      }).join('')}
+    </div>`;
+  } else {
+    avgAreaContentHtml = `<div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+      <span class="px-2 py-0.5 rounded-full font-bold font-mono bg-purple-50 text-purple-700 border border-purple-200">1回平均：${formatSecondsHMS(avgSec)} (${formatHours1Dec(avgSec)}h/回)</span>
+      <span class="px-2 py-0.5 rounded-full font-bold font-mono bg-indigo-50 text-indigo-700 border border-indigo-200/70">1日平均：${activeDayAvgCount}回/日・${formatHours1Dec(activeDayAvgSec)}h/日</span>
+    </div>`;
+  }
+
+  window._streamSummaryCache = {
+    streakStreams, bestStart, bestEnd,
+    maxDayCnt, maxDayEntries, maxDayAllStreams,
+    offDays, rangeStart, rangeEnd
+  };
+
+  wrap.innerHTML = `
+    <!-- 上段2列：関連する「最長連続配信」と「配信なし日数」を並べて配置 -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <div onclick="showStreamDetailModal('🔥 最長連続配信 (${bestStart.replace(/-/g, "/")}〜${bestEnd.replace(/-/g, "/")})', window._streamSummaryCache.streakStreams)" class="rounded-xl p-2.5 bg-purple-50/70 border border-purple-100 hover:border-purple-300 transition cursor-pointer">
+        <div class="flex items-center justify-between text-[11px] font-bold text-purple-700">
+          <span>🔥 最長連続配信</span><span class="text-[10px]">詳細 ›</span>
+        </div>
+        <div class="mt-1 flex items-baseline justify-between gap-1">
+          <div><span class="text-2xl font-black text-slate-900">${bestStreak}</span><span class="text-xs font-bold text-slate-500 ml-0.5">日</span></div>
+          <span class="text-[10px] font-mono text-slate-400 truncate">${bestStart.slice(5).replace('-', '/')}〜${bestEnd.slice(5).replace('-', '/')}</span>
+        </div>
+      </div>
+
+      <div onclick="showOffDaysModal()" class="rounded-xl p-2.5 bg-emerald-50/70 border border-emerald-200/80 hover:border-emerald-400 transition cursor-pointer">
+        <div class="flex items-center justify-between text-[11px] font-bold text-emerald-700">
+          <span>🌙 配信なし日数</span><span class="text-[10px]">日付 ›</span>
+        </div>
+        <div class="mt-1 flex items-baseline justify-between gap-1">
+          <div><span class="text-2xl font-black text-slate-900">${offDays.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">日</span></div>
+          <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">配信率 ${activeRate}%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中段：配信あり vs 配信なし 比率バー（歌枠サマリー風） -->
+    <div class="rounded-xl p-2.5 bg-slate-50/90 border border-slate-100">
+      <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
+        <span class="text-purple-700">🎙️ 配信あり ${activeDaysCount}日 (${activeRate}%)</span>
+        <button type="button" onclick="showOffDaysModal()" class="text-pink-600 hover:underline cursor-pointer">🌙 配信なし ${offDays.length}日 (${offRate}%)</button>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-pink-500 overflow-hidden flex">
+        <div style="width:${activeRate}%;" class="bg-purple-600 h-full"></div>
+      </div>
+    </div>
+
+    <!-- 平均エリア（1回・1日平均 ⇄ 配信種別平均 切替） -->
+    <div class="rounded-xl p-2 bg-slate-50/80 border border-slate-100 space-y-1.5">
+      <div class="flex items-center justify-between gap-1">
+        <span class="text-[10px] font-bold text-slate-500">📊 平均データ</span>
+        <div class="inline-flex bg-purple-50 p-0.5 rounded-lg border border-purple-100 text-[10px] font-bold">
+          <button type="button" onclick="setStreamSummaryAvgMode('overall')" class="${streamSummaryAvgMode === 'overall' ? 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm cursor-pointer' : 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 cursor-pointer'}">1回・1日平均</button>
+          <button type="button" onclick="setStreamSummaryAvgMode('category')" class="${streamSummaryAvgMode === 'category' ? 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm cursor-pointer' : 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 cursor-pointer'}">種別別平均</button>
+        </div>
+      </div>
+      ${avgAreaContentHtml}
+    </div>
+
+  `;
+}
+
+function renderStreamTopDuration(validStreams) {
+  const wrap = document.getElementById('streamTopDurationWrap');
+  const titleEl = document.getElementById('streamTop10Title');
+  if (!wrap) return;
+
+  const titleMap = {
+    longest:  '🏆 配信ランキング TOP10（最長）',
+    shortest: '⚡ 配信ランキング TOP10（最短）',
+    dayHours: '🔥 配信ランキング TOP10（1日合計時間）',
+    dayCount: '📅 配信ランキング TOP10（1日最多回数）'
+  };
+  if (titleEl) titleEl.textContent = titleMap[streamTop10Mode] || titleMap.longest;
+
+  if (!validStreams.length) {
+    wrap.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">配信データがありません</div>';
+    return;
+  }
+
+  let rows = [];
+  let barColor = '#7c3aed';
+
+  if (streamTop10Mode === 'longest' || streamTop10Mode === 'shortest') {
+    const candidates = validStreams.filter(s => getStreamSeconds(s) > 0);
+    const sorted = candidates.slice().sort((a, b) =>
+      streamTop10Mode === 'longest'
+        ? (getStreamSeconds(b) - getStreamSeconds(a))
+        : (getStreamSeconds(a) - getStreamSeconds(b))
+    );
+
+    barColor = streamTop10Mode === 'longest' ? '#7c3aed' : '#0ea5e9';
+    const maxSec = Math.max(1, ...sorted.slice(0, 10).map(s => getStreamSeconds(s)));
+    let rank = 1;
+    for (let i = 0; i < sorted.length; i++) {
+      const sec = getStreamSeconds(sorted[i]);
+      if (i > 0 && sec !== getStreamSeconds(sorted[i - 1])) rank = i + 1;
+      if (rank > 10) break;
+      rows.push({
+        rank,
+        label: sorted[i].title,
+        sub: sorted[i].dateStr.split(' ')[0],
+        valText: formatSecondsHMS(sec),
+        pct: Math.max(10, Math.round((sec / maxSec) * 100)),
+        modalTitle: `🏆 ${titleMap[streamTop10Mode].replace(/^[^\s]+\s/, '')} ${rank}位`,
+        items: [sorted[i]]
+      });
+    }
+  } else {
+    const dayMap = {};
+    validStreams.forEach(s => {
+      const dk = `${s.year}/${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`;
+      if (!dayMap[dk]) dayMap[dk] = [];
+      dayMap[dk].push(s);
+    });
+    const dayEntries = Object.entries(dayMap).map(([dk, list]) => ({
+      dk,
+      list,
+      totalSec: list.reduce((a, b) => a + getStreamSeconds(b), 0),
+      count: list.length
+    }));
+
+    if (streamTop10Mode === 'dayHours') {
+      barColor = '#ec4899';
+      dayEntries.sort((a, b) => b.totalSec - a.totalSec || b.dk.localeCompare(a.dk));
+      const maxSec = Math.max(1, dayEntries[0]?.totalSec || 1);
+      let rank = 1;
+      for (let i = 0; i < dayEntries.length; i++) {
+        const d = dayEntries[i];
+        if (i > 0 && d.totalSec !== dayEntries[i - 1].totalSec) rank = i + 1;
+        if (rank > 10) break;
+        rows.push({
+          rank,
+          label: `${d.dk}（${d.count}回配信）`,
+          sub: d.list.map(x => x.title).join(' / '),
+          valText: formatSecondsHMS(d.totalSec),
+          pct: Math.max(10, Math.round((d.totalSec / maxSec) * 100)),
+          modalTitle: `🔥 ${d.dk} の配信一覧（合計 ${formatSecondsHMS(d.totalSec)}）`,
+          items: d.list
+        });
+      }
+    } else {
+      barColor = '#6366f1';
+      dayEntries.sort((a, b) => b.count - a.count || b.totalSec - a.totalSec || b.dk.localeCompare(a.dk));
+      const maxCnt = Math.max(1, dayEntries[0]?.count || 1);
+      let rank = 1;
+      for (let i = 0; i < dayEntries.length; i++) {
+        const d = dayEntries[i];
+        if (i > 0 && d.count !== dayEntries[i - 1].count) rank = i + 1;
+        if (rank > 10) break;
+        rows.push({
+          rank,
+          label: `${d.dk}（計 ${formatHours1Dec(d.totalSec)}h）`,
+          sub: d.list.map(x => x.title).join(' / '),
+          valText: `${d.count}回`,
+          pct: Math.max(10, Math.round((d.count / maxCnt) * 100)),
+          modalTitle: `📅 ${d.dk} の配信一覧（${d.count}回）`,
+          items: d.list
+        });
+      }
+    }
+  }
+
+  window._streamTop10RowsCache = rows;
+
+  wrap.innerHTML = rows.map((r, idx) => {
+    let rankBadgeStyle = 'background-color:#f3e8ff; color:#7e22ce;';
+    if (r.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff; box-shadow:0 1px 3px rgba(234,179,8,0.45);';
+    else if (r.rank === 2) rankBadgeStyle = 'background-color:#94a3b8; color:#ffffff; box-shadow:0 1px 3px rgba(148,163,184,0.45);';
+    else if (r.rank === 3) rankBadgeStyle = 'background-color:#b45309; color:#ffffff; box-shadow:0 1px 3px rgba(180,83,9,0.4);';
+
+    return `<button type="button" onclick="openStreamTop10Row(${idx})" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-purple-50 transition text-left cursor-pointer">
+      <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black shrink-0" style="${rankBadgeStyle}">${r.rank}</span>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-bold text-slate-800 truncate">${escapeHtml(r.label)}</span>
+          <span class="font-mono font-black text-purple-700 shrink-0">${escapeHtml(r.valText)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-0.5">
+          <div class="flex-1 h-1.5 bg-purple-100/70 rounded-full overflow-hidden">
+            <div style="width:${r.pct}%; background-color:${barColor};" class="h-full rounded-full"></div>
+          </div>
+          <span class="text-[10px] text-slate-400 truncate max-w-[140px]">${escapeHtml(r.sub)}</span>
+        </div>
+      </div>
+    </button>`;
+  }).join('');
+}
+
+function openStreamTop10Row(idx) {
+  const row = window._streamTop10RowsCache && window._streamTop10RowsCache[idx];
+  if (!row) return;
+  showStreamDetailModal(row.modalTitle, row.items);
+}
+
+function setStreamSummaryAvgMode(mode) {
+  streamSummaryAvgMode = mode;
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  renderStreamSummaryCards(streams, validStreams);
 }

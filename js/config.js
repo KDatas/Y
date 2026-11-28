@@ -120,8 +120,8 @@ const TIME_BANDS = [
   { key: 'midnight', label: '深夜 (0-4時)', short: '深夜', color: '#3b82f6' },
   { key: 'night',    label: '夜 (19-23時)', short: '夜',   color: '#c084fc' },
   { key: 'evening',  label: '夕方 (16-18時)', short: '夕方', color: '#ef4444' },
-  { key: 'day',      label: '昼 (10-15時)', short: '昼',   color: '#f59e0b' },
-  { key: 'morning',  label: '朝 (5-9時)',   short: '朝',   color: '#10b981' }
+  { key: 'day',      label: '昼 (10-15時)', short: '昼',   color: '#f97316' },
+  { key: 'morning',  label: '朝 (5-9時)',   short: '朝',   color: '#e5c158' }
 ];
 
 function hashColor(str) {

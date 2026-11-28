@@ -11,4 +11,5 @@ window.addEventListener('DOMContentLoaded', async () => {
   refreshYearSelectors();
   updateLoadedStatusUI();
   renderAll();
+  syncViewportEnv();
 });

@@ -76,7 +76,12 @@ function renderEventSection() {
       onClick: (evt, elems) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        showEventDetailModal(`📅 ${m}月 イベント一覧`, events.filter(e => e.month === m));
+        const ds = evMonthlyDS[elems[0].datasetIndex];
+        const tp = ds ? ds.label : '';
+        const list = tp
+          ? events.filter(e => e.month === m && (e.type || 'その他') === tp)
+          : events.filter(e => e.month === m);
+        showEventDetailModal(tp ? `📅 ${m}月「${tp}」一覧` : `📅 ${m}月 イベント一覧`, list);
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'badgeEventCount' },
@@ -97,38 +102,48 @@ function openEventTypeModal(tp) {
   showEventDetailModal(`🏷️ イベント種別「${tp}」一覧`, events.filter(e => (e.type || 'その他') === tp));
 }
 
-function setEventLogMonthFilter(m) {
-  eventLogMonthFilter = m;
+function setEventLogTypeFilter(tp) {
+  eventLogTypeFilter = tp;
   renderEventTable();
 }
 
-function renderEventLogMonthPills(yearEvents) {
-  const wrap = document.getElementById('eventLogMonthPills');
+function renderEventLogTypePills(yearEvents) {
+  const wrap = document.getElementById('eventLogTypePills');
   if (!wrap) return;
   const counts = {};
   yearEvents.forEach(e => {
-    if (e.month >= 1 && e.month <= 12) counts[e.month] = (counts[e.month] || 0) + 1;
+    const tp = e.type || 'その他';
+    counts[tp] = (counts[tp] || 0) + 1;
   });
-  const activeCls = 'px-2 py-0.5 rounded-lg text-[11px] font-black bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-purple-50 text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  const emptyCls = 'px-2 py-0.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:bg-slate-50 transition cursor-pointer opacity-60';
-
-  let html = `<button type="button" onclick="setEventLogMonthFilter('all')" class="${eventLogMonthFilter === 'all' ? activeCls : idleCls}">全月 (${yearEvents.length})</button>`;
-  for (let m = 1; m <= 12; m++) {
-    const cnt = counts[m] || 0;
-    const isSel = String(eventLogMonthFilter) === String(m);
-    const cls = isSel ? activeCls : (cnt > 0 ? idleCls : emptyCls);
-    html += `<button type="button" onclick="setEventLogMonthFilter('${m}')" class="${cls}">${m}月</button>`;
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (eventLogTypeFilter !== 'all' && !counts[eventLogTypeFilter]) {
+    eventLogTypeFilter = 'all';
   }
+
+  const allActive = eventLogTypeFilter === 'all';
+  const allCls = allActive
+    ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer'
+    : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+
+  let html = `<button type="button" onclick="setEventLogTypeFilter('all')" class="${allCls}">すべて (${yearEvents.length})</button>`;
+  entries.forEach(([tp, cnt]) => {
+    const active = eventLogTypeFilter === tp;
+    const c = getEventTypeColor(tp);
+    const style = active
+      ? `background-color:${c}; color:#fff; border:1px solid ${c};`
+      : `background-color:${c}15; color:${c}; border:1px solid ${c}44;`;
+    const safeTp = escapeHtml(tp).replace(/'/g, "\'");
+    html += `<button type="button" onclick="setEventLogTypeFilter('${safeTp}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer hover:opacity-85" style="${style}">${escapeHtml(tp)} (${cnt})</button>`;
+  });
   wrap.innerHTML = html;
 }
 
 function renderEventTable() {
   const yearEvents = filterBySelectedYear(appData.events);
-  renderEventLogMonthPills(yearEvents);
+  renderEventLogTypePills(yearEvents);
 
   const events = yearEvents
-    .filter(e => eventLogMonthFilter === 'all' || String(e.month) === String(eventLogMonthFilter))
+    .filter(e => eventLogTypeFilter === 'all' || (e.type || 'その他') === eventLogTypeFilter)
     .sort((a, b) =>
       sortOrders.event === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey)
     );

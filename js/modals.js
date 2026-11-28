@@ -9,7 +9,7 @@ function toggleSortOrder(key) {
   }
   if (key === 'event') renderEventTable();
   else if (key === 'full' || key === 'short') renderMusicTablesOnly();
-  else if (key === 'stream') renderStreamLogsTable();
+  else if (key === 'stream') { streamLogSortBy = 'date'; updateStreamDurationSortBtn(); renderStreamLogsTable(); }
   else if (key === 'setlist') filterSetlistDisplay();
   else if (key === 'setlistLog') renderSetlistLogsTable();
 }

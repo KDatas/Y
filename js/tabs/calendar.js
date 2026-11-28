@@ -13,9 +13,9 @@ const autoCalHiddenStreamTags = new Set(); // 配信タグ単位の非表示管�
 
 const AUTO_CAL_SOURCES = [
   { key: 'stream', label: '配信',      emoji: '🎙️', color: '#9333ea' },
-  { key: 'full',   label: 'Full動画',  emoji: '🎬', color: '#d946ef' },
-  { key: 'short',  label: 'Short動画', emoji: '📱', color: '#0ea5e9' },
-  { key: 'event',  label: 'イベント',  emoji: '🎪', color: '#ec4899' }
+  { key: 'full',   label: 'Full動画',  emoji: '🎵', color: '#d946ef' },
+  { key: 'short',  label: 'Short動画', emoji: '💿', color: '#0ea5e9' },
+  { key: 'event',  label: 'イベント',  emoji: '⭐', color: '#ec4899' }
 ];
 
 async function autoCalFetchHolidays(targetYear = null) {
@@ -128,7 +128,7 @@ function getAutoCalYearRawItems(year) {
       title: v.title,
       sub: v.type || 'Solo',
       tags: [],
-      emoji: '🎬',
+      emoji: '🎵',
       color: getFullTypeColor(v.type),
       raw: v
     });
@@ -148,7 +148,7 @@ function getAutoCalYearRawItems(year) {
       title: v.title,
       sub: v.category || 'Shortのみ',
       tags: [],
-      emoji: '📱',
+      emoji: '💿',
       color: getShortCatColor(v.category),
       raw: v
     });
@@ -168,7 +168,7 @@ function getAutoCalYearRawItems(year) {
       title: e.title,
       sub: e.type || 'イベント',
       tags: [],
-      emoji: '🎪',
+      emoji: '⭐',
       color: getEventTypeColor(e.type),
       raw: e
     });
@@ -201,8 +201,13 @@ function autoCalToggleSource(srcKey) {
 }
 
 function autoCalToggleStreamTag(tag) {
-  if (autoCalHiddenStreamTags.has(tag)) autoCalHiddenStreamTags.delete(tag);
-  else autoCalHiddenStreamTags.add(tag);
+  if (autoCalHiddenStreamTags.has(tag)) {
+    autoCalHiddenStreamTags.delete(tag);
+    // 配信タグをONにしたら、大分類の「配信」も自動でONにする
+    autoCalHiddenSources.delete('stream');
+  } else {
+    autoCalHiddenStreamTags.add(tag);
+  }
   renderAutoCalFilters();
   renderAutoCalBody();
 }
@@ -212,6 +217,10 @@ function autoCalApplyPreset(preset) {
   autoCalHiddenStreamTags.clear();
   if (preset === 'none') {
     AUTO_CAL_SOURCES.forEach(s => autoCalHiddenSources.add(s.key));
+    const rawItems = getAutoCalYearRawItems(autoCalYear);
+    rawItems.filter(it => it.source === 'stream').forEach(it => {
+      (it.tags || []).forEach(t => autoCalHiddenStreamTags.add(t));
+    });
   } else if (preset === 'no_chat') {
     autoCalHiddenStreamTags.add('雑談');
   } else if (preset === 'works_events') {
@@ -442,11 +451,11 @@ function openAutoCalItemDetail(uid) {
   if (it.source === 'stream') {
     showStreamDetailModal(`🎙️ ${it.raw.dateStr} 配信詳細`, [it.raw]);
   } else if (it.source === 'full') {
-    showVideoDetailModal(`🎬 ${it.raw.dateStr} Full動画詳細`, [it.raw], 'full');
+    showVideoDetailModal(`🎵 ${it.raw.dateStr} Full動画詳細`, [it.raw], 'full');
   } else if (it.source === 'short') {
-    showVideoDetailModal(`📱 ${it.raw.dateStr} Short動画詳細`, [it.raw], 'short');
+    showVideoDetailModal(`💿 ${it.raw.dateStr} Short動画詳細`, [it.raw], 'short');
   } else if (it.source === 'event') {
-    showEventDetailModal(`🎪 ${it.raw.dateStr} イベント詳細`, [it.raw]);
+    showEventDetailModal(`⭐ ${it.raw.dateStr} イベント詳細`, [it.raw]);
   }
 }
 

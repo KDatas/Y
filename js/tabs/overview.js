@@ -250,8 +250,11 @@ function renderOverviewSection() {
         onClick: (evt, elems) => {
           if (!elems.length) return;
           const m = elems[0].index + 1;
-          const targetYears = selectedYear === 'all' ? years : [targetYear];
-          const lbl = selectedYear === 'all' ? `全期間 ${m}月` : `${targetYear}年${m}月`;
+          const ds = datasets[elems[0].datasetIndex];
+          const ymMatch = ds && ds.label ? ds.label.match(/^(\d{4})年/) : null;
+          const clickedYear = ymMatch ? Number(ymMatch[1]) : null;
+          const targetYears = clickedYear ? [clickedYear] : (selectedYear === 'all' ? years : [targetYear]);
+          const lbl = clickedYear ? `${clickedYear}年${m}月` : (selectedYear === 'all' ? `全期間 ${m}月` : `${targetYear}年${m}月`);
           if (cfg.key === 'full') {
             showVideoDetailModal(`🎬 ${lbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'full');
           } else if (cfg.key === 'singing') {

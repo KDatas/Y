@@ -114,7 +114,7 @@
 
       <div class="bg-white rounded-2xl p-3 card-shadow border border-purple-100/80 col-span-2 sm:col-span-1">
         <div class="flex items-center justify-between text-[11px] font-bold text-rose-600">
-          <span>イベント回数</span><span>🎪</span>
+          <span>イベント回数</span><span>⭐</span>
         </div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiEvents" class="text-xl sm:text-2xl font-black text-slate-900">0</span>
@@ -134,7 +134,7 @@
           <span>📅</span><span>カレンダー</span>
         </button>
         <button id="tabBtn-event" onclick="switchTab('event')" class="tab-btn-idle flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
-          <span>🎪</span><span>イベント</span>
+          <span>⭐</span><span>イベント</span>
         </button>
         <button id="tabBtn-music" onclick="switchTab('music')" class="tab-btn-idle flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
           <span>🎵</span><span>動画・ショート</span>
@@ -227,7 +227,7 @@
       <div class="bg-white rounded-2xl px-3.5 py-2.5 card-shadow border border-pink-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-3">
           <div class="flex items-baseline gap-1.5 pr-3 sm:border-r border-slate-100">
-            <span class="text-xs font-bold text-slate-500">🎪 イベント総数</span>
+            <span class="text-xs font-bold text-slate-500">⭐ イベント総数</span>
             <span id="evKpiTotal" class="text-xl sm:text-2xl font-black text-slate-900">0</span>
             <span class="text-[11px] font-bold text-slate-400">回</span>
           </div>
@@ -258,8 +258,8 @@
           <h3 class="text-xs sm:text-sm font-black text-slate-800">📋 イベント一覧</h3>
           <button id="sortBtn-event" onclick="toggleSortOrder('event')" class="px-2.5 py-1 rounded-xl border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 transition cursor-pointer">日付：降順 ↓</button>
         </div>
-        <!-- 月別切り替えボタン -->
-        <div id="eventLogMonthPills" class="flex flex-wrap items-center gap-1 mb-2 pb-2 border-b border-slate-100"></div>
+        <!-- 種別切り替えボタン -->
+        <div id="eventLogTypePills" class="flex flex-wrap items-center gap-1.5 mb-2 pb-2 border-b border-slate-100"></div>
         <div class="overflow-x-auto max-h-64 custom-scroll">
           <table class="w-full text-xs text-left">
             <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10">
@@ -286,7 +286,7 @@
         <div class="space-y-3">
           <div class="bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
             <div class="flex items-center justify-between gap-1 mb-2">
-              <h3 class="text-xs sm:text-sm font-black text-slate-800">🎬 月別 Full動画投稿数</h3>
+              <h3 class="text-xs sm:text-sm font-black text-slate-800">🎵 月別 Full動画投稿数</h3>
               <span id="fullMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">合計：0本</span>
             </div>
             <div class="h-44"><canvas id="chartFullMonthly"></canvas></div>
@@ -317,12 +317,14 @@
 
           <div class="bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-              <h3 class="text-xs sm:text-sm font-black text-slate-800">📼 Full動画一覧</h3>
+              <h3 class="text-xs sm:text-sm font-black text-slate-800">🎵 Full動画一覧</h3>
               <div class="flex items-center gap-1.5">
                 <input id="fullSearchInput" type="text" oninput="renderMusicTablesOnly()" placeholder="検索..." class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-28 sm:w-36" />
                 <button id="sortBtn-full" onclick="toggleSortOrder('full')" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer">日付：降順 ↓</button>
               </div>
             </div>
+            <!-- 月別切り替えボタン -->
+            <div id="fullLogMonthPills" class="flex flex-wrap items-center gap-1 mb-2 pb-2 border-b border-slate-100"></div>
             <div class="overflow-x-auto max-h-64 custom-scroll">
               <table class="w-full text-[11px] text-left">
                 <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10">
@@ -344,7 +346,7 @@
         <div class="space-y-3">
           <div class="bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
             <div class="flex items-center justify-between gap-1 mb-2">
-              <h3 class="text-xs sm:text-sm font-black text-slate-800">📱 月別 Short動画投稿数</h3>
+              <h3 class="text-xs sm:text-sm font-black text-slate-800">💿 月別 Short動画投稿数</h3>
               <span id="shortMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-700">合計：0本</span>
             </div>
             <div class="h-44"><canvas id="chartShortMonthly"></canvas></div>
@@ -367,12 +369,14 @@
 
           <div class="bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-              <h3 class="text-xs sm:text-sm font-black text-slate-800">📲 Short動画一覧</h3>
+              <h3 class="text-xs sm:text-sm font-black text-slate-800">💿 Short動画一覧</h3>
               <div class="flex items-center gap-1.5">
                 <input id="shortSearchInput" type="text" oninput="renderMusicTablesOnly()" placeholder="検索..." class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-28 sm:w-36" />
                 <button id="sortBtn-short" onclick="toggleSortOrder('short')" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer">日付：降順 ↓</button>
               </div>
             </div>
+            <!-- 月別切り替えボタン -->
+            <div id="shortLogMonthPills" class="flex flex-wrap items-center gap-1 mb-2 pb-2 border-b border-slate-100"></div>
             <div class="overflow-x-auto max-h-64 custom-scroll">
               <table class="w-full text-[11px] text-left">
                 <thead class="bg-fuchsia-50 text-fuchsia-950 sticky top-0 z-10">
@@ -390,31 +394,28 @@
           </div>
         </div>
       </div>
+
+      <!-- 投稿ペースサマリー ＆ コラボ相手ランキング -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div class="md:col-span-6 bg-white rounded-2xl p-3 card-shadow border border-purple-100/80 flex flex-col justify-between">
+          <h3 class="text-xs sm:text-sm font-black text-slate-800 mb-2">📆 投稿ペース・記録サマリー</h3>
+          <div id="musicPaceSummaryWrap" class="space-y-2.5 flex-1 flex flex-col justify-between"></div>
+        </div>
+
+        <div class="md:col-span-6 bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs sm:text-sm font-black text-slate-800">🤝 コラボ相手（共演者）ランキング</h3>
+            <span id="musicCollabCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">0人</span>
+          </div>
+          <div id="musicCollabRankingWrap" class="max-h-56 overflow-y-auto custom-scroll space-y-1 pr-1"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ===================================================================
          TAB 4: 🎙️ 配信
          =================================================================== -->
     <section id="tab-streaming" class="hidden space-y-3">
-      <!-- 表示モード切り替えバー -->
-      <div class="bg-white rounded-2xl px-3.5 py-2.5 card-shadow border border-purple-100/80 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-800">
-          <span>🎙️</span>
-          <span>配信分析 表示切替</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex flex-wrap items-center gap-1 bg-purple-50/80 p-1 rounded-xl border border-purple-100 text-[11px] font-bold">
-            <button type="button" id="stModeBtn-total" onclick="setStreamViewMode('total')" class="px-2.5 py-1 rounded-lg bg-purple-700 text-white shadow-sm transition cursor-pointer">📊 総数</button>
-            <button type="button" id="stModeBtn-time" onclick="setStreamViewMode('time')" class="px-2.5 py-1 rounded-lg text-purple-800 hover:bg-purple-100 transition cursor-pointer">🕐 時間帯</button>
-            <button type="button" id="stModeBtn-duration" onclick="setStreamViewMode('duration')" class="px-2.5 py-1 rounded-lg text-purple-800 hover:bg-purple-100 transition cursor-pointer">⏱️ 配信あたりの時間</button>
-          </div>
-          <!-- 棒グラフ凡例の一括非表示／すべて表示トグルボタン（総数以外のモードで表示） -->
-          <div id="streamLegendBulkWrap" class="hidden inline-flex items-center text-[11px] font-bold">
-            <button type="button" id="btnStreamLegendBulk" onclick="toggleAllStreamBarDatasets()" class="px-2.5 py-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer" title="棒グラフの項目を一括で非表示／再表示します">🙈 一括非表示</button>
-          </div>
-        </div>
-      </div>
-
       <!-- 1段目：左＝月別 配信回数 ／ 右＝月別 配信時間 -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div class="bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
@@ -451,8 +452,8 @@
               <!-- 総数モード専用：ヒートマップ軸切替 -->
               <div id="streamHeatmapAxisWrap" class="inline-flex items-center gap-1 text-[10px] font-bold">
                 <select id="hmRowAxisSelect" onchange="onHeatmapAxisChange('row')" class="px-1.5 py-0.5 rounded-lg border border-purple-200 bg-purple-50 text-purple-900 cursor-pointer focus:outline-none">
-                  <option value="category" selected>配信種別</option>
-                  <option value="time">時間帯</option>
+                  <option value="time" selected>時間帯</option>
+                  <option value="category">配信種別</option>
                   <option value="dow">曜日</option>
                   <option value="duration">配信あたりの時間</option>
                 </select>
@@ -465,7 +466,12 @@
                 </select>
               </div>
             </div>
-            <div class="flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100">
+            <div class="flex items-center gap-1.5">
+              <div class="inline-flex bg-purple-50 p-0.5 rounded-lg border border-purple-100 text-[10px] font-bold">
+                <button type="button" id="hmMetricBtn-count" onclick="setStreamHeatmapMetric('count')" class="px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer">回数</button>
+                <button type="button" id="hmMetricBtn-hours" onclick="setStreamHeatmapMetric('hours')" class="px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer">時間(h)</button>
+              </div>
+              <div class="flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100">
               <span>低</span>
               <span class="w-3 h-3 rounded-sm" style="background-color:rgba(147,51,234,0.16);"></span>
               <span class="w-3 h-3 rounded-sm" style="background-color:rgba(147,51,234,0.34);"></span>
@@ -473,9 +479,39 @@
               <span class="w-3 h-3 rounded-sm" style="background-color:rgba(147,51,234,0.72);"></span>
               <span class="w-3 h-3 rounded-sm" style="background-color:rgba(147,51,234,0.92);"></span>
               <span>高</span>
+              </div>
             </div>
           </div>
           <div id="heatmapContainer" class="overflow-x-auto max-h-56 custom-scroll mt-1"></div>
+        </div>
+      </div>
+
+      <!-- 3段目：左＝配信サマリー ／ 右＝配信ランキング TOP10 -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <!-- 左：ミニサマリー -->
+        <div class="md:col-span-5 bg-white rounded-2xl p-3 card-shadow border border-purple-100/80 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
+            <h3 class="text-xs sm:text-sm font-black text-slate-800">📊 配信サマリー</h3>
+            <div class="inline-flex bg-purple-50 p-0.5 rounded-lg border border-purple-100 text-[10px] font-bold">
+              <button type="button" id="streakModeBtn-start" onclick="setStreamStreakMode('start')" class="px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer" title="配信を開始した日付のみでカウント">開始日基準</button>
+              <button type="button" id="streakModeBtn-cross" onclick="setStreamStreakMode('cross')" class="px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer" title="日付をまたいだ配信は翌日も配信日としてカウント">日またぎ含む</button>
+            </div>
+          </div>
+          <div id="streamSummaryCards" class="space-y-2.5 flex-1 flex flex-col justify-between"></div>
+        </div>
+
+        <!-- 右：配信ランキング TOP10 -->
+        <div class="md:col-span-7 bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+            <h3 id="streamTop10Title" class="text-xs sm:text-sm font-black text-slate-800">🏆 配信ランキング TOP10（最長）</h3>
+            <div class="inline-flex flex-wrap bg-purple-50 p-0.5 rounded-lg border border-purple-100 text-[10px] font-bold gap-0.5">
+              <button type="button" id="stRankBtn-longest" onclick="setStreamTop10Mode('longest')" class="px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer">⏱️ 最長</button>
+              <button type="button" id="stRankBtn-shortest" onclick="setStreamTop10Mode('shortest')" class="px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer">⚡ 最短</button>
+              <button type="button" id="stRankBtn-dayHours" onclick="setStreamTop10Mode('dayHours')" class="px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer">🔥 1日合計時間</button>
+              <button type="button" id="stRankBtn-dayCount" onclick="setStreamTop10Mode('dayCount')" class="px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer">📅 1日最多回数</button>
+            </div>
+          </div>
+          <div id="streamTopDurationWrap" class="max-h-64 overflow-y-auto custom-scroll space-y-1 pr-1"></div>
         </div>
       </div>
 
@@ -487,8 +523,17 @@
             <select id="logTagFilter" onchange="renderStreamLogsTable()" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300">
               <option value="all">すべての種別</option>
             </select>
-            <input id="logSearchInput" type="text" oninput="renderStreamLogsTable()" placeholder="タイトル検索..." class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-48" />
+            <select id="logTimeFilter" onchange="renderStreamLogsTable()" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300">
+              <option value="all">すべての時間帯</option>
+              <option value="morning">朝 (5-9時)</option>
+              <option value="day">昼 (10-15時)</option>
+              <option value="evening">夕方 (16-18時)</option>
+              <option value="night">夜 (19-23時)</option>
+              <option value="midnight">深夜 (0-4時)</option>
+            </select>
+            <input id="logSearchInput" type="text" oninput="renderStreamLogsTable()" placeholder="タイトル検索..." class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-32 sm:w-44" />
             <button id="sortBtn-stream" onclick="toggleSortOrder('stream')" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer">日付：降順 ↓</button>
+            <button id="sortBtn-streamDur" onclick="toggleStreamDurationSort()" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer" title="配信時間の長い順／短い順で並べ替え">⏱️ 時間順</button>
           </div>
         </div>
         <!-- 月別切り替えボタン -->

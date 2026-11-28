@@ -64,7 +64,12 @@ function renderSingingSection() {
       onClick: (evt, elems) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        showSetlistSessionsDetailModal(`🗓️ ${m}月 開催配信・LIVE一覧`, setlists.filter(r => r.month === m));
+        const ds = sessDS[elems[0].datasetIndex];
+        const tp = ds ? ds.label : '';
+        const list = tp
+          ? setlists.filter(r => r.month === m && normalizeSetlistType(r.type) === tp)
+          : setlists.filter(r => r.month === m);
+        showSetlistSessionsDetailModal(tp ? `🗓️ ${m}月「${tp}」開催一覧` : `🗓️ ${m}月 開催配信・LIVE一覧`, list);
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'setlistSessionsMonthlyBadge', monthDiv: mDiv },
@@ -91,7 +96,12 @@ function renderSingingSection() {
       onClick: (evt, elems) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        showSetlistDetailModal(`📅 ${m}月 歌唱曲一覧`, setlists.filter(r => r.month === m));
+        const ds = songsDS[elems[0].datasetIndex];
+        const tp = ds ? ds.label : '';
+        const list = tp
+          ? setlists.filter(r => r.month === m && normalizeSetlistType(r.type) === tp)
+          : setlists.filter(r => r.month === m);
+        showSetlistDetailModal(tp ? `📅 ${m}月「${tp}」歌唱曲一覧` : `📅 ${m}月 歌唱曲一覧`, list);
       },
       plugins: {
         barTotal: { enabled: true, unit: '曲', summaryElId: 'setlistMonthlyBadge', monthDiv: mDiv },
