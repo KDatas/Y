@@ -30,6 +30,23 @@ document.addEventListener('click', (e) => {
   }
 });
 
+let overviewAllYearsState = 'default'; // 'default' | 'all' | 'none'
+
+function updateOverviewAllYearsBtn() {
+  const activeCls = 'px-2 py-1 rounded-lg bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-2 py-1 rounded-lg text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  ['default', 'all', 'none'].forEach(st => {
+    const b = document.getElementById(`ovYearPresetBtn-${st}`);
+    if (b) b.className = overviewAllYearsState === st ? activeCls : idleCls;
+  });
+}
+
+function setOverviewAllYearsState(state) {
+  overviewAllYearsState = state;
+  updateOverviewAllYearsBtn();
+  renderOverviewSection();
+}
+
 function setOverviewChartMode(mode) {
   overviewChartMode = mode;
   document.getElementById('ovModeBtn-compare').className = mode === 'compare'
@@ -97,6 +114,7 @@ function buildMonthlyMatrix(years) {
 }
 
 function renderOverviewSection() {
+  updateOverviewAllYearsBtn();
   const years = getAvailableYears();
   const matrix = buildMonthlyMatrix(years);
   const targetYear = selectedYear === 'all' ? years[0] : Number(selectedYear);
@@ -163,6 +181,9 @@ function renderOverviewSection() {
       lineYears.forEach((y, idx) => {
         const lc = getYearLineColor(y);
         const isDefaultVisible = y === defaultVisibleYear;
+        const isLineVisible = overviewAllYearsState === 'all'
+          ? true
+          : (overviewAllYearsState === 'none' ? false : isDefaultVisible);
         datasets.push({
           type: 'line',
           label: `${y}年`,
@@ -176,7 +197,7 @@ function renderOverviewSection() {
           pointBackgroundColor: lc,
           tension: 0,
           fill: false,
-          hidden: !isDefaultVisible,
+          hidden: !isLineVisible,
           order: 1,
           _dsIdx: idx
         });
@@ -211,7 +232,7 @@ function renderOverviewSection() {
             pointRadius: 2,
             tension: 0,
             fill: false,
-            hidden: y !== latestAllYear,
+            hidden: overviewAllYearsState === 'all' ? false : (overviewAllYearsState === 'none' ? true : y !== latestAllYear),
             order: 1
           });
         });
@@ -222,6 +243,9 @@ function renderOverviewSection() {
         activeYearsAsc.forEach(y => {
           const isTarget = y === targetYear;
           const isDefaultVisible = isTarget || y === defaultVisiblePast;
+          const isLineVisible = isTarget
+            ? true
+            : (overviewAllYearsState === 'all' ? true : (overviewAllYearsState === 'none' ? false : isDefaultVisible));
           const lc = isTarget ? cfg.color : getYearLineColor(y);
           datasets.push({
             type: 'line',
@@ -235,7 +259,7 @@ function renderOverviewSection() {
             pointHoverRadius: 4,
             tension: 0,
             fill: isTarget,
-            hidden: !isDefaultVisible,
+            hidden: !isLineVisible,
             order: isTarget ? 0 : 1
           });
         });

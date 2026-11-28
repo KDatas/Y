@@ -78,6 +78,8 @@ function onHeatmapAxisChange(changedSide) {
   }
   streamHeatmapRowAxis = rowSel.value;
   streamHeatmapColAxis = colSel.value;
+  hiddenHeatmapRowKeys.clear();
+  hiddenHeatmapColKeys.clear();
 
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
@@ -456,6 +458,38 @@ function getHeatmapAxisItems(axisKey, validStreams, catEntries) {
   };
 }
 
+const hiddenHeatmapRowKeys = new Set();
+const hiddenHeatmapColKeys = new Set();
+
+function toggleHeatmapRowHidden(key) {
+  if (hiddenHeatmapRowKeys.has(key)) hiddenHeatmapRowKeys.delete(key);
+  else hiddenHeatmapRowKeys.add(key);
+  rerenderStreamHeatmapOnly();
+}
+
+function toggleHeatmapColHidden(key) {
+  if (hiddenHeatmapColKeys.has(key)) hiddenHeatmapColKeys.delete(key);
+  else hiddenHeatmapColKeys.add(key);
+  rerenderStreamHeatmapOnly();
+}
+
+function resetHeatmapHiddenItems() {
+  hiddenHeatmapRowKeys.clear();
+  hiddenHeatmapColKeys.clear();
+  rerenderStreamHeatmapOnly();
+}
+
+function rerenderStreamHeatmapOnly() {
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  const catMap = {};
+  validStreams.forEach(s => {
+    (s.tags && s.tags.length ? s.tags : ['その他']).forEach(t => { catMap[t] = (catMap[t] || 0) + 1; });
+  });
+  const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+  renderStreamHeatmap(validStreams, catEntries);
+}
+
 function renderStreamHeatmap(validStreams, catEntries) {
   const container = document.getElementById('heatmapContainer');
   const titleEl = document.getElementById('streamHeatmapTitle');
@@ -508,10 +542,13 @@ function renderStreamHeatmap(validStreams, catEntries) {
     return Math.round((sec / 3600) * 10) / 10;
   };
 
-  // 非ゼロの全セル値を昇順ソートし、等量分配（分位数）で5段階ランク付け
+  const visibleRows = rowDef.items.filter(r => !hiddenHeatmapRowKeys.has(r.key));
+  const visibleCols = colDef.items.filter(c => !hiddenHeatmapColKeys.has(c.key));
+
+  // 非ゼロの全セル値を昇順ソートし、等量分配（分位数）で5段階ランク付け（表示中のみ）
   const nonZeroVals = [];
-  rowDef.items.forEach(r => {
-    colDef.items.forEach(c => {
+  visibleRows.forEach(r => {
+    visibleCols.forEach(c => {
       const v = getCellVal(grid[r.key][c.key]);
       if (v > 0) nonZeroVals.push(v);
     });
@@ -539,7 +576,7 @@ function renderStreamHeatmap(validStreams, catEntries) {
 
   window._heatmapGridCache = grid;
 
-  const colCount = colDef.items.length;
+  const colCount = visibleCols.length;
   const colWidthPx = colAxisKey === 'category' ? 76 : (colAxisKey === 'time' ? 88 : 54);
   const useFixedCols = colCount > 7 || colAxisKey === 'category';
   const tableCls = useFixedCols
@@ -547,24 +584,37 @@ function renderStreamHeatmap(validStreams, catEntries) {
     : 'w-full table-fixed text-[11px] border-separate border-spacing-1';
   const tableStyle = useFixedCols ? `width:${96 + colCount * colWidthPx}px;` : '';
 
-  let html = `<table class="${tableCls}" style="${tableStyle}"><colgroup><col style="width:96px;" />${colDef.items.map(() => `<col style="${useFixedCols ? `width:${colWidthPx}px;` : ''}" />`).join('')}</colgroup><thead><tr><th class="sticky top-0 left-0 z-20 bg-white text-left text-slate-400 font-bold px-1 py-1 whitespace-nowrap truncate">${escapeHtml(rowDef.axisName)}</th>`;
-  colDef.items.forEach(c => {
+  const hiddenRowItems = rowDef.items.filter(r => hiddenHeatmapRowKeys.has(r.key));
+  const hiddenColItems = colDef.items.filter(c => hiddenHeatmapColKeys.has(c.key));
+  let hiddenBarHtml = '';
+  if (hiddenRowItems.length || hiddenColItems.length) {
+    hiddenBarHtml = `<div class="flex flex-wrap items-center gap-1 mb-1.5 px-1 text-[10px]">
+      <span class="text-slate-400 font-bold">非表示中：</span>
+      ${hiddenRowItems.map(r => `<button type="button" onclick="toggleHeatmapRowHidden('${escapeHtml(r.key).replace(/'/g, "\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(r.label)}</button>`).join('')}
+      ${hiddenColItems.map(c => `<button type="button" onclick="toggleHeatmapColHidden('${escapeHtml(c.key).replace(/'/g, "\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(c.label)}</button>`).join('')}
+      <button type="button" onclick="resetHeatmapHiddenItems()" class="ml-auto px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold hover:bg-purple-100 transition cursor-pointer">すべて表示</button>
+    </div>`;
+  }
+
+  let html = hiddenBarHtml + `<table class="${tableCls}" style="${tableStyle}"><colgroup><col style="width:96px;" />${visibleCols.map(() => `<col style="${useFixedCols ? `width:${colWidthPx}px;` : ''}" />`).join('')}</colgroup><thead><tr><th class="sticky top-0 left-0 z-20 bg-white text-left text-slate-400 font-bold px-1 py-1 whitespace-nowrap truncate">${escapeHtml(rowDef.axisName)}</th>`;
+  visibleCols.forEach(c => {
+    const safeCKey = escapeHtml(c.key).replace(/'/g, "\'");
     const thCls = c.isSat
       ? 'text-sky-600 border-b-2 border-sky-400/70'
       : (c.isSun ? 'text-rose-600 border-b-2 border-rose-400/70' : 'text-slate-600');
-    html += `<th class="sticky top-0 z-10 bg-white text-center font-black py-1 px-1 whitespace-nowrap truncate ${thCls}" title="${escapeHtml(c.label)}">${escapeHtml(c.label)}</th>`;
+    html += `<th onclick="toggleHeatmapColHidden('${safeCKey}')" class="sticky top-0 z-10 bg-white text-center font-black py-1 px-1 whitespace-nowrap truncate cursor-pointer hover:opacity-60 transition ${thCls}" title="クリックで「${escapeHtml(c.label)}」を非表示">${escapeHtml(c.label)}</th>`;
   });
   html += `</tr></thead><tbody>`;
 
-  rowDef.items.forEach(r => {
+  visibleRows.forEach(r => {
     const safeRKey = escapeHtml(r.key).replace(/'/g, "\'");
     const safeRLabel = escapeHtml(r.label).replace(/'/g, "\'");
     const rowTdCls = r.isSat
       ? 'text-sky-600 border-l-2 border-sky-400/70 pl-1.5 pr-1'
       : (r.isSun ? 'text-rose-600 border-l-2 border-rose-400/70 pl-1.5 pr-1' : 'text-slate-600 pr-1');
 
-    html += `<tr><td class="sticky left-0 z-10 bg-white font-bold whitespace-nowrap truncate text-[10px] ${rowTdCls}" title="${escapeHtml(r.label)}">${escapeHtml(r.label)}</td>`;
-    colDef.items.forEach(c => {
+    html += `<tr><td onclick="toggleHeatmapRowHidden('${safeRKey}')" class="sticky left-0 z-10 bg-white font-bold whitespace-nowrap truncate text-[10px] cursor-pointer hover:opacity-60 transition ${rowTdCls}" title="クリックで「${escapeHtml(r.label)}」を非表示">${escapeHtml(r.label)}</td>`;
+    visibleCols.forEach(c => {
       const safeCKey = escapeHtml(c.key).replace(/'/g, "\'");
       const safeCLabel = escapeHtml(c.label).replace(/'/g, "\'");
       const val = getCellVal(grid[r.key][c.key]);

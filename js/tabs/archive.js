@@ -5,6 +5,39 @@ function renderArchiveSection() {
   renderArchiveComparison();
 }
 
+
+function setArchiveCompareMode(mode) {
+  archiveCompareMode = mode;
+  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  const bM = document.getElementById('cmpModeBtn-monthly');
+  const bC = document.getElementById('cmpModeBtn-cumulative');
+  if (bM) bM.className = mode === 'monthly' ? activeCls : idleCls;
+  if (bC) bC.className = mode === 'cumulative' ? activeCls : idleCls;
+  const titleEl = document.getElementById('cmpMetricChartTitle');
+  if (titleEl) titleEl.textContent = mode === 'cumulative' ? '📈 年間累計 指標比較' : '📊 月別 指標比較';
+  renderArchiveComparison();
+}
+
+function setStyleShiftUnitMode(mode) {
+  styleShiftUnitMode = mode;
+  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  ['styleUnitBtn-count', 'styleUnitBtnTrend-count'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = mode === 'count' ? activeCls : idleCls;
+  });
+  ['styleUnitBtn-percent', 'styleUnitBtnTrend-percent'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = mode === 'percent' ? activeCls : idleCls;
+  });
+  const hEl = document.getElementById('styleShiftHeading');
+  if (hEl) hEl.textContent = mode === 'percent' ? '⚖️ 選択年度のスタイル比較（割合）' : '⚖️ 選択年度のスタイル比較';
+  const subEl = document.getElementById('styleTrendSubTitle');
+  if (subEl) subEl.textContent = mode === 'percent' ? '📊 年別 構成比推移（2020年〜）' : '📊 年別 スタイル推移（2020年〜）';
+  renderArchiveComparison();
+}
+
 function setRadarScaleMode(mode) {
   radarScaleMode = mode;
   document.getElementById('radarScaleBtn-all').className = mode === 'all'
@@ -18,14 +51,10 @@ function setRadarScaleMode(mode) {
 
 function setStyleShiftMode(mode) {
   styleShiftMode = mode;
-  const modes = ['time', 'duration', 'streamCat', 'eventChannel', 'fullType'];
-  modes.forEach(m => {
-    const btn = document.getElementById(`styleBtn-${m}`);
-    if (!btn) return;
-    btn.className = m === mode
-      ? 'px-2.5 py-1 rounded-lg bg-purple-700 text-white shadow-sm transition cursor-pointer'
-      : 'px-2.5 py-1 rounded-lg text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  });
+  const s1 = document.getElementById('styleModeSelectPair');
+  const s2 = document.getElementById('styleModeSelectTrend');
+  if (s1) s1.value = mode;
+  if (s2) s2.value = mode;
   renderArchiveComparison();
 }
 
@@ -119,14 +148,42 @@ function renderArchiveComparison() {
   }
 
   const monthsLabel = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
-  createChart('archiveCompare', 'chartArchiveCompare', {
-    type: 'bar',
-    data: {
-      labels: monthsLabel,
-      datasets: [
+  const toCumArr = arr => { let acc = 0; return arr.map(v => { acc += v; return Math.round(acc * 10) / 10; }); };
+  const isCumCmp = archiveCompareMode === 'cumulative';
+  const cmpDatasets = isCumCmp
+    ? [
+        {
+          label: `${yA}年 累計`,
+          data: toCumArr(arrA),
+          borderColor: '#9333ea',
+          backgroundColor: 'rgba(147, 51, 234, 0.16)',
+          borderWidth: 2.5,
+          pointRadius: 3,
+          tension: 0,
+          fill: true
+        },
+        {
+          label: `${labelB} 累計`,
+          data: toCumArr(arrB),
+          borderColor: '#0ea5e9',
+          backgroundColor: 'rgba(14, 165, 233, 0.08)',
+          borderWidth: 2.2,
+          borderDash: [4, 3],
+          pointRadius: 2.5,
+          tension: 0,
+          fill: false
+        }
+      ]
+    : [
         { label: `${yA}年`, data: arrA, backgroundColor: '#9333ea', borderRadius: 4, maxBarThickness: 18 },
         { label: labelB, data: arrB, backgroundColor: '#0ea5e9', borderRadius: 4, maxBarThickness: 18 }
-      ]
+      ];
+
+  createChart('archiveCompare', 'chartArchiveCompare', {
+    type: isCumCmp ? 'line' : 'bar',
+    data: {
+      labels: monthsLabel,
+      datasets: cmpDatasets
     },
     options: {
       responsive: true, maintainAspectRatio: false,
@@ -271,6 +328,8 @@ function renderArchiveComparison() {
   });
 
   renderStyleShiftCharts(years, yA, poolB, labelB);
+  renderArchiveRecordDuel(yA, poolB, labelB, matrix);
+  renderArchiveYearlySummaryTable(years, matrix);
 }
 
 function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
@@ -365,12 +424,26 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
 
   const statsA = calcPoolStats([yA]);
   const statsB = calcPoolStats(poolB);
-  const valsA = statsA.rawCounts;
-  const valsB = poolB.length > 1 ? statsB.avgCounts : statsB.rawCounts;
+  const isPctMode = styleShiftUnitMode === 'percent';
+  const dispUnit = isPctMode ? '%' : unit;
+  const valsA = isPctMode ? statsA.pcts : statsA.rawCounts;
+  const valsB = isPctMode ? statsB.pcts : (poolB.length > 1 ? statsB.avgCounts : statsB.rawCounts);
+
+  // 選択された2年度で両方0の項目は除外してスッキリ表示
+  const pairActiveIndices = [];
+  for (let i = 0; i < categories.length; i++) {
+    if ((statsA.rawCounts[i] || 0) > 0 || (statsB.rawCounts[i] || 0) > 0) {
+      pairActiveIndices.push(i);
+    }
+  }
+  const pairCategories = pairActiveIndices.length ? pairActiveIndices.map(i => categories[i]) : categories;
+  const pairValsA = pairActiveIndices.length ? pairActiveIndices.map(i => valsA[i]) : valsA;
+  const pairValsB = pairActiveIndices.length ? pairActiveIndices.map(i => valsB[i]) : valsB;
+  const pairIdxMap = pairActiveIndices.length ? pairActiveIndices : categories.map((_, i) => i);
 
   const pairWrap = document.getElementById('styleComparePairWrap');
   if (pairWrap) {
-    pairWrap.style.height = `${Math.max(224, categories.length * 30)}px`;
+    pairWrap.style.height = `${Math.max(224, pairCategories.length * 30)}px`;
   }
 
   const openStyleDetail = (targetYears, targetLabel, catObj) => {
@@ -412,10 +485,10 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
   createChart('styleComparePair', 'chartStyleComparePair', {
     type: 'bar',
     data: {
-      labels: categories.map(c => c.label),
+      labels: pairCategories.map(c => c.label),
       datasets: [
-        { label: `${yA}年`, data: valsA, backgroundColor: '#9333ea', borderRadius: 4, maxBarThickness: 14 },
-        { label: labelB, data: valsB, backgroundColor: '#0ea5e9', borderRadius: 4, maxBarThickness: 14 }
+        { label: `${yA}年`, data: pairValsA, backgroundColor: '#9333ea', borderRadius: 4, maxBarThickness: 14 },
+        { label: labelB, data: pairValsB, backgroundColor: '#0ea5e9', borderRadius: 4, maxBarThickness: 14 }
       ]
     },
     options: {
@@ -427,15 +500,22 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
         const dsIdx = elems[0].datasetIndex;
         const targetYears = dsIdx === 0 ? [yA] : poolB;
         const targetLabel = dsIdx === 0 ? `${yA}年` : labelB;
-        openStyleDetail(targetYears, targetLabel, categories[catIdx]);
+        openStyleDetail(targetYears, targetLabel, pairCategories[catIdx]);
       },
       plugins: {
         legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } },
         tooltip: {
           callbacks: {
             label: ctx => {
-              const idx = ctx.dataIndex;
+              const idx = pairIdxMap[ctx.dataIndex];
               const val = Number(ctx.parsed.x) || 0;
+              if (isPctMode) {
+                const diff = Math.round((valsA[idx] - valsB[idx]) * 10) / 10;
+                const rawVal = ctx.datasetIndex === 0 ? statsA.rawCounts[idx] : (poolB.length > 1 ? statsB.avgCounts[idx] : statsB.rawCounts[idx]);
+                return ctx.datasetIndex === 0
+                  ? `${ctx.dataset.label}: ${val}%（差 ${diff >= 0 ? '+' : ''}${diff}pt / ${rawVal}${unit}）`
+                  : `${ctx.dataset.label}: ${val}%（${rawVal}${unit}）`;
+              }
               if (ctx.datasetIndex === 0) {
                 const diff = Math.round((valsA[idx] - valsB[idx]) * 10) / 10;
                 const diffStr = `${diff >= 0 ? '+' : ''}${diff}${unit}`;
@@ -448,7 +528,7 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
         }
       },
       scales: {
-        x: { beginAtZero: true, ticks: { font: { size: 10 }, callback: v => `${v}${unit}` }, grid: { color: '#e2e8f0' } },
+        x: { beginAtZero: true, max: isPctMode ? 100 : undefined, ticks: { font: { size: 10 }, callback: v => `${v}${dispUnit}` }, grid: { color: '#e2e8f0' } },
         y: { grid: { display: false }, ticks: { font: { size: 10, weight: 'bold' }, color: '#334155', autoSkip: false } }
       }
     }
@@ -460,7 +540,12 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
   const trendCategories = styleShiftMode === 'time' ? categories.slice().reverse() : categories;
   const trendDatasets = trendCategories.map(cat => ({
     label: cat.label,
-    data: yearsAsc.map(y => (countByYearCat[y] && countByYearCat[y][cat.key]) || 0),
+    data: yearsAsc.map((y, yi) => {
+      const raw = (countByYearCat[y] && countByYearCat[y][cat.key]) || 0;
+      if (!isPctMode) return raw;
+      const tot = yearlyTotals[yi];
+      return tot > 0 ? Math.round((raw / tot) * 1000) / 10 : 0;
+    }),
     backgroundColor: cat.color,
     borderRadius: 2,
     maxBarThickness: 32
@@ -483,19 +568,205 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
           callbacks: {
             label: ctx => {
               const yi = ctx.dataIndex;
+              const y = yearsAsc[yi];
+              const catObj = trendCategories[ctx.datasetIndex];
+              const raw = (countByYearCat[y] && catObj && countByYearCat[y][catObj.key]) || 0;
               const tot = yearlyTotals[yi];
-              const raw = Number(ctx.parsed.y) || 0;
               const pct = tot > 0 ? Math.round((raw / tot) * 1000) / 10 : 0;
-              return `${ctx.dataset.label}: ${raw}${unit}（${pct}%）`;
+              return isPctMode
+                ? `${ctx.dataset.label}: ${pct}%（${raw}${unit}）`
+                : `${ctx.dataset.label}: ${raw}${unit}（${pct}%）`;
             }
           }
         }
       },
       scales: {
         x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
-        y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 }, callback: v => `${v}${unit}` }, grid: { color: '#e2e8f0' } }
+        y: { stacked: true, beginAtZero: true, max: isPctMode ? 100 : undefined, ticks: { font: { size: 10 }, callback: v => `${v}${dispUnit}` }, grid: { color: '#e2e8f0' } }
       }
     }
   });
 }
 
+
+
+function calcYearStreakDays(yearNum) {
+  const valid = (appData.streams || []).filter(s => s.year === yearNum && !s.isError);
+  if (!valid.length) return 0;
+  const daySet = new Set(valid.map(s => `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`));
+  const sorted = Array.from(daySet).sort();
+  let best = 0, cur = 0, prevT = null;
+  sorted.forEach(dk => {
+    const [y, m, d] = dk.split('-').map(Number);
+    const t = Date.UTC(y, m - 1, d);
+    if (prevT !== null && (t - prevT) === 86400000) cur += 1;
+    else cur = 1;
+    if (cur > best) best = cur;
+    prevT = t;
+  });
+  return best;
+}
+
+function calcYearDebutSongsCount(yearNum) {
+  const curSongs = new Set(
+    (appData.setlist || []).filter(r => !isSetlistRowExcluded(r) && r.year === yearNum).map(r => r.title.trim())
+  );
+  if (!curSongs.size) return 0;
+  const pastSongs = new Set(
+    (appData.setlist || []).filter(r => !isSetlistRowExcluded(r) && r.year < yearNum).map(r => r.title.trim())
+  );
+  let cnt = 0;
+  curSongs.forEach(t => { if (!pastSongs.has(t)) cnt += 1; });
+  return cnt;
+}
+
+function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
+  const wrap = document.getElementById('archiveRecordDuelWrap');
+  const badge = document.getElementById('recordDuelBadge');
+  if (!wrap) return;
+  if (badge) badge.textContent = `${yA}年 vs ${labelB}`;
+
+  const getPoolMetric = (yrList, fn) => {
+    const vals = yrList.map(fn);
+    const avg = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+    return Math.round(avg * 10) / 10;
+  };
+
+  const getLongestSec = y => {
+    const list = (appData.streams || []).filter(s => s.year === y && !s.isError);
+    return list.length ? Math.max(...list.map(getStreamSeconds)) : 0;
+  };
+  const getMaxMonthHours = y => {
+    const arr = (matrix[y] && matrix[y].hours) || [];
+    return arr.length ? Math.max(...arr) : 0;
+  };
+  const getMaxDayStreams = y => {
+    const dayCnt = {};
+    (appData.streams || []).filter(s => s.year === y && !s.isError).forEach(s => {
+      const k = `${s.month}-${s.day}`;
+      dayCnt[k] = (dayCnt[k] || 0) + 1;
+    });
+    const vals = Object.values(dayCnt);
+    return vals.length ? Math.max(...vals) : 0;
+  };
+  const getMaxMonthFull = y => {
+    const arr = (matrix[y] && matrix[y].full) || [];
+    return arr.length ? Math.max(...arr) : 0;
+  };
+
+  const cards = [
+    {
+      title: '🏅 最長配信時間',
+      valA: getLongestSec(yA),
+      valB: getPoolMetric(poolB, getLongestSec),
+      fmt: v => formatSecondsHMS(Math.round(v))
+    },
+    {
+      title: '🔥 最長連続配信',
+      valA: calcYearStreakDays(yA),
+      valB: getPoolMetric(poolB, calcYearStreakDays),
+      fmt: v => `${Number.isInteger(v) ? v : v.toFixed(1)}日`
+    },
+    {
+      title: '⏱️ 月間最多配信時間',
+      valA: getMaxMonthHours(yA),
+      valB: getPoolMetric(poolB, getMaxMonthHours),
+      fmt: v => `${Number(v).toFixed(1)}h`
+    },
+    {
+      title: '📅 1日最多配信回数',
+      valA: getMaxDayStreams(yA),
+      valB: getPoolMetric(poolB, getMaxDayStreams),
+      fmt: v => `${Number.isInteger(v) ? v : v.toFixed(1)}回`
+    },
+    {
+      title: '🎵 月間最多Full動画',
+      valA: getMaxMonthFull(yA),
+      valB: getPoolMetric(poolB, getMaxMonthFull),
+      fmt: v => `${Number.isInteger(v) ? v : v.toFixed(1)}本`
+    },
+    {
+      title: '🆕 年間初披露曲数',
+      valA: calcYearDebutSongsCount(yA),
+      valB: getPoolMetric(poolB, calcYearDebutSongsCount),
+      fmt: v => `${Number.isInteger(v) ? v : v.toFixed(1)}曲`
+    }
+  ];
+
+  wrap.innerHTML = cards.map(c => `
+    <div class="rounded-xl p-2 bg-slate-50/80 border border-slate-100 space-y-1">
+      <div class="text-[10px] font-black text-slate-700 truncate">${c.title}</div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <div class="rounded-lg px-2 py-1 bg-purple-50/70 border border-purple-100">
+          <div class="text-[9px] font-bold text-purple-600">${yA}年</div>
+          <div class="text-xs font-black font-mono text-slate-900">${c.fmt(c.valA)}</div>
+        </div>
+        <div class="rounded-lg px-2 py-1 bg-sky-50 border border-sky-200">
+          <div class="text-[9px] font-bold text-sky-600 truncate">${escapeHtml(labelB)}</div>
+          <div class="text-xs font-black font-mono text-slate-900">${c.fmt(c.valB)}</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
+  const wrap = document.getElementById('archiveYearlySummaryTableWrap');
+  if (!wrap) return;
+  const yearsAsc = yearsDesc.slice().sort((a, b) => a - b);
+
+  const rows = yearsAsc.map(y => {
+    const m = matrix[y] || {};
+    const streams = (m.streams || []).reduce((a, b) => a + b, 0);
+    const hoursSec = (m.hoursSec || []).reduce((a, b) => a + b, 0);
+    const hours = Math.round((hoursSec / 3600) * 10) / 10;
+    const avgSec = streams > 0 ? Math.round(hoursSec / streams) : 0;
+    const full = (m.full || []).reduce((a, b) => a + b, 0);
+    const short = (m.short || []).reduce((a, b) => a + b, 0);
+    const singing = (m.singing || []).reduce((a, b) => a + b, 0);
+    const songs = (m.songs || []).reduce((a, b) => a + b, 0);
+    const events = (m.events || []).reduce((a, b) => a + b, 0);
+    return { y, streams, hours, avgSec, full, short, singing, songs, events };
+  });
+
+  const maxMap = {};
+  ['streams', 'hours', 'avgSec', 'full', 'short', 'singing', 'songs', 'events'].forEach(k => {
+    maxMap[k] = Math.max(0, ...rows.map(r => r[k]));
+  });
+
+  const cell = (val, maxVal, disp) => {
+    const isTop = val > 0 && val === maxVal;
+    return isTop
+      ? `<span class="inline-flex items-center gap-0.5 font-black text-purple-700"><span>👑</span><span>${disp}</span></span>`
+      : `<span class="text-slate-700">${disp}</span>`;
+  };
+
+  wrap.innerHTML = `<table class="w-full text-[11px] text-right border-collapse">
+    <thead class="bg-purple-50 text-purple-950">
+      <tr>
+        <th class="py-1.5 px-2 text-left rounded-tl-lg whitespace-nowrap">年度</th>
+        <th class="py-1.5 px-2 whitespace-nowrap">配信回数</th>
+        <th class="py-1.5 px-2 whitespace-nowrap">総配信時間</th>
+        <th class="py-1.5 px-2 whitespace-nowrap">1回平均</th>
+        <th class="py-1.5 px-2 whitespace-nowrap">Full動画</th>
+        <th class="py-1.5 px-2 whitespace-nowrap">Short動画</th>
+        <th class="py-1.5 px-2 whitespace-nowrap">歌枠回数</th>
+        <th class="py-1.5 px-2 whitespace-nowrap">歌唱曲数</th>
+        <th class="py-1.5 px-2 rounded-tr-lg whitespace-nowrap">イベント</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100 font-mono">
+      ${rows.slice().reverse().map(r => `<tr class="hover:bg-purple-50/40">
+        <td class="py-1.5 px-2 text-left font-black text-slate-800 whitespace-nowrap">${r.y}年</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.streams, maxMap.streams, `${r.streams}回`)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.hours, maxMap.hours, `${r.hours.toFixed(1)}h`)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.avgSec, maxMap.avgSec, r.avgSec > 0 ? formatSecondsHMS(r.avgSec) : '-')}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.full, maxMap.full, `${r.full}本`)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.short, maxMap.short, `${r.short}本`)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.singing, maxMap.singing, `${r.singing}回`)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.songs, maxMap.songs, `${r.songs}曲`)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.events, maxMap.events, `${r.events}回`)}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
