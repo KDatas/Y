@@ -270,12 +270,12 @@ function renderMusicTablesOnly() {
   if (ftb) {
     ftb.innerHTML = fulls.length ? fulls.map(v => {
       const excluded = isFullVideoExcluded(v);
-      return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
+      return `<tr onclick="openSingleVideoModal('full','${v._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
         <td class="py-1.5 px-2"><div>${renderExcludedTitleHtml(v.title, excluded, '回数除外')}</div><div class="text-[10px] text-slate-400">${escapeHtml(v.vocal || '')}</div></td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type))}</td>
         <td class="py-1.5 px-2 text-slate-600">${escapeHtml(v.composer || '-')}</td>
-        <td class="py-1.5 px-1.5 text-center"><button onclick="openEditModal('full','${v._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
+        <td class="py-1.5 px-1.5 text-center"><button onclick="event.stopPropagation(); openEditModal('full','${v._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
       </tr>`;
     }).join('') : '<tr><td colspan="5" class="py-6 text-center text-slate-400">該当するFull動画がありません</td></tr>';
   }
@@ -292,12 +292,12 @@ function renderMusicTablesOnly() {
   const stb = document.getElementById('shortTableBody');
   if (stb) {
     stb.innerHTML = shorts.length ? shorts.map(v => `
-      <tr class="hover:bg-fuchsia-50/40 ${v.isExcluded ? 'bg-slate-50/80 text-slate-400' : ''}">
+      <tr onclick="openSingleVideoModal('short','${v._uid}')" class="hover:bg-fuchsia-50/40 cursor-pointer transition ${v.isExcluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
         <td class="py-1.5 px-2">${renderExcludedTitleHtml(v.title, !!v.isExcluded, '回数除外')}</td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.category, getShortCatColor(v.category))}</td>
         <td class="py-1.5 px-2 text-slate-600"><div>${escapeHtml(v.composer || '-')}</div><div class="text-[10px] text-slate-400">${escapeHtml(v.platform || '')}</div></td>
-        <td class="py-1.5 px-1.5 text-center"><button onclick="openEditModal('short','${v._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
+        <td class="py-1.5 px-1.5 text-center"><button onclick="event.stopPropagation(); openEditModal('short','${v._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
       </tr>
     `).join('') : '<tr><td colspan="5" class="py-6 text-center text-slate-400">該当するShort動画がありません</td></tr>';
   }
@@ -512,4 +512,12 @@ function renderMusicCollabRanking(fulls) {
       </div>
     </button>`;
   }).join('');
+}
+
+function openSingleVideoModal(mode, uid) {
+  const arr = mode === 'full' ? (appData.fullVideos || []) : (appData.shortVideos || []);
+  const v = arr.find(x => x._uid === uid);
+  if (!v) return;
+  const label = mode === 'full' ? `🎵 ${v.dateStr} Full動画詳細` : `💿 ${v.dateStr} Short動画詳細`;
+  showVideoDetailModal(label, [v], mode);
 }

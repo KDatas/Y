@@ -52,14 +52,20 @@ function showVideoDetailModal(title, list, mode, opts = {}) {
 
   const renderRowsTable = (items) => `<table class="w-full text-left">
     <thead class="bg-purple-50 text-purple-950">
-      <tr><th class="py-1.5 px-2">投稿日</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別/分類</th><th class="py-1.5 px-2">作曲者</th></tr>
+      <tr><th class="py-1.5 px-2">サムネ</th><th class="py-1.5 px-2">投稿日</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別/分類</th><th class="py-1.5 px-2">作曲者</th></tr>
     </thead>
     <tbody class="divide-y divide-slate-100">
       ${items.map(v => {
         const excluded = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+        const vidUrl = String(v.url || '').trim();
+        const titleInner = renderExcludedTitleHtml(v.title, excluded, '回数除外');
+        const titleHtml = vidUrl
+          ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500 shrink-0">↗</span></a>`
+          : titleInner;
         return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
+          <td class="py-1.5 px-2 w-24 sm:w-28">${renderVideoThumbHtml(vidUrl, v.title)}</td>
           <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-          <td class="py-1.5 px-2">${renderExcludedTitleHtml(v.title, excluded, '回数除外')}</td>
+          <td class="py-1.5 px-2">${titleHtml}</td>
           <td class="py-1.5 px-2">${mode === 'full' ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type)) : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category))}</td>
           <td class="py-1.5 px-2 text-slate-600">${escapeHtml(v.composer || '-')}</td>
         </tr>`;

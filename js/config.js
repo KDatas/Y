@@ -350,3 +350,78 @@ function splitPersonNames(str) {
     .filter(Boolean);
 }
 
+function extractYouTubeVideoId(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+  return m ? m[1] : '';
+}
+
+function extractNicoVideoNum(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  const m = s.match(/(?:nico\.ms\/|nicovideo\.jp\/watch\/)(?:sm|nm|so)?(\d+)/i);
+  return m ? m[1] : '';
+}
+
+function getVideoThumbnailInfo(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return { thumbUrl: '', platform: 'none', linkUrl: '' };
+  const ytId = extractYouTubeVideoId(url);
+  if (ytId) {
+    return {
+      thumbUrl: `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`,
+      platform: 'youtube',
+      linkUrl: url
+    };
+  }
+  const nicoNum = extractNicoVideoNum(url);
+  if (nicoNum) {
+    return {
+      thumbUrl: `https://nicovideo.cdn.nimg.jp/thumbnails/${nicoNum}/${nicoNum}`,
+      platform: 'niconico',
+      linkUrl: url
+    };
+  }
+  if (/^https?:\/\/(?:x\.com|twitter\.com)\//i.test(url)) {
+    return { thumbUrl: '', platform: 'x', linkUrl: url };
+  }
+  if (/^https?:\/\//i.test(url)) {
+    return { thumbUrl: '', platform: 'web', linkUrl: url };
+  }
+  return { thumbUrl: '', platform: 'none', linkUrl: '' };
+}
+
+function renderVideoThumbHtml(rawUrl, title = '') {
+  const info = getVideoThumbnailInfo(rawUrl);
+  const safeTitle = escapeHtml(title || '動画を開く');
+  const fallbackLabelMap = {
+    youtube: '▶ YouTube',
+    niconico: '📺 ニコニコ',
+    x: '𝕏 X動画',
+    web: '🔗 リンク',
+    none: 'No Image'
+  };
+  const fbLabel = fallbackLabelMap[info.platform] || 'No Image';
+
+  if (!info.linkUrl) {
+    return `<div class="w-20 h-11 sm:w-24 sm:h-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No URL</div>`;
+  }
+
+  const safeHref = escapeHtml(info.linkUrl);
+  if (!info.thumbUrl) {
+    return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${safeTitle}" class="w-20 h-11 sm:w-24 sm:h-14 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 flex flex-col items-center justify-center text-[10px] font-bold text-purple-700 shrink-0 transition">
+      <span>${fbLabel}</span>
+      <span class="text-[8px] opacity-70">開く ↗</span>
+    </a>`;
+  }
+
+  const safeSrc = escapeHtml(info.thumbUrl);
+  return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${safeTitle}（クリックで動画を開く）" class="group relative block w-20 h-11 sm:w-24 sm:h-14 rounded-lg overflow-hidden bg-slate-100 border border-purple-200/80 shrink-0 shadow-sm">
+    <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+    <div class="hidden w-full h-full flex flex-col items-center justify-center bg-purple-50 text-[10px] font-bold text-purple-700">
+      <span>${fbLabel}</span>
+      <span class="text-[8px] opacity-70">開く ↗</span>
+    </div>
+  </a>`;
+}
