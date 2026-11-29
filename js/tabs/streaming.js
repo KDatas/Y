@@ -691,12 +691,12 @@ function renderStreamLogsTable() {
     return;
   }
   tbody.innerHTML = list.map(s => `
-    <tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
+    <tr onclick="openSingleStreamModal('${s._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックで配信詳細を表示">
       <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
       <td class="py-1.5 px-2">${renderExcludedTitleHtml(s.title, !!s.isError, '回数除外')}</td>
       <td class="py-1.5 px-2"><div class="flex flex-wrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
       <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${formatSecondsHMS(getStreamSeconds(s))}</td>
-      <td class="py-1.5 px-1.5 text-center"><button onclick="openEditModal('stream','${s._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
+      <td class="py-1.5 px-1.5 text-center"><button onclick="event.stopPropagation(); openEditModal('stream','${s._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
     </tr>
   `).join('');
 }
@@ -1162,4 +1162,10 @@ function setStreamSummaryAvgMode(mode) {
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
   renderStreamSummaryCards(streams, validStreams);
+}
+
+function openSingleStreamModal(uid) {
+  const s = (appData.streams || []).find(x => x._uid === uid);
+  if (!s) return;
+  showStreamDetailModal(`🎙️ ${s.dateStr} 配信詳細`, [s]);
 }

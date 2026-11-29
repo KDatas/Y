@@ -425,3 +425,18 @@ function renderVideoThumbHtml(rawUrl, title = '') {
     </div>
   </a>`;
 }
+
+function renderStreamThumbHtml(thumbPath, title = '') {
+  const src = String(thumbPath || '').trim();
+  const safeTitle = escapeHtml(title || '配信サムネイル');
+  if (!src) {
+    return `<div class="w-20 h-11 sm:w-24 sm:h-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No Image</div>`;
+  }
+  const safeSrc = escapeHtml(src);
+  const safeSrcJs = safeSrc.replace(/'/g, "\\'");
+  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
+  return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeSrcJs}', '${safeTitleJs}')" title="クリックで拡大表示" class="group relative block w-20 h-11 sm:w-24 sm:h-14 rounded-lg overflow-hidden bg-slate-100 border border-purple-200/80 shrink-0 shadow-sm cursor-pointer">
+    <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+    <div class="hidden w-full h-full flex items-center justify-center bg-slate-100 text-[9px] font-bold text-slate-400">No Image</div>
+  </button>`;
+}
