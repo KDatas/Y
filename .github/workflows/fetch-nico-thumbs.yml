@@ -1,0 +1,90 @@
+name: Fetch Niconico Thumbnails
+
+on:
+  push:
+    paths:
+      - 'data/default_data.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-nico-thumbs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch Niconico thumbnail URLs
+        run: |
+          python - << 'EOF'
+          import json, os, re, time, urllib.request, xml.etree.ElementTree as ET
+
+          json_path = 'data/default_data.json'
+          if not os.path.exists(json_path):
+              print('default_data.json not found')
+              exit(0)
+
+          with open(json_path, 'r', encoding='utf-8') as f:
+              data = json.load(f)
+
+          def extract_nico_id(url):
+              m = re.search(r'(?:nico\.ms/|nicovideo\.jp/watch/)((?:sm|nm|so)\d+)', str(url or ''), re.I)
+              return m.group(1) if m else ''
+
+          def fetch_nico_thumb(vid_id):
+              api_url = f'https://ext.nicovideo.jp/api/getthumbinfo/{vid_id}'
+              req = urllib.request.Request(api_url, headers={'User-Agent': 'Mozilla/5.0'})
+              try:
+                  with urllib.request.urlopen(req, timeout=10) as res:
+                      xml_data = res.read()
+                  root = ET.fromstring(xml_data)
+                  if root.attrib.get('status') != 'ok':
+                      return ''
+                  thumb = root.find('.//thumbnail_url')
+                  return thumb.text.strip() if thumb is not None and thumb.text else ''
+              except Exception as e:
+                  print(f'[WARN] {vid_id}: {e}')
+                  return ''
+
+          updated = 0
+          checked = 0
+          for key in ('fullVideos', 'shortVideos'):
+              for v in data.get(key, []):
+                  # すでに正確なランダム数字付きサムネURL（.数字 で終わる等）がある場合はスキップ
+                  cur_thumb = str(v.get('thumbUrl') or '').strip()
+                  if cur_thumb and re.search(r'\.\d+$', cur_thumb):
+                      continue
+                  vid_id = extract_nico_id(v.get('url', ''))
+                  if not vid_id:
+                      continue
+                  checked += 1
+                  real_thumb = fetch_nico_thumb(vid_id)
+                  if real_thumb and real_thumb != cur_thumb:
+                      v['thumbUrl'] = real_thumb
+                      updated += 1
+                  time.sleep(0.25)
+
+          print(f'Checked: {checked}, Updated: {updated}')
+          if updated > 0:
+              with open(json_path, 'w', encoding='utf-8') as f:
+                  json.dump(data, f, ensure_ascii=False, indent=2)
+          EOF
+
+      - name: Commit and push updated default_data.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet data/default_data.json; then
+            git add data/default_data.json
+            git commit -m "chore: update niconico thumbnail URLs [skip ci]"
+            git push
+          else
+            echo "No thumbnail updates needed."
+          fi
