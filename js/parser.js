@@ -91,6 +91,85 @@ function parseDurationSeconds(val) {
   return 0;
 }
 
+
+function normalizeThumbMatchTitle(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[\s\u3000\r\n]+/g, '')
+    .replace(/[!！?？「」『』【】()（）\[\]・.,、。~〜ー\-_…]+/g, '');
+}
+
+function inheritStreamThumbs(newList, prevList) {
+  if (!Array.isArray(prevList) || !prevList.length) return 0;
+  const byDtTitle = new Map();
+  const byDt = new Map();
+  const byDayTitle = new Map();
+
+  prevList.forEach(s => {
+    const thumb = String((s && s.thumb) || '').trim();
+    if (!thumb) return;
+    const sk = String(s.sortKey || '');
+    const nt = normalizeThumbMatchTitle(s.title);
+    if (sk && nt) byDtTitle.set(`${sk}__${nt}`, thumb);
+    if (sk && !byDt.has(sk)) byDt.set(sk, thumb);
+    if (sk.length >= 8 && nt) byDayTitle.set(`${sk.slice(0, 8)}__${nt}`, thumb);
+  });
+
+  if (!byDtTitle.size && !byDt.size && !byDayTitle.size) return 0;
+
+  let inherited = 0;
+  newList.forEach(s => {
+    if (s.thumb) return;
+    const sk = String(s.sortKey || '');
+    const nt = normalizeThumbMatchTitle(s.title);
+    const hit =
+      (sk && nt && byDtTitle.get(`${sk}__${nt}`)) ||
+      (sk && byDt.get(sk)) ||
+      (sk.length >= 8 && nt && byDayTitle.get(`${sk.slice(0, 8)}__${nt}`)) ||
+      '';
+    if (hit) {
+      s.thumb = hit;
+      inherited += 1;
+    }
+  });
+  return inherited;
+}
+
+function inheritVideoThumbUrls(newList, prevList) {
+  if (!Array.isArray(prevList) || !prevList.length) return 0;
+  const byUrl = new Map();
+  const byDateTitle = new Map();
+
+  prevList.forEach(v => {
+    const tUrl = String((v && v.thumbUrl) || '').trim();
+    if (!tUrl) return;
+    const url = String(v.url || '').trim();
+    const sk = String(v.sortKey || '');
+    const nt = normalizeThumbMatchTitle(v.title);
+    if (url) byUrl.set(url, tUrl);
+    if (sk && nt) byDateTitle.set(`${sk}__${nt}`, tUrl);
+  });
+
+  if (!byUrl.size && !byDateTitle.size) return 0;
+
+  let inherited = 0;
+  newList.forEach(v => {
+    if (v.thumbUrl) return;
+    const url = String(v.url || '').trim();
+    const sk = String(v.sortKey || '');
+    const nt = normalizeThumbMatchTitle(v.title);
+    const hit =
+      (url && byUrl.get(url)) ||
+      (sk && nt && byDateTitle.get(`${sk}__${nt}`)) ||
+      '';
+    if (hit) {
+      v.thumbUrl = hit;
+      inherited += 1;
+    }
+  });
+  return inherited;
+}
+
 async function handleFilesSelected(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
@@ -150,16 +229,18 @@ async function handleFilesSelected(fileList) {
 
       if (/stream/i.test(fname)) {
         const parsed = parseStreamingRows(rows, ws);
+        const kept = inheritStreamThumbs(parsed, appData.streams);
         appData.streams = parsed;
         appData.loadedFlags.streaming = true;
         anyLoaded = true;
-        debugLines.push(`✅ Streaming: ${parsed.length}件 (${file.name})`);
+        debugLines.push(`✅ Streaming: ${parsed.length}件${kept ? `（サムネ引継: ${kept}件）` : ''} (${file.name})`);
       } else if (/short/i.test(fname)) {
         const parsed = parseShortRows(rows, ws);
+        const kept = inheritVideoThumbUrls(parsed, appData.shortVideos);
         appData.shortVideos = parsed;
         appData.loadedFlags.short = true;
         anyLoaded = true;
-        debugLines.push(`✅ Short: ${parsed.length}件 (${file.name})`);
+        debugLines.push(`✅ Short: ${parsed.length}件${kept ? `（サムネURL引継: ${kept}件）` : ''} (${file.name})`);
       } else if (/set\s*list|setlist/i.test(fname)) {
         const parsed = parseSetlistRows(rows, ws);
         appData.setlist = parsed;
@@ -174,10 +255,11 @@ async function handleFilesSelected(fileList) {
         debugLines.push(`✅ Ivent: ${parsed.length}件 (${file.name})`);
       } else if (/song|full/i.test(fname)) {
         const parsed = parseSongRows(rows, ws);
+        const kept = inheritVideoThumbUrls(parsed, appData.fullVideos);
         appData.fullVideos = parsed;
         appData.loadedFlags.song = true;
         anyLoaded = true;
-        debugLines.push(`✅ Song (Full): ${parsed.length}件 (${file.name})`);
+        debugLines.push(`✅ Song (Full): ${parsed.length}件${kept ? `（サムネURL引継: ${kept}件）` : ''} (${file.name})`);
       } else {
         debugLines.push(`⚠️ 種別不明のためスキップ: ${file.name}`);
       }
