@@ -272,9 +272,9 @@ function renderMusicTablesOnly() {
       const excluded = isFullVideoExcluded(v);
       return `<tr onclick="openSingleVideoModal('full','${v._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-        <td class="py-1.5 px-2"><div>${renderExcludedTitleHtml(v.title, excluded, '回数除外')}</div><div class="text-[10px] text-slate-400">${escapeHtml(v.vocal || '')}</div></td>
+        <td class="py-1.5 px-2 whitespace-nowrap"><div>${renderExcludedTitleHtml(String(v.title || '').replace(/\r?\n+/g, ' '), excluded, '回数除外')}</div><div class="text-[10px] text-slate-400">${escapeHtml(v.vocal || '')}</div></td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type))}</td>
-        <td class="py-1.5 px-2 text-slate-600">${escapeHtml(v.composer || '-')}</td>
+        <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">${escapeHtml(v.composer || '-')}</td>
         <td class="py-1.5 px-1.5 text-center"><button onclick="event.stopPropagation(); openEditModal('full','${v._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
       </tr>`;
     }).join('') : '<tr><td colspan="5" class="py-6 text-center text-slate-400">該当するFull動画がありません</td></tr>';
@@ -294,9 +294,9 @@ function renderMusicTablesOnly() {
     stb.innerHTML = shorts.length ? shorts.map(v => `
       <tr onclick="openSingleVideoModal('short','${v._uid}')" class="hover:bg-fuchsia-50/40 cursor-pointer transition ${v.isExcluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-        <td class="py-1.5 px-2">${renderExcludedTitleHtml(v.title, !!v.isExcluded, '回数除外')}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${renderExcludedTitleHtml(String(v.title || '').replace(/\r?\n+/g, ' '), !!v.isExcluded, '回数除外')}</td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.category, getShortCatColor(v.category))}</td>
-        <td class="py-1.5 px-2 text-slate-600"><div>${escapeHtml(v.composer || '-')}</div><div class="text-[10px] text-slate-400">${escapeHtml(v.platform || '')}</div></td>
+        <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap"><div>${escapeHtml(v.composer || '-')}</div><div class="text-[10px] text-slate-400">${escapeHtml(v.platform || '')}</div></td>
         <td class="py-1.5 px-1.5 text-center"><button onclick="event.stopPropagation(); openEditModal('short','${v._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
       </tr>
     `).join('') : '<tr><td colspan="5" class="py-6 text-center text-slate-400">該当するShort動画がありません</td></tr>';

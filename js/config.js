@@ -364,37 +364,42 @@ function extractNicoVideoNum(rawUrl) {
   return m ? m[1] : '';
 }
 
-function getVideoThumbnailInfo(rawUrl) {
+function getVideoThumbnailInfo(rawUrl, customThumbUrl = '') {
   const url = String(rawUrl || '').trim();
-  if (!url) return { thumbUrl: '', platform: 'none', linkUrl: '' };
+  const customThumb = String(customThumbUrl || '').trim();
+  if (!url && !customThumb) return { thumbUrl: '', largeThumbUrl: '', platform: 'none', linkUrl: '' };
+
   const ytId = extractYouTubeVideoId(url);
   if (ytId) {
     return {
-      thumbUrl: `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`,
+      thumbUrl: customThumb || `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`,
+      largeThumbUrl: customThumb || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
       platform: 'youtube',
       linkUrl: url
     };
   }
   const nicoNum = extractNicoVideoNum(url);
   if (nicoNum) {
+    const tUrl = customThumb || `https://nicovideo.cdn.nimg.jp/thumbnails/${nicoNum}/${nicoNum}`;
     return {
-      thumbUrl: `https://nicovideo.cdn.nimg.jp/thumbnails/${nicoNum}/${nicoNum}`,
+      thumbUrl: tUrl,
+      largeThumbUrl: tUrl,
       platform: 'niconico',
       linkUrl: url
     };
   }
   if (/^https?:\/\/(?:x\.com|twitter\.com)\//i.test(url)) {
-    return { thumbUrl: '', platform: 'x', linkUrl: url };
+    return { thumbUrl: customThumb, largeThumbUrl: customThumb, platform: 'x', linkUrl: url };
   }
   if (/^https?:\/\//i.test(url)) {
-    return { thumbUrl: '', platform: 'web', linkUrl: url };
+    return { thumbUrl: customThumb, largeThumbUrl: customThumb, platform: 'web', linkUrl: url };
   }
-  return { thumbUrl: '', platform: 'none', linkUrl: '' };
+  return { thumbUrl: customThumb, largeThumbUrl: customThumb, platform: 'none', linkUrl: '' };
 }
 
-function renderVideoThumbHtml(rawUrl, title = '') {
-  const info = getVideoThumbnailInfo(rawUrl);
-  const safeTitle = escapeHtml(title || '動画を開く');
+function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '') {
+  const info = getVideoThumbnailInfo(rawUrl, customThumbUrl);
+  const safeTitle = escapeHtml(title || '動画サムネイル');
   const fallbackLabelMap = {
     youtube: '▶ YouTube',
     niconico: '📺 ニコニコ',
@@ -404,7 +409,7 @@ function renderVideoThumbHtml(rawUrl, title = '') {
   };
   const fbLabel = fallbackLabelMap[info.platform] || 'No Image';
 
-  if (!info.linkUrl) {
+  if (!info.linkUrl && !info.thumbUrl) {
     return `<div class="w-20 h-11 sm:w-24 sm:h-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No URL</div>`;
   }
 
@@ -417,13 +422,18 @@ function renderVideoThumbHtml(rawUrl, title = '') {
   }
 
   const safeSrc = escapeHtml(info.thumbUrl);
-  return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${safeTitle}（クリックで動画を開く）" class="group relative block w-20 h-11 sm:w-24 sm:h-14 rounded-lg overflow-hidden bg-slate-100 border border-purple-200/80 shrink-0 shadow-sm">
-    <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
-    <div class="hidden w-full h-full flex flex-col items-center justify-center bg-purple-50 text-[10px] font-bold text-purple-700">
+  const safeLargeJs = escapeHtml(info.largeThumbUrl || info.thumbUrl).replace(/'/g, "\\'");
+  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
+  const safeHrefJs = safeHref.replace(/'/g, "\\'");
+  return `<div class="relative w-20 h-11 sm:w-24 sm:h-14 rounded-lg overflow-hidden bg-slate-100 border border-purple-200/80 shrink-0 shadow-sm">
+    <button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeLargeJs}', '${safeTitleJs}', '${safeHrefJs}')" title="クリックで拡大表示" class="group block w-full h-full cursor-pointer">
+      <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.parentElement.classList.add('hidden'); if(this.parentElement.nextElementSibling) this.parentElement.nextElementSibling.classList.remove('hidden');" />
+    </button>
+    <a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hidden w-full h-full flex flex-col items-center justify-center bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-700 transition">
       <span>${fbLabel}</span>
       <span class="text-[8px] opacity-70">開く ↗</span>
-    </div>
-  </a>`;
+    </a>
+  </div>`;
 }
 
 function renderStreamThumbHtml(thumbPath, title = '') {

@@ -469,20 +469,30 @@ function openAutoCalDayModal(dateKey) {
 
   const html = items.length
     ? `<div class="space-y-2">
-        ${items.map(it => `
-          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
-            <div class="flex items-start gap-2 min-w-0">
-              <span class="text-base shrink-0">${it.emoji}</span>
+        ${items.map(it => {
+          let thumbHtml = '';
+          if (it.source === 'stream' && it.raw && String(it.raw.thumb || '').trim()) {
+            thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title);
+          } else if ((it.source === 'full' || it.source === 'short') && it.raw && String(it.raw.url || '').trim()) {
+            thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl);
+          }
+          return `
+          <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50/80 border border-slate-100">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${thumbHtml}
               <div class="min-w-0">
-                <div class="font-bold text-slate-800 break-words">${escapeHtml(it.title)}</div>
-                <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <div class="flex items-start gap-1.5">
+                  <span class="text-sm shrink-0">${it.emoji}</span>
+                  <div class="font-bold text-slate-800 break-words">${escapeHtml(it.title)}</div>
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5">
                   ${renderColoredBadge(it.sub, it.color)}
                 </div>
               </div>
             </div>
             <button type="button" onclick="closeDetailModal(); openEditModal('${it.source}','${it.uid}')" class="px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 shrink-0 cursor-pointer">✏️ 編集</button>
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('')}
       </div>`
     : '<div class="py-8 text-center text-slate-400">この日の活動データはありません</div>';
 

@@ -475,7 +475,7 @@ function renderSetlistLogsTable() {
     const safeKey = escapeHtml(s.key).replace(/'/g, "\'");
     return `<tr onclick="openSetlistLogSessionModal('${safeKey}')" class="hover:bg-purple-50/50 transition cursor-pointer" title="クリックで歌唱曲一覧を表示">
       <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
-      <td class="py-1.5 px-2 font-bold text-slate-800">${escapeHtml(s.streamTitle)}</td>
+      <td class="py-1.5 px-2 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(String(s.streamTitle || '').replace(/\r?\n+/g, ' '))}</td>
       <td class="py-1.5 px-2">${renderColoredBadge(s.type, getSetlistTypeColor(s.type))}</td>
       <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap font-bold text-purple-700">${s.songs.length}曲 ›</td>
     </tr>`;

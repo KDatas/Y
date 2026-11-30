@@ -25,7 +25,7 @@ function closeDetailModal() {
   document.getElementById('detailModal').classList.add('hidden');
 }
 
-function openImageLightbox(src, caption = '') {
+function openImageLightbox(src, caption = '', linkUrl = '') {
   let lb = document.getElementById('imageLightboxOverlay');
   if (!lb) {
     lb = document.createElement('div');
@@ -33,16 +33,28 @@ function openImageLightbox(src, caption = '') {
     lb.className = 'fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4';
     lb.onclick = () => lb.classList.add('hidden');
     lb.innerHTML = `<div class="max-w-3xl w-full flex flex-col items-center gap-2" onclick="event.stopPropagation()">
-      <img id="imageLightboxImg" src="" alt="" class="max-h-[80vh] max-w-full rounded-xl shadow-2xl border border-white/20 object-contain bg-black" />
-      <div class="flex items-center justify-between w-full max-w-2xl px-1 text-white text-xs">
+      <img id="imageLightboxImg" src="" alt="" referrerpolicy="no-referrer" class="max-h-[80vh] max-w-full rounded-xl shadow-2xl border border-white/20 object-contain bg-black" />
+      <div class="flex items-center justify-between gap-2 w-full max-w-2xl px-1 text-white text-xs">
         <span id="imageLightboxCaption" class="font-bold truncate"></span>
-        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-bold cursor-pointer shrink-0 ml-2">閉じる ×</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <a id="imageLightboxLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold transition">動画を開く ↗</a>
+          <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-bold cursor-pointer">閉じる ×</button>
+        </div>
       </div>
     </div>`;
     document.body.appendChild(lb);
   }
   document.getElementById('imageLightboxImg').src = src;
   document.getElementById('imageLightboxCaption').textContent = caption || '';
+  const linkEl = document.getElementById('imageLightboxLink');
+  if (linkEl) {
+    if (linkUrl) {
+      linkEl.href = linkUrl;
+      linkEl.classList.remove('hidden');
+    } else {
+      linkEl.classList.add('hidden');
+    }
+  }
   lb.classList.remove('hidden');
 }
 
@@ -53,7 +65,7 @@ function showStreamDetailModal(title, list) {
   const html = sorted.length
     ? `<table class="w-full text-left">
         <thead class="bg-purple-50 text-purple-950">
-          <tr>${hasAnyThumb ? '<th class="py-1.5 px-2">サムネ</th>' : ''}<th class="py-1.5 px-2">日時</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">タグ</th><th class="py-1.5 px-2 text-right">時間</th></tr>
+          <tr>${hasAnyThumb ? '<th class="py-1.5 px-2"></th>' : ''}<th class="py-1.5 px-2">日時</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">タグ</th><th class="py-1.5 px-2 text-right">時間</th></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           ${sorted.map(s => `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
@@ -75,7 +87,7 @@ function showVideoDetailModal(title, list, mode, opts = {}) {
 
   const renderRowsTable = (items) => `<table class="w-full text-left">
     <thead class="bg-purple-50 text-purple-950">
-      <tr><th class="py-1.5 px-2">サムネ</th><th class="py-1.5 px-2">投稿日</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別/分類</th><th class="py-1.5 px-2">作曲者</th></tr>
+      <tr><th class="py-1.5 px-2"></th><th class="py-1.5 px-2">投稿日</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別/分類</th><th class="py-1.5 px-2">作曲者</th></tr>
     </thead>
     <tbody class="divide-y divide-slate-100">
       ${items.map(v => {
@@ -86,7 +98,7 @@ function showVideoDetailModal(title, list, mode, opts = {}) {
           ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500 shrink-0">↗</span></a>`
           : titleInner;
         return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
-          <td class="py-1.5 px-2 w-24 sm:w-28">${renderVideoThumbHtml(vidUrl, v.title)}</td>
+          <td class="py-1.5 px-2 w-24 sm:w-28">${renderVideoThumbHtml(vidUrl, v.title, v.thumbUrl)}</td>
           <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
           <td class="py-1.5 px-2">${titleHtml}</td>
           <td class="py-1.5 px-2">${mode === 'full' ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type)) : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category))}</td>

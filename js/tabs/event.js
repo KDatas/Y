@@ -343,7 +343,7 @@ function renderEventTable() {
       : `<span class="text-[10px] text-slate-300">-</span>`;
     return `<tr class="hover:bg-purple-50/40">
       <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)}</td>
-      <td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(e.title)}</td>
+      <td class="py-1.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(String(e.title || '').replace(/\r?\n+/g, ' '))}</td>
       <td class="py-1.5 px-2.5">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
       <td class="py-1.5 px-2.5 whitespace-nowrap">${setlistCellHtml}</td>
       <td class="py-1.5 px-2.5 text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(ch)}</td>

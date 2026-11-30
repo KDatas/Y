@@ -693,8 +693,8 @@ function renderStreamLogsTable() {
   tbody.innerHTML = list.map(s => `
     <tr onclick="openSingleStreamModal('${s._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックで配信詳細を表示">
       <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
-      <td class="py-1.5 px-2">${renderExcludedTitleHtml(s.title, !!s.isError, '回数除外')}</td>
-      <td class="py-1.5 px-2"><div class="flex flex-wrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
+      <td class="py-1.5 px-2 whitespace-nowrap">${renderExcludedTitleHtml(String(s.title || '').replace(/\r?\n+/g, ' '), !!s.isError, '回数除外')}</td>
+      <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
       <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${formatSecondsHMS(getStreamSeconds(s))}</td>
       <td class="py-1.5 px-1.5 text-center"><button onclick="event.stopPropagation(); openEditModal('stream','${s._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
     </tr>
