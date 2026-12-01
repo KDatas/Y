@@ -5,18 +5,20 @@ NotionのHTMLエクスポート（サブページ＋画像込みのZIPまたは�
 各配信のサムネイル画像を抽出し、WebPへ軽量リサイズして
 images/thumbs/{year}/ に配置＋ default_data.json へ自動紐づけするスクリプト。
 
+【改修ポイント（v35）】
+  - プロパティ名を確認し、「作成日時 / 更新日時 (Created / Last edited)」を除外して
+    配信日時プロパティの <time> を優先取得
+  - 1つのサブページ（画像）が複数の配信に重複割り当てされないよう使用済み管理を追加
+
 【事前準備（推奨：画像軽量化のため）】
   pip install pillow beautifulsoup4
 
 【使い方】
   python tools/build_stream_thumbs.py --export "Export-xxxx.zip" --json "data/default_data.json" --out "images/thumbs"
-
-※ すでに紐づけ済み＆画像が存在する配信は自動でスキップするため、
-   2回目以降は新しく追加された配信の差分だけを高速に処理できます。
+  ※ 既存紐づけをすべてやり直す場合は末尾に --force を付けて実行してください。
 """
 
 import argparse
-import io
 import json
 import os
 import re
@@ -39,6 +41,8 @@ except ImportError:
 
 
 IMAGE_EXTS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.avif'}
+EXCLUDE_PROP_RE = re.compile(r'(作成|更新|created|edited|updated|last\s*edited)', re.I)
+PREFER_PROP_RE = re.compile(r'(配信|開始|日付|日時|date|time|start)', re.I)
 
 
 def normalize_title(s: str) -> str:
@@ -113,8 +117,60 @@ def resolve_local_image(html_path: str, src: str):
     return None
 
 
-def parse_notion_subpage(html_path: str):
-    """サブページHTMLから (title, sort_key, image_abs_path) を抽出"""
+def extract_sort_keys_from_soup(soup):
+    """プロパティ名を確認し、作成日時・更新日時を避けて配信日時を優先抽出する"""
+    preferred = []
+    normal = []
+    fallback = []
+
+    prop_table = soup.find('table', class_='properties')
+    if prop_table:
+        for tr in prop_table.find_all('tr'):
+            th = tr.find('th')
+            td = tr.find('td')
+            if not td:
+                continue
+            prop_name = th.get_text(' ', strip=True) if th else ''
+            # 作成日時・更新日時は除外（フォールバックにも極力使わない）
+            is_excluded = bool(EXCLUDE_PROP_RE.search(prop_name))
+            is_preferred = (not is_excluded) and bool(PREFER_PROP_RE.search(prop_name))
+
+            found_keys = []
+            for t in td.find_all('time'):
+                sk = parse_datetime_str(t.get('datetime') or t.get_text(strip=True))
+                if sk and sk not in found_keys:
+                    found_keys.append(sk)
+            if not found_keys:
+                sk = parse_datetime_str(td.get_text(' ', strip=True))
+                if sk:
+                    found_keys.append(sk)
+
+            for sk in found_keys:
+                if is_preferred:
+                    if sk not in preferred:
+                        preferred.append(sk)
+                elif not is_excluded:
+                    if sk not in normal:
+                        normal.append(sk)
+                else:
+                    if sk not in fallback:
+                        fallback.append(sk)
+
+    if preferred:
+        return preferred + [k for k in normal if k not in preferred]
+    if normal:
+        return normal
+
+    # プロパティ表から取れなかった場合のみ、ページ内の <time> を探索
+    for t in soup.find_all('time'):
+        sk = parse_datetime_str(t.get('datetime') or t.get_text(strip=True))
+        if sk and sk not in fallback:
+            fallback.append(sk)
+    return fallback
+
+
+def parse_notion_subpage(html_path: str, page_id: int):
+    """サブページHTMLから (title, sortKeys, image_abs_path) を抽出"""
     try:
         with open(html_path, 'r', encoding='utf-8', errors='ignore') as f:
             raw = f.read()
@@ -126,7 +182,7 @@ def parse_notion_subpage(html_path: str):
         return None
 
     title = ''
-    sort_key = None
+    sort_keys = []
     img_path = None
 
     if BeautifulSoup is not None:
@@ -137,12 +193,7 @@ def parse_notion_subpage(html_path: str):
         elif soup.title:
             title = soup.title.get_text(strip=True)
 
-        # 日時抽出（<time> タグ優先）
-        for t in soup.find_all('time'):
-            sk = parse_datetime_str(t.get('datetime') or t.get_text(strip=True))
-            if sk:
-                sort_key = sk
-                break
+        sort_keys = extract_sort_keys_from_soup(soup)
 
         # 画像抽出：カバー画像 → 本文・プロパティ内のローカル画像（アイコン除外）
         cover = soup.find('img', class_='page-cover-image')
@@ -165,9 +216,10 @@ def parse_notion_subpage(html_path: str):
         m_t = re.search(r'<h1[^>]*class="page-title"[^>]*>(.*?)</h1>', raw, re.S)
         if m_t:
             title = re.sub(r'<[^>]+>', '', m_t.group(1)).strip()
-        m_dt = re.search(r'<time[^>]*datetime="([^"]+)"', raw) or re.search(r'<time[^>]*>(.*?)</time>', raw)
-        if m_dt:
-            sort_key = parse_datetime_str(m_dt.group(1))
+        for m_dt in re.finditer(r'<time[^>]*datetime="([^"]+)"', raw):
+            sk = parse_datetime_str(m_dt.group(1))
+            if sk and sk not in sort_keys:
+                sort_keys.append(sk)
         for m_img in re.finditer(r'<img[^>]+src="([^"]+)"', raw):
             src = m_img.group(1)
             if is_local_image_src(src):
@@ -178,7 +230,13 @@ def parse_notion_subpage(html_path: str):
 
     if not img_path:
         return None
-    return {'title': title, 'norm_title': normalize_title(title), 'sortKey': sort_key, 'img_path': img_path}
+    return {
+        'id': page_id,
+        'title': title,
+        'norm_title': normalize_title(title),
+        'sortKeys': sort_keys,
+        'img_path': img_path
+    }
 
 
 def save_resized_thumb(src_img_path: str, dest_base_path: str, max_width: int = 320, quality: int = 75) -> str:
@@ -218,7 +276,7 @@ def main():
         data = json.load(f)
 
     streams = data.get('streams', [])
-    print(f'読み込み配信数: {len(streams)}件 (Pillow: {"ON" if HAS_PIL else "OFF - pip install pillow 推奨"})')
+    print(f'読み込み配信数: {len(streams)}件 (Pillow: {"ON" if HAS_PIL else "OFF - pip install pillow 推奨"}, BS4: {"ON" if BeautifulSoup else "OFF - pip install beautifulsoup4 推奨"})')
 
     temp_dir = None
     scan_root = args.export
@@ -230,22 +288,26 @@ def main():
 
     try:
         pages = []
+        pid = 0
         for root, _, files in os.walk(scan_root):
             for fn in files:
                 if fn.lower().endswith('.html'):
-                    info = parse_notion_subpage(os.path.join(root, fn))
+                    info = parse_notion_subpage(os.path.join(root, fn), pid)
                     if info:
                         pages.append(info)
+                        pid += 1
         print(f'サムネ付きサブページ検出数: {len(pages)}件')
 
         # 検索用インデックス構築
         by_dt = defaultdict(list)
         by_day = defaultdict(list)
         for p in pages:
-            if p['sortKey']:
-                by_dt[p['sortKey']].append(p)
-                by_day[p['sortKey'][:8]].append(p)
+            for sk in p['sortKeys']:
+                by_dt[sk].append(p)
+                if len(sk) >= 8:
+                    by_day[sk[:8]].append(p)
 
+        used_page_ids = set()
         matched = 0
         skipped = 0
         unmatched = 0
@@ -264,8 +326,8 @@ def main():
             s_norm = normalize_title(s.get('title', ''))
             hit = None
 
-            # 1. 日時完全一致 + タイトル一致
-            cands = by_dt.get(sk, [])
+            # 1. 日時完全一致（未使用ページを優先、さらにタイトル一致を最優先）
+            cands = [c for c in by_dt.get(sk, []) if c['id'] not in used_page_ids]
             if len(cands) == 1:
                 hit = cands[0]
             elif len(cands) > 1:
@@ -276,14 +338,22 @@ def main():
                 if not hit:
                     hit = cands[0]
 
-            # 2. 日付一致 + タイトル一致（時刻ズレ対策）
+            # 2. 日付一致 + タイトル完全一致（未使用ページのみ）
             if not hit and len(sk) >= 8 and s_norm:
-                for c in by_day.get(sk[:8], []):
-                    if c['norm_title'] and (c['norm_title'] == s_norm or s_norm in c['norm_title'] or c['norm_title'] in s_norm):
+                day_cands = [c for c in by_day.get(sk[:8], []) if c['id'] not in used_page_ids]
+                for c in day_cands:
+                    if c['norm_title'] and c['norm_title'] == s_norm:
                         hit = c
                         break
+                # 3. 日付一致 + タイトル部分一致（未使用ページのみ）
+                if not hit:
+                    for c in day_cands:
+                        if c['norm_title'] and (s_norm in c['norm_title'] or c['norm_title'] in s_norm):
+                            hit = c
+                            break
 
             if hit:
+                used_page_ids.add(hit['id'])
                 year_str = str(s.get('year', 'unknown'))
                 uid = s.get('_uid', 'id')
                 safe_name = f'{sk}_{uid}'
@@ -294,6 +364,8 @@ def main():
                 matched += 1
                 total_bytes += os.path.getsize(saved_path)
             else:
+                if args.force and 'thumb' in s:
+                    del s['thumb']
                 unmatched += 1
 
         # バックアップ保存＆JSON上書き
