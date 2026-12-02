@@ -328,3 +328,14 @@ html.dark .cal-sat {
 html.dark .cal-hol-label {
   color: #fda4af !important;
 }
+
+/* 詳細モーダル内テーブル：幅の狭い画面でも折り返さず横スクロールで統一 */
+.detail-modal-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+}
+.detail-modal-table th,
+.detail-modal-table td {
+  white-space: nowrap !important;
+}

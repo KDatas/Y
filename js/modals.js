@@ -95,15 +95,17 @@ function renderGroupedDetailModalSections(groups, renderTableFn, getBadgeTextFn)
   const sectionsHtml = activeGroups.map((g, idx) => {
     const c = getModalDisplayColor(g.color || '#9333ea');
     const badgeTxt = typeof getBadgeTextFn === 'function' ? getBadgeTextFn(g) : `${g.items.length}件`;
-    return `<div id="detailModalGroup-${idx}" class="rounded-xl p-2 bg-slate-50/80 border border-slate-100">
-      <div class="flex items-center justify-between gap-2 mb-1.5 px-1">
-        <span class="inline-flex items-center gap-1.5 text-xs font-black text-slate-800 min-w-0">
+    return `<div id="detailModalGroup-${idx}" class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
+      <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-100 px-0.5">
+        <span class="inline-flex items-center gap-1.5 text-xs font-black text-purple-700 min-w-0">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${c};"></span>
           <span class="truncate">${escapeHtml(g.label)}</span>
         </span>
         <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold font-mono whitespace-nowrap shrink-0">${escapeHtml(badgeTxt)}</span>
       </div>
-      ${renderTableFn(g.items)}
+      <div class="bg-white rounded-lg border border-slate-100 overflow-hidden">
+        ${renderTableFn(g.items)}
+      </div>
     </div>`;
   }).join('');
 
@@ -118,7 +120,7 @@ function showStreamDetailModal(title, list, opts = {}) {
     const rows = (items || []).slice().sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     const hasAnyThumb = rows.some(s => s && String(s.thumb || '').trim() !== '');
     return `<div class="overflow-x-auto custom-scroll">
-      <table class="w-full text-left">
+      <table class="detail-modal-table w-full text-left">
         <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
           <tr>${hasAnyThumb ? '<th class="py-1.5 px-2"></th>' : ''}<th class="py-1.5 px-2">日時</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">タグ</th><th class="py-1.5 px-2 text-right">時間</th></tr>
         </thead>
@@ -150,7 +152,9 @@ function showStreamDetailModal(title, list, opts = {}) {
   } else {
     html = renderRowsTable(sorted);
   }
-  openDetailModal(title, `${sorted.length}件 ／ 合計 ${formatSecondsHMS(totalSec)} (${formatHours1Dec(totalSec)}h)`, html);
+  const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
+  const grpSuffix = activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : '';
+  openDetailModal(title, `${sorted.length}件${grpSuffix} ／ 合計 ${formatSecondsHMS(totalSec)} (${formatHours1Dec(totalSec)}h)`, html);
 }
 
 function showVideoDetailModal(title, list, mode, opts = {}) {
@@ -160,7 +164,7 @@ function showVideoDetailModal(title, list, mode, opts = {}) {
   const renderRowsTable = (items) => {
     const rows = (items || []).slice().sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     return `<div class="overflow-x-auto custom-scroll">
-      <table class="w-full text-left">
+      <table class="detail-modal-table w-full text-left">
         <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
           <tr><th class="py-1.5 px-2"></th><th class="py-1.5 px-2">投稿日</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別/分類</th><th class="py-1.5 px-2">作曲者</th></tr>
         </thead>
@@ -222,7 +226,9 @@ function showVideoDetailModal(title, list, mode, opts = {}) {
   } else {
     html = renderRowsTable(sorted);
   }
-  const countText = validCnt === sorted.length ? `${sorted.length}本` : `${validCnt}本（除外含む全${sorted.length}件）`;
+  const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
+  const grpSuffix = activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : '';
+  const countText = (validCnt === sorted.length ? `${sorted.length}本` : `${validCnt}本（除外含む全${sorted.length}件）`) + grpSuffix;
   openDetailModal(title, countText, html);
 }
 
@@ -233,7 +239,7 @@ function showEventDetailModal(title, list, opts = {}) {
   const renderEvTable = (items) => {
     const rows = (items || []).slice().sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     return `<div class="overflow-x-auto custom-scroll">
-      <table class="w-full text-left">
+      <table class="detail-modal-table w-full text-left">
         <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
           <tr><th class="py-1.5 px-2">日付</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">区分</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2">Setlist</th></tr>
         </thead>
@@ -300,7 +306,8 @@ function showEventDetailModal(title, list, opts = {}) {
   } else {
     html = renderEvTable(sorted);
   }
-  openDetailModal(title, `${sorted.length}件`, html);
+  const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
+  openDetailModal(title, `${sorted.length}件${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
 }
 
 function showSetlistDetailModal(title, list, opts = {}) {
@@ -309,7 +316,7 @@ function showSetlistDetailModal(title, list, opts = {}) {
   const renderRowsTable = (items) => {
     const rows = (items || []).slice().sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     return `<div class="overflow-x-auto custom-scroll">
-      <table class="w-full text-left">
+      <table class="detail-modal-table w-full text-left">
         <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
           <tr><th class="py-1.5 px-2">日付</th><th class="py-1.5 px-2">曲名</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2">配信 / LIVE</th></tr>
         </thead>
@@ -340,7 +347,8 @@ function showSetlistDetailModal(title, list, opts = {}) {
   } else {
     html = renderRowsTable(sorted);
   }
-  openDetailModal(title, `${sorted.length}曲`, html);
+  const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
+  openDetailModal(title, `${sorted.length}曲${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
 }
 
 function buildSetlistSessionsList(list) {
@@ -368,7 +376,7 @@ function showSetlistSessionsDetailModal(title, list, opts = {}) {
   const renderSessTable = (items) => {
     const sessRows = buildSetlistSessionsList(items);
     return `<div class="overflow-x-auto custom-scroll">
-      <table class="w-full text-left">
+      <table class="detail-modal-table w-full text-left">
         <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
           <tr><th class="py-1.5 px-2">日付</th><th class="py-1.5 px-2">配信 / LIVE タイトル</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2 text-right">曲数</th></tr>
         </thead>
@@ -396,7 +404,8 @@ function showSetlistSessionsDetailModal(title, list, opts = {}) {
   } else {
     html = renderSessTable(list);
   }
-  openDetailModal(title, `${sessions.length}回`, html);
+  const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
+  openDetailModal(title, `${sessions.length}回${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
 }
 
 // レパートリー・初披露・定番曲・レア曲クリック用：重複を除いた一意の曲リスト
@@ -466,7 +475,7 @@ function renderUniqueSongsDetailModal() {
 
   const html = entries.length
     ? `${toolbarHtml}<div class="overflow-x-auto custom-scroll">
-        <table class="w-full text-left">
+        <table class="detail-modal-table w-full text-left">
           <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
             <tr>
               <th class="py-1.5 px-2">曲名</th>
