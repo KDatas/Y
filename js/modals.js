@@ -363,6 +363,69 @@ function renderUniqueSongsDetailModal() {
   openDetailModal(title, `${entries.length}曲（延べ ${list.length}回）`, html);
 }
 
+
+let currentEditThumbValue = '';
+
+function updateEditThumbPreviewUI(src, infoText = '') {
+  const box = document.getElementById('editThumbPreviewBox');
+  const clearBtn = document.getElementById('editThumbClearBtn');
+  const infoEl = document.getElementById('editThumbInfoText');
+  if (box) {
+    if (src) {
+      box.innerHTML = `<img src="${escapeHtml(src)}" alt="preview" class="w-full h-full object-cover" />`;
+    } else {
+      box.innerHTML = 'No Image';
+    }
+  }
+  if (clearBtn) clearBtn.classList.toggle('hidden', !src);
+  if (infoEl && infoText) infoEl.textContent = infoText;
+}
+
+function clearEditThumb() {
+  currentEditThumbValue = '';
+  const inp = document.getElementById('editThumbFileInput');
+  if (inp) inp.value = '';
+  updateEditThumbPreviewUI('', 'サムネイルを解除しました（「保存して反映」で確定します）。');
+}
+
+function onEditThumbFileSelected(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxW = 320;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxW) {
+          h = Math.max(1, Math.round(h * (maxW / w)));
+          w = maxW;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let dataUrl = canvas.toDataURL('image/webp', 0.75);
+        if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        }
+        currentEditThumbValue = dataUrl;
+        const kb = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+        updateEditThumbPreviewUI(dataUrl, `圧縮完了（${w}×${h}px / 約${kb}KB）。「保存して反映」で確定します。`);
+      } catch (err) {
+        console.error('Thumb compress error:', err);
+        showToast('⚠️ 画像の読み込みに失敗しました');
+      }
+    };
+    img.onerror = () => showToast('⚠️ 画像ファイルを開けませんでした');
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function openEditModal(kind, uid) {
   let item = null;
   if (kind === 'stream') item = appData.streams.find(x => x._uid === uid);
@@ -383,9 +446,15 @@ function openEditModal(kind, uid) {
   const flagInput = document.getElementById('editFieldFlag');
   const flagLabel = document.getElementById('editFieldFlagLabel');
 
+  const thumbWrap = document.getElementById('editFieldThumbWrap');
+  const thumbFileInp = document.getElementById('editThumbFileInput');
+
   titleInput.value = item.title || '';
   extraWrap.classList.add('hidden');
   flagWrap.classList.add('hidden');
+  if (thumbWrap) thumbWrap.classList.add('hidden');
+  if (thumbFileInp) thumbFileInp.value = '';
+  currentEditThumbValue = '';
 
   if (kind === 'stream') {
     document.getElementById('editModalHeading').textContent = '✏️ 配信ログを編集';
@@ -394,6 +463,14 @@ function openEditModal(kind, uid) {
     flagWrap.classList.remove('hidden');
     flagLabel.textContent = '配信回数カウントから除外する（接続エラー等）';
     flagInput.checked = !!item.isError;
+    if (thumbWrap) {
+      thumbWrap.classList.remove('hidden');
+      currentEditThumbValue = String(item.thumb || '').trim();
+      updateEditThumbPreviewUI(
+        currentEditThumbValue,
+        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。'
+      );
+    }
   } else if (kind === 'full') {
     document.getElementById('editModalHeading').textContent = '✏️ Full動画を編集';
     tagLabel.textContent = '種別 (Solo / Original / Collab / Live action)';
@@ -456,6 +533,11 @@ function saveEditModal() {
       const parsedTags = splitMultiValues(tagsVal);
       item.tags = parsedTags.length ? parsedTags : ['雑談'];
       item.isError = flagVal;
+      if (currentEditThumbValue) {
+        item.thumb = currentEditThumbValue;
+      } else {
+        delete item.thumb;
+      }
     }
   } else if (kind === 'full') {
     const item = appData.fullVideos.find(x => x._uid === uid);

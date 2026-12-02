@@ -316,6 +316,9 @@ def main():
         for s in streams:
             existing = s.get('thumb', '')
             if existing and not args.force:
+                if existing.startswith('data:image/'):
+                    skipped += 1
+                    continue
                 local_check = existing.lstrip('./')
                 if os.path.isfile(local_check):
                     skipped += 1
