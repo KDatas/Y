@@ -329,7 +329,7 @@ html.dark .cal-hol-label {
   color: #fda4af !important;
 }
 
-/* 詳細モーダル内テーブル：幅の狭い画面でも折り返さず横スクロールで統一 */
+/* 詳細モーダル内テーブル：基本は1行＋横スクロール、長いタイトルのみ最大3行まで折り返し */
 .detail-modal-table {
   width: max-content;
   min-width: 100%;
@@ -338,4 +338,22 @@ html.dark .cal-hol-label {
 .detail-modal-table th,
 .detail-modal-table td {
   white-space: nowrap !important;
+}
+.detail-modal-table td.detail-title-cell {
+  white-space: normal !important;
+  min-width: 14rem;
+  max-width: 24rem;
+}
+.detail-title-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.detail-group-highlight {
+  box-shadow: 0 0 0 2px #a855f7 !important;
+  transition: box-shadow 0.4s ease;
 }

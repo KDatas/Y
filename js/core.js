@@ -68,19 +68,73 @@ function filterBySelectedYear(arr) {
   return arr.filter(item => item.year === y);
 }
 
+function isLeapYear(y) {
+  return (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+}
+
 function getActiveMonthDivisor(streams, fulls, shorts, setlists, events) {
+  const now = new Date();
+  const todayYear = now.getFullYear();
+  const todayUtc = Date.UTC(todayYear, now.getMonth(), now.getDate());
+  const allItems = [
+    ...(appData.streams || []),
+    ...(appData.fullVideos || []),
+    ...(appData.shortVideos || []),
+    ...(appData.setlist || []),
+    ...(appData.events || [])
+  ];
+
+  // 全期間：最古データ日〜最新データ日（今日以前）の総日数を平均1か月日数(365.2425/12)で換算
   if (selectedYear === 'all') {
-    const ymSet = new Set();
-    [...streams, ...fulls, ...shorts, ...setlists, ...events].forEach(x => {
-      if (x && x.year && x.month) ymSet.add(`${x.year}-${x.month}`);
+    let minUtc = Infinity;
+    let maxUtc = -Infinity;
+    allItems.forEach(x => {
+      if (!x || !x.year || !x.month) return;
+      const d = x.day || 1;
+      const t = Date.UTC(x.year, x.month - 1, d);
+      if (t <= todayUtc) {
+        if (t < minUtc) minUtc = t;
+        if (t > maxUtc) maxUtc = t;
+      }
     });
-    return Math.max(1, ymSet.size);
+    if (minUtc === Infinity || maxUtc === -Infinity) {
+      const ymSet = new Set();
+      [...streams, ...fulls, ...shorts, ...setlists, ...events].forEach(x => {
+        if (x && x.year && x.month) ymSet.add(`${x.year}-${x.month}`);
+      });
+      return Math.max(1, ymSet.size);
+    }
+    const totalDays = Math.max(1, Math.floor((maxUtc - minUtc) / 86400000) + 1);
+    return totalDays / (365.2425 / 12);
   }
-  let maxM = 0;
-  [...streams, ...fulls, ...shorts, ...setlists, ...events].forEach(x => {
-    if (x && x.month > maxM) maxM = x.month;
+
+  const y = Number(selectedYear);
+  if (!y || isNaN(y)) return 12;
+
+  // 完了済みの過去年は丸1年（12.0か月）として計算
+  if (y < todayYear) {
+    return 12;
+  }
+
+  // 進行中の年：対象年内の全データから最新日（現在年は未来予定を除外するため今日以前）を取得し、年間日数比で月数換算
+  const yearStartUtc = Date.UTC(y, 0, 1);
+  const yearTotalDays = isLeapYear(y) ? 366 : 365;
+  let latestUtc = -Infinity;
+
+  allItems.forEach(x => {
+    if (!x || x.year !== y || !x.month) return;
+    const d = x.day || 1;
+    const t = Date.UTC(y, x.month - 1, d);
+    if (y === todayYear && t > todayUtc) return;
+    if (t > latestUtc) latestUtc = t;
   });
-  return Math.max(1, maxM || 12);
+
+  if (latestUtc === -Infinity) {
+    latestUtc = y === todayYear ? todayUtc : Date.UTC(y, 11, 31);
+  }
+
+  const elapsedDays = Math.min(yearTotalDays, Math.max(1, Math.floor((latestUtc - yearStartUtc) / 86400000) + 1));
+  return 12 * (elapsedDays / yearTotalDays);
 }
 
 // =========================================================================
@@ -140,7 +194,7 @@ function renderTopKPIs() {
 
   const mDiv = getActiveMonthDivisor(streams, fulls, shorts, setlists, events);
   const isSingleYear = selectedYear !== 'all';
-  const showForecast = isSingleYear && mDiv < 12;
+  const showForecast = isSingleYear && mDiv < 11.98;
 
   document.getElementById('kpiStreams').textContent = validStreams.length.toLocaleString();
   const sAvg = (validStreams.length / mDiv).toFixed(1);

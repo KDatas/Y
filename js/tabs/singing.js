@@ -75,7 +75,8 @@ function renderSingingSection() {
           }))
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
-        showSetlistSessionsDetailModal(`🗓️ ${m}月 開催配信・LIVE一覧（種別別）`, matched, { groups });
+        const clickedLabel = (sessDS[elems[0].datasetIndex] && sessDS[elems[0].datasetIndex].label) || '';
+        showSetlistSessionsDetailModal(`🗓️ ${m}月 開催配信・LIVE一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'setlistSessionsMonthlyBadge', monthDiv: mDiv },
@@ -113,7 +114,8 @@ function renderSingingSection() {
           }))
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
-        showSetlistDetailModal(`📅 ${m}月 歌唱曲一覧（種別別）`, matched, { groups });
+        const clickedLabel = (songsDS[elems[0].datasetIndex] && songsDS[elems[0].datasetIndex].label) || '';
+        showSetlistDetailModal(`📅 ${m}月 歌唱曲一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '曲', summaryElId: 'setlistMonthlyBadge', monthDiv: mDiv },

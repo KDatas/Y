@@ -258,7 +258,8 @@ function renderStreamingSection() {
         })).filter(g => g.items.length > 0);
         const matchedSet = new Set();
         groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
-        showStreamDetailModal(`📊 ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups });
+        const clickedLabel = (countDS[elems[0].datasetIndex] && countDS[elems[0].datasetIndex].label) || '';
+        showStreamDetailModal(`📊 ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'streamMonthlySummary', monthDiv: mDiv },
@@ -299,7 +300,8 @@ function renderStreamingSection() {
         })).filter(g => g.items.length > 0);
         const matchedSet = new Set();
         groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
-        showStreamDetailModal(`⏱️ ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups });
+        const clickedLabel = (hoursDS[elems[0].datasetIndex] && hoursDS[elems[0].datasetIndex].label) || '';
+        showStreamDetailModal(`⏱️ ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, fixed1: true, unit: 'h', summaryElId: 'streamHoursSummary', monthDiv: mDiv },

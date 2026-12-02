@@ -476,17 +476,18 @@ function openAutoCalDayModal(dateKey) {
           } else if ((it.source === 'full' || it.source === 'short') && it.raw && String(it.raw.url || '').trim()) {
             thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl);
           }
+          const cleanTitle = String(it.title || '').replace(/\r?\n+/g, ' ').trim();
           return `
-          <div class="overflow-x-auto custom-scroll rounded-xl bg-slate-50/80 border border-slate-100">
-            <div class="flex items-center justify-between gap-2.5 p-2.5 min-w-max">
-              <div class="flex items-center gap-2.5">
+          <div class="rounded-xl bg-slate-50/80 border border-slate-100">
+            <div class="flex items-center justify-between gap-2.5 p-2.5">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
                 ${thumbHtml}
-                <div>
-                  <div class="flex items-center gap-1.5 whitespace-nowrap">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-start gap-1.5">
                     <span class="text-sm shrink-0">${it.emoji}</span>
-                    <div class="font-bold text-slate-800 whitespace-nowrap">${escapeHtml(String(it.title || '').replace(/\r?\n+/g, ' '))}</div>
+                    <div class="font-bold text-slate-800 detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div>
                   </div>
-                  <div class="mt-1 flex flex-nowrap items-center gap-1.5">
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5">
                     ${renderColoredBadge(it.sub, it.color)}
                   </div>
                 </div>

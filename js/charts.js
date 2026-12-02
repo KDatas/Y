@@ -96,10 +96,6 @@ const barCenterLabelPlugin = {
       const { ctx, data } = chart;
       ctx.save();
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
-      ctx.shadowBlur = 3;
 
       data.datasets.forEach((ds, dsIdx) => {
         const meta = chart.getDatasetMeta(dsIdx);
@@ -108,12 +104,24 @@ const barCenterLabelPlugin = {
           const val = Number(ds.data[i]) || 0;
           if (!barEl || val <= 0) return;
           const barHeight = Math.abs(barEl.base - barEl.y);
-          if (barHeight < 13) return;
-          const centerY = (barEl.y + barEl.base) / 2;
-          const fontSize = barHeight < 18 ? 8.5 : 10;
-          ctx.font = `800 ${fontSize}px "Inter", "Noto Sans JP", sans-serif`;
           const textVal = opts.fixed1 ? val.toFixed(1) : String(Math.round(val * 10) / 10);
-          ctx.fillText(textVal, barEl.x, centerY);
+
+          if (barHeight >= 15) {
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
+            ctx.shadowBlur = 3;
+            const fontSize = barHeight < 19 ? 8.5 : 10;
+            ctx.font = `800 ${fontSize}px "Inter", "Noto Sans JP", sans-serif`;
+            ctx.fillText(textVal, barEl.x, (barEl.y + barEl.base) / 2);
+          } else {
+            ctx.textBaseline = 'bottom';
+            ctx.fillStyle = isDarkMode() ? '#e2e8f0' : '#334155';
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.font = '800 9.5px "Inter", "Noto Sans JP", sans-serif';
+            ctx.fillText(textVal, barEl.x, Math.max(12, barEl.y - 3));
+          }
         });
       });
       ctx.restore();

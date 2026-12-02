@@ -204,20 +204,22 @@ function renderArchiveComparison() {
           return appData.streams.filter(s => yrs.includes(s.year) && s.month === m);
         };
 
+        const clickedPair = pairs.find(p => p.idx === elems[0].datasetIndex);
+        const focusLabel = clickedPair ? clickedPair.label : '';
         const groups = pairs.map(p => ({ label: p.label, color: p.color, items: getItems(p.years) })).filter(g => g.items.length > 0);
         const allItems = Array.from(new Set(groups.flatMap(g => g.items)));
         if (metric === 'full') {
-          showVideoDetailModal(`🎬 ${m}月 Full動画比較一覧`, allItems, 'full', { groups });
+          showVideoDetailModal(`🎬 ${m}月 Full動画比較一覧`, allItems, 'full', { groups, focusLabel });
         } else if (metric === 'short') {
-          showVideoDetailModal(`📱 ${m}月 Short動画比較一覧`, allItems, 'short', { groups });
+          showVideoDetailModal(`📱 ${m}月 Short動画比較一覧`, allItems, 'short', { groups, focusLabel });
         } else if (metric === 'singing') {
-          showStreamDetailModal(`🎤 ${m}月 歌枠比較一覧`, allItems, { groups });
+          showStreamDetailModal(`🎤 ${m}月 歌枠比較一覧`, allItems, { groups, focusLabel });
         } else if (metric === 'songs') {
-          showSetlistDetailModal(`🎵 ${m}月 歌唱曲比較一覧`, allItems, { groups });
+          showSetlistDetailModal(`🎵 ${m}月 歌唱曲比較一覧`, allItems, { groups, focusLabel });
         } else if (metric === 'events') {
-          showEventDetailModal(`🎪 ${m}月 イベント比較一覧`, allItems, { groups });
+          showEventDetailModal(`🎪 ${m}月 イベント比較一覧`, allItems, { groups, focusLabel });
         } else {
-          showStreamDetailModal(`🎙️ ${m}月 配信比較一覧`, allItems, { groups });
+          showStreamDetailModal(`🎙️ ${m}月 配信比較一覧`, allItems, { groups, focusLabel });
         }
       },
       plugins: {
@@ -490,15 +492,15 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     return [];
   };
 
-  const showStyleGroupedModal = (modalTitle, groups) => {
+  const showStyleGroupedModal = (modalTitle, groups, focusLabel = '') => {
     const activeGroups = (groups || []).filter(g => g.items && g.items.length > 0);
     const allItems = Array.from(new Set(activeGroups.flatMap(g => g.items)));
     if (styleShiftMode === 'eventChannel') {
-      showEventDetailModal(modalTitle, allItems, { groups: activeGroups });
+      showEventDetailModal(modalTitle, allItems, { groups: activeGroups, focusLabel });
     } else if (styleShiftMode === 'fullType') {
-      showVideoDetailModal(modalTitle, allItems, 'full', { groups: activeGroups });
+      showVideoDetailModal(modalTitle, allItems, 'full', { groups: activeGroups, focusLabel });
     } else {
-      showStreamDetailModal(modalTitle, allItems, { groups: activeGroups });
+      showStreamDetailModal(modalTitle, allItems, { groups: activeGroups, focusLabel });
     }
   };
 
@@ -526,8 +528,10 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
           color: p.color,
           items: getStyleItems(p.years, catObj)
         }));
+        const clickedPair = pairs.find(p => p.idx === elems[0].datasetIndex);
+        const focusLabel = clickedPair ? clickedPair.label : '';
         const iconMap = { time: '🕐', duration: '⏱️', streamCat: '🎙️', eventChannel: '🎪', fullType: '🎬' };
-        showStyleGroupedModal(`${iconMap[styleShiftMode] || '📊'} 「${catObj.label}」比較一覧`, groups);
+        showStyleGroupedModal(`${iconMap[styleShiftMode] || '📊'} 「${catObj.label}」比較一覧`, groups, focusLabel);
       },
       plugins: {
         legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } },
@@ -602,7 +606,9 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
           eventChannel: '🎪 イベント種別 一覧',
           fullType: '🎬 動画種別 Full一覧'
         };
-        showStyleGroupedModal(`${y}年 ${modeTitleMap[styleShiftMode] || '詳細一覧'}`, groups);
+        const clickedCat = trendCategories[elems[0].datasetIndex];
+        const focusLabel = clickedCat ? clickedCat.label : '';
+        showStyleGroupedModal(`${y}年 ${modeTitleMap[styleShiftMode] || '詳細一覧'}`, groups, focusLabel);
       },
       plugins: {
         legend: { position: 'bottom', reverse: styleShiftMode === 'time', labels: { font: { size: 10 }, boxWidth: 10 } },
@@ -767,7 +773,7 @@ function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
     const short = (m.short || []).reduce((a, b) => a + b, 0);
     const singing = (m.singing || []).reduce((a, b) => a + b, 0);
     const songs = (m.songs || []).reduce((a, b) => a + b, 0);
-    const events = (m.events || []).reduce((a, b) => a + b, 0);
+    const events = (m.summaryEvents || m.events || []).reduce((a, b) => a + b, 0);
     return { y, streams, hours, avgSec, full, short, singing, songs, events };
   });
 
@@ -794,7 +800,7 @@ function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
         <th class="py-1.5 px-2 whitespace-nowrap">Short動画</th>
         <th class="py-1.5 px-2 whitespace-nowrap">歌枠回数</th>
         <th class="py-1.5 px-2 whitespace-nowrap">歌唱曲数</th>
-        <th class="py-1.5 px-2 rounded-tr-lg whitespace-nowrap">イベント</th>
+        <th class="py-1.5 px-2 rounded-tr-lg whitespace-nowrap" title="特典会を除くイベント回数">イベント*</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-100 font-mono">

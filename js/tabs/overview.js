@@ -76,7 +76,8 @@ function buildMonthlyMatrix(years) {
       singing: Array(12).fill(0),
       songs: Array(12).fill(0),
       events: Array(12).fill(0),
-      radarEvents: Array(12).fill(0)
+      radarEvents: Array(12).fill(0),
+      summaryEvents: Array(12).fill(0)
     };
   });
 
@@ -107,6 +108,7 @@ function buildMonthlyMatrix(years) {
     if (matrix[e.year] && e.month >= 1 && e.month <= 12) {
       matrix[e.year].events[e.month - 1] += 1;
       if (isRadarTargetEvent(e)) matrix[e.year].radarEvents[e.month - 1] += 1;
+      if (!isTokutenkaiEvent(e)) matrix[e.year].summaryEvents[e.month - 1] += 1;
     }
   });
 
@@ -308,7 +310,7 @@ function renderOverviewSection() {
         },
         scales: {
           x: { grid: { display: false }, ticks: { font: { size: 10 } } },
-          y: { beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } }
+          y: { beginAtZero: true, grace: '8%', ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } }
         }
       }
     });

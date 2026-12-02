@@ -168,6 +168,12 @@ function isRadarTargetEvent(ev) {
   return targetRegex.test(`${type} ${title}`);
 }
 
+function isTokutenkaiEvent(ev) {
+  if (!ev) return false;
+  const type = String(ev.type || '').trim();
+  return /特典会/i.test(type);
+}
+
 function normalizeSetlistType(rawType) {
   const s = String(rawType || '').trim();
   if (!s) return '歌枠';

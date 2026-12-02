@@ -75,7 +75,8 @@ function renderMusicSection() {
           }))
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
-        showVideoDetailModal(`🎵 ${m}月 Full動画一覧（種別別）`, matched, 'full', { groups });
+        const clickedLabel = (fullMonthlyDS[elems[0].datasetIndex] && fullMonthlyDS[elems[0].datasetIndex].label) || '';
+        showVideoDetailModal(`🎵 ${m}月 Full動画一覧（種別別）`, matched, 'full', { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '本', summaryElId: 'fullMonthlySummary', monthDiv: mDiv },
@@ -143,7 +144,8 @@ function renderMusicSection() {
           }))
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
-        showVideoDetailModal(`💿 ${m}月 Short動画一覧（分類別）`, matched, 'short', { groups });
+        const clickedLabel = (shortMonthlyDS[elems[0].datasetIndex] && shortMonthlyDS[elems[0].datasetIndex].label) || '';
+        showVideoDetailModal(`💿 ${m}月 Short動画一覧（分類別）`, matched, 'short', { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '本', summaryElId: 'shortMonthlySummary', monthDiv: mDiv },

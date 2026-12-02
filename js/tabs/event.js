@@ -88,7 +88,8 @@ function renderEventSection() {
           }))
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
-        showEventDetailModal(`📅 ${m}月 イベント一覧（種別別）`, matched, { groups });
+        const clickedLabel = (evMonthlyDS[elems[0].datasetIndex] && evMonthlyDS[elems[0].datasetIndex].label) || '';
+        showEventDetailModal(`📅 ${m}月 イベント一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'badgeEventCount' },
@@ -170,10 +171,10 @@ function openEventSetlistModal(dateStr, eventTitle) {
               <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold shrink-0">${rows.length}曲</span>
             </div>
             <div class="overflow-x-auto custom-scroll bg-white rounded-lg border border-slate-100">
-              <div class="divide-y divide-slate-100 min-w-max">
+              <div class="divide-y divide-slate-100">
                 ${rows.map(r => `
-                  <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 text-[11px] hover:bg-purple-50/40 whitespace-nowrap">
-                    <span class="font-bold text-slate-800 whitespace-nowrap">${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}</span>
+                  <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 text-[11px] hover:bg-purple-50/40">
+                    <span class="font-bold text-slate-800 detail-title-clamp min-w-0 flex-1" title="${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}">${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}</span>
                     ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
                   </div>
                 `).join('')}
