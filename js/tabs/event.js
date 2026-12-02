@@ -74,15 +74,21 @@ function renderEventSection() {
     data: { labels: months, datasets: evMonthlyDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const ds = evMonthlyDS[elems[0].datasetIndex];
-        const tp = ds ? ds.label : '';
-        const list = tp
-          ? events.filter(e => e.month === m && (e.type || 'その他') === tp)
-          : events.filter(e => e.month === m);
-        showEventDetailModal(tp ? `📅 ${m}月「${tp}」一覧` : `📅 ${m}月 イベント一覧`, list);
+        const monthList = events.filter(e => e.month === m);
+        const groups = evMonthlyDS
+          .map((ds, idx) => ({ ds, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx))
+          .map(({ ds }) => ({
+            label: ds.label,
+            color: ds.backgroundColor,
+            items: monthList.filter(e => (e.type || 'その他') === ds.label)
+          }))
+          .filter(g => g.items.length > 0);
+        const matched = groups.flatMap(g => g.items);
+        showEventDetailModal(`📅 ${m}月 イベント一覧（種別別）`, matched, { groups });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'badgeEventCount' },
@@ -163,13 +169,15 @@ function openEventSetlistModal(dateStr, eventTitle) {
               <span class="text-xs font-black text-purple-700 truncate">🎤 ${escapeHtml(stTitle)}</span>
               <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold shrink-0">${rows.length}曲</span>
             </div>
-            <div class="divide-y divide-slate-100 bg-white rounded-lg border border-slate-100 overflow-hidden">
-              ${rows.map(r => `
-                <div class="flex items-center justify-between gap-2 px-2.5 py-1 text-[11px] hover:bg-purple-50/40">
-                  <span class="font-bold text-slate-800 truncate">${escapeHtml(r.title)}</span>
-                  ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
-                </div>
-              `).join('')}
+            <div class="overflow-x-auto custom-scroll bg-white rounded-lg border border-slate-100">
+              <div class="divide-y divide-slate-100 min-w-max">
+                ${rows.map(r => `
+                  <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 text-[11px] hover:bg-purple-50/40 whitespace-nowrap">
+                    <span class="font-bold text-slate-800 whitespace-nowrap">${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}</span>
+                    ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
+                  </div>
+                `).join('')}
+              </div>
             </div>
           </div>
         `).join('')}

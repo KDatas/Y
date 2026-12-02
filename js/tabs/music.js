@@ -61,15 +61,21 @@ function renderMusicSection() {
     data: { labels: months, datasets: fullMonthlyDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const ds = fullMonthlyDS[elems[0].datasetIndex];
-        const tp = ds ? ds.label : '';
-        const list = tp
-          ? fullsAll.filter(v => v.month === m && (v.type || 'Solo') === tp)
-          : fullsAll.filter(v => v.month === m);
-        showVideoDetailModal(tp ? `🎵 ${m}月「${tp}」Full動画一覧` : `🎵 ${m}月 Full動画一覧`, list, 'full');
+        const monthList = fullsAll.filter(v => v.month === m);
+        const groups = fullMonthlyDS
+          .map((ds, idx) => ({ ds, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx))
+          .map(({ ds }) => ({
+            label: ds.label,
+            color: ds.backgroundColor,
+            items: monthList.filter(v => (v.type || 'Solo') === ds.label)
+          }))
+          .filter(g => g.items.length > 0);
+        const matched = groups.flatMap(g => g.items);
+        showVideoDetailModal(`🎵 ${m}月 Full動画一覧（種別別）`, matched, 'full', { groups });
       },
       plugins: {
         barTotal: { enabled: true, unit: '本', summaryElId: 'fullMonthlySummary', monthDiv: mDiv },
@@ -123,15 +129,21 @@ function renderMusicSection() {
     data: { labels: months, datasets: shortMonthlyDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const ds = shortMonthlyDS[elems[0].datasetIndex];
-        const cat = ds ? ds.label : '';
-        const list = cat
-          ? shortsAll.filter(v => v.month === m && v.category === cat)
-          : shortsAll.filter(v => v.month === m);
-        showVideoDetailModal(cat ? `💿 ${m}月「${cat}」Short動画一覧` : `💿 ${m}月 Short動画一覧`, list, 'short');
+        const monthList = shortsAll.filter(v => v.month === m);
+        const groups = shortMonthlyDS
+          .map((ds, idx) => ({ ds, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx))
+          .map(({ ds }) => ({
+            label: ds.label,
+            color: ds.backgroundColor,
+            items: monthList.filter(v => v.category === ds.label)
+          }))
+          .filter(g => g.items.length > 0);
+        const matched = groups.flatMap(g => g.items);
+        showVideoDetailModal(`💿 ${m}月 Short動画一覧（分類別）`, matched, 'short', { groups });
       },
       plugins: {
         barTotal: { enabled: true, unit: '本', summaryElId: 'shortMonthlySummary', monthDiv: mDiv },

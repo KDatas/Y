@@ -61,15 +61,21 @@ function renderSingingSection() {
     data: { labels: months, datasets: sessDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const ds = sessDS[elems[0].datasetIndex];
-        const tp = ds ? ds.label : '';
-        const list = tp
-          ? setlists.filter(r => r.month === m && normalizeSetlistType(r.type) === tp)
-          : setlists.filter(r => r.month === m);
-        showSetlistSessionsDetailModal(tp ? `🗓️ ${m}月「${tp}」開催一覧` : `🗓️ ${m}月 開催配信・LIVE一覧`, list);
+        const monthList = setlists.filter(r => r.month === m);
+        const groups = sessDS
+          .map((ds, idx) => ({ ds, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx))
+          .map(({ ds }) => ({
+            label: ds.label,
+            color: ds.backgroundColor,
+            items: monthList.filter(r => normalizeSetlistType(r.type) === ds.label)
+          }))
+          .filter(g => g.items.length > 0);
+        const matched = groups.flatMap(g => g.items);
+        showSetlistSessionsDetailModal(`🗓️ ${m}月 開催配信・LIVE一覧（種別別）`, matched, { groups });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'setlistSessionsMonthlyBadge', monthDiv: mDiv },
@@ -93,15 +99,21 @@ function renderSingingSection() {
     data: { labels: months, datasets: songsDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const ds = songsDS[elems[0].datasetIndex];
-        const tp = ds ? ds.label : '';
-        const list = tp
-          ? setlists.filter(r => r.month === m && normalizeSetlistType(r.type) === tp)
-          : setlists.filter(r => r.month === m);
-        showSetlistDetailModal(tp ? `📅 ${m}月「${tp}」歌唱曲一覧` : `📅 ${m}月 歌唱曲一覧`, list);
+        const monthList = setlists.filter(r => r.month === m);
+        const groups = songsDS
+          .map((ds, idx) => ({ ds, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx))
+          .map(({ ds }) => ({
+            label: ds.label,
+            color: ds.backgroundColor,
+            items: monthList.filter(r => normalizeSetlistType(r.type) === ds.label)
+          }))
+          .filter(g => g.items.length > 0);
+        const matched = groups.flatMap(g => g.items);
+        showSetlistDetailModal(`📅 ${m}月 歌唱曲一覧（種別別）`, matched, { groups });
       },
       plugins: {
         barTotal: { enabled: true, unit: '曲', summaryElId: 'setlistMonthlyBadge', monthDiv: mDiv },

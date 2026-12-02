@@ -187,24 +187,37 @@ function renderArchiveComparison() {
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const dsIdx = elems[0].datasetIndex;
-        const targetYears = dsIdx === 0 ? [yA] : poolB;
-        const targetLbl = dsIdx === 0 ? `${yA}年${m}月` : `${labelB} ${m}月`;
+        const pairs = [
+          { idx: 0, label: `${yA}年`, color: '#9333ea', years: [yA] },
+          { idx: 1, label: labelB, color: '#0ea5e9', years: poolB }
+        ].filter(p => !chart || chart.isDatasetVisible(p.idx));
+
+        const getItems = (yrs) => {
+          if (metric === 'full') return appData.fullVideos.filter(v => yrs.includes(v.year) && v.month === m);
+          if (metric === 'short') return appData.shortVideos.filter(v => yrs.includes(v.year) && v.month === m);
+          if (metric === 'singing') return appData.streams.filter(s => yrs.includes(s.year) && s.month === m && isSingingStream(s));
+          if (metric === 'songs') return appData.setlist.filter(r => !isSetlistRowExcluded(r) && yrs.includes(r.year) && r.month === m);
+          if (metric === 'events') return appData.events.filter(e => yrs.includes(e.year) && e.month === m);
+          return appData.streams.filter(s => yrs.includes(s.year) && s.month === m);
+        };
+
+        const groups = pairs.map(p => ({ label: p.label, color: p.color, items: getItems(p.years) })).filter(g => g.items.length > 0);
+        const allItems = Array.from(new Set(groups.flatMap(g => g.items)));
         if (metric === 'full') {
-          showVideoDetailModal(`🎬 ${targetLbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'full');
+          showVideoDetailModal(`🎬 ${m}月 Full動画比較一覧`, allItems, 'full', { groups });
         } else if (metric === 'short') {
-          showVideoDetailModal(`📱 ${targetLbl} Short動画一覧`, appData.shortVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'short');
+          showVideoDetailModal(`📱 ${m}月 Short動画比較一覧`, allItems, 'short', { groups });
         } else if (metric === 'singing') {
-          showStreamDetailModal(`🎤 ${targetLbl} 歌枠一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m && isSingingStream(s)));
+          showStreamDetailModal(`🎤 ${m}月 歌枠比較一覧`, allItems, { groups });
         } else if (metric === 'songs') {
-          showSetlistDetailModal(`🎵 ${targetLbl} 歌唱曲一覧`, appData.setlist.filter(r => !isSetlistRowExcluded(r) && targetYears.includes(r.year) && r.month === m));
+          showSetlistDetailModal(`🎵 ${m}月 歌唱曲比較一覧`, allItems, { groups });
         } else if (metric === 'events') {
-          showEventDetailModal(`🎪 ${targetLbl} イベント一覧`, appData.events.filter(e => targetYears.includes(e.year) && e.month === m));
+          showEventDetailModal(`🎪 ${m}月 イベント比較一覧`, allItems, { groups });
         } else {
-          showStreamDetailModal(`🎙️ ${targetLbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m));
+          showStreamDetailModal(`🎙️ ${m}月 配信比較一覧`, allItems, { groups });
         }
       },
       plugins: {
@@ -446,39 +459,46 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     pairWrap.style.height = `${Math.max(224, pairCategories.length * 30)}px`;
   }
 
-  const openStyleDetail = (targetYears, targetLabel, catObj) => {
-    const titleSuffix = catObj ? `「${catObj.label}」` : '';
+  const getStyleItems = (targetYears, catObj) => {
     if (styleShiftMode === 'time') {
-      const list = appData.streams.filter(s =>
+      return appData.streams.filter(s =>
         !s.isError && targetYears.includes(s.year) && (!catObj || getTimeBandKey(s.hour) === catObj.key)
       );
-      showStreamDetailModal(`🕐 ${targetLabel} 時間帯${titleSuffix} 配信一覧`, list);
     } else if (styleShiftMode === 'duration') {
-      const list = appData.streams.filter(s =>
+      return appData.streams.filter(s =>
         !s.isError && targetYears.includes(s.year) && (!catObj || getDurationBandKey(getStreamSeconds(s)) === catObj.key)
       );
-      showStreamDetailModal(`⏱️ ${targetLabel} 配信時間${titleSuffix} 配信一覧`, list);
     } else if (styleShiftMode === 'streamCat') {
-      const list = appData.streams.filter(s => {
+      return appData.streams.filter(s => {
         if (s.isError || !targetYears.includes(s.year)) return false;
         if (!catObj) return true;
         const tags = (s.tags && s.tags.length ? s.tags : ['雑談']).map(t => String(t || '').trim() || '雑談');
         return tags.includes(catObj.key);
       });
-      showStreamDetailModal(`🎙️ ${targetLabel} カテゴリ${titleSuffix} 配信一覧`, list);
     } else if (styleShiftMode === 'eventChannel') {
-      const list = appData.events.filter(e => {
+      return appData.events.filter(e => {
         if (!targetYears.includes(e.year)) return false;
         if (!catObj) return true;
         const tp = String(e.type || '').trim() || 'その他';
         return tp === catObj.key;
       });
-      showEventDetailModal(`🎪 ${targetLabel} イベント種別${titleSuffix} 一覧`, list);
     } else if (styleShiftMode === 'fullType') {
-      const list = appData.fullVideos.filter(v =>
+      return appData.fullVideos.filter(v =>
         targetYears.includes(v.year) && (!catObj || (v.type || 'Solo').trim() === catObj.key)
       );
-      showVideoDetailModal(`🎬 ${targetLabel} Full動画${titleSuffix} 一覧`, list, 'full');
+    }
+    return [];
+  };
+
+  const showStyleGroupedModal = (modalTitle, groups) => {
+    const activeGroups = (groups || []).filter(g => g.items && g.items.length > 0);
+    const allItems = Array.from(new Set(activeGroups.flatMap(g => g.items)));
+    if (styleShiftMode === 'eventChannel') {
+      showEventDetailModal(modalTitle, allItems, { groups: activeGroups });
+    } else if (styleShiftMode === 'fullType') {
+      showVideoDetailModal(modalTitle, allItems, 'full', { groups: activeGroups });
+    } else {
+      showStreamDetailModal(modalTitle, allItems, { groups: activeGroups });
     }
   };
 
@@ -494,13 +514,20 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     options: {
       indexAxis: 'y',
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
-        const catIdx = elems[0].index;
-        const dsIdx = elems[0].datasetIndex;
-        const targetYears = dsIdx === 0 ? [yA] : poolB;
-        const targetLabel = dsIdx === 0 ? `${yA}年` : labelB;
-        openStyleDetail(targetYears, targetLabel, pairCategories[catIdx]);
+        const catObj = pairCategories[elems[0].index];
+        const pairs = [
+          { idx: 0, label: `${yA}年`, color: '#9333ea', years: [yA] },
+          { idx: 1, label: labelB, color: '#0ea5e9', years: poolB }
+        ].filter(p => !chart || chart.isDatasetVisible(p.idx));
+        const groups = pairs.map(p => ({
+          label: p.label,
+          color: p.color,
+          items: getStyleItems(p.years, catObj)
+        }));
+        const iconMap = { time: '🕐', duration: '⏱️', streamCat: '🎙️', eventChannel: '🎪', fullType: '🎬' };
+        showStyleGroupedModal(`${iconMap[styleShiftMode] || '📊'} 「${catObj.label}」比較一覧`, groups);
       },
       plugins: {
         legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } },
@@ -556,11 +583,26 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     data: { labels: yearsAsc.map(y => `${y}年`), datasets: trendDatasets },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const y = yearsAsc[elems[0].index];
-        const catObj = trendCategories[elems[0].datasetIndex];
-        openStyleDetail([y], `${y}年`, catObj);
+        const visibleTrend = trendCategories
+          .map((catObj, idx) => ({ catObj, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx));
+        if (styleShiftMode === 'time') visibleTrend.reverse();
+        const groups = visibleTrend.map(({ catObj }) => ({
+          label: catObj.label,
+          color: catObj.color,
+          items: getStyleItems([y], catObj)
+        }));
+        const modeTitleMap = {
+          time: '🕐 時間帯別 配信一覧',
+          duration: '⏱️ 配信時間別 一覧',
+          streamCat: '🎙️ カテゴリ別 配信一覧',
+          eventChannel: '🎪 イベント種別 一覧',
+          fullType: '🎬 動画種別 Full一覧'
+        };
+        showStyleGroupedModal(`${y}年 ${modeTitleMap[styleShiftMode] || '詳細一覧'}`, groups);
       },
       plugins: {
         legend: { position: 'bottom', reverse: styleShiftMode === 'time', labels: { font: { size: 10 }, boxWidth: 10 } },

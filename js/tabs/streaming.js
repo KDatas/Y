@@ -240,17 +240,25 @@ function renderStreamingSection() {
     data: { labels: months, datasets: countDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const ds = countDS[elems[0].datasetIndex];
-        let filtered = validStreams.filter(s => s.month === m);
-        let title = `📊 ${m}月 配信一覧`;
-        if (ds && typeof ds._filterFn === 'function') {
-          filtered = filtered.filter(ds._filterFn);
-          title = `📊 ${m}月「${ds.label}」配信一覧`;
+        const monthList = validStreams.filter(s => s.month === m);
+        if (streamViewMode === 'total') {
+          showStreamDetailModal(`📊 ${m}月 配信一覧`, monthList);
+          return;
         }
-        showStreamDetailModal(title, filtered);
+        const orderedDS = countDS.map((ds, idx) => ({ ds, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx));
+        if (reverseLegend) orderedDS.reverse();
+        const groups = orderedDS.map(({ ds }) => ({
+          label: ds.label,
+          color: ds.backgroundColor,
+          items: typeof ds._filterFn === 'function' ? monthList.filter(ds._filterFn) : monthList
+        })).filter(g => g.items.length > 0);
+        const matchedSet = new Set();
+        groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
+        showStreamDetailModal(`📊 ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'streamMonthlySummary', monthDiv: mDiv },
@@ -273,17 +281,25 @@ function renderStreamingSection() {
     data: { labels: months, datasets: hoursDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems) => {
+      onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const ds = hoursDS[elems[0].datasetIndex];
-        let filtered = streams.filter(s => s.month === m);
-        let title = `⏱️ ${m}月 配信一覧`;
-        if (ds && typeof ds._filterFn === 'function') {
-          filtered = filtered.filter(ds._filterFn);
-          title = `⏱️ ${m}月「${ds.label}」配信一覧`;
+        const monthList = streams.filter(s => s.month === m);
+        if (streamViewMode === 'total') {
+          showStreamDetailModal(`⏱️ ${m}月 配信一覧`, monthList);
+          return;
         }
-        showStreamDetailModal(title, filtered);
+        const orderedDS = hoursDS.map((ds, idx) => ({ ds, idx }))
+          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx));
+        if (reverseLegend) orderedDS.reverse();
+        const groups = orderedDS.map(({ ds }) => ({
+          label: ds.label,
+          color: ds.backgroundColor,
+          items: typeof ds._filterFn === 'function' ? monthList.filter(ds._filterFn) : monthList
+        })).filter(g => g.items.length > 0);
+        const matchedSet = new Set();
+        groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
+        showStreamDetailModal(`⏱️ ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups });
       },
       plugins: {
         barTotal: { enabled: true, fixed1: true, unit: 'h', summaryElId: 'streamHoursSummary', monthDiv: mDiv },
