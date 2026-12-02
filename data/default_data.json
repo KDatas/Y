@@ -17002,7 +17002,8 @@
       ],
       "seconds": 3472,
       "hours": 0.964,
-      "isError": false
+      "isError": false,
+      "thumb": "./images/thumbs/manual/1.jpg"
     },
     {
       "_uid": "st_mx4imqfp_10wxn",
@@ -18233,7 +18234,7 @@
       "seconds": 0,
       "hours": 0,
       "isError": false,
-      "thumb": "./images/thumbs/2019/201912282150_st_mx0niwcz_3bkl8.webp"
+      "thumb": "./images/thumbs/manual/2.jpg"
     },
     {
       "_uid": "st_mx4imqfp_ra91y",
@@ -49792,7 +49793,8 @@
       ],
       "seconds": 0,
       "hours": 0,
-      "isError": false
+      "isError": false,
+      "thumb": "./images/thumbs/manual/3.jpeg"
     },
     {
       "_uid": "st_mx4imqfs_cti12",
