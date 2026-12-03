@@ -357,3 +357,24 @@ html.dark .cal-hol-label {
   box-shadow: 0 0 0 2px #a855f7 !important;
   transition: box-shadow 0.4s ease;
 }
+
+/* 詳細ログ・一覧テーブル：長いタイトルは最大2行まで折り返し、それ以上は省略 */
+.log-title-cell {
+  white-space: normal !important;
+  min-width: 12rem;
+  max-width: 28rem;
+}
+.log-title-cell-compact {
+  white-space: normal !important;
+  min-width: 9rem;
+  max-width: 16rem;
+}
+.log-title-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
