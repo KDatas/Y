@@ -69,7 +69,7 @@ function toggleAutoCalThumbPanel() {
 }
 
 function shouldShowAutoCalItemThumb(it) {
-  if (!it) return false;
+  if (!it || it.isExcluded) return false;
   if (autoCalThumbHiddenSources.has(it.source)) return false;
   if (it.source === 'stream') {
     const tags = Array.isArray(it.tags) ? it.tags : [];
@@ -139,7 +139,7 @@ function renderAutoCalThumbFilters() {
   const srcWrap = document.getElementById('autoCalThumbSourceFilters');
   if (srcWrap) {
     srcWrap.innerHTML = AUTO_CAL_SOURCES.map(src => {
-      const thumbCnt = rawItems.filter(it => it.source === src.key && getAutoCalItemThumbUrl(it) !== '').length;
+      const thumbCnt = rawItems.filter(it => !it.isExcluded && it.source === src.key && getAutoCalItemThumbUrl(it) !== '').length;
       const hidden = autoCalThumbHiddenSources.has(src.key);
       const style = !hidden
         ? `background-color:${src.color}; color:#ffffff; border:1px solid ${src.color};`
@@ -153,7 +153,7 @@ function renderAutoCalThumbFilters() {
     const tagCounts = {};
     const tagThumbCounts = {};
     rawItems.filter(it => it.source === 'stream').forEach(it => {
-      const hasThumb = getAutoCalItemThumbUrl(it) !== '';
+      const hasThumb = !it.isExcluded && getAutoCalItemThumbUrl(it) !== '';
       (it.tags || []).forEach(t => {
         tagCounts[t] = (tagCounts[t] || 0) + 1;
         if (hasThumb) tagThumbCounts[t] = (tagThumbCounts[t] || 0) + 1;
@@ -203,16 +203,21 @@ function renderAutoCalThumbFilters() {
 }
 
 function renderAutoCalChipHtml(it, isYearView = false) {
-  const thumbSrc = shouldShowAutoCalItemThumb(it) ? getAutoCalItemThumbUrl(it) : '';
+  const isExcl = !!it.isExcluded;
+  const thumbSrc = (!isExcl && shouldShowAutoCalItemThumb(it)) ? getAutoCalItemThumbUrl(it) : '';
   const safeTitle = escapeHtml(it.title);
   const safeSub = escapeHtml(it.sub);
-  const style = `background-color:${it.color}1a; color:${it.color}; border-color:${it.color}44;`;
+  const tipSuffix = isExcl ? ' · 回数除外' : '';
+  const style = isExcl ? '' : `background-color:${it.color}1a; color:${it.color}; border-color:${it.color}44;`;
 
   if (thumbSrc) {
     const safeSrc = escapeHtml(thumbSrc);
+    const thumbPos = (it.raw && it.raw.thumbPos && typeof normalizeThumbPos === 'function')
+      ? `object-position:${normalizeThumbPos(it.raw.thumbPos)};`
+      : '';
     if (isYearView) {
       return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
-        <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.style.display='none'" /></div>
+        <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>
         <div class="flex items-start gap-1 min-w-0">
           <span class="shrink-0 leading-tight">${it.emoji}</span>
           <span class="cal-title-ellipsis font-bold text-slate-800 flex-1">${safeTitle}</span>
@@ -220,7 +225,7 @@ function renderAutoCalChipHtml(it, isYearView = false) {
       </button>`;
     }
     return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
-      <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.style.display='none'" /></div>
+      <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>
       <div class="flex items-start gap-1 min-w-0">
         <span class="shrink-0 leading-tight">${it.emoji}</span>
         <div class="min-w-0 flex-1">
@@ -231,17 +236,20 @@ function renderAutoCalChipHtml(it, isYearView = false) {
     </button>`;
   }
 
+  const exclChipCls = isExcl ? ' cal-item-excluded' : '';
+  const titleCls = isExcl ? 'line-through text-slate-400 font-semibold' : 'font-bold text-slate-800';
+
   if (isYearView) {
-    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full" style="${style}" title="${safeTitle} (${safeSub})">
-      <span class="shrink-0 leading-tight">${it.emoji}</span>
-      <span class="cal-title-ellipsis font-bold text-slate-800 flex-1">${safeTitle}</span>
+    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="${safeTitle} (${safeSub}${tipSuffix})">
+      <span class="shrink-0 leading-tight ${isExcl ? 'opacity-60' : ''}">${it.emoji}</span>
+      <span class="cal-title-ellipsis ${titleCls} flex-1">${safeTitle}</span>
     </button>`;
   }
-  return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full" style="${style}" title="${safeTitle} (${safeSub})">
-    <span class="shrink-0 leading-tight">${it.emoji}</span>
+  return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="${safeTitle} (${safeSub}${tipSuffix})">
+    <span class="shrink-0 leading-tight ${isExcl ? 'opacity-60' : ''}">${it.emoji}</span>
     <div class="min-w-0 flex-1">
-      <div class="font-bold text-slate-800 leading-snug line-clamp-2">${safeTitle}</div>
-      <div class="text-[9px] opacity-80 truncate">${safeSub}</div>
+      <div class="${titleCls} leading-snug line-clamp-2">${safeTitle}</div>
+      <div class="text-[9px] opacity-80 truncate">${safeSub}${isExcl ? ' · 除外' : ''}</div>
     </div>
   </button>`;
 }
@@ -300,9 +308,9 @@ function toggleAutoCalFilterPanel() {
 function getAutoCalYearRawItems(year) {
   const items = [];
 
-  // 1. 配信（Streaming）：エラー除外以外をすべて対象
+  // 1. 配信（Streaming）：回数除外も含めて取得（除外は斜線入り・サムネ非表示）
   (appData.streams || []).forEach(s => {
-    if (s.year !== year || s.isError) return;
+    if (s.year !== year) return;
     const tags = (s.tags && s.tags.length) ? s.tags : ['雑談'];
     const primaryTag = tags[0];
     const mm = String(s.month).padStart(2, '0');
@@ -311,6 +319,7 @@ function getAutoCalYearRawItems(year) {
     items.push({
       uid: s._uid,
       source: 'stream',
+      isExcluded: !!s.isError,
       dateKey: `${year}-${mm}-${dd}`,
       year: s.year, month: s.month, day: s.day,
       sortKey: s.sortKey || `${year}${mm}${dd}0000`,
@@ -323,14 +332,15 @@ function getAutoCalYearRawItems(year) {
     });
   });
 
-  // 2. Full動画（Song）：回数除外以外を対象
+  // 2. Full動画（Song）：回数除外も含めて取得（除外は斜線入り・サムネ非表示）
   (appData.fullVideos || []).forEach(v => {
-    if (v.year !== year || isFullVideoExcluded(v)) return;
+    if (v.year !== year) return;
     const mm = String(v.month).padStart(2, '0');
     const dd = String(v.day).padStart(2, '0');
     items.push({
       uid: v._uid,
       source: 'full',
+      isExcluded: isFullVideoExcluded(v),
       dateKey: `${year}-${mm}-${dd}`,
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0001`,
@@ -343,14 +353,15 @@ function getAutoCalYearRawItems(year) {
     });
   });
 
-  // 3. Short動画（Short）：Xのみ除外以外を対象
+  // 3. Short動画（Short）：回数除外も含めて取得（除外は斜線入り・サムネ非表示）
   (appData.shortVideos || []).forEach(v => {
-    if (v.year !== year || v.isExcluded) return;
+    if (v.year !== year) return;
     const mm = String(v.month).padStart(2, '0');
     const dd = String(v.day).padStart(2, '0');
     items.push({
       uid: v._uid,
       source: 'short',
+      isExcluded: !!v.isExcluded,
       dateKey: `${year}-${mm}-${dd}`,
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0002`,
@@ -371,6 +382,7 @@ function getAutoCalYearRawItems(year) {
     items.push({
       uid: e._uid,
       source: 'event',
+      isExcluded: !!e.isExcluded,
       dateKey: `${year}-${mm}-${dd}`,
       year: e.year, month: e.month, day: e.day,
       sortKey: `${year}${mm}${dd}0000`,
@@ -667,29 +679,33 @@ function openAutoCalDayModal(dateKey) {
   const html = items.length
     ? `<div class="space-y-2">
         ${items.map(it => {
+          const isExcl = !!it.isExcluded;
           let thumbHtml = '';
-          if ((it.source === 'stream' || it.source === 'event') && it.raw && String(it.raw.thumb || '').trim()) {
-            thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title);
-          } else if ((it.source === 'full' || it.source === 'short') && it.raw && String(it.raw.url || '').trim()) {
-            thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl);
+          if (!isExcl) {
+            if ((it.source === 'stream' || it.source === 'event') && it.raw && String(it.raw.thumb || '').trim()) {
+              thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos);
+            } else if ((it.source === 'full' || it.source === 'short') && it.raw && String(it.raw.url || '').trim()) {
+              thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl);
+            }
           }
           const cleanTitle = String(it.title || '').replace(/\r?\n+/g, ' ').trim();
+          const cardCls = isExcl ? 'rounded-xl border cal-item-excluded' : 'rounded-xl bg-slate-50/80 border border-slate-100';
           return `
-          <div class="rounded-xl bg-slate-50/80 border border-slate-100">
+          <div class="${cardCls}">
             <div class="flex items-center justify-between gap-2.5 p-2.5">
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
                 ${thumbHtml}
                 <div class="min-w-0 flex-1">
                   <div class="flex items-start gap-1.5">
-                    <span class="text-sm shrink-0">${it.emoji}</span>
-                    <div class="font-bold text-slate-800 detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div>
+                    <span class="text-sm shrink-0 ${isExcl ? 'opacity-60' : ''}">${it.emoji}</span>
+                    <div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}</div>
                   </div>
                   <div class="mt-1 flex flex-wrap items-center gap-1.5">
                     ${renderColoredBadge(it.sub, it.color)}
                   </div>
                 </div>
               </div>
-              <button type="button" onclick="closeDetailModal(); openEditModal('${it.source}','${it.uid}')" class="px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 shrink-0 whitespace-nowrap cursor-pointer">✏️ 編集</button>
+              <button type="button" onclick="closeDetailModal(); openEditModal('${it.source}','${it.uid}')" class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 shrink-0 whitespace-nowrap cursor-pointer">✏️ 編集</button>
             </div>
           </div>`;
         }).join('')}

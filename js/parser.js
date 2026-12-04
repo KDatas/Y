@@ -108,11 +108,12 @@ function inheritStreamThumbs(newList, prevList) {
   prevList.forEach(s => {
     const thumb = String((s && s.thumb) || '').trim();
     if (!thumb) return;
+    const rec = { thumb, thumbPos: String((s && s.thumbPos) || '').trim() };
     const sk = String(s.sortKey || '');
     const nt = normalizeThumbMatchTitle(s.title);
-    if (sk && nt) byDtTitle.set(`${sk}__${nt}`, thumb);
-    if (sk && !byDt.has(sk)) byDt.set(sk, thumb);
-    if (sk.length >= 8 && nt) byDayTitle.set(`${sk.slice(0, 8)}__${nt}`, thumb);
+    if (sk && nt) byDtTitle.set(`${sk}__${nt}`, rec);
+    if (sk && !byDt.has(sk)) byDt.set(sk, rec);
+    if (sk.length >= 8 && nt) byDayTitle.set(`${sk.slice(0, 8)}__${nt}`, rec);
   });
 
   if (!byDtTitle.size && !byDt.size && !byDayTitle.size) return 0;
@@ -126,9 +127,10 @@ function inheritStreamThumbs(newList, prevList) {
       (sk && nt && byDtTitle.get(`${sk}__${nt}`)) ||
       (sk && byDt.get(sk)) ||
       (sk.length >= 8 && nt && byDayTitle.get(`${sk.slice(0, 8)}__${nt}`)) ||
-      '';
-    if (hit) {
-      s.thumb = hit;
+      null;
+    if (hit && hit.thumb) {
+      s.thumb = hit.thumb;
+      if (hit.thumbPos) s.thumbPos = hit.thumbPos;
       inherited += 1;
     }
   });
@@ -178,10 +180,11 @@ function inheritEventThumbs(newList, prevList) {
   prevList.forEach(e => {
     const thumb = String((e && e.thumb) || '').trim();
     if (!thumb) return;
+    const rec = { thumb, thumbPos: String((e && e.thumbPos) || '').trim() };
     const sk = String(e.sortKey || '');
     const nt = normalizeThumbMatchTitle(e.title);
-    if (sk && nt) byDateTitle.set(`${sk}__${nt}`, thumb);
-    if (sk && !byDate.has(sk)) byDate.set(sk, thumb);
+    if (sk && nt) byDateTitle.set(`${sk}__${nt}`, rec);
+    if (sk && !byDate.has(sk)) byDate.set(sk, rec);
   });
 
   if (!byDateTitle.size && !byDate.size) return 0;
@@ -194,9 +197,10 @@ function inheritEventThumbs(newList, prevList) {
     const hit =
       (sk && nt && byDateTitle.get(`${sk}__${nt}`)) ||
       (sk && byDate.get(sk)) ||
-      '';
-    if (hit) {
-      e.thumb = hit;
+      null;
+    if (hit && hit.thumb) {
+      e.thumb = hit.thumb;
+      if (hit.thumbPos) e.thumbPos = hit.thumbPos;
       inherited += 1;
     }
   });
