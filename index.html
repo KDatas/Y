@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=43" />
+  <link rel="stylesheet" href="./css/style.css?v=44" />
 </head>
 <body class="min-h-screen antialiased pb-8">
 
@@ -833,7 +833,7 @@
           <!-- 右側：サムネ表示設定＆フィルター開閉 -->
           <div class="flex flex-wrap items-center gap-1.5 min-w-0">
             <button type="button" id="autoCalThumbToggleBtn" onclick="toggleAutoCalThumbPanel()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-xs font-bold text-purple-800 transition cursor-pointer whitespace-nowrap" title="種別・配信タグごとにサムネイルの表示／非表示を切り替え">
-              <span>🖼️</span><span id="autoCalThumbBtnText">サムネ (雑談以外)</span><span id="autoCalThumbChevron" class="text-[9px] opacity-70">▼</span>
+              <span>🖼️</span><span id="autoCalThumbBtnText">サムネ (初期設定)</span><span id="autoCalThumbChevron" class="text-[9px] opacity-70">▼</span>
             </button>
             <button type="button" id="autoCalFilterToggleBtn" onclick="toggleAutoCalFilterPanel()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-xs font-bold text-purple-800 transition cursor-pointer whitespace-nowrap">
               <span>🔍</span><span id="autoCalFilterBtnText">フィルター</span><span id="autoCalFilterChevron" class="text-[9px] opacity-70">▼</span>
@@ -846,7 +846,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-[11px] font-bold text-slate-500">🖼️ サムネ切替：</span>
-              <button type="button" onclick="autoCalApplyThumbPreset('no_chat')" class="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 transition cursor-pointer">雑談以外（初期）</button>
+              <button type="button" onclick="autoCalApplyThumbPreset('default')" class="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 transition cursor-pointer" title="雑談・歌枠・スペース・YoutubeLive以外を表示">初期設定</button>
               <button type="button" onclick="autoCalApplyThumbPreset('all')" class="px-2 py-0.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 transition cursor-pointer">すべてON</button>
               <button type="button" onclick="autoCalApplyThumbPreset('works_events')" class="px-2 py-0.5 rounded-lg bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 transition cursor-pointer">動画・イベントのみ</button>
               <button type="button" onclick="autoCalApplyThumbPreset('none')" class="px-2 py-0.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 transition cursor-pointer">すべてOFF</button>
@@ -1023,21 +1023,21 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=43"></script>
-  <script src="./js/charts.js?v=43"></script>
-  <script src="./js/sample-data.js?v=43"></script>
-  <script src="./js/store.js?v=43"></script>
-  <script src="./js/parser.js?v=43"></script>
-  <script src="./js/core.js?v=43"></script>
-  <script src="./js/tabs/overview.js?v=43"></script>
-  <script src="./js/tabs/event.js?v=43"></script>
-  <script src="./js/tabs/music.js?v=43"></script>
-  <script src="./js/tabs/streaming.js?v=43"></script>
-  <script src="./js/tabs/singing.js?v=43"></script>
-  <script src="./js/tabs/archive.js?v=43"></script>
-  <script src="./js/modals.js?v=43"></script>
-  <script src="./js/tabs/calendar.js?v=43"></script>
-  <script src="./js/main.js?v=43"></script>
+  <script src="./js/config.js?v=44"></script>
+  <script src="./js/charts.js?v=44"></script>
+  <script src="./js/sample-data.js?v=44"></script>
+  <script src="./js/store.js?v=44"></script>
+  <script src="./js/parser.js?v=44"></script>
+  <script src="./js/core.js?v=44"></script>
+  <script src="./js/tabs/overview.js?v=44"></script>
+  <script src="./js/tabs/event.js?v=44"></script>
+  <script src="./js/tabs/music.js?v=44"></script>
+  <script src="./js/tabs/streaming.js?v=44"></script>
+  <script src="./js/tabs/singing.js?v=44"></script>
+  <script src="./js/tabs/archive.js?v=44"></script>
+  <script src="./js/modals.js?v=44"></script>
+  <script src="./js/tabs/calendar.js?v=44"></script>
+  <script src="./js/main.js?v=44"></script>
   <script>
   (function () {
     try {

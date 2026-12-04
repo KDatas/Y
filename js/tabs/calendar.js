@@ -12,9 +12,13 @@ let autoCalHolidaysLoaded = false;
 const autoCalHiddenSources = new Set(); // 'full' | 'short' | 'event' | 'stream'
 const autoCalHiddenStreamTags = new Set(); // 配信タグ単位の非表示管理
 
-// サムネイル表示の種別・配信タグ別制御（デフォルト：雑談以外のサムネを表示）
+// サムネイル表示の種別・配信タグ別制御（デフォルト：雑談・歌枠・スペース・YoutubeLiveはサムネOFF）
+const AUTO_CAL_DEFAULT_THUMB_HIDDEN_TAGS = ['雑談', '歌枠', 'スペース', 'youtubelive'];
+function normalizeCalTagKey(tag) {
+  return String(tag || '').trim().toLowerCase();
+}
 const autoCalThumbHiddenSources = new Set(); // 'full' | 'short' | 'event' | 'stream'
-const autoCalThumbHiddenStreamTags = new Set(['雑談']);
+const autoCalThumbHiddenStreamTags = new Set(AUTO_CAL_DEFAULT_THUMB_HIDDEN_TAGS);
 
 const AUTO_CAL_SOURCES = [
   { key: 'stream', label: '配信',      emoji: '🎙️', color: '#9333ea' },
@@ -69,7 +73,7 @@ function shouldShowAutoCalItemThumb(it) {
   if (autoCalThumbHiddenSources.has(it.source)) return false;
   if (it.source === 'stream') {
     const tags = Array.isArray(it.tags) ? it.tags : [];
-    if (tags.length > 0 && tags.every(t => autoCalThumbHiddenStreamTags.has(t))) {
+    if (tags.length > 0 && tags.every(t => autoCalThumbHiddenStreamTags.has(normalizeCalTagKey(t)))) {
       return false;
     }
   }
@@ -84,12 +88,13 @@ function autoCalToggleThumbSource(srcKey) {
 }
 
 function autoCalToggleThumbStreamTag(tag) {
-  if (autoCalThumbHiddenStreamTags.has(tag)) {
-    autoCalThumbHiddenStreamTags.delete(tag);
+  const key = normalizeCalTagKey(tag);
+  if (autoCalThumbHiddenStreamTags.has(key)) {
+    autoCalThumbHiddenStreamTags.delete(key);
     // 配信タグサムネをONにしたら、大分類の「配信」サムネも自動でONにする
     autoCalThumbHiddenSources.delete('stream');
   } else {
-    autoCalThumbHiddenStreamTags.add(tag);
+    autoCalThumbHiddenStreamTags.add(key);
   }
   renderAutoCalThumbFilters();
   renderAutoCalBody();
@@ -102,10 +107,10 @@ function autoCalApplyThumbPreset(preset) {
     AUTO_CAL_SOURCES.forEach(s => autoCalThumbHiddenSources.add(s.key));
     const rawItems = getAutoCalYearRawItems(autoCalYear);
     rawItems.filter(it => it.source === 'stream').forEach(it => {
-      (it.tags || []).forEach(t => autoCalThumbHiddenStreamTags.add(t));
+      (it.tags || []).forEach(t => autoCalThumbHiddenStreamTags.add(normalizeCalTagKey(t)));
     });
-  } else if (preset === 'no_chat') {
-    autoCalThumbHiddenStreamTags.add('雑談');
+  } else if (preset === 'default' || preset === 'no_chat') {
+    AUTO_CAL_DEFAULT_THUMB_HIDDEN_TAGS.forEach(k => autoCalThumbHiddenStreamTags.add(k));
   } else if (preset === 'works_events') {
     autoCalThumbHiddenSources.add('stream');
   }
@@ -157,13 +162,13 @@ function renderAutoCalThumbFilters() {
     const tagEntries = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
     tagWrap.innerHTML = tagEntries.length
       ? tagEntries.map(([tag]) => {
-          const hidden = autoCalThumbHiddenSources.has('stream') || autoCalThumbHiddenStreamTags.has(tag);
+          const hidden = autoCalThumbHiddenSources.has('stream') || autoCalThumbHiddenStreamTags.has(normalizeCalTagKey(tag));
           const c = getStreamCatColor(tag);
           const tCnt = tagThumbCounts[tag] || 0;
           const style = !hidden
             ? `background-color:${c}; color:#ffffff; border:1px solid ${c};`
             : `background-color:transparent; color:${c}; border:1px solid ${c}66; opacity:0.5;`;
-          const safeTag = escapeHtml(tag).replace(/'/g, "\'");
+          const safeTag = escapeHtml(tag).replace(/'/g, "\\'");
           return `<button type="button" onclick="autoCalToggleThumbStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer" style="${style}" title="クリックで「${escapeHtml(tag)}」のサムネ表示をON/OFF">${escapeHtml(tag)} (${tCnt})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">配信データなし</span>';
@@ -174,12 +179,16 @@ function renderAutoCalThumbFilters() {
   if (btnText) {
     const allSrcOff = AUTO_CAL_SOURCES.every(s => autoCalThumbHiddenSources.has(s.key));
     const hiddenTotal = autoCalThumbHiddenSources.size + autoCalThumbHiddenStreamTags.size;
+    const isDefaultState =
+      autoCalThumbHiddenSources.size === 0 &&
+      autoCalThumbHiddenStreamTags.size === AUTO_CAL_DEFAULT_THUMB_HIDDEN_TAGS.length &&
+      AUTO_CAL_DEFAULT_THUMB_HIDDEN_TAGS.every(k => autoCalThumbHiddenStreamTags.has(k));
     if (allSrcOff) {
       btnText.textContent = 'サムネ (OFF)';
     } else if (hiddenTotal === 0) {
       btnText.textContent = 'サムネ (全ON)';
-    } else if (autoCalThumbHiddenSources.size === 0 && autoCalThumbHiddenStreamTags.size === 1 && autoCalThumbHiddenStreamTags.has('雑談')) {
-      btnText.textContent = 'サムネ (雑談以外)';
+    } else if (isDefaultState) {
+      btnText.textContent = 'サムネ (初期設定)';
     } else if (autoCalThumbHiddenSources.size === 1 && autoCalThumbHiddenSources.has('stream') && autoCalThumbHiddenStreamTags.size === 0) {
       btnText.textContent = 'サムネ (動画・イベント)';
     } else {
@@ -396,7 +405,6 @@ function filterAutoCalItems(rawItems) {
 function autoCalToggleSource(srcKey) {
   if (autoCalHiddenSources.has(srcKey)) autoCalHiddenSources.delete(srcKey);
   else autoCalHiddenSources.add(srcKey);
-  renderAutoCalThumbFilters();
   renderAutoCalFilters();
   renderAutoCalBody();
 }
@@ -454,6 +462,7 @@ function renderAutoCalendarSection() {
     }).join('');
   }
 
+  renderAutoCalThumbFilters();
   renderAutoCalFilters();
   renderAutoCalBody();
 }
