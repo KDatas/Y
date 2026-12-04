@@ -350,13 +350,19 @@ function renderEventTable() {
     const setlistCellHtml = linkedSongs.length
       ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-100 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap" title="クリックで当日のSetlistを表示">🎤 Setlist (${linkedSongs.length}) ›</button>`
       : `<span class="text-[10px] text-slate-300">-</span>`;
-    return `<tr class="hover:bg-purple-50/40">
+    return `<tr onclick="openSingleEventModal('${e._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition" title="クリックでイベント詳細を表示">
       <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)}</td>
       <td class="py-1.5 px-2.5 font-bold text-slate-800 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(String(e.title || '').replace(/\r?\n+/g, ' ').trim())}">${escapeHtml(String(e.title || '').replace(/\r?\n+/g, ' ').trim())}</div></td>
       <td class="py-1.5 px-2.5">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
-      <td class="py-1.5 px-2.5 whitespace-nowrap">${setlistCellHtml}</td>
+      <td class="py-1.5 px-2.5 whitespace-nowrap" onclick="event.stopPropagation()">${setlistCellHtml}</td>
       <td class="py-1.5 px-2.5 text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(ch)}</td>
-      <td class="py-1.5 px-2 text-center"><button onclick="openEditModal('event','${e._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer" title="編集">✏️</button></td>
+      <td class="py-1.5 px-2 text-center"><button onclick="event.stopPropagation(); openEditModal('event','${e._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer" title="編集">✏️</button></td>
     </tr>`;
   }).join('');
+}
+
+function openSingleEventModal(uid) {
+  const e = (appData.events || []).find(x => x._uid === uid);
+  if (!e) return;
+  showEventDetailModal(`⭐ ${e.dateStr} イベント詳細`, [e]);
 }

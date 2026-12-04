@@ -170,6 +170,39 @@ function inheritVideoThumbUrls(newList, prevList) {
   return inherited;
 }
 
+function inheritEventThumbs(newList, prevList) {
+  if (!Array.isArray(prevList) || !prevList.length) return 0;
+  const byDateTitle = new Map();
+  const byDate = new Map();
+
+  prevList.forEach(e => {
+    const thumb = String((e && e.thumb) || '').trim();
+    if (!thumb) return;
+    const sk = String(e.sortKey || '');
+    const nt = normalizeThumbMatchTitle(e.title);
+    if (sk && nt) byDateTitle.set(`${sk}__${nt}`, thumb);
+    if (sk && !byDate.has(sk)) byDate.set(sk, thumb);
+  });
+
+  if (!byDateTitle.size && !byDate.size) return 0;
+
+  let inherited = 0;
+  newList.forEach(e => {
+    if (e.thumb) return;
+    const sk = String(e.sortKey || '');
+    const nt = normalizeThumbMatchTitle(e.title);
+    const hit =
+      (sk && nt && byDateTitle.get(`${sk}__${nt}`)) ||
+      (sk && byDate.get(sk)) ||
+      '';
+    if (hit) {
+      e.thumb = hit;
+      inherited += 1;
+    }
+  });
+  return inherited;
+}
+
 async function handleFilesSelected(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
@@ -249,10 +282,11 @@ async function handleFilesSelected(fileList) {
         debugLines.push(`✅ Set list: ${parsed.length}曲 (${file.name})`);
       } else if (/ivent|event/i.test(fname)) {
         const parsed = parseEventRows(rows, ws);
+        const kept = inheritEventThumbs(parsed, appData.events);
         appData.events = parsed;
         appData.loadedFlags.event = true;
         anyLoaded = true;
-        debugLines.push(`✅ Ivent: ${parsed.length}件 (${file.name})`);
+        debugLines.push(`✅ Ivent: ${parsed.length}件${kept ? `（サムネ引継: ${kept}件）` : ''} (${file.name})`);
       } else if (/song|full/i.test(fname)) {
         const parsed = parseSongRows(rows, ws);
         const kept = inheritVideoThumbUrls(parsed, appData.fullVideos);

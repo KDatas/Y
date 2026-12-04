@@ -5,11 +5,16 @@ let autoCalViewMode = 'month'; // 'month' | 'year'
 let autoCalYear = 2026;
 let autoCalMonth = new Date().getMonth() + 1;
 let autoCalFilterOpen = false;
+let autoCalThumbPanelOpen = false;
 let autoCalHolidays = {};
 let autoCalHolidaysLoaded = false;
 
 const autoCalHiddenSources = new Set(); // 'full' | 'short' | 'event' | 'stream'
 const autoCalHiddenStreamTags = new Set(); // 配信タグ単位の非表示管理
+
+// サムネイル表示の種別・配信タグ別制御（デフォルト：雑談以外のサムネを表示）
+const autoCalThumbHiddenSources = new Set(); // 'full' | 'short' | 'event' | 'stream'
+const autoCalThumbHiddenStreamTags = new Set(['雑談']);
 
 const AUTO_CAL_SOURCES = [
   { key: 'stream', label: '配信',      emoji: '🎙️', color: '#9333ea' },
@@ -42,6 +47,194 @@ async function autoCalFetchHolidays(targetYear = null) {
   if (activeTab === 'calendar') {
     renderAutoCalBody();
   }
+}
+
+function toggleAutoCalThumbPanel() {
+  autoCalThumbPanelOpen = !autoCalThumbPanelOpen;
+  if (autoCalThumbPanelOpen && autoCalFilterOpen) {
+    autoCalFilterOpen = false;
+    const fp = document.getElementById('autoCalFilterPanel');
+    const fc = document.getElementById('autoCalFilterChevron');
+    if (fp) fp.classList.add('hidden');
+    if (fc) fc.textContent = '▼';
+  }
+  const panel = document.getElementById('autoCalThumbPanel');
+  const chev = document.getElementById('autoCalThumbChevron');
+  if (panel) panel.classList.toggle('hidden', !autoCalThumbPanelOpen);
+  if (chev) chev.textContent = autoCalThumbPanelOpen ? '▲' : '▼';
+}
+
+function shouldShowAutoCalItemThumb(it) {
+  if (!it) return false;
+  if (autoCalThumbHiddenSources.has(it.source)) return false;
+  if (it.source === 'stream') {
+    const tags = Array.isArray(it.tags) ? it.tags : [];
+    if (tags.length > 0 && tags.every(t => autoCalThumbHiddenStreamTags.has(t))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function autoCalToggleThumbSource(srcKey) {
+  if (autoCalThumbHiddenSources.has(srcKey)) autoCalThumbHiddenSources.delete(srcKey);
+  else autoCalThumbHiddenSources.add(srcKey);
+  renderAutoCalThumbFilters();
+  renderAutoCalBody();
+}
+
+function autoCalToggleThumbStreamTag(tag) {
+  if (autoCalThumbHiddenStreamTags.has(tag)) {
+    autoCalThumbHiddenStreamTags.delete(tag);
+    // 配信タグサムネをONにしたら、大分類の「配信」サムネも自動でONにする
+    autoCalThumbHiddenSources.delete('stream');
+  } else {
+    autoCalThumbHiddenStreamTags.add(tag);
+  }
+  renderAutoCalThumbFilters();
+  renderAutoCalBody();
+}
+
+function autoCalApplyThumbPreset(preset) {
+  autoCalThumbHiddenSources.clear();
+  autoCalThumbHiddenStreamTags.clear();
+  if (preset === 'none') {
+    AUTO_CAL_SOURCES.forEach(s => autoCalThumbHiddenSources.add(s.key));
+    const rawItems = getAutoCalYearRawItems(autoCalYear);
+    rawItems.filter(it => it.source === 'stream').forEach(it => {
+      (it.tags || []).forEach(t => autoCalThumbHiddenStreamTags.add(t));
+    });
+  } else if (preset === 'no_chat') {
+    autoCalThumbHiddenStreamTags.add('雑談');
+  } else if (preset === 'works_events') {
+    autoCalThumbHiddenSources.add('stream');
+  }
+  renderAutoCalThumbFilters();
+  renderAutoCalBody();
+}
+
+function getAutoCalItemThumbUrl(it) {
+  if (!it || !it.raw) return '';
+  if (it.source === 'stream' || it.source === 'event') {
+    return String(it.raw.thumb || '').trim();
+  }
+  if (it.source === 'full' || it.source === 'short') {
+    if (typeof getVideoThumbnailInfo === 'function') {
+      const info = getVideoThumbnailInfo(it.raw.url, it.raw.thumbUrl);
+      return String(info.thumbUrl || '').trim();
+    }
+    return String(it.raw.thumbUrl || '').trim();
+  }
+  return '';
+}
+
+function renderAutoCalThumbFilters() {
+  const rawItems = getAutoCalYearRawItems(autoCalYear);
+
+  const srcWrap = document.getElementById('autoCalThumbSourceFilters');
+  if (srcWrap) {
+    srcWrap.innerHTML = AUTO_CAL_SOURCES.map(src => {
+      const thumbCnt = rawItems.filter(it => it.source === src.key && getAutoCalItemThumbUrl(it) !== '').length;
+      const hidden = autoCalThumbHiddenSources.has(src.key);
+      const style = !hidden
+        ? `background-color:${src.color}; color:#ffffff; border:1px solid ${src.color};`
+        : `background-color:transparent; color:${src.color}; border:1px solid ${src.color}66; opacity:0.5;`;
+      return `<button type="button" onclick="autoCalToggleThumbSource('${src.key}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer" style="${style}" title="クリックで「${src.label}」のサムネ表示をON/OFF">${src.emoji} ${src.label} (${thumbCnt})</button>`;
+    }).join('');
+  }
+
+  const tagWrap = document.getElementById('autoCalThumbStreamTagFilters');
+  if (tagWrap) {
+    const tagCounts = {};
+    const tagThumbCounts = {};
+    rawItems.filter(it => it.source === 'stream').forEach(it => {
+      const hasThumb = getAutoCalItemThumbUrl(it) !== '';
+      (it.tags || []).forEach(t => {
+        tagCounts[t] = (tagCounts[t] || 0) + 1;
+        if (hasThumb) tagThumbCounts[t] = (tagThumbCounts[t] || 0) + 1;
+      });
+    });
+    const tagEntries = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
+    tagWrap.innerHTML = tagEntries.length
+      ? tagEntries.map(([tag]) => {
+          const hidden = autoCalThumbHiddenSources.has('stream') || autoCalThumbHiddenStreamTags.has(tag);
+          const c = getStreamCatColor(tag);
+          const tCnt = tagThumbCounts[tag] || 0;
+          const style = !hidden
+            ? `background-color:${c}; color:#ffffff; border:1px solid ${c};`
+            : `background-color:transparent; color:${c}; border:1px solid ${c}66; opacity:0.5;`;
+          const safeTag = escapeHtml(tag).replace(/'/g, "\'");
+          return `<button type="button" onclick="autoCalToggleThumbStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer" style="${style}" title="クリックで「${escapeHtml(tag)}」のサムネ表示をON/OFF">${escapeHtml(tag)} (${tCnt})</button>`;
+        }).join('')
+      : '<span class="text-[10px] text-slate-400">配信データなし</span>';
+  }
+
+  const btnText = document.getElementById('autoCalThumbBtnText');
+  const toggleBtn = document.getElementById('autoCalThumbToggleBtn');
+  if (btnText) {
+    const allSrcOff = AUTO_CAL_SOURCES.every(s => autoCalThumbHiddenSources.has(s.key));
+    const hiddenTotal = autoCalThumbHiddenSources.size + autoCalThumbHiddenStreamTags.size;
+    if (allSrcOff) {
+      btnText.textContent = 'サムネ (OFF)';
+    } else if (hiddenTotal === 0) {
+      btnText.textContent = 'サムネ (全ON)';
+    } else if (autoCalThumbHiddenSources.size === 0 && autoCalThumbHiddenStreamTags.size === 1 && autoCalThumbHiddenStreamTags.has('雑談')) {
+      btnText.textContent = 'サムネ (雑談以外)';
+    } else if (autoCalThumbHiddenSources.size === 1 && autoCalThumbHiddenSources.has('stream') && autoCalThumbHiddenStreamTags.size === 0) {
+      btnText.textContent = 'サムネ (動画・イベント)';
+    } else {
+      btnText.textContent = `サムネ (${hiddenTotal}件OFF)`;
+    }
+    if (toggleBtn) {
+      toggleBtn.className = allSrcOff
+        ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-xs font-bold text-slate-500 transition cursor-pointer whitespace-nowrap'
+        : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-xs font-bold text-purple-800 transition cursor-pointer whitespace-nowrap';
+    }
+  }
+}
+
+function renderAutoCalChipHtml(it, isYearView = false) {
+  const thumbSrc = shouldShowAutoCalItemThumb(it) ? getAutoCalItemThumbUrl(it) : '';
+  const safeTitle = escapeHtml(it.title);
+  const safeSub = escapeHtml(it.sub);
+  const style = `background-color:${it.color}1a; color:${it.color}; border-color:${it.color}44;`;
+
+  if (thumbSrc) {
+    const safeSrc = escapeHtml(thumbSrc);
+    if (isYearView) {
+      return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
+        <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.style.display='none'" /></div>
+        <div class="flex items-start gap-1 min-w-0">
+          <span class="shrink-0 leading-tight">${it.emoji}</span>
+          <span class="cal-title-ellipsis font-bold text-slate-800 flex-1">${safeTitle}</span>
+        </div>
+      </button>`;
+    }
+    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
+      <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.style.display='none'" /></div>
+      <div class="flex items-start gap-1 min-w-0">
+        <span class="shrink-0 leading-tight">${it.emoji}</span>
+        <div class="min-w-0 flex-1">
+          <div class="font-bold text-slate-800 leading-snug line-clamp-2">${safeTitle}</div>
+          <div class="text-[9px] opacity-80 truncate">${safeSub}</div>
+        </div>
+      </div>
+    </button>`;
+  }
+
+  if (isYearView) {
+    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full" style="${style}" title="${safeTitle} (${safeSub})">
+      <span class="shrink-0 leading-tight">${it.emoji}</span>
+      <span class="cal-title-ellipsis font-bold text-slate-800 flex-1">${safeTitle}</span>
+    </button>`;
+  }
+  return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full" style="${style}" title="${safeTitle} (${safeSub})">
+    <span class="shrink-0 leading-tight">${it.emoji}</span>
+    <div class="min-w-0 flex-1">
+      <div class="font-bold text-slate-800 leading-snug line-clamp-2">${safeTitle}</div>
+      <div class="text-[9px] opacity-80 truncate">${safeSub}</div>
+    </div>
+  </button>`;
 }
 
 function setAutoCalViewMode(mode) {
@@ -82,6 +275,13 @@ function autoCalSelectMonth(m) {
 
 function toggleAutoCalFilterPanel() {
   autoCalFilterOpen = !autoCalFilterOpen;
+  if (autoCalFilterOpen && autoCalThumbPanelOpen) {
+    autoCalThumbPanelOpen = false;
+    const tp = document.getElementById('autoCalThumbPanel');
+    const tc = document.getElementById('autoCalThumbChevron');
+    if (tp) tp.classList.add('hidden');
+    if (tc) tc.textContent = '▼';
+  }
   const panel = document.getElementById('autoCalFilterPanel');
   const chev = document.getElementById('autoCalFilterChevron');
   if (panel) panel.classList.toggle('hidden', !autoCalFilterOpen);
@@ -196,6 +396,7 @@ function filterAutoCalItems(rawItems) {
 function autoCalToggleSource(srcKey) {
   if (autoCalHiddenSources.has(srcKey)) autoCalHiddenSources.delete(srcKey);
   else autoCalHiddenSources.add(srcKey);
+  renderAutoCalThumbFilters();
   renderAutoCalFilters();
   renderAutoCalBody();
 }
@@ -335,19 +536,19 @@ function buildAutoCalMonthHtml(year, month) {
   const daysInMonth = new Date(year, month, 0).getDate();
   const dows = ['日', '月', '火', '水', '木', '金', '土'];
 
-  let html = `<table class="w-full table-fixed border-collapse text-xs">
+  let html = `<table class="cal-month-table text-xs">
     <thead>
-      <tr class="bg-purple-50 text-purple-950 border-b border-purple-100">`;
+      <tr>`;
   dows.forEach((d, idx) => {
     const colCls = idx === 0 ? 'text-rose-600' : (idx === 6 ? 'text-sky-600' : '');
-    html += `<th class="py-2 px-1 text-center font-black ${colCls}">${d}</th>`;
+    html += `<th class="cal-sticky-dow py-2 px-1 text-center font-black ${colCls}">${d}</th>`;
   });
-  html += `</tr></thead><tbody class="divide-y divide-slate-100">`;
+  html += `</tr></thead><tbody>`;
 
   let day = 1;
   const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
   for (let cellIdx = 0; cellIdx < totalCells; cellIdx++) {
-    if (cellIdx % 7 === 0) html += `<tr class="divide-x divide-slate-100">`;
+    if (cellIdx % 7 === 0) html += `<tr>`;
     const dow = cellIdx % 7;
 
     if (cellIdx < firstDow || day > daysInMonth) {
@@ -370,15 +571,7 @@ function buildAutoCalMonthHtml(year, month) {
           ${holName ? `<span class="cal-hol-label text-[9px] font-bold text-rose-500 truncate text-right">${escapeHtml(holName)}</span>` : ''}
         </div>
         <div class="space-y-1">
-          ${dayItems.map(it => `
-            <button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full" style="background-color:${it.color}1a; color:${it.color}; border-color:${it.color}44;" title="${escapeHtml(it.title)} (${escapeHtml(it.sub)})">
-              <span class="shrink-0 leading-tight">${it.emoji}</span>
-              <div class="min-w-0 flex-1">
-                <div class="font-bold text-slate-800 leading-snug line-clamp-2">${escapeHtml(it.title)}</div>
-                <div class="text-[9px] opacity-80 truncate">${escapeHtml(it.sub)}</div>
-              </div>
-            </button>
-          `).join('')}
+          ${dayItems.map(it => renderAutoCalChipHtml(it, false)).join('')}
         </div>
       </td>`;
     }
@@ -430,12 +623,7 @@ function buildAutoCalYearHtml(year) {
       html += `<td class="cal-cell-valid border-t border-l border-slate-100 p-1 align-top cursor-pointer ${bgCls}" onclick="openAutoCalDayModal('${dateKey}')">
         ${holName ? `<div class="cal-hol-label text-[9px] font-bold text-rose-500 text-right truncate mb-0.5">${escapeHtml(holName)}</div>` : ''}
         <div class="space-y-1">
-          ${dayItems.map(it => `
-            <button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full" style="background-color:${it.color}1a; color:${it.color}; border-color:${it.color}44;" title="${escapeHtml(it.title)} (${escapeHtml(it.sub)})">
-              <span class="shrink-0 leading-tight">${it.emoji}</span>
-              <span class="cal-title-ellipsis font-bold text-slate-800 flex-1">${escapeHtml(it.title)}</span>
-            </button>
-          `).join('')}
+          ${dayItems.map(it => renderAutoCalChipHtml(it, true)).join('')}
         </div>
       </td>`;
     }
@@ -471,7 +659,7 @@ function openAutoCalDayModal(dateKey) {
     ? `<div class="space-y-2">
         ${items.map(it => {
           let thumbHtml = '';
-          if (it.source === 'stream' && it.raw && String(it.raw.thumb || '').trim()) {
+          if ((it.source === 'stream' || it.source === 'event') && it.raw && String(it.raw.thumb || '').trim()) {
             thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title);
           } else if ((it.source === 'full' || it.source === 'short') && it.raw && String(it.raw.url || '').trim()) {
             thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl);

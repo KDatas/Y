@@ -310,10 +310,11 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
 
     const renderEvTable = (items) => {
       const rows = (items || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
+      const hasAnyThumb = rows.some(e => e && String(e.thumb || '').trim() !== '');
       return `<div class="overflow-x-auto custom-scroll">
         <table class="detail-modal-table w-full text-left">
           <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr><th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日付${dateArrow}</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">区分</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2">Setlist</th></tr>
+            <tr>${hasAnyThumb ? '<th class="py-1.5 px-2"></th>' : ''}<th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日付${dateArrow}</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">区分</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2">Setlist</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${rows.map(e => {
@@ -333,6 +334,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                 ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap">🎌 ${escapeHtml(holName)}</span>`
                 : '';
               return `<tr class="hover:bg-purple-50/40">
+                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)} (${dows[dow]})${holHtml}</td>
                 <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(ch, chColor)}</td>
@@ -770,6 +772,14 @@ function openEditModal(kind, uid) {
     extraWrap.classList.remove('hidden');
     extraLabel.textContent = '区分（リアル / オンライン）';
     extraInput.value = item.channel || classifyEventChannel(item.title, item.type);
+    if (thumbWrap) {
+      thumbWrap.classList.remove('hidden');
+      currentEditThumbValue = String(item.thumb || '').trim();
+      updateEditThumbPreviewUI(
+        currentEditThumbValue,
+        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。'
+      );
+    }
   } else if (kind === 'setlist') {
     document.getElementById('editModalHeading').textContent = '✏️ セトリ曲を編集';
     tagLabel.textContent = '種別（歌枠 / LIVE (solo) / LIVE (Comp) / LIVE (Guest) / カラオケ 等）';
@@ -833,6 +843,11 @@ function saveEditModal() {
       item.title = titleVal || item.title;
       item.type = tagsVal || 'その他';
       item.channel = extraVal === 'オンライン' ? 'オンライン' : 'リアル';
+      if (currentEditThumbValue) {
+        item.thumb = currentEditThumbValue;
+      } else {
+        delete item.thumb;
+      }
     }
   } else if (kind === 'setlist') {
     const item = appData.setlist.find(x => x._uid === uid);
