@@ -192,7 +192,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
             ${rows.map(s => {
               const cleanTitle = normalizeOneLineText(s.title);
               return `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
-                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle)}</td>` : ''}
+                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
@@ -320,7 +320,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
             ${rows.map(e => {
               const ch = e.channel || classifyEventChannel(e.title, e.type);
               const chColor = ch === 'リアル' ? '#ec4899' : '#0ea5e9';
-              const linked = (typeof getEventLinkedSetlistByDate === 'function') ? getEventLinkedSetlistByDate(e.dateStr) : [];
+              const linked = (typeof getEventLinkedSetlistByDate === 'function') ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
               const cleanTitle = normalizeOneLineText(e.title);
               const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\\'");
               const safeTitle = escapeHtml(cleanTitle).replace(/'/g, "\\'");
@@ -331,11 +331,11 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const dow = new Date(e.year, e.month - 1, e.day).getDay();
               const holName = (typeof autoCalHolidays !== 'undefined' && autoCalHolidays[dateKey]) ? autoCalHolidays[dateKey] : '';
               const holHtml = holName
-                ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap">🎌 ${escapeHtml(holName)}</span>`
+                ? `<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-sans bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap">🎌 ${escapeHtml(holName)}</span></div>`
                 : '';
               return `<tr class="hover:bg-purple-50/40">
-                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle)}</td>` : ''}
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)} (${dows[dow]})${holHtml}</td>
+                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle, e.thumbPos)}</td>` : ''}
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap"><div>${escapeHtml(e.dateStr)} (${dows[dow]})</div>${holHtml}</td>
                 <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(ch, chColor)}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
@@ -639,16 +639,170 @@ function renderUniqueSongsDetailModal() {
 
 
 let currentEditThumbValue = '';
+let currentEditThumbPosX = 50;
+let currentEditThumbPosY = 50;
 
-function updateEditThumbPreviewUI(src, infoText = '') {
+function parseThumbPosXY(posStr) {
+  const m = String(posStr || '').trim().match(/^(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/);
+  if (!m) return { x: 50, y: 50 };
+  return {
+    x: Math.max(0, Math.min(100, Number(m[1]))),
+    y: Math.max(0, Math.min(100, Number(m[2])))
+  };
+}
+
+function getCurrentEditThumbPosStr() {
+  const x = Math.round(currentEditThumbPosX);
+  const y = Math.round(currentEditThumbPosY);
+  return `${x}% ${y}%`;
+}
+
+function resetEditThumbPos() {
+  currentEditThumbPosX = 50;
+  currentEditThumbPosY = 50;
+  const box = document.getElementById('editThumbPreviewBox');
+  const img = box ? box.querySelector('img') : null;
+  if (img) img.style.objectPosition = '50% 50%';
+  updateEditThumbPosIndicator();
+}
+
+function updateEditThumbPosIndicator() {
+  const badge = document.getElementById('editThumbPosBadge');
+  if (badge) {
+    badge.textContent = `表示位置 ${Math.round(currentEditThumbPosX)}% / ${Math.round(currentEditThumbPosY)}%`;
+  }
+}
+
+function setupEditThumbDrag(box, imgEl) {
+  if (!box || !imgEl) return;
+  const hintEl = document.getElementById('editThumbDragHint');
+  const resetBtn = document.getElementById('editThumbResetPosBtn');
+
+  const evaluateDraggable = () => {
+    const natW = imgEl.naturalWidth || 0;
+    const natH = imgEl.naturalHeight || 0;
+    if (!natW || !natH) return;
+    const boxRect = box.getBoundingClientRect();
+    const boxRatio = (boxRect.width && boxRect.height) ? (boxRect.width / boxRect.height) : (16 / 9);
+    const imgRatio = natW / natH;
+    const canDragY = imgRatio < boxRatio - 0.03;
+    const canDragX = imgRatio > boxRatio + 0.03;
+    const canDrag = canDragY || canDragX;
+
+    box.classList.toggle('thumb-crop-draggable', canDrag);
+    if (hintEl) {
+      hintEl.classList.toggle('hidden', !canDrag);
+      if (canDragY) hintEl.textContent = '↕️ 上下にドラッグして表示範囲を調整';
+      else if (canDragX) hintEl.textContent = '↔️ 左右にドラッグして表示範囲を調整';
+    }
+    if (resetBtn) resetBtn.classList.toggle('hidden', !canDrag);
+    const badge = document.getElementById('editThumbPosBadge');
+    if (badge) badge.classList.toggle('hidden', !canDrag);
+  };
+
+  if (imgEl.complete && imgEl.naturalWidth) {
+    evaluateDraggable();
+  } else {
+    imgEl.addEventListener('load', evaluateDraggable, { once: true });
+  }
+
+  let dragging = false;
+  let startClientX = 0;
+  let startClientY = 0;
+  let startPosX = 50;
+  let startPosY = 50;
+  let overflowX = 0;
+  let overflowY = 0;
+
+  box.onpointerdown = (ev) => {
+    if (!box.classList.contains('thumb-crop-draggable')) return;
+    const natW = imgEl.naturalWidth || 0;
+    const natH = imgEl.naturalHeight || 0;
+    if (!natW || !natH) return;
+    const rect = box.getBoundingClientRect();
+    const boxRatio = rect.width / Math.max(1, rect.height);
+    const imgRatio = natW / natH;
+
+    if (imgRatio < boxRatio) {
+      const renderedH = rect.width / imgRatio;
+      overflowY = Math.max(0, renderedH - rect.height);
+      overflowX = 0;
+    } else {
+      const renderedW = rect.height * imgRatio;
+      overflowX = Math.max(0, renderedW - rect.width);
+      overflowY = 0;
+    }
+    if (overflowX < 1 && overflowY < 1) return;
+
+    dragging = true;
+    startClientX = ev.clientX;
+    startClientY = ev.clientY;
+    startPosX = currentEditThumbPosX;
+    startPosY = currentEditThumbPosY;
+    if (typeof box.setPointerCapture === 'function') {
+      try { box.setPointerCapture(ev.pointerId); } catch (e) {}
+    }
+    ev.preventDefault();
+  };
+
+  box.onpointermove = (ev) => {
+    if (!dragging) return;
+    const dx = ev.clientX - startClientX;
+    const dy = ev.clientY - startClientY;
+    if (overflowY >= 1) {
+      currentEditThumbPosY = Math.max(0, Math.min(100, startPosY - (dy / overflowY) * 100));
+    }
+    if (overflowX >= 1) {
+      currentEditThumbPosX = Math.max(0, Math.min(100, startPosX - (dx / overflowX) * 100));
+    }
+    imgEl.style.objectPosition = `${currentEditThumbPosX.toFixed(1)}% ${currentEditThumbPosY.toFixed(1)}%`;
+    updateEditThumbPosIndicator();
+    ev.preventDefault();
+  };
+
+  const endDrag = (ev) => {
+    if (!dragging) return;
+    dragging = false;
+    if (typeof box.releasePointerCapture === 'function') {
+      try { box.releasePointerCapture(ev.pointerId); } catch (e) {}
+    }
+  };
+  box.onpointerup = endDrag;
+  box.onpointercancel = endDrag;
+}
+
+function updateEditThumbPreviewUI(src, infoText = '', posStr = '') {
   const box = document.getElementById('editThumbPreviewBox');
   const clearBtn = document.getElementById('editThumbClearBtn');
+  const resetBtn = document.getElementById('editThumbResetPosBtn');
+  const hintEl = document.getElementById('editThumbDragHint');
   const infoEl = document.getElementById('editThumbInfoText');
+
+  if (posStr) {
+    const parsed = parseThumbPosXY(posStr);
+    currentEditThumbPosX = parsed.x;
+    currentEditThumbPosY = parsed.y;
+  } else if (!src) {
+    currentEditThumbPosX = 50;
+    currentEditThumbPosY = 50;
+  }
+
   if (box) {
+    box.onpointerdown = null;
+    box.onpointermove = null;
+    box.onpointerup = null;
+    box.onpointercancel = null;
+    box.classList.remove('thumb-crop-draggable');
     if (src) {
-      box.innerHTML = `<img src="${escapeHtml(src)}" alt="preview" class="w-full h-full object-cover" />`;
+      const posCss = `${Math.round(currentEditThumbPosX)}% ${Math.round(currentEditThumbPosY)}%`;
+      box.innerHTML = `<img src="${escapeHtml(src)}" alt="preview" draggable="false" style="object-position:${posCss};" class="w-full h-full object-cover pointer-events-none select-none" />
+        <span id="editThumbPosBadge" class="hidden absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-mono pointer-events-none">表示位置 ${Math.round(currentEditThumbPosX)}% / ${Math.round(currentEditThumbPosY)}%</span>`;
+      const imgEl = box.querySelector('img');
+      setupEditThumbDrag(box, imgEl);
     } else {
       box.innerHTML = 'No Image';
+      if (hintEl) hintEl.classList.add('hidden');
+      if (resetBtn) resetBtn.classList.add('hidden');
     }
   }
   if (clearBtn) clearBtn.classList.toggle('hidden', !src);
@@ -657,6 +811,8 @@ function updateEditThumbPreviewUI(src, infoText = '') {
 
 function clearEditThumb() {
   currentEditThumbValue = '';
+  currentEditThumbPosX = 50;
+  currentEditThumbPosY = 50;
   const inp = document.getElementById('editThumbFileInput');
   if (inp) inp.value = '';
   updateEditThumbPreviewUI('', 'サムネイルを解除しました（「保存して反映」で確定します）。');
@@ -671,11 +827,16 @@ function onEditThumbFileSelected(input) {
     img.onload = () => {
       try {
         const maxW = 320;
+        const maxH = 960;
         let w = img.width;
         let h = img.height;
         if (w > maxW) {
           h = Math.max(1, Math.round(h * (maxW / w)));
           w = maxW;
+        }
+        if (h > maxH) {
+          w = Math.max(1, Math.round(w * (maxH / h)));
+          h = maxH;
         }
         const canvas = document.createElement('canvas');
         canvas.width = w;
@@ -687,8 +848,15 @@ function onEditThumbFileSelected(input) {
           dataUrl = canvas.toDataURL('image/jpeg', 0.78);
         }
         currentEditThumbValue = dataUrl;
+        // 縦長画像は少し上寄り（顔が見えやすい位置）を初期値にせず中央(50% 50%)から調整しやすくする
+        currentEditThumbPosX = 50;
+        currentEditThumbPosY = 50;
         const kb = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
-        updateEditThumbPreviewUI(dataUrl, `圧縮完了（${w}×${h}px / 約${kb}KB）。「保存して反映」で確定します。`);
+        const isTall = (h / Math.max(1, w)) > (9 / 16 + 0.03);
+        const guide = isTall
+          ? `圧縮完了（${w}×${h}px / 約${kb}KB）。上の画像を上下にドラッグして表示範囲を選んでください。`
+          : `圧縮完了（${w}×${h}px / 約${kb}KB）。「保存して反映」で確定します。`;
+        updateEditThumbPreviewUI(dataUrl, guide, '50% 50%');
       } catch (err) {
         console.error('Thumb compress error:', err);
         showToast('⚠️ 画像の読み込みに失敗しました');
@@ -742,7 +910,8 @@ function openEditModal(kind, uid) {
       currentEditThumbValue = String(item.thumb || '').trim();
       updateEditThumbPreviewUI(
         currentEditThumbValue,
-        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。'
+        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。縦長画像はプレビューをドラッグして表示位置を調整できます。',
+        item.thumbPos || '50% 50%'
       );
     }
   } else if (kind === 'full') {
@@ -777,7 +946,8 @@ function openEditModal(kind, uid) {
       currentEditThumbValue = String(item.thumb || '').trim();
       updateEditThumbPreviewUI(
         currentEditThumbValue,
-        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。'
+        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。縦長画像はプレビューをドラッグして表示位置を調整できます。',
+        item.thumbPos || '50% 50%'
       );
     }
   } else if (kind === 'setlist') {
@@ -817,8 +987,12 @@ function saveEditModal() {
       item.isError = flagVal;
       if (currentEditThumbValue) {
         item.thumb = currentEditThumbValue;
+        const posStr = getCurrentEditThumbPosStr();
+        if (posStr !== '50% 50%') item.thumbPos = posStr;
+        else delete item.thumbPos;
       } else {
         delete item.thumb;
+        delete item.thumbPos;
       }
     }
   } else if (kind === 'full') {
@@ -845,8 +1019,12 @@ function saveEditModal() {
       item.channel = extraVal === 'オンライン' ? 'オンライン' : 'リアル';
       if (currentEditThumbValue) {
         item.thumb = currentEditThumbValue;
+        const posStr = getCurrentEditThumbPosStr();
+        if (posStr !== '50% 50%') item.thumbPos = posStr;
+        else delete item.thumbPos;
       } else {
         delete item.thumb;
+        delete item.thumbPos;
       }
     }
   } else if (kind === 'setlist') {

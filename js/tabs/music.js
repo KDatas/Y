@@ -208,6 +208,7 @@ function renderMusicSection() {
   renderCustomLegend('legendShortComposers', 'shortComposers', shLabels, shVals, shCols);
 
   renderMusicTablesOnly();
+  renderMusicGallery();
   renderMusicPaceSummary(fulls, shorts);
   renderMusicCollabRanking(fulls);
 }
@@ -534,4 +535,268 @@ function openSingleVideoModal(mode, uid) {
   if (!v) return;
   const label = mode === 'full' ? `🎵 ${v.dateStr} Full動画詳細` : `💿 ${v.dateStr} Short動画詳細`;
   showVideoDetailModal(label, [v], mode);
+}
+
+
+// =========================================================================
+// MVジャケット風ギャラリー表示（動画・ショートタブ）
+// =========================================================================
+function setMusicViewMode(mode) {
+  musicViewMode = mode === 'gallery' ? 'gallery' : 'list';
+  const listWrap = document.getElementById('musicListViewWrap');
+  const galWrap = document.getElementById('musicGalleryViewWrap');
+  const galCtrls = document.getElementById('musicGalleryControls');
+  if (listWrap) listWrap.classList.toggle('hidden', musicViewMode !== 'list');
+  if (galWrap) galWrap.classList.toggle('hidden', musicViewMode !== 'gallery');
+  if (galCtrls) galCtrls.classList.toggle('hidden', musicViewMode !== 'gallery');
+
+  const activeCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap';
+  const idleCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap';
+  const bList = document.getElementById('musicViewBtn-list');
+  const bGal = document.getElementById('musicViewBtn-gallery');
+  if (bList) bList.className = musicViewMode === 'list' ? activeCls : idleCls;
+  if (bGal) bGal.className = musicViewMode === 'gallery' ? activeCls : idleCls;
+
+  if (musicViewMode === 'gallery') renderMusicGallery();
+}
+
+function setMusicGalleryScope(scope) {
+  musicGalleryScope = scope;
+  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  ['full', 'short', 'all'].forEach(sc => {
+    const b = document.getElementById(`mvGalScopeBtn-${sc}`);
+    if (b) b.className = sc === scope ? activeCls : idleCls;
+  });
+  renderMusicGallery();
+}
+
+function toggleMusicGallerySeasonGroup() {
+  musicGallerySeasonGroup = !musicGallerySeasonGroup;
+  const b = document.getElementById('mvGalSeasonBtn');
+  if (b) {
+    b.className = musicGallerySeasonGroup
+      ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap'
+      : 'px-2 py-1 rounded-lg text-[11px] font-bold border border-purple-200 text-purple-700 hover:bg-purple-50 transition cursor-pointer whitespace-nowrap';
+  }
+  renderMusicGallery();
+}
+
+function setMusicGalleryCols(cols) {
+  musicGalleryCols = cols;
+  const activeCls = 'px-1.5 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-1.5 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  [3, 4, 5].forEach(n => {
+    const b = document.getElementById(`mvGalColBtn-${n}`);
+    if (b) b.className = n === cols ? activeCls : idleCls;
+  });
+  renderMusicGallery();
+}
+
+function toggleMusicGallerySort() {
+  musicGallerySort = musicGallerySort === 'desc' ? 'asc' : 'desc';
+  const b = document.getElementById('mvGalSortBtn');
+  if (b) b.textContent = musicGallerySort === 'desc' ? '日付：降順 ↓' : '日付：昇順 ↑';
+  renderMusicGallery();
+}
+
+function normalizeMusicCrossTitle(raw) {
+  let s = String(raw || '').toLowerCase();
+  // 括弧内の補足を除去（例: (Cover), (Solo), (Collab), 【歌ってみた】等）
+  s = s.replace(/[（(][^）)]*(?:cover|solo|collab|original|live|short|mv|ver|歌ってみた|カバー|オリジナル)[^）)]*[）)]/gi, '');
+  s = s.replace(/【[^】]*(?:歌ってみた|カバー|オリジナル|short|mv)[^】]*】/gi, '');
+  s = s.replace(/\bshort\b/gi, '');
+  s = s.replace(/[\s\u3000\r\n!！?？「」『』【】()（）\[\]・.,、。~〜ー\-_…'"\x60\/／]+/g, '');
+  return s;
+}
+
+function getMusicGallerySeasonMeta(month) {
+  if (month >= 1 && month <= 3) return { key: 'Q1', order: 1, label: '❄️ 1〜3月（冬〜早春）' };
+  if (month >= 4 && month <= 6) return { key: 'Q2', order: 2, label: '🌸 4〜6月（春〜初夏）' };
+  if (month >= 7 && month <= 9) return { key: 'Q3', order: 3, label: '🌻 7〜9月（夏）' };
+  return { key: 'Q4', order: 4, label: '🍁 10〜12月（秋〜冬）' };
+}
+
+function openGalleryCrossSetlist(normKey, displayTitle) {
+  const rows = (window._musicGalSetlistMap && window._musicGalSetlistMap[normKey]) || [];
+  if (!rows.length) return;
+  showSetlistDetailModal(`🎤 「${displayTitle}」 歌唱履歴`, rows);
+}
+
+function renderMusicGallery() {
+  const wrap = document.getElementById('musicGalleryGridContainer');
+  const badge = document.getElementById('mvGalCountBadge');
+  if (!wrap) return;
+
+  const q = (document.getElementById('mvGalSearchInput')?.value || '').trim().toLowerCase();
+  const yearFulls = filterBySelectedYear(appData.fullVideos);
+  const yearShorts = filterBySelectedYear(appData.shortVideos);
+
+  // Setlist & Short クロス集計マップ構築
+  const slRows = filterBySelectedYear(appData.setlist).filter(r => !isSetlistRowExcluded(r));
+  const slMap = {};
+  slRows.forEach(r => {
+    const k = normalizeMusicCrossTitle(r.title);
+    if (!k) return;
+    if (!slMap[k]) slMap[k] = [];
+    slMap[k].push(r);
+  });
+  window._musicGalSetlistMap = slMap;
+
+  const shortCountByNorm = {};
+  yearShorts.filter(s => !s.isExcluded).forEach(s => {
+    const k = normalizeMusicCrossTitle(s.title);
+    if (!k) return;
+    shortCountByNorm[k] = (shortCountByNorm[k] || 0) + 1;
+  });
+
+  let items = [];
+  if (musicGalleryScope === 'full' || musicGalleryScope === 'all') {
+    items.push(...yearFulls.map(v => ({
+      mode: 'full',
+      uid: v._uid,
+      year: v.year,
+      month: v.month,
+      dateStr: v.dateStr,
+      sortKey: v.sortKey,
+      title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
+      badgeLabel: v.type || 'Solo',
+      badgeColor: getFullTypeColor(v.type),
+      subLine: v.composer ? `作曲:${v.composer}` : (v.movie ? `動画:${v.movie}` : (v.illustrator ? `絵:${v.illustrator}` : '')),
+      url: v.url || '',
+      thumbUrl: v.thumbUrl || '',
+      isExcluded: isFullVideoExcluded(v),
+      raw: v
+    })));
+  }
+  if (musicGalleryScope === 'short' || musicGalleryScope === 'all') {
+    items.push(...yearShorts.map(v => ({
+      mode: 'short',
+      uid: v._uid,
+      year: v.year,
+      month: v.month,
+      dateStr: v.dateStr,
+      sortKey: v.sortKey,
+      title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
+      badgeLabel: v.category || 'Shortのみ',
+      badgeColor: getShortCatColor(v.category),
+      subLine: v.composer ? `作曲:${v.composer}` : '',
+      url: v.url || '',
+      thumbUrl: v.thumbUrl || '',
+      isExcluded: !!v.isExcluded,
+      raw: v
+    })));
+  }
+
+  if (q) {
+    items = items.filter(it =>
+      `${it.title} ${it.badgeLabel} ${it.subLine} ${it.dateStr}`.toLowerCase().includes(q)
+    );
+  }
+
+  items.sort((a, b) =>
+    musicGallerySort === 'desc'
+      ? b.sortKey.localeCompare(a.sortKey)
+      : a.sortKey.localeCompare(b.sortKey)
+  );
+
+  const validCnt = items.filter(it => !it.isExcluded).length;
+  if (badge) {
+    badge.textContent = validCnt === items.length ? `${items.length}本` : `${validCnt}本 (全${items.length}件)`;
+  }
+
+  if (!items.length) {
+    wrap.innerHTML = '<div class="py-12 text-center text-xs text-slate-400">該当する動画がありません</div>';
+    return;
+  }
+
+  const gridColsCls = musicGalleryCols === 3
+    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+    : (musicGalleryCols === 5
+      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+      : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4');
+
+  const renderCard = (it) => {
+    const info = getVideoThumbnailInfo(it.url, it.thumbUrl);
+    const thumbSrc = info.thumbUrl || '';
+    const safeTitle = escapeHtml(it.title);
+    const bc = it.badgeColor || '#9333ea';
+
+    const thumbAreaHtml = thumbSrc
+      ? `<img src="${escapeHtml(thumbSrc)}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+         <div class="hidden w-full h-full flex flex-col items-center justify-center mv-thumb-fallback">
+           <span class="text-2xl opacity-70">${it.mode === 'full' ? '🎵' : '💿'}</span>
+           <span class="text-[10px] font-bold opacity-75 mt-1">${escapeHtml(it.badgeLabel)}</span>
+         </div>`
+      : `<div class="w-full h-full flex flex-col items-center justify-center mv-thumb-fallback">
+           <span class="text-2xl opacity-70">${it.mode === 'full' ? '🎵' : '💿'}</span>
+           <span class="text-[10px] font-bold opacity-75 mt-1">${escapeHtml(it.badgeLabel)}</span>
+         </div>`;
+
+    const exclOverlayHtml = it.isExcluded
+      ? `<div class="absolute inset-0 mv-excl-overlay flex items-center justify-center">
+           <span class="px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[10px] font-bold">回数除外</span>
+         </div>`
+      : '';
+
+    return `<div onclick="openSingleVideoModal('${it.mode}','${it.uid}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border border-purple-100/90 hover:border-purple-300 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${it.isExcluded ? 'opacity-75' : ''}">
+      <div class="relative w-full aspect-video bg-slate-900/10 overflow-hidden shrink-0">
+        ${thumbAreaHtml}
+        ${exclOverlayHtml}
+        <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white shadow-sm" style="background-color:${bc};">${escapeHtml(it.badgeLabel)}</span>
+        <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-mono font-bold backdrop-blur-xs">${escapeHtml(it.dateStr)}</span>
+        ${musicGalleryScope === 'all' ? `<span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/70 text-white text-[9px] font-bold">${it.mode === 'full' ? 'FULL' : 'SHORT'}</span>` : ''}
+      </div>
+      <div class="p-2.5 flex-1">
+        <div class="text-xs leading-snug log-title-clamp ${it.isExcluded ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
+        ${it.subLine ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(it.subLine)}">${escapeHtml(it.subLine)}</div>` : ''}
+      </div>
+    </div>`;
+  };
+
+  if (!musicGallerySeasonGroup) {
+    wrap.innerHTML = `<div class="grid ${gridColsCls} gap-3">${items.map(renderCard).join('')}</div>`;
+    return;
+  }
+
+  // 季節グルーピング（全期間モード時は年度別グルーピング）
+  const sections = [];
+  if (selectedYear === 'all') {
+    const byYear = {};
+    items.forEach(it => {
+      if (!byYear[it.year]) byYear[it.year] = [];
+      byYear[it.year].push(it);
+    });
+    const yKeys = Object.keys(byYear).map(Number).sort((a, b) => musicGallerySort === 'desc' ? b - a : a - b);
+    yKeys.forEach(y => {
+      sections.push({ label: `📅 ${y}年`, items: byYear[y] });
+    });
+  } else {
+    const bySeason = {};
+    items.forEach(it => {
+      const sm = getMusicGallerySeasonMeta(it.month);
+      if (!bySeason[sm.key]) bySeason[sm.key] = { meta: sm, items: [] };
+      bySeason[sm.key].items.push(it);
+    });
+    Object.values(bySeason)
+      .sort((a, b) => musicGallerySort === 'desc' ? b.meta.order - a.meta.order : a.meta.order - b.meta.order)
+      .forEach(sec => {
+        sections.push({ label: sec.meta.label, items: sec.items });
+      });
+  }
+
+  wrap.innerHTML = `<div class="space-y-4">
+    ${sections.map(sec => {
+      const vc = sec.items.filter(x => !x.isExcluded).length;
+      return `<div>
+        <div class="flex items-center justify-between gap-2 mb-2 pb-1 border-b border-purple-100">
+          <span class="text-xs font-black text-purple-800">${escapeHtml(sec.label)}</span>
+          <span class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold">${vc === sec.items.length ? `${sec.items.length}本` : `${vc}本 (全${sec.items.length}件)`}</span>
+        </div>
+        <div class="grid ${gridColsCls} gap-3">
+          ${sec.items.map(renderCard).join('')}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
 }
