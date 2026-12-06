@@ -31,6 +31,11 @@ let streamSummaryAvgMode = 'overall';
 let streamTop10Mode = 'longest';
 let streamLegendAllHidden = false;
 let streamLogMonthFilter = 'all';
+let streamLogViewMode = 'list';        // 'list' | 'gallery'
+let streamGalleryCols = 5;             // 3 | 4 | 5
+let streamGalleryThumbOnly = false;    // サムネありのみ絞り込み
+let selectedStreamLogTags = new Set(); // 配信ログ種別フィルター（複数選択・空で全表示）
+let selectedStreamLogTimes = new Set();// 配信ログ時間帯フィルター（複数選択・空で全表示）
 let setlistLogMonthFilter = 'all';
 let eventLogTypeFilter = 'all';
 let fullLogMonthFilter = 'all';
@@ -132,7 +137,7 @@ function executeResetData() {
 
 async function loadHostedDefaultData(forceOverwrite = false) {
   try {
-    const res = await fetch('./data/default_data.json', { cache: 'no-cache' });
+    const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return false;
     const parsed = await res.json();
     if (!parsed || !Array.isArray(parsed.streams)) return false;
