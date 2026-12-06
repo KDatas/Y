@@ -486,3 +486,33 @@ html.dark .cal-item-excluded {
 .thumb-crop-draggable:active {
   cursor: grabbing;
 }
+
+/* MVギャラリー表示用スタイル */
+.mv-thumb-fallback {
+  background: linear-gradient(135deg, #ede9fe 0%, #fce7f3 100%);
+  color: #6b21a8;
+}
+html.dark .mv-thumb-fallback {
+  background: linear-gradient(135deg, #2e1065 0%, #500724 100%);
+  color: #e9d5ff;
+}
+.mv-excl-overlay {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(15, 23, 42, 0.32),
+    rgba(15, 23, 42, 0.32) 6px,
+    rgba(15, 23, 42, 0.14) 6px,
+    rgba(15, 23, 42, 0.14) 12px
+  );
+}
+.mv-gallery-card:hover {
+  transform: translateY(-2px);
+}
+#wrappedCanvas {
+  max-width: 100%;
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  border-radius: 1rem;
+  box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
+}

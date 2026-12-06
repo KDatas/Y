@@ -320,7 +320,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
             ${rows.map(e => {
               const ch = e.channel || classifyEventChannel(e.title, e.type);
               const chColor = ch === 'リアル' ? '#ec4899' : '#0ea5e9';
-              const linked = (typeof getEventLinkedSetlistByDate === 'function') ? getEventLinkedSetlistByDate(e.dateStr) : [];
+              const linked = (typeof getEventLinkedSetlistByDate === 'function') ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
               const cleanTitle = normalizeOneLineText(e.title);
               const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\\'");
               const safeTitle = escapeHtml(cleanTitle).replace(/'/g, "\\'");
@@ -331,11 +331,11 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const dow = new Date(e.year, e.month - 1, e.day).getDay();
               const holName = (typeof autoCalHolidays !== 'undefined' && autoCalHolidays[dateKey]) ? autoCalHolidays[dateKey] : '';
               const holHtml = holName
-                ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap">🎌 ${escapeHtml(holName)}</span>`
+                ? `<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-sans bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap">🎌 ${escapeHtml(holName)}</span></div>`
                 : '';
               return `<tr class="hover:bg-purple-50/40">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle, e.thumbPos)}</td>` : ''}
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)} (${dows[dow]})${holHtml}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap"><div>${escapeHtml(e.dateStr)} (${dows[dow]})</div>${holHtml}</td>
                 <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(ch, chColor)}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>

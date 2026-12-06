@@ -147,9 +147,16 @@ function renderEventLogTypePills(yearEvents) {
   wrap.innerHTML = html;
 }
 
-function getEventLinkedSetlistByDate(dateStr) {
+function getEventLinkedSetlistByDate(dateStr, eventObj = null) {
   if (!dateStr) return [];
-  return (appData.setlist || []).filter(r => !isSetlistRowExcluded(r) && r.dateStr === dateStr);
+  if (eventObj && isTokutenkaiEvent(eventObj)) return [];
+  return (appData.setlist || []).filter(r => {
+    if (isSetlistRowExcluded(r) || r.dateStr !== dateStr) return false;
+    const tp = normalizeSetlistType(r.type);
+    // 歌枠・カラオケ等の配信セトリがイベントに誤紐づけされないよう除外
+    if (/歌枠|カラオケ|弾き語り/i.test(tp)) return false;
+    return true;
+  });
 }
 
 function openEventSetlistModal(dateStr, eventTitle) {
@@ -344,7 +351,7 @@ function renderEventTable() {
   }
   tbody.innerHTML = events.map(e => {
     const ch = e.channel || classifyEventChannel(e.title, e.type);
-    const linkedSongs = getEventLinkedSetlistByDate(e.dateStr);
+    const linkedSongs = getEventLinkedSetlistByDate(e.dateStr, e);
     const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\'");
     const safeTitle = escapeHtml(e.title).replace(/'/g, "\'");
     const setlistCellHtml = linkedSongs.length
