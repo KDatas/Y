@@ -492,5 +492,8 @@ function updateLoadedStatusUI() {
       return `<span class="px-2 py-0.5 rounded-full ${cls}">${name}: ${ok ? `読込済(${cnt})` : '未読込'}</span>`;
     }).join('');
   }
+  if (typeof updateEmbeddedThumbCountBadge === 'function') {
+    updateEmbeddedThumbCountBadge();
+  }
 }
 

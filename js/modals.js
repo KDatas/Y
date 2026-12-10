@@ -800,7 +800,7 @@ function updateEditThumbPreviewUI(src, infoText = '', posStr = '') {
       const imgEl = box.querySelector('img');
       setupEditThumbDrag(box, imgEl);
     } else {
-      box.innerHTML = 'No Image';
+      box.innerHTML = '<span>No Image</span><span class="text-[10px] font-normal opacity-80 mt-0.5">Ctrl+V で貼り付け / 画像ドロップ</span>';
       if (hintEl) hintEl.classList.add('hidden');
       if (resetBtn) resetBtn.classList.add('hidden');
     }
@@ -818,9 +818,8 @@ function clearEditThumb() {
   updateEditThumbPreviewUI('', 'サムネイルを解除しました（「保存して反映」で確定します）。');
 }
 
-function onEditThumbFileSelected(input) {
-  const file = input && input.files && input.files[0];
-  if (!file) return;
+function processEditThumbBlob(blob, sourceLabel = '画像') {
+  if (!blob) return;
   const reader = new FileReader();
   reader.onload = () => {
     const img = new Image();
@@ -848,25 +847,112 @@ function onEditThumbFileSelected(input) {
           dataUrl = canvas.toDataURL('image/jpeg', 0.78);
         }
         currentEditThumbValue = dataUrl;
-        // 縦長画像は少し上寄り（顔が見えやすい位置）を初期値にせず中央(50% 50%)から調整しやすくする
         currentEditThumbPosX = 50;
         currentEditThumbPosY = 50;
         const kb = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
         const isTall = (h / Math.max(1, w)) > (9 / 16 + 0.03);
         const guide = isTall
-          ? `圧縮完了（${w}×${h}px / 約${kb}KB）。上の画像を上下にドラッグして表示範囲を選んでください。`
-          : `圧縮完了（${w}×${h}px / 約${kb}KB）。「保存して反映」で確定します。`;
+          ? `${sourceLabel}を軽量化しました（${w}×${h}px / 約${kb}KB）。上の画像を上下にドラッグして表示範囲を選んでください。`
+          : `${sourceLabel}を軽量化しました（${w}×${h}px / 約${kb}KB）。「保存して反映」で確定します。`;
         updateEditThumbPreviewUI(dataUrl, guide, '50% 50%');
+        showToast(`🖼️ ${sourceLabel}を貼り付けました（約${kb}KB）`);
       } catch (err) {
         console.error('Thumb compress error:', err);
         showToast('⚠️ 画像の読み込みに失敗しました');
       }
     };
-    img.onerror = () => showToast('⚠️ 画像ファイルを開けませんでした');
+    img.onerror = () => showToast('⚠️ 画像を開けませんでした');
     img.src = reader.result;
   };
-  reader.readAsDataURL(file);
+  reader.readAsDataURL(blob);
 }
+
+function onEditThumbFileSelected(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  processEditThumbBlob(file, '選択画像');
+}
+
+async function pasteEditThumbFromClipboard() {
+  if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+    showToast('📋 Ctrl + V キーで画像を貼り付けてください');
+    return;
+  }
+  try {
+    const clipItems = await navigator.clipboard.read();
+    for (const item of clipItems) {
+      const imgType = (item.types || []).find(t => t.startsWith('image/'));
+      if (imgType) {
+        const blob = await item.getType(imgType);
+        processEditThumbBlob(blob, 'クリップボード画像');
+        return;
+      }
+    }
+    showToast('⚠️ クリップボードに画像が見つかりません');
+  } catch (err) {
+    console.warn('Clipboard read fallback:', err);
+    showToast('📋 この画面で Ctrl + V を押して貼り付けてください');
+  }
+}
+
+function isEditThumbPasteActive() {
+  const modal = document.getElementById('editModal');
+  const wrap = document.getElementById('editFieldThumbWrap');
+  return !!(modal && !modal.classList.contains('hidden') && wrap && !wrap.classList.contains('hidden'));
+}
+
+// 編集モーダル表示中：Ctrl+V / Cmd+V でクリップボードの画像をそのまま貼り付け
+document.addEventListener('paste', (ev) => {
+  if (!isEditThumbPasteActive()) return;
+  const cd = ev.clipboardData || window.clipboardData;
+  if (!cd) return;
+
+  const items = Array.from(cd.items || []);
+  const imgItem = items.find(it => it && it.kind === 'file' && String(it.type || '').startsWith('image/'));
+  if (imgItem) {
+    const blob = imgItem.getAsFile();
+    if (blob) {
+      ev.preventDefault();
+      processEditThumbBlob(blob, 'コピペ画像');
+      return;
+    }
+  }
+  const files = Array.from(cd.files || []);
+  const imgFile = files.find(f => f && String(f.type || '').startsWith('image/'));
+  if (imgFile) {
+    ev.preventDefault();
+    processEditThumbBlob(imgFile, 'コピペ画像');
+  }
+});
+
+// 編集モーダルのプレビュー枠：画像のドラッグ＆ドロップにも対応
+window.addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('editThumbPreviewBox');
+  if (!box) return;
+  ['dragenter', 'dragover'].forEach(evName => {
+    box.addEventListener(evName, (ev) => {
+      if (!isEditThumbPasteActive()) return;
+      ev.preventDefault();
+      box.classList.add('drop-active');
+    });
+  });
+  ['dragleave', 'drop'].forEach(evName => {
+    box.addEventListener(evName, (ev) => {
+      ev.preventDefault();
+      box.classList.remove('drop-active');
+    });
+  });
+  box.addEventListener('drop', (ev) => {
+    if (!isEditThumbPasteActive()) return;
+    const files = Array.from((ev.dataTransfer && ev.dataTransfer.files) || []);
+    const imgFile = files.find(f => f && String(f.type || '').startsWith('image/'));
+    if (imgFile) {
+      processEditThumbBlob(imgFile, 'ドロップ画像');
+    } else {
+      showToast('⚠️ 画像ファイルをドロップしてください');
+    }
+  });
+});
 
 function openEditModal(kind, uid) {
   let item = null;
@@ -1038,6 +1124,7 @@ function saveEditModal() {
   }
 
   saveStateToLocal();
+  if (typeof updateEmbeddedThumbCountBadge === 'function') updateEmbeddedThumbCountBadge();
   closeEditModal();
   renderAll();
   showToast('💾 変更を保存して反映しました');

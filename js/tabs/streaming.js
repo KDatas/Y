@@ -403,16 +403,14 @@ function renderStreamingSection() {
   renderStreamHeatmap(validStreams, catEntries);
 
   // -----------------------------------------------------------------------
-  // 3段目：配信詳細ログ
+  // 3段目：配信詳細ログ（種別・時間帯チェックボックス複数選択）
   // -----------------------------------------------------------------------
-  const tagSel = document.getElementById('logTagFilter');
-  if (tagSel) {
-    const cur = tagSel.value;
-    tagSel.innerHTML = `<option value="all">すべての種別</option>` +
-      catEntries.map(([t, c]) => `<option value="${escapeHtml(t)}">${escapeHtml(t)} (${c})</option>`).join('');
-    if (cur === 'all' || catMap[cur]) tagSel.value = cur;
-  }
-
+  // 年度変更等で存在しないタグが選択状態に残っていたら整理
+  Array.from(selectedStreamLogTags).forEach(t => {
+    if (!catMap[t]) selectedStreamLogTags.delete(t);
+  });
+  window._streamLogAllTagsCache = catEntries.map(([t]) => t);
+  renderStreamLogFilterDropdowns(streams, catEntries);
   renderStreamLogsTable();
 }
 
@@ -677,15 +675,277 @@ function renderStreamLogMonthPills(yearStreams) {
   wrap.innerHTML = html;
 }
 
+function setStreamLogViewMode(mode) {
+  streamLogViewMode = mode === 'gallery' ? 'gallery' : 'list';
+  const listWrap = document.getElementById('streamLogListViewWrap');
+  const galWrap = document.getElementById('streamLogGalleryViewWrap');
+  const galCtrls = document.getElementById('streamGalleryControls');
+  if (listWrap) listWrap.classList.toggle('hidden', streamLogViewMode !== 'list');
+  if (galWrap) galWrap.classList.toggle('hidden', streamLogViewMode !== 'gallery');
+  if (galCtrls) galCtrls.classList.toggle('hidden', streamLogViewMode !== 'gallery');
+
+  const activeCls = 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap';
+  const idleCls = 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap';
+  const bList = document.getElementById('streamLogViewBtn-list');
+  const bGal = document.getElementById('streamLogViewBtn-gallery');
+  if (bList) bList.className = streamLogViewMode === 'list' ? activeCls : idleCls;
+  if (bGal) bGal.className = streamLogViewMode === 'gallery' ? activeCls : idleCls;
+
+  renderStreamLogsTable();
+}
+
+function setStreamGalleryCols(cols) {
+  streamGalleryCols = cols;
+  const activeCls = 'px-1.5 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const idleCls = 'px-1.5 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  [3, 4, 5].forEach(n => {
+    const b = document.getElementById(`stGalColBtn-${n}`);
+    if (b) b.className = n === cols ? activeCls : idleCls;
+  });
+  renderStreamLogsTable();
+}
+
+function toggleStreamGalleryThumbOnly() {
+  streamGalleryThumbOnly = !streamGalleryThumbOnly;
+  const b = document.getElementById('stGalThumbOnlyBtn');
+  if (b) {
+    b.className = streamGalleryThumbOnly
+      ? 'px-2 py-0.5 rounded-lg bg-purple-700 text-white text-[10px] font-bold shadow-sm transition cursor-pointer whitespace-nowrap'
+      : 'px-2 py-0.5 rounded-lg border border-purple-200 text-[10px] font-bold text-purple-700 hover:bg-purple-50 transition cursor-pointer whitespace-nowrap';
+  }
+  renderStreamLogsTable();
+}
+
+function renderStreamLogsGallery(list) {
+  const wrap = document.getElementById('streamLogGalleryViewWrap');
+  if (!wrap) return;
+
+  const items = streamGalleryThumbOnly
+    ? list.filter(s => s && String(s.thumb || '').trim() !== '')
+    : list;
+
+  if (!items.length) {
+    wrap.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">${streamGalleryThumbOnly ? 'サムネイル付きの該当配信がありません' : '該当する配信ログがありません'}</div>`;
+    return;
+  }
+
+  const gridColsCls = streamGalleryCols === 3
+    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+    : (streamGalleryCols === 5
+      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+      : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4');
+
+  wrap.innerHTML = `<div class="grid ${gridColsCls} gap-3">${items.map(s => {
+    const cleanTitle = String(s.title || '').replace(/\r?\n+/g, ' ').trim();
+    const safeTitle = escapeHtml(cleanTitle);
+    const tags = (s.tags && s.tags.length) ? s.tags : ['雑談'];
+    const primaryTag = tags[0];
+    const bc = getStreamCatColor(primaryTag);
+    const thumbSrc = String(s.thumb || '').trim();
+    const posStyle = s.thumbPos ? `object-position:${normalizeThumbPos(s.thumbPos)};` : '';
+    const emoji = tags.some(t => /歌枠|カラオケ/i.test(t)) ? '🎤' : (tags.some(t => /ゲーム/i.test(t)) ? '🎮' : '🎙️');
+    const dateParts = String(s.dateStr || '').split(' ');
+    const dateOnly = dateParts[0] || '';
+    const timeOnly = dateParts[1] || '';
+    const durText = formatSecondsHMS(getStreamSeconds(s));
+    const subParts = [timeOnly, tags.join(' · ')].filter(Boolean).join(' · ');
+
+    const thumbAreaHtml = thumbSrc
+      ? `<img src="${escapeHtml(thumbSrc)}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+         <div class="hidden w-full h-full flex flex-col items-center justify-center mv-thumb-fallback">
+           <span class="text-2xl opacity-70">${emoji}</span>
+           <span class="text-[10px] font-bold opacity-75 mt-1">${escapeHtml(primaryTag)}</span>
+         </div>`
+      : `<div class="w-full h-full flex flex-col items-center justify-center mv-thumb-fallback">
+           <span class="text-2xl opacity-70">${emoji}</span>
+           <span class="text-[10px] font-bold opacity-75 mt-1">${escapeHtml(primaryTag)}</span>
+         </div>`;
+
+    const exclOverlayHtml = s.isError
+      ? `<div class="absolute inset-0 mv-excl-overlay flex items-center justify-center">
+           <span class="px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[10px] font-bold">回数除外</span>
+         </div>`
+      : '';
+
+    return `<div onclick="openSingleStreamModal('${s._uid}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border border-purple-100/90 hover:border-purple-300 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${s.isError ? 'opacity-75' : ''}">
+      <div class="relative w-full aspect-video bg-slate-900/10 overflow-hidden shrink-0">
+        ${thumbAreaHtml}
+        ${exclOverlayHtml}
+        <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white shadow-sm" style="background-color:${bc};">${escapeHtml(primaryTag)}</span>
+        <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-mono font-bold backdrop-blur-xs">${escapeHtml(dateOnly)}</span>
+        <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-mono font-bold">${escapeHtml(durText)}</span>
+      </div>
+      <div class="p-2.5 flex-1">
+        <div class="text-xs leading-snug log-title-clamp ${s.isError ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
+        ${subParts ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(subParts)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function toggleStreamLogFilterMenu(kind, evt) {
+  if (evt) evt.stopPropagation();
+  const tagMenu = document.getElementById('logTagFilterMenu');
+  const timeMenu = document.getElementById('logTimeFilterMenu');
+  if (kind === 'tag') {
+    if (timeMenu) timeMenu.classList.add('hidden');
+    if (tagMenu) tagMenu.classList.toggle('hidden');
+  } else {
+    if (tagMenu) tagMenu.classList.add('hidden');
+    if (timeMenu) timeMenu.classList.toggle('hidden');
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const tagWrap = document.getElementById('logTagFilterWrap');
+  const tagMenu = document.getElementById('logTagFilterMenu');
+  if (tagWrap && tagMenu && !tagWrap.contains(e.target)) {
+    tagMenu.classList.add('hidden');
+  }
+  const timeWrap = document.getElementById('logTimeFilterWrap');
+  const timeMenu = document.getElementById('logTimeFilterMenu');
+  if (timeWrap && timeMenu && !timeWrap.contains(e.target)) {
+    timeMenu.classList.add('hidden');
+  }
+});
+
+function renderStreamLogFilterDropdowns(yearStreams, catEntries) {
+  const tagListEl = document.getElementById('logTagFilterList');
+  if (tagListEl) {
+    tagListEl.innerHTML = (catEntries || []).length
+      ? catEntries.map(([tag, cnt]) => {
+          const checked = selectedStreamLogTags.has(tag);
+          const col = getStreamCatColor(tag);
+          const safeTagJs = escapeHtml(tag).replace(/'/g, "\\'");
+          return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-purple-50 cursor-pointer select-none">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleStreamLogTagOption('${safeTagJs}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+              <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${col};"></span>
+              <span class="truncate font-bold text-slate-700">${escapeHtml(tag)}</span>
+            </span>
+            <span class="text-[10px] font-mono text-slate-400 shrink-0">${cnt}</span>
+          </label>`;
+        }).join('')
+      : '<div class="py-3 text-center text-slate-400 text-[10px]">データなし</div>';
+  }
+
+  const timeListEl = document.getElementById('logTimeFilterList');
+  if (timeListEl) {
+    const timeCounts = {};
+    (yearStreams || []).forEach(s => {
+      const tk = getTimeBandKey(s.hour);
+      timeCounts[tk] = (timeCounts[tk] || 0) + 1;
+    });
+    const orderedBands = TIME_BANDS.slice().reverse(); // 朝 → 昼 → 夕方 → 夜 → 深夜
+    timeListEl.innerHTML = orderedBands.map(tb => {
+      const checked = selectedStreamLogTimes.has(tb.key);
+      const cnt = timeCounts[tb.key] || 0;
+      return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-purple-50 cursor-pointer select-none">
+        <span class="flex items-center gap-1.5 min-w-0">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleStreamLogTimeOption('${tb.key}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+          <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${tb.color};"></span>
+          <span class="truncate font-bold text-slate-700">${escapeHtml(tb.label)}</span>
+        </span>
+        <span class="text-[10px] font-mono text-slate-400 shrink-0">${cnt}</span>
+      </label>`;
+    }).join('');
+  }
+
+  updateStreamLogFilterBtnLabels();
+}
+
+function updateStreamLogFilterBtnLabels() {
+  const activeCls = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-700 text-[11px] font-bold text-white bg-purple-700 hover:bg-purple-800 shadow-sm transition cursor-pointer whitespace-nowrap';
+  const idleCls = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 transition cursor-pointer whitespace-nowrap';
+
+  const tagBtn = document.getElementById('logTagFilterBtn');
+  const tagText = document.getElementById('logTagFilterBtnText');
+  if (tagBtn && tagText) {
+    const sz = selectedStreamLogTags.size;
+    if (sz === 0) {
+      tagText.textContent = 'すべての種別';
+      tagBtn.className = idleCls;
+    } else if (sz === 1) {
+      tagText.textContent = Array.from(selectedStreamLogTags)[0];
+      tagBtn.className = activeCls;
+    } else {
+      tagText.textContent = `種別 (${sz}件)`;
+      tagBtn.className = activeCls;
+    }
+  }
+
+  const timeBtn = document.getElementById('logTimeFilterBtn');
+  const timeText = document.getElementById('logTimeFilterBtnText');
+  if (timeBtn && timeText) {
+    const sz = selectedStreamLogTimes.size;
+    if (sz === 0) {
+      timeText.textContent = 'すべての時間帯';
+      timeBtn.className = idleCls;
+    } else if (sz === 1) {
+      const k = Array.from(selectedStreamLogTimes)[0];
+      const tb = TIME_BANDS.find(b => b.key === k);
+      timeText.textContent = tb ? tb.short : k;
+      timeBtn.className = activeCls;
+    } else {
+      timeText.textContent = `時間帯 (${sz}件)`;
+      timeBtn.className = activeCls;
+    }
+  }
+}
+
+function refreshStreamLogDropdownAndTable() {
+  const yearStreams = filterBySelectedYear(appData.streams);
+  const validStreams = yearStreams.filter(s => !s.isError);
+  const catMap = {};
+  validStreams.forEach(s => {
+    (s.tags && s.tags.length ? s.tags : ['その他']).forEach(t => { catMap[t] = (catMap[t] || 0) + 1; });
+  });
+  const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+  renderStreamLogFilterDropdowns(yearStreams, catEntries);
+  renderStreamLogsTable();
+}
+
+function toggleStreamLogTagOption(tag) {
+  if (selectedStreamLogTags.has(tag)) selectedStreamLogTags.delete(tag);
+  else selectedStreamLogTags.add(tag);
+  updateStreamLogFilterBtnLabels();
+  renderStreamLogsTable();
+}
+
+function clearStreamLogTags() {
+  selectedStreamLogTags.clear();
+  refreshStreamLogDropdownAndTable();
+}
+
+function selectAllStreamLogTags() {
+  (window._streamLogAllTagsCache || []).forEach(t => selectedStreamLogTags.add(t));
+  refreshStreamLogDropdownAndTable();
+}
+
+function toggleStreamLogTimeOption(timeKey) {
+  if (selectedStreamLogTimes.has(timeKey)) selectedStreamLogTimes.delete(timeKey);
+  else selectedStreamLogTimes.add(timeKey);
+  updateStreamLogFilterBtnLabels();
+  renderStreamLogsTable();
+}
+
+function clearStreamLogTimes() {
+  selectedStreamLogTimes.clear();
+  refreshStreamLogDropdownAndTable();
+}
+
+function selectAllStreamLogTimes() {
+  TIME_BANDS.forEach(tb => selectedStreamLogTimes.add(tb.key));
+  refreshStreamLogDropdownAndTable();
+}
+
 function renderStreamLogsTable() {
   const yearStreams = filterBySelectedYear(appData.streams);
-  const tagVal = document.getElementById('logTagFilter')?.value || 'all';
-  const timeVal = document.getElementById('logTimeFilter')?.value || 'all';
   const q = (document.getElementById('logSearchInput')?.value || '').trim().toLowerCase();
 
   const preMonthList = yearStreams
-    .filter(s => tagVal === 'all' || (s.tags || []).includes(tagVal))
-    .filter(s => timeVal === 'all' || getTimeBandKey(s.hour) === timeVal)
+    .filter(s => selectedStreamLogTags.size === 0 || (s.tags || []).some(t => selectedStreamLogTags.has(t)))
+    .filter(s => selectedStreamLogTimes.size === 0 || selectedStreamLogTimes.has(getTimeBandKey(s.hour)))
     .filter(s => !q || `${s.title} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q));
 
   renderStreamLogMonthPills(preMonthList);
@@ -701,6 +961,11 @@ function renderStreamLogsTable() {
       }
       return sortOrders.stream === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey);
     });
+
+  if (streamLogViewMode === 'gallery') {
+    renderStreamLogsGallery(list);
+    return;
+  }
 
   const tbody = document.getElementById('streamLogsTableBody');
   if (!tbody) return;

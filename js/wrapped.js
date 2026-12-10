@@ -5,6 +5,7 @@ let wrappedLayout = 'landscape'; // 'landscape' (16:9) | 'portrait' (4:5)
 let wrappedTheme = 'royal';      // 'royal' | 'aurora' | 'crystal'
 let wrappedShowAvgLine = true;
 let wrappedYearValue = null;
+let wrappedEndMonth = 12;
 
 const WRAPPED_THEMES = {
   royal: {
@@ -31,8 +32,7 @@ const WRAPPED_THEMES = {
     barBase: 'rgba(192, 132, 252, 0.78)',
     barPeak: '#f472b6',
     barGrid: 'rgba(255, 255, 255, 0.10)',
-    lineAvg: '#fbbf24',
-    avgBadgeBg: 'rgba(15, 23, 42, 0.78)'
+    lineAvg: '#fbbf24'
   },
   aurora: {
     bgStops: ['#1e1b4b', '#4c1d95', '#831843'],
@@ -58,8 +58,7 @@ const WRAPPED_THEMES = {
     barBase: 'rgba(232, 121, 249, 0.78)',
     barPeak: '#38bdf8',
     barGrid: 'rgba(255, 255, 255, 0.12)',
-    lineAvg: '#fde047',
-    avgBadgeBg: 'rgba(15, 23, 42, 0.78)'
+    lineAvg: '#fde047'
   },
   crystal: {
     bgStops: ['#faf5ff', '#f3e8ff', '#eff6ff'],
@@ -85,8 +84,7 @@ const WRAPPED_THEMES = {
     barBase: 'rgba(124, 58, 237, 0.76)',
     barPeak: '#ec4899',
     barGrid: 'rgba(100, 116, 139, 0.15)',
-    lineAvg: '#d97706',
-    avgBadgeBg: 'rgba(255, 255, 255, 0.92)'
+    lineAvg: '#d97706'
   }
 };
 
@@ -105,6 +103,11 @@ function openWrappedModal() {
   } else {
     wrappedYearValue = String(selectedYear);
   }
+  const mSel = document.getElementById('wrappedEndMonthSelect');
+  if (mSel) {
+    mSel.value = String(wrappedEndMonth || 12);
+    mSel.classList.toggle('hidden', wrappedYearValue === 'all');
+  }
   updateWrappedControlButtons();
   modal.classList.remove('hidden');
   renderWrappedCanvas();
@@ -118,6 +121,14 @@ function closeWrappedModal() {
 function onWrappedYearChange() {
   const sel = document.getElementById('wrappedYearSelect');
   if (sel) wrappedYearValue = sel.value;
+  const mSel = document.getElementById('wrappedEndMonthSelect');
+  if (mSel) mSel.classList.toggle('hidden', wrappedYearValue === 'all');
+  renderWrappedCanvas();
+}
+
+function onWrappedEndMonthChange() {
+  const mSel = document.getElementById('wrappedEndMonthSelect');
+  if (mSel) wrappedEndMonth = Math.max(1, Math.min(12, Number(mSel.value) || 12));
   renderWrappedCanvas();
 }
 
@@ -212,10 +223,54 @@ function buildWrappedStackedSeries(items, getTypeFn, getColorFn) {
   return { series, monthlyTotals };
 }
 
-function collectWrappedMetrics(yearVal) {
+function buildWrappedStreamTimeSeries(streams) {
+  const monthlySecByBand = {};
+  const totalSecByBand = {};
+  const monthlyTotalSec = Array(12).fill(0);
+
+  TIME_BANDS.forEach(tb => {
+    monthlySecByBand[tb.key] = Array(12).fill(0);
+    totalSecByBand[tb.key] = 0;
+  });
+
+  streams.forEach(s => {
+    if (!s || s.month < 1 || s.month > 12) return;
+    const sec = getStreamSeconds(s);
+    const bk = getTimeBandKey(s.hour);
+    if (!monthlySecByBand[bk]) monthlySecByBand[bk] = Array(12).fill(0);
+    monthlySecByBand[bk][s.month - 1] += sec;
+    totalSecByBand[bk] = (totalSecByBand[bk] || 0) + sec;
+    monthlyTotalSec[s.month - 1] += sec;
+  });
+
+  const monthlyTotals = monthlyTotalSec.map(sec => Math.round((sec / 3600) * 10) / 10);
+
+  // 棒グラフ積み上げ順（下から：深夜 → 夜 → 夕方 → 昼 → 朝、配信タブと統一）
+  const stackSeries = TIME_BANDS
+    .filter(tb => (totalSecByBand[tb.key] || 0) > 0)
+    .map(tb => ({
+      key: tb.key,
+      label: tb.short,
+      total: Math.round((totalSecByBand[tb.key] / 3600) * 10) / 10,
+      color: tb.color,
+      data: monthlySecByBand[tb.key].map(sec => sec / 3600)
+    }));
+
+  // 凡例表示順（左から：朝 → 昼 → 夕方 → 夜 → 深夜）
+  const legendSeries = stackSeries.slice().reverse();
+
+  return { series: stackSeries, legendSeries, monthlyTotals };
+}
+
+function collectWrappedMetrics(yearVal, endMonthVal = 12) {
   const isAll = yearVal === 'all';
   const targetYear = isAll ? null : Number(yearVal);
-  const filterFn = arr => (arr || []).filter(x => isAll || x.year === targetYear);
+  const endM = isAll ? 12 : Math.max(1, Math.min(12, Number(endMonthVal) || 12));
+  const filterFn = arr => (arr || []).filter(x => {
+    if (!x) return false;
+    if (isAll) return true;
+    return x.year === targetYear && x.month >= 1 && x.month <= endM;
+  });
 
   const streams = filterFn(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
@@ -223,49 +278,52 @@ function collectWrappedMetrics(yearVal) {
   const shorts = filterFn(appData.shortVideos).filter(v => !v.isExcluded);
   const singingStreams = streams.filter(isSingingStream);
   const setlists = filterFn(appData.setlist).filter(r => !isSetlistRowExcluded(r));
-  // イベントは特典会も含めて集計
   const eventsAll = filterFn(appData.events);
 
   const totalSec = streams.reduce((a, b) => a + getStreamSeconds(b), 0);
   const totalHours = totalSec / 3600;
   const avgSecPerStream = validStreams.length ? Math.round(totalSec / validStreams.length) : 0;
 
-  // 対象期間の日数・月数（進行中の年は最新データ日まで、過去年は丸1年）
+  // 対象期間の日数・月数
   const now = new Date();
   const todayYear = now.getFullYear();
+  const todayMonth = now.getMonth() + 1;
   const todayUtc = Date.UTC(todayYear, now.getMonth(), now.getDate());
   const allCombined = [...streams, ...fulls, ...shorts, ...setlists, ...eventsAll];
 
   let spanDays = 365;
   let activeMonthsDiv = 12;
   let spanLabel = '1年間';
-  let latestMonthInYear = 12;
+  let barDiv = 12;
 
   if (!isAll && targetYear) {
-    spanLabel = `${targetYear}年`;
-    if (targetYear < todayYear) {
-      spanDays = isLeapYear(targetYear) ? 366 : 365;
-      activeMonthsDiv = 12;
-      latestMonthInYear = 12;
+    spanLabel = endM === 12 ? `${targetYear}年` : `1〜${endM}月`;
+    const yearStartUtc = Date.UTC(targetYear, 0, 1);
+    const monthEndUtc = Date.UTC(targetYear, endM, 0);
+    const periodFullDays = Math.max(1, Math.floor((monthEndUtc - yearStartUtc) / 86400000) + 1);
+
+    if (targetYear < todayYear || (targetYear === todayYear && endM < todayMonth)) {
+      spanDays = periodFullDays;
+      activeMonthsDiv = endM;
+      barDiv = endM;
     } else {
-      const yearStartUtc = Date.UTC(targetYear, 0, 1);
       const yearTotalDays = isLeapYear(targetYear) ? 366 : 365;
       let latestUtc = -Infinity;
       let maxM = 0;
       allCombined.forEach(x => {
-        if (!x || x.year !== targetYear || !x.month) return;
+        if (!x || x.year !== targetYear || !x.month || x.month > endM) return;
         const t = Date.UTC(targetYear, x.month - 1, x.day || 1);
         if (targetYear === todayYear && t > todayUtc) return;
         if (t > latestUtc) latestUtc = t;
         if (x.month > maxM) maxM = x.month;
       });
       if (latestUtc === -Infinity) {
-        latestUtc = targetYear === todayYear ? todayUtc : Date.UTC(targetYear, 11, 31);
-        maxM = targetYear === todayYear ? (now.getMonth() + 1) : 12;
+        latestUtc = targetYear === todayYear ? Math.min(todayUtc, monthEndUtc) : monthEndUtc;
+        maxM = targetYear === todayYear ? Math.min(todayMonth, endM) : endM;
       }
-      spanDays = Math.min(yearTotalDays, Math.max(1, Math.floor((latestUtc - yearStartUtc) / 86400000) + 1));
-      latestMonthInYear = Math.max(1, maxM);
-      activeMonthsDiv = 12 * (spanDays / yearTotalDays);
+      spanDays = Math.min(periodFullDays, Math.max(1, Math.floor((latestUtc - yearStartUtc) / 86400000) + 1));
+      activeMonthsDiv = Math.max(0.1, 12 * (spanDays / yearTotalDays));
+      barDiv = Math.max(1, Math.min(endM, maxM || endM));
     }
   } else {
     let minUtc = Infinity;
@@ -288,6 +346,7 @@ function collectWrappedMetrics(yearVal) {
       spanDays = Math.round(yrCnt * 365.25);
     }
     activeMonthsDiv = Math.max(1, spanDays / (365.2425 / 12));
+    barDiv = 12;
   }
 
   const daysEquiv = totalHours / 24;
@@ -295,12 +354,8 @@ function collectWrappedMetrics(yearVal) {
   const yearSharePct = spanTotalHours > 0 ? (totalHours / spanTotalHours) * 100 : 0;
   const dailyAvgSec = Math.round(totalSec / Math.max(1, spanDays));
 
-  // 1. 配信 月別集計
-  const monthlySec = Array(12).fill(0);
-  streams.forEach(s => {
-    if (s.month >= 1 && s.month <= 12) monthlySec[s.month - 1] += getStreamSeconds(s);
-  });
-  const monthlyHours = monthlySec.map(sec => Math.round((sec / 3600) * 10) / 10);
+  // 1. 配信 月別・時間帯別（朝〜深夜）積み上げ集計
+  const streamChart = buildWrappedStreamTimeSeries(streams);
 
   // 2. イベント（特典会含む）月別・種別積み上げ集計
   const eventChart = buildWrappedStackedSeries(
@@ -323,17 +378,14 @@ function collectWrappedMetrics(yearVal) {
     getShortCatColor
   );
 
-  // グラフ平均線用の割数
   const calcChartAvg = (monthlyTotals, totalVal) => {
     if (isAll) {
       const activeBars = monthlyTotals.filter(v => v > 0).length;
       return activeBars > 0 ? monthlyTotals.reduce((a, b) => a + b, 0) / activeBars : 0;
     }
-    const barDiv = targetYear < todayYear ? 12 : latestMonthInYear;
     return barDiv > 0 ? totalVal / barDiv : 0;
   };
 
-  // 最長連続配信日数
   const daySet = new Set(validStreams.map(s => `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`));
   const sortedDays = Array.from(daySet).sort();
   let bestStreak = 0, curStreak = 0, prevT = null;
@@ -346,18 +398,18 @@ function collectWrappedMetrics(yearVal) {
     prevT = t;
   });
 
-  const isPartialYear = !isAll && targetYear >= todayYear && latestMonthInYear < 12;
+  const subTitle = isAll
+    ? '全期間 活動まとめレポート'
+    : (endM < 12 ? `${targetYear}年 1〜${endM}月 活動まとめレポート` : `${targetYear}年 年間活動まとめレポート`);
 
   return {
     isAll,
-    isPartialYear,
-    latestMonthInYear,
+    endM,
+    activeEndMonth: isAll ? 12 : endM,
     spanDays,
     spanLabel,
     yearLabel: isAll ? 'ALL TIME' : `${targetYear}`,
-    subTitle: isAll
-      ? '全期間 活動まとめレポート'
-      : (isPartialYear ? `${targetYear}年 活動まとめレポート（〜${latestMonthInYear}月）` : `${targetYear}年 年間活動まとめレポート`),
+    subTitle,
     // 配信
     totalSec,
     totalHours,
@@ -373,8 +425,8 @@ function collectWrappedMetrics(yearVal) {
     singingCount: singingStreams.length,
     songsTotalCount: setlists.length,
     bestStreak,
-    monthlyHours,
-    streamChartAvg: calcChartAvg(monthlyHours, totalHours),
+    streamChart,
+    streamChartAvg: calcChartAvg(streamChart.monthlyTotals, totalHours),
     // イベント（特典会含む）
     eventCount: eventsAll.length,
     eventMonthlyAvg: eventsAll.length / Math.max(1, activeMonthsDiv),
@@ -458,13 +510,13 @@ function drawWrappedBackground(ctx, W, H, th) {
 }
 
 // =========================================================================
-// コンパクトKPIカード群（上段：配信 → イベント → Full動画 → Short動画）
+// コンパクトKPIカード群（上下均等バランス配置）
 // =========================================================================
 function drawCompactStreamingKpi(ctx, x, y, w, h, m, th, compact = false) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
   fillStrokeCard(ctx, x, y, w, h, 20, th.heroCardBg, th.heroCardBorder, 1.8);
 
-  const px = compact ? 16 : 20;
+  const px = compact ? 18 : 20;
   ctx.fillStyle = th.accent1;
   ctx.font = `800 ${compact ? 14 : 15}px ${fontFam}`;
   ctx.textAlign = 'left';
@@ -476,12 +528,17 @@ function drawCompactStreamingKpi(ctx, x, y, w, h, m, th, compact = false) {
   ctx.textAlign = 'right';
   ctx.fillText(`月平均 ${m.streamMonthlyAvg.toFixed(1)}回 · ${m.hoursMonthlyAvg.toFixed(1)}h`, x + w - px, y + 15);
 
-  const valY = y + (compact ? 38 : 42);
-  const splitX = x + Math.round(w * 0.59);
+  const pH = compact ? 28 : 30;
+  const pY = y + h - pH - 12;
+  const valAreaTop = y + 34;
+  const valAreaBot = pY - 8;
+  const valCenterY = (valAreaTop + valAreaBot) / 2;
+  const valY = Math.round(valCenterY - (compact ? 31 : 36));
+  const splitX = x + Math.round(w * 0.58);
 
   // 左：総配信時間
   ctx.fillStyle = th.valueText;
-  ctx.font = `900 ${compact ? 40 : 48}px ${fontFam}`;
+  ctx.font = `900 ${compact ? 42 : 48}px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   const hrsStr = m.totalHours.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -490,37 +547,37 @@ function drawCompactStreamingKpi(ctx, x, y, w, h, m, th, compact = false) {
 
   ctx.fillStyle = th.subText;
   ctx.font = `800 ${compact ? 16 : 18}px ${fontFam}`;
-  ctx.fillText('時間', x + px + hrsW + 6, valY + (compact ? 19 : 24));
+  ctx.fillText('時間', x + px + hrsW + 6, valY + (compact ? 21 : 24));
 
   ctx.fillStyle = th.accent1;
   ctx.font = `700 ${compact ? 12.5 : 13.5}px ${fontFam}`;
-  ctx.fillText(m.totalHMSJa, x + px, valY + (compact ? 47 : 56));
+  ctx.fillText(m.totalHMSJa, x + px, valY + (compact ? 47 : 54));
 
   // 中央線
   ctx.strokeStyle = th.divider;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(splitX, valY + 4);
-  ctx.lineTo(splitX, valY + (compact ? 64 : 74));
+  ctx.lineTo(splitX, valY + (compact ? 62 : 70));
   ctx.stroke();
 
   // 右：配信回数
-  const rx = splitX + (compact ? 14 : 18);
+  const rx = splitX + (compact ? 16 : 18);
   ctx.fillStyle = th.valueText;
-  ctx.font = `900 ${compact ? 38 : 46}px ${fontFam}`;
+  ctx.font = `900 ${compact ? 40 : 46}px ${fontFam}`;
   const cntStr = m.streamCount.toLocaleString();
-  ctx.fillText(cntStr, rx, valY + 2);
+  ctx.fillText(cntStr, rx, valY + 1);
   const cntW = ctx.measureText(cntStr).width;
 
   ctx.fillStyle = th.subText;
   ctx.font = `800 ${compact ? 15 : 17}px ${fontFam}`;
-  ctx.fillText('回', rx + cntW + 6, valY + (compact ? 19 : 24));
+  ctx.fillText('回', rx + cntW + 6, valY + (compact ? 21 : 24));
 
   ctx.fillStyle = th.mutedText;
   ctx.font = `700 ${compact ? 12 : 13}px ${fontFam}`;
-  ctx.fillText(`1回平均 ${formatSecondsHMS(m.avgSecPerStream)}`, rx, valY + (compact ? 47 : 56));
+  ctx.fillText(`1回平均 ${formatSecondsHMS(m.avgSecPerStream)}`, rx, valY + (compact ? 47 : 54));
 
-  // 下段：3つの換算バッジ（約1/12表記なし）
+  // 下段：3つの換算バッジ
   const pills = [
     `📅 丸${m.daysEquiv.toFixed(1)}日分`,
     `⏳ ${m.spanLabel}の ${m.yearSharePct.toFixed(1)}%`,
@@ -528,8 +585,6 @@ function drawCompactStreamingKpi(ctx, x, y, w, h, m, th, compact = false) {
   ];
   const pGap = 8;
   const pW = (w - px * 2 - pGap * 2) / 3;
-  const pH = compact ? 28 : 30;
-  const pY = y + h - pH - 12;
 
   pills.forEach((txt, idx) => {
     const bx = x + px + idx * (pW + pGap);
@@ -542,130 +597,160 @@ function drawCompactStreamingKpi(ctx, x, y, w, h, m, th, compact = false) {
   });
 }
 
+function layoutBreakdownRows(ctx, items, maxW, fontStr, maxRows = 2) {
+  ctx.font = fontStr;
+  const rows = [];
+  let curRow = [];
+  let curW = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const lbl = `${it.label} ${it.valText}`;
+    const itemW = 14 + ctx.measureText(lbl).width + 14;
+    if (curRow.length > 0 && curW + itemW > maxW) {
+      if (rows.length + 1 < maxRows) {
+        rows.push(curRow);
+        curRow = [{ ...it, lbl, itemW }];
+        curW = itemW;
+      } else {
+        const restCnt = items.length - i;
+        const moreTxt = `+他${restCnt}種`;
+        curRow.push({ isMore: true, lbl: moreTxt, itemW: ctx.measureText(moreTxt).width + 6 });
+        break;
+      }
+    } else {
+      curRow.push({ ...it, lbl, itemW });
+      curW += itemW;
+    }
+  }
+  if (curRow.length) rows.push(curRow);
+  return rows;
+}
+
 function drawCompactActivityKpi(ctx, x, y, w, h, opts, th, compact = false) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
   fillStrokeCard(ctx, x, y, w, h, 20, th.cardBg, th.cardBorder, 1.5);
 
-  const px = compact ? 16 : 18;
-  // ヘッダー
+  const px = compact ? 18 : 18;
+  // 1. ヘッダー行
   ctx.fillStyle = opts.accentColor;
-  ctx.font = `800 ${compact ? 14 : 15}px ${fontFam}`;
+  ctx.font = `800 ${compact ? 14.5 : 15}px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(opts.title, x + px, y + 13);
+  ctx.fillText(opts.title, x + px, y + 14);
 
   if (opts.topRight) {
     ctx.fillStyle = th.mutedText;
-    ctx.font = `700 ${compact ? 11.5 : 12}px ${fontFam}`;
+    ctx.font = `700 ${compact ? 12 : 12.5}px ${fontFam}`;
     ctx.textAlign = 'right';
-    ctx.fillText(opts.topRight, x + w - px, y + 15);
+    ctx.fillText(opts.topRight, x + w - px, y + 16);
   }
 
-  // メイン数値
-  const numY = y + (compact ? 38 : 42);
+  // 2. 下段内訳の必要行数を事前計測して、上下の領域比率を均等に最適化
+  const items = opts.breakdownItems || [];
+  const brkFontSize = compact ? 13 : 13;
+  const brkFont = `700 ${brkFontSize}px ${fontFam}`;
+  const brkRows = items.length ? layoutBreakdownRows(ctx, items, w - px * 2, brkFont, 2) : [];
+  const footerH = brkRows.length >= 2 ? (compact ? 54 : 58) : (compact ? 40 : 44);
+  const divY = y + h - footerH;
+
+  // 3. 中央数値エリア（ヘッダー下〜仕切り線のちょうど縦中央に配置）
+  const headerBottom = y + 36;
+  const centerY = (headerBottom + divY) / 2;
+  const numSize = compact ? 48 : 48;
+
   ctx.fillStyle = th.valueText;
-  ctx.font = `900 ${compact ? 42 : 48}px ${fontFam}`;
+  ctx.font = `900 ${numSize}px ${fontFam}`;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(opts.valueStr, x + px, numY);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(opts.valueStr, x + px, centerY + 1);
   const vw = ctx.measureText(opts.valueStr).width;
 
   ctx.fillStyle = th.mutedText;
-  ctx.font = `800 ${compact ? 16 : 18}px ${fontFam}`;
-  ctx.fillText(opts.unit, x + px + vw + 6, numY + (compact ? 20 : 24));
+  ctx.font = `800 ${compact ? 17 : 18}px ${fontFam}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(opts.unit, x + px + vw + 7, centerY + 9);
 
-  // 右側：ペース換算ピル（Full・Shortのみ表示、イベントは非表示）
+  // 右側：ペース換算ピル（Full・Shortのみ、数値と完全に縦中央揃え）
   if (opts.pacePill) {
-    ctx.font = `800 ${compact ? 12 : 12.5}px ${fontFam}`;
+    ctx.font = `800 ${compact ? 13 : 12.5}px ${fontFam}`;
     const pText = `📆 ${opts.pacePill}`;
-    const pW = Math.min(w - px * 2 - vw - 42, ctx.measureText(pText).width + 20);
-    const pH = compact ? 28 : 30;
+    const pW = Math.min(w - px * 2 - vw - 44, ctx.measureText(pText).width + 24);
+    const pH = compact ? 32 : 30;
     const pX = x + w - px - pW;
-    const pY = numY + (compact ? 10 : 12);
+    const pY = centerY - pH / 2;
     fillStrokeCard(ctx, pX, pY, pW, pH, pH / 2, th.pillBg, th.cardBorder, 1);
     ctx.fillStyle = th.pillText;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fitCanvasText(ctx, pText, pW - 12), pX + pW / 2, pY + pH / 2 + 0.5);
+    ctx.fillText(fitCanvasText(ctx, pText, pW - 14), pX + pW / 2, pY + pH / 2 + 0.5);
   }
 
-  // 仕切り線
-  const subY = y + h - (compact ? 48 : 54);
+  // 4. 仕切り線
   ctx.strokeStyle = th.divider;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(x + px, subY - 8);
-  ctx.lineTo(x + w - px, subY - 8);
+  ctx.moveTo(x + px, divY);
+  ctx.lineTo(x + w - px, divY);
   ctx.stroke();
 
-  // 下段：種別内訳（最大2行まで自動折り返しで全種別を見やすく表示）
-  const items = opts.breakdownItems || [];
-  if (!items.length) {
+  // 5. 下段：種別内訳（領域の縦中央に美しく配置）
+  if (!brkRows.length) {
     ctx.fillStyle = th.mutedText;
-    ctx.font = `700 ${compact ? 12 : 13}px ${fontFam}`;
+    ctx.font = brkFont;
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('データなし', x + px, subY + 2);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('データなし', x + px, divY + footerH / 2);
   } else {
-    let cx = x + px;
-    let rowIdx = 0;
-    const maxRows = 2;
-    const lineStep = compact ? 20 : 22;
-    const maxRight = x + w - px;
-    ctx.font = `700 ${compact ? 12 : 13}px ${fontFam}`;
+    ctx.font = brkFont;
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
+    ctx.textBaseline = 'middle';
+    const maxRight = x + w - px;
+    const rowStep = brkRows.length >= 2 ? 22 : 0;
+    const firstRowCy = brkRows.length >= 2
+      ? divY + footerH / 2 - rowStep / 2
+      : divY + footerH / 2;
 
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      const lbl = `${it.label} ${it.valText}`;
-      const itemW = 13 + ctx.measureText(lbl).width + 12;
-
-      if (cx > x + px && cx + itemW > maxRight) {
-        if (rowIdx + 1 < maxRows) {
-          rowIdx += 1;
-          cx = x + px;
-        } else {
-          const restCnt = items.length - i;
-          const moreTxt = `+他${restCnt}種`;
-          if (cx + ctx.measureText(moreTxt).width <= maxRight) {
-            ctx.fillStyle = th.mutedText;
-            ctx.fillText(moreTxt, cx, subY + 2 + rowIdx * lineStep);
-          }
-          break;
+    brkRows.forEach((rowItems, rIdx) => {
+      const cy = firstRowCy + rIdx * rowStep;
+      let cx = x + px;
+      rowItems.forEach(it => {
+        if (it.isMore) {
+          ctx.fillStyle = th.mutedText;
+          ctx.fillText(it.lbl, cx, cy);
+          return;
         }
-      }
+        ctx.beginPath();
+        ctx.arc(cx + 4.5, cy, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = it.color || opts.accentColor;
+        ctx.fill();
 
-      const ry = subY + 2 + rowIdx * lineStep;
-      ctx.beginPath();
-      ctx.arc(cx + 5, ry + 7, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = it.color || opts.accentColor;
-      ctx.fill();
-
-      ctx.fillStyle = th.titleText;
-      const fitted = fitCanvasText(ctx, lbl, maxRight - (cx + 13));
-      ctx.fillText(fitted, cx + 13, ry);
-      cx += 13 + ctx.measureText(fitted).width + 12;
-    }
+        ctx.fillStyle = th.titleText;
+        const fitted = fitCanvasText(ctx, it.lbl, maxRight - (cx + 13));
+        ctx.fillText(fitted, cx + 13, cy + 0.5);
+        cx += 13 + ctx.measureText(fitted).width + 14;
+      });
+    });
   }
 }
 
 // =========================================================================
-// 4大月別棒グラフ共通描画（単色 ＆ 種別積み上げ両対応 ＋ 平均線 ＋ 凡例）
+// 4大月別棒グラフ共通描画
+// - 横軸ラベルは常に1月〜12月まで表示
+// - 棒と平均値は選択された終了月（activeEndMonth）までで表示
+// - 平均線は点線のみ描画（数値ラベルは右上のみ表示）
 // =========================================================================
 function drawMonthlyActivityChart(ctx, x, y, w, h, cfg, th, compact = false) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
   fillStrokeCard(ctx, x, y, w, h, 22, th.cardBg, th.cardBorder, 1.5);
 
   const px = compact ? 18 : 24;
-  // タイトル行
   ctx.fillStyle = th.titleText;
   ctx.font = `800 ${compact ? 16 : 18.5}px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(cfg.title, x + px, y + (compact ? 15 : 18));
 
-  // 右上：平均のみ表示（最多月表記は削除）
   if (cfg.avgVal > 0) {
     ctx.fillStyle = cfg.accentColor || th.accent2;
     ctx.font = `800 ${compact ? 12.5 : 14}px ${fontFam}`;
@@ -673,43 +758,42 @@ function drawMonthlyActivityChart(ctx, x, y, w, h, cfg, th, compact = false) {
     ctx.fillText(`${cfg.avgLabelPrefix} ${cfg.avgVal.toFixed(1)}${cfg.unit}`, x + w - px, y + (compact ? 18 : 20));
   }
 
-  // 2行目：ミニ凡例（積み上げ時）またはサブメモ（配信時）
+  // 2行目：ミニ凡例
   const legY = y + (compact ? 39 : 46);
-  const hasLegend = Array.isArray(cfg.series) && cfg.series.length > 0;
-  if (hasLegend) {
+  const stackSeries = Array.isArray(cfg.series) ? cfg.series : [];
+  const legendList = Array.isArray(cfg.legendSeries) ? cfg.legendSeries : stackSeries;
+  const hasStack = stackSeries.length > 0;
+
+  if (legendList.length > 0) {
     let lx = x + px;
     const maxLx = x + w - px;
     ctx.font = `700 ${compact ? 11 : 12}px ${fontFam}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    for (let i = 0; i < cfg.series.length; i++) {
-      const s = cfg.series[i];
-      const txt = `${s.label} (${s.total})`;
-      const need = 13 + ctx.measureText(txt).width + 12;
+    for (let i = 0; i < legendList.length; i++) {
+      const s = legendList[i];
+      const valLbl = cfg.fixed1 ? `${Math.round(s.total)}h` : String(s.total);
+      const txt = `${s.label} (${valLbl})`;
+      const need = 12 + ctx.measureText(txt).width + 10;
       if (lx + need > maxLx && i > 0) break;
       ctx.beginPath();
       ctx.arc(lx + 4.5, legY + 6.5, 4.2, 0, Math.PI * 2);
       ctx.fillStyle = s.color;
       ctx.fill();
       ctx.fillStyle = th.mutedText;
-      ctx.fillText(txt, lx + 12, legY);
-      lx += 12 + ctx.measureText(txt).width + 12;
+      ctx.fillText(txt, lx + 11, legY);
+      lx += 11 + ctx.measureText(txt).width + 10;
     }
-  } else if (cfg.subNote) {
-    ctx.fillStyle = th.mutedText;
-    ctx.font = `700 ${compact ? 11 : 12.5}px ${fontFam}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(fitCanvasText(ctx, cfg.subNote, w - px * 2), x + px, legY);
   }
 
-  // プロット領域
+  // プロット領域（横軸ラベルは常に12か月固定、棒は activeEndMonth まで描画）
+  const activeEndM = Math.max(1, Math.min(12, cfg.activeEndMonth || 12));
   const plotX = x + px + 4;
   const plotY = y + (compact ? 68 : 78);
   const plotW = w - (px + 4) * 2;
   const plotH = h - (compact ? 104 : 118);
 
-  const totals = cfg.monthlyTotals || Array(12).fill(0);
+  const totals = (cfg.monthlyTotals || Array(12).fill(0)).map((v, idx) => idx < activeEndM ? v : 0);
   const maxValData = Math.max(0, ...totals);
   const maxNeeded = Math.max(
     cfg.minYMax || 4,
@@ -732,27 +816,27 @@ function drawMonthlyActivityChart(ctx, x, y, w, h, cfg, th, compact = false) {
   }
 
   const slotW = plotW / 12;
-  const barW = Math.min(compact ? 24 : 38, slotW * 0.60);
+  const barW = Math.min(compact ? 25 : 40, slotW * 0.60);
 
   for (let mi = 0; mi < 12; mi++) {
-    const tot = totals[mi] || 0;
+    const tot = mi < activeEndM ? (totals[mi] || 0) : 0;
     const cx = plotX + slotW * mi + slotW / 2;
     const bx = cx - barW / 2;
-    const isTop = maxValData > 0 && tot === maxValData;
 
     if (tot > 0) {
       const totalH = Math.max(6, (tot / yMax) * plotH);
       const topY = plotY + plotH - totalH;
 
-      if (hasLegend) {
+      if (hasStack) {
+        const segSum = stackSeries.reduce((acc, s) => acc + (s.data[mi] || 0), 0) || tot;
         ctx.save();
         drawRoundedRectPath(ctx, bx, topY, barW, totalH, Math.min(7, barW / 3));
         ctx.clip();
         let curBottom = plotY + plotH;
-        cfg.series.forEach(s => {
+        stackSeries.forEach(s => {
           const v = s.data[mi] || 0;
           if (v <= 0) return;
-          const segH = (v / tot) * totalH;
+          const segH = (v / segSum) * totalH;
           ctx.fillStyle = s.color;
           ctx.fillRect(bx, curBottom - segH, barW, segH + 0.6);
           curBottom -= segH;
@@ -760,12 +844,11 @@ function drawMonthlyActivityChart(ctx, x, y, w, h, cfg, th, compact = false) {
         ctx.restore();
       } else {
         drawRoundedRectPath(ctx, bx, topY, barW, totalH, Math.min(7, barW / 3));
-        ctx.fillStyle = isTop ? th.barPeak : th.barBase;
+        ctx.fillStyle = th.barBase;
         ctx.fill();
       }
 
-      // 棒の上の数値ラベル
-      ctx.fillStyle = (!hasLegend && isTop) ? th.barPeak : th.subText;
+      ctx.fillStyle = th.subText;
       ctx.font = `800 ${compact ? 11.5 : 13.5}px ${fontFam}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
@@ -773,7 +856,7 @@ function drawMonthlyActivityChart(ctx, x, y, w, h, cfg, th, compact = false) {
       ctx.fillText(valTxt, cx, topY - 4);
     }
 
-    // 月ラベル
+    // 月ラベル（常に1月〜12月表示）
     ctx.fillStyle = th.mutedText;
     ctx.font = `700 ${compact ? 11.5 : 13.5}px ${fontFam}`;
     ctx.textAlign = 'center';
@@ -781,30 +864,19 @@ function drawMonthlyActivityChart(ctx, x, y, w, h, cfg, th, compact = false) {
     ctx.fillText(`${mi + 1}月`, cx, plotY + plotH + 7);
   }
 
-  // 平均線（4グラフすべて連動）
+  // 平均線（点線のみ描画・ラベルバッジは右上表示に集約して棒数値との重なりを解消）
   if (wrappedShowAvgLine && cfg.avgVal > 0) {
     const yAvg = plotY + plotH - (cfg.avgVal / yMax) * plotH;
+    const avgEndX = plotX + slotW * activeEndM;
     ctx.save();
     ctx.strokeStyle = th.lineAvg;
     ctx.lineWidth = 2;
     ctx.setLineDash([7, 5]);
     ctx.beginPath();
     ctx.moveTo(plotX, yAvg);
-    ctx.lineTo(plotX + plotW, yAvg);
+    ctx.lineTo(avgEndX, yAvg);
     ctx.stroke();
     ctx.setLineDash([]);
-
-    const lbl = `${cfg.avgLabelPrefix} ${cfg.avgVal.toFixed(1)}${cfg.unit}`;
-    ctx.font = `800 ${compact ? 11 : 12.5}px ${fontFam}`;
-    const lw = ctx.measureText(lbl).width + 14;
-    const lh = compact ? 19 : 21;
-    const lx = plotX + plotW - lw;
-    const ly = Math.max(plotY - 4, yAvg - lh - 4);
-    fillStrokeCard(ctx, lx, ly, lw, lh, lh / 2, th.avgBadgeBg, th.lineAvg, 1);
-    ctx.fillStyle = th.lineAvg;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(lbl, lx + lw / 2, ly + lh / 2 + 0.5);
     ctx.restore();
   }
 }
@@ -812,7 +884,7 @@ function drawMonthlyActivityChart(ctx, x, y, w, h, cfg, th, compact = false) {
 function renderWrappedCanvas() {
   const canvas = document.getElementById('wrappedCanvas');
   if (!canvas) return;
-  const m = collectWrappedMetrics(wrappedYearValue || selectedYear);
+  const m = collectWrappedMetrics(wrappedYearValue || selectedYear, wrappedEndMonth);
   const th = WRAPPED_THEMES[wrappedTheme] || WRAPPED_THEMES.royal;
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
 
@@ -825,29 +897,25 @@ function renderWrappedCanvas() {
   const ctx = canvas.getContext('2d');
   drawWrappedBackground(ctx, W, H, th);
 
-  const pad = isLandscape ? 44 : 36;
+  const pad = isLandscape ? 42 : 34;
 
-  // ヘッダー
-  fillStrokeCard(ctx, pad, pad - 10, 296, 30, 15, th.pillBg, th.cardBorder, 1);
+  // スッキリ1行ヘッダー（大タイトルなし：左にブランドピル、右に対象期間レポート名）
+  const hdrY = isLandscape ? 26 : 22;
+  const hdrH = 32;
+  fillStrokeCard(ctx, pad, hdrY, 296, hdrH, hdrH / 2, th.pillBg, th.cardBorder, 1);
   ctx.fillStyle = th.pillText;
   ctx.font = `800 13.5px ${fontFam}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('💜 YUKIMI ACTIVITY ANALYTICS', pad + 148, pad + 5.5);
-
-  ctx.fillStyle = th.titleText;
-  ctx.font = `900 ${isLandscape ? 46 : 44}px ${fontFam}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(`${m.yearLabel} WRAPPED`, pad, pad + 26);
+  ctx.fillText('💜 YUKIMI ACTIVITY ANALYTICS', pad + 148, hdrY + hdrH / 2 + 0.5);
 
   ctx.fillStyle = th.subText;
-  ctx.font = `700 ${isLandscape ? 18 : 16.5}px ${fontFam}`;
+  ctx.font = `800 ${isLandscape ? 20 : 18}px ${fontFam}`;
   ctx.textAlign = 'right';
-  ctx.textBaseline = 'top';
-  ctx.fillText(m.subTitle, W - pad, pad + 40);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(m.subTitle, W - pad, hdrY + hdrH / 2 + 0.5);
 
-  // KPIカード用データ定義（並び順：配信 → イベント → Full動画 → Short動画）
+  // KPIカード用データ定義
   const eventKpiOpts = {
     title: '⭐ イベント',
     topRight: `月平均 ${m.eventMonthlyAvg.toFixed(1)}回`,
@@ -885,23 +953,24 @@ function renderWrappedCanvas() {
   };
 
   // 4大月別棒グラフデータ定義
-  // 左上：配信 / 右上：Full動画 / 左下：イベント / 右下：Short動画
   const chartStream = {
-    title: '⏱️ 月別 配信時間 (h)',
-    subNote: `配信計 ${m.streamCount}回 (${m.streamPaceText}) · 歌枠 ${m.singingCount}回 (延べ${m.songsTotalCount}曲) · 最長連続 ${m.bestStreak}日`,
-    monthlyTotals: m.monthlyHours,
+    title: '⏱️ 月別 配信時間 (h)（時間帯別）',
+    monthlyTotals: m.streamChart.monthlyTotals,
+    activeEndMonth: m.activeEndMonth,
     avgVal: m.streamChartAvg,
     avgLabelPrefix: m.avgLabelPrefix,
     unit: 'h',
     fixed1: true,
     accentColor: th.accent1,
     minYMax: 20,
-    series: null
+    series: m.streamChart.series,
+    legendSeries: m.streamChart.legendSeries
   };
 
   const chartFull = {
     title: '🎵 月別 Full動画投稿数 (本)',
     monthlyTotals: m.fullChart.monthlyTotals,
+    activeEndMonth: m.activeEndMonth,
     avgVal: m.fullChartAvg,
     avgLabelPrefix: m.avgLabelPrefix,
     unit: '本',
@@ -914,6 +983,7 @@ function renderWrappedCanvas() {
   const chartEvent = {
     title: '⭐ 月別 イベント回数 (回)',
     monthlyTotals: m.eventChart.monthlyTotals,
+    activeEndMonth: m.activeEndMonth,
     avgVal: m.eventChartAvg,
     avgLabelPrefix: m.avgLabelPrefix,
     unit: '回',
@@ -926,6 +996,7 @@ function renderWrappedCanvas() {
   const chartShort = {
     title: '💿 月別 Short動画投稿数 (本)',
     monthlyTotals: m.shortChart.monthlyTotals,
+    activeEndMonth: m.activeEndMonth,
     avgVal: m.shortChartAvg,
     avgLabelPrefix: m.avgLabelPrefix,
     unit: '本',
@@ -938,13 +1009,11 @@ function renderWrappedCanvas() {
   if (isLandscape) {
     // ---------------------------------------------------------------------
     // 16:9 横型レイアウト (1920 x 1080)
-    // 上段KPI：配信 → イベント → Full動画 → Short動画
-    // 中下段2×2グラフ：左上:配信 / 右上:Full動画 / 左下:イベント / 右下:Short動画
     // ---------------------------------------------------------------------
-    const contentW = W - pad * 2; // 1832
+    const contentW = W - pad * 2;
     const gap = 16;
 
-    const kpiY = 132;
+    const kpiY = hdrY + hdrH + 18;
     const kpiH = 180;
     const streamW = 620;
     const otherW = (contentW - streamW - gap * 3) / 3;
@@ -955,7 +1024,7 @@ function renderWrappedCanvas() {
     drawCompactActivityKpi(ctx, pad + streamW + gap * 3 + otherW * 2, kpiY, otherW, kpiH, shortKpiOpts, th, false);
 
     const gridY = kpiY + kpiH + gap;
-    const gridAvailH = H - gridY - 46;
+    const gridAvailH = H - gridY - 44;
     const chartH = (gridAvailH - gap) / 2;
     const chartW = (contentW - gap) / 2;
 
@@ -966,22 +1035,25 @@ function renderWrappedCanvas() {
   } else {
     // ---------------------------------------------------------------------
     // 4:5 縦型レイアウト (1080 x 1350)
-    // 上段KPI：左上:配信 / 右上:イベント / 左下:Full動画 / 右下:Short動画
+    // 上段KPI：1段目(152px)=配信・Full動画 ／ 2段目(134px)=イベント・Short動画
     // 中下段2×2グラフ：左上:配信 / 右上:Full動画 / 左下:イベント / 右下:Short動画
     // ---------------------------------------------------------------------
-    const contentW = W - pad * 2; // 1008
+    const contentW = W - pad * 2;
     const gap = 14;
     const halfW = (contentW - gap) / 2;
 
-    const kpiY = 126;
-    const kpiH = 166;
-    drawCompactStreamingKpi(ctx, pad, kpiY, halfW, kpiH, m, th, true);
-    drawCompactActivityKpi(ctx, pad + halfW + gap, kpiY, halfW, kpiH, eventKpiOpts, th, true);
-    drawCompactActivityKpi(ctx, pad, kpiY + kpiH + gap, halfW, kpiH, fullKpiOpts, th, true);
-    drawCompactActivityKpi(ctx, pad + halfW + gap, kpiY + kpiH + gap, halfW, kpiH, shortKpiOpts, th, true);
+    const kpi1Y = hdrY + hdrH + 16;
+    const kpi1H = 152;
+    drawCompactStreamingKpi(ctx, pad, kpi1Y, halfW, kpi1H, m, th, true);
+    drawCompactActivityKpi(ctx, pad + halfW + gap, kpi1Y, halfW, kpi1H, fullKpiOpts, th, true);
 
-    const gridY = kpiY + kpiH * 2 + gap * 2;
-    const gridAvailH = H - gridY - 44;
+    const kpi2Y = kpi1Y + kpi1H + gap;
+    const kpi2H = 136;
+    drawCompactActivityKpi(ctx, pad, kpi2Y, halfW, kpi2H, eventKpiOpts, th, true);
+    drawCompactActivityKpi(ctx, pad + halfW + gap, kpi2Y, halfW, kpi2H, shortKpiOpts, th, true);
+
+    const gridY = kpi2Y + kpi2H + gap;
+    const gridAvailH = H - gridY - 42;
     const chartH = (gridAvailH - gap) / 2;
 
     drawMonthlyActivityChart(ctx, pad, gridY, halfW, chartH, chartStream, th, true);
@@ -995,10 +1067,10 @@ function renderWrappedCanvas() {
   ctx.font = `700 13.5px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(`YUKIMI ACTIVITY ANALYTICS · ${m.yearLabel} WRAPPED`, pad, H - 16);
+  ctx.fillText('YUKIMI ACTIVITY ANALYTICS', pad, H - 14);
 
   ctx.textAlign = 'right';
-  ctx.fillText(`Generated ${new Date().toISOString().slice(0, 10)}`, W - pad, H - 16);
+  ctx.fillText(`Generated ${new Date().toISOString().slice(0, 10)}`, W - pad, H - 14);
 }
 
 function downloadWrappedPng() {
@@ -1008,8 +1080,9 @@ function downloadWrappedPng() {
     const url = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     const yLbl = wrappedYearValue === 'all' ? 'all' : (wrappedYearValue || selectedYear);
+    const mSuffix = (wrappedYearValue !== 'all' && wrappedEndMonth < 12) ? `_1-${wrappedEndMonth}m` : '';
     a.href = url;
-    a.download = `yukimi_wrapped_${yLbl}_${wrappedLayout}.png`;
+    a.download = `yukimi_wrapped_${yLbl}${mSuffix}_${wrappedLayout}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
