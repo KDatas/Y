@@ -4,75 +4,90 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 echo ========================================================
-echo   YUKIMI REPORT : 画像分離 ＆ GitHub 自動公開ツール
+echo   YUKIMI REPORT : Image Extract and GitHub Auto Publish
 echo ========================================================
 echo.
 
-REM --- 1. Python 検出＆埋め込み画像の自動分離 ---
 set "PY_CMD="
-where py >nul 2>&1 && set "PY_CMD=py"
-if "%PY_CMD%"=="" (where python >nul 2>&1 && set "PY_CMD=python")
-if "%PY_CMD%"=="" (where python3 >nul 2>&1 && set "PY_CMD=python3")
-
-if "%PY_CMD%"=="" (
-  echo [WARN] Python が見つからないため、画像分離ステップをスキップします。
-) else (
-  echo [1/4] 埋め込み画像の切り出し ＆ JSON 軽量化を実行中...
-  %PY_CMD% tools\extract_embedded_thumbs.py --json data\default_data.json --out images\thumbs --pull-downloads --no-bak
-  if errorlevel 1 (
-    echo [ERROR] 画像分離処理でエラーが発生しました。
-    pause
-    exit /b 1
+for %%C in ("py -3" "py" "python" "python3") do (
+  if "!PY_CMD!"=="" (
+    %%~C -c "import sys" >nul 2>&1
+    if not errorlevel 1 set "PY_CMD=%%~C"
+  )
+)
+if "!PY_CMD!"=="" (
+  for /d %%D in ("%LocalAppData%\Programs\Python\Python3*" "C:\Python3*") do (
+    if "!PY_CMD!"=="" if exist "%%~D\python.exe" (
+      "%%~D\python.exe" -c "import sys" >nul 2>&1
+      if not errorlevel 1 set "PY_CMD="%%~D\python.exe""
+    )
   )
 )
 
-echo.
-echo [2/4] 変更ファイルを確認中...
-git add -- index.html css/ js/ tools/ data/default_data.json images/ "更新して公開.bat" "画像分離のみ.bat" 2>nul
+if "!PY_CMD!"=="" goto NO_PYTHON
 
-set "HAS_STAGED=0"
+echo [1/4] Extracting embedded thumbs and compacting JSON... [!PY_CMD!]
+!PY_CMD! tools\extract_embedded_thumbs.py --json data\default_data.json --out images\thumbs --pull-downloads --no-bak
+if errorlevel 1 goto ERR_PY
+goto STEP2
+
+:NO_PYTHON
+echo [WARN] Python was not found. Skipping image extraction step.
+
+:STEP2
+echo.
+echo [2/4] Staging updated files...
+git add -- index.html css/ js/ tools/ data/default_data.json images/ *.bat 2>nul
+
 git diff --cached --quiet
-if errorlevel 1 set "HAS_STAGED=1"
+if not errorlevel 1 goto NO_CHANGES
 
-if "%HAS_STAGED%"=="1" (
-  git status -s
-  echo.
-  for /f "tokens=1-3 delims=/- " %%a in ("%date%") do set "DSTR=%%a-%%b-%%c"
-  set "TSTR=%time:~0,5%"
-  set "TSTR=!TSTR: =0!"
-  echo [3/4] 変更をコミット中...
-  git commit -m "update: !DSTR! !TSTR! data & thumbs"
-  if errorlevel 1 (
-    echo [ERROR] git commit に失敗しました。
-    pause
-    exit /b 1
-  )
-) else (
-  echo [INFO] 新規の変更はありません（未送信コミットの有無を確認します）。
-)
-
+git status -s
 echo.
-echo [4/4] GitHub と同期してアップロード中...
+for /f "tokens=1-3 delims=/- " %%a in ("%date%") do set "DSTR=%%a-%%b-%%c"
+set "TSTR=%time:~0,5%"
+set "TSTR=%TSTR: =0%"
+echo [3/4] Committing changes...
+git commit -m "update: %DSTR% %TSTR% data & thumbs"
+if errorlevel 1 goto ERR_COMMIT
+goto STEP4
+
+:NO_CHANGES
+echo [INFO] No new local changes to commit.
+
+:STEP4
+echo.
+echo [4/4] Syncing and pushing to GitHub...
 git pull --rebase --autostash
-if errorlevel 1 (
-  echo.
-  echo [ERROR] GitHub 側の変更と競合（コンフリクト）が発生しました。
-  echo         安全のため同期を中断します。
-  git rebase --abort 2>nul
-  echo         PowerShell で git status を確認するか、エラー内容をお知らせください。
-  pause
-  exit /b 1
-)
+if errorlevel 1 goto ERR_PULL
 
 git push
-if errorlevel 1 (
-  echo [ERROR] git push に失敗しました。ネットワークや認証を確認してください。
-  pause
-  exit /b 1
-)
+if errorlevel 1 goto ERR_PUSH
 
 echo.
 echo ========================================================
-echo   完了！GitHub Pages にまもなく反映されます。
+echo   DONE! Changes pushed to GitHub Pages.
 echo ========================================================
 pause
+exit /b 0
+
+:ERR_PY
+echo [ERROR] Image extraction script failed.
+pause
+exit /b 1
+
+:ERR_COMMIT
+echo [ERROR] git commit failed.
+pause
+exit /b 1
+
+:ERR_PULL
+git rebase --abort 2>nul
+echo [ERROR] Conflict detected with GitHub remote. Sync aborted safely.
+pause
+exit /b 1
+
+:ERR_PUSH
+echo [ERROR] git push failed. Check network or GitHub credentials.
+pause
+exit /b 1

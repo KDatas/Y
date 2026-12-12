@@ -1,24 +1,11 @@
 // =========================================================================
-// 13. TAB 5: 📝 歌枠＆セトリ
+// 13. TAB 5: 歌枠＆セトリ
 // =========================================================================
 function setSetlistAnalyticsScope(scope) {
   setlistAnalyticsScope = scope;
-  const scopes = ['stream', 'live_all', 'live_solo', 'live_comp', 'all'];
-  scopes.forEach(sc => {
+  ['stream', 'live_all', 'live_solo', 'live_comp', 'all'].forEach(sc => {
     const btn = document.getElementById(`slScopeBtn-${sc}`);
-    if (!btn) return;
-    if (sc === scope) {
-      btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer';
-    } else {
-      const idleColors = {
-        stream: 'text-purple-800 hover:bg-purple-100',
-        live_all: 'text-purple-800 hover:bg-purple-100',
-        live_solo: 'text-pink-700 hover:bg-pink-100',
-        live_comp: 'text-cyan-700 hover:bg-cyan-100',
-        all: 'text-slate-600 hover:bg-slate-200/70'
-      };
-      btn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold ${idleColors[sc]} transition cursor-pointer`;
-    }
+    if (btn) btn.className = sc === scope ? 'seg-btn-on' : 'seg-btn-off';
   });
   selectedSetlistTypes.clear();
   renderSingingSection();
@@ -26,12 +13,8 @@ function setSetlistAnalyticsScope(scope) {
 
 function setSetlistMode(mode) {
   setlistDisplayMode = mode;
-  document.getElementById('slModeBtn-unique').className = mode === 'unique'
-    ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer'
-    : 'px-2 py-1 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  document.getElementById('slModeBtn-all').className = mode === 'all'
-    ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer'
-    : 'px-2 py-1 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  document.getElementById('slModeBtn-unique').className = mode === 'unique' ? 'seg-btn-on' : 'seg-btn-off';
+  document.getElementById('slModeBtn-all').className = mode === 'all' ? 'seg-btn-on' : 'seg-btn-off';
   filterSetlistDisplay();
 }
 
@@ -76,7 +59,7 @@ function renderSingingSection() {
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
         const clickedLabel = (sessDS[elems[0].datasetIndex] && sessDS[elems[0].datasetIndex].label) || '';
-        showSetlistSessionsDetailModal(`🗓️ ${m}月 開催配信・LIVE一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
+        showSetlistSessionsDetailModal(`${m}月 開催配信・LIVE一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'setlistSessionsMonthlyBadge', monthDiv: mDiv },
@@ -115,7 +98,7 @@ function renderSingingSection() {
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
         const clickedLabel = (songsDS[elems[0].datasetIndex] && songsDS[elems[0].datasetIndex].label) || '';
-        showSetlistDetailModal(`📅 ${m}月 歌唱曲一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
+        showSetlistDetailModal(`${m}月 歌唱曲一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '曲', summaryElId: 'setlistMonthlyBadge', monthDiv: mDiv },
@@ -140,9 +123,9 @@ function renderSetlistSummaryAndTop10() {
   const scoped = allInYear.filter(r => matchesSetlistScope(r, setlistAnalyticsScope));
 
   const sumHeading = document.getElementById('setlistSummaryHeading');
-  if (sumHeading) sumHeading.textContent = `📊 レパートリー＆初披露サマリー（${meta.short}）`;
+  if (sumHeading) sumHeading.textContent = `レパートリー＆初披露サマリー（${meta.short}）`;
   const topHeading = document.getElementById('topSungHeading');
-  if (topHeading) topHeading.textContent = `🌟 ${meta.label} 最多歌唱曲ランキング TOP10`;
+  if (topHeading) topHeading.textContent = `${meta.label} 最多歌唱曲ランキング TOP10`;
 
   const songMap = {};
   const sessMap = {};
@@ -207,48 +190,48 @@ function renderSetlistSummaryAndTop10() {
       wrap.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">${escapeHtml(meta.label)} のデータがありません</div>`;
     } else {
       wrap.innerHTML = `
-        <div class="grid grid-cols-2 gap-2.5">
-          <div onclick="showUniqueSongsDetailModal('🎵 ${escapeHtml(meta.label)} レパートリー一覧', window._slSummaryCache.allScoped)" class="rounded-xl p-2.5 bg-purple-50/70 border border-purple-100 hover:border-purple-300 transition cursor-pointer">
-            <div class="text-[11px] font-bold text-purple-700">🎵 レパートリー数</div>
+        <div class="grid grid-cols-2 divide-x divide-purple-200/50 pb-3 sec-divider-b">
+          <div onclick="showUniqueSongsDetailModal('${escapeHtml(meta.label)} レパートリー一覧', window._slSummaryCache.allScoped)" class="pr-3 hover:opacity-80 transition cursor-pointer">
+            <div class="text-[11px] font-bold text-purple-700">レパートリー数</div>
             <div class="mt-1 flex items-baseline justify-between">
-              <div><span class="text-2xl font-black text-slate-900">${uniqueSongs.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">曲</span></div>
+              <div><span class="text-2xl font-bold text-slate-900">${uniqueSongs.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">曲</span></div>
               <span class="text-[10px] font-semibold text-slate-400">延べ${totalSongs}曲</span>
             </div>
           </div>
-          <div onclick="showUniqueSongsDetailModal('🆕 ${escapeHtml(debutLabel)} 一覧', window._slSummaryCache.debutRows)" class="rounded-xl p-2.5 bg-emerald-50/70 border border-emerald-200/80 hover:border-emerald-400 transition cursor-pointer">
+          <div onclick="showUniqueSongsDetailModal('${escapeHtml(debutLabel)} 一覧', window._slSummaryCache.debutRows)" class="pl-3 hover:opacity-80 transition cursor-pointer">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-emerald-700">🆕 ${escapeHtml(debutLabel)}</span>
-              <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">${debutPct}%</span>
+              <span class="text-[11px] font-bold text-emerald-700">${escapeHtml(debutLabel)}</span>
+              <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">${debutPct}%</span>
             </div>
             <div class="mt-1 flex items-baseline justify-between">
-              <div><span class="text-2xl font-black text-slate-900">${debutSongs.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">曲</span></div>
+              <div><span class="text-2xl font-bold text-slate-900">${debutSongs.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">曲</span></div>
               <span class="text-[10px] font-bold text-emerald-700">一覧 ›</span>
             </div>
           </div>
         </div>
 
-        <div class="rounded-xl p-2.5 bg-slate-50/90 border border-slate-100">
+        <div class="py-3 sec-divider-b">
           <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
-            <button onclick="showUniqueSongsDetailModal('🔁 定番曲(2回〜) 一覧', window._slSummaryCache.stapleRows)" class="text-purple-700 hover:underline cursor-pointer">🔁 定番曲(2回〜) ${stapleSongs.length}曲 (${staplePct}%)</button>
-            <button onclick="showUniqueSongsDetailModal('✨ レア曲(1回) 一覧', window._slSummaryCache.rareRows)" class="text-pink-600 hover:underline cursor-pointer">✨ レア曲(1回) ${rareSongs.length}曲 (${rarePct}%)</button>
+            <button onclick="showUniqueSongsDetailModal('定番曲(2回〜) 一覧', window._slSummaryCache.stapleRows)" class="text-purple-700 hover:underline cursor-pointer">定番曲(2回〜) ${stapleSongs.length}曲 (${staplePct}%)</button>
+            <button onclick="showUniqueSongsDetailModal('レア曲(1回) 一覧', window._slSummaryCache.rareRows)" class="text-pink-600 hover:underline cursor-pointer">レア曲(1回) ${rareSongs.length}曲 (${rarePct}%)</button>
           </div>
           <div class="w-full h-2.5 rounded-full bg-pink-500 overflow-hidden flex">
             <div style="width:${staplePct}%;" class="bg-purple-600 h-full"></div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] py-1">
           <span class="font-bold text-slate-500">1回平均：</span>
           ${avgBadgesHtml}
         </div>
 
         ${maxSess ? `
-          <div onclick="showSetlistDetailModal('🔥 最多回：${escapeHtml(maxSess.streamTitle)}', window._slSummaryCache.maxSess.songs)" class="rounded-xl px-3 py-2 bg-purple-50/60 border border-purple-100 hover:border-purple-300 flex items-center justify-between gap-2 transition cursor-pointer">
-            <div class="flex items-center gap-1.5 min-w-0 text-xs">
-              <span class="shrink-0 font-black text-purple-700">🔥 最多回</span>
+          <div onclick="showSetlistDetailModal('最多回：${escapeHtml(maxSess.streamTitle)}', window._slSummaryCache.maxSess.songs)" class="pt-2.5 sec-divider-t flex items-center justify-between gap-2 hover:opacity-80 transition cursor-pointer">
+            <div class="flex items-center gap-2 min-w-0 text-xs">
+              <span class="shrink-0 font-bold text-purple-700">最多回</span>
               <span class="truncate font-bold text-slate-800">${escapeHtml(maxSess.streamTitle)}</span>
             </div>
-            <span class="shrink-0 text-xs font-black text-purple-700">${maxSess.songs.length}曲 ›</span>
+            <span class="shrink-0 text-xs font-bold text-purple-700">${maxSess.songs.length}曲 ›</span>
           </div>
         ` : ''}
       `;
@@ -296,7 +279,7 @@ function renderSetlistSummaryAndTop10() {
 
 function openSongHistoryModal(songTitle) {
   const rows = (window._slTop10Map && window._slTop10Map[songTitle]) || [];
-  showSetlistDetailModal(`🎵 「${songTitle}」 歌唱履歴`, rows);
+  showSetlistDetailModal(`「${songTitle}」 歌唱履歴`, rows);
 }
 
 function renderSetlistTypeFilterBar(setlists) {
@@ -383,7 +366,7 @@ function filterSetlistDisplay() {
           return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold whitespace-nowrap" style="background-color:${tc}1a; color:${tc}; border:1px solid ${tc}44;">${escapeHtml(tp)} ${cnt}</span>`;
         }).join('');
       const safeTitleJs = escapeHtml(title).replace(/'/g, "\\'");
-      return `<div onclick="showSetlistDetailModal('🎵 ${safeTitleJs} 歌唱履歴', window._slUniqueMap['${safeTitleJs}'])" class="rounded-xl p-2 bg-slate-50/80 hover:bg-purple-50/70 border border-slate-100 hover:border-purple-200 transition cursor-pointer flex flex-col justify-between gap-1.5">
+      return `<div onclick="showSetlistDetailModal('${safeTitleJs} 歌唱履歴', window._slUniqueMap['${safeTitleJs}'])" class="rounded-xl p-2 bg-slate-50/80 hover:bg-purple-50/70 border border-slate-100 hover:border-purple-200 transition cursor-pointer flex flex-col justify-between gap-1.5">
         <div class="flex items-start justify-between gap-1">
           <span class="text-xs font-bold text-slate-800 line-clamp-2">${escapeHtml(title)}</span>
           <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black shrink-0 bg-purple-100/70 text-purple-700 border border-purple-200">×${rows.length}</span>
@@ -402,7 +385,6 @@ function filterSetlistDisplay() {
       return `<div class="rounded-xl p-2 ${excluded ? 'bg-slate-50/80 text-slate-400' : 'bg-slate-50/80'} border border-slate-100 flex flex-col justify-between gap-1">
         <div class="flex items-start justify-between gap-1">
           <span class="text-xs line-clamp-2">${renderExcludedTitleHtml(r.title, excluded, '回数除外')}</span>
-          <button onclick="openEditModal('setlist','${r._uid}')" class="text-slate-400 hover:text-purple-700 text-[11px] shrink-0 cursor-pointer">✏️</button>
         </div>
         <div class="flex items-center justify-between gap-1 text-[10px]">
           ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
@@ -427,9 +409,9 @@ function renderSetlistLogMonthPills(sessions) {
   sessions.forEach(s => {
     if (s.month >= 1 && s.month <= 12) counts[s.month] = (counts[s.month] || 0) + 1;
   });
-  const activeCls = 'px-2 py-0.5 rounded-lg text-[11px] font-black bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const activeCls = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer';
   const idleCls = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-purple-50 text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  const emptyCls = 'px-2 py-0.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:bg-slate-50 transition cursor-pointer opacity-60';
+  const emptyCls = 'px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-400 hover:bg-slate-50 transition cursor-pointer opacity-60';
 
   let html = `<button type="button" onclick="setSetlistLogMonthFilter('all')" class="${setlistLogMonthFilter === 'all' ? activeCls : idleCls}">全月 (${sessions.length})</button>`;
   for (let m = 1; m <= 12; m++) {
@@ -486,7 +468,7 @@ function renderSetlistLogsTable() {
     return;
   }
   tbody.innerHTML = filtered.map(s => {
-    const safeKey = escapeHtml(s.key).replace(/'/g, "\'");
+    const safeKey = escapeHtml(s.key).replace(/'/g, "\\'");
     const cleanTitle = String(s.streamTitle || '').replace(/\r?\n+/g, ' ').trim();
     return `<tr onclick="openSetlistLogSessionModal('${safeKey}')" class="hover:bg-purple-50/50 transition cursor-pointer" title="クリックで歌唱曲一覧を表示">
       <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
@@ -500,5 +482,5 @@ function renderSetlistLogsTable() {
 function openSetlistLogSessionModal(sessKey) {
   const sess = window._setlistLogSessionMap && window._setlistLogSessionMap[sessKey];
   if (!sess) return;
-  showSetlistDetailModal(`🎤 ${sess.dateStr} ${sess.streamTitle}`, sess.songs);
+  showSetlistDetailModal(`${sess.dateStr} ${sess.streamTitle}`, sess.songs);
 }

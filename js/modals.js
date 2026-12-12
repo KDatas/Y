@@ -247,7 +247,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                 ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" class="hover:underline block" title="${escapeHtml(cleanTitle)}"><div class="detail-title-clamp">${titleInner} <span class="text-[10px] text-purple-500">↗</span></div></a>`
                 : `<div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${titleInner}</div>`;
               return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
-                <td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl)}</td>
+                <td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos)}</td>
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell">${titleHtml}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${mode === 'full' ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type)) : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category))}</td>
@@ -583,8 +583,8 @@ function renderUniqueSongsDetailModal() {
       || a.songTitle.localeCompare(b.songTitle, 'ja');
   });
 
-  const activeBtnCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleBtnCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  const activeBtnCls = 'seg-sm-on';
+  const idleBtnCls = 'seg-sm-off';
   const dateArrow = sortMode === 'date_desc' ? ' ↓' : (sortMode === 'date_asc' ? ' ↑' : ' ⇅');
   const countArrow = sortMode === 'count' ? ' ↓' : ' ⇅';
 
@@ -794,13 +794,15 @@ function updateEditThumbPreviewUI(src, infoText = '', posStr = '') {
     box.onpointercancel = null;
     box.classList.remove('thumb-crop-draggable');
     if (src) {
+      box.classList.remove('hidden');
       const posCss = `${Math.round(currentEditThumbPosX)}% ${Math.round(currentEditThumbPosY)}%`;
       box.innerHTML = `<img src="${escapeHtml(src)}" alt="preview" draggable="false" style="object-position:${posCss};" class="w-full h-full object-cover pointer-events-none select-none" />
         <span id="editThumbPosBadge" class="hidden absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-mono pointer-events-none">表示位置 ${Math.round(currentEditThumbPosX)}% / ${Math.round(currentEditThumbPosY)}%</span>`;
       const imgEl = box.querySelector('img');
       setupEditThumbDrag(box, imgEl);
     } else {
-      box.innerHTML = '<span>No Image</span><span class="text-[10px] font-normal opacity-80 mt-0.5">Ctrl+V で貼り付け / 画像ドロップ</span>';
+      box.classList.add('hidden');
+      box.innerHTML = '';
       if (hintEl) hintEl.classList.add('hidden');
       if (resetBtn) resetBtn.classList.add('hidden');
     }

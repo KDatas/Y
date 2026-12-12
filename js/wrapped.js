@@ -151,17 +151,14 @@ function toggleWrappedAvgLine() {
 }
 
 function updateWrappedControlButtons() {
-  const activeCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap';
-  const idleCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap';
-
   const bL = document.getElementById('wrLayoutBtn-landscape');
   const bP = document.getElementById('wrLayoutBtn-portrait');
-  if (bL) bL.className = wrappedLayout === 'landscape' ? activeCls : idleCls;
-  if (bP) bP.className = wrappedLayout === 'portrait' ? activeCls : idleCls;
+  if (bL) bL.className = wrappedLayout === 'landscape' ? 'seg-btn-on' : 'seg-btn-off';
+  if (bP) bP.className = wrappedLayout === 'portrait' ? 'seg-btn-on' : 'seg-btn-off';
 
   ['royal', 'aurora', 'crystal'].forEach(t => {
     const b = document.getElementById(`wrThemeBtn-${t}`);
-    if (b) b.className = wrappedTheme === t ? activeCls : idleCls;
+    if (b) b.className = wrappedTheme === t ? 'seg-btn-on' : 'seg-btn-off';
   });
 
   const bAvg = document.getElementById('wrAvgToggleBtn');
@@ -1086,7 +1083,7 @@ function downloadWrappedPng() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('📸 YUKIMI WRAPPED画像を保存しました！');
+    showToast('Result画像を保存しました');
   } catch (e) {
     console.error('PNG export failed:', e);
     showToast('⚠️ 画像の書き出しに失敗しました');

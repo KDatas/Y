@@ -1,5 +1,5 @@
 // =========================================================================
-// 10. TAB 2: 🎪 イベント
+// 10. TAB 2: イベント
 // =========================================================================
 function renderEventSection() {
   if (typeof autoCalFetchHolidays === "function") autoCalFetchHolidays(selectedYear !== "all" ? Number(selectedYear) : null);
@@ -52,7 +52,7 @@ function renderEventSection() {
       onClick: (evt, elems) => {
         if (!elems.length || !typeEntries.length) return;
         const tp = typeEntries[elems[0].index][0];
-        showEventDetailModal(`🏷️ イベント種別「${tp}」一覧`, events.filter(e => (e.type || 'その他') === tp));
+        showEventDetailModal(`イベント種別「${tp}」一覧`, events.filter(e => (e.type || 'その他') === tp));
       },
       plugins: {
         centerText: { label: '合計', unit: '回' },
@@ -89,7 +89,7 @@ function renderEventSection() {
           .filter(g => g.items.length > 0);
         const matched = groups.flatMap(g => g.items);
         const clickedLabel = (evMonthlyDS[elems[0].datasetIndex] && evMonthlyDS[elems[0].datasetIndex].label) || '';
-        showEventDetailModal(`📅 ${m}月 イベント一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
+        showEventDetailModal(`${m}月 イベント一覧（種別別）`, matched, { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'badgeEventCount' },
@@ -108,7 +108,7 @@ function renderEventSection() {
 
 function openEventTypeModal(tp) {
   const events = filterBySelectedYear(appData.events);
-  showEventDetailModal(`🏷️ イベント種別「${tp}」一覧`, events.filter(e => (e.type || 'その他') === tp));
+  showEventDetailModal(`イベント種別「${tp}」一覧`, events.filter(e => (e.type || 'その他') === tp));
 }
 
 function setEventLogTypeFilter(tp) {
@@ -141,7 +141,7 @@ function renderEventLogTypePills(yearEvents) {
     const style = active
       ? `background-color:${c}; color:#fff; border:1px solid ${c};`
       : `background-color:${c}15; color:${c}; border:1px solid ${c}44;`;
-    const safeTp = escapeHtml(tp).replace(/'/g, "\'");
+    const safeTp = escapeHtml(tp).replace(/'/g, "\\'");
     html += `<button type="button" onclick="setEventLogTypeFilter('${safeTp}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer hover:opacity-85" style="${style}">${escapeHtml(tp)} (${cnt})</button>`;
   });
   wrap.innerHTML = html;
@@ -174,7 +174,7 @@ function openEventSetlistModal(dateStr, eventTitle) {
         ${sections.map(([stTitle, rows]) => `
           <div class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
             <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-100">
-              <span class="text-xs font-black text-purple-700 truncate">🎤 ${escapeHtml(stTitle)}</span>
+              <span class="text-xs font-black text-purple-700 truncate">${escapeHtml(stTitle)}</span>
               <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold shrink-0">${rows.length}曲</span>
             </div>
             <div class="overflow-x-auto custom-scroll bg-white rounded-lg border border-slate-100">
@@ -192,12 +192,12 @@ function openEventSetlistModal(dateStr, eventTitle) {
       </div>`
     : '<div class="py-8 text-center text-slate-400">該当するSetlistデータがありません</div>';
 
-  openDetailModal(`🎤 ${dateStr} ${eventTitle} Setlist`, `${songs.length}曲（${sections.length}部構成）`, html);
+  openDetailModal(`${dateStr} ${eventTitle} Setlist`, `${songs.length}曲（${sections.length}部構成）`, html);
 }
 
 function openEventDowModal(dowIdx, dowLabel) {
   const list = (window._eventDowGroupsCache && window._eventDowGroupsCache[dowIdx]) || [];
-  showEventDetailModal(`🗓️ ${dowLabel}曜日 開催イベント一覧`, list);
+  showEventDetailModal(`${dowLabel}曜日 開催イベント一覧`, list);
 }
 
 function renderEventTrendSummary(events) {
@@ -281,21 +281,21 @@ function renderEventTrendSummary(events) {
   }
 
   wrap.innerHTML = `
-    <div class="md:col-span-7 bg-white rounded-2xl p-3 card-shadow border border-purple-100/80">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-black text-slate-800">🗓️ 開催曜日別の傾向</span>
-        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-pink-700">土日 ${weekendCnt}回 (${weekendPct}%) / 平日 ${events.length - weekendCnt}回</span>
+    <div class="md:col-span-7 md:pr-5">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-xs font-bold text-slate-800">開催曜日別の傾向</span>
+        <span class="text-[11px] font-bold text-pink-700">土日 ${weekendCnt}回 (${weekendPct}%) / 平日 ${events.length - weekendCnt}回</span>
       </div>
-      <div class="grid grid-cols-7 gap-1.5 text-center">
+      <div class="grid grid-cols-7 divide-x divide-purple-200/50 text-center py-1">
         ${dowIdxOrder.map((dIdx, i) => {
           const cnt = dowGroups[dIdx].length;
           const pct = Math.round((cnt / maxDowCnt) * 100);
-          const lblCls = dIdx === 6 ? 'text-sky-600' : (dIdx === 0 ? 'text-rose-600' : 'text-slate-600');
+          const lblCls = dIdx === 6 ? 'text-sky-600' : (dIdx === 0 ? 'text-rose-600' : 'text-slate-500');
           const barCol = dIdx === 6 ? '#0ea5e9' : (dIdx === 0 ? '#ec4899' : '#9333ea');
-          return `<button type="button" onclick="openEventDowModal(${dIdx}, '${dows[i]}')" class="rounded-lg p-1.5 bg-slate-50/80 hover:bg-purple-50 border border-slate-100 hover:border-purple-300 transition cursor-pointer">
-            <div class="text-[10px] font-black ${lblCls}">${dows[i]}</div>
-            <div class="text-xs font-black text-slate-800 mt-0.5">${cnt}</div>
-            <div class="w-full h-1 bg-purple-100/70 rounded-full mt-1 overflow-hidden">
+          return `<button type="button" onclick="openEventDowModal(${dIdx}, '${dows[i]}')" class="px-1.5 py-1 hover:bg-purple-50/60 transition cursor-pointer">
+            <div class="text-[10px] font-bold ${lblCls}">${dows[i]}</div>
+            <div class="text-sm font-bold text-slate-800 mt-0.5">${cnt}</div>
+            <div class="w-full h-1 bg-purple-100/70 rounded-full mt-1.5 overflow-hidden">
               <div style="width:${cnt > 0 ? Math.max(15, pct) : 0}%; background-color:${barCol};" class="h-full rounded-full"></div>
             </div>
           </button>`;
@@ -303,24 +303,24 @@ function renderEventTrendSummary(events) {
       </div>
     </div>
 
-    <div class="md:col-span-5 bg-white rounded-2xl p-3 card-shadow border border-purple-100/80 flex flex-col justify-between gap-2">
-      <div class="grid grid-cols-2 gap-2">
-        <div onclick="showEventDetailModal('🔥 最多開催月：${escapeHtml(topMonthLabel)}', window._eventTopMonthCache.list, { groupByMonth: true })" class="rounded-xl p-2 bg-pink-50 border border-pink-100 hover:border-purple-300 transition cursor-pointer">
-          <div class="flex items-center justify-between text-[10px] font-bold text-pink-700">
-            <span>🔥 最多開催月</span><span>${maxMonthCnt}回 ›</span>
+    <div class="md:col-span-5 md:pl-5 md:border-l sec-divider-r flex flex-col justify-between gap-3">
+      <div class="grid grid-cols-2 divide-x divide-purple-200/50">
+        <div onclick="showEventDetailModal('最多開催月：${escapeHtml(topMonthLabel)}', window._eventTopMonthCache.list, { groupByMonth: true })" class="pr-3 hover:opacity-80 transition cursor-pointer">
+          <div class="flex items-center justify-between text-[11px] font-bold text-pink-700">
+            <span>最多開催月</span><span>${maxMonthCnt}回 ›</span>
           </div>
-          <div class="mt-0.5 text-xs sm:text-sm font-black text-slate-900 truncate" title="${escapeHtml(topMonthEntries.map(x => x[0]).join(' / '))}">${escapeHtml(topMonthLabel)}</div>
+          <div class="mt-1 text-sm font-bold text-slate-900 truncate" title="${escapeHtml(topMonthEntries.map(x => x[0]).join(' / '))}">${escapeHtml(topMonthLabel)}</div>
         </div>
-        <div class="rounded-xl p-2 bg-slate-50/90 border border-slate-100">
-          <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
-            <span>🌙 開催なし月</span><span class="font-mono font-black text-slate-700">${zeroMonthsCnt}か月</span>
+        <div class="pl-3">
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
+            <span>開催なし月</span><span class="font-mono font-bold text-slate-700">${zeroMonthsCnt}か月</span>
           </div>
-          <div class="mt-0.5 text-[11px] font-bold text-slate-600 truncate" title="${escapeHtml(zeroMonthLabels.join('・'))}">${escapeHtml(zeroMonthSub)}</div>
+          <div class="mt-1 text-xs font-bold text-slate-600 truncate" title="${escapeHtml(zeroMonthLabels.join('・'))}">${escapeHtml(zeroMonthSub)}</div>
         </div>
       </div>
 
-      <div class="rounded-xl px-2.5 py-1.5 bg-purple-50/60 border border-purple-100 space-y-1">
-        <div class="flex items-center justify-between text-[10px] font-bold">
+      <div class="pt-2.5 sec-divider-t space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] font-bold">
           <span class="text-purple-700">開催あり ${activeMonthsCnt}か月 (${activeMonthPct}%) / なし ${zeroMonthsCnt}か月</span>
           <span class="font-mono text-slate-500">平均間隔 ${avgIntervalStr}日</span>
         </div>
@@ -346,16 +346,16 @@ function renderEventTable() {
   const tbody = document.getElementById('eventTableBody');
   if (!tbody) return;
   if (!events.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">該当するイベントデータがありません</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">該当するイベントデータがありません</td></tr>';
     return;
   }
   tbody.innerHTML = events.map(e => {
     const ch = e.channel || classifyEventChannel(e.title, e.type);
     const linkedSongs = getEventLinkedSetlistByDate(e.dateStr, e);
-    const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\'");
-    const safeTitle = escapeHtml(e.title).replace(/'/g, "\'");
+    const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\\'");
+    const safeTitle = escapeHtml(e.title).replace(/'/g, "\\'");
     const setlistCellHtml = linkedSongs.length
-      ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-100 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap" title="クリックで当日のSetlistを表示">🎤 Setlist (${linkedSongs.length}) ›</button>`
+      ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-100 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap" title="クリックで当日のSetlistを表示">Setlist (${linkedSongs.length}) ›</button>`
       : `<span class="text-[10px] text-slate-300">-</span>`;
     return `<tr onclick="openSingleEventModal('${e._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition" title="クリックでイベント詳細を表示">
       <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)}</td>
@@ -363,7 +363,6 @@ function renderEventTable() {
       <td class="py-1.5 px-2.5">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
       <td class="py-1.5 px-2.5 whitespace-nowrap" onclick="event.stopPropagation()">${setlistCellHtml}</td>
       <td class="py-1.5 px-2.5 text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(ch)}</td>
-      <td class="py-1.5 px-2 text-center"><button onclick="event.stopPropagation(); openEditModal('event','${e._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer" title="編集">✏️</button></td>
     </tr>`;
   }).join('');
 }
@@ -371,5 +370,5 @@ function renderEventTable() {
 function openSingleEventModal(uid) {
   const e = (appData.events || []).find(x => x._uid === uid);
   if (!e) return;
-  showEventDetailModal(`⭐ ${e.dateStr} イベント詳細`, [e]);
+  showEventDetailModal(`${e.dateStr} イベント詳細`, [e]);
 }

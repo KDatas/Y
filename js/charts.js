@@ -196,17 +196,25 @@ function createChart(key, canvasId, config) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return null;
 
-    if (!isDarkMode() && config && config.data && Array.isArray(config.data.datasets)) {
-      config.data.datasets.forEach(ds => {
-        if (ds.backgroundColor) ds.backgroundColor = applyLightSoftColors(ds.backgroundColor);
-        if (ds.borderColor) ds.borderColor = applyLightSoftColors(ds.borderColor);
-        if (ds.pointBackgroundColor) ds.pointBackgroundColor = applyLightSoftColors(ds.pointBackgroundColor);
-      });
+    if (!isDarkMode() && config) {
+      if (config.data && Array.isArray(config.data.datasets)) {
+        config.data.datasets.forEach(ds => {
+          if (ds.backgroundColor) ds.backgroundColor = applyLightSoftColors(ds.backgroundColor);
+          if (ds.borderColor) ds.borderColor = applyLightSoftColors(ds.borderColor);
+          if (ds.pointBackgroundColor) ds.pointBackgroundColor = applyLightSoftColors(ds.pointBackgroundColor);
+          if (config.type === 'doughnut') ds.borderColor = '#f5f4f8';
+        });
+      }
+      if (config.options && config.options.scales) {
+        Object.values(config.options.scales).forEach(sc => {
+          if (sc && sc.grid && sc.grid.display !== false) sc.grid.color = '#e6e3f0';
+        });
+      }
     }
 
     if (isDarkMode() && config) {
       const tickColor = '#cbd5e1';
-      const gridColor = '#2a2342';
+      const gridColor = '#241e3a';
       if (config.options && config.options.scales) {
         Object.values(config.options.scales).forEach(sc => {
           if (!sc) return;
@@ -221,7 +229,7 @@ function createChart(key, canvasId, config) {
       }
       if (config.type === 'doughnut' && config.data && Array.isArray(config.data.datasets)) {
         config.data.datasets.forEach(ds => {
-          ds.borderColor = '#181428';
+          ds.borderColor = '#0e0c18';
         });
       }
     }

@@ -1,5 +1,5 @@
 // =========================================================================
-// 12. TAB 4: 🎙️ 配信
+// 12. TAB 4: 配信
 // =========================================================================
 function setStreamViewMode(mode) {
   streamViewMode = mode;
@@ -7,10 +7,7 @@ function setStreamViewMode(mode) {
   updateStreamLegendBulkBtn();
   ['total', 'time', 'duration'].forEach(m => {
     const btn = document.getElementById(`stModeBtn-${m}`);
-    if (!btn) return;
-    btn.className = m === mode
-      ? 'px-2.5 py-1 rounded-lg bg-purple-700 text-white shadow-sm transition cursor-pointer'
-      : 'px-2.5 py-1 rounded-lg text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+    if (btn) btn.className = m === mode ? 'seg-btn-on' : 'seg-btn-off';
   });
   renderStreamingSection();
 }
@@ -19,10 +16,10 @@ function updateStreamLegendBulkBtn() {
   const btn = document.getElementById('btnStreamLegendBulk');
   if (!btn) return;
   if (streamLegendAllHidden) {
-    btn.textContent = '✨ すべて表示';
+    btn.textContent = 'すべて表示';
     btn.className = 'px-2.5 py-1 rounded-xl bg-purple-700 hover:bg-purple-800 text-white border border-purple-700 shadow-sm transition cursor-pointer';
   } else {
-    btn.textContent = '🙈 一括非表示';
+    btn.textContent = '一括非表示';
     btn.className = 'px-2.5 py-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer';
   }
 }
@@ -110,8 +107,8 @@ function renderStreamingSection() {
 
   const countTitleEl = document.getElementById('streamCountChartTitle');
   const hoursTitleEl = document.getElementById('streamHoursChartTitle');
-  if (countTitleEl) countTitleEl.textContent = `📊 月別 配信回数（${modeLabel}）`;
-  if (hoursTitleEl) hoursTitleEl.textContent = `⏱️ 月別 配信時間 (h)（${modeLabel}）`;
+  if (countTitleEl) countTitleEl.textContent = `月別 配信回数（${modeLabel}）`;
+  if (hoursTitleEl) hoursTitleEl.textContent = `月別 配信時間 (h)（${modeLabel}）`;
 
   // タグ集計（ログフィルター用＆種別モード用）
   const catMap = {};
@@ -245,7 +242,7 @@ function renderStreamingSection() {
         const m = elems[0].index + 1;
         const monthList = validStreams.filter(s => s.month === m);
         if (streamViewMode === 'total') {
-          showStreamDetailModal(`📊 ${m}月 配信一覧`, monthList);
+          showStreamDetailModal(`${m}月 配信一覧`, monthList);
           return;
         }
         const orderedDS = countDS.map((ds, idx) => ({ ds, idx }))
@@ -259,7 +256,7 @@ function renderStreamingSection() {
         const matchedSet = new Set();
         groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
         const clickedLabel = (countDS[elems[0].datasetIndex] && countDS[elems[0].datasetIndex].label) || '';
-        showStreamDetailModal(`📊 ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
+        showStreamDetailModal(`${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'streamMonthlySummary', monthDiv: mDiv },
@@ -287,7 +284,7 @@ function renderStreamingSection() {
         const m = elems[0].index + 1;
         const monthList = streams.filter(s => s.month === m);
         if (streamViewMode === 'total') {
-          showStreamDetailModal(`⏱️ ${m}月 配信一覧`, monthList);
+          showStreamDetailModal(`${m}月 配信一覧`, monthList);
           return;
         }
         const orderedDS = hoursDS.map((ds, idx) => ({ ds, idx }))
@@ -301,7 +298,7 @@ function renderStreamingSection() {
         const matchedSet = new Set();
         groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
         const clickedLabel = (hoursDS[elems[0].datasetIndex] && hoursDS[elems[0].datasetIndex].label) || '';
-        showStreamDetailModal(`⏱️ ${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
+        showStreamDetailModal(`${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
       },
       plugins: {
         barTotal: { enabled: true, fixed1: true, unit: 'h', summaryElId: 'streamHoursSummary', monthDiv: mDiv },
@@ -336,7 +333,7 @@ function renderStreamingSection() {
   let onDonutClick = null;
 
   if (false && streamViewMode === 'time') {
-    if (catTitleEl) catTitleEl.textContent = '🕐 時間帯別 配信構成比';
+    if (catTitleEl) catTitleEl.textContent = '時間帯別 配信構成比';
     const ordered = TIME_BANDS.slice().reverse();
     const entries = ordered
       .map(tb => [tb.label, validStreams.filter(s => getTimeBandKey(s.hour) === tb.key).length, tb.color, tb.key])
@@ -348,10 +345,10 @@ function renderStreamingSection() {
     onDonutClick = idx => {
       if (!hasAny) return;
       const e = entries[idx];
-      showStreamDetailModal(`🕐 時間帯「${e[0]}」配信一覧`, validStreams.filter(s => getTimeBandKey(s.hour) === e[3]));
+      showStreamDetailModal(`時間帯「${e[0]}」配信一覧`, validStreams.filter(s => getTimeBandKey(s.hour) === e[3]));
     };
   } else if (streamViewMode === 'duration') {
-    if (catTitleEl) catTitleEl.textContent = '⏱️ 配信あたりの時間 構成比';
+    if (catTitleEl) catTitleEl.textContent = '配信あたりの時間 構成比';
     const activeBands = DURATION_BANDS.filter(b =>
       validStreams.some(s => getDurationBandKey(getStreamSeconds(s)) === b.key)
     );
@@ -363,10 +360,10 @@ function renderStreamingSection() {
     onDonutClick = idx => {
       if (!hasAny) return;
       const e = entries[idx];
-      showStreamDetailModal(`⏱️ 配信時間「${e[0]}」一覧`, validStreams.filter(s => getDurationBandKey(getStreamSeconds(s)) === e[3]));
+      showStreamDetailModal(`配信時間「${e[0]}」一覧`, validStreams.filter(s => getDurationBandKey(getStreamSeconds(s)) === e[3]));
     };
   } else {
-    if (catTitleEl) catTitleEl.textContent = '🏷️ 配信カテゴリ構成比';
+    if (catTitleEl) catTitleEl.textContent = '配信カテゴリ構成比';
     donutCenterLabel = '延べ';
     donutUnit = '件';
     donutLabels = catEntries.length ? catEntries.map(x => x[0]) : ['データなし'];
@@ -375,7 +372,7 @@ function renderStreamingSection() {
     onDonutClick = idx => {
       if (!catEntries.length) return;
       const tag = donutLabels[idx];
-      showStreamDetailModal(`🏷️ 配信カテゴリ「${tag}」一覧`, validStreams.filter(s => (s.tags || []).includes(tag)));
+      showStreamDetailModal(`配信カテゴリ「${tag}」一覧`, validStreams.filter(s => (s.tags || []).includes(tag)));
     };
   }
 
@@ -527,7 +524,7 @@ function renderStreamHeatmap(validStreams, catEntries) {
   const colDef = getHeatmapAxisItems(colAxisKey, validStreams, catEntries);
 
   if (titleEl) {
-    titleEl.textContent = '🔥 配信ヒートマップ';
+    titleEl.textContent = '配信ヒートマップ';
   }
 
   const grid = {};
@@ -606,33 +603,33 @@ function renderStreamHeatmap(validStreams, catEntries) {
   if (hiddenRowItems.length || hiddenColItems.length) {
     hiddenBarHtml = `<div class="flex flex-wrap items-center gap-1 mb-1.5 px-1 text-[10px]">
       <span class="text-slate-400 font-bold">非表示中：</span>
-      ${hiddenRowItems.map(r => `<button type="button" onclick="toggleHeatmapRowHidden('${escapeHtml(r.key).replace(/'/g, "\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(r.label)}</button>`).join('')}
-      ${hiddenColItems.map(c => `<button type="button" onclick="toggleHeatmapColHidden('${escapeHtml(c.key).replace(/'/g, "\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(c.label)}</button>`).join('')}
+      ${hiddenRowItems.map(r => `<button type="button" onclick="toggleHeatmapRowHidden('${escapeHtml(r.key).replace(/'/g, "\\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(r.label)}</button>`).join('')}
+      ${hiddenColItems.map(c => `<button type="button" onclick="toggleHeatmapColHidden('${escapeHtml(c.key).replace(/'/g, "\\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(c.label)}</button>`).join('')}
       <button type="button" onclick="resetHeatmapHiddenItems()" class="ml-auto px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold hover:bg-purple-100 transition cursor-pointer">すべて表示</button>
     </div>`;
   }
 
-  let html = hiddenBarHtml + `<table class="${tableCls}" style="${tableStyle}"><colgroup><col style="width:96px;" />${visibleCols.map(() => `<col style="${useFixedCols ? `width:${colWidthPx}px;` : ''}" />`).join('')}</colgroup><thead><tr><th class="sticky top-0 left-0 z-20 bg-white text-left text-slate-400 font-bold px-1 py-1 whitespace-nowrap truncate">${escapeHtml(rowDef.axisName)}</th>`;
+  let html = hiddenBarHtml + `<table class="${tableCls}" style="${tableStyle}"><colgroup><col style="width:96px;" />${visibleCols.map(() => `<col style="${useFixedCols ? `width:${colWidthPx}px;` : ''}" />`).join('')}</colgroup><thead><tr><th class="sticky top-0 left-0 z-20 hm-sticky-bg text-left text-slate-400 font-bold px-1 py-1 whitespace-nowrap truncate">${escapeHtml(rowDef.axisName)}</th>`;
   visibleCols.forEach(c => {
-    const safeCKey = escapeHtml(c.key).replace(/'/g, "\'");
+    const safeCKey = escapeHtml(c.key).replace(/'/g, "\\'");
     const thCls = c.isSat
       ? 'text-sky-600 border-b-2 border-sky-400/70'
       : (c.isSun ? 'text-rose-600 border-b-2 border-rose-400/70' : 'text-slate-600');
-    html += `<th onclick="toggleHeatmapColHidden('${safeCKey}')" class="sticky top-0 z-10 bg-white text-center font-black py-1 px-1 whitespace-nowrap truncate cursor-pointer hover:opacity-60 transition ${thCls}" title="クリックで「${escapeHtml(c.label)}」を非表示">${escapeHtml(c.label)}</th>`;
+    html += `<th onclick="toggleHeatmapColHidden('${safeCKey}')" class="sticky top-0 z-10 hm-sticky-bg text-center font-black py-1 px-1 whitespace-nowrap truncate cursor-pointer hover:opacity-60 transition ${thCls}" title="クリックで「${escapeHtml(c.label)}」を非表示">${escapeHtml(c.label)}</th>`;
   });
   html += `</tr></thead><tbody>`;
 
   visibleRows.forEach(r => {
-    const safeRKey = escapeHtml(r.key).replace(/'/g, "\'");
-    const safeRLabel = escapeHtml(r.label).replace(/'/g, "\'");
+    const safeRKey = escapeHtml(r.key).replace(/'/g, "\\'");
+    const safeRLabel = escapeHtml(r.label).replace(/'/g, "\\'");
     const rowTdCls = r.isSat
       ? 'text-sky-600 border-l-2 border-sky-400/70 pl-1.5 pr-1'
       : (r.isSun ? 'text-rose-600 border-l-2 border-rose-400/70 pl-1.5 pr-1' : 'text-slate-600 pr-1');
 
-    html += `<tr><td onclick="toggleHeatmapRowHidden('${safeRKey}')" class="sticky left-0 z-10 bg-white font-bold whitespace-nowrap truncate text-[10px] cursor-pointer hover:opacity-60 transition ${rowTdCls}" title="クリックで「${escapeHtml(r.label)}」を非表示">${escapeHtml(r.label)}</td>`;
+    html += `<tr><td onclick="toggleHeatmapRowHidden('${safeRKey}')" class="sticky left-0 z-10 hm-sticky-bg font-bold whitespace-nowrap truncate text-[10px] cursor-pointer hover:opacity-60 transition ${rowTdCls}" title="クリックで「${escapeHtml(r.label)}」を非表示">${escapeHtml(r.label)}</td>`;
     visibleCols.forEach(c => {
-      const safeCKey = escapeHtml(c.key).replace(/'/g, "\'");
-      const safeCLabel = escapeHtml(c.label).replace(/'/g, "\'");
+      const safeCKey = escapeHtml(c.key).replace(/'/g, "\\'");
+      const safeCLabel = escapeHtml(c.label).replace(/'/g, "\\'");
       const val = getCellVal(grid[r.key][c.key]);
       const st = getHeatStyle(val);
       const dispText = isHoursMetric ? (val > 0 ? val.toFixed(1) : '0') : String(val);
@@ -646,7 +643,7 @@ function renderStreamHeatmap(validStreams, catEntries) {
 
 function openHeatmapCell(rowKey, colKey, rowLabel, colLabel) {
   const list = (window._heatmapGridCache && window._heatmapGridCache[rowKey] && window._heatmapGridCache[rowKey][colKey]) || [];
-  showStreamDetailModal(`🔥 ${rowLabel} × ${colLabel} の配信一覧`, list);
+  showStreamDetailModal(`${rowLabel} × ${colLabel} の配信一覧`, list);
 }
 
 function setStreamLogMonthFilter(m) {
@@ -661,9 +658,9 @@ function renderStreamLogMonthPills(yearStreams) {
   yearStreams.forEach(s => {
     if (s.month >= 1 && s.month <= 12) counts[s.month] = (counts[s.month] || 0) + 1;
   });
-  const activeCls = 'px-2 py-0.5 rounded-lg text-[11px] font-black bg-purple-700 text-white shadow-sm transition cursor-pointer';
+  const activeCls = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer';
   const idleCls = 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-purple-50 text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  const emptyCls = 'px-2 py-0.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:bg-slate-50 transition cursor-pointer opacity-60';
+  const emptyCls = 'px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-400 hover:bg-slate-50 transition cursor-pointer opacity-60';
 
   let html = `<button type="button" onclick="setStreamLogMonthFilter('all')" class="${streamLogMonthFilter === 'all' ? activeCls : idleCls}">全月 (${yearStreams.length})</button>`;
   for (let m = 1; m <= 12; m++) {
@@ -684,23 +681,19 @@ function setStreamLogViewMode(mode) {
   if (galWrap) galWrap.classList.toggle('hidden', streamLogViewMode !== 'gallery');
   if (galCtrls) galCtrls.classList.toggle('hidden', streamLogViewMode !== 'gallery');
 
-  const activeCls = 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap';
-  const idleCls = 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap';
   const bList = document.getElementById('streamLogViewBtn-list');
   const bGal = document.getElementById('streamLogViewBtn-gallery');
-  if (bList) bList.className = streamLogViewMode === 'list' ? activeCls : idleCls;
-  if (bGal) bGal.className = streamLogViewMode === 'gallery' ? activeCls : idleCls;
+  if (bList) bList.className = streamLogViewMode === 'list' ? 'seg-btn-on' : 'seg-btn-off';
+  if (bGal) bGal.className = streamLogViewMode === 'gallery' ? 'seg-btn-on' : 'seg-btn-off';
 
   renderStreamLogsTable();
 }
 
 function setStreamGalleryCols(cols) {
   streamGalleryCols = cols;
-  const activeCls = 'px-1.5 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-1.5 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
   [3, 4, 5].forEach(n => {
     const b = document.getElementById(`stGalColBtn-${n}`);
-    if (b) b.className = n === cols ? activeCls : idleCls;
+    if (b) b.className = n === cols ? 'seg-sm-on' : 'seg-sm-off';
   });
   renderStreamLogsTable();
 }
@@ -732,7 +725,7 @@ function renderStreamLogsGallery(list) {
   const gridColsCls = streamGalleryCols === 3
     ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
     : (streamGalleryCols === 5
-      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+      ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
       : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4');
 
   wrap.innerHTML = `<div class="grid ${gridColsCls} gap-3">${items.map(s => {
@@ -743,7 +736,7 @@ function renderStreamLogsGallery(list) {
     const bc = getStreamCatColor(primaryTag);
     const thumbSrc = String(s.thumb || '').trim();
     const posStyle = s.thumbPos ? `object-position:${normalizeThumbPos(s.thumbPos)};` : '';
-    const emoji = tags.some(t => /歌枠|カラオケ/i.test(t)) ? '🎤' : (tags.some(t => /ゲーム/i.test(t)) ? '🎮' : '🎙️');
+    const emoji = tags.some(t => /歌枠|カラオケ/i.test(t)) ? '' : (tags.some(t => /ゲーム/i.test(t)) ? '' : '');
     const dateParts = String(s.dateStr || '').split(' ');
     const dateOnly = dateParts[0] || '';
     const timeOnly = dateParts[1] || '';
@@ -970,7 +963,7 @@ function renderStreamLogsTable() {
   const tbody = document.getElementById('streamLogsTableBody');
   if (!tbody) return;
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">該当する配信ログがありません</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">該当する配信ログがありません</td></tr>';
     return;
   }
   tbody.innerHTML = list.map(s => {
@@ -981,7 +974,6 @@ function renderStreamLogsTable() {
       <td class="py-1.5 px-2 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div></td>
       <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
       <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${formatSecondsHMS(getStreamSeconds(s))}</td>
-      <td class="py-1.5 px-1.5 text-center"><button onclick="event.stopPropagation(); openEditModal('stream','${s._uid}')" class="text-slate-400 hover:text-purple-700 cursor-pointer">✏️</button></td>
     </tr>
   `;
   }).join('');
@@ -990,12 +982,10 @@ function renderStreamLogsTable() {
 
 function setStreamHeatmapMetric(metric) {
   streamHeatmapMetric = metric;
-  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
   const bCnt = document.getElementById('hmMetricBtn-count');
   const bHrs = document.getElementById('hmMetricBtn-hours');
-  if (bCnt) bCnt.className = metric === 'count' ? activeCls : idleCls;
-  if (bHrs) bHrs.className = metric === 'hours' ? activeCls : idleCls;
+  if (bCnt) bCnt.className = metric === 'count' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bHrs) bHrs.className = metric === 'hours' ? 'seg-sm-on' : 'seg-sm-off';
 
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
@@ -1011,13 +1001,13 @@ function updateStreamDurationSortBtn() {
   const btn = document.getElementById('sortBtn-streamDur');
   if (!btn) return;
   if (streamLogSortBy === 'duration_desc') {
-    btn.textContent = '⏱️ 時間：長い順 ↓';
+    btn.textContent = '時間：長い順 ↓';
     btn.className = 'px-2 py-1 rounded-lg bg-purple-700 text-white text-[11px] font-bold shadow-sm cursor-pointer';
   } else if (streamLogSortBy === 'duration_asc') {
-    btn.textContent = '⏱️ 時間：短い順 ↑';
+    btn.textContent = '時間：短い順 ↑';
     btn.className = 'px-2 py-1 rounded-lg bg-purple-700 text-white text-[11px] font-bold shadow-sm cursor-pointer';
   } else {
-    btn.textContent = '⏱️ 時間順';
+    btn.textContent = '時間順';
     btn.className = 'px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer';
   }
 }
@@ -1032,12 +1022,10 @@ function toggleStreamDurationSort() {
 
 function setStreamStreakMode(mode) {
   streamStreakMode = mode;
-  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
   const bS = document.getElementById('streakModeBtn-start');
   const bC = document.getElementById('streakModeBtn-cross');
-  if (bS) bS.className = mode === 'start' ? activeCls : idleCls;
-  if (bC) bC.className = mode === 'cross' ? activeCls : idleCls;
+  if (bS) bS.className = mode === 'start' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bC) bC.className = mode === 'cross' ? 'seg-sm-on' : 'seg-sm-off';
 
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
@@ -1046,11 +1034,9 @@ function setStreamStreakMode(mode) {
 
 function setStreamTop10Mode(mode) {
   streamTop10Mode = mode;
-  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
   ['longest', 'shortest', 'dayHours', 'dayCount'].forEach(m => {
     const b = document.getElementById(`stRankBtn-${m}`);
-    if (b) b.className = m === mode ? activeCls : idleCls;
+    if (b) b.className = m === mode ? 'seg-sm-on' : 'seg-sm-off';
   });
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
@@ -1113,7 +1099,7 @@ function showOffDaysModal() {
         ${Object.entries(byMonth).map(([ymLabel, days]) => `
           <div class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-black text-purple-700">📅 ${escapeHtml(ymLabel)}</span>
+              <span class="text-xs font-black text-purple-700">${escapeHtml(ymLabel)}</span>
               <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold">${days.length}日</span>
             </div>
             <div class="flex flex-wrap gap-1.5">
@@ -1131,7 +1117,7 @@ function showOffDaysModal() {
       </div>`
     : '<div class="py-8 text-center text-slate-400">配信していなかった日はありません（毎日配信！）</div>';
 
-  openDetailModal(`🌙 配信していなかった日一覧（${modeLbl}）`, `${offDays.length}日`, html);
+  openDetailModal(`配信していなかった日一覧（${modeLbl}）`, `${offDays.length}日`, html);
 }
 
 function renderStreamSummaryCards(allStreams, validStreams) {
@@ -1261,52 +1247,48 @@ function renderStreamSummaryCards(allStreams, validStreams) {
   };
 
   wrap.innerHTML = `
-    <!-- 上段2列：関連する「最長連続配信」と「配信なし日数」を並べて配置 -->
-    <div class="grid grid-cols-2 gap-2.5">
-      <div onclick="showStreamDetailModal('🔥 最長連続配信 (${bestStart.replace(/-/g, "/")}〜${bestEnd.replace(/-/g, "/")})', window._streamSummaryCache.streakStreams)" class="rounded-xl p-2.5 bg-purple-50/70 border border-purple-100 hover:border-purple-300 transition cursor-pointer">
+    <div class="grid grid-cols-2 divide-x divide-purple-200/50 pb-3 sec-divider-b">
+      <div onclick="showStreamDetailModal('最長連続配信 (${bestStart.replace(/-/g, "/")}〜${bestEnd.replace(/-/g, "/")})', window._streamSummaryCache.streakStreams)" class="pr-3 hover:opacity-80 transition cursor-pointer">
         <div class="flex items-center justify-between text-[11px] font-bold text-purple-700">
-          <span>🔥 最長連続配信</span><span class="text-[10px]">詳細 ›</span>
+          <span>最長連続配信</span><span class="text-[10px]">詳細 ›</span>
         </div>
         <div class="mt-1 flex items-baseline justify-between gap-1">
-          <div><span class="text-2xl font-black text-slate-900">${bestStreak}</span><span class="text-xs font-bold text-slate-500 ml-0.5">日</span></div>
+          <div><span class="text-2xl font-bold text-slate-900">${bestStreak}</span><span class="text-xs font-bold text-slate-500 ml-0.5">日</span></div>
           <span class="text-[10px] font-mono text-slate-400 truncate">${bestStart.slice(5).replace('-', '/')}〜${bestEnd.slice(5).replace('-', '/')}</span>
         </div>
       </div>
 
-      <div onclick="showOffDaysModal()" class="rounded-xl p-2.5 bg-emerald-50/70 border border-emerald-200/80 hover:border-emerald-400 transition cursor-pointer">
+      <div onclick="showOffDaysModal()" class="pl-3 hover:opacity-80 transition cursor-pointer">
         <div class="flex items-center justify-between text-[11px] font-bold text-emerald-700">
-          <span>🌙 配信なし日数</span><span class="text-[10px]">日付 ›</span>
+          <span>配信なし日数</span><span class="text-[10px]">日付 ›</span>
         </div>
         <div class="mt-1 flex items-baseline justify-between gap-1">
-          <div><span class="text-2xl font-black text-slate-900">${offDays.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">日</span></div>
-          <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">配信率 ${activeRate}%</span>
+          <div><span class="text-2xl font-bold text-slate-900">${offDays.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">日</span></div>
+          <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">配信率 ${activeRate}%</span>
         </div>
       </div>
     </div>
 
-    <!-- 中段：配信あり vs 配信なし 比率バー（歌枠サマリー風） -->
-    <div class="rounded-xl p-2.5 bg-slate-50/90 border border-slate-100">
+    <div class="py-3 sec-divider-b">
       <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
-        <span class="text-purple-700">🎙️ 配信あり ${activeDaysCount}日 (${activeRate}%)</span>
-        <button type="button" onclick="showOffDaysModal()" class="text-pink-600 hover:underline cursor-pointer">🌙 配信なし ${offDays.length}日 (${offRate}%)</button>
+        <span class="text-purple-700">配信あり ${activeDaysCount}日 (${activeRate}%)</span>
+        <button type="button" onclick="showOffDaysModal()" class="text-pink-600 hover:underline cursor-pointer">配信なし ${offDays.length}日 (${offRate}%)</button>
       </div>
       <div class="w-full h-2.5 rounded-full bg-pink-500 overflow-hidden flex">
         <div style="width:${activeRate}%;" class="bg-purple-600 h-full"></div>
       </div>
     </div>
 
-    <!-- 平均エリア（1回・1日平均 ⇄ 配信種別平均 切替） -->
-    <div class="rounded-xl p-2 bg-slate-50/80 border border-slate-100 space-y-1.5">
+    <div class="pt-1 space-y-2">
       <div class="flex items-center justify-between gap-1">
-        <span class="text-[10px] font-bold text-slate-500">📊 平均データ</span>
-        <div class="inline-flex bg-purple-50 p-0.5 rounded-lg border border-purple-100 text-[10px] font-bold">
-          <button type="button" onclick="setStreamSummaryAvgMode('overall')" class="${streamSummaryAvgMode === 'overall' ? 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm cursor-pointer' : 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 cursor-pointer'}">1回・1日平均</button>
-          <button type="button" onclick="setStreamSummaryAvgMode('category')" class="${streamSummaryAvgMode === 'category' ? 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm cursor-pointer' : 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 cursor-pointer'}">種別別平均</button>
+        <span class="text-[11px] font-bold text-slate-500">平均データ</span>
+        <div class="seg-wrap-sm">
+          <button type="button" onclick="setStreamSummaryAvgMode('overall')" class="${streamSummaryAvgMode === 'overall' ? 'seg-sm-on' : 'seg-sm-off'}">1回・1日平均</button>
+          <button type="button" onclick="setStreamSummaryAvgMode('category')" class="${streamSummaryAvgMode === 'category' ? 'seg-sm-on' : 'seg-sm-off'}">種別平均</button>
         </div>
       </div>
       ${avgAreaContentHtml}
     </div>
-
   `;
 }
 
@@ -1316,10 +1298,10 @@ function renderStreamTopDuration(validStreams) {
   if (!wrap) return;
 
   const titleMap = {
-    longest:  '🏆 配信ランキング TOP10（最長）',
-    shortest: '⚡ 配信ランキング TOP10（最短）',
-    dayHours: '🔥 配信ランキング TOP10（1日合計時間）',
-    dayCount: '📅 配信ランキング TOP10（1日最多回数）'
+    longest:  '配信ランキング TOP10（最長）',
+    shortest: '配信ランキング TOP10（最短）',
+    dayHours: '配信ランキング TOP10（1日合計時間）',
+    dayCount: '配信ランキング TOP10（1日最多回数）'
   };
   if (titleEl) titleEl.textContent = titleMap[streamTop10Mode] || titleMap.longest;
 
@@ -1352,7 +1334,7 @@ function renderStreamTopDuration(validStreams) {
         sub: sorted[i].dateStr.split(' ')[0],
         valText: formatSecondsHMS(sec),
         pct: Math.max(10, Math.round((sec / maxSec) * 100)),
-        modalTitle: `🏆 ${titleMap[streamTop10Mode].replace(/^[^\s]+\s/, '')} ${rank}位`,
+        modalTitle: `${titleMap[streamTop10Mode].replace(/^[^\s]+\s/, '')} ${rank}位`,
         items: [sorted[i]]
       });
     }
@@ -1385,7 +1367,7 @@ function renderStreamTopDuration(validStreams) {
           sub: d.list.map(x => x.title).join(' / '),
           valText: formatSecondsHMS(d.totalSec),
           pct: Math.max(10, Math.round((d.totalSec / maxSec) * 100)),
-          modalTitle: `🔥 ${d.dk} の配信一覧（合計 ${formatSecondsHMS(d.totalSec)}）`,
+          modalTitle: `${d.dk} の配信一覧（合計 ${formatSecondsHMS(d.totalSec)}）`,
           items: d.list
         });
       }
@@ -1404,7 +1386,7 @@ function renderStreamTopDuration(validStreams) {
           sub: d.list.map(x => x.title).join(' / '),
           valText: `${d.count}回`,
           pct: Math.max(10, Math.round((d.count / maxCnt) * 100)),
-          modalTitle: `📅 ${d.dk} の配信一覧（${d.count}回）`,
+          modalTitle: `${d.dk} の配信一覧（${d.count}回）`,
           items: d.list
         });
       }
@@ -1453,5 +1435,5 @@ function setStreamSummaryAvgMode(mode) {
 function openSingleStreamModal(uid) {
   const s = (appData.streams || []).find(x => x._uid === uid);
   if (!s) return;
-  showStreamDetailModal(`🎙️ ${s.dateStr} 配信詳細`, [s]);
+  showStreamDetailModal(`${s.dateStr} 配信詳細`, [s]);
 }

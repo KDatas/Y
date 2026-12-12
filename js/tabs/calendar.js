@@ -258,10 +258,8 @@ function setAutoCalViewMode(mode) {
   autoCalViewMode = mode;
   const yearBtn = document.getElementById('autoCalViewBtn-year');
   const monthBtn = document.getElementById('autoCalViewBtn-month');
-  const activeCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  if (yearBtn) yearBtn.className = mode === 'year' ? activeCls : idleCls;
-  if (monthBtn) monthBtn.className = mode === 'month' ? activeCls : idleCls;
+  if (yearBtn) yearBtn.className = mode === 'year' ? 'seg-btn-on' : 'seg-btn-off';
+  if (monthBtn) monthBtn.className = mode === 'month' ? 'seg-btn-on' : 'seg-btn-off';
   renderAutoCalendarSection();
 }
 
@@ -468,8 +466,8 @@ function renderAutoCalendarSection() {
       const m = i + 1;
       const active = m === autoCalMonth;
       const cls = active
-        ? 'px-2 py-0.5 rounded-lg text-[11px] font-black bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap'
-        : 'px-1.5 py-0.5 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap';
+        ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap'
+        : 'px-2 py-0.5 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap';
       return `<button type="button" onclick="autoCalSelectMonth(${m})" class="${cls}">${m}月</button>`;
     }).join('');
   }
@@ -684,8 +682,8 @@ function openAutoCalDayModal(dateKey) {
           if (!isExcl) {
             if ((it.source === 'stream' || it.source === 'event') && it.raw && String(it.raw.thumb || '').trim()) {
               thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos);
-            } else if ((it.source === 'full' || it.source === 'short') && it.raw && String(it.raw.url || '').trim()) {
-              thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl);
+            } else if ((it.source === 'full' || it.source === 'short') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {
+              thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl, it.raw.thumbPos);
             }
           }
           const cleanTitle = String(it.title || '').replace(/\r?\n+/g, ' ').trim();
@@ -705,7 +703,6 @@ function openAutoCalDayModal(dateKey) {
                   </div>
                 </div>
               </div>
-              <button type="button" onclick="closeDetailModal(); openEditModal('${it.source}','${it.uid}')" class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 shrink-0 whitespace-nowrap cursor-pointer">✏️ 編集</button>
             </div>
           </div>`;
         }).join('')}

@@ -44,7 +44,7 @@ let activeCreditKey = 'composer';
 let musicRankingMode = 'collab';
 let musicViewMode = 'list';          // 'list' | 'gallery'
 let musicGalleryScope = 'all';       // 'full' | 'short' | 'all'
-let musicGallerySeasonGroup = true;  // 季節（四半期）グルーピング ON/OFF
+let musicGallerySeasonGroup = false;  // 季節（四半期）グルーピング ON/OFF
 let musicGalleryCols = 5;            // 3 | 4 | 5
 let musicGallerySort = 'desc';       // 'desc' | 'asc'
 let setlistAnalyticsScope = 'stream';
@@ -92,7 +92,7 @@ function loadStateFromLocal() {
 
 function exportStateJson() {
   try {
-    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(appData)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     const dt = new Date().toISOString().slice(0, 10);
@@ -198,11 +198,14 @@ let cachedProjectDirHandle = null;
 
 function countEmbeddedThumbsInData(dataObj) {
   let cnt = 0;
-  ['streams', 'events'].forEach(key => {
+  ['streams', 'events', 'fullVideos', 'shortVideos'].forEach(key => {
     (dataObj && Array.isArray(dataObj[key]) ? dataObj[key] : []).forEach(item => {
-      if (item && typeof item.thumb === 'string' && item.thumb.startsWith('data:image/')) {
-        cnt += 1;
-      }
+      if (!item || typeof item !== 'object') return;
+      ['thumb', 'thumbUrl'].forEach(field => {
+        if (typeof item[field] === 'string' && item[field].startsWith('data:image/')) {
+          cnt += 1;
+        }
+      });
     });
   });
   return cnt;
@@ -239,38 +242,41 @@ function buildSeparatedExportPlan(sourceData) {
   const imageFiles = []; // { relPath: 'images/thumbs/2026/...webp', parts: ['images','thumbs','2026','file.webp'], bytes: Uint8Array }
   const usedPaths = new Set();
 
-  const processList = (arr, fallbackPrefix) => {
+  const processAnyField = (arr, fallbackPrefix) => {
     if (!Array.isArray(arr)) return;
     arr.forEach((item, idx) => {
-      if (!item || typeof item.thumb !== 'string' || !item.thumb.startsWith('data:image/')) return;
-      const parsed = parseImageDataUrlToBytes(item.thumb);
-      if (!parsed) return;
-
-      const yearStr = String(item.year || 'unknown').replace(/[^0-9A-Za-z_-]/g, '') || 'unknown';
-      const sk = String(item.sortKey || 'nodate').replace(/[^0-9A-Za-z_-]/g, '') || 'nodate';
-      const uid = String(item._uid || `${fallbackPrefix}_${idx}`).replace(/[^0-9A-Za-z_-]/g, '') || `${fallbackPrefix}_${idx}`;
-      let baseName = `${sk}_${uid}`;
-      let relPath = `images/thumbs/${yearStr}/${baseName}.${parsed.ext}`;
-      let seq = 2;
-      while (usedPaths.has(relPath)) {
-        relPath = `images/thumbs/${yearStr}/${baseName}_${seq}.${parsed.ext}`;
-        seq += 1;
-      }
-      usedPaths.add(relPath);
-
-      item.thumb = `./${relPath}`;
-      imageFiles.push({
-        relPath,
-        parts: ['images', 'thumbs', yearStr, relPath.split('/').pop()],
-        bytes: parsed.bytes
+      if (!item || typeof item !== 'object') return;
+      ['thumb', 'thumbUrl'].forEach(field => {
+        if (typeof item[field] !== 'string' || !item[field].startsWith('data:image/')) return;
+        const parsed = parseImageDataUrlToBytes(item[field]);
+        if (!parsed) return;
+        const yearStr = String(item.year || 'unknown').replace(/[^0-9A-Za-z_-]/g, '') || 'unknown';
+        const sk = String(item.sortKey || 'nodate').replace(/[^0-9A-Za-z_-]/g, '') || 'nodate';
+        const uid = String(item._uid || `${fallbackPrefix}_${idx}`).replace(/[^0-9A-Za-z_-]/g, '') || `${fallbackPrefix}_${idx}`;
+        let baseName = `${sk}_${uid}`;
+        let relPath = `images/thumbs/${yearStr}/${baseName}.${parsed.ext}`;
+        let seq = 2;
+        while (usedPaths.has(relPath)) {
+          relPath = `images/thumbs/${yearStr}/${baseName}_${seq}.${parsed.ext}`;
+          seq += 1;
+        }
+        usedPaths.add(relPath);
+        item[field] = `./${relPath}`;
+        imageFiles.push({
+          relPath,
+          parts: ['images', 'thumbs', yearStr, relPath.split('/').pop()],
+          bytes: parsed.bytes
+        });
       });
     });
   };
 
-  processList(cloned.streams, 'st');
-  processList(cloned.events, 'ev');
+  processAnyField(cloned.streams, 'st');
+  processAnyField(cloned.events, 'ev');
+  processAnyField(cloned.fullVideos, 'fv');
+  processAnyField(cloned.shortVideos, 'sv');
 
-  const jsonStr = JSON.stringify(cloned, null, 2);
+  const jsonStr = JSON.stringify(cloned);
   const jsonBytes = new TextEncoder().encode(jsonStr);
 
   return {

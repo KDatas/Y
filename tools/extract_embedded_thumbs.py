@@ -3,16 +3,7 @@
 """
 data/default_data.json 内に埋め込まれた base64 画像 (data:image/...) をすべて検出し、
 images/thumbs/{year}/ へ個別画像ファイルとして書き出したうえで、
-JSON 内の thumb を軽量な外部パス (./images/thumbs/...) へ自動置換するスクリプト。
-
-【特徴】
-  - Python 標準ライブラリのみで動作（追加パッケージ不要）
-  - Pillow がインストールされている場合は幅320px・WebPへ最適化
-  - --pull-downloads を付けると、Windows のダウンロードフォルダにある最新の
-    default_data*.json が作業フォルダより新しい場合に自動取り込み
-
-【使い方】
-  python tools/extract_embedded_thumbs.py --json data/default_data.json --out images/thumbs --pull-downloads
+JSON 内の値を軽量な外部パス (./images/thumbs/...) へ自動置換するスクリプト。
 """
 
 import argparse
@@ -30,7 +21,7 @@ try:
 except ImportError:
     HAS_PIL = False
 
-DATA_URL_RE = re.compile(r'^data:image/([a-zA-Z0-9.+-]+);base64,(.+)$', re.S)
+DATA_URL_RE = re.compile(r'^data:image/([a-zA-Z0-9.+-]+)(?:;[^;,]+)*;base64,(.+)$', re.S | re.I)
 EXT_MAP = {
     'webp': 'webp',
     'jpeg': 'jpg',
@@ -64,9 +55,8 @@ def pull_newer_json_from_downloads(target_json_path: str) -> bool:
     if dl_mtime <= target_mtime + 1.0:
         return False
 
-    # JSON として妥当か軽く検証
     try:
-        with open(latest_dl, 'r', encoding='utf-8') as f:
+        with open(latest_dl, 'r', encoding='utf-8-sig') as f:
             parsed = json.load(f)
         if not isinstance(parsed, dict) or 'streams' not in parsed:
             return False
@@ -103,6 +93,74 @@ def save_image_bytes(raw_bytes: bytes, mime_sub: str, dest_base: str, max_width:
     return dest_path
 
 
+def extract_recursive(node, out_dir, max_width, quality, used_paths, stats, parent_obj=None, section_prefix='img', idx_hint=0):
+    if isinstance(node, dict):
+        for k, v in list(node.items()):
+            if isinstance(v, str) and v.lstrip().startswith('data:image/'):
+                m = DATA_URL_RE.match(v.strip())
+                if not m:
+                    continue
+                mime_sub = m.group(1)
+                b64_data = re.sub(r'\s+', '', m.group(2))
+                try:
+                    raw_bytes = base64.b64decode(b64_data)
+                except Exception as e:
+                    print(f'  [WARN] デコードスキップ ({section_prefix}[{idx_hint}].{k}): {e}')
+                    continue
+
+                year_str = sanitize_token(node.get('year'), 'unknown')
+                sk = sanitize_token(node.get('sortKey'), 'nodate')
+                uid = sanitize_token(node.get('_uid'), f'{section_prefix}_{idx_hint}')
+                base_name = f'{sk}_{uid}'
+                dest_base = os.path.join(out_dir, year_str, base_name)
+
+                seq = 2
+                while dest_base in used_paths:
+                    dest_base = os.path.join(out_dir, year_str, f'{base_name}_{seq}')
+                    seq += 1
+                used_paths.add(dest_base)
+
+                saved_path = save_image_bytes(raw_bytes, mime_sub, dest_base, max_width=max_width, quality=quality)
+                rel_web = './' + os.path.relpath(saved_path, start='.').replace('\\', '/')
+                node[k] = rel_web
+                stats['count'] += 1
+                stats['bytes'] += os.path.getsize(saved_path)
+            elif isinstance(v, (dict, list)):
+                sec = k[:2] if isinstance(k, str) and len(k) >= 2 else section_prefix
+                extract_recursive(v, out_dir, max_width, quality, used_paths, stats, node, sec, idx_hint)
+    elif isinstance(node, list):
+        for i, item in enumerate(node):
+            extract_recursive(item, out_dir, max_width, quality, used_paths, stats, parent_obj, section_prefix, i)
+
+
+def diagnose_json_error(json_path: str, err: json.JSONDecodeError):
+    print('========================================')
+    print(f'[ERROR] JSON の書式が壊れているため読み込めませんでした: {json_path}')
+    print(f'        詳細: {err}')
+    try:
+        with open(json_path, 'r', encoding='utf-8-sig', errors='replace') as f:
+            lines = f.readlines()
+        has_conflict = any(
+            ln.startswith(('<<<<<<<', '=======', '>>>>>>>'))
+            for ln in lines[:200]
+        )
+        if has_conflict:
+            print('        原因: Git の競合マーカー (<<<<<<< / ======= / >>>>>>>) が混入しています！')
+            print('        対処: PowerShell で "git checkout HEAD -- data/default_data.json" 等で復旧してください。')
+        start = max(1, err.lineno - 3)
+        end = min(len(lines), err.lineno + 3)
+        print(f'--- {start}〜{end}行目の内容 ---')
+        for ln_no in range(start, end + 1):
+            mark = '>>' if ln_no == err.lineno else '  '
+            snippet = lines[ln_no - 1].rstrip('\r\n')
+            if len(snippet) > 120:
+                snippet = snippet[:120] + ' ...'
+            print(f'{mark} {ln_no:4d}: {snippet}')
+    except Exception:
+        pass
+    print('========================================')
+
+
 def main():
     parser = argparse.ArgumentParser(description='JSON内の埋め込み画像を外部ファイルへ分離してJSONを軽量化します')
     parser.add_argument('--json', default='data/default_data.json', help='対象の default_data.json パス')
@@ -121,67 +179,32 @@ def main():
         raise SystemExit(1)
 
     before_size = os.path.getsize(args.json)
-    with open(args.json, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+    try:
+        with open(args.json, 'r', encoding='utf-8-sig') as f:
+            data = json.load(f)
+    except json.JSONDecodeError as e:
+        diagnose_json_error(args.json, e)
+        raise SystemExit(1)
 
-    extracted_count = 0
-    extracted_bytes = 0
     used_rel_paths = set()
+    stats = {'count': 0, 'bytes': 0}
+    extract_recursive(data, args.out, args.width, args.quality, used_rel_paths, stats)
 
-    for key, prefix in (('streams', 'st'), ('events', 'ev')):
-        items = data.get(key)
-        if not isinstance(items, list):
-            continue
-        for idx, item in enumerate(items):
-            if not isinstance(item, dict):
-                continue
-            thumb = item.get('thumb', '')
-            if not isinstance(thumb, str) or not thumb.startswith('data:image/'):
-                continue
-            m = DATA_URL_RE.match(thumb.strip())
-            if not m:
-                continue
+    if not args.no_bak and stats['count'] > 0:
+        shutil.copy2(args.json, args.json + '.bak')
 
-            mime_sub = m.group(1)
-            b64_data = m.group(2)
-            try:
-                raw_bytes = base64.b64decode(b64_data)
-            except Exception as e:
-                print(f'  [WARN] デコードスキップ ({key}[{idx}]): {e}')
-                continue
+    with open(args.json, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
 
-            year_str = sanitize_token(item.get('year'), 'unknown')
-            sk = sanitize_token(item.get('sortKey'), 'nodate')
-            uid = sanitize_token(item.get('_uid'), f'{prefix}_{idx}')
-            base_name = f'{sk}_{uid}'
-            dest_base = os.path.join(args.out, year_str, base_name)
-
-            # 同名衝突回避
-            seq = 2
-            while dest_base in used_rel_paths:
-                dest_base = os.path.join(args.out, year_str, f'{base_name}_{seq}')
-                seq += 1
-            used_rel_paths.add(dest_base)
-
-            saved_path = save_image_bytes(raw_bytes, mime_sub, dest_base, max_width=args.width, quality=args.quality)
-            rel_web = './' + os.path.relpath(saved_path, start='.').replace('\\', '/')
-            item['thumb'] = rel_web
-            extracted_count += 1
-            extracted_bytes += os.path.getsize(saved_path)
-
-    if extracted_count > 0:
-        if not args.no_bak:
-            shutil.copy2(args.json, args.json + '.bak')
-        with open(args.json, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        after_size = os.path.getsize(args.json)
-        print('========================================')
-        print(f'分離した画像数 : {extracted_count} 枚 ({extracted_bytes / 1024:.1f} KB)')
-        print(f'JSON容量の変化 : {before_size / 1024:.1f} KB -> {after_size / 1024:.1f} KB')
-        print(f'保存完了       : {args.json}')
-        print('========================================')
+    after_size = os.path.getsize(args.json)
+    print('========================================')
+    if stats['count'] > 0:
+        print(f'分離した画像数 : {stats["count"]} 枚 ({stats["bytes"] / 1024:.1f} KB)')
     else:
-        print(f'[OK] 埋め込み画像はありませんでした（{args.json}: {before_size / 1024:.1f} KB）')
+        print('分離した画像数 : 0 枚（新規の埋め込み画像なし）')
+    print(f'JSON容量の変化 : {before_size / 1024:.1f} KB -> {after_size / 1024:.1f} KB')
+    print(f'保存完了       : {args.json}')
+    print('========================================')
 
 
 if __name__ == '__main__':

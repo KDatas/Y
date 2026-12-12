@@ -1,5 +1,5 @@
 // =========================================================================
-// 14. TAB 6: ⚖️ 比較（月別比較＋6軸レーダー＋活動スタイル変化）
+// 14. TAB 6: 比較（月別比較＋6軸レーダー＋活動スタイル変化）
 // =========================================================================
 function renderArchiveSection() {
   renderArchiveComparison();
@@ -8,44 +8,36 @@ function renderArchiveSection() {
 
 function setArchiveCompareMode(mode) {
   archiveCompareMode = mode;
-  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
   const bM = document.getElementById('cmpModeBtn-monthly');
   const bC = document.getElementById('cmpModeBtn-cumulative');
-  if (bM) bM.className = mode === 'monthly' ? activeCls : idleCls;
-  if (bC) bC.className = mode === 'cumulative' ? activeCls : idleCls;
+  if (bM) bM.className = mode === 'monthly' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bC) bC.className = mode === 'cumulative' ? 'seg-sm-on' : 'seg-sm-off';
   const titleEl = document.getElementById('cmpMetricChartTitle');
-  if (titleEl) titleEl.textContent = mode === 'cumulative' ? '📈 年間累計 指標比較' : '📊 月別 指標比較';
+  if (titleEl) titleEl.textContent = mode === 'cumulative' ? '累計比較' : '月別比較';
   renderArchiveComparison();
 }
 
 function setStyleShiftUnitMode(mode) {
   styleShiftUnitMode = mode;
-  const activeCls = 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
   ['styleUnitBtn-count', 'styleUnitBtnTrend-count'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.className = mode === 'count' ? activeCls : idleCls;
+    if (el) el.className = mode === 'count' ? 'seg-sm-on' : 'seg-sm-off';
   });
   ['styleUnitBtn-percent', 'styleUnitBtnTrend-percent'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.className = mode === 'percent' ? activeCls : idleCls;
+    if (el) el.className = mode === 'percent' ? 'seg-sm-on' : 'seg-sm-off';
   });
   const hEl = document.getElementById('styleShiftHeading');
-  if (hEl) hEl.textContent = mode === 'percent' ? '⚖️ 選択年度のスタイル比較（割合）' : '⚖️ 選択年度のスタイル比較';
+  if (hEl) hEl.textContent = mode === 'percent' ? 'スタイル比較（割合）' : 'スタイル比較';
   const subEl = document.getElementById('styleTrendSubTitle');
-  if (subEl) subEl.textContent = mode === 'percent' ? '📊 年別 構成比推移（2020年〜）' : '📊 年別 スタイル推移（2020年〜）';
+  if (subEl) subEl.textContent = mode === 'percent' ? '年別構成比（2020年〜）' : '年別スタイル推移（2020年〜）';
   renderArchiveComparison();
 }
 
 function setRadarScaleMode(mode) {
   radarScaleMode = mode;
-  document.getElementById('radarScaleBtn-all').className = mode === 'all'
-    ? 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer'
-    : 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  document.getElementById('radarScaleBtn-pair').className = mode === 'pair'
-    ? 'px-2 py-0.5 rounded-md bg-purple-700 text-white shadow-sm transition cursor-pointer'
-    : 'px-2 py-0.5 rounded-md text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  document.getElementById('radarScaleBtn-all').className = mode === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+  document.getElementById('radarScaleBtn-pair').className = mode === 'pair' ? 'seg-sm-on' : 'seg-sm-off';
   renderArchiveComparison();
 }
 
@@ -209,17 +201,17 @@ function renderArchiveComparison() {
         const groups = pairs.map(p => ({ label: p.label, color: p.color, items: getItems(p.years) })).filter(g => g.items.length > 0);
         const allItems = Array.from(new Set(groups.flatMap(g => g.items)));
         if (metric === 'full') {
-          showVideoDetailModal(`🎬 ${m}月 Full動画比較一覧`, allItems, 'full', { groups, focusLabel });
+          showVideoDetailModal(`${m}月 Full動画比較一覧`, allItems, 'full', { groups, focusLabel });
         } else if (metric === 'short') {
-          showVideoDetailModal(`📱 ${m}月 Short動画比較一覧`, allItems, 'short', { groups, focusLabel });
+          showVideoDetailModal(`${m}月 Short動画比較一覧`, allItems, 'short', { groups, focusLabel });
         } else if (metric === 'singing') {
-          showStreamDetailModal(`🎤 ${m}月 歌枠比較一覧`, allItems, { groups, focusLabel });
+          showStreamDetailModal(`${m}月 歌枠比較一覧`, allItems, { groups, focusLabel });
         } else if (metric === 'songs') {
-          showSetlistDetailModal(`🎵 ${m}月 歌唱曲比較一覧`, allItems, { groups, focusLabel });
+          showSetlistDetailModal(`${m}月 歌唱曲比較一覧`, allItems, { groups, focusLabel });
         } else if (metric === 'events') {
-          showEventDetailModal(`🎪 ${m}月 イベント比較一覧`, allItems, { groups, focusLabel });
+          showEventDetailModal(`${m}月 イベント比較一覧`, allItems, { groups, focusLabel });
         } else {
-          showStreamDetailModal(`🎙️ ${m}月 配信比較一覧`, allItems, { groups, focusLabel });
+          showStreamDetailModal(`${m}月 配信比較一覧`, allItems, { groups, focusLabel });
         }
       },
       plugins: {
@@ -303,15 +295,15 @@ function renderArchiveComparison() {
         const targetYears = dsIdx === 0 ? [yA] : poolB;
         const targetLbl = dsIdx === 0 ? `${yA}年` : labelB;
         if (ax.key === 'full') {
-          showVideoDetailModal(`🎬 ${targetLbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year)), 'full');
+          showVideoDetailModal(`${targetLbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year)), 'full');
         } else if (ax.key === 'short') {
-          showVideoDetailModal(`📱 ${targetLbl} Short動画一覧`, appData.shortVideos.filter(v => targetYears.includes(v.year)), 'short');
+          showVideoDetailModal(`${targetLbl} Short動画一覧`, appData.shortVideos.filter(v => targetYears.includes(v.year)), 'short');
         } else if (ax.key === 'songs') {
-          showSetlistDetailModal(`🎵 ${targetLbl} 歌唱曲一覧`, appData.setlist.filter(r => !isSetlistRowExcluded(r) && targetYears.includes(r.year)));
+          showSetlistDetailModal(`${targetLbl} 歌唱曲一覧`, appData.setlist.filter(r => !isSetlistRowExcluded(r) && targetYears.includes(r.year)));
         } else if (ax.key === 'radarEvents') {
-          showEventDetailModal(`🎪 ${targetLbl} イベント一覧`, appData.events.filter(e => targetYears.includes(e.year) && isRadarTargetEvent(e)));
+          showEventDetailModal(`${targetLbl} イベント一覧`, appData.events.filter(e => targetYears.includes(e.year) && isRadarTargetEvent(e)));
         } else {
-          showStreamDetailModal(`🎙️ ${targetLbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year)));
+          showStreamDetailModal(`${targetLbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year)));
         }
       },
       plugins: {
@@ -530,8 +522,8 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
         }));
         const clickedPair = pairs.find(p => p.idx === elems[0].datasetIndex);
         const focusLabel = clickedPair ? clickedPair.label : '';
-        const iconMap = { time: '🕐', duration: '⏱️', streamCat: '🎙️', eventChannel: '🎪', fullType: '🎬' };
-        showStyleGroupedModal(`${iconMap[styleShiftMode] || '📊'} 「${catObj.label}」比較一覧`, groups, focusLabel);
+        const iconMap = { time: '', duration: '', streamCat: '', eventChannel: '', fullType: '' };
+        showStyleGroupedModal(`${iconMap[styleShiftMode] || ''} 「${catObj.label}」比較一覧`, groups, focusLabel);
       },
       plugins: {
         legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } },
@@ -600,11 +592,11 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
           items: getStyleItems([y], catObj)
         }));
         const modeTitleMap = {
-          time: '🕐 時間帯別 配信一覧',
-          duration: '⏱️ 配信時間別 一覧',
-          streamCat: '🎙️ カテゴリ別 配信一覧',
-          eventChannel: '🎪 イベント種別 一覧',
-          fullType: '🎬 動画種別 Full一覧'
+          time: '時間帯別 配信一覧',
+          duration: '配信時間別 一覧',
+          streamCat: 'カテゴリ別 配信一覧',
+          eventChannel: 'イベント種別 一覧',
+          fullType: '動画種別 Full一覧'
         };
         const clickedCat = trendCategories[elems[0].datasetIndex];
         const focusLabel = clickedCat ? clickedCat.label : '';
@@ -704,31 +696,31 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
 
   const cards = [
     {
-      title: '🏅 最長配信時間',
+      title: '最長配信時間',
       valA: getLongestSec(yA),
       valB: getPoolMetric(poolB, getLongestSec),
       fmt: v => formatSecondsHMS(Math.round(v))
     },
     {
-      title: '🔥 最長連続配信',
+      title: '最長連続配信',
       valA: calcYearStreakDays(yA),
       valB: getPoolMetric(poolB, calcYearStreakDays),
       fmt: v => `${Number.isInteger(v) ? v : v.toFixed(1)}日`
     },
     {
-      title: '⏱️ 月間最多配信時間',
+      title: '月間最多配信時間',
       valA: getMaxMonthHours(yA),
       valB: getPoolMetric(poolB, getMaxMonthHours),
       fmt: v => `${Number(v).toFixed(1)}h`
     },
     {
-      title: '📅 1日最多配信回数',
+      title: '1日最多配信回数',
       valA: getMaxDayStreams(yA),
       valB: getPoolMetric(poolB, getMaxDayStreams),
       fmt: v => `${Number.isInteger(v) ? v : v.toFixed(1)}回`
     },
     {
-      title: '🎵 月間最多Full動画',
+      title: '月間最多Full動画',
       valA: getMaxMonthFull(yA),
       valB: getPoolMetric(poolB, getMaxMonthFull),
       fmt: v => `${Number.isInteger(v) ? v : v.toFixed(1)}本`
@@ -741,21 +733,22 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
     }
   ];
 
-  wrap.innerHTML = cards.map(c => `
-    <div class="rounded-xl p-2 bg-slate-50/80 border border-slate-100 space-y-1">
-      <div class="text-[10px] font-black text-slate-700 truncate">${c.title}</div>
-      <div class="grid grid-cols-2 gap-1.5">
-        <div class="rounded-lg px-2 py-1 bg-purple-50/70 border border-purple-100">
-          <div class="text-[9px] font-bold text-purple-600">${yA}年</div>
-          <div class="text-xs font-black font-mono text-slate-900">${c.fmt(c.valA)}</div>
-        </div>
-        <div class="rounded-lg px-2 py-1 bg-sky-50 border border-sky-200">
-          <div class="text-[9px] font-bold text-sky-600 truncate">${escapeHtml(labelB)}</div>
-          <div class="text-xs font-black font-mono text-slate-900">${c.fmt(c.valB)}</div>
-        </div>
+  wrap.innerHTML = `
+    <div class="col-span-2 divide-y divide-purple-200/40 text-xs">
+      <div class="grid grid-cols-12 pb-1.5 text-[10.5px] font-bold text-slate-400">
+        <div class="col-span-5">項目</div>
+        <div class="col-span-3 text-right text-purple-700">${yA}年</div>
+        <div class="col-span-4 text-right text-sky-600 truncate pl-2">${escapeHtml(labelB)}</div>
       </div>
+      ${cards.map(c => `
+        <div class="grid grid-cols-12 py-2 items-baseline">
+          <div class="col-span-5 font-bold text-slate-700 truncate pr-2">${c.title}</div>
+          <div class="col-span-3 text-right font-bold font-mono text-slate-900">${c.fmt(c.valA)}</div>
+          <div class="col-span-4 text-right font-bold font-mono text-slate-600 pl-2">${c.fmt(c.valB)}</div>
+        </div>
+      `).join('')}
     </div>
-  `).join('');
+  `;
 }
 
 function renderArchiveYearlySummaryTable(yearsDesc, matrix) {

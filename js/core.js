@@ -149,8 +149,8 @@ function switchTab(tabId) {
     if (sec) sec.classList.toggle('hidden', t !== tabId);
     if (btn) {
       btn.className = t === tabId
-        ? 'tab-btn-active flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer'
-        : 'tab-btn-idle flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer';
+        ? 'nav-tab-on'
+        : 'nav-tab-off';
     }
   });
   renderActiveTab();
@@ -161,6 +161,8 @@ function renderAll() {
   if (titleEl) {
     titleEl.textContent = selectedYear === 'all' ? '全期間 活動レポート' : `${selectedYear}年 活動レポート`;
   }
+  const sb = document.getElementById('sampleDataNotice');
+  if (sb) sb.classList.toggle('hidden', !(appData && appData.isSample));
   renderTopKPIs();
   renderActiveTab();
 }

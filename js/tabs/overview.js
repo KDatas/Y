@@ -1,5 +1,5 @@
 // =========================================================================
-// 9. TAB 1: 📊 年間推移
+// 9. TAB 1: 年間推移
 // =========================================================================
 let isKpiVisible = true;
 function toggleKpiSection() {
@@ -33,11 +33,9 @@ document.addEventListener('click', (e) => {
 let overviewAllYearsState = 'default'; // 'default' | 'all' | 'none'
 
 function updateOverviewAllYearsBtn() {
-  const activeCls = 'px-2 py-1 rounded-lg bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-1 rounded-lg text-purple-800 hover:bg-purple-100 transition cursor-pointer';
   ['default', 'all', 'none'].forEach(st => {
     const b = document.getElementById(`ovYearPresetBtn-${st}`);
-    if (b) b.className = overviewAllYearsState === st ? activeCls : idleCls;
+    if (b) b.className = overviewAllYearsState === st ? 'seg-btn-on' : 'seg-btn-off';
   });
 }
 
@@ -49,12 +47,8 @@ function setOverviewAllYearsState(state) {
 
 function setOverviewChartMode(mode) {
   overviewChartMode = mode;
-  document.getElementById('ovModeBtn-compare').className = mode === 'compare'
-    ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer'
-    : 'px-2.5 py-1 rounded-lg text-xs font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  document.getElementById('ovModeBtn-cumulative').className = mode === 'cumulative'
-    ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer'
-    : 'px-2.5 py-1 rounded-lg text-xs font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer';
+  document.getElementById('ovModeBtn-compare').className = mode === 'compare' ? 'seg-btn-on' : 'seg-btn-off';
+  document.getElementById('ovModeBtn-cumulative').className = mode === 'cumulative' ? 'seg-btn-on' : 'seg-btn-off';
   const descEl = document.getElementById('overviewModeDesc');
   if (descEl) {
     descEl.textContent = mode === 'compare'
@@ -282,11 +276,11 @@ function renderOverviewSection() {
           const targetYears = clickedYear ? [clickedYear] : (selectedYear === 'all' ? years : [targetYear]);
           const lbl = clickedYear ? `${clickedYear}年${m}月` : (selectedYear === 'all' ? `全期間 ${m}月` : `${targetYear}年${m}月`);
           if (cfg.key === 'full') {
-            showVideoDetailModal(`🎬 ${lbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'full');
+            showVideoDetailModal(`${lbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'full');
           } else if (cfg.key === 'singing') {
-            showStreamDetailModal(`🎤 ${lbl} 歌枠一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m && isSingingStream(s)));
+            showStreamDetailModal(`${lbl} 歌枠一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m && isSingingStream(s)));
           } else {
-            showStreamDetailModal(`🎙️ ${lbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m));
+            showStreamDetailModal(`${lbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m));
           }
         },
         plugins: {

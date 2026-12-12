@@ -145,11 +145,12 @@ function inheritVideoThumbUrls(newList, prevList) {
   prevList.forEach(v => {
     const tUrl = String((v && v.thumbUrl) || '').trim();
     if (!tUrl) return;
+    const rec = { thumbUrl: tUrl, thumbPos: String((v && v.thumbPos) || '').trim() };
     const url = String(v.url || '').trim();
     const sk = String(v.sortKey || '');
     const nt = normalizeThumbMatchTitle(v.title);
-    if (url) byUrl.set(url, tUrl);
-    if (sk && nt) byDateTitle.set(`${sk}__${nt}`, tUrl);
+    if (url) byUrl.set(url, rec);
+    if (sk && nt) byDateTitle.set(`${sk}__${nt}`, rec);
   });
 
   if (!byUrl.size && !byDateTitle.size) return 0;
@@ -163,9 +164,10 @@ function inheritVideoThumbUrls(newList, prevList) {
     const hit =
       (url && byUrl.get(url)) ||
       (sk && nt && byDateTitle.get(`${sk}__${nt}`)) ||
-      '';
-    if (hit) {
-      v.thumbUrl = hit;
+      null;
+    if (hit && hit.thumbUrl) {
+      v.thumbUrl = hit.thumbUrl;
+      if (hit.thumbPos) v.thumbPos = hit.thumbPos;
       inherited += 1;
     }
   });

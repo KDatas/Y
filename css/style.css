@@ -187,10 +187,19 @@ html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-white:hover { background-color: #2a2442 !important; }
 
 html.dark input[type="text"],
+html.dark input[type="date"],
+html.dark input[type="time"],
+html.dark input[type="number"],
+html.dark input[type="url"],
+html.dark textarea,
 html.dark select {
   background-color: #211c36;
   color: #f1f5f9;
   border-color: #3b3061;
+}
+html.dark input[type="date"],
+html.dark input[type="time"] {
+  color-scheme: dark;
 }
 html.dark header select {
   background-color: rgba(255, 255, 255, 0.14);
@@ -515,4 +524,203 @@ html.dark .mv-thumb-fallback {
   height: auto;
   border-radius: 1rem;
   box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
+}
+
+
+/* =========================================================================
+   v57: 線によるセクション区分 ＆ 固定ポイント数の選択肢スタイル
+   ========================================================================= */
+.sec-divider-t {
+  border-top: 1px solid rgba(196, 181, 253, 0.55);
+}
+.sec-divider-b {
+  border-bottom: 1px solid rgba(196, 181, 253, 0.55);
+}
+.sec-divider-r {
+  border-color: rgba(196, 181, 253, 0.55);
+}
+html.dark .sec-divider-t {
+  border-top: 1px solid #2d254c;
+}
+html.dark .sec-divider-b {
+  border-bottom: 1px solid #2d254c;
+}
+html.dark .sec-divider-r {
+  border-color: #2d254c;
+}
+
+/* 下線型メインタブ（ボックスで囲わず線で区分・文字サイズ固定） */
+.nav-tab-on,
+.nav-tab-off {
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  font-weight: 700 !important;
+  padding: 8px 13px 10px !important;
+  border-bottom: 2.5px solid transparent;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+.nav-tab-on {
+  color: #6b21a8 !important;
+  border-bottom-color: #7c5cc4 !important;
+}
+.nav-tab-off {
+  color: #64748b !important;
+}
+.nav-tab-off:hover {
+  color: #4c1d95 !important;
+}
+html.dark .nav-tab-on {
+  color: #f3e8ff !important;
+  border-bottom-color: #c084fc !important;
+}
+html.dark .nav-tab-off {
+  color: #94a3b8 !important;
+}
+html.dark .nav-tab-off:hover {
+  color: #e9d5ff !important;
+}
+
+/* 複数選択肢（セグメントボタン）：未選択・選択時とも同じポイント数・太さに完全固定 */
+.seg-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 0.65rem;
+  background-color: #ede9fe;
+  border: 1px solid #ddd6fe;
+}
+html.dark .seg-wrap {
+  background-color: #211a3a;
+  border-color: #322854;
+}
+.seg-wrap > button,
+.seg-btn-on,
+.seg-btn-off {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+  font-weight: 700 !important;
+  padding: 4px 10px !important;
+  border-radius: 0.5rem !important;
+  white-space: nowrap !important;
+  cursor: pointer;
+}
+.seg-btn-on {
+  background-color: #7c5cc4 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+html.dark .seg-btn-on {
+  background-color: #7e22ce !important;
+  color: #ffffff !important;
+}
+.seg-btn-off {
+  background-color: transparent !important;
+  color: #5b21b6 !important;
+}
+.seg-btn-off:hover {
+  background-color: rgba(124, 92, 196, 0.12) !important;
+}
+html.dark .seg-btn-off {
+  color: #d8b4fe !important;
+}
+html.dark .seg-btn-off:hover {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+}
+
+.seg-wrap-sm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 0.5rem;
+  background-color: #ede9fe;
+  border: 1px solid #ddd6fe;
+}
+html.dark .seg-wrap-sm {
+  background-color: #211a3a;
+  border-color: #322854;
+}
+.seg-wrap-sm > button,
+.seg-sm-on,
+.seg-sm-off {
+  font-size: 10.5px !important;
+  line-height: 1.3 !important;
+  font-weight: 700 !important;
+  padding: 3px 8px !important;
+  border-radius: 0.375rem !important;
+  white-space: nowrap !important;
+  cursor: pointer;
+}
+.seg-sm-on {
+  background-color: #7c5cc4 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+html.dark .seg-sm-on {
+  background-color: #7e22ce !important;
+  color: #ffffff !important;
+}
+.seg-sm-off {
+  background-color: transparent !important;
+  color: #5b21b6 !important;
+}
+.seg-sm-off:hover {
+  background-color: rgba(124, 92, 196, 0.12) !important;
+}
+html.dark .seg-sm-off {
+  color: #d8b4fe !important;
+}
+html.dark .seg-sm-off:hover {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+}
+
+/* 月別・種別ピルも未選択／選択で文字サイズが変わらないよう統一 */
+#fullLogMonthPills > button,
+#shortLogMonthPills > button,
+#editPlatformPills > button,
+#editQuickTagPills > button,
+#autoCalThumbStreamTagFilters > button,
+#autoCalStreamTagFilters > button {
+  font-size: 10.5px !important;
+  line-height: 1.35 !important;
+  font-weight: 700 !important;
+  padding: 3px 8px !important;
+}
+#streamLogMonthPills > button,
+#setlistLogMonthPills > button,
+#autoCalMonthPills > button,
+#eventLogTypePills > button,
+#setlistTypeFilterBar > button,
+#autoCalThumbSourceFilters > button,
+#autoCalSourceFilters > button,
+#createKindTabsBar > button,
+#finderKindTabsBar > button {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+  font-weight: 700 !important;
+  padding: 4px 10px !important;
+}
+
+
+/* フラット背景上のヒートマップ固定見出し＆テーブル枠（浮き影なし） */
+.hm-sticky-bg {
+  background-color: #f5f4f8 !important;
+}
+html.dark .hm-sticky-bg {
+  background-color: #0e0c18 !important;
+}
+.sec-table-wrap {
+  background-color: #ffffff;
+  border: 1px solid rgba(196, 181, 253, 0.55);
+  border-radius: 0.85rem;
+  overflow: hidden;
+}
+html.dark .sec-table-wrap {
+  background-color: #151124;
+  border-color: #2d254c;
 }

@@ -13,8 +13,8 @@ function applyThemeMode(mode, persist = false) {
   document.documentElement.classList.toggle('dark', dark);
   const iconEl = document.getElementById('themeToggleIcon');
   const textEl = document.getElementById('themeToggleText');
-  if (iconEl) iconEl.textContent = dark ? '☀️' : '🌙';
-  if (textEl) textEl.textContent = dark ? 'ライト' : 'ダーク';
+  if (iconEl) iconEl.textContent = '';
+  if (textEl) textEl.textContent = dark ? 'Light' : 'Dark';
 
   if (typeof Chart !== 'undefined' && Chart.defaults) {
     Chart.defaults.color = dark ? '#cbd5e1' : '#475569';
@@ -53,7 +53,7 @@ function toggleThemeMode() {
   const next = isDarkMode() ? 'light' : 'dark';
   applyThemeMode(next, true);
   renderAll();
-  showToast(next === 'dark' ? '🌙 ダークモードに切り替えました' : '☀️ ライトモードに切り替えました');
+  showToast(next === 'dark' ? 'Darkに切り替えました' : 'Lightに切り替えました');
 }
 
 const PALETTE = [
@@ -403,7 +403,7 @@ function getVideoThumbnailInfo(rawUrl, customThumbUrl = '') {
   return { thumbUrl: customThumb, largeThumbUrl: customThumb, platform: 'none', linkUrl: '' };
 }
 
-function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '') {
+function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '', thumbPos = '') {
   const info = getVideoThumbnailInfo(rawUrl, customThumbUrl);
   const safeTitle = escapeHtml(title || '動画サムネイル');
   const fallbackLabelMap = {
@@ -431,9 +431,10 @@ function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '') {
   const safeLargeJs = escapeHtml(info.largeThumbUrl || info.thumbUrl).replace(/'/g, "\\'");
   const safeTitleJs = safeTitle.replace(/'/g, "\\'");
   const safeHrefJs = safeHref.replace(/'/g, "\\'");
+  const posStyle = thumbPos ? `object-position:${normalizeThumbPos(thumbPos)};` : '';
   return `<div class="relative w-20 h-11 sm:w-24 sm:h-14 rounded-lg overflow-hidden bg-slate-100 border border-purple-200/80 shrink-0 shadow-sm">
     <button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeLargeJs}', '${safeTitleJs}', '${safeHrefJs}')" title="クリックで拡大表示" class="group block w-full h-full cursor-pointer">
-      <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.parentElement.classList.add('hidden'); if(this.parentElement.nextElementSibling) this.parentElement.nextElementSibling.classList.remove('hidden');" />
+      <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.parentElement.classList.add('hidden'); if(this.parentElement.nextElementSibling) this.parentElement.nextElementSibling.classList.remove('hidden');" />
     </button>
     <a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hidden w-full h-full flex flex-col items-center justify-center bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-700 transition">
       <span>${fbLabel}</span>

@@ -374,7 +374,7 @@ def main():
         # バックアップ保存＆JSON上書き
         shutil.copy2(args.json, args.json + '.bak')
         with open(args.json, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
 
         mb = total_bytes / (1024 * 1024)
         print('========================================')
