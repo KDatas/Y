@@ -20,8 +20,13 @@
   let collabMergeSelectedSet = new Set();
   let collabMergeSortMode = 'variant'; // 'variant' | 'count' | 'name'
   let isCollabTargetManual = false;
+  let variantFixSubMode = 'collab'; // 'collab' | 'song'
   let collabCatalogCache = [];
   let collabVariantGroupsCache = [];
+  let songMergeSelectedSet = new Set();
+  let isSongTargetManual = false;
+  let songCatalogCache = [];
+  let songVariantGroupsCache = [];
   let isCollabCandidateDeleteMode = false;
   let showAllCollabQuickPills = false;
 
@@ -175,17 +180,21 @@
                 <button type="button" id="finderKindTab-short" onclick="setFinderKind('short')" class="seg-btn-off">Short</button>
                 <button type="button" id="finderKindTab-event" onclick="setFinderKind('event')" class="seg-btn-off">Event</button>
                 <button type="button" id="finderKindTab-setlist" onclick="setFinderKind('setlist')" class="seg-btn-off">Setlist</button>
-                <button type="button" id="finderKindTab-collab" onclick="setFinderKind('collab')" class="seg-btn-off">コラボ名寄せ</button>
+                <button type="button" id="finderKindTab-collab" onclick="setFinderKind('collab')" class="seg-btn-off">表記ゆれ修正</button>
               </div>
               <span id="finderCountBadge" class="text-[11px] font-bold text-slate-400 font-mono">0件</span>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+              <div id="variantFixSubModeWrap" class="hidden seg-wrap-sm shrink-0">
+                <button type="button" id="varSubBtn-collab" onclick="setVariantFixSubMode('collab')" class="seg-sm-on">コラボ名</button>
+                <button type="button" id="varSubBtn-song" onclick="setVariantFixSubMode('song')" class="seg-sm-off">セトリ曲名</button>
+              </div>
               <select id="finderYearSelect" onchange="renderEditFinderList()" class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
               <input id="finderSearchInput" type="text" oninput="renderEditFinderList()" placeholder="タイトル・日付・タグで検索..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" />
               <select id="collabMergeSortSelect" onchange="onCollabMergeSortChange(this.value)" class="hidden px-2.5 py-1.5 rounded-[3px] border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
                 <option value="variant">表記ゆれ候補を優先</option>
-                <option value="count">登場件数が多い順</option>
+                <option value="count">件数・回数が多い順</option>
                 <option value="name">名前順（五十音・ABC）</option>
               </select>
               <label id="finderNoThumbWrap" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap">
@@ -194,18 +203,18 @@
               </label>
             </div>
 
-            <!-- コラボ名寄せ専用：表記ゆれ候補チップ ＆ 一括統一フォーム -->
+            <!-- 表記ゆれ修正専用（コラボ名 / セトリ曲名 共通）：候補チップ ＆ 一括統一フォーム -->
             <div id="collabMergePanel" class="hidden space-y-2 pt-0.5">
               <div id="collabVariantGroupsWrap" class="hidden flex flex-wrap items-center gap-1.5"></div>
               <div class="p-2.5 rounded-[3px] bg-purple-50/60 border border-purple-200 space-y-2 text-xs">
                 <div class="flex items-center justify-between gap-2 text-[11px]">
-                  <span id="collabMergeSelectionSummary" class="font-bold text-slate-600 truncate">変更・統一したいコラボ名にチェックを入れてください（複数選択可）</span>
+                  <span id="collabMergeSelectionSummary" class="font-bold text-slate-600 truncate">変更・統一したい項目にチェックを入れてください（複数選択可）</span>
                   <button type="button" id="collabMergeClearSelBtn" onclick="clearCollabMergeSelection()" class="hidden text-[10.5px] font-bold text-slate-500 hover:text-purple-700 underline cursor-pointer shrink-0">選択解除</button>
                 </div>
                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
                   <input id="collabMergeTargetInput" type="text" list="dlCollabPartners" oninput="onCollabMergeTargetManualInput()" placeholder="統一後の名前を入力（各行の「基準にする」で引用可）" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   <button type="button" onclick="executeCollabNameMerge()" class="px-3.5 py-1.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0">一括統一</button>
-                  <button type="button" onclick="deleteSelectedCollabNames()" class="px-2.5 py-1.5 rounded-[3px] bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0" title="チェックしたコラボ名を全データのコラボ欄から消去">選択名を削除</button>
+                  <button type="button" id="collabMergeDeleteSelBtn" onclick="deleteSelectedCollabNames()" class="px-2.5 py-1.5 rounded-[3px] bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0" title="チェックしたコラボ名を全データのコラボ欄から消去">選択名を削除</button>
                 </div>
               </div>
             </div>
@@ -292,7 +301,7 @@
               <textarea id="editFieldBulkSongs" rows="1" class="hidden"></textarea>
               <div id="slBuilderRoot" class="space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <label class="font-bold text-slate-600">歌唱曲リスト（曲順は手打ち・空欄＝曲順なし）</label>
+                  <label class="font-bold text-slate-600">歌唱曲リスト</label>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" onclick="autoNumberSlBuilderRows()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer" title="上から1, 2, 3...と連番を入力">1から連番</button>
                     <button type="button" onclick="clearSlBuilderOrders()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-bold text-slate-500 cursor-pointer" title="すべての曲順を空欄（曲順なし）にする">曲順クリア</button>
@@ -307,9 +316,8 @@
                   </div>
                 </div>
                 <div id="slBuilderRowsWrap" class="space-y-1.5"></div>
-                <div class="flex items-center justify-between pt-0.5">
+                <div class="flex items-center pt-0.5">
                   <button type="button" onclick="addSlBuilderRow(true)" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer">＋ 曲を追加</button>
-                  <span class="text-[10px] text-slate-400">曲順欄には数字や EN1 などを直接手打ちできます</span>
                 </div>
               </div>
             </div>
@@ -354,7 +362,7 @@
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">作曲者</label>
+                  <label class="block font-bold text-slate-600 mb-1">Music</label>
                   <div class="relative">
                     <input id="editFieldComposer" type="text" autocomplete="off" placeholder="複数はカンマ区切り" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   </div>
@@ -454,6 +462,7 @@
         <datalist id="dlMixers"></datalist>
         <datalist id="dlStreamLiveTitles"></datalist>
         <datalist id="dlCollabPartners"></datalist>
+        <datalist id="dlMergeSongTitles"></datalist>
       </div>
     `;
 
@@ -598,32 +607,72 @@
     }
   };
 
+  function syncVariantFixSubModeUI() {
+    const isSong = variantFixSubMode === 'song';
+    if (el('varSubBtn-collab')) el('varSubBtn-collab').className = !isSong ? 'seg-sm-on' : 'seg-sm-off';
+    if (el('varSubBtn-song')) el('varSubBtn-song').className = isSong ? 'seg-sm-on' : 'seg-sm-off';
+
+    const delSelBtn = el('collabMergeDeleteSelBtn');
+    if (delSelBtn) delSelBtn.classList.toggle('hidden', isSong);
+
+    const tgtInp = el('collabMergeTargetInput');
+    if (tgtInp) {
+      tgtInp.setAttribute('list', isSong ? 'dlMergeSongTitles' : 'dlCollabPartners');
+      tgtInp.placeholder = isSong
+        ? '統一後の曲名を入力（各行の「基準にする」で引用可）'
+        : '統一後の名前を入力（各行の「基準にする」で引用可）';
+    }
+
+    if (finderKind === 'collab') {
+      const sInp = el('finderSearchInput');
+      if (sInp) {
+        sInp.placeholder = isSong ? 'セトリ曲名で絞り込み...' : 'コラボ名で絞り込み...';
+      }
+      const footHint = el('finderFooterHintText');
+      if (footHint) {
+        footHint.textContent = isSong
+          ? 'Setlist 内の曲名の表記ゆれを一括で統一します（内訳クリックで該当枠の一覧へ移動）'
+          : '配信・Full・Short・Setlist の4箇所を一括で名寄せします（内訳クリックで該当一覧へ移動）';
+      }
+    }
+  }
+
+  window.setVariantFixSubMode = function (subMode) {
+    variantFixSubMode = subMode === 'song' ? 'song' : 'collab';
+    const tgtInp = el('collabMergeTargetInput');
+    if (tgtInp) tgtInp.value = '';
+    if (variantFixSubMode === 'song') isSongTargetManual = false;
+    else isCollabTargetManual = false;
+    syncVariantFixSubModeUI();
+    renderEditFinderList();
+  };
+
   window.setFinderKind = function (kind) {
     finderKind = kind;
     ['stream', 'full', 'short', 'event', 'setlist', 'collab'].forEach(k => {
       const b = el(`finderKindTab-${k}`);
       if (b) b.className = k === kind ? 'seg-btn-on' : 'seg-btn-off';
     });
-    const isCollabMode = kind === 'collab';
-    setHidden('finderYearSelect', isCollabMode);
-    setHidden('finderNoThumbWrap', kind === 'setlist' || isCollabMode);
-    setHidden('collabMergeSortSelect', !isCollabMode);
-    setHidden('collabMergePanel', !isCollabMode);
+    const isVariantMode = kind === 'collab';
+    setHidden('variantFixSubModeWrap', !isVariantMode);
+    setHidden('finderYearSelect', isVariantMode);
+    setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
+    setHidden('collabMergeSortSelect', !isVariantMode);
+    setHidden('collabMergePanel', !isVariantMode);
     const sInp = el('finderSearchInput');
-    if (sInp) {
-      sInp.placeholder = isCollabMode ? 'コラボ名で絞り込み...' : 'タイトル・日付・タグで検索...';
+    if (sInp && !isVariantMode) {
+      sInp.placeholder = 'タイトル・日付・タグで検索...';
     }
     const footHint = el('finderFooterHintText');
-    if (footHint) {
-      footHint.textContent = isCollabMode
-        ? '配信・Full・Short・Setlist の4箇所を一括で名寄せします（内訳クリックで該当一覧へ移動）'
-        : '編集したい項目をクリックしてください';
+    if (footHint && !isVariantMode) {
+      footHint.textContent = '編集したい項目をクリックしてください';
     }
+    syncVariantFixSubModeUI();
     renderEditFinderList();
   };
 
   // -----------------------------------------------------------------------
-  // 4.5 コラボ名の表記ゆれ検出 ＆ 4データソース一括名寄せ
+  // 4.5 表記ゆれ修正（コラボ名 4データソース名寄せ ＆ セトリ曲名 一括統一）
   // -----------------------------------------------------------------------
   function isExcludedSelfOrEmptyPerson(rawName) {
     const n = String(rawName || '').trim();
@@ -635,12 +684,9 @@
   function normalizePersonVariantKey(str) {
     let s = String(str || '').normalize('NFKC').trim().toLowerCase();
     s = s.replace(/^[@＠]+/, '');
-    // 末尾の括弧書き補足（例: (敬称略), (ゲスト) 等）や敬称を除去して比較キーを生成
     s = s.replace(/[（(][^）)]*(?:敬称略|ゲスト|guest|コラボ)[^）)]*[）)]$/i, '').trim();
     s = s.replace(/(?:さん|くん|君|ちゃん|たん|様|さま|氏|殿|先生|先輩)+$/i, '').trim();
-    // カタカナ→ひらがな統一
     s = s.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
-    // 空白・中黒・アンダースコアを除去
     s = s.replace(/[\s\u3000・･_]+/g, '');
     return s;
   }
@@ -668,7 +714,6 @@
       return map[name];
     };
 
-    // 1. Streaming (collab)
     (appData.streams || []).forEach(s => {
       if (!s || !s.collab) return;
       const uniq = Array.from(new Set(splitPersonNames(s.collab).filter(n => !isExcludedSelfOrEmptyPerson(n))));
@@ -679,7 +724,6 @@
       });
     });
 
-    // 2. Full (vocal + collab)
     (appData.fullVideos || []).forEach(v => {
       if (!v) return;
       const names = [];
@@ -695,7 +739,6 @@
       });
     });
 
-    // 3. Short (collab + vocal)
     (appData.shortVideos || []).forEach(v => {
       if (!v) return;
       const names = [];
@@ -711,7 +754,6 @@
       });
     });
 
-    // 4. Setlist (collab)
     (appData.setlist || []).forEach(r => {
       if (!r || !r.collab) return;
       const uniq = Array.from(new Set(splitPersonNames(r.collab).filter(n => !isExcludedSelfOrEmptyPerson(n))));
@@ -730,7 +772,6 @@
       activityWeight: e.streamCount + e.fullCount + e.shortCount + e.setlistSessions.size
     }));
 
-    // 表記ゆれ候補グループの自動検出（同一normKeyの複数表記をグループ化）
     const byNorm = {};
     entries.forEach(e => {
       if (!e.normKey) return;
@@ -741,7 +782,6 @@
     const variantGroups = [];
     Object.values(byNorm).forEach(grp => {
       if (grp.length < 2) return;
-      // 基準名（canonical）は「活動枠数が最多」→「敬称なし優先」→「総レコード数」順で決定
       const sortedGrp = grp.slice().sort((a, b) => {
         if (b.activityWeight !== a.activityWeight) return b.activityWeight - a.activityWeight;
         const aHon = hasTrailingHonorific(a.name) ? 1 : 0;
@@ -761,35 +801,159 @@
     return { entries, variantGroups };
   }
 
+  // セトリ曲名の表記ゆれ検出用キー（記号・スペース・かなカナ差・末尾の副題括弧を吸収）
+  function normalizeSongVariantGroupKey(title) {
+    const raw = String(title || '').trim();
+    if (!raw) return '';
+    const strict = normalizeSongMatchKey(raw)
+      .replace(/[♪♫♬♩☆★♡♥❤♦♣♠■□◆◇●○◎△▲▽▼※†‡°]+/g, '');
+    let stripped = raw
+      .replace(/\s*【[^】]+】\s*$/g, '')
+      .replace(/\s*[（(][^）)]*(?:ver\.?|version|arrange|cover|short|inst|feat\.?|ft\.?|歌ってみた|カバー)[^）)]*[）)]\s*$/gi, '')
+      .trim();
+    const baseKey = normalizeSongMatchKey(stripped)
+      .replace(/[♪♫♬♩☆★♡♥❤♦♣♠■□◆◇●○◎△▲▽▼※†‡°]+/g, '');
+    if (baseKey.length >= 3) return baseKey;
+    return strict;
+  }
+
+  function collectSongCatalogAndVariants() {
+    const mvTitlesSet = new Set();
+    const mvByVariantKey = {};
+    (appData.fullVideos || []).forEach(v => {
+      const t = String((v && v.title) || '').trim();
+      if (!t) return;
+      mvTitlesSet.add(t);
+      const vk = normalizeSongVariantGroupKey(t);
+      if (vk && !mvByVariantKey[vk]) mvByVariantKey[vk] = t;
+    });
+
+    const map = {};
+    (appData.setlist || []).forEach(r => {
+      if (!r) return;
+      const title = String(r.title || '').trim();
+      if (!title) return;
+      if (!map[title]) {
+        map[title] = {
+          name: title,
+          normKey: normalizeSongVariantGroupKey(title),
+          totalRecords: 0,
+          sessions: new Set(),
+          typeCounts: {},
+          latestDateStr: '',
+          latestSortKey: '',
+          mvExactMatch: mvTitlesSet.has(title),
+          mvSuggestedTitle: '',
+          inVariantGroup: false
+        };
+      }
+      const rec = map[title];
+      rec.totalRecords += 1;
+      rec.sessions.add(`${r.dateStr || ''}__${r.streamTitle || ''}`);
+      const tp = normalizeSetlistType(r.type);
+      rec.typeCounts[tp] = (rec.typeCounts[tp] || 0) + 1;
+      const sk = String(r.sortKey || '');
+      if (sk >= rec.latestSortKey) {
+        rec.latestSortKey = sk;
+        rec.latestDateStr = r.dateStr || '';
+      }
+    });
+
+    const entries = Object.values(map).map(e => ({
+      ...e,
+      sessionCount: e.sessions.size,
+      activityWeight: e.totalRecords
+    }));
+
+    const byNorm = {};
+    entries.forEach(e => {
+      if (!e.normKey) return;
+      if (!byNorm[e.normKey]) byNorm[e.normKey] = [];
+      byNorm[e.normKey].push(e);
+    });
+
+    const variantGroups = [];
+    Object.entries(byNorm).forEach(([vk, grp]) => {
+      const mvCand = mvByVariantKey[vk] || '';
+      if (grp.length >= 2) {
+        const sortedGrp = grp.slice().sort((a, b) => {
+          if (a.mvExactMatch !== b.mvExactMatch) return a.mvExactMatch ? -1 : 1;
+          if (b.totalRecords !== a.totalRecords) return b.totalRecords - a.totalRecords;
+          return b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
+        });
+        sortedGrp.forEach(item => {
+          item.inVariantGroup = true;
+          if (mvCand && mvCand !== item.name) item.mvSuggestedTitle = mvCand;
+        });
+        const canonical = sortedGrp[0].mvExactMatch ? sortedGrp[0].name : (mvCand || sortedGrp[0].name);
+        variantGroups.push({
+          canonical,
+          names: sortedGrp.map(x => x.name),
+          label: sortedGrp.map(x => x.name).join(' / '),
+          totalWeight: sortedGrp.reduce((acc, x) => acc + x.totalRecords, 0)
+        });
+      } else if (grp.length === 1 && mvCand && grp[0].name !== mvCand) {
+        // セトリ内は1種類だがFull動画タイトルと表記が異なるケースも候補提示
+        grp[0].inVariantGroup = true;
+        grp[0].mvSuggestedTitle = mvCand;
+        variantGroups.push({
+          canonical: mvCand,
+          names: [grp[0].name],
+          label: `${grp[0].name} ⇄ MV:${mvCand}`,
+          totalWeight: grp[0].totalRecords
+        });
+      }
+    });
+    variantGroups.sort((a, b) => b.totalWeight - a.totalWeight);
+
+    return { entries, variantGroups };
+  }
+
   function updateCollabMergeSummaryBar() {
     const sumEl = el('collabMergeSelectionSummary');
     const clrBtn = el('collabMergeClearSelBtn');
     const inp = el('collabMergeTargetInput');
-    const selectedArr = Array.from(collabMergeSelectedSet);
+    const isSong = variantFixSubMode === 'song';
+    const activeSet = isSong ? songMergeSelectedSet : collabMergeSelectedSet;
+    const activeManual = isSong ? isSongTargetManual : isCollabTargetManual;
+    const activeCache = isSong ? songCatalogCache : collabCatalogCache;
+
+    const selectedArr = Array.from(activeSet);
     if (clrBtn) clrBtn.classList.toggle('hidden', selectedArr.length === 0);
     if (sumEl) {
       if (!selectedArr.length) {
-        sumEl.textContent = '変更・統一したいコラボ名にチェックを入れてください（複数選択可）';
+        sumEl.textContent = isSong
+          ? '変更・統一したいセトリ曲名にチェックを入れてください（1曲の改名・複数曲の統合どちらも可）'
+          : '変更・統一したいコラボ名にチェックを入れてください（複数選択可）';
       } else {
-        const preview = selectedArr.slice(0, 4).join(' / ') + (selectedArr.length > 4 ? ` ほか${selectedArr.length - 4}件` : '');
-        sumEl.textContent = `選択中 (${selectedArr.length}件)：${preview}`;
+        const preview = selectedArr.slice(0, 3).join(' / ') + (selectedArr.length > 3 ? ` ほか${selectedArr.length - 3}件` : '');
+        sumEl.textContent = `選択中 (${selectedArr.length}${isSong ? '曲' : '名'})：${preview}`;
       }
     }
-    if (inp && !isCollabTargetManual) {
+    if (inp && !activeManual) {
       if (!selectedArr.length) {
         inp.value = '';
       } else {
-        // 選択中のうち最も使用頻度が高い（敬称なし優先）名前を自動セット
-        const selectedEntries = collabCatalogCache.filter(e => collabMergeSelectedSet.has(e.name));
+        const selectedEntries = activeCache.filter(e => activeSet.has(e.name));
         if (selectedEntries.length) {
-          selectedEntries.sort((a, b) => {
-            if (b.activityWeight !== a.activityWeight) return b.activityWeight - a.activityWeight;
-            const aHon = hasTrailingHonorific(a.name) ? 1 : 0;
-            const bHon = hasTrailingHonorific(b.name) ? 1 : 0;
-            if (aHon !== bHon) return aHon - bHon;
-            return b.totalRecords - a.totalRecords;
-          });
-          inp.value = selectedEntries[0].name;
+          if (isSong) {
+            selectedEntries.sort((a, b) => {
+              if (a.mvExactMatch !== b.mvExactMatch) return a.mvExactMatch ? -1 : 1;
+              return b.totalRecords - a.totalRecords || a.name.localeCompare(b.name, 'ja');
+            });
+            inp.value = selectedEntries[0].mvExactMatch
+              ? selectedEntries[0].name
+              : (selectedEntries.length === 1 && selectedEntries[0].mvSuggestedTitle ? selectedEntries[0].mvSuggestedTitle : selectedEntries[0].name);
+          } else {
+            selectedEntries.sort((a, b) => {
+              if (b.activityWeight !== a.activityWeight) return b.activityWeight - a.activityWeight;
+              const aHon = hasTrailingHonorific(a.name) ? 1 : 0;
+              const bHon = hasTrailingHonorific(b.name) ? 1 : 0;
+              if (aHon !== bHon) return aHon - bHon;
+              return b.totalRecords - a.totalRecords;
+            });
+            inp.value = selectedEntries[0].name;
+          }
         }
       }
     }
@@ -802,45 +966,74 @@
 
   window.onCollabMergeTargetManualInput = function () {
     const v = (el('collabMergeTargetInput')?.value || '').trim();
-    isCollabTargetManual = v !== '';
+    if (variantFixSubMode === 'song') isSongTargetManual = v !== '';
+    else isCollabTargetManual = v !== '';
   };
 
   window.clearCollabMergeSelection = function () {
-    collabMergeSelectedSet.clear();
-    isCollabTargetManual = false;
+    if (variantFixSubMode === 'song') {
+      songMergeSelectedSet.clear();
+      isSongTargetManual = false;
+    } else {
+      collabMergeSelectedSet.clear();
+      isCollabTargetManual = false;
+    }
     if (el('collabMergeTargetInput')) el('collabMergeTargetInput').value = '';
     renderEditFinderList();
   };
 
   window.toggleCollabMergeRow = function (idx) {
-    const entry = collabCatalogCache[idx];
+    const isSong = variantFixSubMode === 'song';
+    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
     if (!entry) return;
-    if (collabMergeSelectedSet.has(entry.name)) {
-      collabMergeSelectedSet.delete(entry.name);
-    } else {
-      collabMergeSelectedSet.add(entry.name);
-    }
+    const activeSet = isSong ? songMergeSelectedSet : collabMergeSelectedSet;
+    if (activeSet.has(entry.name)) activeSet.delete(entry.name);
+    else activeSet.add(entry.name);
     updateCollabMergeSummaryBar();
     renderEditFinderList();
   };
 
   window.setCollabMergeCanonicalByIdx = function (idx, ev) {
     if (ev) ev.stopPropagation();
-    const entry = collabCatalogCache[idx];
+    const isSong = variantFixSubMode === 'song';
+    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
     if (!entry) return;
-    collabMergeSelectedSet.add(entry.name);
-    isCollabTargetManual = true;
+    if (isSong) {
+      songMergeSelectedSet.add(entry.name);
+      isSongTargetManual = true;
+    } else {
+      collabMergeSelectedSet.add(entry.name);
+      isCollabTargetManual = true;
+    }
     const inp = el('collabMergeTargetInput');
     if (inp) inp.value = entry.name;
     updateCollabMergeSummaryBar();
     renderEditFinderList();
   };
 
+  window.applyMvSuggestedSongTitleByIdx = function (idx, ev) {
+    if (ev) ev.stopPropagation();
+    const entry = songCatalogCache[idx];
+    if (!entry || !entry.mvSuggestedTitle) return;
+    songMergeSelectedSet.add(entry.name);
+    isSongTargetManual = true;
+    const inp = el('collabMergeTargetInput');
+    if (inp) inp.value = entry.mvSuggestedTitle;
+    updateCollabMergeSummaryBar();
+    renderEditFinderList();
+  };
+
   window.selectCollabVariantGroup = function (grpIdx) {
-    const grp = collabVariantGroupsCache[grpIdx];
+    const isSong = variantFixSubMode === 'song';
+    const grp = isSong ? songVariantGroupsCache[grpIdx] : collabVariantGroupsCache[grpIdx];
     if (!grp) return;
-    collabMergeSelectedSet = new Set(grp.names);
-    isCollabTargetManual = true;
+    if (isSong) {
+      songMergeSelectedSet = new Set(grp.names);
+      isSongTargetManual = true;
+    } else {
+      collabMergeSelectedSet = new Set(grp.names);
+      isCollabTargetManual = true;
+    }
     const inp = el('collabMergeTargetInput');
     if (inp) inp.value = grp.canonical;
     updateCollabMergeSummaryBar();
@@ -849,7 +1042,8 @@
 
   window.jumpFinderToCollabSource = function (idx, targetKind, ev) {
     if (ev) ev.stopPropagation();
-    const entry = collabCatalogCache[idx];
+    const isSong = variantFixSubMode === 'song';
+    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
     if (!entry) return;
     const ySel = el('finderYearSelect');
     if (ySel) ySel.value = 'all';
@@ -884,6 +1078,65 @@
   }
 
   window.executeCollabNameMerge = function () {
+    if (variantFixSubMode === 'song') {
+      if (!songMergeSelectedSet.size) {
+        showToast('変更・統一したいセトリ曲名にチェックを入れてください');
+        return;
+      }
+      const targetTitle = (el('collabMergeTargetInput')?.value || '').replace(/[\r\n]+/g, ' ').trim();
+      if (!targetTitle) {
+        showToast('統一後の曲名を入力してください');
+        el('collabMergeTargetInput')?.focus();
+        return;
+      }
+
+      let cntSetlist = 0;
+      const affectedSessions = new Set();
+      (appData.setlist || []).forEach(r => {
+        if (!r) return;
+        const cur = String(r.title || '').trim();
+        if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
+          cntSetlist += 1;
+          affectedSessions.add(`${r.dateStr || ''}__${r.streamTitle || ''}`);
+        }
+      });
+
+      if (cntSetlist === 0) {
+        showToast('すでに統一後の曲名と一致しているため変更対象がありません');
+        return;
+      }
+
+      const fromTitles = Array.from(songMergeSelectedSet).filter(t => t !== targetTitle);
+      const fromLabel = fromTitles.join(' / ');
+      const ok = window.confirm(
+        `以下のセトリ曲名を「${targetTitle}」へ一括統一しますか？\n\n` +
+        `変更前：${fromLabel}\n` +
+        `統一後：${targetTitle}\n` +
+        `更新対象：Setlist 計${cntSetlist}曲（${affectedSessions.size}枠）`
+      );
+      if (!ok) return;
+
+      (appData.setlist || []).forEach(r => {
+        if (!r) return;
+        const cur = String(r.title || '').trim();
+        if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
+          r.title = targetTitle;
+        }
+      });
+
+      songMergeSelectedSet.clear();
+      isSongTargetManual = false;
+      if (el('collabMergeTargetInput')) el('collabMergeTargetInput').value = '';
+
+      saveStateToLocal();
+      populateDatalists();
+      renderAll();
+      markPendingChanges(cntSetlist);
+      renderEditFinderList();
+      showToast(`セトリ曲名を「${targetTitle}」に統一しました（計${cntSetlist}曲更新）`);
+      return;
+    }
+
     if (!collabMergeSelectedSet.size) {
       showToast('変更・統一したいコラボ名にチェックを入れてください');
       return;
@@ -896,7 +1149,6 @@
       return;
     }
 
-    // 実際に書き換えが発生する件数を事前集計
     let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0;
     (appData.streams || []).forEach(s => {
       if (s && replacePersonNamesInField(s.collab, collabMergeSelectedSet, targetName).changed) cntStream += 1;
@@ -1100,7 +1352,6 @@
       }
     });
 
-    // 現在開いているフォームの入力欄からも除去して再混入を防ぐ
     const colInp = el('editFieldCollab');
     if (colInp && colInp.value) {
       const rc = stripDeletedNamesFromStr(colInp.value, delSet, false);
@@ -1178,10 +1429,107 @@
     if (!listEl) return;
 
     if (finderKind === 'collab') {
+      syncVariantFixSubModeUI();
+
+      // サブモード B: セトリ曲名の表記ゆれ修正
+      if (variantFixSubMode === 'song') {
+        const { entries, variantGroups } = collectSongCatalogAndVariants();
+        songVariantGroupsCache = variantGroups;
+
+        const existingSongSet = new Set(entries.map(e => e.name));
+        Array.from(songMergeSelectedSet).forEach(n => {
+          if (!existingSongSet.has(n)) songMergeSelectedSet.delete(n);
+        });
+
+        const varWrap = el('collabVariantGroupsWrap');
+        if (varWrap) {
+          if (variantGroups.length > 0) {
+            varWrap.classList.remove('hidden');
+            varWrap.innerHTML = `<span class="text-[10.5px] font-bold text-amber-700 shrink-0">表記ゆれ候補：</span>` +
+              variantGroups.slice(0, 30).map((grp, gIdx) => {
+                const label = grp.label || grp.names.join(' / ');
+                return `<button type="button" onclick="selectCollabVariantGroup(${gIdx})" class="px-2 py-0.5 rounded-[3px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/70 text-[10.5px] font-bold cursor-pointer transition" title="クリックで選択し「${escapeHtml(grp.canonical)}」を統一後にセット">${escapeHtml(label)}</button>`;
+              }).join('') +
+              (variantGroups.length > 30 ? `<span class="text-[10px] text-slate-400">ほか${variantGroups.length - 30}組（検索で絞り込めます）</span>` : '');
+          } else {
+            varWrap.classList.add('hidden');
+            varWrap.innerHTML = '';
+          }
+        }
+
+        const q = (el('finderSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
+        const qNorm = normalizeSongVariantGroupKey(q);
+        const filtered = entries.filter(e => {
+          if (!q) return true;
+          return e.name.normalize('NFKC').toLowerCase().includes(q) || (qNorm && e.normKey.includes(qNorm));
+        });
+
+        filtered.sort((a, b) => {
+          if (collabMergeSortMode === 'name') {
+            return a.name.localeCompare(b.name, 'ja');
+          }
+          if (collabMergeSortMode === 'variant') {
+            if (a.inVariantGroup !== b.inVariantGroup) return a.inVariantGroup ? -1 : 1;
+            if (a.inVariantGroup && b.inVariantGroup && a.normKey !== b.normKey) {
+              return a.normKey.localeCompare(b.normKey, 'ja');
+            }
+          }
+          return b.totalRecords - a.totalRecords || b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
+        });
+
+        songCatalogCache = filtered;
+        updateCollabMergeSummaryBar();
+
+        if (cntBadge) {
+          cntBadge.textContent = `${filtered.length}曲${variantGroups.length ? `（候補${variantGroups.length}組）` : ''}`;
+        }
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="py-10 text-center text-slate-400">${entries.length ? '該当するセトリ曲名がありません' : '登録済みのセトリ曲がまだありません'}</div>`;
+          return;
+        }
+
+        const currentTargetVal = (el('collabMergeTargetInput')?.value || '').trim();
+        const shownSongs = filtered.slice(0, 200);
+        listEl.innerHTML = shownSongs.map((entry, idx) => {
+          const checked = songMergeSelectedSet.has(entry.name);
+          const isTarget = currentTargetVal !== '' && currentTargetVal === entry.name;
+          const rowBg = checked ? 'bg-purple-50/70' : 'hover:bg-purple-50/40';
+          const typeBreakStr = Object.entries(entry.typeCounts)
+            .sort((a, b) => b[1] - a[1])
+            .map(([tp, c]) => `${tp} ${c}`)
+            .join(' · ');
+
+          return `<div onclick="toggleCollabMergeRow(${idx})" class="w-full py-2 px-2 ${rowBg} flex items-center justify-between gap-2.5 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); toggleCollabMergeRow(${idx})" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-slate-800 break-all">${escapeHtml(entry.name)}</span>
+                  ${entry.inVariantGroup ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[9.5px] font-bold shrink-0">表記ゆれ候補</span>` : ''}
+                  ${entry.mvExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[9.5px] font-bold shrink-0">MV曲一致</span>` : ''}
+                  ${entry.mvSuggestedTitle ? `<button type="button" onclick="applyMvSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでMV表記「${escapeHtml(entry.mvSuggestedTitle)}」を統一後にセット">MV表記: ${escapeHtml(entry.mvSuggestedTitle)}</button>` : ''}
+                  ${isTarget ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-700 text-white text-[9.5px] font-bold shrink-0">統一先</span>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-slate-400">
+                  <button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでこの曲を含むSetlistを検索">Setlist ${entry.sessionCount}枠 (${entry.totalRecords}回)</button>
+                  ${typeBreakStr ? `<span>${escapeHtml(typeBreakStr)}</span>` : ''}
+                  ${entry.latestDateStr ? `<span class="font-mono">最終: ${escapeHtml(entry.latestDateStr)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲名を「統一後の曲名」欄にセット">基準にする</button>
+            </div>
+          </div>`;
+        }).join('') + (filtered.length > 200 ? `<div class="py-2.5 text-center text-[11px] text-slate-400">上位200曲を表示中（検索で絞り込めます）</div>` : '');
+        return;
+      }
+
+      // サブモード A: コラボ名の名寄せ
       const { entries, variantGroups } = collectCollabCatalogAndVariants();
       collabVariantGroupsCache = variantGroups;
 
-      // 削除・統合済みの選択名をクリーンアップ
       const existingNameSet = new Set(entries.map(e => e.name));
       Array.from(collabMergeSelectedSet).forEach(n => {
         if (!existingNameSet.has(n)) collabMergeSelectedSet.delete(n);
@@ -1315,8 +1663,8 @@
               <span class="font-sans font-bold text-purple-700">${escapeHtml(s.type)}</span>
               <span class="font-sans font-bold text-slate-500">${s.rows.length}曲</span>
               ${hasOrd ? '<span class="font-sans font-bold text-emerald-600">曲順あり</span>' : ''}
-              ${oneCnt > 0 ? `<span class="font-sans font-bold text-amber-600">ワンコーラス${oneCnt}曲</span>` : ''}
-              ${sessCollabs.length ? `<span class="font-sans font-semibold text-slate-500">コラボ: ${escapeHtml(sessCollabs.join(', '))}</span>` : ''}
+              ${oneCnt > 0 ? `<span class="font-sans">${renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`)}</span>` : ''}
+              ${sessCollabs.length ? `<span class="font-sans">${renderCollabPartnerBadge(sessCollabs.join(', '))}</span>` : ''}
               ${allExcl ? '<span class="font-sans font-bold text-rose-500">(除外)</span>' : ''}
             </div>
             <div class="font-bold text-slate-800 truncate mt-0.5 ${allExcl ? 'line-through opacity-60' : ''}">${escapeHtml(s.streamTitle)}</div>
@@ -1361,11 +1709,25 @@
       const title = escapeHtml(String(item.title || '(無題)').replace(/\r?\n+/g, ' ').trim());
       const dateStr = escapeHtml(item.dateStr || '');
       let subBadge = '';
-      if (finderKind === 'stream') subBadge = escapeHtml([(item.tags || []).join('・'), item.collab ? `コラボ:${item.collab}` : ''].filter(Boolean).join(' · '));
-      else if (finderKind === 'full') { const fCols = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(item) : []; subBadge = escapeHtml([item.type || 'Solo', fCols.length ? `コラボ:${fCols.join(', ')}` : ''].filter(Boolean).join(' · ')); }
-      else if (finderKind === 'short') subBadge = escapeHtml([item.category || 'Shortのみ', item.collab ? `コラボ:${item.collab}` : ''].filter(Boolean).join(' · '));
-      else if (finderKind === 'event') subBadge = escapeHtml(item.type || 'イベント');
-      else if (finderKind === 'setlist') subBadge = escapeHtml(`${normalizeSetlistType(item.type)} · ${item.streamTitle || ''}`);
+      let collabBadgeHtml = '';
+      if (finderKind === 'stream') {
+        subBadge = escapeHtml((item.tags || []).join('・'));
+        const stCols = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(item) : splitPersonNames(item.collab || '');
+        if (stCols.length) collabBadgeHtml = renderCollabPartnerBadge(stCols.join(', '));
+      } else if (finderKind === 'full') {
+        subBadge = escapeHtml(item.type || 'Solo');
+        const fCols = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(item) : [];
+        if (fCols.length) collabBadgeHtml = renderCollabPartnerBadge(fCols.join(', '));
+      } else if (finderKind === 'short') {
+        subBadge = escapeHtml(item.category || 'Shortのみ');
+        const sCols = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(item) : splitPersonNames(item.collab || '');
+        if (sCols.length) collabBadgeHtml = renderCollabPartnerBadge(sCols.join(', '));
+      } else if (finderKind === 'event') {
+        subBadge = escapeHtml(item.type || 'イベント');
+      } else if (finderKind === 'setlist') {
+        subBadge = escapeHtml(`${normalizeSetlistType(item.type)} · ${item.streamTitle || ''}`);
+        if (item.collab) collabBadgeHtml = renderCollabPartnerBadge(item.collab);
+      }
 
       const thumbOk = finderKind !== 'setlist' && hasRecordThumb(finderKind, item);
       const excl = (finderKind === 'stream' && item.isError) ||
@@ -1375,9 +1737,10 @@
 
       return `<button type="button" onclick="openEditModal('${finderKind}', '${uid}', true)" class="w-full py-2.5 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-lg">
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2 text-[10.5px] text-slate-400 font-mono">
+          <div class="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-400 font-mono">
             <span>${dateStr}</span>
             ${subBadge ? `<span class="font-sans font-bold text-purple-700 truncate">${subBadge}</span>` : ''}
+            ${collabBadgeHtml ? `<span class="font-sans">${collabBadgeHtml}</span>` : ''}
             ${excl ? `<span class="font-sans font-bold text-rose-500">(除外)</span>` : ''}
           </div>
           <div class="font-bold text-slate-800 truncate mt-0.5 ${excl ? 'line-through opacity-60' : ''}">${title}</div>
@@ -1431,7 +1794,11 @@
     fill('dlIllustrators', illusts);
     fill('dlMovies', movies);
     fill('dlMixers', mixers);
+    const allSongTitles = [];
+    (appData.fullVideos || []).forEach(v => { if (v && v.title) allSongTitles.push(String(v.title).trim()); });
+    (appData.setlist || []).forEach(r => { if (r && r.title) allSongTitles.push(String(r.title).trim()); });
     fill('dlCollabPartners', collabPartners);
+    fill('dlMergeSongTitles', allSongTitles);
     updateStreamLiveTitleSuggestions();
   }
 

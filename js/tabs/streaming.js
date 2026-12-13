@@ -730,7 +730,11 @@ function renderStreamLogsGallery(list) {
     const dateOnly = dateParts[0] || '';
     const timeOnly = dateParts[1] || '';
     const durText = formatSecondsHMS(getStreamSeconds(s));
-    const subParts = [timeOnly, tags.join(' · '), s.collab ? `コラボ: ${s.collab}` : ''].filter(Boolean).join(' · ');
+    const baseSubParts = [timeOnly, tags.join(' · ')].filter(Boolean).join(' · ');
+    const subParts = [baseSubParts, s.collab ? `コラボ: ${s.collab}` : ''].filter(Boolean).join(' · ');
+    const subLineHtml = (baseSubParts || s.collab)
+      ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(baseSubParts)}${baseSubParts && s.collab ? ' · ' : ''}${s.collab ? `<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>` : ''}</div>`
+      : '';
 
     const thumbAreaHtml = thumbSrc
       ? `<img src="${escapeHtml(thumbSrc)}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
@@ -759,7 +763,7 @@ function renderStreamLogsGallery(list) {
       </div>
       <div class="p-2.5 flex-1">
         <div class="text-xs leading-snug log-title-clamp ${s.isError ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
-        ${subParts ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(subParts)}</div>` : ''}
+        ${subLineHtml}
       </div>
     </div>`;
   }).join('')}</div>`;

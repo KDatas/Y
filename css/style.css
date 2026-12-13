@@ -937,14 +937,21 @@ html.dark .sl-onechorus-tag {
 }
 
 .collab-partner-tag {
-  background-color: rgba(148, 163, 184, 0.10);
-  color: #64748b;
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  background-color: rgba(14, 165, 233, 0.10);
+  color: #0369a1;
+  border: 1px solid rgba(14, 165, 233, 0.28);
 }
 html.dark .collab-partner-tag {
-  background-color: rgba(148, 163, 184, 0.08) !important;
-  color: #94a3b8 !important;
-  border-color: rgba(148, 163, 184, 0.20) !important;
+  background-color: rgba(56, 189, 248, 0.12) !important;
+  color: #7dd3fc !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+.cal-collab-sub {
+  color: #0369a1 !important;
+  font-weight: 700;
+}
+html.dark .cal-collab-sub {
+  color: #7dd3fc !important;
 }
 
 .st-meter-on-bar {
@@ -1051,3 +1058,6 @@ html.dark .collab-suggest-del:hover {
 html.dark .text-rose-700 { color: #fda4af !important; }
 html.dark .border-rose-300 { border-color: #881337 !important; }
 html.dark .hover\:bg-rose-100:hover { background-color: #4c1d2e !important; }
+
+html.dark .text-sky-700 { color: #7dd3fc !important; }
+html.dark .hover\:bg-sky-100:hover { background-color: #1a3652 !important; }

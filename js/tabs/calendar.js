@@ -215,6 +215,10 @@ function renderAutoCalChipHtml(it, isYearView = false) {
   const thumbSrc = (!isExcl && shouldShowAutoCalItemThumb(it)) ? getAutoCalItemThumbUrl(it) : '';
   const safeTitle = escapeHtml(it.title);
   const safeSub = escapeHtml(it.sub);
+  const safeTypeSub = escapeHtml(it.typeSub || it.sub);
+  const collabInlineHtml = it.collabRaw
+    ? `<span class="text-slate-400 mx-0.5">·</span><span class="cal-collab-sub">コラボ:${escapeHtml(it.collabRaw)}</span>`
+    : '';
   const tipSuffix = isExcl ? ' · 回数除外' : '';
   const style = isExcl ? '' : `background-color:${it.color}1a; color:${it.color}; border-color:${it.color}44;`;
 
@@ -238,7 +242,7 @@ function renderAutoCalChipHtml(it, isYearView = false) {
         <span class="shrink-0 leading-tight">${it.emoji}</span>
         <div class="min-w-0 flex-1">
           <div class="font-bold text-slate-800 leading-snug line-clamp-2">${safeTitle}</div>
-          <div class="text-[9px] opacity-80 truncate">${safeSub}</div>
+          <div class="text-[9px] truncate"><span class="opacity-80">${safeTypeSub}</span>${collabInlineHtml}</div>
         </div>
       </div>
     </button>`;
@@ -257,7 +261,7 @@ function renderAutoCalChipHtml(it, isYearView = false) {
     <span class="shrink-0 leading-tight ${isExcl ? 'opacity-60' : ''}">${it.emoji}</span>
     <div class="min-w-0 flex-1">
       <div class="${titleCls} leading-snug line-clamp-2">${safeTitle}</div>
-      <div class="text-[9px] opacity-80 truncate">${safeSub}${isExcl ? ' · 除外' : ''}</div>
+      <div class="text-[9px] truncate"><span class="opacity-80">${safeTypeSub}</span>${collabInlineHtml}${isExcl ? '<span class="opacity-80"> · 除外</span>' : ''}</div>
     </div>
   </button>`;
 }
@@ -341,6 +345,8 @@ function getAutoCalYearRawItems(year) {
       year: s.year, month: s.month, day: s.day,
       sortKey: s.sortKey || `${year}${mm}${dd}0000`,
       title: s.title,
+      typeSub: [timePart, tags.join('/')].filter(Boolean).join(' · '),
+      collabRaw: streamCollabs.join(', '),
       sub: [timePart, tags.join('/'), streamCollabs.length ? `コラボ:${streamCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags,
       emoji: tags.some(t => /歌枠|カラオケ/i.test(t)) ? '🎤' : (tags.some(t => /ゲーム/i.test(t)) ? '🎮' : '🎙️'),
@@ -364,6 +370,8 @@ function getAutoCalYearRawItems(year) {
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0001`,
       title: v.title,
+      typeSub: v.type || 'Solo',
+      collabRaw: vidCollabs.join(', '),
       sub: [v.type || 'Solo', vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       emoji: '🎵',
@@ -387,6 +395,8 @@ function getAutoCalYearRawItems(year) {
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0002`,
       title: v.title,
+      typeSub: v.category || 'Shortのみ',
+      collabRaw: vidCollabs.join(', '),
       sub: [v.category || 'Shortのみ', vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       emoji: '💿',
@@ -410,6 +420,8 @@ function getAutoCalYearRawItems(year) {
       year: e.year, month: e.month, day: e.day,
       sortKey: `${year}${mm}${dd}0000`,
       title: e.title,
+      typeSub: e.type || 'イベント',
+      collabRaw: evCollabs.join(', '),
       sub: e.type || 'イベント',
       tags: [],
       emoji: '⭐',
@@ -770,7 +782,7 @@ function openAutoCalDayModal(dateKey) {
                 <span class="text-sm shrink-0">${it.emoji}</span>
                 <div class="detail-title-clamp font-bold text-slate-800" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}</div>
               </div>
-              <div class="mt-1 flex flex-wrap items-center gap-2">${renderColoredBadge(it.sub, it.color)}</div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">${renderColoredBadge(it.typeSub || it.sub, it.color)}${it.collabRaw ? renderCollabPartnerBadge(it.collabRaw) : ''}</div>
             </div>
           </div>`;
         }).join('')}

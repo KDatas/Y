@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=70" />
+  <link rel="stylesheet" href="./css/style.css?v=71" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -81,7 +81,7 @@
           <span id="kpiEvents" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
           <span class="text-[11px] font-bold text-slate-500">回</span>
         </div>
-        <div id="kpiEventsBreakdown" class="text-[10px] text-slate-500 mt-0.5 leading-snug break-words" title="">内訳：-</div>
+        <div id="kpiEventsBreakdown" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">内訳：-</div>
       </div>
 
       <div class="pb-2.5 border-b-2 border-fuchsia-500">
@@ -305,7 +305,7 @@
           <div class="flex flex-wrap items-center justify-between gap-1 min-h-[26px] mb-2">
             <h3 class="text-xs font-bold text-slate-800">クレジット別</h3>
             <div class="seg-wrap-sm">
-              <button type="button" id="crBtn-composer" onclick="switchCreditRanking('composer')" class="seg-sm-on">作曲</button>
+              <button type="button" id="crBtn-composer" onclick="switchCreditRanking('composer')" class="seg-sm-on">Music</button>
               <button type="button" id="crBtn-illustrator" onclick="switchCreditRanking('illustrator')" class="seg-sm-off">Illustration</button>
               <button type="button" id="crBtn-movie" onclick="switchCreditRanking('movie')" class="seg-sm-off">Movie</button>
               <button type="button" id="crBtn-mix" onclick="switchCreditRanking('mix')" class="seg-sm-off">MIX</button>
@@ -326,7 +326,7 @@
 
         <div class="sm:pt-4 lg:pt-0 flex flex-col">
           <div class="flex items-center justify-between min-h-[26px] mb-2">
-            <h3 class="text-xs font-bold text-slate-800">Short 作曲者</h3>
+            <h3 class="text-xs font-bold text-slate-800">Short Music</h3>
           </div>
           <div class="grid grid-cols-12 gap-1.5 items-center h-44">
             <div class="col-span-6 h-36"><canvas id="chartShortComposers"></canvas></div>
@@ -350,7 +350,7 @@
             </div>
             <div class="seg-wrap-sm">
               <button type="button" id="mRankBtn-collab" onclick="setMusicRankingMode('collab')" class="seg-sm-on">コラボ</button>
-              <button type="button" id="mRankBtn-composer" onclick="setMusicRankingMode('composer')" class="seg-sm-off">作曲</button>
+              <button type="button" id="mRankBtn-composer" onclick="setMusicRankingMode('composer')" class="seg-sm-off">Music</button>
               <button type="button" id="mRankBtn-illustrator" onclick="setMusicRankingMode('illustrator')" class="seg-sm-off">Illustration</button>
               <button type="button" id="mRankBtn-movie" onclick="setMusicRankingMode('movie')" class="seg-sm-off">Movie</button>
               <button type="button" id="mRankBtn-mix" onclick="setMusicRankingMode('mix')" class="seg-sm-off">MIX</button>
@@ -383,7 +383,7 @@
               <button type="button" id="mvGalColBtn-5" onclick="setMusicGalleryCols(5)" class="seg-sm-on">小</button>
             </div>
             <span id="mvGalCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold whitespace-nowrap">0本</span>
-            <input id="mvGalSearchInput" type="text" oninput="renderMusicGallery()" placeholder="曲名・作曲者検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
+            <input id="mvGalSearchInput" type="text" oninput="renderMusicGallery()" placeholder="曲名・Music検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
             <button type="button" id="mvGalSortBtn" onclick="toggleMusicGallerySort()" class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
           </div>
         </div>
@@ -411,7 +411,7 @@
                       <th class="py-2 px-2.5 cursor-pointer hover:bg-purple-100" onclick="toggleSortOrder('full')">投稿日 ⇅</th>
                       <th class="py-2 px-2.5">タイトル</th>
                       <th class="py-2 px-2.5">種別</th>
-                      <th class="py-2 px-2.5">作曲 / コラボ</th>
+                      <th class="py-2 px-2.5">Music / コラボ</th>
                     </tr>
                   </thead>
                   <tbody id="fullTableBody" class="divide-y divide-slate-100"></tbody>
@@ -438,7 +438,7 @@
                       <th class="py-2 px-2.5 cursor-pointer hover:bg-fuchsia-100" onclick="toggleSortOrder('short')">投稿日 ⇅</th>
                       <th class="py-2 px-2.5">タイトル</th>
                       <th class="py-2 px-2.5">分類</th>
-                      <th class="py-2 px-2.5">作曲 / コラボ</th>
+                      <th class="py-2 px-2.5">Music / コラボ</th>
                     </tr>
                   </thead>
                   <tbody id="shortTableBody" class="divide-y divide-slate-100"></tbody>
@@ -1112,23 +1112,23 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=70"></script>
-  <script src="./js/charts.js?v=70"></script>
-  <script src="./js/sample-data.js?v=70"></script>
-  <script src="./js/store.js?v=70"></script>
-  <script src="./js/parser.js?v=70"></script>
-  <script src="./js/core.js?v=70"></script>
-  <script src="./js/tabs/overview.js?v=70"></script>
-  <script src="./js/tabs/event.js?v=70"></script>
-  <script src="./js/tabs/music.js?v=70"></script>
-  <script src="./js/tabs/streaming.js?v=70"></script>
-  <script src="./js/tabs/singing.js?v=70"></script>
-  <script src="./js/tabs/archive.js?v=70"></script>
-  <script src="./js/modals.js?v=70"></script>
-  <script src="./js/tabs/calendar.js?v=70"></script>
-  <script src="./js/wrapped.js?v=70"></script>
-  <script src="./js/main.js?v=70"></script>
-  <script src="./js/create-entry.js?v=70"></script>
+  <script src="./js/config.js?v=71"></script>
+  <script src="./js/charts.js?v=71"></script>
+  <script src="./js/sample-data.js?v=71"></script>
+  <script src="./js/store.js?v=71"></script>
+  <script src="./js/parser.js?v=71"></script>
+  <script src="./js/core.js?v=71"></script>
+  <script src="./js/tabs/overview.js?v=71"></script>
+  <script src="./js/tabs/event.js?v=71"></script>
+  <script src="./js/tabs/music.js?v=71"></script>
+  <script src="./js/tabs/streaming.js?v=71"></script>
+  <script src="./js/tabs/singing.js?v=71"></script>
+  <script src="./js/tabs/archive.js?v=71"></script>
+  <script src="./js/modals.js?v=71"></script>
+  <script src="./js/tabs/calendar.js?v=71"></script>
+  <script src="./js/wrapped.js?v=71"></script>
+  <script src="./js/main.js?v=71"></script>
+  <script src="./js/create-entry.js?v=71"></script>
   <script>
     (function () {
       try {

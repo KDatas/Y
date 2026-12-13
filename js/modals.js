@@ -70,7 +70,7 @@ function buildLightboxCreditsHtml(found) {
     const illust = cleanVal(item.illustrator);
     const movie = cleanVal(item.movie);
     const mix = cleanVal(item.mix);
-    if (comp) credits.push(['作曲', comp]);
+    if (comp) credits.push(['Music', comp]);
     credits.push(['Vocal', vocals.join(', ')]);
     if (illust) credits.push(['Illustration', illust]);
     if (movie) credits.push(['Movie', movie]);
@@ -82,7 +82,7 @@ function buildLightboxCreditsHtml(found) {
     const illust = cleanVal(item.illustrator);
     const movie = cleanVal(item.movie);
     const mix = cleanVal(item.mix);
-    if (comp) credits.push(['作曲', comp]);
+    if (comp) credits.push(['Music', comp]);
     credits.push(['Vocal', vocals.join(', ')]);
     if (illust) credits.push(['Illustration', illust]);
     if (movie) credits.push(['Movie', movie]);
@@ -337,7 +337,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       return `<div class="overflow-x-auto custom-scroll">
         <table class="detail-modal-table w-full text-left">
           <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr><th class="py-1.5 px-2"></th><th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">投稿日${dateArrow}</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別/分類</th><th class="py-1.5 px-2">作曲者</th></tr>
+            <tr><th class="py-1.5 px-2"></th><th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">投稿日${dateArrow}</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別/分類</th><th class="py-1.5 px-2">Music</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${rows.map(v => {
@@ -1126,17 +1126,17 @@ function openEditModal(kind, uid) {
     tagLabel.textContent = '種別 (Solo / Original / Collab / Live action)';
     tagsInput.value = item.type || 'Solo';
     extraWrap.classList.remove('hidden');
-    extraLabel.textContent = '作曲者';
+    extraLabel.textContent = 'Music';
     extraInput.value = item.composer || '';
     flagWrap.classList.remove('hidden');
-    flagLabel.textContent = '本数カウントから除外する（作曲者未記入など）';
+    flagLabel.textContent = '本数カウントから除外する（Music未記入など）';
     flagInput.checked = isFullVideoExcluded(item);
   } else if (kind === 'short') {
     document.getElementById('editModalHeading').textContent = '✏️ Short動画を編集';
     tagLabel.textContent = '分類 (Full関連 / Shortのみ)';
     tagsInput.value = item.category || 'Shortのみ';
     extraWrap.classList.remove('hidden');
-    extraLabel.textContent = '作曲者';
+    extraLabel.textContent = 'Music';
     extraInput.value = item.composer || '';
     flagWrap.classList.remove('hidden');
     flagLabel.textContent = '本数カウントから除外する（Xのみ投稿等）';
