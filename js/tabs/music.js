@@ -45,12 +45,17 @@ function renderMusicSection() {
   const months = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
   const mDiv = getActiveMonthDivisor([], fulls, shorts, [], []);
 
-  const fullTypes = Array.from(new Set(fulls.map(v => v.type || 'Solo')));
+  const fullTypeOrder = ['Solo', 'Collab', 'Original', 'Live action', 'Cover', 'MV'];
+  const fullTypes = Array.from(new Set(fulls.map(v => v.type || 'Solo'))).sort((a, b) => {
+    const ia = fullTypeOrder.indexOf(a);
+    const ib = fullTypeOrder.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
   const fullMonthlyDS = (fullTypes.length ? fullTypes : ['Solo']).map(tp => ({
     label: tp,
     data: Array.from({ length: 12 }, (_, mi) => fulls.filter(v => (v.type || 'Solo') === tp && v.month === mi + 1).length),
     backgroundColor: getFullTypeColor(tp),
-    borderRadius: 3
+    borderRadius: 0
   }));
   createChart('fullMonthly', 'chartFullMonthly', {
     type: 'bar',
@@ -119,7 +124,7 @@ function renderMusicSection() {
     label: cat,
     data: Array.from({ length: 12 }, (_, mi) => shorts.filter(v => v.category === cat && v.month === mi + 1).length),
     backgroundColor: getShortCatColor(cat),
-    borderRadius: 3
+    borderRadius: 0
   }));
   createChart('shortMonthly', 'chartShortMonthly', {
     type: 'bar',
@@ -250,21 +255,10 @@ function renderVideoMonthPills(containerId, items, currentVal, fnName) {
   const wrap = document.getElementById(containerId);
   if (!wrap) return;
   const counts = {};
-  items.forEach(v => {
+  (items || []).forEach(v => {
     if (v.month >= 1 && v.month <= 12) counts[v.month] = (counts[v.month] || 0) + 1;
   });
-  const activeCls = 'px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer';
-  const idleCls = 'px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-purple-50 text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-  const emptyCls = 'px-2 py-0.5 rounded-lg text-[10.5px] font-bold text-slate-400 hover:bg-slate-50 transition cursor-pointer opacity-60';
-
-  let html = `<button type="button" onclick="${fnName}('all')" class="${currentVal === 'all' ? activeCls : idleCls}">全月 (${items.length})</button>`;
-  for (let m = 1; m <= 12; m++) {
-    const cnt = counts[m] || 0;
-    const isSel = String(currentVal) === String(m);
-    const cls = isSel ? activeCls : (cnt > 0 ? idleCls : emptyCls);
-    html += `<button type="button" onclick="${fnName}('${m}')" class="${cls}">${m}月</button>`;
-  }
-  wrap.innerHTML = html;
+  wrap.innerHTML = buildFlatMonthPillsHtml(counts, (items || []).length, currentVal, fnName, true);
 }
 
 function renderMusicTablesOnly() {
@@ -281,11 +275,16 @@ function renderMusicTablesOnly() {
   if (ftb) {
     ftb.innerHTML = fulls.length ? fulls.map(v => {
       const excluded = isFullVideoExcluded(v);
+      const partners = getVideoCollabPartners(v);
+      const cleanTitle = String(v.title || '').replace(/\r?\n+/g, ' ').trim();
       return `<tr onclick="openSingleVideoModal('full','${v._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-        <td class="py-1.5 px-2 log-title-cell-compact"><div class="log-title-clamp" title="${escapeHtml(String(v.title || '').replace(/\r?\n+/g, ' ').trim())}">${renderExcludedTitleHtml(String(v.title || '').replace(/\r?\n+/g, ' ').trim(), excluded, '回数除外')}</div><div class="text-[10px] text-slate-400 truncate max-w-[15rem]" title="${escapeHtml(v.vocal || '')}">${escapeHtml(v.vocal || '')}</div></td>
+        <td class="py-1.5 px-2 log-title-cell-compact"><div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, excluded, '回数除外')}</div></td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type))}</td>
-        <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">${escapeHtml(v.composer || '-')}</td>
+        <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+          <div>${escapeHtml(v.composer || '-')}</div>
+          ${partners.length ? `<div class="text-[10px] text-slate-400 truncate max-w-[12rem]" title="コラボ: ${escapeHtml(partners.join(', '))}">コラボ: ${escapeHtml(partners.join(', '))}</div>` : ''}
+        </td>
       </tr>`;
     }).join('') : '<tr><td colspan="4" class="py-6 text-center text-slate-400">該当するFull動画がありません</td></tr>';
   }
@@ -296,19 +295,25 @@ function renderMusicTablesOnly() {
   const sq = (document.getElementById('shortSearchInput')?.value || '').trim().toLowerCase();
   const shorts = yearShorts
     .filter(v => shortLogMonthFilter === 'all' || String(v.month) === String(shortLogMonthFilter))
-    .filter(v => !sq || `${v.title} ${v.composer} ${v.platform}`.toLowerCase().includes(sq))
+    .filter(v => !sq || `${v.title} ${v.composer} ${v.platform} ${v.collab || ''}`.toLowerCase().includes(sq))
     .sort((a, b) => sortOrders.short === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey));
 
   const stb = document.getElementById('shortTableBody');
   if (stb) {
-    stb.innerHTML = shorts.length ? shorts.map(v => `
-      <tr onclick="openSingleVideoModal('short','${v._uid}')" class="hover:bg-fuchsia-50/40 cursor-pointer transition ${v.isExcluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
+    stb.innerHTML = shorts.length ? shorts.map(v => {
+      const partners = getVideoCollabPartners(v);
+      const cleanTitle = String(v.title || '').replace(/\r?\n+/g, ' ').trim();
+      return `<tr onclick="openSingleVideoModal('short','${v._uid}')" class="hover:bg-fuchsia-50/40 cursor-pointer transition ${v.isExcluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-        <td class="py-1.5 px-2 log-title-cell-compact"><div class="log-title-clamp" title="${escapeHtml(String(v.title || '').replace(/\r?\n+/g, ' ').trim())}">${renderExcludedTitleHtml(String(v.title || '').replace(/\r?\n+/g, ' ').trim(), !!v.isExcluded, '回数除外')}</div></td>
+        <td class="py-1.5 px-2 log-title-cell-compact"><div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!v.isExcluded, '回数除外')}</div></td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.category, getShortCatColor(v.category))}</td>
-        <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap"><div>${escapeHtml(v.composer || '-')}</div><div class="text-[10px] text-slate-400">${escapeHtml(v.platform || '')}</div></td>
-      </tr>
-    `).join('') : '<tr><td colspan="4" class="py-6 text-center text-slate-400">該当するShort動画がありません</td></tr>';
+        <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+          <div>${escapeHtml(v.composer || '-')}</div>
+          ${partners.length ? `<div class="text-[10px] text-slate-400 truncate max-w-[12rem]" title="コラボ: ${escapeHtml(partners.join(', '))}">コラボ: ${escapeHtml(partners.join(', '))}</div>` : ''}
+          ${v.platform ? `<div class="text-[10px] text-slate-400">${escapeHtml(v.platform)}</div>` : ''}
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="4" class="py-6 text-center text-slate-400">該当するShort動画がありません</td></tr>';
   }
 }
 
@@ -460,12 +465,12 @@ function renderMusicCollabRanking(fulls) {
   if (!wrap) return;
 
   const modeMeta = {
-    collab:      { title: 'コラボ相手ランキング', field: 'vocal',       barCol: '#3b82f6', unit: '曲', empty: 'コラボ共演データがありません', excludeSelf: true  },
+    collab:      { title: 'コラボランキング', field: 'vocal',       barCol: '#3b82f6', unit: '曲', empty: 'コラボ共演データがありません', excludeSelf: true  },
     composer:    { title: '作曲者ランキング',     field: 'composer',    barCol: '#9333ea', unit: '曲', empty: '作曲者データがありません',     excludeSelf: false },
     illustrator: { title: '絵師ランキング',       field: 'illustrator', barCol: '#ec4899', unit: '作', empty: 'イラスト制作データがありません', excludeSelf: false },
     movie:       { title: '動画師ランキング',     field: 'movie',       barCol: '#06b6d4', unit: '作', empty: '動画制作データがありません',   excludeSelf: false },
     mix:         { title: 'MIX師ランキング',     field: 'mix',         barCol: '#10b981', unit: '作', empty: 'MIXデータがありません',        excludeSelf: false }
-  }[musicRankingMode] || { title: 'コラボ相手ランキング', field: 'vocal', barCol: '#3b82f6', unit: '曲', empty: 'データがありません', excludeSelf: true };
+  }[musicRankingMode] || { title: 'コラボランキング', field: 'vocal', barCol: '#3b82f6', unit: '曲', empty: 'データがありません', excludeSelf: true };
 
   if (titleEl) titleEl.textContent = modeMeta.title;
 
@@ -648,7 +653,7 @@ function renderMusicGallery() {
       title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
       badgeLabel: v.type || 'Solo',
       badgeColor: getFullTypeColor(v.type),
-      subLine: v.composer ? `作曲:${v.composer}` : (v.movie ? `動画:${v.movie}` : (v.illustrator ? `絵:${v.illustrator}` : '')),
+      subLine: [v.composer ? `作曲:${v.composer}` : (v.movie ? `動画:${v.movie}` : (v.illustrator ? `絵:${v.illustrator}` : '')), getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
       url: v.url || '',
       thumbUrl: v.thumbUrl || '',
       thumbPos: v.thumbPos || '',
@@ -667,7 +672,7 @@ function renderMusicGallery() {
       title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
       badgeLabel: v.category || 'Shortのみ',
       badgeColor: getShortCatColor(v.category),
-      subLine: v.composer ? `作曲:${v.composer}` : '',
+      subLine: [v.composer ? `作曲:${v.composer}` : '', getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
       url: v.url || '',
       thumbUrl: v.thumbUrl || '',
       thumbPos: v.thumbPos || '',

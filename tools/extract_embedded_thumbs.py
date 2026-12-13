@@ -69,7 +69,7 @@ def pull_newer_json_from_downloads(target_json_path: str) -> bool:
     return True
 
 
-def save_image_bytes(raw_bytes: bytes, mime_sub: str, dest_base: str, max_width: int = 320, quality: int = 75) -> str:
+def save_image_bytes(raw_bytes: bytes, mime_sub: str, dest_base: str, max_width: int = 1280, quality: int = 92) -> str:
     os.makedirs(os.path.dirname(dest_base), exist_ok=True)
     ext = EXT_MAP.get(mime_sub.lower(), 'webp')
 
@@ -77,6 +77,11 @@ def save_image_bytes(raw_bytes: bytes, mime_sub: str, dest_base: str, max_width:
         dest_path = f'{dest_base}.webp'
         try:
             with Image.open(io.BytesIO(raw_bytes)) as im:
+                # 既にWebPかつ上限幅以下なら再圧縮せず無劣化でそのまま書き出す
+                if ext == 'webp' and im.width <= max_width:
+                    with open(dest_path, 'wb') as f:
+                        f.write(raw_bytes)
+                    return dest_path
                 if im.mode not in ('RGB', 'RGBA'):
                     im = im.convert('RGB')
                 if im.width > max_width:
@@ -165,8 +170,8 @@ def main():
     parser = argparse.ArgumentParser(description='JSON内の埋め込み画像を外部ファイルへ分離してJSONを軽量化します')
     parser.add_argument('--json', default='data/default_data.json', help='対象の default_data.json パス')
     parser.add_argument('--out', default='images/thumbs', help='画像出力先フォルダ')
-    parser.add_argument('--width', type=int, default=320, help='Pillow利用時の最大幅(px)')
-    parser.add_argument('--quality', type=int, default=75, help='Pillow利用時のWebP品質(1-100)')
+    parser.add_argument('--width', type=int, default=1280, help='Pillow利用時の最大幅(px) デフォルト1280')
+    parser.add_argument('--quality', type=int, default=92, help='Pillow利用時のWebP品質(1-100) デフォルト92')
     parser.add_argument('--pull-downloads', action='store_true', help='Downloadsの新しいdefault_data*.jsonを自動取り込み')
     parser.add_argument('--no-bak', action='store_true', help='.bakバックアップを作成しない')
     args = parser.parse_args()

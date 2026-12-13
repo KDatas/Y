@@ -303,9 +303,102 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+function getReadableTagTextColor(hex) {
+  const m = String(hex || '#9333ea').trim().match(/^#?([0-9a-fA-F]{6})/);
+  if (!m) return isDarkMode() ? '#d8b4fe' : '#6b21a8';
+  const raw = m[1];
+  let r = parseInt(raw.slice(0, 2), 16);
+  let g = parseInt(raw.slice(2, 4), 16);
+  let b = parseInt(raw.slice(4, 6), 16);
+  if (isDarkMode()) {
+    r = Math.round(r + (255 - r) * 0.38);
+    g = Math.round(g + (255 - g) * 0.38);
+    b = Math.round(b + (255 - b) * 0.38);
+  } else {
+    r = Math.round(r * 0.82);
+    g = Math.round(g * 0.82);
+    b = Math.round(b * 0.82);
+  }
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 function renderColoredBadge(label, hexColor) {
-  const c = hexColor || '#9333ea';
-  return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background-color:${c}1a; color:${c}; border:1px solid ${c}44;">${escapeHtml(label)}</span>`;
+  const dotCol = (!isDarkMode() && typeof softenColorForLightMode === 'function')
+    ? softenColorForLightMode(hexColor || '#9333ea')
+    : (hexColor || '#9333ea');
+  const txtCol = getReadableTagTextColor(hexColor || '#9333ea');
+  return `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap" style="color:${txtCol};"><span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span><span>${escapeHtml(label)}</span></span>`;
+}
+
+function buildFlatMonthPillsHtml(counts, totalCount, currentVal, fnName, compact = false) {
+  const baseCls = compact ? 'text-[10.5px] px-1.5 py-1' : 'text-[11px] px-2 py-1';
+  const activeCls = `${baseCls} font-bold text-purple-700 border-b-2 border-purple-600 cursor-pointer whitespace-nowrap`;
+  const idleCls = `${baseCls} font-bold text-slate-600 hover:text-purple-700 border-b-2 border-transparent cursor-pointer whitespace-nowrap`;
+  const emptyCls = `${baseCls} font-semibold text-slate-400 opacity-50 border-b-2 border-transparent cursor-pointer whitespace-nowrap`;
+
+  let html = `<button type="button" onclick="${fnName}('all')" class="${currentVal === 'all' ? activeCls : idleCls}">全月 (${totalCount})</button>`;
+  for (let m = 1; m <= 12; m++) {
+    const cnt = counts[m] || 0;
+    const isSel = String(currentVal) === String(m);
+    const cls = isSel ? activeCls : (cnt > 0 ? idleCls : emptyCls);
+    html += `<button type="button" onclick="${fnName}('${m}')" class="${cls}">${m}月</button>`;
+  }
+  return html;
+}
+
+function parseTrackOrderInput(raw) {
+  const s = String(raw == null ? '' : raw).trim().normalize('NFKC');
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const n = parseInt(s, 10);
+    return n > 0 ? n : null;
+  }
+  return s;
+}
+
+function hasValidTrackOrder(r) {
+  if (!r || r.trackOrder === undefined || r.trackOrder === null) return false;
+  if (typeof r.trackOrder === 'number') return Number.isFinite(r.trackOrder) && r.trackOrder > 0;
+  return String(r.trackOrder).trim() !== '';
+}
+
+function formatTrackOrderBadge(r) {
+  if (!hasValidTrackOrder(r)) return '';
+  const v = r.trackOrder;
+  if (typeof v === 'number' || /^\d+$/.test(String(v).trim())) return `#${v}`;
+  return String(v).trim();
+}
+
+function compareTrackOrderOnly(a, b) {
+  const aHas = hasValidTrackOrder(a);
+  const bHas = hasValidTrackOrder(b);
+  if (!aHas && !bHas) return 0;
+  if (aHas && !bHas) return -1;
+  if (!aHas && bHas) return 1;
+  const aStr = String(a.trackOrder).trim();
+  const bStr = String(b.trackOrder).trim();
+  const aNum = /^\d+(?:\.\d+)?$/.test(aStr) ? Number(aStr) : null;
+  const bNum = /^\d+(?:\.\d+)?$/.test(bStr) ? Number(bStr) : null;
+  if (aNum !== null && bNum !== null) return aNum - bNum;
+  if (aNum !== null && bNum === null) return -1;
+  if (aNum === null && bNum !== null) return 1;
+  return aStr.localeCompare(bStr, 'ja', { numeric: true });
+}
+
+function sortSessionSetlistRows(rows) {
+  const arr = (rows || []).slice();
+  if (!arr.some(hasValidTrackOrder)) return arr;
+  return arr.sort(compareTrackOrderOnly);
+}
+
+function compareSetlistRowsByDateAndOrder(a, b, sortOrder = 'desc') {
+  const skA = String((a && a.sortKey) || '');
+  const skB = String((b && b.sortKey) || '');
+  const cmp = sortOrder === 'asc' ? skA.localeCompare(skB) : skB.localeCompare(skA);
+  if (cmp !== 0) return cmp;
+  const stCmp = String((a && a.streamTitle) || '').localeCompare(String((b && b.streamTitle) || ''), 'ja');
+  if (stCmp !== 0) return stCmp;
+  return compareTrackOrderOnly(a, b);
 }
 
 function formatSecondsHMS(totalSec) {
@@ -403,7 +496,7 @@ function getVideoThumbnailInfo(rawUrl, customThumbUrl = '') {
   return { thumbUrl: customThumb, largeThumbUrl: customThumb, platform: 'none', linkUrl: '' };
 }
 
-function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '', thumbPos = '') {
+function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '', thumbPos = '', recordUid = '') {
   const info = getVideoThumbnailInfo(rawUrl, customThumbUrl);
   const safeTitle = escapeHtml(title || '動画サムネイル');
   const fallbackLabelMap = {
@@ -414,32 +507,36 @@ function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '', thumbPos 
     none: 'No Image'
   };
   const fbLabel = fallbackLabelMap[info.platform] || 'No Image';
+  const safeHref = escapeHtml(info.linkUrl);
+  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
+  const safeHrefJs = safeHref.replace(/'/g, "\\'");
+  const safeUidJs = escapeHtml(recordUid || '').replace(/'/g, "\\'");
 
   if (!info.linkUrl && !info.thumbUrl) {
-    return `<div class="w-20 h-11 sm:w-24 sm:h-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No URL</div>`;
+    if (recordUid) {
+      return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('', '${safeTitleJs}', '', '${safeUidJs}')" title="クリックでクレジットを表示" class="modal-thumb-sharp w-20 h-11 sm:w-24 sm:h-14 rounded-none bg-slate-100 hover:bg-purple-50 flex flex-col items-center justify-center text-[9px] font-bold text-slate-500 shrink-0 cursor-pointer"><span>No Image</span><span class="text-[8px] opacity-75">詳細</span></button>`;
+    }
+    return `<div class="modal-thumb-sharp w-20 h-11 sm:w-24 sm:h-14 rounded-none bg-slate-100 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No URL</div>`;
   }
 
-  const safeHref = escapeHtml(info.linkUrl);
   if (!info.thumbUrl) {
-    return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${safeTitle}" class="w-20 h-11 sm:w-24 sm:h-14 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 flex flex-col items-center justify-center text-[10px] font-bold text-purple-700 shrink-0 transition">
+    return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('', '${safeTitleJs}', '${safeHrefJs}', '${safeUidJs}')" title="クリックでクレジット・詳細を表示" class="modal-thumb-sharp w-20 h-11 sm:w-24 sm:h-14 rounded-none bg-purple-50 hover:bg-purple-100 flex flex-col items-center justify-center text-[10px] font-bold text-purple-700 shrink-0 transition cursor-pointer">
       <span>${fbLabel}</span>
-      <span class="text-[8px] opacity-70">開く ↗</span>
-    </a>`;
+      <span class="text-[8px] opacity-70">詳細・開く</span>
+    </button>`;
   }
 
   const safeSrc = escapeHtml(info.thumbUrl);
   const safeLargeJs = escapeHtml(info.largeThumbUrl || info.thumbUrl).replace(/'/g, "\\'");
-  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
-  const safeHrefJs = safeHref.replace(/'/g, "\\'");
   const posStyle = thumbPos ? `object-position:${normalizeThumbPos(thumbPos)};` : '';
-  return `<div class="relative w-20 h-11 sm:w-24 sm:h-14 rounded-lg overflow-hidden bg-slate-100 border border-purple-200/80 shrink-0 shadow-sm">
-    <button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeLargeJs}', '${safeTitleJs}', '${safeHrefJs}')" title="クリックで拡大表示" class="group block w-full h-full cursor-pointer">
-      <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.parentElement.classList.add('hidden'); if(this.parentElement.nextElementSibling) this.parentElement.nextElementSibling.classList.remove('hidden');" />
+  return `<div class="modal-thumb-sharp relative w-20 h-11 sm:w-24 sm:h-14 rounded-none overflow-hidden bg-transparent shrink-0">
+    <button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeLargeJs}', '${safeTitleJs}', '${safeHrefJs}', '${safeUidJs}')" title="クリックで拡大・クレジット表示" class="group block w-full h-full rounded-none cursor-pointer">
+      <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full rounded-none object-cover group-hover:scale-105 transition duration-200" onerror="this.parentElement.classList.add('hidden'); if(this.parentElement.nextElementSibling) this.parentElement.nextElementSibling.classList.remove('hidden');" />
     </button>
-    <a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hidden w-full h-full flex flex-col items-center justify-center bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-700 transition">
+    <button type="button" onclick="event.stopPropagation(); openImageLightbox('', '${safeTitleJs}', '${safeHrefJs}', '${safeUidJs}')" class="hidden w-full h-full rounded-none flex flex-col items-center justify-center bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-700 transition cursor-pointer">
       <span>${fbLabel}</span>
-      <span class="text-[8px] opacity-70">開く ↗</span>
-    </a>
+      <span class="text-[8px] opacity-70">詳細・開く</span>
+    </button>
   </div>`;
 }
 
@@ -452,18 +549,147 @@ function normalizeThumbPos(pos) {
   return `${Math.round(x)}% ${Math.round(y)}%`;
 }
 
-function renderStreamThumbHtml(thumbPath, title = '', thumbPos = '') {
+function renderStreamThumbHtml(thumbPath, title = '', thumbPos = '', recordUid = '') {
   const src = String(thumbPath || '').trim();
   const safeTitle = escapeHtml(title || '配信サムネイル');
+  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
+  const safeUidJs = escapeHtml(recordUid || '').replace(/'/g, "\\'");
   if (!src) {
-    return `<div class="w-20 h-11 sm:w-24 sm:h-14 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No Image</div>`;
+    if (recordUid) {
+      return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('', '${safeTitleJs}', '', '${safeUidJs}')" title="クリックで詳細を表示" class="modal-thumb-sharp w-20 h-11 sm:w-24 sm:h-14 rounded-none bg-slate-100 hover:bg-purple-50 flex flex-col items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 cursor-pointer"><span>No Image</span></button>`;
+    }
+    return `<div class="modal-thumb-sharp w-20 h-11 sm:w-24 sm:h-14 rounded-none bg-slate-100 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No Image</div>`;
   }
   const safeSrc = escapeHtml(src);
   const safeSrcJs = safeSrc.replace(/'/g, "\\'");
-  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
   const posStyle = thumbPos ? `object-position:${normalizeThumbPos(thumbPos)};` : '';
-  return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeSrcJs}', '${safeTitleJs}')" title="クリックで拡大表示" class="group relative block w-20 h-11 sm:w-24 sm:h-14 rounded-lg overflow-hidden bg-slate-100 border border-purple-200/80 shrink-0 shadow-sm cursor-pointer">
-    <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+  return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeSrcJs}', '${safeTitleJs}', '', '${safeUidJs}')" title="クリックで拡大・詳細表示" class="modal-thumb-sharp group relative block w-20 h-11 sm:w-24 sm:h-14 rounded-none overflow-hidden bg-transparent shrink-0 cursor-pointer">
+    <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full rounded-none object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
     <div class="hidden w-full h-full flex items-center justify-center bg-slate-100 text-[9px] font-bold text-slate-400">No Image</div>
   </button>`;
+}
+
+function formatSecondsJaHM(totalSec) {
+  const totalMin = Math.max(0, Math.round((Number(totalSec) || 0) / 60));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h <= 0) return `${m}分`;
+  return `${h}時間${String(m).padStart(2, '0')}分`;
+}
+
+function renderOneChorusBadge(isOneChorus, labelText = 'ワンコーラス') {
+  if (!isOneChorus) return '';
+  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-medium sl-onechorus-tag whitespace-nowrap shrink-0">${escapeHtml(labelText)}</span>`;
+}
+
+function renderCollabPartnerBadge(collabStr) {
+  const s = String(collabStr || '').trim();
+  if (!s) return '';
+  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag whitespace-nowrap" title="コラボ: ${escapeHtml(s)}">コラボ: ${escapeHtml(s)}</span>`;
+}
+
+// 配信サマリーとResult画像で100%同一の期間日数（現時点までの全暦日数）を算出
+function computeUnifiedPeriodSpan(yearVal, endMonthVal = 12) {
+  const isAll = yearVal === 'all';
+  const targetYear = isAll ? null : Number(yearVal);
+  const endM = isAll ? 12 : Math.max(1, Math.min(12, Number(endMonthVal) || 12));
+
+  const now = new Date();
+  const todayYear = now.getFullYear();
+  const todayMonth = now.getMonth() + 1;
+  const todayUtc = Date.UTC(todayYear, now.getMonth(), now.getDate());
+
+  const fmtKey = (utc) => {
+    const d = new Date(utc);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  };
+
+  let startUtc = todayUtc;
+  let endUtc = todayUtc;
+  let spanLabel = '1年間';
+  let activeMonthsDiv = 12;
+  let barDiv = 12;
+
+  if (!isAll && targetYear) {
+    spanLabel = endM === 12 ? `${targetYear}年` : `1〜${endM}月`;
+    startUtc = Date.UTC(targetYear, 0, 1);
+    const periodEndUtc = Date.UTC(targetYear, endM, 0);
+    const yearTotalDays = ((targetYear % 4 === 0 && targetYear % 100 !== 0) || targetYear % 400 === 0) ? 366 : 365;
+
+    if (targetYear < todayYear || (targetYear === todayYear && endM < todayMonth)) {
+      endUtc = periodEndUtc;
+      const spanDays = Math.max(1, Math.floor((endUtc - startUtc) / 86400000) + 1);
+      return { startUtc, endUtc, rangeStart: fmtKey(startUtc), rangeEnd: fmtKey(endUtc), spanDays, activeMonthsDiv: endM, barDiv: endM, spanLabel };
+    }
+
+    if (targetYear === todayYear) {
+      endUtc = Math.min(todayUtc, periodEndUtc);
+    } else {
+      // 未来年のデータがある場合はその年の最新データ日または1月1日
+      let maxFutureUtc = startUtc;
+      [...(appData.streams || []), ...(appData.fullVideos || []), ...(appData.shortVideos || []), ...(appData.setlist || []), ...(appData.events || [])].forEach(x => {
+        if (x && x.year === targetYear && x.month && x.month <= endM) {
+          const t = Date.UTC(targetYear, x.month - 1, x.day || 1);
+          if (t > maxFutureUtc) maxFutureUtc = t;
+        }
+      });
+      endUtc = Math.min(maxFutureUtc, periodEndUtc);
+    }
+    if (endUtc < startUtc) endUtc = startUtc;
+    const spanDays = Math.max(1, Math.floor((endUtc - startUtc) / 86400000) + 1);
+    activeMonthsDiv = Math.max(0.1, 12 * (spanDays / yearTotalDays));
+    barDiv = targetYear === todayYear ? Math.max(1, Math.min(endM, todayMonth)) : endM;
+    return { startUtc, endUtc, rangeStart: fmtKey(startUtc), rangeEnd: fmtKey(endUtc), spanDays, activeMonthsDiv, barDiv, spanLabel };
+  }
+
+  // 全期間（all）：最古データ日 〜 今日（現時点）までの全暦日数
+  const allItems = [
+    ...(appData.streams || []),
+    ...(appData.fullVideos || []),
+    ...(appData.shortVideos || []),
+    ...(appData.setlist || []),
+    ...(appData.events || [])
+  ];
+  let minUtc = Infinity;
+  const ySet = new Set();
+  allItems.forEach(x => {
+    if (!x || !x.year || !x.month) return;
+    if (x.year >= MIN_VISUAL_YEAR) ySet.add(x.year);
+    const t = Date.UTC(x.year, x.month - 1, x.day || 1);
+    if (t <= todayUtc && t < minUtc) minUtc = t;
+  });
+  startUtc = minUtc !== Infinity ? minUtc : todayUtc;
+  endUtc = todayUtc;
+  if (endUtc < startUtc) endUtc = startUtc;
+  const yrCnt = Math.max(1, ySet.size);
+  spanLabel = `全${yrCnt}年間`;
+  const spanDays = Math.max(1, Math.floor((endUtc - startUtc) / 86400000) + 1);
+  activeMonthsDiv = Math.max(1, spanDays / (365.2425 / 12));
+  return { startUtc, endUtc, rangeStart: fmtKey(startUtc), rangeEnd: fmtKey(endUtc), spanDays, activeMonthsDiv, barDiv: 12, spanLabel };
+}
+
+function getStreamCollabPartners(s) {
+  if (!s) return [];
+  const res = [];
+  splitPersonNames(s.collab || '').forEach(raw => {
+    const n = raw.trim();
+    if (!n || /^(-|－)$/.test(n)) return;
+    if (/^(雪見|yukimi|ゆきみ)$/i.test(n)) return;
+    if (!res.includes(n)) res.push(n);
+  });
+  return res;
+}
+
+function getVideoCollabPartners(v) {
+  if (!v) return [];
+  const res = [];
+  [v.collab, v.vocal].forEach(src => {
+    splitPersonNames(src || '').forEach(raw => {
+      const n = raw.trim();
+      if (!n || /^(-|－)$/.test(n)) return;
+      if (/^(雪見|yukimi|ゆきみ)$/i.test(n)) return;
+      if (!res.includes(n)) res.push(n);
+    });
+  });
+  return res;
 }

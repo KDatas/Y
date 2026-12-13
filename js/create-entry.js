@@ -11,6 +11,12 @@
   let isShortExcludeManual = false;
   let createSessionAddedCount = 0;
   let pendingChangesCount = 0;
+  let slBuilderRows = [];
+  let activeSuggestInput = null;
+  let activeSuggestIdx = -1;
+  let currentSuggestItems = [];
+  let editingSetlistSession = null;
+  let finderSetlistSessionsMap = {};
 
   const KIND_META = {
     stream:  { label: 'Streaming', short: '配信' },
@@ -138,7 +144,7 @@
     if (!modal) return;
 
     modal.innerHTML = `
-      <div class="bg-white rounded-2xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-purple-100 overflow-hidden" onclick="event.stopPropagation()">
+      <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-purple-100 overflow-hidden" onclick="event.stopPropagation()">
         <!-- ヘッダー：新規登録 ⇄ 既存データ編集 切替 -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-slate-100 bg-purple-50/60 shrink-0">
           <div class="flex flex-wrap items-center gap-2.5">
@@ -252,10 +258,31 @@
               <input id="editFieldTitle" type="text" oninput="onEditTitleInput()" placeholder="タイトルを入力..." class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
             </div>
 
-            <!-- Setlist 新規一括登録専用：複数曲テキストエリア -->
-            <div id="editBulkSongsWrap" class="hidden">
-              <label class="block font-bold text-slate-600 mb-1">歌唱曲リスト（1行に1曲ずつ・複数曲一括登録）</label>
-              <textarea id="editFieldBulkSongs" rows="4" placeholder="少女レイ&#10;夏の半券&#10;シエレトワール" class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 leading-relaxed"></textarea>
+            <!-- Setlist 新規登録・セッション編集共通：複数曲ビルダー（候補選択・曲順手打ち対応） -->
+            <div id="editBulkSongsWrap" class="hidden space-y-2">
+              <textarea id="editFieldBulkSongs" rows="1" class="hidden"></textarea>
+              <div id="slBuilderRoot" class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="font-bold text-slate-600">歌唱曲リスト（曲順は手打ち・空欄＝曲順なし）</label>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="autoNumberSlBuilderRows()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer" title="上から1, 2, 3...と連番を入力">1から連番</button>
+                    <button type="button" onclick="clearSlBuilderOrders()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-bold text-slate-500 cursor-pointer" title="すべての曲順を空欄（曲順なし）にする">曲順クリア</button>
+                    <button type="button" onclick="toggleSlBuilderPastePanel()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10.5px] font-bold text-purple-800 cursor-pointer">テキスト一括貼付</button>
+                  </div>
+                </div>
+                <div id="slBuilderPastePanel" class="hidden p-2.5 rounded-[4px] bg-slate-50 border border-purple-200/80 space-y-1.5">
+                  <textarea id="slBuilderPasteInput" rows="3" placeholder="1行に1曲ずつ貼り付け（例：「1. 少女レイ」「EN1. 夏の半券」のように番号付きで貼ると曲順もそのまま反映されます）" class="w-full px-2.5 py-1.5 border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"></textarea>
+                  <div class="flex justify-end gap-1.5">
+                    <button type="button" onclick="toggleSlBuilderPastePanel(false)" class="px-2.5 py-1 rounded-[3px] border border-slate-200 bg-white text-[11px] font-bold text-slate-600 cursor-pointer">閉じる</button>
+                    <button type="button" onclick="applySlBuilderBulkPaste()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 text-white text-[11px] font-bold cursor-pointer">行リストに反映</button>
+                  </div>
+                </div>
+                <div id="slBuilderRowsWrap" class="space-y-1.5"></div>
+                <div class="flex items-center justify-between pt-0.5">
+                  <button type="button" onclick="addSlBuilderRow(true)" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer">＋ 曲を追加</button>
+                  <span class="text-[10px] text-slate-400">曲順欄には数字や EN1 などを直接手打ちできます</span>
+                </div>
+              </div>
             </div>
 
             <!-- 種別 / タグ ＋ クイック選択ピル -->
@@ -263,6 +290,15 @@
               <label id="editFieldTagLabel" class="block font-bold text-slate-600 mb-1">種別 / タグ</label>
               <input id="editFieldTags" type="text" oninput="onEditTagsManualInput()" class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
               <div id="editQuickTagPills" class="flex flex-wrap gap-1 mt-1.5"></div>
+            </div>
+
+            <!-- Streaming / Setlist 用：コラボ入力欄 -->
+            <div id="editCollabPartnerWrap" class="hidden">
+              <label id="editFieldCollabLabel" class="block font-bold text-slate-600 mb-1">コラボ（複数人はカンマ区切り・ソロ時は空欄）</label>
+              <div class="flex items-center gap-1.5">
+                <input id="editFieldCollab" type="text" list="dlCollabPartners" placeholder="例：〇〇, △△" class="flex-1 px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                <button type="button" id="editApplyCollabAllBtn" onclick="applySessionCollabToAllSlRows()" class="hidden px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="入力したコラボを上の全曲欄に一括反映">全曲に反映</button>
+              </div>
             </div>
 
             <!-- Event 専用：リアル / オンライン形式切替 -->
@@ -295,7 +331,7 @@
 
               <div id="editFullCreditsWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">Vocal（コラボ相手）</label>
+                  <label class="block font-bold text-slate-600 mb-1">Vocal（コラボ）</label>
                   <input id="editFieldVocal" type="text" placeholder="雪見（コラボ時は 雪見, 相手名）" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                 </div>
                 <div>
@@ -315,6 +351,12 @@
 
             <div id="editFieldExtraWrap" class="hidden"><input id="editFieldExtra" type="text" /></div>
 
+            <!-- 単一Setlist曲編集時のワンコーラスフラグ -->
+            <div id="editSingleOneChorusWrap" class="hidden flex items-center gap-2 pt-1">
+              <input id="editFieldOneChorus" type="checkbox" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-4 h-4 cursor-pointer" />
+              <label for="editFieldOneChorus" class="font-bold text-slate-700 cursor-pointer">ワンコーラスのみ歌唱</label>
+            </div>
+
             <!-- 回数除外フラグ -->
             <div id="editFieldFlagWrap" class="flex items-center gap-2 pt-1">
               <input id="editFieldFlag" type="checkbox" onchange="onEditExcludeFlagChanged()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-4 h-4 cursor-pointer" />
@@ -327,7 +369,7 @@
                 <label id="editThumbLabel" class="block font-bold text-slate-600">サムネイル画像</label>
                 <span id="editThumbDragHint" class="hidden text-[10px] font-bold text-purple-600">ドラッグで表示位置を調整</span>
               </div>
-              <div id="editThumbPreviewBox" class="hidden relative w-full aspect-video rounded-xl bg-slate-100 border border-purple-200/90 overflow-hidden flex items-center justify-center select-none"></div>
+              <div id="editThumbPreviewBox" class="hidden relative w-full aspect-video rounded-none bg-slate-100 overflow-hidden flex items-center justify-center select-none"></div>
               <div class="flex flex-wrap items-center gap-1.5">
                 <input id="editThumbFileInput" type="file" accept="image/*" class="hidden" onchange="onEditThumbFileSelected(this)" />
                 <button type="button" onclick="pasteEditThumbFromClipboard()" class="flex-1 px-2.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] shadow-sm cursor-pointer text-center whitespace-nowrap">コピペ貼付 (Ctrl+V)</button>
@@ -335,7 +377,7 @@
                 <button type="button" id="editThumbResetPosBtn" onclick="resetEditThumbPos()" class="hidden px-2 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold text-[10px] cursor-pointer whitespace-nowrap">中央</button>
                 <button type="button" id="editThumbClearBtn" onclick="clearEditThumb()" class="hidden px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-bold text-[10px] cursor-pointer whitespace-nowrap">解除</button>
               </div>
-              <p id="editThumbInfoText" class="text-[10px] text-slate-400">この画面で Ctrl+V を押すとクリップボードの画像を貼り付けできます（自動で幅320pxへ軽量化）。</p>
+              <p id="editThumbInfoText" class="text-[10px] text-slate-400">この画面で Ctrl+V を押すとクリップボードの画像を貼り付けできます（高画質WebP・最大幅1280pxで保存）。</p>
             </div>
           </div>
 
@@ -360,6 +402,7 @@
         <datalist id="dlMovies"></datalist>
         <datalist id="dlMixers"></datalist>
         <datalist id="dlStreamLiveTitles"></datalist>
+        <datalist id="dlCollabPartners"></datalist>
       </div>
     `;
 
@@ -411,16 +454,16 @@
     if (!el('pendingChangesBar')) {
       const bar = document.createElement('div');
       bar.id = 'pendingChangesBar';
-      bar.className = 'hidden mb-3 py-2.5 px-3.5 rounded-xl bg-purple-50/90 border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-xs';
+      bar.className = 'hidden mb-3 py-2.5 px-3.5 rounded-[2px] bg-purple-50/90 border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-xs';
       bar.innerHTML = `
         <div class="flex items-center gap-2 font-bold text-slate-700">
-          <span class="px-2 py-0.5 rounded-md bg-purple-700 text-white text-[10px] font-bold">未出力 <span id="pendingChangesCountText">0</span>件</span>
+          <span class="px-2 py-0.5 rounded-[3px] bg-purple-700 text-white text-[10px] font-bold">未出力 <span id="pendingChangesCountText">0</span>件</span>
           <span>追加・編集したデータがあります（リロード前に保存してください）</span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" onclick="saveToProjectFolder()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-purple-100 border border-purple-200 text-purple-800 text-[11px] font-bold cursor-pointer">フォルダ保存（画像分離）</button>
-          <button type="button" onclick="exportStateJson()" class="px-3 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer">JSON出力</button>
-          <button type="button" onclick="dismissPendingChangesBar()" class="px-1.5 py-0.5 text-slate-400 hover:text-slate-600 font-bold cursor-pointer" title="閉じる">×</button>
+          <button type="button" onclick="saveToProjectFolder()" class="px-2.5 py-1 rounded-[3px] bg-white hover:bg-purple-100 border border-purple-200 text-purple-800 text-[11px] font-bold cursor-pointer">フォルダ保存（画像分離）</button>
+          <button type="button" onclick="exportStateJson()" class="px-3 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer">JSON出力</button>
+          <button type="button" onclick="dismissPendingChangesBar()" class="px-1.5 py-0.5 rounded-[3px] text-slate-400 hover:text-slate-600 font-bold cursor-pointer" title="閉じる">×</button>
         </div>
       `;
       footer.insertBefore(bar, footer.firstChild);
@@ -436,7 +479,7 @@
         bEdit.id = 'impEditBtn';
         bEdit.type = 'button';
         bEdit.onclick = () => openManageEditModal();
-        bEdit.className = 'bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer';
+        bEdit.className = 'bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer';
         bEdit.textContent = '✎ データ編集';
         btnRow.insertBefore(bEdit, btnRow.firstChild);
 
@@ -444,7 +487,7 @@
         bAdd.id = 'impCreateBtn';
         bAdd.type = 'button';
         bAdd.onclick = () => openCreateModal();
-        bAdd.className = 'bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer';
+        bAdd.className = 'bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer';
         bAdd.textContent = '＋ 新規登録';
         btnRow.insertBefore(bAdd, btnRow.firstChild);
       }
@@ -488,6 +531,7 @@
     modalMode = 'finder';
     editOpenedFromFinder = true;
     currentEditTarget = null;
+    editingSetlistSession = null;
     finderKind = defaultKind || finderKind || inferDefaultKindFromTab();
 
     updateRootModeTabButtons();
@@ -528,6 +572,68 @@
     const cntBadge = el('finderCountBadge');
     if (!listEl) return;
 
+    if (finderKind === 'setlist') {
+      const yVal = el('finderYearSelect')?.value || 'all';
+      const q = (el('finderSearchInput')?.value || '').trim().toLowerCase();
+      const sessMap = {};
+      (appData.setlist || []).forEach(r => {
+        if (!r) return;
+        if (yVal !== 'all' && Number(r.year) !== Number(yVal)) return;
+        const tp = normalizeSetlistType(r.type);
+        const stTitle = String(r.streamTitle || '(無題)').trim();
+        const key = `${r.dateStr}__${stTitle}__${tp}`;
+        if (!sessMap[key]) {
+          sessMap[key] = {
+            key, year: r.year, month: r.month, day: r.day,
+            dateStr: r.dateStr || '', sortKey: String(r.sortKey || ''),
+            streamTitle: stTitle, type: tp, rows: []
+          };
+        }
+        sessMap[key].rows.push(r);
+      });
+
+      const sessions = Object.values(sessMap)
+        .filter(s => !q || `${s.dateStr} ${s.streamTitle} ${s.type} ${s.rows.map(x => `${x.title} ${x.collab || ''}`).join(' ')}`.toLowerCase().includes(q))
+        .sort((a, b) => b.sortKey.localeCompare(a.sortKey) || a.streamTitle.localeCompare(b.streamTitle, 'ja'));
+
+      finderSetlistSessionsMap = {};
+      sessions.forEach(s => { finderSetlistSessionsMap[s.key] = s; });
+
+      if (cntBadge) cntBadge.textContent = `${sessions.length}件`;
+      if (!sessions.length) {
+        listEl.innerHTML = '<div class="py-10 text-center text-slate-400">該当するセットリストがありません</div>';
+        return;
+      }
+
+      const shown = sessions.slice(0, 150);
+      listEl.innerHTML = shown.map(s => {
+        const safeKeyJs = escapeHtml(s.key).replace(/'/g, "\\'");
+        const sortedRows = sortSessionSetlistRows(s.rows);
+        const hasOrd = sortedRows.some(hasValidTrackOrder);
+        const oneCnt = sortedRows.filter(r => r && r.isOneChorus).length;
+        const sessCollabs = Array.from(new Set(sortedRows.flatMap(r => r && r.collab ? splitPersonNames(r.collab) : [])));
+        const allExcl = sortedRows.every(r => isSetlistRowExcluded(r));
+        const previewSongs = sortedRows.slice(0, 4).map(r => String(r.title || '').trim()).filter(Boolean).join(' / ') + (sortedRows.length > 4 ? ' …' : '');
+        return `<button type="button" onclick="openEditSetlistSession('${safeKeyJs}')" class="w-full py-2.5 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-[3px]">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 text-[10.5px] text-slate-400 font-mono">
+              <span>${escapeHtml(s.dateStr)}</span>
+              <span class="font-sans font-bold text-purple-700">${escapeHtml(s.type)}</span>
+              <span class="font-sans font-bold text-slate-500">${s.rows.length}曲</span>
+              ${hasOrd ? '<span class="font-sans font-bold text-emerald-600">曲順あり</span>' : ''}
+              ${oneCnt > 0 ? `<span class="font-sans font-bold text-amber-600">ワンコーラス${oneCnt}曲</span>` : ''}
+              ${sessCollabs.length ? `<span class="font-sans font-semibold text-slate-500">コラボ: ${escapeHtml(sessCollabs.join(', '))}</span>` : ''}
+              ${allExcl ? '<span class="font-sans font-bold text-rose-500">(除外)</span>' : ''}
+            </div>
+            <div class="font-bold text-slate-800 truncate mt-0.5 ${allExcl ? 'line-through opacity-60' : ''}">${escapeHtml(s.streamTitle)}</div>
+            ${previewSongs ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(previewSongs)}</div>` : ''}
+          </div>
+          <span class="text-purple-700 font-bold text-[11px] shrink-0">編集 ›</span>
+        </button>`;
+      }).join('') + (sessions.length > 150 ? '<div class="py-2.5 text-center text-[11px] text-slate-400">上位150件を表示中（検索で絞り込めます）</div>' : '');
+      return;
+    }
+
     const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist' }[finderKind];
     const rawArr = (appData && Array.isArray(appData[mapKey])) ? appData[mapKey] : [];
     const yVal = el('finderYearSelect')?.value || 'all';
@@ -541,7 +647,7 @@
       if (q) {
         const hay = [
           item.title, item.dateStr, item.streamTitle, item.type, item.category,
-          item.composer, item.vocal, Array.isArray(item.tags) ? item.tags.join(' ') : ''
+          item.composer, item.vocal, item.collab, Array.isArray(item.tags) ? item.tags.join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -561,9 +667,9 @@
       const title = escapeHtml(String(item.title || '(無題)').replace(/\r?\n+/g, ' ').trim());
       const dateStr = escapeHtml(item.dateStr || '');
       let subBadge = '';
-      if (finderKind === 'stream') subBadge = escapeHtml((item.tags || []).join('・'));
+      if (finderKind === 'stream') subBadge = escapeHtml([(item.tags || []).join('・'), item.collab ? `コラボ:${item.collab}` : ''].filter(Boolean).join(' · '));
       else if (finderKind === 'full') subBadge = escapeHtml(item.type || 'Solo');
-      else if (finderKind === 'short') subBadge = escapeHtml(item.category || 'Shortのみ');
+      else if (finderKind === 'short') subBadge = escapeHtml([item.category || 'Shortのみ', item.collab ? `コラボ:${item.collab}` : ''].filter(Boolean).join(' · '));
       else if (finderKind === 'event') subBadge = escapeHtml(item.type || 'イベント');
       else if (finderKind === 'setlist') subBadge = escapeHtml(`${normalizeSetlistType(item.type)} · ${item.streamTitle || ''}`);
 
@@ -618,10 +724,20 @@
     (appData.shortVideos || []).forEach(v => {
       splitPersonNames(v.composer).forEach(x => composers.push(x));
     });
+    const collabPartners = [];
+    (appData.streams || []).forEach(s => splitPersonNames(s && s.collab).forEach(x => collabPartners.push(x)));
+    (appData.setlist || []).forEach(r => splitPersonNames(r && r.collab).forEach(x => collabPartners.push(x)));
+    (appData.shortVideos || []).forEach(v => splitPersonNames(v && v.collab).forEach(x => collabPartners.push(x)));
+    (appData.fullVideos || []).forEach(v => {
+      splitPersonNames(v && v.vocal).forEach(x => {
+        if (x && !/^(雪見|yukimi|ゆきみ)$/i.test(x)) collabPartners.push(x);
+      });
+    });
     fill('dlComposers', composers);
     fill('dlIllustrators', illusts);
     fill('dlMovies', movies);
     fill('dlMixers', mixers);
+    fill('dlCollabPartners', collabPartners);
     updateStreamLiveTitleSuggestions();
   }
 
@@ -849,9 +965,10 @@
     el('editFieldDateLabel').textContent =
       kind === 'stream' ? '配信日' : (kind === 'event' ? '開催日' : (kind === 'setlist' ? '日付' : '投稿日'));
 
+    const useSlBuilder = kind === 'setlist' && (isCreate || !!editingSetlistSession);
     setHidden('editStreamTitleWrap', kind !== 'setlist');
-    setHidden('editBulkSongsWrap', !(kind === 'setlist' && isCreate));
-    setHidden('editSingleTitleWrap', kind === 'setlist' && isCreate);
+    setHidden('editBulkSongsWrap', !useSlBuilder);
+    setHidden('editSingleTitleWrap', useSlBuilder);
 
     const titleLabels = {
       stream:  ['配信タイトル', '例：【雑談】夜まったり雑談枠'],
@@ -871,6 +988,19 @@
       setlist: '種別（歌枠 / カラオケ / LIVE (solo) / LIVE (Comp) / LIVE (Guest)）'
     };
     el('editFieldTagLabel').textContent = tagLabels[kind];
+
+    const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short';
+    setHidden('editCollabPartnerWrap', !showCollabWrap);
+    if (showCollabWrap) {
+      const colLbl = el('editFieldCollabLabel');
+      if (colLbl) {
+        colLbl.textContent = (kind === 'setlist' && useSlBuilder)
+          ? 'コラボ（枠全体で共通の場合に入力・曲ごとの個別入力も可）'
+          : 'コラボ（複数人はカンマ区切り・ソロ時は空欄）';
+      }
+      setHidden('editApplyCollabAllBtn', !(kind === 'setlist' && useSlBuilder));
+    }
+    setHidden('editSingleOneChorusWrap', !(kind === 'setlist' && !useSlBuilder));
 
     setHidden('editChannelWrap', kind !== 'event');
     setHidden('editVideoFieldsWrap', !(kind === 'full' || kind === 'short'));
@@ -902,12 +1032,376 @@
   }
 
   // -----------------------------------------------------------------------
+  // 6.5 セットリスト複数曲ビルダー（既存曲サジェスト・表記チェック・曲順手打ち）
+  // -----------------------------------------------------------------------
+  function normalizeSongMatchKey(str) {
+    return String(str || '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+      .replace(/[\s\u3000・･,，、.．~〜!！?？"'”’\x60´\-ー_()/／\\【】\[\]「」『』]+/g, '');
+  }
+
+  function buildRegisteredSongCatalog() {
+    const exactCounts = {};
+    (appData.setlist || []).forEach(r => {
+      const t = String((r && r.title) || '').trim();
+      if (!t) return;
+      exactCounts[t] = (exactCounts[t] || 0) + 1;
+    });
+    (appData.fullVideos || []).forEach(v => {
+      const t = String((v && v.title) || '').trim();
+      if (t && !(t in exactCounts)) exactCounts[t] = 0;
+    });
+
+    const entries = Object.entries(exactCounts).map(([title, count]) => ({
+      title, count, normKey: normalizeSongMatchKey(title), lower: title.toLowerCase()
+    })).sort((a, b) => b.count - a.count || a.title.localeCompare(b.title, 'ja'));
+
+    const byNorm = {};
+    entries.forEach(e => { if (e.normKey && !byNorm[e.normKey]) byNorm[e.normKey] = e.title; });
+    return { exactCounts, entries, byNorm };
+  }
+
+  function parsePastedSetlistLine(rawLine) {
+    const s = String(rawLine || '').trim();
+    if (!s) return null;
+    const m = s.match(/^(?:#)?((?:EN|EC|アンコール)\s*\d*|\d{1,3}(?:\.\d+)?)\s*[.．:：、)\]\s-]+\s*(.+)$/i);
+    if (m && m[2] && m[2].trim()) {
+      return { order: m[1].trim().normalize('NFKC'), title: m[2].trim() };
+    }
+    return { order: '', title: s };
+  }
+
+  function buildSongMatchStatusHtml(rawVal, fixFnName, rowIdx = null) {
+    const val = String(rawVal || '').trim();
+    if (!val) return '';
+    const cat = buildRegisteredSongCatalog();
+    if (val in cat.exactCounts) {
+      const cnt = cat.exactCounts[val];
+      return `<span class="text-[10px] font-bold text-purple-600 whitespace-nowrap">${cnt > 0 ? `登録済 (${cnt}回)` : '動画曲一致'}</span>`;
+    }
+    const nk = normalizeSongMatchKey(val);
+    const canonical = nk && cat.byNorm[nk];
+    if (canonical && canonical !== val) {
+      const safeCanJs = escapeHtml(canonical).replace(/'/g, "\\'");
+      const argStr = rowIdx !== null ? `${rowIdx}, '${safeCanJs}'` : `'${safeCanJs}'`;
+      return `<button type="button" onclick="${fixFnName}(${argStr})" class="px-1.5 py-0.5 rounded-[3px] bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 text-[10px] font-bold whitespace-nowrap cursor-pointer" title="クリックで既存登録曲の表記に統一">表記候補: ${escapeHtml(canonical)}</button>`;
+    }
+    return `<span class="text-[10px] font-bold text-emerald-600 whitespace-nowrap">新規曲</span>`;
+  }
+
+  function closeSongSuggestDropdown() {
+    document.querySelectorAll('.sl-suggest-dropdown').forEach(d => d.remove());
+    activeSuggestInput = null;
+    activeSuggestIdx = -1;
+    currentSuggestItems = [];
+  }
+
+  function openSongSuggestDropdown(inputEl, onSelect) {
+    closeSongSuggestDropdown();
+    const qRaw = String(inputEl.value || '').trim();
+    const qLower = qRaw.toLowerCase();
+    const qNorm = normalizeSongMatchKey(qRaw);
+    const cat = buildRegisteredSongCatalog();
+
+    let matches = cat.entries;
+    if (qRaw) {
+      matches = cat.entries.filter(e => e.lower.includes(qLower) || (qNorm && e.normKey.includes(qNorm))).sort((a, b) => {
+        const aStarts = a.lower.startsWith(qLower) || (qNorm && a.normKey.startsWith(qNorm)) ? 1 : 0;
+        const bStarts = b.lower.startsWith(qLower) || (qNorm && b.normKey.startsWith(qNorm)) ? 1 : 0;
+        if (bStarts !== aStarts) return bStarts - aStarts;
+        return b.count - a.count || a.title.localeCompare(b.title, 'ja');
+      });
+    }
+    const top = matches.slice(0, 18);
+    if (!top.length || (top.length === 1 && top[0].title === qRaw)) return;
+
+    activeSuggestInput = inputEl;
+    currentSuggestItems = top;
+    activeSuggestIdx = -1;
+
+    const menu = document.createElement('div');
+    menu.className = 'sl-suggest-dropdown custom-scroll';
+    menu.innerHTML = top.map((item, idx) => `
+      <button type="button" data-sidx="${idx}" class="sl-suggest-item">
+        <span class="font-bold truncate">${escapeHtml(item.title)}</span>
+        <span class="text-[10px] font-mono text-slate-400 shrink-0">${item.count > 0 ? `過去${item.count}回` : 'MV曲'}</span>
+      </button>
+    `).join('');
+
+    menu.querySelectorAll('.sl-suggest-item').forEach((btn, idx) => {
+      btn.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        onSelect(top[idx].title);
+        closeSongSuggestDropdown();
+      });
+    });
+
+    const host = inputEl.parentElement;
+    if (host) {
+      host.classList.add('relative');
+      host.appendChild(menu);
+    }
+  }
+
+  function highlightSuggestOption(menu) {
+    menu.querySelectorAll('.sl-suggest-item').forEach((itemEl, idx) => {
+      itemEl.classList.toggle('is-active', idx === activeSuggestIdx);
+      if (idx === activeSuggestIdx) itemEl.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function bindSongSuggestEvents(inputEl, onSelect, isEnabledFn = () => true, onEnterNextRow = null) {
+    inputEl.addEventListener('focus', () => { if (isEnabledFn()) openSongSuggestDropdown(inputEl, onSelect); });
+    inputEl.addEventListener('input', () => { if (isEnabledFn()) openSongSuggestDropdown(inputEl, onSelect); });
+    inputEl.addEventListener('blur', () => { setTimeout(() => { if (activeSuggestInput === inputEl) closeSongSuggestDropdown(); }, 120); });
+    inputEl.addEventListener('keydown', (ev) => {
+      if (!isEnabledFn()) return;
+      const menu = inputEl.parentElement && inputEl.parentElement.querySelector('.sl-suggest-dropdown');
+      if (ev.key === 'ArrowDown' && menu && currentSuggestItems.length) {
+        ev.preventDefault();
+        activeSuggestIdx = (activeSuggestIdx + 1) % currentSuggestItems.length;
+        highlightSuggestOption(menu);
+      } else if (ev.key === 'ArrowUp' && menu && currentSuggestItems.length) {
+        ev.preventDefault();
+        activeSuggestIdx = (activeSuggestIdx - 1 + currentSuggestItems.length) % currentSuggestItems.length;
+        highlightSuggestOption(menu);
+      } else if (ev.key === 'Escape' && menu) {
+        ev.preventDefault();
+        closeSongSuggestDropdown();
+      } else if (ev.key === 'Enter') {
+        if (menu && activeSuggestIdx >= 0 && currentSuggestItems[activeSuggestIdx]) {
+          ev.preventDefault();
+          onSelect(currentSuggestItems[activeSuggestIdx].title);
+          closeSongSuggestDropdown();
+        } else if (typeof onEnterNextRow === 'function') {
+          ev.preventDefault();
+          closeSongSuggestDropdown();
+          onEnterNextRow();
+        }
+      }
+    });
+  }
+
+  function isSequentialNumericOrders(rows) {
+    if (!rows.length) return false;
+    return rows.every((r, i) => String(r.order || '').trim() === String(i + 1));
+  }
+
+  function resetSlBuilder(defaultCount = 3) {
+    slBuilderRows = Array.from({ length: defaultCount }, () => ({ _uid: '', order: '', title: '', collab: '', isOneChorus: false }));
+    renderSlBuilderRows();
+  }
+
+  window.applySessionCollabToAllSlRows = function () {
+    const val = (el('editFieldCollab')?.value || '').trim();
+    slBuilderRows.forEach(r => { r.collab = val; });
+    renderSlBuilderRows();
+    showToast(val ? `全曲のコラボに「${val}」を反映しました` : '全曲のコラボをクリアしました');
+  };
+
+  function syncHiddenBulkTextarea() {
+    const ta = el('editFieldBulkSongs');
+    if (ta) ta.value = slBuilderRows.map(r => String(r.title || '').replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).join('\n');
+  }
+
+  window.autoNumberSlBuilderRows = function () {
+    slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
+    renderSlBuilderRows();
+  };
+
+  window.clearSlBuilderOrders = function () {
+    slBuilderRows.forEach(r => { r.order = ''; });
+    renderSlBuilderRows();
+  };
+
+  window.toggleSlBuilderPastePanel = function (force) {
+    const p = el('slBuilderPastePanel');
+    if (!p) return;
+    const next = typeof force === 'boolean' ? force : p.classList.contains('hidden');
+    p.classList.toggle('hidden', !next);
+    if (next) el('slBuilderPasteInput')?.focus();
+  };
+
+  window.applySlBuilderBulkPaste = function () {
+    const inp = el('slBuilderPasteInput');
+    if (!inp) return;
+    const parsedLines = String(inp.value || '').split(/[\r\n]+/).map(parsePastedSetlistLine).filter(Boolean);
+    if (!parsedLines.length) return;
+    const cat = buildRegisteredSongCatalog();
+    const mapped = parsedLines.map(item => {
+      let t = item.title;
+      if (!(t in cat.exactCounts)) {
+        const nk = normalizeSongMatchKey(t);
+        if (nk && cat.byNorm[nk]) t = cat.byNorm[nk];
+      }
+      return { _uid: '', order: item.order, title: t, collab: '', isOneChorus: false };
+    });
+    const existingNonEmpty = slBuilderRows.filter(r => String(r.title || '').trim());
+    const hadSeq = existingNonEmpty.length > 0 && isSequentialNumericOrders(existingNonEmpty);
+    const anyPastedOrder = mapped.some(r => r.order !== '');
+    if (hadSeq && !anyPastedOrder) {
+      mapped.forEach((r, i) => { r.order = String(existingNonEmpty.length + i + 1); });
+    }
+    slBuilderRows = [...existingNonEmpty, ...mapped];
+    inp.value = '';
+    toggleSlBuilderPastePanel(false);
+    renderSlBuilderRows();
+  };
+
+  window.addSlBuilderRow = function (focusNew = false) {
+    let nextOrd = '';
+    if (slBuilderRows.length > 0) {
+      const prevOrd = String(slBuilderRows[slBuilderRows.length - 1].order || '').trim();
+      if (/^\d+$/.test(prevOrd)) nextOrd = String(parseInt(prevOrd, 10) + 1);
+    }
+    slBuilderRows.push({ _uid: '', order: nextOrd, title: '', collab: '', isOneChorus: false });
+    renderSlBuilderRows();
+    if (focusNew) {
+      const inputs = document.querySelectorAll('#slBuilderRowsWrap input[data-sl-title]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }
+  };
+
+  window.moveSlBuilderRow = function (idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= slBuilderRows.length) return;
+    const wasSeq = isSequentialNumericOrders(slBuilderRows);
+    const tmp = slBuilderRows[idx];
+    slBuilderRows[idx] = slBuilderRows[target];
+    slBuilderRows[target] = tmp;
+    if (wasSeq) slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
+    renderSlBuilderRows();
+  };
+
+  window.removeSlBuilderRow = function (idx) {
+    const wasSeq = isSequentialNumericOrders(slBuilderRows);
+    if (slBuilderRows.length <= 1) {
+      slBuilderRows[0] = { _uid: '', order: '', title: '', collab: '', isOneChorus: false };
+    } else {
+      slBuilderRows.splice(idx, 1);
+      if (wasSeq) slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
+    }
+    renderSlBuilderRows();
+  };
+
+  window.applyRowCanonicalSong = function (idx, canonical) {
+    if (!slBuilderRows[idx]) return;
+    slBuilderRows[idx].title = canonical;
+    renderSlBuilderRows();
+  };
+
+  function renderSlBuilderRows() {
+    const wrap = el('slBuilderRowsWrap');
+    if (!wrap) return;
+    closeSongSuggestDropdown();
+
+    wrap.innerHTML = slBuilderRows.map((row, idx) => `
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+        <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="曲順" class="w-12 sm:w-14 px-1.5 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）" />
+        <div class="relative flex-1 min-w-[140px]">
+          <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
+        </div>
+        <div data-sl-status="${idx}" class="shrink-0">${buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
+        <input type="text" list="dlCollabPartners" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ" class="w-24 sm:w-28 px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="この曲のコラボ（複数人はカンマ区切り）" />
+        <label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
+          <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
+          <span>ワンコーラス</span>
+        </label>
+        <div class="flex items-center gap-0.5 shrink-0">
+          <button type="button" onclick="moveSlBuilderRow(${idx}, -1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="上へ">↑</button>
+          <button type="button" onclick="moveSlBuilderRow(${idx}, 1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="下へ">↓</button>
+          <button type="button" onclick="removeSlBuilderRow(${idx})" class="w-6 h-6 rounded-[3px] hover:bg-rose-50 text-slate-400 hover:text-rose-600 font-bold text-xs cursor-pointer" title="行を削除">×</button>
+        </div>
+      </div>
+    `).join('');
+
+    wrap.querySelectorAll('input[data-sl-order]').forEach(inp => {
+      const idx = Number(inp.getAttribute('data-sl-order'));
+      inp.addEventListener('input', () => { slBuilderRows[idx].order = inp.value.trim(); });
+    });
+    wrap.querySelectorAll('input[data-sl-collab]').forEach(inp => {
+      const idx = Number(inp.getAttribute('data-sl-collab'));
+      inp.addEventListener('input', () => { slBuilderRows[idx].collab = inp.value; });
+    });
+    wrap.querySelectorAll('input[data-sl-onechorus]').forEach(chk => {
+      const idx = Number(chk.getAttribute('data-sl-onechorus'));
+      chk.addEventListener('change', () => { slBuilderRows[idx].isOneChorus = !!chk.checked; });
+    });
+
+    const titleInputs = wrap.querySelectorAll('input[data-sl-title]');
+    titleInputs.forEach((inp, idx) => {
+      const statusBox = wrap.querySelector(`[data-sl-status="${idx}"]`);
+      inp.addEventListener('input', () => {
+        slBuilderRows[idx].title = inp.value;
+        if (statusBox) statusBox.innerHTML = buildSongMatchStatusHtml(inp.value, 'applyRowCanonicalSong', idx);
+        syncHiddenBulkTextarea();
+      });
+      bindSongSuggestEvents(
+        inp,
+        (selectedTitle) => {
+          inp.value = selectedTitle;
+          slBuilderRows[idx].title = selectedTitle;
+          if (statusBox) statusBox.innerHTML = buildSongMatchStatusHtml(selectedTitle, 'applyRowCanonicalSong', idx);
+          syncHiddenBulkTextarea();
+          if (idx + 1 < titleInputs.length) titleInputs[idx + 1].focus();
+          else addSlBuilderRow(true);
+        },
+        () => true,
+        () => {
+          if (idx + 1 < titleInputs.length) titleInputs[idx + 1].focus();
+          else addSlBuilderRow(true);
+        }
+      );
+    });
+
+    syncHiddenBulkTextarea();
+  }
+
+  window.openEditSetlistSession = function (sessionKey) {
+    const sess = finderSetlistSessionsMap && finderSetlistSessionsMap[sessionKey];
+    if (!sess || !sess.rows || !sess.rows.length) return;
+
+    editingSetlistSession = {
+      origUids: new Set(sess.rows.map(r => r._uid)),
+      origKey: sessionKey,
+      origDateStr: sess.dateStr,
+      origStreamTitle: sess.streamTitle,
+      origType: sess.type
+    };
+
+    const firstRow = sess.rows[0];
+    openEditModal('setlist', firstRow._uid, true);
+
+    const badgeEl = el('editingTargetKindBadge');
+    if (badgeEl) badgeEl.textContent = `Setlist（${sess.dateStr} · ${sess.rows.length}曲）を編集中`;
+
+    const stTitleInp = el('editFieldStreamTitle');
+    if (stTitleInp) stTitleInp.value = sess.streamTitle || '';
+    const flagChk = el('editFieldFlag');
+    if (flagChk) flagChk.checked = sess.rows.every(r => isSetlistRowExcluded(r));
+
+    if (el('editFieldCollab')) el('editFieldCollab').value = '';
+    const sortedRows = sortSessionSetlistRows(sess.rows);
+    slBuilderRows = sortedRows.map(r => ({
+      _uid: r._uid || '',
+      order: hasValidTrackOrder(r) ? String(r.trackOrder) : '',
+      title: String(r.title || '').trim(),
+      collab: String(r.collab || '').trim(),
+      isOneChorus: !!r.isOneChorus
+    }));
+    renderSlBuilderRows();
+  };
+
+  // -----------------------------------------------------------------------
   // 7. 新規登録を開く / 個別編集を開く
   // -----------------------------------------------------------------------
   window.openCreateModal = function (defaultKind = null, prefill = {}, keepModalOpen = false) {
     modalMode = 'create';
     editOpenedFromFinder = false;
     currentEditTarget = null;
+    editingSetlistSession = null;
     createSessionAddedCount = 0;
     updateSessionBadgeUI();
     populateDatalists();
@@ -929,6 +1423,8 @@
     el('editFieldIllustrator').value = '';
     el('editFieldMovie').value = '';
     el('editFieldMix').value = '';
+    if (el('editFieldCollab')) el('editFieldCollab').value = '';
+    if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
     isShortExcludeManual = false;
@@ -943,6 +1439,7 @@
     updateStreamLiveTitleSuggestions();
 
     configureModalFieldsForKind(kind);
+    resetSlBuilder(3);
     if (kind === 'full' || kind === 'short') refreshVideoUrlAutoPreview();
 
     if (!keepModalOpen) {
@@ -952,6 +1449,7 @@
 
   window.switchCreateModalKind = function (kind) {
     if (modalMode !== 'create') return;
+    editingSetlistSession = null;
     const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠' };
     el('editFieldTags').value = defaultTags[kind] || '';
     el('editFieldFlag').checked = false;
@@ -962,6 +1460,9 @@
       el('editFieldPlatform').value = 'YouTube';
     }
     configureModalFieldsForKind(kind);
+    if (kind === 'setlist' && (!slBuilderRows.length || slBuilderRows.every(r => !r.title))) {
+      resetSlBuilder(3);
+    }
     if (kind === 'full' || kind === 'short') refreshVideoUrlAutoPreview();
     else updateEditThumbPreviewUI(currentEditThumbValue, '');
   };
@@ -979,6 +1480,7 @@
     editOpenedFromFinder = !!fromFinder;
     finderKind = kind;
     currentEditTarget = { kind, uid };
+    if (kind !== 'setlist') editingSetlistSession = null;
     createSessionAddedCount = 0;
     updateSessionBadgeUI();
     populateDatalists();
@@ -1013,6 +1515,8 @@
     el('editFieldIllustrator').value = item.illustrator || '';
     el('editFieldMovie').value = item.movie || '';
     el('editFieldMix').value = item.mix || '';
+    if (el('editFieldCollab')) el('editFieldCollab').value = item.collab || '';
+    if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = !!item.isOneChorus;
 
     isEventChannelManual = true;
     isShortExcludeManual = true;
@@ -1061,10 +1565,20 @@
 
     const isCreate = modalMode === 'create';
     const titleVal = (el('editFieldTitle')?.value || '').trim();
-    const bulkSongsRaw = (el('editFieldBulkSongs')?.value || '').trim();
+    const isSlSessionEdit = (kind === 'setlist' && !isCreate && !!editingSetlistSession);
+    const sessionCollabDefault = (el('editFieldCollab')?.value || '').trim();
+    const validSlBuilderRows = (kind === 'setlist' && (isCreate || isSlSessionEdit))
+      ? slBuilderRows.map(r => ({
+          _uid: r._uid || '',
+          title: String(r.title || '').replace(/[\r\n]+/g, ' ').trim(),
+          order: parseTrackOrderInput(r.order),
+          collab: String(r.collab || '').trim() || sessionCollabDefault,
+          isOneChorus: !!r.isOneChorus
+        })).filter(r => r.title !== '')
+      : [];
 
     if (isCreate && createSessionAddedCount > 0 && (afterAction === 'export_json' || afterAction === 'save_folder')) {
-      const isEmptyForm = (kind === 'setlist') ? !bulkSongsRaw : !titleVal;
+      const isEmptyForm = (kind === 'setlist') ? validSlBuilderRows.length === 0 : !titleVal;
       if (isEmptyForm) {
         closeEditModal();
         if (afterAction === 'save_folder') await saveToProjectFolder();
@@ -1086,10 +1600,11 @@
     const mm = String(month).padStart(2, '0');
     const dd = String(day).padStart(2, '0');
 
-    if (kind === 'setlist' && isCreate) {
-      if (!bulkSongsRaw) {
-        showToast('歌唱曲リストを入力してください');
-        el('editFieldBulkSongs')?.focus();
+    if (kind === 'setlist' && (isCreate || isSlSessionEdit)) {
+      if (!validSlBuilderRows.length) {
+        showToast('歌唱曲リストを1曲以上入力してください');
+        const firstInp = document.querySelector('#slBuilderRowsWrap input[data-sl-title="0"]');
+        if (firstInp) firstInp.focus();
         return;
       }
     } else if (!titleVal) {
@@ -1145,6 +1660,7 @@
       const hours = Math.round((seconds / 3600) * 1000) / 1000;
       const parsedTags = splitMultiValues(tagsVal);
 
+      const streamCollabVal = (el('editFieldCollab')?.value || '').trim();
       const fields = {
         year, month, day, hour,
         dow: new Date(year, month - 1, day).getDay(),
@@ -1156,6 +1672,7 @@
         hours,
         isError: flagVal
       };
+      if (streamCollabVal) fields.collab = streamCollabVal;
 
       if (isCreate) {
         const rec = { _uid: makeUid('st'), ...fields };
@@ -1165,6 +1682,7 @@
         const item = appData.streams.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!streamCollabVal) delete item.collab;
           applyThumbField(item, 'thumb');
         }
       }
@@ -1198,6 +1716,7 @@
       }
       appData.loadedFlags.song = true;
     } else if (kind === 'short') {
+      const shortCollabVal = (el('editFieldCollab')?.value || '').trim();
       const fields = {
         year, month, day,
         dateStr: `${year}/${mm}/${dd}`,
@@ -1209,6 +1728,7 @@
         category: tagsVal === 'Full関連' ? 'Full関連' : 'Shortのみ',
         isExcluded: flagVal
       };
+      if (shortCollabVal) fields.collab = shortCollabVal;
       if (isCreate) {
         const rec = { _uid: makeUid('sv'), ...fields };
         applyThumbField(rec, 'thumbUrl');
@@ -1217,6 +1737,7 @@
         const item = appData.shortVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!shortCollabVal) delete item.collab;
           applyThumbField(item, 'thumbUrl');
         }
       }
@@ -1246,24 +1767,59 @@
       const normTp = normalizeSetlistType(tagsVal || '歌枠');
       const stTitle = (el('editFieldStreamTitle')?.value || '').trim() || '(無題)';
       if (isCreate) {
-        const songs = bulkSongsRaw.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
-        songs.forEach(songTitle => {
-          appData.setlist.push({
+        validSlBuilderRows.forEach(r => {
+          const rec = {
             _uid: makeUid('sl'),
             year, month, day,
             dateStr: `${year}/${mm}/${dd}`,
             sortKey: `${year}${mm}${dd}`,
             streamTitle: stTitle,
             type: normTp,
-            title: songTitle,
+            title: r.title,
             url: '',
             isExcluded: flagVal
-          });
+          };
+          if (r.order !== null) rec.trackOrder = r.order;
+          if (r.collab) rec.collab = r.collab;
+          if (r.isOneChorus) rec.isOneChorus = true;
+          appData.setlist.push(rec);
         });
-        changedCount = songs.length;
+        changedCount = validSlBuilderRows.length;
+      } else if (isSlSessionEdit) {
+        const origSet = editingSetlistSession.origUids;
+        const prevList = appData.setlist || [];
+        let insertPos = prevList.findIndex(x => x && origSet.has(x._uid));
+        if (insertPos < 0) insertPos = prevList.length;
+
+        const remaining = prevList.filter(x => !(x && origSet.has(x._uid)));
+        const newRecords = validSlBuilderRows.map(r => {
+          const rec = {
+            _uid: r._uid || makeUid('sl'),
+            year, month, day,
+            dateStr: `${year}/${mm}/${dd}`,
+            sortKey: `${year}${mm}${dd}`,
+            streamTitle: stTitle,
+            type: normTp,
+            title: r.title,
+            url: '',
+            isExcluded: flagVal
+          };
+          if (r.order !== null) rec.trackOrder = r.order;
+          if (r.collab) rec.collab = r.collab;
+          if (r.isOneChorus) rec.isOneChorus = true;
+          return rec;
+        });
+
+        const clampedPos = Math.min(insertPos, remaining.length);
+        remaining.splice(clampedPos, 0, ...newRecords);
+        appData.setlist = remaining;
+        changedCount = newRecords.length;
+        editingSetlistSession = null;
       } else {
         const item = appData.setlist.find(x => x._uid === currentEditTarget.uid);
         if (item) {
+          const singleCollab = (el('editFieldCollab')?.value || '').trim();
+          const singleOneChorus = !!el('editFieldOneChorus')?.checked;
           Object.assign(item, {
             year, month, day,
             dateStr: `${year}/${mm}/${dd}`,
@@ -1273,6 +1829,10 @@
             streamTitle: stTitle,
             isExcluded: flagVal
           });
+          if (singleCollab) item.collab = singleCollab;
+          else delete item.collab;
+          if (singleOneChorus) item.isOneChorus = true;
+          else delete item.isOneChorus;
         }
       }
       appData.loadedFlags.setlist = true;
@@ -1301,6 +1861,8 @@
       populateDatalists();
       el('editFieldTitle').value = '';
       el('editFieldBulkSongs').value = '';
+      if (el('editFieldCollab')) el('editFieldCollab').value = '';
+      if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
       el('editFieldUrl').value = '';
       el('editDurH').value = '';
       el('editDurM').value = '';
@@ -1309,7 +1871,13 @@
       if (el('editThumbFileInput')) el('editThumbFileInput').value = '';
       if (kind === 'full' || kind === 'short') refreshVideoUrlAutoPreview();
       else updateEditThumbPreviewUI('', '');
-      (kind === 'setlist' ? el('editFieldBulkSongs') : el('editFieldTitle'))?.focus();
+      if (kind === 'setlist') {
+        resetSlBuilder(3);
+        const firstInp = document.querySelector('#slBuilderRowsWrap input[data-sl-title="0"]');
+        if (firstInp) firstInp.focus();
+      } else {
+        el('editFieldTitle')?.focus();
+      }
       showToast(`${meta.label} を追加しました（続けて入力できます）`);
       return;
     }
@@ -1333,6 +1901,25 @@
   };
 
   window.deleteCurrentEditItem = function () {
+    if (editingSetlistSession) {
+      const stTitle = (el('editFieldStreamTitle')?.value || editingSetlistSession.origStreamTitle || '(無題)').trim();
+      const cnt = editingSetlistSession.origUids.size;
+      if (!window.confirm(`セットリスト「${stTitle}」（${editingSetlistSession.origDateStr}・${cnt}曲）を削除しますか？`)) return;
+
+      const origSet = editingSetlistSession.origUids;
+      appData.setlist = (appData.setlist || []).filter(x => !(x && origSet.has(x._uid)));
+      editingSetlistSession = null;
+
+      saveStateToLocal();
+      refreshYearSelectors();
+      updateLoadedStatusUI();
+      renderAll();
+      markPendingChanges(cnt);
+      showToast(`セットリスト（${cnt}曲）を削除しました`);
+      openManageEditModal('setlist', true);
+      return;
+    }
+
     if (modalMode !== 'edit' || !currentEditTarget) return;
     const { kind, uid } = currentEditTarget;
     const meta = KIND_META[kind] || KIND_META.stream;
@@ -1363,6 +1950,14 @@
     upgradeEditModalDom();
     setupBottomRightControls();
     wrapExportFunctions();
+    if (typeof window.closeEditModal === 'function') {
+      const origClose = window.closeEditModal;
+      window.closeEditModal = function () {
+        editingSetlistSession = null;
+        closeSongSuggestDropdown();
+        return origClose.apply(this, arguments);
+      };
+    }
   }
 
   if (document.readyState === 'loading') {

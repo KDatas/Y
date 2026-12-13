@@ -119,8 +119,8 @@ const barCenterLabelPlugin = {
             ctx.fillStyle = isDarkMode() ? '#e2e8f0' : '#334155';
             ctx.shadowColor = 'transparent';
             ctx.shadowBlur = 0;
-            ctx.font = '800 9.5px "Inter", "Noto Sans JP", sans-serif';
-            ctx.fillText(textVal, barEl.x, Math.max(12, barEl.y - 3));
+            ctx.font = '800 9px "Inter", "Noto Sans JP", sans-serif';
+            ctx.fillText(textVal, barEl.x, Math.max(10, barEl.y - 2));
           }
         });
       });
@@ -151,18 +151,14 @@ function softenColorForLightMode(col) {
       case b: h = ((r - g) / d + 4) / 6; break;
     }
   }
-  // グレー系はそのまま返す
   if (s < 0.15) return col;
-  // 濁りを抑え、白背景でクリアに見える明るめパステル〜ミディアムトーンへ補正
   const deg = h * 360;
   let newS = Math.min(Math.max(s * 0.82, 0.52), 0.76);
   let newL = Math.max(0.62, Math.min(0.70, l * 0.45 + 0.42));
-  // 黄色〜オレンジ系は暗くすると茶色く濁るため、明るさと鮮やかさを維持
   if (deg >= 25 && deg <= 75) {
     newS = Math.min(Math.max(s * 0.85, 0.65), 0.78);
     newL = 0.66;
   } else if (deg >= 110 && deg <= 175) {
-    // 緑・シアン系は爽やかなセージ〜ミント寄り
     newS = Math.min(Math.max(s * 0.75, 0.48), 0.65);
     newL = 0.62;
   }
@@ -195,6 +191,17 @@ function createChart(key, canvasId, config) {
     }
     const canvas = document.getElementById(canvasId);
     if (!canvas) return null;
+
+    // 全タブ共通：棒グラフの角丸を0（直角）に統一し、積み上げ時の段差・くびれを完全防止
+    if (config && config.data && Array.isArray(config.data.datasets)) {
+      config.data.datasets.forEach(ds => {
+        const isBar = (ds.type || config.type) === 'bar';
+        if (isBar) {
+          ds.borderRadius = 0;
+          ds.borderWidth = 0;
+        }
+      });
+    }
 
     if (!isDarkMode() && config) {
       if (config.data && Array.isArray(config.data.datasets)) {
@@ -241,4 +248,3 @@ function createChart(key, canvasId, config) {
     return null;
   }
 }
-

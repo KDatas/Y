@@ -159,7 +159,7 @@ function switchTab(tabId) {
 function renderAll() {
   const titleEl = document.getElementById('reportTitle');
   if (titleEl) {
-    titleEl.textContent = selectedYear === 'all' ? '全期間 活動レポート' : `${selectedYear}年 活動レポート`;
+    titleEl.textContent = selectedYear === 'all' ? '全期間 Report' : `${selectedYear}年 Report`;
   }
   const sb = document.getElementById('sampleDataNotice');
   if (sb) sb.classList.toggle('hidden', !(appData && appData.isSample));
@@ -190,7 +190,6 @@ function renderTopKPIs() {
   const totalSec = streams.reduce((a, b) => a + getStreamSeconds(b), 0);
   const fulls = filterBySelectedYear(appData.fullVideos).filter(v => !isFullVideoExcluded(v));
   const shorts = filterBySelectedYear(appData.shortVideos).filter(s => !s.isExcluded);
-  const singingStreams = streams.filter(isSingingStream);
   const setlists = filterBySelectedYear(appData.setlist).filter(r => !isSetlistRowExcluded(r));
   const events = filterBySelectedYear(appData.events);
 
@@ -213,20 +212,6 @@ function renderTopKPIs() {
     : `月平均 ${hAvg}h`;
   kpiHoursSub.title = `合計 ${formatSecondsHMS(totalSec)}`;
 
-  document.getElementById('kpiFullVideos').textContent = fulls.length.toLocaleString();
-  document.getElementById('kpiShortBadge').textContent = `Short ${shorts.length}本`;
-  const fAvg = (fulls.length / mDiv).toFixed(1);
-  document.getElementById('kpiFullSub').textContent = showForecast
-    ? `月平均 ${fAvg}本 / 年間予測 ${Math.round((fulls.length / mDiv) * 12)}本`
-    : `月平均 ${fAvg}本`;
-
-  document.getElementById('kpiSinging').textContent = singingStreams.length.toLocaleString();
-  document.getElementById('kpiSongsBadge').textContent = `計${setlists.length}曲`;
-  const sgAvg = (singingStreams.length / mDiv).toFixed(1);
-  document.getElementById('kpiSingingSub').textContent = showForecast
-    ? `月平均 ${sgAvg}回 / 年間予測 ${Math.round((singingStreams.length / mDiv) * 12)}回`
-    : `月平均 ${sgAvg}回`;
-
   document.getElementById('kpiEvents').textContent = events.length.toLocaleString();
   const evTypeCounts = {};
   events.forEach(e => {
@@ -240,4 +225,33 @@ function renderTopKPIs() {
   const evBrk = document.getElementById('kpiEventsBreakdown');
   evBrk.textContent = events.length ? evBreakdownText : '内訳：-';
   evBrk.title = events.length ? evBreakdownText : '内訳：-';
+
+  document.getElementById('kpiFullVideos').textContent = fulls.length.toLocaleString();
+  const fAvg = (fulls.length / mDiv).toFixed(1);
+  document.getElementById('kpiFullSub').textContent = showForecast
+    ? `月平均 ${fAvg}本 / 年間予測 ${Math.round((fulls.length / mDiv) * 12)}本`
+    : `月平均 ${fAvg}本`;
+
+  const kpiShortEl = document.getElementById('kpiShortVideos');
+  if (kpiShortEl) kpiShortEl.textContent = shorts.length.toLocaleString();
+  const shAvg = (shorts.length / mDiv).toFixed(1);
+  const kpiShortSub = document.getElementById('kpiShortSub');
+  if (kpiShortSub) {
+    kpiShortSub.textContent = showForecast
+      ? `月平均 ${shAvg}本 / 年間予測 ${Math.round((shorts.length / mDiv) * 12)}本`
+      : `月平均 ${shAvg}本`;
+  }
+
+  const singingStreams = streams.filter(isSingingStream);
+  const kpiSingingEl = document.getElementById('kpiSinging');
+  if (kpiSingingEl) kpiSingingEl.textContent = singingStreams.length.toLocaleString();
+  const kpiSongsBadgeEl = document.getElementById('kpiSongsBadge');
+  if (kpiSongsBadgeEl) kpiSongsBadgeEl.textContent = `計${setlists.length}曲`;
+  const sgAvg = (singingStreams.length / mDiv).toFixed(1);
+  const kpiSingingSub = document.getElementById('kpiSingingSub');
+  if (kpiSingingSub) {
+    kpiSingingSub.textContent = showForecast
+      ? `月平均 ${sgAvg}回 / 年間予測 ${Math.round((singingStreams.length / mDiv) * 12)}回`
+      : `月平均 ${sgAvg}回`;
+  }
 }

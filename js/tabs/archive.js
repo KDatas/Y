@@ -167,8 +167,8 @@ function renderArchiveComparison() {
         }
       ]
     : [
-        { label: `${yA}年`, data: arrA, backgroundColor: '#9333ea', borderRadius: 4, maxBarThickness: 18 },
-        { label: labelB, data: arrB, backgroundColor: '#0ea5e9', borderRadius: 4, maxBarThickness: 18 }
+        { label: `${yA}年`, data: arrA, backgroundColor: '#9333ea', borderRadius: 0, maxBarThickness: 18 },
+        { label: labelB, data: arrB, backgroundColor: '#0ea5e9', borderRadius: 0, maxBarThickness: 18 }
       ];
 
   createChart('archiveCompare', 'chartArchiveCompare', {
@@ -501,8 +501,8 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     data: {
       labels: pairCategories.map(c => c.label),
       datasets: [
-        { label: `${yA}年`, data: pairValsA, backgroundColor: '#9333ea', borderRadius: 4, maxBarThickness: 14 },
-        { label: labelB, data: pairValsB, backgroundColor: '#0ea5e9', borderRadius: 4, maxBarThickness: 14 }
+        { label: `${yA}年`, data: pairValsA, backgroundColor: '#9333ea', borderRadius: 0, maxBarThickness: 14 },
+        { label: labelB, data: pairValsB, backgroundColor: '#0ea5e9', borderRadius: 0, maxBarThickness: 14 }
       ]
     },
     options: {
@@ -570,7 +570,7 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
       return tot > 0 ? Math.round((raw / tot) * 1000) / 10 : 0;
     }),
     backgroundColor: cat.color,
-    borderRadius: 2,
+    borderRadius: 0,
     maxBarThickness: 32
   }));
 

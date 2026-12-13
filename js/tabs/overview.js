@@ -11,8 +11,8 @@ function toggleKpiSection() {
   if (chev) chev.textContent = isKpiVisible ? '▲' : '▼';
   if (btn) {
     btn.className = isKpiVisible
-      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-100 transition cursor-pointer'
-      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold text-slate-400 hover:text-purple-700 hover:bg-purple-50 border border-transparent transition cursor-pointer';
+      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer'
+      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-slate-500 hover:text-purple-700 hover:bg-purple-50 border border-purple-200/40 cursor-pointer';
   }
 }
 
@@ -31,6 +31,24 @@ document.addEventListener('click', (e) => {
 });
 
 let overviewAllYearsState = 'default'; // 'default' | 'all' | 'none'
+let overviewStreamMetric = 'hours'; // 'hours' | 'streams'
+
+function updateOverviewStreamMetricUI() {
+  const bH = document.getElementById('ovStreamMetricBtn-hours');
+  const bS = document.getElementById('ovStreamMetricBtn-streams');
+  if (bH) bH.className = overviewStreamMetric === 'hours' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bS) bS.className = overviewStreamMetric === 'streams' ? 'seg-sm-on' : 'seg-sm-off';
+  const titleEl = document.getElementById('ovStreamChartTitle');
+  if (titleEl) {
+    titleEl.textContent = overviewStreamMetric === 'streams' ? '月別 配信回数' : '月別 配信時間 (h)';
+  }
+}
+
+function setOverviewStreamMetric(metric) {
+  overviewStreamMetric = metric === 'streams' ? 'streams' : 'hours';
+  updateOverviewStreamMetricUI();
+  renderOverviewSection();
+}
 
 function updateOverviewAllYearsBtn() {
   ['default', 'all', 'none'].forEach(st => {
@@ -111,6 +129,7 @@ function buildMonthlyMatrix(years) {
 
 function renderOverviewSection() {
   updateOverviewAllYearsBtn();
+  updateOverviewStreamMetricUI();
   const years = getAvailableYears();
   const matrix = buildMonthlyMatrix(years);
   const targetYear = selectedYear === 'all' ? years[0] : Number(selectedYear);
@@ -130,11 +149,15 @@ function renderOverviewSection() {
   const getYearLineColor = (y) => yearLineColors[y] || hashColor(`${y}年`);
   const hasYearData = (y, key) => matrix[y] && matrix[y][key].some(v => v > 0);
 
+  const streamCfg = overviewStreamMetric === 'streams'
+    ? { chartKey: 'ov_stream', key: 'streams', canvas: 'chartOvStream', badge: 'ovStreamBadge', color: '#6366f1', unit: '回', fixed1: false, title: '配信回数' }
+    : { chartKey: 'ov_stream', key: 'hours',   canvas: 'chartOvStream', badge: 'ovStreamBadge', color: '#9333ea', unit: 'h',  fixed1: true,  title: '配信時間' };
+
   const configs = [
-    { key: 'hours',   canvas: 'chartOvHours',   badge: 'ovHoursBadge',   color: '#9333ea', unit: 'h', fixed1: true,  title: '配信時間' },
-    { key: 'streams', canvas: 'chartOvStreams', badge: 'ovStreamsBadge', color: '#6366f1', unit: '回', fixed1: false, title: '配信回数' },
-    { key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    color: '#d946ef', unit: '本', fixed1: false, title: 'Full動画' },
-    { key: 'singing', canvas: 'chartOvSinging', badge: 'ovSingingBadge', color: '#ec4899', unit: '回', fixed1: false, title: '歌枠回数' }
+    streamCfg,
+    { chartKey: 'ov_events', key: 'events', canvas: 'chartOvEvents', badge: 'ovEventsBadge', color: '#e11d48', unit: '回', fixed1: false, title: 'イベント' },
+    { chartKey: 'ov_full',   key: 'full',   canvas: 'chartOvFull',   badge: 'ovFullBadge',   color: '#d946ef', unit: '本', fixed1: false, title: 'Full動画' },
+    { chartKey: 'ov_short',  key: 'short',  canvas: 'chartOvShort',  badge: 'ovShortBadge',  color: '#ec4899', unit: '本', fixed1: false, title: 'Short動画' }
   ];
 
   configs.forEach(cfg => {
@@ -164,7 +187,7 @@ function renderOverviewSection() {
         label: selectedYear === 'all' ? '全期間合計' : `${targetYear}年`,
         data: curArr,
         backgroundColor: cfg.color,
-        borderRadius: 5,
+        borderRadius: 0,
         maxBarThickness: 26,
         order: 2
       });
@@ -262,7 +285,7 @@ function renderOverviewSection() {
       }
     }
 
-    createChart(`ov_${cfg.key}`, cfg.canvas, {
+    createChart(cfg.chartKey, cfg.canvas, {
       type: 'bar',
       data: { labels: monthsLabel, datasets },
       options: {
@@ -277,8 +300,10 @@ function renderOverviewSection() {
           const lbl = clickedYear ? `${clickedYear}年${m}月` : (selectedYear === 'all' ? `全期間 ${m}月` : `${targetYear}年${m}月`);
           if (cfg.key === 'full') {
             showVideoDetailModal(`${lbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'full');
-          } else if (cfg.key === 'singing') {
-            showStreamDetailModal(`${lbl} 歌枠一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m && isSingingStream(s)));
+          } else if (cfg.key === 'short') {
+            showVideoDetailModal(`${lbl} Short動画一覧`, appData.shortVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'short');
+          } else if (cfg.key === 'events') {
+            showEventDetailModal(`${lbl} イベント一覧`, appData.events.filter(e => targetYears.includes(e.year) && e.month === m));
           } else {
             showStreamDetailModal(`${lbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m));
           }

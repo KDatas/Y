@@ -486,12 +486,13 @@ function updateLoadedStatusUI() {
       ['Streaming', appData.loadedFlags.streaming, appData.streams.length],
       ['Song', appData.loadedFlags.song, appData.fullVideos.length],
       ['Short', appData.loadedFlags.short, appData.shortVideos.length],
-      ['Set list', appData.loadedFlags.setlist, appData.setlist.length],
-      ['Ivent', appData.loadedFlags.event, appData.events.length]
+      ['Setlist', appData.loadedFlags.setlist, appData.setlist.length],
+      ['Event', appData.loadedFlags.event, appData.events.length]
     ];
     statusEl.innerHTML = items.map(([name, ok, cnt]) => {
-      const cls = ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold' : 'bg-slate-100 text-slate-500';
-      return `<span class="px-2 py-0.5 rounded-full ${cls}">${name}: ${ok ? `読込済(${cnt})` : '未読込'}</span>`;
+      const cls = ok ? 'loaded-chip-ok font-bold' : 'loaded-chip-idle font-semibold';
+      const dotCls = ok ? 'bg-emerald-500' : 'bg-slate-400';
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] text-[11px] ${cls}"><span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span><span>${name}</span><span class="font-mono opacity-90">${ok ? `読込済 (${cnt})` : '未読込'}</span></span>`;
     }).join('');
   }
   if (typeof updateEmbeddedThumbCountBadge === 'function') {

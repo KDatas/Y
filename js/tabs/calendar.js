@@ -143,8 +143,8 @@ function renderAutoCalThumbFilters() {
       const hidden = autoCalThumbHiddenSources.has(src.key);
       const style = !hidden
         ? `background-color:${src.color}; color:#ffffff; border:1px solid ${src.color};`
-        : `background-color:transparent; color:${src.color}; border:1px solid ${src.color}66; opacity:0.5;`;
-      return `<button type="button" onclick="autoCalToggleThumbSource('${src.key}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer" style="${style}" title="クリックで「${src.label}」のサムネ表示をON/OFF">${src.emoji} ${src.label} (${thumbCnt})</button>`;
+        : `background-color:transparent; color:${getReadableTagTextColor(src.color)}; border:1px solid ${src.color}55; opacity:0.55;`;
+      return `<button type="button" onclick="autoCalToggleThumbSource('${src.key}')" class="px-2.5 py-0.5 rounded-[3px] text-[11px] font-bold cursor-pointer" style="${style}">${escapeHtml(src.label)} (${thumbCnt})</button>`;
     }).join('');
   }
 
@@ -167,9 +167,9 @@ function renderAutoCalThumbFilters() {
           const tCnt = tagThumbCounts[tag] || 0;
           const style = !hidden
             ? `background-color:${c}; color:#ffffff; border:1px solid ${c};`
-            : `background-color:transparent; color:${c}; border:1px solid ${c}66; opacity:0.5;`;
+            : `background-color:transparent; color:${getReadableTagTextColor(c)}; border:1px solid ${c}55; opacity:0.55;`;
           const safeTag = escapeHtml(tag).replace(/'/g, "\\'");
-          return `<button type="button" onclick="autoCalToggleThumbStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer" style="${style}" title="クリックで「${escapeHtml(tag)}」のサムネ表示をON/OFF">${escapeHtml(tag)} (${tCnt})</button>`;
+          return `<button type="button" onclick="autoCalToggleThumbStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${style}">${escapeHtml(tag)} (${tCnt})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">配信データなし</span>';
   }
@@ -177,27 +177,35 @@ function renderAutoCalThumbFilters() {
   const btnText = document.getElementById('autoCalThumbBtnText');
   const toggleBtn = document.getElementById('autoCalThumbToggleBtn');
   if (btnText) {
-    const allSrcOff = AUTO_CAL_SOURCES.every(s => autoCalThumbHiddenSources.has(s.key));
-    const hiddenTotal = autoCalThumbHiddenSources.size + autoCalThumbHiddenStreamTags.size;
-    const isDefaultState =
-      autoCalThumbHiddenSources.size === 0 &&
-      autoCalThumbHiddenStreamTags.size === AUTO_CAL_DEFAULT_THUMB_HIDDEN_TAGS.length &&
-      AUTO_CAL_DEFAULT_THUMB_HIDDEN_TAGS.every(k => autoCalThumbHiddenStreamTags.has(k));
-    if (allSrcOff) {
-      btnText.textContent = 'サムネ (OFF)';
-    } else if (hiddenTotal === 0) {
-      btnText.textContent = 'サムネ (全ON)';
-    } else if (isDefaultState) {
-      btnText.textContent = 'サムネ (初期設定)';
-    } else if (autoCalThumbHiddenSources.size === 1 && autoCalThumbHiddenSources.has('stream') && autoCalThumbHiddenStreamTags.size === 0) {
-      btnText.textContent = 'サムネ (動画・イベント)';
+    const streamTagSet = new Set();
+    rawItems.filter(it => it.source === 'stream').forEach(it => { (it.tags || []).forEach(t => streamTagSet.add(t)); });
+    const streamTags = Array.from(streamTagSet);
+
+    let onCount = 0;
+    let offCount = 0;
+    AUTO_CAL_SOURCES.filter(s => s.key !== 'stream').forEach(s => {
+      if (autoCalThumbHiddenSources.has(s.key)) offCount += 1;
+      else onCount += 1;
+    });
+    if (streamTags.length > 0) {
+      streamTags.forEach(tag => {
+        const isOff = autoCalThumbHiddenSources.has('stream') || autoCalThumbHiddenStreamTags.has(normalizeCalTagKey(tag));
+        if (isOff) offCount += 1;
+        else onCount += 1;
+      });
     } else {
-      btnText.textContent = `サムネ (${hiddenTotal}件OFF)`;
+      if (autoCalThumbHiddenSources.has('stream')) offCount += 1;
+      else onCount += 1;
     }
+
+    if (offCount === 0) btnText.textContent = `サムネ (${onCount}件ON)`;
+    else if (onCount === 0) btnText.textContent = `サムネ (${offCount}件OFF)`;
+    else btnText.textContent = `サムネ (ON ${onCount} / OFF ${offCount})`;
+
     if (toggleBtn) {
-      toggleBtn.className = allSrcOff
-        ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-xs font-bold text-slate-500 transition cursor-pointer whitespace-nowrap'
-        : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-xs font-bold text-purple-800 transition cursor-pointer whitespace-nowrap';
+      toggleBtn.className = onCount === 0
+        ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-slate-500 cursor-pointer whitespace-nowrap'
+        : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap';
     }
   }
 }
@@ -322,7 +330,7 @@ function getAutoCalYearRawItems(year) {
       year: s.year, month: s.month, day: s.day,
       sortKey: s.sortKey || `${year}${mm}${dd}0000`,
       title: s.title,
-      sub: timePart ? `${timePart} · ${tags.join('/')}` : tags.join('/'),
+      sub: [timePart, tags.join('/'), s.collab ? `コラボ:${s.collab}` : ''].filter(Boolean).join(' · '),
       tags,
       emoji: tags.some(t => /歌枠|カラオケ/i.test(t)) ? '🎤' : (tags.some(t => /ゲーム/i.test(t)) ? '🎮' : '🎙️'),
       color: getStreamCatColor(primaryTag),
@@ -343,7 +351,7 @@ function getAutoCalYearRawItems(year) {
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0001`,
       title: v.title,
-      sub: v.type || 'Solo',
+      sub: [v.type || 'Solo', getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       emoji: '🎵',
       color: getFullTypeColor(v.type),
@@ -364,7 +372,7 @@ function getAutoCalYearRawItems(year) {
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0002`,
       title: v.title,
-      sub: v.category || 'Shortのみ',
+      sub: [v.category || 'Shortのみ', getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       emoji: '💿',
       color: getShortCatColor(v.category),
@@ -456,9 +464,7 @@ function renderAutoCalendarSection() {
   if (yearLabel) yearLabel.textContent = `${autoCalYear}年`;
 
   const monthNavWrap = document.getElementById('calMonthNavWrap');
-  if (monthNavWrap) {
-    monthNavWrap.classList.toggle('hidden', autoCalViewMode !== 'month');
-  }
+  if (monthNavWrap) monthNavWrap.classList.toggle('hidden', autoCalViewMode !== 'month');
 
   const monthPillsEl = document.getElementById('autoCalMonthPills');
   if (monthPillsEl) {
@@ -466,8 +472,8 @@ function renderAutoCalendarSection() {
       const m = i + 1;
       const active = m === autoCalMonth;
       const cls = active
-        ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap'
-        : 'px-2 py-0.5 rounded-lg text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap';
+        ? 'px-1.5 py-0.5 text-[11px] font-bold text-purple-700 border-b-2 border-purple-600 cursor-pointer whitespace-nowrap'
+        : 'px-1.5 py-0.5 text-[11px] font-bold text-slate-600 hover:text-purple-700 border-b-2 border-transparent cursor-pointer whitespace-nowrap';
       return `<button type="button" onclick="autoCalSelectMonth(${m})" class="${cls}">${m}月</button>`;
     }).join('');
   }
@@ -487,19 +493,15 @@ function renderAutoCalFilters() {
       const hidden = autoCalHiddenSources.has(src.key);
       const style = !hidden
         ? `background-color:${src.color}; color:#ffffff; border:1px solid ${src.color};`
-        : `background-color:transparent; color:${src.color}; border:1px solid ${src.color}66; opacity:0.5;`;
-      return `<button type="button" onclick="autoCalToggleSource('${src.key}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer" style="${style}">${src.emoji} ${src.label} (${cnt})</button>`;
+        : `background-color:transparent; color:${getReadableTagTextColor(src.color)}; border:1px solid ${src.color}55; opacity:0.55;`;
+      return `<button type="button" onclick="autoCalToggleSource('${src.key}')" class="px-2.5 py-0.5 rounded-[3px] text-[11px] font-bold cursor-pointer" style="${style}">${escapeHtml(src.label)} (${cnt})</button>`;
     }).join('');
   }
 
   const tagWrap = document.getElementById('autoCalStreamTagFilters');
   if (tagWrap) {
     const tagCounts = {};
-    rawItems.filter(it => it.source === 'stream').forEach(it => {
-      (it.tags || []).forEach(t => {
-        tagCounts[t] = (tagCounts[t] || 0) + 1;
-      });
-    });
+    rawItems.filter(it => it.source === 'stream').forEach(it => { (it.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; }); });
     const tagEntries = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
     tagWrap.innerHTML = tagEntries.length
       ? tagEntries.map(([tag, cnt]) => {
@@ -507,9 +509,9 @@ function renderAutoCalFilters() {
           const c = getStreamCatColor(tag);
           const style = !hidden
             ? `background-color:${c}; color:#ffffff; border:1px solid ${c};`
-            : `background-color:transparent; color:${c}; border:1px solid ${c}66; opacity:0.5;`;
+            : `background-color:transparent; color:${getReadableTagTextColor(c)}; border:1px solid ${c}55; opacity:0.55;`;
           const safeTag = escapeHtml(tag).replace(/'/g, "\\'");
-          return `<button type="button" onclick="autoCalToggleStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer" style="${style}">${escapeHtml(tag)} (${cnt})</button>`;
+          return `<button type="button" onclick="autoCalToggleStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${style}">${escapeHtml(tag)} (${cnt})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">配信データなし</span>';
   }
@@ -672,37 +674,29 @@ function openAutoCalDayModal(dateKey) {
   const dows = ['日', '月', '火', '水', '木', '金', '土'];
   const dowStr = dows[new Date(y, m - 1, d).getDay()];
   const holName = autoCalHolidays[dateKey];
-  const titleStr = `📅 ${y}年${m}月${d}日 (${dowStr})${holName ? ` · ${holName}` : ''}`;
+  const titleStr = `${y}年${m}月${d}日 (${dowStr})${holName ? ` · ${holName}` : ''}`;
 
   const html = items.length
-    ? `<div class="space-y-2">
+    ? `<div class="divide-y divide-slate-100">
         ${items.map(it => {
           const isExcl = !!it.isExcluded;
           let thumbHtml = '';
           if (!isExcl) {
             if ((it.source === 'stream' || it.source === 'event') && it.raw && String(it.raw.thumb || '').trim()) {
-              thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos);
+              thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid);
             } else if ((it.source === 'full' || it.source === 'short') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {
-              thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl, it.raw.thumbPos);
+              thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl, it.raw.thumbPos, it.raw._uid);
             }
           }
           const cleanTitle = String(it.title || '').replace(/\r?\n+/g, ' ').trim();
-          const cardCls = isExcl ? 'rounded-xl border cal-item-excluded' : 'rounded-xl bg-slate-50/80 border border-slate-100';
-          return `
-          <div class="${cardCls}">
-            <div class="flex items-center justify-between gap-2.5 p-2.5">
-              <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                ${thumbHtml}
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-start gap-1.5">
-                    <span class="text-sm shrink-0 ${isExcl ? 'opacity-60' : ''}">${it.emoji}</span>
-                    <div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}</div>
-                  </div>
-                  <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                    ${renderColoredBadge(it.sub, it.color)}
-                  </div>
-                </div>
+          return `<div class="py-2.5 px-1 flex items-center gap-2.5 ${isExcl ? 'opacity-65' : ''}">
+            ${thumbHtml}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start gap-1.5">
+                <span class="text-sm shrink-0">${it.emoji}</span>
+                <div class="detail-title-clamp font-bold text-slate-800" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}</div>
               </div>
+              <div class="mt-1 flex flex-wrap items-center gap-2">${renderColoredBadge(it.sub, it.color)}</div>
             </div>
           </div>`;
         }).join('')}

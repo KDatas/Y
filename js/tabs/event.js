@@ -26,14 +26,9 @@ function renderEventSection() {
   if (badgesEl) {
     badgesEl.innerHTML = typeEntries.length
       ? typeEntries.map(([tp, cnt]) => {
-          const c = getEventTypeColor(tp);
-          const pct = tot ? Math.round((cnt / tot) * 100) : 0;
-          return `<button onclick="openEventTypeModal('${escapeHtml(tp).replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition hover:opacity-80 cursor-pointer" style="background-color:${c}18; color:${c}; border:1px solid ${c}44;">
-            <span>${escapeHtml(tp)}</span>
-            <span class="font-black">${cnt}回</span>
-            <span class="text-[10px] opacity-75">(${pct}%)</span>
-          </button>`;
-        }).join('')
+          const safeJs = escapeHtml(tp).replace(/'/g, "\\'");
+          return `<button type="button" onclick="openEventTypeModal('${safeJs}')" class="inline-flex items-center gap-1.5 px-1.5 py-0.5 hover:underline cursor-pointer">${renderColoredBadge(tp, getEventTypeColor(tp))}<span class="text-xs font-bold font-mono text-slate-700">${cnt}回</span></button>`;
+        }).join('<span class="text-slate-300">/</span>')
       : '<span class="text-xs text-slate-400">データなし</span>';
   }
 
@@ -67,7 +62,7 @@ function renderEventSection() {
     label: tp,
     data: Array.from({ length: 12 }, (_, mi) => events.filter(e => (e.type || 'その他') === tp && e.month === mi + 1).length),
     backgroundColor: getEventTypeColor(tp),
-    borderRadius: 3
+    borderRadius: 0
   }));
   createChart('eventMonthly', 'chartEventMonthly', {
     type: 'bar',
@@ -120,29 +115,21 @@ function renderEventLogTypePills(yearEvents) {
   const wrap = document.getElementById('eventLogTypePills');
   if (!wrap) return;
   const counts = {};
-  yearEvents.forEach(e => {
+  (yearEvents || []).forEach(e => {
     const tp = e.type || 'その他';
     counts[tp] = (counts[tp] || 0) + 1;
   });
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  if (eventLogTypeFilter !== 'all' && !counts[eventLogTypeFilter]) {
-    eventLogTypeFilter = 'all';
-  }
+  if (eventLogTypeFilter !== 'all' && !counts[eventLogTypeFilter]) eventLogTypeFilter = 'all';
 
   const allActive = eventLogTypeFilter === 'all';
-  const allCls = allActive
-    ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer'
-    : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-800 hover:bg-purple-100 transition cursor-pointer';
-
-  let html = `<button type="button" onclick="setEventLogTypeFilter('all')" class="${allCls}">すべて (${yearEvents.length})</button>`;
+  let html = `<button type="button" onclick="setEventLogTypeFilter('all')" class="px-2 py-1 text-[11px] font-bold border-b-2 ${allActive ? 'text-purple-700 border-purple-600' : 'text-slate-600 border-transparent hover:text-purple-700'} cursor-pointer">すべて (${(yearEvents || []).length})</button>`;
   entries.forEach(([tp, cnt]) => {
     const active = eventLogTypeFilter === tp;
     const c = getEventTypeColor(tp);
-    const style = active
-      ? `background-color:${c}; color:#fff; border:1px solid ${c};`
-      : `background-color:${c}15; color:${c}; border:1px solid ${c}44;`;
     const safeTp = escapeHtml(tp).replace(/'/g, "\\'");
-    html += `<button type="button" onclick="setEventLogTypeFilter('${safeTp}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer hover:opacity-85" style="${style}">${escapeHtml(tp)} (${cnt})</button>`;
+    const bdr = active ? `border-bottom:2px solid ${c};` : 'border-bottom:2px solid transparent; opacity:0.75;';
+    html += `<button type="button" onclick="setEventLogTypeFilter('${safeTp}')" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold hover:opacity-100 cursor-pointer" style="${bdr}">${renderColoredBadge(tp, c)}<span class="font-mono text-slate-500">(${cnt})</span></button>`;
   });
   wrap.innerHTML = html;
 }
@@ -170,29 +157,33 @@ function openEventSetlistModal(dateStr, eventTitle) {
 
   const sections = Object.entries(grouped).sort((a, b) => a[0].localeCompare(b[0], 'ja', { numeric: true }));
   const html = sections.length
-    ? `<div class="space-y-3">
-        ${sections.map(([stTitle, rows]) => `
-          <div class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
-            <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-100">
-              <span class="text-xs font-black text-purple-700 truncate">${escapeHtml(stTitle)}</span>
-              <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold shrink-0">${rows.length}曲</span>
+    ? `<div class="space-y-5">
+        ${sections.map(([stTitle, rawRows]) => {
+          const rows = sortSessionSetlistRows(rawRows);
+          return `<div>
+            <div class="flex items-center justify-between gap-2 pb-1.5 mb-1 sec-divider-b">
+              <span class="text-xs font-bold text-purple-700 truncate">${escapeHtml(stTitle)}</span>
+              <span class="text-[11px] font-mono font-bold text-slate-400 shrink-0">${rows.length}曲</span>
             </div>
-            <div class="overflow-x-auto custom-scroll bg-white rounded-lg border border-slate-100">
-              <div class="divide-y divide-slate-100">
-                ${rows.map(r => `
-                  <div class="flex items-center justify-between gap-3 px-2.5 py-1.5 text-[11px] hover:bg-purple-50/40">
-                    <span class="font-bold text-slate-800 detail-title-clamp min-w-0 flex-1" title="${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}">${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}</span>
-                    ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
+            <div class="divide-y divide-slate-100">
+              ${rows.map(r => `
+                <div class="flex items-center justify-between gap-3 py-1.5 px-1 text-xs hover:bg-purple-50/40">
+                  <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+                    ${hasValidTrackOrder(r) ? `<span class="min-w-[28px] shrink-0 font-mono text-[11px] font-bold text-purple-600 text-right">${escapeHtml(formatTrackOrderBadge(r))}</span>` : ''}
+                    <span class="font-bold text-slate-800 detail-title-clamp min-w-0">${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}</span>
+                    ${renderOneChorusBadge(r.isOneChorus)}
+                    ${renderCollabPartnerBadge(r.collab)}
                   </div>
-                `).join('')}
-              </div>
+                  ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
+                </div>
+              `).join('')}
             </div>
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('')}
       </div>`
     : '<div class="py-8 text-center text-slate-400">該当するSetlistデータがありません</div>';
 
-  openDetailModal(`${dateStr} ${eventTitle} Setlist`, `${songs.length}曲（${sections.length}部構成）`, html);
+  openDetailModal(`${dateStr} ${eventTitle} Setlist`, `${songs.length}曲`, html);
 }
 
 function openEventDowModal(dowIdx, dowLabel) {
@@ -335,14 +326,11 @@ function renderEventTrendSummary(events) {
 function renderEventTable() {
   const yearEvents = filterBySelectedYear(appData.events);
   renderEventLogTypePills(yearEvents);
-
   const q = (document.getElementById('eventSearchInput')?.value || '').trim().toLowerCase();
   const events = yearEvents
     .filter(e => eventLogTypeFilter === 'all' || (e.type || 'その他') === eventLogTypeFilter)
     .filter(e => !q || `${e.title} ${e.type} ${e.dateStr}`.toLowerCase().includes(q))
-    .sort((a, b) =>
-      sortOrders.event === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey)
-    );
+    .sort((a, b) => sortOrders.event === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey));
   const tbody = document.getElementById('eventTableBody');
   if (!tbody) return;
   if (!events.length) {
@@ -355,14 +343,15 @@ function renderEventTable() {
     const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\\'");
     const safeTitle = escapeHtml(e.title).replace(/'/g, "\\'");
     const setlistCellHtml = linkedSongs.length
-      ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-100 hover:bg-purple-100 transition cursor-pointer whitespace-nowrap" title="クリックで当日のSetlistを表示">Setlist (${linkedSongs.length}) ›</button>`
+      ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[11px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linkedSongs.length}) ›</button>`
       : `<span class="text-[10px] text-slate-300">-</span>`;
-    return `<tr onclick="openSingleEventModal('${e._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition" title="クリックでイベント詳細を表示">
-      <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)}</td>
-      <td class="py-1.5 px-2.5 font-bold text-slate-800 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(String(e.title || '').replace(/\r?\n+/g, ' ').trim())}">${escapeHtml(String(e.title || '').replace(/\r?\n+/g, ' ').trim())}</div></td>
-      <td class="py-1.5 px-2.5">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
-      <td class="py-1.5 px-2.5 whitespace-nowrap" onclick="event.stopPropagation()">${setlistCellHtml}</td>
-      <td class="py-1.5 px-2.5 text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(ch)}</td>
+    const cleanT = String(e.title || '').replace(/\r?\n+/g, ' ').trim();
+    return `<tr onclick="openSingleEventModal('${e._uid}')" class="hover:bg-purple-50/40 cursor-pointer">
+      <td class="py-2 px-3 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)}</td>
+      <td class="py-2 px-3 font-bold text-slate-800 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(cleanT)}">${escapeHtml(cleanT)}</div></td>
+      <td class="py-2 px-3">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
+      <td class="py-2 px-3 whitespace-nowrap" onclick="event.stopPropagation()">${setlistCellHtml}</td>
+      <td class="py-2 px-3 text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(ch)}</td>
     </tr>`;
   }).join('');
 }

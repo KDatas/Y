@@ -239,7 +239,7 @@ def parse_notion_subpage(html_path: str, page_id: int):
     }
 
 
-def save_resized_thumb(src_img_path: str, dest_base_path: str, max_width: int = 320, quality: int = 75) -> str:
+def save_resized_thumb(src_img_path: str, dest_base_path: str, max_width: int = 1280, quality: int = 92) -> str:
     """画像をWebPにリサイズ保存（Pillow未導入時は元拡張子のままコピー）"""
     os.makedirs(os.path.dirname(dest_base_path), exist_ok=True)
     if HAS_PIL:
@@ -263,8 +263,8 @@ def main():
     parser.add_argument('--export', required=True, help='NotionエクスポートのZIPファイル または 解凍済みフォルダ')
     parser.add_argument('--json', default='data/default_data.json', help='対象の default_data.json パス')
     parser.add_argument('--out', default='images/thumbs', help='サムネ画像の出力先フォルダ')
-    parser.add_argument('--width', type=int, default=320, help='サムネ最大幅(px) デフォルト320')
-    parser.add_argument('--quality', type=int, default=75, help='WebP品質(1-100) デフォルト75')
+    parser.add_argument('--width', type=int, default=1280, help='サムネ最大幅(px) デフォルト1280')
+    parser.add_argument('--quality', type=int, default=92, help='WebP品質(1-100) デフォルト92')
     parser.add_argument('--force', action='store_true', help='既存の紐づけ・画像も上書き再生成する')
     args = parser.parse_args()
 

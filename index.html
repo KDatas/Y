@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=60" />
+  <link rel="stylesheet" href="./css/style.css?v=68" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -37,15 +37,15 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <select id="yearFilterSelect" onchange="onYearFilterChange()" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
+        <select id="yearFilterSelect" onchange="onYearFilterChange()" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-md px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
           <option value="2026" class="text-slate-800">対象：2026年</option>
         </select>
 
-        <button type="button" id="wrappedOpenBtn" onclick="openWrappedModal()" class="inline-flex items-center bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer" title="年間まとめ画像を出力">
+        <button type="button" id="wrappedOpenBtn" onclick="openWrappedModal()" class="inline-flex items-center bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer" title="年間まとめ画像を出力">
           <span>Result</span>
         </button>
 
-        <button type="button" id="themeToggleBtn" onclick="toggleThemeMode()" class="inline-flex items-center bg-white/10 hover:bg-white/20 border border-white/20 text-purple-100 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer" title="Light / Dark 切替">
+        <button type="button" id="themeToggleBtn" onclick="toggleThemeMode()" class="inline-flex items-center bg-white/10 hover:bg-white/20 border border-white/20 text-purple-100 hover:text-white px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer" title="Light / Dark 切替">
           <span id="themeToggleIcon" class="hidden"></span><span id="themeToggleText">Dark</span>
         </button>
       </div>
@@ -55,8 +55,8 @@
   <!-- メインコンテンツ -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
 
-    <!-- 上部ハイライト（外枠ボックスや縦割りセル線を廃し、上端アクセントライン付きのオープンな5列構成） -->
-    <section id="kpiSection" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-6 gap-y-4">
+    <!-- 上部ハイライト（配信回数 → 総配信時間 → イベント → Full動画 → Short動画 → 歌枠回数） -->
+    <section id="kpiSection" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4 pb-1">
       <div class="pb-2.5 border-b-2 border-purple-500">
         <div class="text-[11px] font-bold text-purple-600">配信回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
@@ -75,11 +75,17 @@
         <div id="kpiHoursSub" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">月平均 0.0h</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-fuchsia-500">
-        <div class="flex items-center justify-between gap-1 text-[11px] font-bold text-fuchsia-600">
-          <span>Full動画</span>
-          <span id="kpiShortBadge" class="px-1.5 py-0.5 rounded-md bg-fuchsia-50 text-fuchsia-700 text-[10px] font-bold">Short 0本</span>
+      <div class="pb-2.5 border-b-2 border-rose-500">
+        <div class="text-[11px] font-bold text-rose-600">イベント</div>
+        <div class="mt-0.5 flex items-baseline gap-1">
+          <span id="kpiEvents" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+          <span class="text-[11px] font-bold text-slate-500">回</span>
         </div>
+        <div id="kpiEventsBreakdown" class="text-[10px] text-slate-500 mt-0.5 leading-snug break-words" title="">内訳：-</div>
+      </div>
+
+      <div class="pb-2.5 border-b-2 border-fuchsia-500">
+        <div class="text-[11px] font-bold text-fuchsia-600">Full動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiFullVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
           <span class="text-[11px] font-bold text-slate-500">本</span>
@@ -88,24 +94,24 @@
       </div>
 
       <div class="pb-2.5 border-b-2 border-pink-500">
-        <div class="flex items-center justify-between gap-1 text-[11px] font-bold text-pink-600">
+        <div class="text-[11px] font-bold text-pink-600">Short動画</div>
+        <div class="mt-0.5 flex items-baseline gap-1">
+          <span id="kpiShortVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+          <span class="text-[11px] font-bold text-slate-500">本</span>
+        </div>
+        <div id="kpiShortSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
+      </div>
+
+      <div class="pb-2.5 border-b-2 border-amber-500">
+        <div class="flex items-center justify-between gap-1 text-[11px] font-bold text-amber-600">
           <span>歌枠回数</span>
-          <span id="kpiSongsBadge" class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold">計0曲</span>
+          <span id="kpiSongsBadge" class="px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 text-[10px] font-bold">計0曲</span>
         </div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiSinging" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
           <span class="text-[11px] font-bold text-slate-500">回</span>
         </div>
         <div id="kpiSingingSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0回</div>
-      </div>
-
-      <div class="pb-2.5 border-b-2 border-rose-500 col-span-2 sm:col-span-2 md:col-span-1">
-        <div class="text-[11px] font-bold text-rose-600">イベント</div>
-        <div class="mt-0.5 flex items-baseline gap-1">
-          <span id="kpiEvents" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-          <span class="text-[11px] font-bold text-slate-500">回</span>
-        </div>
-        <div id="kpiEventsBreakdown" class="text-[10px] text-slate-500 mt-0.5 leading-snug break-words" title="">内訳：-</div>
       </div>
     </section>
 
@@ -122,12 +128,12 @@
       </div>
 
       <div class="flex items-center gap-1.5 pb-1.5">
-        <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-100 cursor-pointer" title="ハイライト表示切替">
+        <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer" title="ハイライト表示切替">
           <span>ハイライト</span><span id="kpiToggleChevron" class="text-[9px] opacity-80">▲</span>
         </button>
 
         <div id="guidePopoverWrap" class="relative group">
-          <button type="button" onclick="toggleGuidePopover(event)" class="inline-flex items-center px-2.5 py-1 rounded-xl text-[11px] font-bold text-slate-400 hover:text-purple-700 hover:bg-purple-50 cursor-pointer" aria-label="操作ヒント">操作ヒント</button>
+          <button type="button" onclick="toggleGuidePopover(event)" class="inline-flex items-center px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-slate-600 hover:text-purple-700 hover:bg-purple-50 border border-purple-200/50 cursor-pointer" aria-label="操作ヒント">操作ヒント</button>
           <div id="guidePopover" class="hidden group-hover:block fixed inset-x-4 sm:inset-x-auto sm:absolute sm:right-0 mt-1.5 sm:w-72 bg-white border border-purple-200 rounded-2xl p-3 shadow-xl z-40 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
             <div class="font-bold text-slate-800 text-xs pb-1 border-b border-slate-100">操作ヒント</div>
             <div>・<span class="font-bold text-purple-700">棒・円・ヒートマップをクリック</span>：該当データの詳細を表示</div>
@@ -160,37 +166,43 @@
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pb-5 sec-divider-b">
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 配信時間 (h)</h3>
-            <span id="ovHoursBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-purple-50 text-purple-700"></span>
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+            <div class="flex items-center gap-2">
+              <h3 id="ovStreamChartTitle" class="text-xs sm:text-sm font-bold text-slate-800">月別 配信時間 (h)</h3>
+              <div class="seg-wrap-sm">
+                <button type="button" id="ovStreamMetricBtn-hours" onclick="setOverviewStreamMetric('hours')" class="seg-sm-on">時間</button>
+                <button type="button" id="ovStreamMetricBtn-streams" onclick="setOverviewStreamMetric('streams')" class="seg-sm-off">回数</button>
+              </div>
+            </div>
+            <span id="ovStreamBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700"></span>
           </div>
-          <div class="h-60"><canvas id="chartOvHours"></canvas></div>
+          <div class="h-60"><canvas id="chartOvStream"></canvas></div>
         </div>
 
         <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 配信回数</h3>
-            <span id="ovStreamsBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700"></span>
+          <div class="flex items-center justify-between gap-1.5 mb-2">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Full投稿数</h3>
+            <span id="ovFullBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-fuchsia-50 text-fuchsia-700"></span>
           </div>
-          <div class="h-60"><canvas id="chartOvStreams"></canvas></div>
+          <div class="h-60"><canvas id="chartOvFull"></canvas></div>
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Full投稿数</h3>
-            <span id="ovFullBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-700"></span>
+          <div class="flex items-center justify-between gap-1.5 mb-2">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 イベント推移</h3>
+            <span id="ovEventsBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-rose-50 text-rose-700"></span>
           </div>
-          <div class="h-60"><canvas id="chartOvFull"></canvas></div>
+          <div class="h-60"><canvas id="chartOvEvents"></canvas></div>
         </div>
 
         <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 歌枠回数</h3>
-            <span id="ovSingingBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-pink-700"></span>
+          <div class="flex items-center justify-between gap-1.5 mb-2">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Short投稿数</h3>
+            <span id="ovShortBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700"></span>
           </div>
-          <div class="h-60"><canvas id="chartOvSinging"></canvas></div>
+          <div class="h-60"><canvas id="chartOvShort"></canvas></div>
         </div>
       </div>
     </section>
@@ -220,7 +232,7 @@
         <div class="md:col-span-7">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 イベント推移</h3>
-            <span id="badgeEventCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-pink-700">0回</span>
+            <span id="badgeEventCount" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700">0回</span>
           </div>
           <div class="h-48"><canvas id="chartEventMonthly"></canvas></div>
         </div>
@@ -266,7 +278,7 @@
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <div class="flex items-center justify-between gap-1 mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Full投稿数</h3>
-            <span id="fullMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">合計：0本</span>
+            <span id="fullMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0本</span>
           </div>
           <div class="h-44"><canvas id="chartFullMonthly"></canvas></div>
         </div>
@@ -274,7 +286,7 @@
         <div>
           <div class="flex items-center justify-between gap-1 mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Short投稿数</h3>
-            <span id="shortMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-700">合計：0本</span>
+            <span id="shortMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-fuchsia-50 text-fuchsia-700">合計：0本</span>
           </div>
           <div class="h-44"><canvas id="chartShortMonthly"></canvas></div>
         </div>
@@ -323,7 +335,7 @@
         </div>
       </div>
 
-      <!-- 3段目：投稿ペース ＆ コラボ相手ランキング（線で区分） -->
+      <!-- 3段目：投稿ペース ＆ コラボランキング（線で区分） -->
       <div class="pt-5 sec-divider-t grid grid-cols-1 md:grid-cols-12 gap-6">
         <div class="md:col-span-6 pb-5 border-b md:pb-0 md:border-b-0 md:pr-5 md:border-r sec-divider-r flex flex-col justify-between">
           <h3 class="text-sm font-bold text-slate-800 mb-3">投稿ペース</h3>
@@ -333,8 +345,8 @@
         <div class="md:col-span-6">
           <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
             <div class="flex items-center gap-1.5">
-              <h3 id="musicRankingTitle" class="text-sm font-bold text-slate-800">コラボ相手ランキング</h3>
-              <span id="musicCollabCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">0人</span>
+              <h3 id="musicRankingTitle" class="text-sm font-bold text-slate-800">コラボランキング</h3>
+              <span id="musicCollabCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">0人</span>
             </div>
             <div class="seg-wrap-sm">
               <button type="button" id="mRankBtn-collab" onclick="setMusicRankingMode('collab')" class="seg-sm-on">コラボ</button>
@@ -370,7 +382,7 @@
               <button type="button" id="mvGalColBtn-4" onclick="setMusicGalleryCols(4)" class="seg-sm-off">中</button>
               <button type="button" id="mvGalColBtn-5" onclick="setMusicGalleryCols(5)" class="seg-sm-on">小</button>
             </div>
-            <span id="mvGalCountBadge" class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold whitespace-nowrap">0本</span>
+            <span id="mvGalCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold whitespace-nowrap">0本</span>
             <input id="mvGalSearchInput" type="text" oninput="renderMusicGallery()" placeholder="曲名・作曲者検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
             <button type="button" id="mvGalSortBtn" onclick="toggleMusicGallerySort()" class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
           </div>
@@ -397,9 +409,9 @@
                   <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
                     <tr>
                       <th class="py-2 px-2.5 cursor-pointer hover:bg-purple-100" onclick="toggleSortOrder('full')">投稿日 ⇅</th>
-                      <th class="py-2 px-2.5">タイトル / Vocal</th>
+                      <th class="py-2 px-2.5">タイトル</th>
                       <th class="py-2 px-2.5">種別</th>
-                      <th class="py-2 px-2.5">作曲</th>
+                      <th class="py-2 px-2.5">作曲 / コラボ</th>
                     </tr>
                   </thead>
                   <tbody id="fullTableBody" class="divide-y divide-slate-100"></tbody>
@@ -426,7 +438,7 @@
                       <th class="py-2 px-2.5 cursor-pointer hover:bg-fuchsia-100" onclick="toggleSortOrder('short')">投稿日 ⇅</th>
                       <th class="py-2 px-2.5">タイトル</th>
                       <th class="py-2 px-2.5">分類</th>
-                      <th class="py-2 px-2.5">作曲 / 媒体</th>
+                      <th class="py-2 px-2.5">作曲 / コラボ</th>
                     </tr>
                   </thead>
                   <tbody id="shortTableBody" class="divide-y divide-slate-100"></tbody>
@@ -447,7 +459,7 @@
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
             <h3 id="streamCountChartTitle" class="text-xs sm:text-sm font-bold text-slate-800">月別 配信回数</h3>
-            <span id="streamMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">合計：0回</span>
+            <span id="streamMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0回</span>
           </div>
           <div class="h-52"><canvas id="chartStreamMonthly"></canvas></div>
         </div>
@@ -455,7 +467,7 @@
         <div>
           <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
             <h3 id="streamHoursChartTitle" class="text-xs sm:text-sm font-bold text-slate-800">月別 配信時間 (h)</h3>
-            <span id="streamHoursSummary" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">合計：0.0h</span>
+            <span id="streamHoursSummary" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700">合計：0.0h</span>
           </div>
           <div class="h-52"><canvas id="chartStreamHoursMonthly"></canvas></div>
         </div>
@@ -624,13 +636,23 @@
          =================================================================== -->
     <section id="tab-singing" class="hidden space-y-5">
       <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs sm:text-sm font-bold text-slate-800">表示対象：</div>
-        <div class="seg-wrap">
-          <button type="button" id="slScopeBtn-stream" onclick="setSetlistAnalyticsScope('stream')" class="seg-btn-on">歌枠（カラオケ含む）</button>
-          <button type="button" id="slScopeBtn-live_all" onclick="setSetlistAnalyticsScope('live_all')" class="seg-btn-off">LIVE（すべて）</button>
-          <button type="button" id="slScopeBtn-live_solo" onclick="setSetlistAnalyticsScope('live_solo')" class="seg-btn-off">LIVE (solo)</button>
-          <button type="button" id="slScopeBtn-live_comp" onclick="setSetlistAnalyticsScope('live_comp')" class="seg-btn-off">LIVE (Comp・Guest)</button>
-          <button type="button" id="slScopeBtn-all" onclick="setSetlistAnalyticsScope('all')" class="seg-btn-off">全種別</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs sm:text-sm font-bold text-slate-800">表示対象：</span>
+          <div class="seg-wrap">
+            <button type="button" id="slScopeBtn-stream" onclick="setSetlistAnalyticsScope('stream')" class="seg-btn-on">歌枠（カラオケ含む）</button>
+            <button type="button" id="slScopeBtn-live_all" onclick="setSetlistAnalyticsScope('live_all')" class="seg-btn-off">LIVE（すべて）</button>
+            <button type="button" id="slScopeBtn-live_solo" onclick="setSetlistAnalyticsScope('live_solo')" class="seg-btn-off">LIVE (solo)</button>
+            <button type="button" id="slScopeBtn-live_comp" onclick="setSetlistAnalyticsScope('live_comp')" class="seg-btn-off">LIVE (Comp・Guest)</button>
+            <button type="button" id="slScopeBtn-all" onclick="setSetlistAnalyticsScope('all')" class="seg-btn-off">全種別</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold text-slate-500">歌唱サイズ：</span>
+          <div class="seg-wrap-sm">
+            <button type="button" id="slChorusBtn-all" onclick="setSetlistChorusFilter('all')" class="seg-sm-on">すべて</button>
+            <button type="button" id="slChorusBtn-full" onclick="setSetlistChorusFilter('full')" class="seg-sm-off">フルのみ</button>
+            <button type="button" id="slChorusBtn-one" onclick="setSetlistChorusFilter('one')" class="seg-sm-off">ワンコーラス</button>
+          </div>
         </div>
       </div>
 
@@ -639,7 +661,7 @@
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別回数</h3>
-            <span id="setlistSessionsMonthlyBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">合計：0回 / 月平均：0.0回</span>
+            <span id="setlistSessionsMonthlyBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0回 / 月平均：0.0回</span>
           </div>
           <div class="h-48"><canvas id="chartSetlistSessionsMonthly"></canvas></div>
         </div>
@@ -647,7 +669,7 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別曲数</h3>
-            <span id="setlistMonthlyBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-pink-700">合計：0曲 / 月平均：0.0曲</span>
+            <span id="setlistMonthlyBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700">合計：0曲 / 月平均：0.0曲</span>
           </div>
           <div class="h-48"><canvas id="chartSetlistMonthly"></canvas></div>
         </div>
@@ -673,8 +695,9 @@
           <div class="seg-wrap">
             <button type="button" id="slModeBtn-unique" onclick="setSetlistMode('unique')" class="seg-btn-on">重複を除く</button>
             <button type="button" id="slModeBtn-all" onclick="setSetlistMode('all')" class="seg-btn-off">すべて</button>
+            <button type="button" id="slModeBtn-unsung" onclick="setSetlistMode('unsung')" class="seg-btn-off">未歌唱（過去曲）</button>
           </div>
-          <span id="setlistCountBadge" class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold">0曲</span>
+          <span id="setlistCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold">0曲</span>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -684,7 +707,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5 ml-auto">
             <input id="setlistSearchInput" type="text" oninput="filterSetlistDisplay()" placeholder="曲名・タイトル検索..." class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-40 sm:w-48" />
-            <button type="button" id="sortBtn-setlist" onclick="toggleSortOrder('setlist')" class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
+            <select id="setlistSortSelect" onchange="onSetlistSortSelectChange(this.value)" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
           </div>
         </div>
 
@@ -774,7 +797,7 @@
         <div class="md:col-span-5 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
             <h3 class="text-sm font-bold text-slate-800">2か年主要レコード</h3>
-            <span id="recordDuelBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full"></span>
+            <span id="recordDuelBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px]"></span>
           </div>
           <div id="archiveRecordDuelWrap" class="grid grid-cols-2"></div>
         </div>
@@ -783,7 +806,7 @@
           <div class="flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex items-center gap-1.5">
               <h3 id="styleShiftHeading" class="text-sm font-bold text-slate-800">スタイル比較</h3>
-              <span id="stylePairBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full"></span>
+              <span id="stylePairBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px]"></span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <select id="styleModeSelectPair" onchange="setStyleShiftMode(this.value)" class="px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10.5px] font-bold text-purple-900 cursor-pointer focus:outline-none">
@@ -842,12 +865,12 @@
          =================================================================== -->
     <section id="tab-calendar" class="hidden space-y-2.5">
       <div class="space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
-          <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-            <div class="inline-flex items-center gap-0.5 bg-white px-1 py-0.5 rounded-xl border border-purple-200 shrink-0">
-              <button type="button" onclick="autoCalChangeYear(-1)" class="w-6 h-6 rounded-lg hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="前年">◀</button>
-              <span id="autoCalYearLabel" class="text-xs sm:text-sm font-bold text-purple-900 px-1.5 min-w-[56px] text-center whitespace-nowrap">2026年</span>
-              <button type="button" onclick="autoCalChangeYear(1)" class="w-6 h-6 rounded-lg hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="翌年">▶</button>
+        <div id="autoCalTopBar" class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pb-2.5 sec-divider-b min-w-0">
+          <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto custom-scroll">
+            <div class="inline-flex items-center gap-0.5 shrink-0">
+              <button type="button" onclick="autoCalChangeYear(-1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="前年">◀</button>
+              <span id="autoCalYearLabel" class="text-xs font-bold text-purple-900 px-1 min-w-[48px] text-center whitespace-nowrap">2026年</span>
+              <button type="button" onclick="autoCalChangeYear(1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="翌年">▶</button>
             </div>
 
             <div class="seg-wrap shrink-0">
@@ -855,19 +878,19 @@
               <button type="button" id="autoCalViewBtn-year" onclick="setAutoCalViewMode('year')" class="seg-btn-off">年間</button>
             </div>
 
-            <div id="calMonthNavWrap" class="hidden flex items-center gap-0.5 bg-white px-1 py-0.5 rounded-xl border border-purple-200 max-w-full min-w-0">
-              <button type="button" onclick="autoCalChangeMonth(-1)" class="w-5 h-5 rounded-md hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="前月">◀</button>
-              <div id="autoCalMonthPills" class="flex items-center gap-0.5 overflow-x-auto custom-scroll min-w-0"></div>
-              <button type="button" onclick="autoCalChangeMonth(1)" class="w-5 h-5 rounded-md hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="翌月">▶</button>
+            <div id="calMonthNavWrap" class="hidden flex items-center gap-0.5 min-w-0">
+              <button type="button" onclick="autoCalChangeMonth(-1)" class="w-5 h-5 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="前月">◀</button>
+              <div id="autoCalMonthPills" class="flex items-center gap-0.5 min-w-0"></div>
+              <button type="button" onclick="autoCalChangeMonth(1)" class="w-5 h-5 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="翌月">▶</button>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5 min-w-0 ml-auto">
-            <input id="autoCalSearchInput" type="text" oninput="renderAutoCalBody()" placeholder="タイトル検索..." class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
-            <button type="button" id="autoCalThumbToggleBtn" onclick="toggleAutoCalThumbPanel()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-xs font-bold text-purple-800 cursor-pointer whitespace-nowrap">
-              <span id="autoCalThumbBtnText">サムネ (初期設定)</span><span id="autoCalThumbChevron" class="text-[9px] opacity-70">▼</span>
+          <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+            <input id="autoCalSearchInput" type="text" oninput="renderAutoCalBody()" placeholder="タイトル検索..." class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-28 xl:w-36" />
+            <button type="button" id="autoCalThumbToggleBtn" onclick="toggleAutoCalThumbPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap">
+              <span id="autoCalThumbBtnText">サムネ</span><span id="autoCalThumbChevron" class="text-[9px] opacity-70">▼</span>
             </button>
-            <button type="button" id="autoCalFilterToggleBtn" onclick="toggleAutoCalFilterPanel()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-xs font-bold text-purple-800 cursor-pointer whitespace-nowrap">
+            <button type="button" id="autoCalFilterToggleBtn" onclick="toggleAutoCalFilterPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap">
               <span id="autoCalFilterBtnText">フィルター</span><span id="autoCalFilterChevron" class="text-[9px] opacity-70">▼</span>
             </button>
           </div>
@@ -919,34 +942,34 @@
 
   <!-- フッター：左下のテキストをなくし、右下のみに新規登録・データ編集・データ管理を集約 -->
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 mt-10 pt-4 sec-divider-t">
-    <div id="importerPanel" class="hidden mb-4 sec-table-wrap p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+    <div id="importerPanel" class="hidden mb-4 sec-table-wrap py-4 px-1">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap items-center gap-2">
           <div class="text-xs font-bold text-slate-700">データ管理（読込・出力）</div>
-          <span id="embeddedThumbCountBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-bold"></span>
+          <span id="embeddedThumbCountBadge" class="hidden px-2 py-0.5 rounded-[3px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-bold"></span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" onclick="saveToProjectFolder()" class="bg-purple-700 hover:bg-purple-800 text-white px-2.5 py-1 rounded-xl text-[11px] font-bold shadow-sm cursor-pointer">フォルダ保存（画像分離）</button>
-          <button type="button" onclick="exportSeparatedZip()" class="bg-indigo-50 hover:bg-purple-100 border border-purple-200 text-indigo-700 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer">ZIP出力</button>
-          <button type="button" onclick="exportStateJson()" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer">JSON出力</button>
-          <button type="button" onclick="reloadHostedDefaultData()" class="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer">再読込</button>
-          <button type="button" onclick="openResetConfirmModal()" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer">初期化</button>
+          <button type="button" onclick="saveToProjectFolder()" class="bg-purple-700 hover:bg-purple-800 text-white px-2.5 py-1 rounded-[3px] text-[11px] font-bold shadow-sm cursor-pointer">フォルダ保存（画像分離）</button>
+          <button type="button" onclick="exportSeparatedZip()" class="bg-indigo-50 hover:bg-purple-100 border border-purple-200 text-indigo-700 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">ZIP出力</button>
+          <button type="button" onclick="exportStateJson()" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">JSON出力</button>
+          <button type="button" onclick="reloadHostedDefaultData()" class="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">再読込</button>
+          <button type="button" onclick="openResetConfirmModal()" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">初期化</button>
         </div>
       </div>
 
-      <div id="dropZone" class="border-2 border-dashed border-purple-200 rounded-xl p-3 text-center cursor-pointer hover:bg-purple-50/40" onclick="document.getElementById('fileInput').click()">
+      <div id="dropZone" class="border border-dashed border-purple-200 rounded-[4px] p-3 text-center cursor-pointer hover:bg-purple-50/40" onclick="document.getElementById('fileInput').click()">
         <input id="fileInput" type="file" multiple accept=".xlsx,.xls,.csv,.json" class="hidden" onchange="handleFilesSelected(this.files)" />
         <div class="text-xs font-bold text-slate-700">Excel (.xlsx) / CSV / JSON をドラッグ＆ドロップ（複数可）</div>
         <div class="text-[11px] text-slate-400 mt-0.5">Streaming / Song / Short / Setlist / Event を自動判別して読み込みます</div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
         <div id="loadedFilesStatus" class="flex flex-wrap gap-1.5 text-[11px]">
-          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Streaming: 未読込</span>
-          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Song: 未読込</span>
-          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Short: 未読込</span>
-          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Setlist: 未読込</span>
-          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Event: 未読込</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Streaming</span><span class="font-mono">未読込</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Song</span><span class="font-mono">未読込</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Short</span><span class="font-mono">未読込</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Setlist</span><span class="font-mono">未読込</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Event</span><span class="font-mono">未読込</span></span>
         </div>
         <span id="autoSaveStatus" class="text-[11px] text-emerald-600 font-semibold"></span>
       </div>
@@ -998,9 +1021,8 @@
             <button type="button" id="wrLayoutBtn-portrait" onclick="setWrappedLayout('portrait')" class="seg-btn-off">4:5 縦</button>
           </div>
           <div class="seg-wrap">
-            <button type="button" id="wrThemeBtn-royal" onclick="setWrappedTheme('royal')" class="seg-btn-on">ロイヤルダーク</button>
-            <button type="button" id="wrThemeBtn-aurora" onclick="setWrappedTheme('aurora')" class="seg-btn-off">オーロラ</button>
-            <button type="button" id="wrThemeBtn-crystal" onclick="setWrappedTheme('crystal')" class="seg-btn-off">ライト</button>
+            <button type="button" id="wrThemeBtn-light" onclick="setWrappedTheme('light')" class="seg-btn-on">Light</button>
+            <button type="button" id="wrThemeBtn-dark" onclick="setWrappedTheme('dark')" class="seg-btn-off">Dark</button>
           </div>
           <button type="button" id="wrAvgToggleBtn" onclick="toggleWrappedAvgLine()" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer whitespace-nowrap">平均線：ON</button>
         </div>
@@ -1057,7 +1079,7 @@
             <label class="block font-bold text-slate-600">サムネイル画像</label>
             <span id="editThumbDragHint" class="hidden text-[10px] font-bold text-purple-600">ドラッグで表示範囲を調整</span>
           </div>
-          <div id="editThumbPreviewBox" class="hidden relative w-full aspect-video rounded-xl bg-slate-100 border border-purple-200/90 overflow-hidden flex items-center justify-center select-none"></div>
+          <div id="editThumbPreviewBox" class="hidden relative w-full aspect-video rounded-none bg-slate-100 overflow-hidden flex items-center justify-center select-none"></div>
           <div class="flex flex-wrap items-center gap-1.5">
             <input id="editThumbFileInput" type="file" accept="image/*" class="hidden" onchange="onEditThumbFileSelected(this)" />
             <button type="button" onclick="pasteEditThumbFromClipboard()" class="flex-1 px-2.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] shadow-sm cursor-pointer text-center whitespace-nowrap">コピペ貼付</button>
@@ -1090,24 +1112,23 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=60"></script>
-  <script src="./js/charts.js?v=60"></script>
-  <script src="./js/sample-data.js?v=60"></script>
-  <script src="./js/store.js?v=60"></script>
-  <script src="./js/parser.js?v=60"></script>
-  <script src="./js/core.js?v=60"></script>
-  <script src="./js/tabs/overview.js?v=60"></script>
-  <script src="./js/tabs/event.js?v=60"></script>
-  <script src="./js/tabs/music.js?v=60"></script>
-  <script src="./js/tabs/streaming.js?v=60"></script>
-  <script src="./js/tabs/singing.js?v=60"></script>
-  <script src="./js/tabs/archive.js?v=60"></script>
-  <script src="./js/modals.js?v=60"></script>
-  <script src="./js/tabs/calendar.js?v=60"></script>
-  <script src="./js/wrapped.js?v=60"></script>
-  <script src="./js/main.js?v=60"></script>
-  <script src="./js/create-entry.js?v=60"></script>
-  <script src="./js/v59-patch.js?v=60"></script>
+  <script src="./js/config.js?v=68"></script>
+  <script src="./js/charts.js?v=68"></script>
+  <script src="./js/sample-data.js?v=68"></script>
+  <script src="./js/store.js?v=68"></script>
+  <script src="./js/parser.js?v=68"></script>
+  <script src="./js/core.js?v=68"></script>
+  <script src="./js/tabs/overview.js?v=68"></script>
+  <script src="./js/tabs/event.js?v=68"></script>
+  <script src="./js/tabs/music.js?v=68"></script>
+  <script src="./js/tabs/streaming.js?v=68"></script>
+  <script src="./js/tabs/singing.js?v=68"></script>
+  <script src="./js/tabs/archive.js?v=68"></script>
+  <script src="./js/modals.js?v=68"></script>
+  <script src="./js/tabs/calendar.js?v=68"></script>
+  <script src="./js/wrapped.js?v=68"></script>
+  <script src="./js/main.js?v=68"></script>
+  <script src="./js/create-entry.js?v=68"></script>
   <script>
     (function () {
       try {

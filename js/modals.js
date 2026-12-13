@@ -25,27 +25,128 @@ function closeDetailModal() {
   document.getElementById('detailModal').classList.add('hidden');
 }
 
-function openImageLightbox(src, caption = '', linkUrl = '') {
+function findRecordForLightbox(recordUid, src, linkUrl) {
+  if (recordUid) {
+    const pools = [
+      ['full', appData.fullVideos || []],
+      ['short', appData.shortVideos || []],
+      ['stream', appData.streams || []],
+      ['event', appData.events || []]
+    ];
+    for (const [kind, arr] of pools) {
+      const hit = arr.find(x => x && x._uid === recordUid);
+      if (hit) return { kind, item: hit };
+    }
+  }
+  if (linkUrl) {
+    const fv = (appData.fullVideos || []).find(x => x && String(x.url || '').trim() === linkUrl);
+    if (fv) return { kind: 'full', item: fv };
+    const sv = (appData.shortVideos || []).find(x => x && String(x.url || '').trim() === linkUrl);
+    if (sv) return { kind: 'short', item: sv };
+  }
+  if (src) {
+    const st = (appData.streams || []).find(x => x && String(x.thumb || '').trim() === src);
+    if (st) return { kind: 'stream', item: st };
+    const ev = (appData.events || []).find(x => x && String(x.thumb || '').trim() === src);
+    if (ev) return { kind: 'event', item: ev };
+  }
+  return null;
+}
+
+function buildLightboxCreditsHtml(found) {
+  if (!found || !found.item) return { subMeta: '', creditsHtml: '' };
+  const { kind, item } = found;
+  const cleanVal = v => {
+    const s = String(v || '').trim();
+    return (!s || s === '-' || s === '－') ? '' : s;
+  };
+  const credits = [];
+  let subParts = [];
+
+  if (kind === 'full') {
+    subParts = [item.dateStr, item.type || 'Solo', cleanVal(item.platform)].filter(Boolean);
+    const comp = cleanVal(item.composer);
+    const collabs = getVideoCollabPartners(item);
+    const illust = cleanVal(item.illustrator);
+    const movie = cleanVal(item.movie);
+    const mix = cleanVal(item.mix);
+    if (comp) credits.push(['作曲', comp]);
+    if (collabs.length) credits.push(['コラボ', collabs.join(', ')]);
+    if (illust) credits.push(['絵師', illust]);
+    if (movie) credits.push(['動画', movie]);
+    if (mix) credits.push(['MIX', mix]);
+  } else if (kind === 'short') {
+    subParts = [item.dateStr, item.category || 'Shortのみ', cleanVal(item.platform)].filter(Boolean);
+    const comp = cleanVal(item.composer);
+    const collabs = getVideoCollabPartners(item);
+    if (comp) credits.push(['作曲', comp]);
+    if (collabs.length) credits.push(['コラボ', collabs.join(', ')]);
+  } else if (kind === 'stream') {
+    subParts = [item.dateStr, formatSecondsHMS(getStreamSeconds(item)), (item.tags || []).join(' / ')].filter(Boolean);
+    const collabs = getStreamCollabPartners(item);
+    if (collabs.length) credits.push(['コラボ', collabs.join(', ')]);
+  } else if (kind === 'event') {
+    subParts = [item.dateStr, item.type || 'イベント', item.channel || ''].filter(Boolean);
+  }
+
+  const creditsHtml = credits.length
+    ? credits.map(([lbl, val]) =>
+        `<span class="inline-flex items-baseline gap-1"><span class="text-slate-400">${escapeHtml(lbl)}:</span><span class="text-slate-200">${escapeHtml(val)}</span></span>`
+      ).join('<span class="text-slate-600">·</span>')
+    : '';
+
+  return { subMeta: subParts.join(' · '), creditsHtml };
+}
+
+function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
   let lb = document.getElementById('imageLightboxOverlay');
   if (!lb) {
     lb = document.createElement('div');
     lb.id = 'imageLightboxOverlay';
-    lb.className = 'fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4';
+    lb.className = 'fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4';
     lb.onclick = () => lb.classList.add('hidden');
-    lb.innerHTML = `<div class="max-w-3xl w-full flex flex-col items-center gap-2" onclick="event.stopPropagation()">
-      <img id="imageLightboxImg" src="" alt="" referrerpolicy="no-referrer" class="max-h-[80vh] max-w-full rounded-xl shadow-2xl border border-white/20 object-contain bg-black" />
-      <div class="flex items-center justify-between gap-2 w-full max-w-2xl px-1 text-white text-xs">
-        <span id="imageLightboxCaption" class="font-bold truncate"></span>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <a id="imageLightboxLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold transition">動画を開く ↗</a>
-          <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-bold cursor-pointer">閉じる ×</button>
+    lb.innerHTML = `<div class="max-w-3xl w-full flex flex-col items-center gap-2.5" onclick="event.stopPropagation()">
+      <img id="imageLightboxImg" src="" alt="" referrerpolicy="no-referrer" class="max-h-[72vh] max-w-full rounded-none shadow-2xl object-contain bg-black" />
+      <div class="w-full max-w-2xl bg-slate-900/95 border border-white/15 px-4 py-3 text-white text-xs space-y-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div id="imageLightboxCaption" class="font-bold text-sm text-white break-words"></div>
+            <div id="imageLightboxSubMeta" class="text-[11px] text-slate-400 font-mono mt-0.5"></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <a id="imageLightboxLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold transition">動画を開く ↗</a>
+            <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden')" class="px-3 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 font-bold cursor-pointer">閉じる ×</button>
+          </div>
         </div>
+        <div id="imageLightboxCredits" class="hidden pt-2 border-t border-white/10 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px]"></div>
       </div>
     </div>`;
     document.body.appendChild(lb);
   }
-  document.getElementById('imageLightboxImg').src = src;
+
+  const imgEl = document.getElementById('imageLightboxImg');
+  if (src) {
+    imgEl.src = src;
+    imgEl.classList.remove('hidden');
+  } else {
+    imgEl.src = '';
+    imgEl.classList.add('hidden');
+  }
   document.getElementById('imageLightboxCaption').textContent = caption || '';
+
+  const found = findRecordForLightbox(recordUid, src, linkUrl);
+  const { subMeta, creditsHtml } = buildLightboxCreditsHtml(found);
+  const subEl = document.getElementById('imageLightboxSubMeta');
+  if (subEl) {
+    subEl.textContent = subMeta;
+    subEl.classList.toggle('hidden', !subMeta);
+  }
+  const credEl = document.getElementById('imageLightboxCredits');
+  if (credEl) {
+    credEl.innerHTML = creditsHtml;
+    credEl.classList.toggle('hidden', !creditsHtml);
+  }
+
   const linkEl = document.getElementById('imageLightboxLink');
   if (linkEl) {
     if (linkUrl) {
@@ -92,7 +193,7 @@ function toggleDetailModalSortOrder() {
 
 function renderDetailModalSortBtnHtml(sortOrder) {
   const label = sortOrder === 'asc' ? '日付：昇順 ↑' : '日付：降順 ↓';
-  return `<button type="button" onclick="toggleDetailModalSortOrder()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 transition cursor-pointer whitespace-nowrap shrink-0" title="日付の昇順・降順を切り替え">${label}</button>`;
+  return `<button type="button" onclick="toggleDetailModalSortOrder()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap shrink-0" title="日付の昇順・降順を切り替え">${label}</button>`;
 }
 
 function scrollToDetailModalGroup(idx, highlight = true) {
@@ -117,50 +218,45 @@ function renderGroupedDetailModalSections(groups, renderTableFn, getBadgeTextFn,
   const activeGroups = (groups || []).filter(g => g && Array.isArray(g.items) && g.items.length > 0);
   if (!activeGroups.length) return { html: '', focusIdx: -1 };
 
-  const focusIdx = focusLabel
-    ? activeGroups.findIndex(g => g.label === focusLabel)
-    : -1;
+  const focusIdx = focusLabel ? activeGroups.findIndex(g => g.label === focusLabel) : -1;
 
   const navBtnsHtml = activeGroups.length > 1
     ? activeGroups.map((g, idx) => {
-        const c = getModalDisplayColor(g.color || '#9333ea');
+        const dotCol = getModalDisplayColor(g.color || '#9333ea');
+        const txtCol = getReadableTagTextColor(g.color || '#9333ea');
         const badgeTxt = typeof getBadgeTextFn === 'function' ? getBadgeTextFn(g) : `${g.items.length}件`;
         const isFocus = idx === focusIdx;
-        const borderStyle = isFocus ? `border:2px solid ${c};` : `border:1px solid ${c}44;`;
-        return `<button type="button" onclick="scrollToDetailModalGroup(${idx}, true)" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold transition hover:opacity-80 cursor-pointer whitespace-nowrap" style="background-color:${c}1a; color:${c}; ${borderStyle}">
-          <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${c};"></span>
+        const bdrStyle = isFocus ? `border-bottom:2px solid ${dotCol};` : 'border-bottom:2px solid transparent;';
+        return `<button type="button" onclick="scrollToDetailModalGroup(${idx}, true)" class="inline-flex items-center gap-1.5 px-1.5 py-1 text-[11px] font-bold hover:opacity-80 cursor-pointer whitespace-nowrap" style="color:${txtCol}; ${bdrStyle}">
+          <span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span>
           <span>${escapeHtml(g.label)}</span>
-          <span class="font-mono font-black">${escapeHtml(badgeTxt)}</span>
+          <span class="font-mono text-slate-500">${escapeHtml(badgeTxt)}</span>
         </button>`;
       }).join('')
     : '';
 
-  const toolbarHtml = `<div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
-    <div class="flex flex-wrap items-center gap-1.5 min-w-0">${navBtnsHtml}</div>
+  const toolbarHtml = `<div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 sec-divider-b">
+    <div class="flex flex-wrap items-center gap-2 min-w-0">${navBtnsHtml}</div>
     ${renderDetailModalSortBtnHtml(sortOrder)}
   </div>`;
 
   const sectionsHtml = activeGroups.map((g, idx) => {
-    const c = getModalDisplayColor(g.color || '#9333ea');
+    const dotCol = getModalDisplayColor(g.color || '#9333ea');
+    const txtCol = getReadableTagTextColor(g.color || '#9333ea');
     const badgeTxt = typeof getBadgeTextFn === 'function' ? getBadgeTextFn(g) : `${g.items.length}件`;
-    return `<div id="detailModalGroup-${idx}" class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
-      <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-100 px-0.5">
-        <span class="inline-flex items-center gap-1.5 text-xs font-black text-purple-700 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${c};"></span>
+    return `<div id="detailModalGroup-${idx}" class="space-y-1.5">
+      <div class="flex items-baseline justify-between gap-2 pb-1.5 sec-divider-b">
+        <span class="inline-flex items-center gap-2 text-xs font-bold min-w-0" style="color:${txtCol};">
+          <span class="w-1 h-3.5 rounded-[1px] shrink-0" style="background-color:${dotCol};"></span>
           <span class="truncate">${escapeHtml(g.label)}</span>
         </span>
-        <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold font-mono whitespace-nowrap shrink-0">${escapeHtml(badgeTxt)}</span>
+        <span class="text-[11px] font-bold font-mono text-slate-500 whitespace-nowrap shrink-0">${escapeHtml(badgeTxt)}</span>
       </div>
-      <div class="bg-white rounded-lg border border-slate-100 overflow-hidden">
-        ${renderTableFn(g.items)}
-      </div>
+      <div class="sec-table-wrap">${renderTableFn(g.items)}</div>
     </div>`;
   }).join('');
 
-  return {
-    html: `${toolbarHtml}<div class="space-y-3">${sectionsHtml}</div>`,
-    focusIdx
-  };
+  return { html: `${toolbarHtml}<div class="space-y-6">${sectionsHtml}</div>`, focusIdx };
 }
 
 function renderFlatDetailSortToolbar(sortOrder) {
@@ -192,7 +288,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
             ${rows.map(s => {
               const cleanTitle = normalizeOneLineText(s.title);
               return `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
-                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos)}</td>` : ''}
+                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
@@ -247,7 +343,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                 ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" class="hover:underline block" title="${escapeHtml(cleanTitle)}"><div class="detail-title-clamp">${titleInner} <span class="text-[10px] text-purple-500">↗</span></div></a>`
                 : `<div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${titleInner}</div>`;
               return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
-                <td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos)}</td>
+                <td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell">${titleHtml}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${mode === 'full' ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type)) : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category))}</td>
@@ -276,26 +372,18 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       html = grouped.html || (renderFlatDetailSortToolbar(sortOrder) + renderRowsTable(sorted));
       focusIdxToScroll = grouped.focusIdx;
     } else if (opts && opts.groupByMonth) {
-      const groups = {};
+      const ymMap = {};
       sorted.forEach(v => {
         const k = `${v.year}年${v.month}月`;
-        if (!groups[k]) groups[k] = [];
-        groups[k].push(v);
+        if (!ymMap[k]) ymMap[k] = [];
+        ymMap[k].push(v);
       });
-      const entries = Object.entries(groups);
-      const bar = sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '';
-      if (entries.length > 1) {
-        html = `${bar}<div class="space-y-3">${entries.map(([ym, items]) => `
-          <div class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
-            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-100 px-0.5">
-              <span class="text-xs font-black text-purple-700">📅 ${escapeHtml(ym)}</span>
-              <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold">${items.length}本</span>
-            </div>
-            <div class="bg-white rounded-lg border border-slate-100 overflow-hidden">${renderRowsTable(items)}</div>
-          </div>
-        `).join('')}</div>`;
+      const ymGroups = Object.entries(ymMap).map(([label, items]) => ({ label, color: '#7c5cc4', items }));
+      if (ymGroups.length > 1) {
+        const grouped = renderGroupedDetailModalSections(ymGroups, renderRowsTable, g => `${g.items.length}本`, sortOrder, '');
+        html = grouped.html;
       } else {
-        html = bar + renderRowsTable(sorted);
+        html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + `<div class="sec-table-wrap">${renderRowsTable(sorted)}</div>`;
       }
     } else {
       html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + renderRowsTable(sorted);
@@ -325,7 +413,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\\'");
               const safeTitle = escapeHtml(cleanTitle).replace(/'/g, "\\'");
               const slBtn = linked.length
-                ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-100 hover:bg-purple-100 cursor-pointer whitespace-nowrap">🎤 Setlist (${linked.length})</button>`
+                ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linked.length}) ›</button>`
                 : '<span class="text-slate-300">-</span>';
               const dateKey = `${e.year}-${String(e.month).padStart(2, '0')}-${String(e.day).padStart(2, '0')}`;
               const dow = new Date(e.year, e.month - 1, e.day).getDay();
@@ -334,7 +422,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                 ? `<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-sans bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap">🎌 ${escapeHtml(holName)}</span></div>`
                 : '';
               return `<tr class="hover:bg-purple-50/40">
-                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle, e.thumbPos)}</td>` : ''}
+                ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle, e.thumbPos, e._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap"><div>${escapeHtml(e.dateStr)} (${dows[dow]})</div>${holHtml}</td>
                 <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(ch, chColor)}</td>
@@ -361,26 +449,18 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       html = grouped.html || (renderFlatDetailSortToolbar(sortOrder) + renderEvTable(sorted));
       focusIdxToScroll = grouped.focusIdx;
     } else if (opts && opts.groupByMonth) {
-      const groups = {};
+      const ymMap = {};
       sorted.forEach(e => {
         const k = `${e.year}年${e.month}月`;
-        if (!groups[k]) groups[k] = [];
-        groups[k].push(e);
+        if (!ymMap[k]) ymMap[k] = [];
+        ymMap[k].push(e);
       });
-      const entries = Object.entries(groups);
-      const bar = sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '';
-      if (entries.length > 1) {
-        html = `${bar}<div class="space-y-3">${entries.map(([ym, items]) => `
-          <div class="rounded-xl p-2.5 bg-slate-50/80 border border-slate-100">
-            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-100 px-0.5">
-              <span class="text-xs font-black text-purple-700">📅 ${escapeHtml(ym)}</span>
-              <span class="px-2 py-0.5 rounded-full bg-purple-100/70 text-purple-700 text-[10px] font-bold">${items.length}回</span>
-            </div>
-            <div class="bg-white rounded-lg border border-slate-100 overflow-hidden">${renderEvTable(items)}</div>
-          </div>
-        `).join('')}</div>`;
+      const ymGroups = Object.entries(ymMap).map(([label, items]) => ({ label, color: '#7c5cc4', items }));
+      if (ymGroups.length > 1) {
+        const grouped = renderGroupedDetailModalSections(ymGroups, renderEvTable, g => `${g.items.length}回`, sortOrder, '');
+        html = grouped.html;
       } else {
-        html = bar + renderEvTable(sorted);
+        html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + `<div class="sec-table-wrap">${renderEvTable(sorted)}</div>`;
       }
     } else {
       html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + renderEvTable(sorted);
@@ -388,23 +468,40 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
     const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
     openDetailModal(title, `${sorted.length}件${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
   } else if (kind === 'setlist') {
-    const sorted = (list || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
+    const sorted = (list || []).slice().sort((a, b) => compareSetlistRowsByDateAndOrder(a, b, sortOrder));
 
     const renderRowsTable = (items) => {
-      const rows = (items || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
+      const rows = (items || []).slice().sort((a, b) => compareSetlistRowsByDateAndOrder(a, b, sortOrder));
+      const showOrderCol = rows.some(hasValidTrackOrder);
+      const showCollabCol = rows.some(r => r && String(r.collab || '').trim() !== '');
       return `<div class="overflow-x-auto custom-scroll">
         <table class="detail-modal-table w-full text-left">
-          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr><th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日付${dateArrow}</th><th class="py-1.5 px-2">曲名</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2">配信 / LIVE</th></tr>
+          <thead class="text-purple-950 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日付${dateArrow}</th>
+              ${showOrderCol ? '<th class="py-1.5 px-2 text-center w-12">曲順</th>' : ''}
+              <th class="py-1.5 px-2">曲名</th>
+              ${showCollabCol ? '<th class="py-1.5 px-2">コラボ</th>' : ''}
+              <th class="py-1.5 px-2">種別</th>
+              <th class="py-1.5 px-2">配信 / LIVE</th>
+            </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${rows.map(r => {
               const excluded = isSetlistRowExcluded(r);
               const cleanSong = normalizeOneLineText(r.title);
               const cleanStream = normalizeOneLineText(r.streamTitle);
+              const ordTxt = hasValidTrackOrder(r) ? formatTrackOrderBadge(r) : '-';
               return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(r.dateStr)}</td>
-                <td class="py-1.5 px-2 detail-title-cell"><div class="detail-title-clamp" title="${escapeHtml(cleanSong)}">${renderExcludedTitleHtml(cleanSong, excluded, '回数除外')}</div></td>
+                ${showOrderCol ? `<td class="py-1.5 px-2 font-mono text-center text-[11px] font-bold ${hasValidTrackOrder(r) ? 'text-purple-700' : 'text-slate-300'}">${escapeHtml(ordTxt)}</td>` : ''}
+                <td class="py-1.5 px-2 detail-title-cell">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="detail-title-clamp" title="${escapeHtml(cleanSong)}">${renderExcludedTitleHtml(cleanSong, excluded, '回数除外')}</div>
+                    ${renderOneChorusBadge(r.isOneChorus)}
+                  </div>
+                </td>
+                ${showCollabCol ? `<td class="py-1.5 px-2 whitespace-nowrap">${r.collab ? `<span class="text-slate-600">${escapeHtml(normalizeOneLineText(r.collab))}</span>` : '<span class="text-slate-300">-</span>'}</td>` : ''}
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}</td>
                 <td class="py-1.5 px-2 detail-title-cell text-slate-600"><div class="detail-title-clamp" title="${escapeHtml(cleanStream)}">${escapeHtml(cleanStream)}</div></td>
               </tr>`;
@@ -418,17 +515,14 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
     if (!sorted.length) {
       html = '<div class="py-8 text-center text-slate-400">該当するセットリストデータがありません</div>';
     } else if (opts && Array.isArray(opts.groups) && opts.groups.length) {
-      const grouped = renderGroupedDetailModalSections(
-        opts.groups,
-        renderRowsTable,
-        g => `${g.items.length}曲`,
-        sortOrder,
-        focusLabel
-      );
-      html = grouped.html || (renderFlatDetailSortToolbar(sortOrder) + renderRowsTable(sorted));
+      const grouped = renderGroupedDetailModalSections(opts.groups, renderRowsTable, g => `${g.items.length}曲`, sortOrder, focusLabel);
+      html = grouped.html || (renderFlatDetailSortToolbar(sortOrder) + `<div class="sec-table-wrap">${renderRowsTable(sorted)}</div>`);
       focusIdxToScroll = grouped.focusIdx;
     } else {
-      html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + renderRowsTable(sorted);
+      const backBtnHtml = (opts && opts.backToUniqueModal)
+        ? `<div class="mb-2"><button type="button" onclick="renderUniqueSongsDetailModal()" class="text-xs font-bold text-purple-700 hover:underline cursor-pointer">← 曲一覧に戻る</button></div>`
+        : '';
+      html = backBtnHtml + (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + `<div class="sec-table-wrap">${renderRowsTable(sorted)}</div>`;
     }
     const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
     openDetailModal(title, `${sorted.length}曲${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
@@ -437,17 +531,20 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
 
     const renderSessTable = (items) => {
       const sessRows = buildSetlistSessionsList(items, sortOrder);
+      const showCollabCol = sessRows.some(s => s.collabs && s.collabs.length > 0);
       return `<div class="overflow-x-auto custom-scroll">
         <table class="detail-modal-table w-full text-left">
           <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr><th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日付${dateArrow}</th><th class="py-1.5 px-2">配信 / LIVE タイトル</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2 text-right">曲数</th></tr>
+            <tr><th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日付${dateArrow}</th><th class="py-1.5 px-2">配信 / LIVE タイトル</th>${showCollabCol ? '<th class="py-1.5 px-2">コラボ</th>' : ''}<th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2 text-right">曲数</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${sessRows.map(s => {
               const cleanTitle = normalizeOneLineText(s.streamTitle);
+              const colTxt = (s.collabs && s.collabs.length) ? s.collabs.join(', ') : '';
               return `<tr class="hover:bg-purple-50/40">
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
+                ${showCollabCol ? `<td class="py-1.5 px-2 whitespace-nowrap">${colTxt ? `<span class="text-slate-600">${escapeHtml(colTxt)}</span>` : '<span class="text-slate-300">-</span>'}</td>` : ''}
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(s.type, getSetlistTypeColor(s.type))}</td>
                 <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${s.songsCount}曲</td>
               </tr>`;
@@ -521,10 +618,16 @@ function buildSetlistSessionsList(list, sortOrder = 'desc') {
         sortKey: r.sortKey,
         streamTitle: r.streamTitle,
         type: tp,
-        songsCount: 0
+        songsCount: 0,
+        collabs: []
       };
     }
     sessMap[key].songsCount += 1;
+    if (r.collab) {
+      splitPersonNames(r.collab).forEach(n => {
+        if (n && !sessMap[key].collabs.includes(n)) sessMap[key].collabs.push(n);
+      });
+    }
   });
   return Object.values(sessMap).sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
 }
@@ -534,8 +637,8 @@ function showSetlistSessionsDetailModal(title, list, opts = {}) {
   renderCurrentDetailModal(false);
 }
 
-// レパートリー・初披露・定番曲・レア曲クリック用：重複を除いた一意の曲リスト
-let uniqueSongsModalState = { title: '', list: [], sortMode: 'count' };
+// レパートリー・初披露・未歌唱・定番曲・レア曲クリック用：重複を除いた一意の曲リスト
+let uniqueSongsModalState = { title: '', list: [], sortMode: 'count_desc' };
 
 function setUniqueSongsModalSort(mode) {
   uniqueSongsModalState.sortMode = mode;
@@ -543,24 +646,34 @@ function setUniqueSongsModalSort(mode) {
 }
 
 function toggleUniqueSongsModalDateSort() {
-  const next = uniqueSongsModalState.sortMode === 'date_desc' ? 'date_asc' : 'date_desc';
-  setUniqueSongsModalSort(next);
+  setUniqueSongsModalSort(uniqueSongsModalState.sortMode === 'date_desc' ? 'date_asc' : 'date_desc');
+}
+
+function toggleUniqueSongsModalCountSort() {
+  setUniqueSongsModalSort(uniqueSongsModalState.sortMode === 'count_desc' ? 'count_asc' : 'count_desc');
+}
+
+function openUniqueModalSongHistory(songTitle) {
+  const rows = (window._uniqueModalMap && window._uniqueModalMap[songTitle]) || [];
+  showSetlistDetailModal(`「${songTitle}」歌唱履歴`, rows, { backToUniqueModal: true });
 }
 
 function showUniqueSongsDetailModal(title, list) {
-  uniqueSongsModalState = { title, list: list || [], sortMode: 'count' };
+  uniqueSongsModalState = { title, list: list || [], sortMode: 'count_desc' };
   renderUniqueSongsDetailModal();
 }
 
 function renderUniqueSongsDetailModal() {
-  const { title, list, sortMode } = uniqueSongsModalState;
+  const { title, list } = uniqueSongsModalState;
+  const sortMode = uniqueSongsModalState.sortMode === 'count' ? 'count_desc' : (uniqueSongsModalState.sortMode || 'count_desc');
   const map = {};
-  list.forEach(r => {
+  (list || []).forEach(r => {
     const k = String(r.title || '').trim();
     if (!k) return;
     if (!map[k]) map[k] = [];
     map[k].push(r);
   });
+  window._uniqueModalMap = map;
 
   const entries = Object.entries(map).map(([songTitle, rows]) => {
     const latest = rows.slice().sort((a, b) => b.sortKey.localeCompare(a.sortKey))[0];
@@ -568,65 +681,63 @@ function renderUniqueSongsDetailModal() {
   });
 
   entries.sort((a, b) => {
-    if (sortMode === 'date_desc') {
-      return b.latest.sortKey.localeCompare(a.latest.sortKey)
-        || b.rows.length - a.rows.length
-        || a.songTitle.localeCompare(b.songTitle, 'ja');
-    }
-    if (sortMode === 'date_asc') {
-      return a.latest.sortKey.localeCompare(b.latest.sortKey)
-        || b.rows.length - a.rows.length
-        || a.songTitle.localeCompare(b.songTitle, 'ja');
-    }
-    return b.rows.length - a.rows.length
-      || b.latest.sortKey.localeCompare(a.latest.sortKey)
-      || a.songTitle.localeCompare(b.songTitle, 'ja');
+    if (sortMode === 'count_asc') return a.rows.length - b.rows.length || b.latest.sortKey.localeCompare(a.latest.sortKey) || a.songTitle.localeCompare(b.songTitle, 'ja');
+    if (sortMode === 'date_desc') return b.latest.sortKey.localeCompare(a.latest.sortKey) || b.rows.length - a.rows.length || a.songTitle.localeCompare(b.songTitle, 'ja');
+    if (sortMode === 'date_asc') return a.latest.sortKey.localeCompare(b.latest.sortKey) || b.rows.length - a.rows.length || a.songTitle.localeCompare(b.songTitle, 'ja');
+    return b.rows.length - a.rows.length || b.latest.sortKey.localeCompare(a.latest.sortKey) || a.songTitle.localeCompare(b.songTitle, 'ja');
   });
 
-  const activeBtnCls = 'seg-sm-on';
-  const idleBtnCls = 'seg-sm-off';
   const dateArrow = sortMode === 'date_desc' ? ' ↓' : (sortMode === 'date_asc' ? ' ↑' : ' ⇅');
-  const countArrow = sortMode === 'count' ? ' ↓' : ' ⇅';
+  const countArrow = sortMode === 'count_desc' ? ' ↓' : (sortMode === 'count_asc' ? ' ↑' : ' ⇅');
 
   const toolbarHtml = entries.length
     ? `<div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-        <span class="text-[11px] text-slate-400">列見出しクリックでも並び替えできます</span>
-        <div class="inline-flex items-center gap-1 bg-purple-50 p-0.5 rounded-xl border border-purple-100">
-          <button type="button" onclick="setUniqueSongsModalSort('count')" class="${sortMode === 'count' ? activeBtnCls : idleBtnCls}">回数順</button>
-          <button type="button" onclick="setUniqueSongsModalSort('date_desc')" class="${sortMode === 'date_desc' ? activeBtnCls : idleBtnCls}">最新歌唱日 ↓</button>
-          <button type="button" onclick="setUniqueSongsModalSort('date_asc')" class="${sortMode === 'date_asc' ? activeBtnCls : idleBtnCls}">最新歌唱日 ↑</button>
+        <span class="text-[11px] text-slate-400">行をクリックすると歌唱履歴を表示します</span>
+        <div class="seg-wrap-sm">
+          <button type="button" onclick="setUniqueSongsModalSort('count_desc')" class="${sortMode === 'count_desc' ? 'seg-sm-on' : 'seg-sm-off'}">回数：多い順</button>
+          <button type="button" onclick="setUniqueSongsModalSort('count_asc')" class="${sortMode === 'count_asc' ? 'seg-sm-on' : 'seg-sm-off'}">回数：少ない順</button>
+          <button type="button" onclick="setUniqueSongsModalSort('date_desc')" class="${sortMode === 'date_desc' ? 'seg-sm-on' : 'seg-sm-off'}">最終歌唱日：新しい順</button>
+          <button type="button" onclick="setUniqueSongsModalSort('date_asc')" class="${sortMode === 'date_asc' ? 'seg-sm-on' : 'seg-sm-off'}">最終歌唱日：古い順</button>
         </div>
       </div>`
     : '';
 
+  const showCollabCol = entries.some(({ rows }) => rows.some(r => r && String(r.collab || '').trim() !== ''));
   const html = entries.length
-    ? `${toolbarHtml}<div class="overflow-x-auto custom-scroll">
+    ? `${toolbarHtml}<div class="sec-table-wrap overflow-x-auto custom-scroll">
         <table class="detail-modal-table w-full text-left">
-          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+          <thead class="text-purple-950 sticky top-0 z-10 whitespace-nowrap">
             <tr>
               <th class="py-1.5 px-2">曲名</th>
-              <th class="py-1.5 px-2 text-center cursor-pointer hover:bg-purple-100 select-none whitespace-nowrap" onclick="setUniqueSongsModalSort('count')">回数${countArrow}</th>
+              <th class="py-1.5 px-2 text-center cursor-pointer hover:bg-purple-100 select-none" onclick="toggleUniqueSongsModalCountSort()">回数${countArrow}</th>
+              ${showCollabCol ? '<th class="py-1.5 px-2">コラボ</th>' : ''}
               <th class="py-1.5 px-2">種別内訳</th>
-              <th class="py-1.5 px-2 text-right cursor-pointer hover:bg-purple-100 select-none whitespace-nowrap" onclick="toggleUniqueSongsModalDateSort()">最新歌唱日${dateArrow}</th>
+              <th class="py-1.5 px-2 text-right cursor-pointer hover:bg-purple-100 select-none" onclick="toggleUniqueSongsModalDateSort()">最終歌唱日${dateArrow}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${entries.map(({ songTitle, rows, latest }) => {
               const typeCounts = {};
-              rows.forEach(r => {
-                const tp = normalizeSetlistType(r.type);
-                typeCounts[tp] = (typeCounts[tp] || 0) + 1;
-              });
+              rows.forEach(r => { const tp = normalizeSetlistType(r.type); typeCounts[tp] = (typeCounts[tp] || 0) + 1; });
               const badgesHtml = Object.entries(typeCounts)
                 .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
-                .map(([tp, cnt]) => {
-                  const tc = getSetlistTypeColor(tp);
-                  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap" style="background-color:${tc}1a; color:${tc}; border:1px solid ${tc}44;">${escapeHtml(tp)} ${cnt}</span>`;
-                }).join('');
-              return `<tr class="hover:bg-purple-50/40">
-                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(normalizeOneLineText(songTitle))}">${escapeHtml(normalizeOneLineText(songTitle))}</div></td>
-                <td class="py-1.5 px-2 text-center whitespace-nowrap"><span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-purple-100/70 text-purple-700 border border-purple-200">×${rows.length}</span></td>
-                <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${badgesHtml}</div></td>
+                .map(([tp, cnt]) => `${renderColoredBadge(tp, getSetlistTypeColor(tp))}<span class="text-[10px] font-mono text-slate-500 ml-0.5">${cnt}</span>`)
+                .join('<span class="mx-1.5 text-slate-300">/</span>');
+              const safeJs = escapeHtml(songTitle).replace(/'/g, "\\'");
+              const oneCnt = rows.filter(r => r && r.isOneChorus).length;
+              const oneBadge = oneCnt === 0 ? '' : (oneCnt === rows.length ? renderOneChorusBadge(true) : renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`));
+              const collabs = [];
+              rows.forEach(r => { if (r && r.collab) splitPersonNames(r.collab).forEach(n => { if (n && !collabs.includes(n)) collabs.push(n); }); });
+              return `<tr onclick="openUniqueModalSongHistory('${safeJs}')" class="hover:bg-purple-50/50 cursor-pointer">
+                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="detail-title-clamp">${escapeHtml(normalizeOneLineText(songTitle))}</div>
+                    ${oneBadge}
+                  </div>
+                </td>
+                <td class="py-1.5 px-2 text-center font-mono font-bold text-purple-700 whitespace-nowrap">×${rows.length}</td>
+                ${showCollabCol ? `<td class="py-1.5 px-2 whitespace-nowrap">${collabs.length ? `<span class="text-slate-600">${escapeHtml(collabs.join(', '))}</span>` : '<span class="text-slate-300">-</span>'}</td>` : ''}
+                <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex items-center flex-nowrap">${badgesHtml}</div></td>
                 <td class="py-1.5 px-2 font-mono text-right text-slate-500 whitespace-nowrap">${escapeHtml(latest.dateStr)}</td>
               </tr>`;
             }).join('')}
@@ -827,8 +938,8 @@ function processEditThumbBlob(blob, sourceLabel = '画像') {
     const img = new Image();
     img.onload = () => {
       try {
-        const maxW = 320;
-        const maxH = 960;
+        const maxW = 1280;
+        const maxH = 1920;
         let w = img.width;
         let h = img.height;
         if (w > maxW) {
@@ -843,10 +954,12 @@ function processEditThumbBlob(blob, sourceLabel = '画像') {
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, w, h);
-        let dataUrl = canvas.toDataURL('image/webp', 0.75);
+        let dataUrl = canvas.toDataURL('image/webp', 0.92);
         if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          dataUrl = canvas.toDataURL('image/jpeg', 0.92);
         }
         currentEditThumbValue = dataUrl;
         currentEditThumbPosX = 50;
@@ -854,8 +967,8 @@ function processEditThumbBlob(blob, sourceLabel = '画像') {
         const kb = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
         const isTall = (h / Math.max(1, w)) > (9 / 16 + 0.03);
         const guide = isTall
-          ? `${sourceLabel}を軽量化しました（${w}×${h}px / 約${kb}KB）。上の画像を上下にドラッグして表示範囲を選んでください。`
-          : `${sourceLabel}を軽量化しました（${w}×${h}px / 約${kb}KB）。「保存して反映」で確定します。`;
+          ? `${sourceLabel}を高画質WebPで読み込みました（${w}×${h}px / 約${kb}KB）。上の画像を上下にドラッグして表示範囲を選んでください。`
+          : `${sourceLabel}を高画質WebPで読み込みました（${w}×${h}px / 約${kb}KB）。フォルダ保存時に外部WebPファイルとして出力されます。`;
         updateEditThumbPreviewUI(dataUrl, guide, '50% 50%');
         showToast(`🖼️ ${sourceLabel}を貼り付けました（約${kb}KB）`);
       } catch (err) {
@@ -998,7 +1111,7 @@ function openEditModal(kind, uid) {
       currentEditThumbValue = String(item.thumb || '').trim();
       updateEditThumbPreviewUI(
         currentEditThumbValue,
-        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。縦長画像はプレビューをドラッグして表示位置を調整できます。',
+        '選択した画像は高画質WebP（最大幅1280px）で保持され、画像分離時に外部WebPとして保存されます。縦長画像はプレビューをドラッグして表示位置を調整できます。',
         item.thumbPos || '50% 50%'
       );
     }
@@ -1034,7 +1147,7 @@ function openEditModal(kind, uid) {
       currentEditThumbValue = String(item.thumb || '').trim();
       updateEditThumbPreviewUI(
         currentEditThumbValue,
-        '選択した画像は自動で軽量サイズ（幅320px）に圧縮し、JSON内に直接保存されます。縦長画像はプレビューをドラッグして表示位置を調整できます。',
+        '選択した画像は高画質WebP（最大幅1280px）で保持され、画像分離時に外部WebPとして保存されます。縦長画像はプレビューをドラッグして表示位置を調整できます。',
         item.thumbPos || '50% 50%'
       );
     }

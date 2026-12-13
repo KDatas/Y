@@ -216,7 +216,7 @@ function updateEmbeddedThumbCountBadge() {
   if (!badge) return;
   const cnt = countEmbeddedThumbsInData(appData);
   if (cnt > 0) {
-    badge.textContent = `🖼️ JSON内埋め込み画像：${cnt}件（分離保存で軽量化できます）`;
+    badge.textContent = `JSON内埋め込み画像：${cnt}件（分離保存で軽量化できます）`;
     badge.classList.remove('hidden');
   } else {
     badge.classList.add('hidden');
