@@ -834,10 +834,26 @@ html.dark .detail-modal-table thead {
 .seg-wrap > button, .seg-btn-on, .seg-btn-off,
 .seg-wrap-sm > button, .seg-sm-on, .seg-sm-off { border-radius: 2px !important; }
 
-main input[type="text"], main select, #tab-calendar button, #tab-calendar input,
+main input[type="text"], main select, #tab-calendar input,
 #editModal input[type="text"], #editModal input[type="date"], #editModal input[type="time"],
 #editModal input[type="number"], #editModal input[type="url"], #editModal textarea, #editModal select {
   border-radius: 3px !important;
+}
+/* 下線型タブ・月選択バーは角丸ゼロの真っ直ぐな水平ラインに統一 */
+.nav-tab-on,
+.nav-tab-off,
+#autoCalMonthPills > button,
+#streamLogMonthPills > button,
+#setlistLogMonthPills > button,
+#fullLogMonthPills > button,
+#shortLogMonthPills > button,
+#eventLogTypePills > button,
+#setlistTypeFilterBar > button,
+.flat-underline-tab {
+  border-radius: 0 !important;
+}
+html.dark .border-purple-600 {
+  border-color: #c084fc !important;
 }
 button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #logTimeFilterBtn {
   border-radius: 3px !important;
@@ -980,3 +996,58 @@ html.dark .text-amber-600 { color: #fbbf24 !important; }
 html.dark .hover\:bg-purple-50\/60:hover { background-color: #2a2048 !important; }
 html.dark .hover\:bg-amber-100:hover { background-color: #463217 !important; }
 html.dark .text-amber-800 { color: #fde68a !important; }
+
+/* v70: 複数人コラボ候補ドロップダウン＆登録名削除UI */
+.collab-suggest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 6px 2px 0;
+}
+.collab-suggest-row:hover,
+.collab-suggest-row.is-active {
+  background-color: #f3e8ff;
+  color: #581c87;
+}
+html.dark .collab-suggest-row:hover,
+html.dark .collab-suggest-row.is-active {
+  background-color: #322454;
+  color: #f3e8ff;
+}
+.collab-suggest-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px 4px 10px;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.collab-suggest-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.collab-suggest-del:hover {
+  background-color: #ffe4e6;
+  color: #e11d48;
+}
+html.dark .collab-suggest-del:hover {
+  background-color: #4c1d2e;
+  color: #fda4af;
+}
+html.dark .text-rose-700 { color: #fda4af !important; }
+html.dark .border-rose-300 { border-color: #881337 !important; }
+html.dark .hover\:bg-rose-100:hover { background-color: #4c1d2e !important; }

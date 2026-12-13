@@ -465,11 +465,11 @@ function renderMusicCollabRanking(fulls) {
   if (!wrap) return;
 
   const modeMeta = {
-    collab:      { title: 'コラボランキング', field: 'vocal',       barCol: '#3b82f6', unit: '曲', empty: 'コラボ共演データがありません', excludeSelf: true  },
-    composer:    { title: '作曲者ランキング',     field: 'composer',    barCol: '#9333ea', unit: '曲', empty: '作曲者データがありません',     excludeSelf: false },
-    illustrator: { title: '絵師ランキング',       field: 'illustrator', barCol: '#ec4899', unit: '作', empty: 'イラスト制作データがありません', excludeSelf: false },
-    movie:       { title: '動画師ランキング',     field: 'movie',       barCol: '#06b6d4', unit: '作', empty: '動画制作データがありません',   excludeSelf: false },
-    mix:         { title: 'MIX師ランキング',     field: 'mix',         barCol: '#10b981', unit: '作', empty: 'MIXデータがありません',        excludeSelf: false }
+    collab:      { title: 'コラボランキング',        field: 'vocal',       barCol: '#3b82f6', unit: '曲', empty: 'コラボ共演データがありません', excludeSelf: true  },
+    composer:    { title: '作曲者ランキング',        field: 'composer',    barCol: '#9333ea', unit: '曲', empty: '作曲者データがありません',     excludeSelf: false },
+    illustrator: { title: 'Illustrationランキング', field: 'illustrator', barCol: '#ec4899', unit: '作', empty: 'Illustrationデータがありません', excludeSelf: false },
+    movie:       { title: 'Movieランキング',         field: 'movie',       barCol: '#06b6d4', unit: '作', empty: 'Movieデータがありません',        excludeSelf: false },
+    mix:         { title: 'MIXランキング',           field: 'mix',         barCol: '#10b981', unit: '作', empty: 'MIXデータがありません',          excludeSelf: false }
   }[musicRankingMode] || { title: 'コラボランキング', field: 'vocal', barCol: '#3b82f6', unit: '曲', empty: 'データがありません', excludeSelf: true };
 
   if (titleEl) titleEl.textContent = modeMeta.title;
@@ -653,7 +653,7 @@ function renderMusicGallery() {
       title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
       badgeLabel: v.type || 'Solo',
       badgeColor: getFullTypeColor(v.type),
-      subLine: [v.composer ? `作曲:${v.composer}` : (v.movie ? `動画:${v.movie}` : (v.illustrator ? `絵:${v.illustrator}` : '')), getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
+      subLine: [v.composer ? `作曲:${v.composer}` : (v.movie ? `Movie:${v.movie}` : (v.illustrator ? `Illustration:${v.illustrator}` : '')), getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
       url: v.url || '',
       thumbUrl: v.thumbUrl || '',
       thumbPos: v.thumbPos || '',

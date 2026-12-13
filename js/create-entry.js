@@ -22,6 +22,8 @@
   let isCollabTargetManual = false;
   let collabCatalogCache = [];
   let collabVariantGroupsCache = [];
+  let isCollabCandidateDeleteMode = false;
+  let showAllCollabQuickPills = false;
 
   const KIND_META = {
     stream:  { label: 'Streaming', short: '配信' },
@@ -201,8 +203,9 @@
                   <button type="button" id="collabMergeClearSelBtn" onclick="clearCollabMergeSelection()" class="hidden text-[10.5px] font-bold text-slate-500 hover:text-purple-700 underline cursor-pointer shrink-0">選択解除</button>
                 </div>
                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                  <input id="collabMergeTargetInput" type="text" list="dlCollabPartners" oninput="onCollabMergeTargetManualInput()" placeholder="統一後の名前を入力（各行の「基準」クリックで引用可）" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  <input id="collabMergeTargetInput" type="text" list="dlCollabPartners" oninput="onCollabMergeTargetManualInput()" placeholder="統一後の名前を入力（各行の「基準にする」で引用可）" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   <button type="button" onclick="executeCollabNameMerge()" class="px-3.5 py-1.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0">一括統一</button>
+                  <button type="button" onclick="deleteSelectedCollabNames()" class="px-2.5 py-1.5 rounded-[3px] bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0" title="チェックしたコラボ名を全データのコラボ欄から消去">選択名を削除</button>
                 </div>
               </div>
             </div>
@@ -318,13 +321,19 @@
               <div id="editQuickTagPills" class="flex flex-wrap gap-1 mt-1.5"></div>
             </div>
 
-            <!-- Streaming / Setlist 用：コラボ入力欄 -->
+            <!-- Streaming / Short / Setlist 用：複数人コラボ選択・入力欄 -->
             <div id="editCollabPartnerWrap" class="hidden">
-              <label id="editFieldCollabLabel" class="block font-bold text-slate-600 mb-1">コラボ（複数人はカンマ区切り・ソロ時は空欄）</label>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label id="editFieldCollabLabel" class="block font-bold text-slate-600">コラボ（複数人選択・カンマ区切り可・ソロ時は空欄）</label>
+                <button type="button" id="collabCandDeleteToggleBtn" onclick="toggleCollabCandidateDeleteMode()" class="hidden px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap">登録名の削除</button>
+              </div>
               <div class="flex items-center gap-1.5">
-                <input id="editFieldCollab" type="text" list="dlCollabPartners" placeholder="例：〇〇, △△" class="flex-1 px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                <div class="relative flex-1 min-w-0">
+                  <input id="editFieldCollab" type="text" autocomplete="off" placeholder="例：青木葉, ふぉるて（複数人を候補から連続選択可）" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                </div>
                 <button type="button" id="editApplyCollabAllBtn" onclick="applySessionCollabToAllSlRows()" class="hidden px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="入力したコラボを上の全曲欄に一括反映">全曲に反映</button>
               </div>
+              <div id="editCollabQuickPills" class="flex flex-wrap items-center gap-1 mt-1.5"></div>
             </div>
 
             <!-- Event 専用：リアル / オンライン形式切替 -->
@@ -346,7 +355,9 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label class="block font-bold text-slate-600 mb-1">作曲者</label>
-                  <input id="editFieldComposer" type="text" list="dlComposers" placeholder="複数はカンマ区切り" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  <div class="relative">
+                    <input id="editFieldComposer" type="text" autocomplete="off" placeholder="複数はカンマ区切り" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  </div>
                 </div>
                 <div>
                   <label class="block font-bold text-slate-600 mb-1">投稿媒体</label>
@@ -355,22 +366,36 @@
                 </div>
               </div>
 
-              <div id="editFullCreditsWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div id="editFullCreditsWrap" class="hidden space-y-2.5">
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">Vocal（コラボ）</label>
-                  <input id="editFieldVocal" type="text" placeholder="雪見（コラボ時は 雪見, 相手名）" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <label class="block font-bold text-slate-600">Vocal（雪見＋コラボ時は複数選択可）</label>
+                    <button type="button" id="vocalCandDeleteToggleBtn" onclick="toggleCollabCandidateDeleteMode()" class="hidden px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap">登録名の削除</button>
+                  </div>
+                  <div class="relative">
+                    <input id="editFieldVocal" type="text" autocomplete="off" placeholder="雪見（コラボ時は 雪見, 相手名）" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  </div>
+                  <div id="editVocalQuickPills" class="flex flex-wrap items-center gap-1 mt-1.5"></div>
                 </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">絵師 (Illust)</label>
-                  <input id="editFieldIllustrator" type="text" list="dlIllustrators" placeholder="イラスト担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">動画 (Movie)</label>
-                  <input id="editFieldMovie" type="text" list="dlMovies" placeholder="動画担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">MIX</label>
-                  <input id="editFieldMix" type="text" list="dlMixers" placeholder="MIX担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Illustration</label>
+                    <div class="relative">
+                      <input id="editFieldIllustrator" type="text" autocomplete="off" placeholder="Illustration担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Movie</label>
+                    <div class="relative">
+                      <input id="editFieldMovie" type="text" autocomplete="off" placeholder="Movie担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">MIX</label>
+                    <div class="relative">
+                      <input id="editFieldMix" type="text" autocomplete="off" placeholder="MIX担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -456,6 +481,7 @@
         }
       });
     }
+    bindAllStaticMultiPersonInputs();
   }
 
   // 編集モーダルの検索画面表示中は Ctrl+V 画像貼付を誤発火させない
@@ -955,8 +981,184 @@
     populateDatalists();
     renderAll();
     markPendingChanges(totalChanged);
+    renderCollabQuickPills();
     renderEditFinderList();
     showToast(`コラボ名を「${targetName}」に統一しました（計${totalChanged}件更新）`);
+  };
+
+  function stripDeletedNamesFromStr(rawStr, delSet, ensureYukimi = false) {
+    const orig = String(rawStr == null ? '' : rawStr);
+    if (!orig.trim()) return { changed: false, value: ensureYukimi ? '雪見' : '' };
+    const tokens = splitPersonNames(orig);
+    const kept = tokens.filter(t => !delSet.has(t));
+    if (kept.length === tokens.length) return { changed: false, value: orig };
+    if (ensureYukimi) {
+      return { changed: true, value: ensureYukimiInVocalStr(kept.join(', ')) };
+    }
+    return { changed: true, value: kept.join(', ') };
+  }
+
+  function deleteRegisteredCollabNames(namesArray) {
+    const cleanTargets = Array.from(new Set((namesArray || []).map(s => String(s || '').trim()).filter(s => !isExcludedSelfOrEmptyPerson(s))));
+    if (!cleanTargets.length) return false;
+    const delSet = new Set(cleanTargets);
+
+    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0;
+    (appData.streams || []).forEach(s => {
+      if (s && stripDeletedNamesFromStr(s.collab, delSet, false).changed) cntStream += 1;
+    });
+    (appData.fullVideos || []).forEach(v => {
+      if (!v) return;
+      const c1 = stripDeletedNamesFromStr(v.vocal, delSet, true).changed;
+      const c2 = stripDeletedNamesFromStr(v.collab, delSet, false).changed;
+      if (c1 || c2) cntFull += 1;
+    });
+    (appData.shortVideos || []).forEach(v => {
+      if (!v) return;
+      const c1 = stripDeletedNamesFromStr(v.collab, delSet, false).changed;
+      const c2 = stripDeletedNamesFromStr(v.vocal, delSet, false).changed;
+      if (c1 || c2) cntShort += 1;
+    });
+    (appData.setlist || []).forEach(r => {
+      if (r && stripDeletedNamesFromStr(r.collab, delSet, false).changed) cntSetlist += 1;
+    });
+    (appData.events || []).forEach(e => {
+      if (e && stripDeletedNamesFromStr(e.collab, delSet, false).changed) cntEvent += 1;
+    });
+
+    const totalAffected = cntStream + cntFull + cntShort + cntSetlist + cntEvent;
+    const labelStr = cleanTargets.length <= 4 ? cleanTargets.join(' / ') : `${cleanTargets.slice(0, 4).join(' / ')} ほか${cleanTargets.length - 4}名`;
+    const detailParts = [
+      cntStream ? `配信 ${cntStream}件` : '',
+      cntFull ? `Full ${cntFull}件` : '',
+      cntShort ? `Short ${cntShort}件` : '',
+      cntSetlist ? `Setlist ${cntSetlist}曲` : '',
+      cntEvent ? `Event ${cntEvent}件` : ''
+    ].filter(Boolean).join(' / ');
+
+    const msg = totalAffected > 0
+      ? `登録済みのコラボ名「${labelStr}」を全データから削除しますか？\n\n` +
+        `更新対象：計${totalAffected}件（${detailParts}）\n` +
+        `※配信や動画・曲データ自体は削除されず、コラボ（Vocal）欄からこの名前のみ消去されます。`
+      : `「${labelStr}」を入力欄・候補から消去しますか？`;
+
+    if (!window.confirm(msg)) return false;
+
+    (appData.streams || []).forEach(s => {
+      if (!s || !s.collab) return;
+      const res = stripDeletedNamesFromStr(s.collab, delSet, false);
+      if (res.changed) {
+        if (res.value) s.collab = res.value;
+        else delete s.collab;
+      }
+    });
+    (appData.fullVideos || []).forEach(v => {
+      if (!v) return;
+      if (v.vocal) {
+        const r1 = stripDeletedNamesFromStr(v.vocal, delSet, true);
+        if (r1.changed) v.vocal = r1.value;
+      }
+      if (v.collab) {
+        const r2 = stripDeletedNamesFromStr(v.collab, delSet, false);
+        if (r2.changed) {
+          if (r2.value) v.collab = r2.value;
+          else delete v.collab;
+        }
+      }
+    });
+    (appData.shortVideos || []).forEach(v => {
+      if (!v) return;
+      if (v.collab) {
+        const r1 = stripDeletedNamesFromStr(v.collab, delSet, false);
+        if (r1.changed) {
+          if (r1.value) v.collab = r1.value;
+          else delete v.collab;
+        }
+      }
+      if (v.vocal) {
+        const r2 = stripDeletedNamesFromStr(v.vocal, delSet, false);
+        if (r2.changed) {
+          if (r2.value) v.vocal = r2.value;
+          else delete v.vocal;
+        }
+      }
+    });
+    (appData.setlist || []).forEach(r => {
+      if (!r || !r.collab) return;
+      const res = stripDeletedNamesFromStr(r.collab, delSet, false);
+      if (res.changed) {
+        if (res.value) r.collab = res.value;
+        else delete r.collab;
+      }
+    });
+    (appData.events || []).forEach(e => {
+      if (!e || !e.collab) return;
+      const res = stripDeletedNamesFromStr(e.collab, delSet, false);
+      if (res.changed) {
+        if (res.value) e.collab = res.value;
+        else delete e.collab;
+      }
+    });
+
+    // 現在開いているフォームの入力欄からも除去して再混入を防ぐ
+    const colInp = el('editFieldCollab');
+    if (colInp && colInp.value) {
+      const rc = stripDeletedNamesFromStr(colInp.value, delSet, false);
+      if (rc.changed) colInp.value = rc.value;
+    }
+    const vocInp = el('editFieldVocal');
+    if (vocInp && vocInp.value) {
+      const rv = stripDeletedNamesFromStr(vocInp.value, delSet, true);
+      if (rv.changed) vocInp.value = rv.value;
+    }
+    let slRowChanged = false;
+    slBuilderRows.forEach(row => {
+      if (row && row.collab) {
+        const rr = stripDeletedNamesFromStr(row.collab, delSet, false);
+        if (rr.changed) {
+          row.collab = rr.value;
+          slRowChanged = true;
+        }
+      }
+    });
+    if (slRowChanged) renderSlBuilderRows();
+
+    cleanTargets.forEach(n => collabMergeSelectedSet.delete(n));
+    const targetInp = el('collabMergeTargetInput');
+    if (targetInp && delSet.has(targetInp.value.trim())) {
+      targetInp.value = '';
+      isCollabTargetManual = false;
+    }
+
+    if (totalAffected > 0) {
+      saveStateToLocal();
+      populateDatalists();
+      renderAll();
+      markPendingChanges(totalAffected);
+    } else {
+      populateDatalists();
+    }
+    renderCollabQuickPills();
+    if (modalMode === 'finder' && finderKind === 'collab') {
+      renderEditFinderList();
+    }
+    showToast(`コラボ名「${labelStr}」を削除しました${totalAffected > 0 ? `（計${totalAffected}件更新）` : ''}`);
+    return true;
+  }
+
+  window.deleteSingleCollabNameByIdx = function (idx, ev) {
+    if (ev) ev.stopPropagation();
+    const entry = collabCatalogCache[idx];
+    if (!entry) return;
+    deleteRegisteredCollabNames([entry.name]);
+  };
+
+  window.deleteSelectedCollabNames = function () {
+    if (!collabMergeSelectedSet.size) {
+      showToast('削除したいコラボ名にチェックを入れてください');
+      return;
+    }
+    deleteRegisteredCollabNames(Array.from(collabMergeSelectedSet));
   };
 
   function hasRecordThumb(kind, item) {
@@ -1055,8 +1257,9 @@
               <div class="flex flex-wrap items-center gap-1 mt-1">${srcBadges}</div>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この名前を「統一後の名前」欄にセット">基準にする</button>
+            <button type="button" onclick="deleteSingleCollabNameByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="間違って登録したこの名前を全データのコラボ欄から消去">削除</button>
           </div>
         </div>`;
       }).join('');
@@ -1230,6 +1433,391 @@
     fill('dlMixers', mixers);
     fill('dlCollabPartners', collabPartners);
     updateStreamLiveTitleSuggestions();
+  }
+
+
+  // -----------------------------------------------------------------------
+  // 5.2 複数人コラボ＆クレジット候補選択（2人目以降も候補から連続選択＋誤登録名の削除）
+  // -----------------------------------------------------------------------
+  function buildPersonCreditCatalog(fieldName) {
+    const counts = {};
+    (appData.fullVideos || []).forEach(v => {
+      if (!v) return;
+      splitPersonNames(v[fieldName] || '').forEach(n => {
+        if (!n || /^(-|－)$/.test(n)) return;
+        counts[n] = (counts[n] || 0) + 1;
+      });
+    });
+    if (fieldName === 'composer') {
+      (appData.shortVideos || []).forEach(v => {
+        if (!v) return;
+        splitPersonNames(v.composer || '').forEach(n => {
+          if (!n || /^(-|－)$/.test(n)) return;
+          counts[n] = (counts[n] || 0) + 1;
+        });
+      });
+    }
+    return Object.entries(counts)
+      .map(([name, count]) => ({
+        name,
+        count,
+        unit: '曲',
+        normKey: normalizePersonVariantKey(name),
+        lower: name.toLowerCase()
+      }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+  }
+
+  function getSortedRegisteredCollabEntries() {
+    const { entries } = collectCollabCatalogAndVariants();
+    return entries
+      .map(e => ({
+        name: e.name,
+        count: e.activityWeight,
+        unit: '回',
+        normKey: e.normKey || normalizePersonVariantKey(e.name),
+        lower: e.name.toLowerCase()
+      }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+  }
+
+  window.toggleCollabCandidateDeleteMode = function () {
+    isCollabCandidateDeleteMode = !isCollabCandidateDeleteMode;
+    renderCollabQuickPills();
+  };
+
+  window.toggleShowAllCollabQuickPills = function () {
+    showAllCollabQuickPills = !showAllCollabQuickPills;
+    renderCollabQuickPills();
+  };
+
+  window.onCollabQuickPillClick = function (targetFieldId, name) {
+    if (isCollabCandidateDeleteMode) {
+      deleteRegisteredCollabNames([name]);
+      return;
+    }
+    const inp = el(targetFieldId);
+    if (!inp) return;
+    const isVocal = targetFieldId === 'editFieldVocal';
+    const curTokens = splitPersonNames(inp.value).filter(n => !isExcludedSelfOrEmptyPerson(n));
+    const idx = curTokens.indexOf(name);
+    if (idx >= 0) curTokens.splice(idx, 1);
+    else curTokens.push(name);
+
+    inp.value = isVocal
+      ? ensureYukimiInVocalStr(curTokens.join(', '))
+      : curTokens.join(', ');
+    renderCollabQuickPills();
+  };
+
+  function renderCollabQuickPillsForField(inputId, wrapId, delToggleBtnId) {
+    const wrap = el(wrapId);
+    const inp = el(inputId);
+    const delBtn = el(delToggleBtnId);
+    if (!wrap || !inp) return;
+
+    const catalog = getSortedRegisteredCollabEntries();
+    const regNames = catalog.map(c => c.name);
+    const regCountMap = {};
+    catalog.forEach(c => { regCountMap[c.name] = c.count; });
+
+    const curPartners = splitPersonNames(inp.value).filter(n => !isExcludedSelfOrEmptyPerson(n));
+
+    if (delBtn) {
+      delBtn.classList.toggle('hidden', regNames.length === 0);
+      if (isCollabCandidateDeleteMode) {
+        delBtn.textContent = '削除モード終了';
+        delBtn.className = 'px-2 py-0.5 rounded-[3px] border border-rose-300 bg-rose-50 text-[10px] font-bold text-rose-700 cursor-pointer whitespace-nowrap';
+      } else {
+        delBtn.textContent = '登録名の削除';
+        delBtn.className = 'px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap';
+      }
+    }
+
+    if (isCollabCandidateDeleteMode && regNames.length === 0) {
+      isCollabCandidateDeleteMode = false;
+    }
+
+    // 選択中の名前（未保存の新規手打ち名も含む）を先頭、その後に未選択の登録済み候補を表示
+    const unselectedReg = regNames.filter(n => !curPartners.includes(n));
+    const maxUnselected = showAllCollabQuickPills ? unselectedReg.length : 14;
+    const shownUnselected = unselectedReg.slice(0, maxUnselected);
+    const hiddenRemain = unselectedReg.length - shownUnselected.length;
+
+    if (!curPartners.length && !regNames.length) {
+      wrap.innerHTML = '';
+      return;
+    }
+
+    let html = '';
+    if (isCollabCandidateDeleteMode) {
+      html += `<div class="w-full text-[10px] font-bold text-rose-600 mb-0.5">間違って登録した名前をクリックすると、全データのコラボ欄・候補一覧から消去します：</div>`;
+      html += regNames.map(name => {
+        const safeJs = escapeHtml(name).replace(/'/g, "\\'");
+        const cnt = regCountMap[name] || 0;
+        return `<button type="button" onclick="onCollabQuickPillClick('${inputId}', '${safeJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-[10.5px] font-bold cursor-pointer transition" title="クリックで「${escapeHtml(name)}」を全データから削除"><span>${escapeHtml(name)}</span><span class="font-mono text-[9.5px] opacity-75">(${cnt})</span><span>×</span></button>`;
+      }).join('');
+    } else {
+      curPartners.forEach(name => {
+        const safeJs = escapeHtml(name).replace(/'/g, "\\'");
+        html += `<button type="button" onclick="onCollabQuickPillClick('${inputId}', '${safeJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white border border-purple-700 text-[10.5px] font-bold cursor-pointer transition" title="クリックでこの項目から外す"><span>✓ ${escapeHtml(name)}</span><span class="opacity-80">×</span></button>`;
+      });
+      shownUnselected.forEach(name => {
+        const safeJs = escapeHtml(name).replace(/'/g, "\\'");
+        html += `<button type="button" onclick="onCollabQuickPillClick('${inputId}', '${safeJs}')" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[10.5px] font-bold cursor-pointer transition" title="クリックでコラボに追加"><span>＋ ${escapeHtml(name)}</span></button>`;
+      });
+      if (hiddenRemain > 0) {
+        html += `<button type="button" onclick="toggleShowAllCollabQuickPills()" class="px-2 py-0.5 rounded-[3px] bg-slate-100 hover:bg-purple-50 text-slate-600 text-[10px] font-bold cursor-pointer">＋他${hiddenRemain}名を表示</button>`;
+      } else if (showAllCollabQuickPills && unselectedReg.length > 14) {
+        html += `<button type="button" onclick="toggleShowAllCollabQuickPills()" class="px-2 py-0.5 rounded-[3px] bg-slate-100 hover:bg-purple-50 text-slate-600 text-[10px] font-bold cursor-pointer">折りたたむ</button>`;
+      }
+    }
+    wrap.innerHTML = html;
+  }
+
+  function renderCollabQuickPills() {
+    renderCollabQuickPillsForField('editFieldCollab', 'editCollabQuickPills', 'collabCandDeleteToggleBtn');
+    renderCollabQuickPillsForField('editFieldVocal', 'editVocalQuickPills', 'vocalCandDeleteToggleBtn');
+  }
+
+  function bindMultiPersonSuggestEvents(inputEl, getCatalogFn, opts = {}) {
+    if (!inputEl || inputEl._multiSuggestBound) return;
+    inputEl._multiSuggestBound = true;
+
+    const preserveYukimi = !!opts.preserveYukimi;
+    const allowDeleteCandidate = !!opts.allowDeleteCandidate;
+    const alignRight = !!opts.alignRight;
+    const minMenuWidth = opts.minMenuWidth || 0;
+    const onValueChange = typeof opts.onValueChange === 'function' ? opts.onValueChange : null;
+
+    let isTypingFilter = false;
+    let filterQuery = '';
+
+    const openMenu = () => {
+      closeSongSuggestDropdown();
+      const catalog = getCatalogFn() || [];
+      if (!catalog.length) return;
+
+      const curSelected = splitPersonNames(inputEl.value).filter(n => preserveYukimi ? !isExcludedSelfOrEmptyPerson(n) : Boolean(n));
+      const curSet = new Set(curSelected);
+
+      let matches = catalog;
+      if (isTypingFilter && filterQuery) {
+        const qLow = filterQuery.toLowerCase();
+        const qNorm = normalizePersonVariantKey(filterQuery);
+        matches = catalog.filter(c =>
+          c.lower.includes(qLow) || (qNorm && c.normKey.includes(qNorm))
+        ).sort((a, b) => {
+          const aStarts = a.lower.startsWith(qLow) || (qNorm && a.normKey.startsWith(qNorm)) ? 1 : 0;
+          const bStarts = b.lower.startsWith(qLow) || (qNorm && b.normKey.startsWith(qNorm)) ? 1 : 0;
+          if (bStarts !== aStarts) return bStarts - aStarts;
+          return b.count - a.count || a.name.localeCompare(b.name, 'ja');
+        });
+      }
+
+      const top = matches.slice(0, 24);
+      if (!top.length) return;
+
+      activeSuggestInput = inputEl;
+      currentSuggestItems = top;
+      activeSuggestIdx = -1;
+
+      const menu = document.createElement('div');
+      menu.className = 'sl-suggest-dropdown custom-scroll';
+      if (minMenuWidth > 0) {
+        menu.style.minWidth = `${minMenuWidth}px`;
+      }
+      if (alignRight) {
+        menu.style.right = '0';
+        menu.style.left = 'auto';
+      }
+
+      menu.innerHTML = top.map((item, idx) => {
+        const selected = curSet.has(item.name);
+        const checkMark = selected
+          ? `<span class="inline-flex items-center justify-center w-4 h-4 rounded-[2px] bg-purple-700 text-white text-[10px] font-bold shrink-0">✓</span>`
+          : `<span class="inline-flex items-center justify-center w-4 h-4 rounded-[2px] border border-purple-200 text-transparent text-[10px] shrink-0">✓</span>`;
+        const delBtnHtml = allowDeleteCandidate
+          ? `<button type="button" data-del-idx="${idx}" class="collab-suggest-del" title="間違って登録した「${escapeHtml(item.name)}」を全データから削除">×</button>`
+          : '';
+        return `<div data-srow="${idx}" class="collab-suggest-row">
+          <button type="button" data-spick="${idx}" class="collab-suggest-pick">
+            <span class="flex items-center gap-2 min-w-0">
+              ${checkMark}
+              <span class="font-bold truncate ${selected ? 'text-purple-700' : ''}">${escapeHtml(item.name)}</span>
+            </span>
+            <span class="text-[10px] font-mono text-slate-400 shrink-0">${item.count}${escapeHtml(item.unit || '回')}</span>
+          </button>
+          ${delBtnHtml}
+        </div>`;
+      }).join('');
+
+      const applyCandidate = (chosenName) => {
+        let nextList = [];
+        if (isTypingFilter) {
+          // 最後のカンマ以降の途中入力文字を選択名に置き換え、それ以前の名前はすべて維持
+          const rawParts = String(inputEl.value || '').split(/[,、]/);
+          const committedRaw = rawParts.slice(0, -1).join(', ');
+          const baseTokens = splitPersonNames(committedRaw).filter(n => preserveYukimi ? !isExcludedSelfOrEmptyPerson(n) : Boolean(n));
+          nextList = baseTokens.slice();
+          if (!nextList.includes(chosenName)) nextList.push(chosenName);
+        } else {
+          const baseTokens = splitPersonNames(inputEl.value).filter(n => preserveYukimi ? !isExcludedSelfOrEmptyPerson(n) : Boolean(n));
+          const pos = baseTokens.indexOf(chosenName);
+          if (pos >= 0) baseTokens.splice(pos, 1);
+          else baseTokens.push(chosenName);
+          nextList = baseTokens;
+        }
+
+        inputEl.value = preserveYukimi
+          ? ensureYukimiInVocalStr(nextList.join(', '))
+          : Array.from(new Set(nextList)).join(', ');
+
+        isTypingFilter = false;
+        filterQuery = '';
+        if (onValueChange) onValueChange(inputEl.value);
+        openMenu();
+      };
+
+      menu.querySelectorAll('[data-spick]').forEach(btn => {
+        const idx = Number(btn.getAttribute('data-spick'));
+        btn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          if (top[idx]) applyCandidate(top[idx].name);
+        });
+      });
+
+      menu.querySelectorAll('[data-del-idx]').forEach(delBtn => {
+        const idx = Number(delBtn.getAttribute('data-del-idx'));
+        delBtn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (top[idx]) {
+            const deleted = deleteRegisteredCollabNames([top[idx].name]);
+            if (deleted && document.activeElement === inputEl) {
+              openMenu();
+            }
+          }
+        });
+      });
+
+      inputEl._applyActiveMultiSuggest = () => {
+        if (activeSuggestIdx >= 0 && top[activeSuggestIdx]) {
+          applyCandidate(top[activeSuggestIdx].name);
+          return true;
+        }
+        return false;
+      };
+
+      const host = inputEl.parentElement;
+      if (host) {
+        host.classList.add('relative');
+        host.appendChild(menu);
+      }
+    };
+
+    const highlightMultiRow = (menu) => {
+      menu.querySelectorAll('.collab-suggest-row').forEach((rowEl, idx) => {
+        rowEl.classList.toggle('is-active', idx === activeSuggestIdx);
+        if (idx === activeSuggestIdx) rowEl.scrollIntoView({ block: 'nearest' });
+      });
+    };
+
+    inputEl.addEventListener('focus', () => {
+      isTypingFilter = false;
+      filterQuery = '';
+      openMenu();
+    });
+
+    inputEl.addEventListener('click', () => {
+      const host = inputEl.parentElement;
+      if (host && !host.querySelector('.sl-suggest-dropdown')) {
+        isTypingFilter = false;
+        filterQuery = '';
+        openMenu();
+      }
+    });
+
+    inputEl.addEventListener('input', () => {
+      const val = String(inputEl.value || '');
+      const segs = val.split(/[,、]/);
+      const tail = (segs[segs.length - 1] || '').trim();
+      if (!tail || (preserveYukimi && /^(雪見|yukimi|ゆきみ)$/i.test(tail) && segs.length === 1)) {
+        isTypingFilter = false;
+        filterQuery = '';
+      } else {
+        isTypingFilter = true;
+        filterQuery = tail;
+      }
+      if (onValueChange) onValueChange(val);
+      openMenu();
+    });
+
+    inputEl.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (activeSuggestInput === inputEl) closeSongSuggestDropdown();
+        // 末尾の余分なカンマ・空白を整える
+        const raw = String(inputEl.value || '').trim();
+        if (preserveYukimi) {
+          inputEl.value = ensureYukimiInVocalStr(raw);
+        } else if (raw) {
+          inputEl.value = Array.from(new Set(splitPersonNames(raw))).join(', ');
+        }
+        if (onValueChange) onValueChange(inputEl.value);
+      }, 130);
+    });
+
+    inputEl.addEventListener('keydown', (ev) => {
+      const host = inputEl.parentElement;
+      const menu = host && host.querySelector('.sl-suggest-dropdown');
+      if (ev.key === 'ArrowDown' && menu && currentSuggestItems.length) {
+        ev.preventDefault();
+        activeSuggestIdx = (activeSuggestIdx + 1) % currentSuggestItems.length;
+        highlightMultiRow(menu);
+      } else if (ev.key === 'ArrowUp' && menu && currentSuggestItems.length) {
+        ev.preventDefault();
+        activeSuggestIdx = (activeSuggestIdx - 1 + currentSuggestItems.length) % currentSuggestItems.length;
+        highlightMultiRow(menu);
+      } else if (ev.key === 'Escape' && menu) {
+        ev.preventDefault();
+        closeSongSuggestDropdown();
+      } else if (ev.key === 'Enter' && menu) {
+        ev.preventDefault();
+        if (typeof inputEl._applyActiveMultiSuggest === 'function' && inputEl._applyActiveMultiSuggest()) {
+          return;
+        }
+        closeSongSuggestDropdown();
+      }
+    });
+  }
+
+  function bindAllStaticMultiPersonInputs() {
+    bindMultiPersonSuggestEvents(el('editFieldCollab'), getSortedRegisteredCollabEntries, {
+      preserveYukimi: false,
+      allowDeleteCandidate: true,
+      onValueChange: () => renderCollabQuickPills()
+    });
+    bindMultiPersonSuggestEvents(el('editFieldVocal'), getSortedRegisteredCollabEntries, {
+      preserveYukimi: true,
+      allowDeleteCandidate: true,
+      onValueChange: () => renderCollabQuickPills()
+    });
+    bindMultiPersonSuggestEvents(el('editFieldComposer'), () => buildPersonCreditCatalog('composer'), {
+      preserveYukimi: false,
+      allowDeleteCandidate: false
+    });
+    bindMultiPersonSuggestEvents(el('editFieldIllustrator'), () => buildPersonCreditCatalog('illustrator'), {
+      preserveYukimi: false,
+      allowDeleteCandidate: false
+    });
+    bindMultiPersonSuggestEvents(el('editFieldMovie'), () => buildPersonCreditCatalog('movie'), {
+      preserveYukimi: false,
+      allowDeleteCandidate: false
+    });
+    bindMultiPersonSuggestEvents(el('editFieldMix'), () => buildPersonCreditCatalog('mix'), {
+      preserveYukimi: false,
+      allowDeleteCandidate: false
+    });
   }
 
   function updateStreamLiveTitleSuggestions() {
@@ -1508,6 +2096,7 @@
     if (flagLabels[kind]) el('editFieldFlagLabel').textContent = flagLabels[kind];
 
     renderQuickTagPills();
+    renderCollabQuickPills();
     if (kind === 'full' || kind === 'short') renderPlatformPills();
   }
 
@@ -1795,7 +2384,7 @@
           <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
         </div>
         <div data-sl-status="${idx}" class="shrink-0">${buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
-        <input type="text" list="dlCollabPartners" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ" class="w-24 sm:w-28 px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="この曲のコラボ（複数人はカンマ区切り）" />
+        <div class="relative w-28 sm:w-32 shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
         <label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
           <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
           <span>ワンコーラス</span>
@@ -1815,6 +2404,13 @@
     wrap.querySelectorAll('input[data-sl-collab]').forEach(inp => {
       const idx = Number(inp.getAttribute('data-sl-collab'));
       inp.addEventListener('input', () => { slBuilderRows[idx].collab = inp.value; });
+      bindMultiPersonSuggestEvents(inp, getSortedRegisteredCollabEntries, {
+        preserveYukimi: false,
+        allowDeleteCandidate: true,
+        minMenuWidth: 220,
+        alignRight: true,
+        onValueChange: (val) => { if (slBuilderRows[idx]) slBuilderRows[idx].collab = val; }
+      });
     });
     wrap.querySelectorAll('input[data-sl-onechorus]').forEach(chk => {
       const idx = Number(chk.getAttribute('data-sl-onechorus'));
@@ -1919,6 +2515,8 @@
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
     isShortExcludeManual = false;
+    isCollabCandidateDeleteMode = false;
+    showAllCollabQuickPills = false;
 
     const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠' };
     el('editFieldTags').value = defaultTags[kind] || '';
@@ -2002,7 +2600,7 @@
     el('editFieldUrl').value = item.url || '';
     el('editFieldComposer').value = item.composer || '';
     el('editFieldPlatform').value = item.platform || 'YouTube';
-    el('editFieldVocal').value = item.vocal || '雪見';
+    el('editFieldVocal').value = ensureYukimiInVocalStr(item.vocal || item.collab || '雪見');
     el('editFieldIllustrator').value = item.illustrator || '';
     el('editFieldMovie').value = item.movie || '';
     el('editFieldMix').value = item.mix || '';
@@ -2011,6 +2609,8 @@
 
     isEventChannelManual = true;
     isShortExcludeManual = true;
+    isCollabCandidateDeleteMode = false;
+    showAllCollabQuickPills = false;
 
     if (kind === 'stream') {
       el('editFieldTags').value = (item.tags || []).join(', ');
@@ -2057,13 +2657,13 @@
     const isCreate = modalMode === 'create';
     const titleVal = (el('editFieldTitle')?.value || '').trim();
     const isSlSessionEdit = (kind === 'setlist' && !isCreate && !!editingSetlistSession);
-    const sessionCollabDefault = (el('editFieldCollab')?.value || '').trim();
+    const sessionCollabDefault = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
     const validSlBuilderRows = (kind === 'setlist' && (isCreate || isSlSessionEdit))
       ? slBuilderRows.map(r => ({
           _uid: r._uid || '',
           title: String(r.title || '').replace(/[\r\n]+/g, ' ').trim(),
           order: parseTrackOrderInput(r.order),
-          collab: String(r.collab || '').trim() || sessionCollabDefault,
+          collab: Array.from(new Set(splitPersonNames(String(r.collab || '').trim() || sessionCollabDefault).filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', '),
           isOneChorus: !!r.isOneChorus
         })).filter(r => r.title !== '')
       : [];
@@ -2151,7 +2751,7 @@
       const hours = Math.round((seconds / 3600) * 1000) / 1000;
       const parsedTags = splitMultiValues(tagsVal);
 
-      const streamCollabVal = (el('editFieldCollab')?.value || '').trim();
+      const streamCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
       const fields = {
         year, month, day, hour,
         dow: new Date(year, month - 1, day).getDay(),
@@ -2189,7 +2789,7 @@
         mix: (el('editFieldMix')?.value || '').trim(),
         movie: (el('editFieldMovie')?.value || '').trim(),
         composer: (el('editFieldComposer')?.value || '').trim(),
-        vocal: (el('editFieldVocal')?.value || '').trim() || '雪見',
+        vocal: ensureYukimiInVocalStr(el('editFieldVocal')?.value || '雪見'),
         platform: (el('editFieldPlatform')?.value || '').trim() || 'YouTube',
         type: tagsVal || 'Solo',
         isExcluded: flagVal
@@ -2207,7 +2807,7 @@
       }
       appData.loadedFlags.song = true;
     } else if (kind === 'short') {
-      const shortCollabVal = (el('editFieldCollab')?.value || '').trim();
+      const shortCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
       const fields = {
         year, month, day,
         dateStr: `${year}/${mm}/${dd}`,
@@ -2309,7 +2909,7 @@
       } else {
         const item = appData.setlist.find(x => x._uid === currentEditTarget.uid);
         if (item) {
-          const singleCollab = (el('editFieldCollab')?.value || '').trim();
+          const singleCollab = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
           const singleOneChorus = !!el('editFieldOneChorus')?.checked;
           Object.assign(item, {
             year, month, day,
@@ -2353,7 +2953,9 @@
       el('editFieldTitle').value = '';
       el('editFieldBulkSongs').value = '';
       if (el('editFieldCollab')) el('editFieldCollab').value = '';
+      if (el('editFieldVocal')) el('editFieldVocal').value = '雪見';
       if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
+      renderCollabQuickPills();
       el('editFieldUrl').value = '';
       el('editDurH').value = '';
       el('editDurM').value = '';

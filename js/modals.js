@@ -66,21 +66,27 @@ function buildLightboxCreditsHtml(found) {
   if (kind === 'full') {
     subParts = [item.dateStr, item.type || 'Solo', cleanVal(item.platform)].filter(Boolean);
     const comp = cleanVal(item.composer);
-    const collabs = getVideoCollabPartners(item);
+    const vocals = getVideoVocalNames(item);
     const illust = cleanVal(item.illustrator);
     const movie = cleanVal(item.movie);
     const mix = cleanVal(item.mix);
     if (comp) credits.push(['作曲', comp]);
-    if (collabs.length) credits.push(['コラボ', collabs.join(', ')]);
-    if (illust) credits.push(['絵師', illust]);
-    if (movie) credits.push(['動画', movie]);
+    credits.push(['Vocal', vocals.join(', ')]);
+    if (illust) credits.push(['Illustration', illust]);
+    if (movie) credits.push(['Movie', movie]);
     if (mix) credits.push(['MIX', mix]);
   } else if (kind === 'short') {
     subParts = [item.dateStr, item.category || 'Shortのみ', cleanVal(item.platform)].filter(Boolean);
     const comp = cleanVal(item.composer);
-    const collabs = getVideoCollabPartners(item);
+    const vocals = getVideoVocalNames(item);
+    const illust = cleanVal(item.illustrator);
+    const movie = cleanVal(item.movie);
+    const mix = cleanVal(item.mix);
     if (comp) credits.push(['作曲', comp]);
-    if (collabs.length) credits.push(['コラボ', collabs.join(', ')]);
+    credits.push(['Vocal', vocals.join(', ')]);
+    if (illust) credits.push(['Illustration', illust]);
+    if (movie) credits.push(['Movie', movie]);
+    if (mix) credits.push(['MIX', mix]);
   } else if (kind === 'stream') {
     subParts = [item.dateStr, formatSecondsHMS(getStreamSeconds(item)), (item.tags || []).join(' / ')].filter(Boolean);
     const collabs = getStreamCollabPartners(item);

@@ -693,3 +693,28 @@ function getVideoCollabPartners(v) {
   });
   return res;
 }
+
+function getVideoVocalNames(v) {
+  const res = ['雪見'];
+  if (!v) return res;
+  [v.vocal, v.collab].forEach(src => {
+    splitPersonNames(src || '').forEach(raw => {
+      const n = raw.trim();
+      if (!n || /^(-|－)$/.test(n)) return;
+      if (/^(雪見|yukimi|ゆきみ)$/i.test(n)) return;
+      if (!res.includes(n)) res.push(n);
+    });
+  });
+  return res;
+}
+
+function ensureYukimiInVocalStr(rawStr) {
+  const res = ['雪見'];
+  splitPersonNames(rawStr || '').forEach(raw => {
+    const n = raw.trim();
+    if (!n || /^(-|－)$/.test(n)) return;
+    if (/^(雪見|yukimi|ゆきみ)$/i.test(n)) return;
+    if (!res.includes(n)) res.push(n);
+  });
+  return res.join(', ');
+}
