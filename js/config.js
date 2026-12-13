@@ -303,6 +303,92 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+// HTMLのダブルクォート属性内（onclick="fn('...')" 等）のJSシングルクォート文字列リテラル用エスケープ
+function escapeJsAttr(str) {
+  const jsEscaped = String(str == null ? '' : str)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  return jsEscaped
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function cleanSingleLineField(val) {
+  if (val == null) return '';
+  return String(val).replace(/[\r\n\u2028\u2029]+/g, ' ').trim();
+}
+
+function sanitizeLoadedDataCollections(dataObj) {
+  if (!dataObj || typeof dataObj !== 'object') return dataObj;
+  const seenUids = new Set();
+  const ensureUniqueUid = (item, prefix) => {
+    let u = cleanSingleLineField(item._uid);
+    if (!u || seenUids.has(u)) {
+      do {
+        u = makeUid(prefix);
+      } while (seenUids.has(u));
+    }
+    seenUids.add(u);
+    item._uid = u;
+  };
+
+  const cleanFields = (item, fields) => {
+    fields.forEach(f => {
+      if (typeof item[f] === 'string') {
+        item[f] = cleanSingleLineField(item[f]);
+      }
+    });
+  };
+
+  if (Array.isArray(dataObj.streams)) {
+    dataObj.streams.forEach(s => {
+      if (!s || typeof s !== 'object') return;
+      ensureUniqueUid(s, 'st');
+      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab']);
+      if (Array.isArray(s.tags)) {
+        s.tags = s.tags.map(cleanSingleLineField).filter(Boolean);
+      }
+    });
+  }
+  if (Array.isArray(dataObj.fullVideos)) {
+    dataObj.fullVideos.forEach(v => {
+      if (!v || typeof v !== 'object') return;
+      ensureUniqueUid(v, 'fv');
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url']);
+    });
+  }
+  if (Array.isArray(dataObj.shortVideos)) {
+    dataObj.shortVideos.forEach(v => {
+      if (!v || typeof v !== 'object') return;
+      ensureUniqueUid(v, 'sv');
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'category', 'composer', 'vocal', 'collab', 'platform', 'url']);
+    });
+  }
+  if (Array.isArray(dataObj.setlist)) {
+    dataObj.setlist.forEach(r => {
+      if (!r || typeof r !== 'object') return;
+      ensureUniqueUid(r, 'sl');
+      cleanFields(r, ['title', 'streamTitle', 'dateStr', 'sortKey', 'collab', 'url']);
+      r.type = normalizeSetlistType(cleanSingleLineField(r.type || '歌枠'));
+      if (!r.streamTitle) r.streamTitle = '(無題)';
+    });
+  }
+  if (Array.isArray(dataObj.events)) {
+    dataObj.events.forEach(e => {
+      if (!e || typeof e !== 'object') return;
+      ensureUniqueUid(e, 'ev');
+      cleanFields(e, ['title', 'dateStr', 'sortKey', 'type', 'channel', 'collab']);
+    });
+  }
+  return dataObj;
+}
+
 function getReadableTagTextColor(hex) {
   const m = String(hex || '#9333ea').trim().match(/^#?([0-9a-fA-F]{6})/);
   if (!m) return isDarkMode() ? '#d8b4fe' : '#6b21a8';
@@ -508,9 +594,9 @@ function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '', thumbPos 
   };
   const fbLabel = fallbackLabelMap[info.platform] || 'No Image';
   const safeHref = escapeHtml(info.linkUrl);
-  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
-  const safeHrefJs = safeHref.replace(/'/g, "\\'");
-  const safeUidJs = escapeHtml(recordUid || '').replace(/'/g, "\\'");
+  const safeTitleJs = escapeJsAttr(title || '動画サムネイル');
+  const safeHrefJs = escapeJsAttr(info.linkUrl);
+  const safeUidJs = escapeJsAttr(recordUid || '');
 
   if (!info.linkUrl && !info.thumbUrl) {
     if (recordUid) {
@@ -527,7 +613,7 @@ function renderVideoThumbHtml(rawUrl, title = '', customThumbUrl = '', thumbPos 
   }
 
   const safeSrc = escapeHtml(info.thumbUrl);
-  const safeLargeJs = escapeHtml(info.largeThumbUrl || info.thumbUrl).replace(/'/g, "\\'");
+  const safeLargeJs = escapeJsAttr(info.largeThumbUrl || info.thumbUrl);
   const posStyle = thumbPos ? `object-position:${normalizeThumbPos(thumbPos)};` : '';
   return `<div class="modal-thumb-sharp relative w-20 h-11 sm:w-24 sm:h-14 rounded-none overflow-hidden bg-transparent shrink-0">
     <button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeLargeJs}', '${safeTitleJs}', '${safeHrefJs}', '${safeUidJs}')" title="クリックで拡大・クレジット表示" class="group block w-full h-full rounded-none cursor-pointer">
@@ -552,8 +638,8 @@ function normalizeThumbPos(pos) {
 function renderStreamThumbHtml(thumbPath, title = '', thumbPos = '', recordUid = '') {
   const src = String(thumbPath || '').trim();
   const safeTitle = escapeHtml(title || '配信サムネイル');
-  const safeTitleJs = safeTitle.replace(/'/g, "\\'");
-  const safeUidJs = escapeHtml(recordUid || '').replace(/'/g, "\\'");
+  const safeTitleJs = escapeJsAttr(title || '配信サムネイル');
+  const safeUidJs = escapeJsAttr(recordUid || '');
   if (!src) {
     if (recordUid) {
       return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('', '${safeTitleJs}', '', '${safeUidJs}')" title="クリックで詳細を表示" class="modal-thumb-sharp w-20 h-11 sm:w-24 sm:h-14 rounded-none bg-slate-100 hover:bg-purple-50 flex flex-col items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 cursor-pointer"><span>No Image</span></button>`;
@@ -561,7 +647,7 @@ function renderStreamThumbHtml(thumbPath, title = '', thumbPos = '', recordUid =
     return `<div class="modal-thumb-sharp w-20 h-11 sm:w-24 sm:h-14 rounded-none bg-slate-100 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 select-none">No Image</div>`;
   }
   const safeSrc = escapeHtml(src);
-  const safeSrcJs = safeSrc.replace(/'/g, "\\'");
+  const safeSrcJs = escapeJsAttr(src);
   const posStyle = thumbPos ? `object-position:${normalizeThumbPos(thumbPos)};` : '';
   return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeSrcJs}', '${safeTitleJs}', '', '${safeUidJs}')" title="クリックで拡大・詳細表示" class="modal-thumb-sharp group relative block w-20 h-11 sm:w-24 sm:h-14 rounded-none overflow-hidden bg-transparent shrink-0 cursor-pointer">
     <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full rounded-none object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />

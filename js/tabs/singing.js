@@ -301,7 +301,7 @@ function renderSetlistSummaryAndTop10() {
     } else {
       const topGridCols = selectedYear !== 'all' ? 'grid-cols-3' : 'grid-cols-2';
       const unsungColHtml = selectedYear !== 'all'
-        ? `<div onclick="showUniqueSongsDetailModal('${escapeHtml(String(selectedYear))}年未歌唱の過去曲（${escapeHtml(meta.short)}）', window._slSummaryCache.unsungRows)" class="pl-3 hover:opacity-80 cursor-pointer" title="過去に歌唱履歴があり、${escapeHtml(String(selectedYear))}年にまだ1回も歌っていない曲">
+        ? `<div onclick="showUniqueSongsDetailModal('${escapeJsAttr(String(selectedYear))}年未歌唱の過去曲（${escapeJsAttr(meta.short)}）', window._slSummaryCache.unsungRows)" class="pl-3 hover:opacity-80 cursor-pointer" title="過去に歌唱履歴があり、${escapeHtml(String(selectedYear))}年にまだ1回も歌っていない曲">
             <div class="text-[11px] font-bold text-amber-600">${escapeHtml(String(selectedYear))}年未歌唱</div>
             <div class="mt-1 flex items-baseline justify-between gap-1">
               <div><span class="text-2xl font-bold text-slate-900">${unsungSongCnt}</span><span class="text-xs font-bold text-slate-500 ml-0.5">曲</span></div>
@@ -312,14 +312,14 @@ function renderSetlistSummaryAndTop10() {
 
       wrap.innerHTML = `
         <div class="grid ${topGridCols} divide-x divide-purple-200/50 pb-3 sec-divider-b">
-          <div onclick="showUniqueSongsDetailModal('${escapeHtml(meta.label)} レパートリー一覧', window._slSummaryCache.allScoped)" class="pr-3 hover:opacity-80 cursor-pointer">
+          <div onclick="showUniqueSongsDetailModal('${escapeJsAttr(meta.label)} レパートリー一覧', window._slSummaryCache.allScoped)" class="pr-3 hover:opacity-80 cursor-pointer">
             <div class="text-[11px] font-bold text-purple-700">レパートリー数</div>
             <div class="mt-1 flex items-baseline justify-between gap-1">
               <div><span class="text-2xl font-bold text-slate-900">${uniqueSongs.length}</span><span class="text-xs font-bold text-slate-500 ml-0.5">曲</span></div>
               <span class="text-[10px] font-semibold text-slate-400">延べ${totalSongs}曲</span>
             </div>
           </div>
-          <div onclick="showUniqueSongsDetailModal('${escapeHtml(debutLabel)} 一覧', window._slSummaryCache.debutRows)" class="${selectedYear !== 'all' ? 'px-3' : 'pl-3'} hover:opacity-80 cursor-pointer">
+          <div onclick="showUniqueSongsDetailModal('${escapeJsAttr(debutLabel)} 一覧', window._slSummaryCache.debutRows)" class="${selectedYear !== 'all' ? 'px-3' : 'pl-3'} hover:opacity-80 cursor-pointer">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[11px] font-bold text-emerald-700 truncate">${escapeHtml(debutLabel)}</span>
               <span class="text-[10px] font-mono font-bold text-emerald-700">${debutPct}%</span>
@@ -342,7 +342,7 @@ function renderSetlistSummaryAndTop10() {
           <span class="font-bold text-slate-500">1回平均：</span>${avgBadgesHtml || '<span class="text-slate-400">-</span>'}
         </div>
         ${maxSess ? `
-          <div onclick="showSetlistDetailModal('最多回：${escapeHtml(maxSess.streamTitle)}', window._slSummaryCache.maxSess.songs)" class="pt-2.5 sec-divider-t flex items-center justify-between gap-2 hover:opacity-80 cursor-pointer">
+          <div onclick="openSlSummaryMaxSession()" class="pt-2.5 sec-divider-t flex items-center justify-between gap-2 hover:opacity-80 cursor-pointer">
             <div class="flex items-center gap-2 min-w-0 text-xs">
               <span class="shrink-0 font-bold text-purple-700">最多回</span>
               <span class="truncate font-bold text-slate-800">${escapeHtml(maxSess.streamTitle)}</span>
@@ -375,7 +375,7 @@ function renderSetlistSummaryAndTop10() {
         if (item.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff;';
         else if (item.rank === 2) rankBadgeStyle = 'background-color:#94a3b8; color:#ffffff;';
         else if (item.rank === 3) rankBadgeStyle = 'background-color:#b45309; color:#ffffff;';
-        return `<button type="button" onclick="openSongHistoryModal('${escapeHtml(item.title).replace(/'/g, "\\'")}')" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-[3px] hover:bg-purple-50 text-left cursor-pointer">
+        return `<button type="button" onclick="openSongHistoryModal('${escapeJsAttr(item.title)}')" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-[3px] hover:bg-purple-50 text-left cursor-pointer">
           <span class="w-5 h-5 rounded-[3px] inline-flex items-center justify-center text-[11px] font-bold shrink-0" style="${rankBadgeStyle}">${item.rank}</span>
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-2 text-xs">
@@ -416,7 +416,7 @@ function renderSetlistTypeFilterBar(setlists) {
     const active = selectedSetlistTypes.has(tp);
     const c = getSetlistTypeColor(tp);
     const bdr = active ? `border-bottom:2px solid ${c};` : 'border-bottom:2px solid transparent; opacity:0.5;';
-    return `<button type="button" onclick="toggleSetlistTypeFilter('${escapeHtml(tp).replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold cursor-pointer hover:opacity-100" style="${bdr}">${renderColoredBadge(tp, c)}<span class="font-mono text-slate-500">(${counts[tp]})</span></button>`;
+    return `<button type="button" onclick="toggleSetlistTypeFilter('${escapeJsAttr(tp)}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold cursor-pointer hover:opacity-100" style="${bdr}">${renderColoredBadge(tp, c)}<span class="font-mono text-slate-500">(${counts[tp]})</span></button>`;
   }).join('');
 }
 
@@ -497,10 +497,10 @@ function filterSetlistDisplay() {
     sortSongEntries(entries);
     if (badge) badge.textContent = `未歌唱 ${entries.length}曲`;
     window._slUniqueMap = pastMap;
+    window._slUniqueEntries = entries;
 
-    grid.innerHTML = entries.length ? entries.map(({ title, totalRows, latest }) => {
-      const safeTitleJs = escapeHtml(title).replace(/'/g, "\\'");
-      return `<div onclick="showSetlistDetailModal('「${safeTitleJs}」過去歌唱履歴', window._slUniqueMap['${safeTitleJs}'])" class="py-2 px-1 sec-divider-b hover:bg-purple-50/40 cursor-pointer flex flex-col justify-between gap-1">
+    grid.innerHTML = entries.length ? entries.map(({ title, totalRows, latest }, idx) => {
+      return `<div onclick="openSetlistUniqueCardByIdx(${idx}, true)" class="py-2 px-1 sec-divider-b hover:bg-purple-50/40 cursor-pointer flex flex-col justify-between gap-1">
         <div class="flex items-baseline justify-between gap-2">
           <span class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
           <span class="text-[11px] font-mono font-bold text-amber-600 shrink-0">×${totalRows.length}</span>
@@ -536,10 +536,10 @@ function filterSetlistDisplay() {
     sortSongEntries(entries);
     if (badge) badge.textContent = `${entries.length}曲 (延べ${filteredValid.length}曲)`;
     window._slUniqueMap = map;
+    window._slUniqueEntries = entries;
 
-    grid.innerHTML = entries.length ? entries.map(({ title, rows, latest }) => {
-      const safeTitleJs = escapeHtml(title).replace(/'/g, "\\'");
-      return `<div onclick="showSetlistDetailModal('「${safeTitleJs}」歌唱履歴', window._slUniqueMap['${safeTitleJs}'])" class="py-2 px-1 sec-divider-b hover:bg-purple-50/40 cursor-pointer flex flex-col justify-between gap-1">
+    grid.innerHTML = entries.length ? entries.map(({ title, rows, latest }, idx) => {
+      return `<div onclick="openSetlistUniqueCardByIdx(${idx}, false)" class="py-2 px-1 sec-divider-b hover:bg-purple-50/40 cursor-pointer flex flex-col justify-between gap-1">
         <div class="flex items-baseline justify-between gap-2">
           <span class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
           <span class="text-[11px] font-mono font-bold text-purple-700 shrink-0">×${rows.length}</span>
@@ -595,14 +595,15 @@ function renderSetlistLogsTable() {
   const sessMap = {};
   validRows.forEach(r => {
     const tp = normalizeSetlistType(r.type);
-    const key = `${r.dateStr}_${r.streamTitle}_${tp}`;
+    const cleanSt = cleanSingleLineField(r.streamTitle) || '(無題)';
+    const key = `${r.dateStr}_${cleanSt}_${tp}`;
     if (!sessMap[key]) {
       sessMap[key] = {
         key,
         dateStr: r.dateStr,
         sortKey: r.sortKey,
         month: r.month,
-        streamTitle: r.streamTitle,
+        streamTitle: cleanSt,
         type: tp,
         songs: []
       };
@@ -623,6 +624,7 @@ function renderSetlistLogsTable() {
 
   window._setlistLogSessionMap = {};
   filtered.forEach(s => { window._setlistLogSessionMap[s.key] = s; });
+  window._setlistLogSessionsList = filtered;
 
   const tbody = document.getElementById('setlistLogsTableBody');
   if (!tbody) return;
@@ -630,10 +632,9 @@ function renderSetlistLogsTable() {
     tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">該当するセットリストログがありません</td></tr>';
     return;
   }
-  tbody.innerHTML = filtered.map(s => {
-    const safeKey = escapeHtml(s.key).replace(/'/g, "\\'");
-    const cleanTitle = String(s.streamTitle || '').replace(/\r?\n+/g, ' ').trim();
-    return `<tr onclick="openSetlistLogSessionModal('${safeKey}')" class="hover:bg-purple-50/50 transition cursor-pointer" title="クリックで歌唱曲一覧を表示">
+  tbody.innerHTML = filtered.map((s, idx) => {
+    const cleanTitle = cleanSingleLineField(s.streamTitle);
+    return `<tr onclick="openSetlistLogSessionByIdx(${idx})" class="hover:bg-purple-50/50 transition cursor-pointer" title="クリックで歌唱曲一覧を表示">
       <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
       <td class="py-1.5 px-2 font-bold text-slate-800 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
       <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(s.type, getSetlistTypeColor(s.type))}</td>
@@ -642,8 +643,28 @@ function renderSetlistLogsTable() {
   }).join('');
 }
 
+function openSlSummaryMaxSession() {
+  const maxSess = window._slSummaryCache && window._slSummaryCache.maxSess;
+  if (!maxSess) return;
+  showSetlistDetailModal(`最多回：${cleanSingleLineField(maxSess.streamTitle)}`, maxSess.songs);
+}
+
+function openSetlistUniqueCardByIdx(idx, isUnsung = false) {
+  const entry = window._slUniqueEntries && window._slUniqueEntries[idx];
+  if (!entry) return;
+  const rows = isUnsung ? entry.totalRows : entry.rows;
+  const suffix = isUnsung ? '過去歌唱履歴' : '歌唱履歴';
+  showSetlistDetailModal(`「${entry.title}」${suffix}`, rows);
+}
+
+function openSetlistLogSessionByIdx(idx) {
+  const sess = window._setlistLogSessionsList && window._setlistLogSessionsList[idx];
+  if (!sess) return;
+  showSetlistDetailModal(`${sess.dateStr} ${cleanSingleLineField(sess.streamTitle)}`, sortSessionSetlistRows(sess.songs));
+}
+
 function openSetlistLogSessionModal(sessKey) {
   const sess = window._setlistLogSessionMap && window._setlistLogSessionMap[sessKey];
   if (!sess) return;
-  showSetlistDetailModal(`${sess.dateStr} ${sess.streamTitle}`, sortSessionSetlistRows(sess.songs));
+  showSetlistDetailModal(`${sess.dateStr} ${cleanSingleLineField(sess.streamTitle)}`, sortSessionSetlistRows(sess.songs));
 }

@@ -17,6 +17,7 @@
   let currentSuggestItems = [];
   let editingSetlistSession = null;
   let finderSetlistSessionsMap = {};
+  let finderSetlistSessionsList = [];
   let collabMergeSelectedSet = new Set();
   let collabMergeSortMode = 'variant'; // 'variant' | 'count' | 'name'
   let isCollabTargetManual = false;
@@ -1622,7 +1623,7 @@
         if (!r) return;
         if (yVal !== 'all' && Number(r.year) !== Number(yVal)) return;
         const tp = normalizeSetlistType(r.type);
-        const stTitle = String(r.streamTitle || '(無題)').trim();
+        const stTitle = cleanSingleLineField(r.streamTitle) || '(無題)';
         const key = `${r.dateStr}__${stTitle}__${tp}`;
         if (!sessMap[key]) {
           sessMap[key] = {
@@ -1643,20 +1644,21 @@
 
       if (cntBadge) cntBadge.textContent = `${sessions.length}件`;
       if (!sessions.length) {
+        finderSetlistSessionsList = [];
         listEl.innerHTML = '<div class="py-10 text-center text-slate-400">該当するセットリストがありません</div>';
         return;
       }
 
       const shown = sessions.slice(0, 150);
-      listEl.innerHTML = shown.map(s => {
-        const safeKeyJs = escapeHtml(s.key).replace(/'/g, "\\'");
+      finderSetlistSessionsList = shown;
+      listEl.innerHTML = shown.map((s, sIdx) => {
         const sortedRows = sortSessionSetlistRows(s.rows);
         const hasOrd = sortedRows.some(hasValidTrackOrder);
         const oneCnt = sortedRows.filter(r => r && r.isOneChorus).length;
         const sessCollabs = Array.from(new Set(sortedRows.flatMap(r => r && r.collab ? splitPersonNames(r.collab) : [])));
         const allExcl = sortedRows.every(r => isSetlistRowExcluded(r));
-        const previewSongs = sortedRows.slice(0, 4).map(r => String(r.title || '').trim()).filter(Boolean).join(' / ') + (sortedRows.length > 4 ? ' …' : '');
-        return `<button type="button" onclick="openEditSetlistSession('${safeKeyJs}')" class="w-full py-2.5 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-[3px]">
+        const previewSongs = sortedRows.slice(0, 4).map(r => cleanSingleLineField(r.title)).filter(Boolean).join(' / ') + (sortedRows.length > 4 ? ' …' : '');
+        return `<button type="button" onclick="openEditSetlistSessionByIdx(${sIdx})" class="w-full py-2.5 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-[3px]">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 text-[10.5px] text-slate-400 font-mono">
               <span>${escapeHtml(s.dateStr)}</span>
@@ -1705,7 +1707,7 @@
 
     const shown = filtered.slice(0, 150);
     listEl.innerHTML = shown.map(item => {
-      const uid = escapeHtml(item._uid);
+      const uid = escapeJsAttr(item._uid);
       const title = escapeHtml(String(item.title || '(無題)').replace(/\r?\n+/g, ' ').trim());
       const dateStr = escapeHtml(item.dateStr || '');
       let subBadge = '';
@@ -1920,17 +1922,17 @@
     if (isCollabCandidateDeleteMode) {
       html += `<div class="w-full text-[10px] font-bold text-rose-600 mb-0.5">間違って登録した名前をクリックすると、全データのコラボ欄・候補一覧から消去します：</div>`;
       html += regNames.map(name => {
-        const safeJs = escapeHtml(name).replace(/'/g, "\\'");
+        const safeJs = escapeJsAttr(name);
         const cnt = regCountMap[name] || 0;
         return `<button type="button" onclick="onCollabQuickPillClick('${inputId}', '${safeJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-[10.5px] font-bold cursor-pointer transition" title="クリックで「${escapeHtml(name)}」を全データから削除"><span>${escapeHtml(name)}</span><span class="font-mono text-[9.5px] opacity-75">(${cnt})</span><span>×</span></button>`;
       }).join('');
     } else {
       curPartners.forEach(name => {
-        const safeJs = escapeHtml(name).replace(/'/g, "\\'");
+        const safeJs = escapeJsAttr(name);
         html += `<button type="button" onclick="onCollabQuickPillClick('${inputId}', '${safeJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white border border-purple-700 text-[10.5px] font-bold cursor-pointer transition" title="クリックでこの項目から外す"><span>✓ ${escapeHtml(name)}</span><span class="opacity-80">×</span></button>`;
       });
       shownUnselected.forEach(name => {
-        const safeJs = escapeHtml(name).replace(/'/g, "\\'");
+        const safeJs = escapeJsAttr(name);
         html += `<button type="button" onclick="onCollabQuickPillClick('${inputId}', '${safeJs}')" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[10.5px] font-bold cursor-pointer transition" title="クリックでコラボに追加"><span>＋ ${escapeHtml(name)}</span></button>`;
       });
       if (hiddenRemain > 0) {
@@ -2269,7 +2271,7 @@
       const style = active
         ? `background-color:${col}; color:#ffffff; border:1px solid ${col};`
         : `background-color:${col}15; color:${col}; border:1px solid ${col}44;`;
-      const safeJs = escapeHtml(tag).replace(/'/g, "\\'");
+      const safeJs = escapeJsAttr(tag);
       return `<button type="button" onclick="onEditQuickTagClick('${safeJs}')" class="rounded-full font-bold transition cursor-pointer hover:opacity-85" style="${style}">${escapeHtml(tag)}</button>`;
     }).join('');
   }
@@ -2323,7 +2325,7 @@
       const cls = active
         ? 'rounded-md bg-purple-700 text-white font-bold cursor-pointer'
         : 'rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-bold cursor-pointer hover:bg-purple-100';
-      return `<button type="button" onclick="onEditPlatformPillClick('${p}')" class="${cls}">${p}</button>`;
+      return `<button type="button" onclick="onEditPlatformPillClick('${escapeJsAttr(p)}')" class="${cls}">${p}</button>`;
     }).join('');
   }
 
@@ -2531,7 +2533,7 @@
     const nk = normalizeSongMatchKey(val);
     const canonical = nk && cat.byNorm[nk];
     if (canonical && canonical !== val) {
-      const safeCanJs = escapeHtml(canonical).replace(/'/g, "\\'");
+      const safeCanJs = escapeJsAttr(canonical);
       const argStr = rowIdx !== null ? `${rowIdx}, '${safeCanJs}'` : `'${safeCanJs}'`;
       return `<button type="button" onclick="${fixFnName}(${argStr})" class="px-1.5 py-0.5 rounded-[3px] bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 text-[10px] font-bold whitespace-nowrap cursor-pointer" title="クリックで既存登録曲の表記に統一">表記候補: ${escapeHtml(canonical)}</button>`;
     }
@@ -2813,15 +2815,20 @@
     syncHiddenBulkTextarea();
   }
 
-  window.openEditSetlistSession = function (sessionKey) {
-    const sess = finderSetlistSessionsMap && finderSetlistSessionsMap[sessionKey];
+  function openEditSetlistSessionObj(sess) {
     if (!sess || !sess.rows || !sess.rows.length) return;
 
+    sess.rows.forEach(r => {
+      if (r && !r._uid) r._uid = makeUid('sl');
+    });
+
+    const cleanStreamTitle = cleanSingleLineField(sess.streamTitle) || '(無題)';
     editingSetlistSession = {
-      origUids: new Set(sess.rows.map(r => r._uid)),
-      origKey: sessionKey,
+      origUids: new Set(sess.rows.map(r => r._uid).filter(Boolean)),
+      origRowRefs: new Set(sess.rows),
+      origKey: sess.key,
       origDateStr: sess.dateStr,
-      origStreamTitle: sess.streamTitle,
+      origStreamTitle: cleanStreamTitle,
       origType: sess.type
     };
 
@@ -2832,7 +2839,7 @@
     if (badgeEl) badgeEl.textContent = `Setlist（${sess.dateStr} · ${sess.rows.length}曲）を編集中`;
 
     const stTitleInp = el('editFieldStreamTitle');
-    if (stTitleInp) stTitleInp.value = sess.streamTitle || '';
+    if (stTitleInp) stTitleInp.value = cleanStreamTitle;
     const flagChk = el('editFieldFlag');
     if (flagChk) flagChk.checked = sess.rows.every(r => isSetlistRowExcluded(r));
 
@@ -2841,11 +2848,23 @@
     slBuilderRows = sortedRows.map(r => ({
       _uid: r._uid || '',
       order: hasValidTrackOrder(r) ? String(r.trackOrder) : '',
-      title: String(r.title || '').trim(),
-      collab: String(r.collab || '').trim(),
+      title: cleanSingleLineField(r.title),
+      collab: cleanSingleLineField(r.collab),
       isOneChorus: !!r.isOneChorus
     }));
     renderSlBuilderRows();
+  }
+
+  window.openEditSetlistSessionByIdx = function (idx) {
+    const sess = finderSetlistSessionsList && finderSetlistSessionsList[idx];
+    if (!sess) return;
+    openEditSetlistSessionObj(sess);
+  };
+
+  window.openEditSetlistSession = function (sessionKey) {
+    const sess = finderSetlistSessionsMap && finderSetlistSessionsMap[sessionKey];
+    if (!sess) return;
+    openEditSetlistSessionObj(sess);
   };
 
   // -----------------------------------------------------------------------
@@ -3022,7 +3041,7 @@
     if (!kind) return;
 
     const isCreate = modalMode === 'create';
-    const titleVal = (el('editFieldTitle')?.value || '').trim();
+    const titleVal = cleanSingleLineField(el('editFieldTitle')?.value || '');
     const isSlSessionEdit = (kind === 'setlist' && !isCreate && !!editingSetlistSession);
     const sessionCollabDefault = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
     const validSlBuilderRows = (kind === 'setlist' && (isCreate || isSlSessionEdit))
@@ -3223,7 +3242,7 @@
       appData.loadedFlags.event = true;
     } else if (kind === 'setlist') {
       const normTp = normalizeSetlistType(tagsVal || '歌枠');
-      const stTitle = (el('editFieldStreamTitle')?.value || '').trim() || '(無題)';
+      const stTitle = cleanSingleLineField(el('editFieldStreamTitle')?.value || '') || '(無題)';
       if (isCreate) {
         validSlBuilderRows.forEach(r => {
           const rec = {
@@ -3245,11 +3264,13 @@
         changedCount = validSlBuilderRows.length;
       } else if (isSlSessionEdit) {
         const origSet = editingSetlistSession.origUids;
+        const origRefs = editingSetlistSession.origRowRefs || new Set();
+        const isOrigRow = x => x && (origSet.has(x._uid) || origRefs.has(x));
         const prevList = appData.setlist || [];
-        let insertPos = prevList.findIndex(x => x && origSet.has(x._uid));
+        let insertPos = prevList.findIndex(isOrigRow);
         if (insertPos < 0) insertPos = prevList.length;
 
-        const remaining = prevList.filter(x => !(x && origSet.has(x._uid)));
+        const remaining = prevList.filter(x => !isOrigRow(x));
         const newRecords = validSlBuilderRows.map(r => {
           const rec = {
             _uid: r._uid || makeUid('sl'),
@@ -3367,7 +3388,8 @@
       if (!window.confirm(`セットリスト「${stTitle}」（${editingSetlistSession.origDateStr}・${cnt}曲）を削除しますか？`)) return;
 
       const origSet = editingSetlistSession.origUids;
-      appData.setlist = (appData.setlist || []).filter(x => !(x && origSet.has(x._uid)));
+      const origRefs = editingSetlistSession.origRowRefs || new Set();
+      appData.setlist = (appData.setlist || []).filter(x => !(x && (origSet.has(x._uid) || origRefs.has(x))));
       editingSetlistSession = null;
 
       saveStateToLocal();

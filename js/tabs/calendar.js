@@ -168,7 +168,7 @@ function renderAutoCalThumbFilters() {
           const style = !hidden
             ? `background-color:${c}; color:#ffffff; border:1px solid ${c};`
             : `background-color:transparent; color:${getReadableTagTextColor(c)}; border:1px solid ${c}55; opacity:0.55;`;
-          const safeTag = escapeHtml(tag).replace(/'/g, "\\'");
+          const safeTag = escapeJsAttr(tag);
           return `<button type="button" onclick="autoCalToggleThumbStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${style}">${escapeHtml(tag)} (${tCnt})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">配信データなし</span>';
@@ -228,7 +228,7 @@ function renderAutoCalChipHtml(it, isYearView = false) {
       ? `object-position:${normalizeThumbPos(it.raw.thumbPos)};`
       : '';
     if (isYearView) {
-      return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
+      return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
         <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>
         <div class="flex items-start gap-1 min-w-0">
           <span class="shrink-0 leading-tight">${it.emoji}</span>
@@ -236,7 +236,7 @@ function renderAutoCalChipHtml(it, isYearView = false) {
         </div>
       </button>`;
     }
-    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
+    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip-thumb w-full" style="${style}" title="${safeTitle} (${safeSub})">
       <div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>
       <div class="flex items-start gap-1 min-w-0">
         <span class="shrink-0 leading-tight">${it.emoji}</span>
@@ -252,12 +252,12 @@ function renderAutoCalChipHtml(it, isYearView = false) {
   const titleCls = isExcl ? 'line-through text-slate-400 font-semibold' : 'font-bold text-slate-800';
 
   if (isYearView) {
-    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="${safeTitle} (${safeSub}${tipSuffix})">
+    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="${safeTitle} (${safeSub}${tipSuffix})">
       <span class="shrink-0 leading-tight ${isExcl ? 'opacity-60' : ''}">${it.emoji}</span>
       <span class="cal-title-ellipsis ${titleCls} flex-1">${safeTitle}</span>
     </button>`;
   }
-  return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${it.uid}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="${safeTitle} (${safeSub}${tipSuffix})">
+  return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="${safeTitle} (${safeSub}${tipSuffix})">
     <span class="shrink-0 leading-tight ${isExcl ? 'opacity-60' : ''}">${it.emoji}</span>
     <div class="min-w-0 flex-1">
       <div class="${titleCls} leading-snug line-clamp-2">${safeTitle}</div>
@@ -596,7 +596,7 @@ function renderAutoCalFilters() {
           const style = !hidden
             ? `background-color:${c}; color:#ffffff; border:1px solid ${c};`
             : `background-color:transparent; color:${getReadableTagTextColor(c)}; border:1px solid ${c}55; opacity:0.55;`;
-          const safeTag = escapeHtml(tag).replace(/'/g, "\\'");
+          const safeTag = escapeJsAttr(tag);
           return `<button type="button" onclick="autoCalToggleStreamTag('${safeTag}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${style}">${escapeHtml(tag)} (${cnt})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">配信データなし</span>';

@@ -416,8 +416,8 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const chColor = ch === 'リアル' ? '#ec4899' : '#0ea5e9';
               const linked = (typeof getEventLinkedSetlistByDate === 'function') ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
               const cleanTitle = normalizeOneLineText(e.title);
-              const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\\'");
-              const safeTitle = escapeHtml(cleanTitle).replace(/'/g, "\\'");
+              const safeDate = escapeJsAttr(e.dateStr);
+              const safeTitle = escapeJsAttr(cleanTitle);
               const slBtn = linked.length
                 ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linked.length}) ›</button>`
                 : '<span class="text-slate-300">-</span>';
@@ -729,7 +729,7 @@ function renderUniqueSongsDetailModal() {
                 .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
                 .map(([tp, cnt]) => `${renderColoredBadge(tp, getSetlistTypeColor(tp))}<span class="text-[10px] font-mono text-slate-500 ml-0.5">${cnt}</span>`)
                 .join('<span class="mx-1.5 text-slate-300">/</span>');
-              const safeJs = escapeHtml(songTitle).replace(/'/g, "\\'");
+              const safeJs = escapeJsAttr(songTitle);
               const oneCnt = rows.filter(r => r && r.isOneChorus).length;
               const oneBadge = oneCnt === 0 ? '' : (oneCnt === rows.length ? renderOneChorusBadge(true) : renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`));
               const collabs = [];

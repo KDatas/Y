@@ -26,7 +26,7 @@ function renderEventSection() {
   if (badgesEl) {
     badgesEl.innerHTML = typeEntries.length
       ? typeEntries.map(([tp, cnt]) => {
-          const safeJs = escapeHtml(tp).replace(/'/g, "\\'");
+          const safeJs = escapeJsAttr(tp);
           return `<button type="button" onclick="openEventTypeModal('${safeJs}')" class="inline-flex items-center gap-1.5 px-1.5 py-0.5 hover:underline cursor-pointer">${renderColoredBadge(tp, getEventTypeColor(tp))}<span class="text-xs font-bold font-mono text-slate-700">${cnt}回</span></button>`;
         }).join('<span class="text-slate-300">/</span>')
       : '<span class="text-xs text-slate-400">データなし</span>';
@@ -127,7 +127,7 @@ function renderEventLogTypePills(yearEvents) {
   entries.forEach(([tp, cnt]) => {
     const active = eventLogTypeFilter === tp;
     const c = getEventTypeColor(tp);
-    const safeTp = escapeHtml(tp).replace(/'/g, "\\'");
+    const safeTp = escapeJsAttr(tp);
     const bdr = active ? `border-bottom:2px solid ${c};` : 'border-bottom:2px solid transparent; opacity:0.75;';
     html += `<button type="button" onclick="setEventLogTypeFilter('${safeTp}')" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold hover:opacity-100 cursor-pointer" style="${bdr}">${renderColoredBadge(tp, c)}<span class="font-mono text-slate-500">(${cnt})</span></button>`;
   });
@@ -296,7 +296,7 @@ function renderEventTrendSummary(events) {
 
     <div class="md:col-span-5 md:pl-5 md:border-l sec-divider-r flex flex-col justify-between gap-3">
       <div class="grid grid-cols-2 divide-x divide-purple-200/50">
-        <div onclick="showEventDetailModal('最多開催月：${escapeHtml(topMonthLabel)}', window._eventTopMonthCache.list, { groupByMonth: true })" class="pr-3 hover:opacity-80 transition cursor-pointer">
+        <div onclick="showEventDetailModal('最多開催月：${escapeJsAttr(topMonthLabel)}', window._eventTopMonthCache.list, { groupByMonth: true })" class="pr-3 hover:opacity-80 transition cursor-pointer">
           <div class="flex items-center justify-between text-[11px] font-bold text-pink-700">
             <span>最多開催月</span><span>${maxMonthCnt}回 ›</span>
           </div>
@@ -340,13 +340,13 @@ function renderEventTable() {
   tbody.innerHTML = events.map(e => {
     const ch = e.channel || classifyEventChannel(e.title, e.type);
     const linkedSongs = getEventLinkedSetlistByDate(e.dateStr, e);
-    const safeDate = escapeHtml(e.dateStr).replace(/'/g, "\\'");
-    const safeTitle = escapeHtml(e.title).replace(/'/g, "\\'");
+    const safeDate = escapeJsAttr(e.dateStr);
+    const safeTitle = escapeJsAttr(cleanSingleLineField(e.title));
     const setlistCellHtml = linkedSongs.length
       ? `<button type="button" onclick="openEventSetlistModal('${safeDate}', '${safeTitle}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[11px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linkedSongs.length}) ›</button>`
       : `<span class="text-[10px] text-slate-300">-</span>`;
     const cleanT = String(e.title || '').replace(/\r?\n+/g, ' ').trim();
-    return `<tr onclick="openSingleEventModal('${e._uid}')" class="hover:bg-purple-50/40 cursor-pointer">
+    return `<tr onclick="openSingleEventModal('${escapeJsAttr(e._uid)}')" class="hover:bg-purple-50/40 cursor-pointer">
       <td class="py-2 px-3 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)}</td>
       <td class="py-2 px-3 font-bold text-slate-800 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(cleanT)}">${escapeHtml(cleanT)}</div></td>
       <td class="py-2 px-3">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>

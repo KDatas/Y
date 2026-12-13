@@ -82,6 +82,7 @@ function loadStateFromLocal() {
         setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
         events: parsed.events || []
       };
+      sanitizeLoadedDataCollections(appData);
       return true;
     }
   } catch (e) {
@@ -169,6 +170,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
       events: parsed.events || []
     };
+    sanitizeLoadedDataCollections(appData);
     return true;
   } catch (e) {
     // ローカル file:// 直接起動時などは静かにスキップ

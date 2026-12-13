@@ -277,7 +277,7 @@ function renderMusicTablesOnly() {
       const excluded = isFullVideoExcluded(v);
       const partners = getVideoCollabPartners(v);
       const cleanTitle = String(v.title || '').replace(/\r?\n+/g, ' ').trim();
-      return `<tr onclick="openSingleVideoModal('full','${v._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
+      return `<tr onclick="openSingleVideoModal('full','${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer transition ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
         <td class="py-1.5 px-2 log-title-cell-compact"><div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, excluded, '回数除外')}</div></td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type))}</td>
@@ -303,7 +303,7 @@ function renderMusicTablesOnly() {
     stb.innerHTML = shorts.length ? shorts.map(v => {
       const partners = getVideoCollabPartners(v);
       const cleanTitle = String(v.title || '').replace(/\r?\n+/g, ' ').trim();
-      return `<tr onclick="openSingleVideoModal('short','${v._uid}')" class="hover:bg-fuchsia-50/40 cursor-pointer transition ${v.isExcluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
+      return `<tr onclick="openSingleVideoModal('short','${escapeJsAttr(v._uid)}')" class="hover:bg-fuchsia-50/40 cursor-pointer transition ${v.isExcluded ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでサムネ付き詳細を表示">
         <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
         <td class="py-1.5 px-2 log-title-cell-compact"><div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!v.isExcluded, '回数除外')}</div></td>
         <td class="py-1.5 px-2">${renderColoredBadge(v.category, getShortCatColor(v.category))}</td>
@@ -436,7 +436,7 @@ function renderMusicPaceSummary(fulls, shorts) {
 
     <div class="divide-y divide-purple-200/40 text-xs">
       ${topFullEntries.length ? `
-        <div onclick="showVideoDetailModal('Full 同月最多：${escapeHtml(topFullLabel)}', window._musicPaceCache.topFullAllList, 'full', { groupByMonth: true })" class="py-2 flex items-center justify-between gap-2 hover:bg-purple-50/50 px-1 rounded transition cursor-pointer" title="${escapeHtml(topFullEntries.map(x => x[0]).join(' / '))}">
+        <div onclick="showVideoDetailModal('Full 同月最多：${escapeJsAttr(topFullLabel)}', window._musicPaceCache.topFullAllList, 'full', { groupByMonth: true })" class="py-2 flex items-center justify-between gap-2 hover:bg-purple-50/50 px-1 rounded transition cursor-pointer" title="${escapeHtml(topFullEntries.map(x => x[0]).join(' / '))}">
           <div class="flex items-center gap-2 min-w-0">
             <span class="shrink-0 font-bold text-purple-700">Full最多月</span>
             <span class="truncate font-bold text-slate-800">${escapeHtml(topFullLabel)}</span>
@@ -446,7 +446,7 @@ function renderMusicPaceSummary(fulls, shorts) {
       ` : ''}
 
       ${topShortEntries.length ? `
-        <div onclick="showVideoDetailModal('Short 同月最多：${escapeHtml(topShortLabel)}', window._musicPaceCache.topShortAllList, 'short', { groupByMonth: true })" class="py-2 flex items-center justify-between gap-2 hover:bg-purple-50/50 px-1 rounded transition cursor-pointer" title="${escapeHtml(topShortEntries.map(x => x[0]).join(' / '))}">
+        <div onclick="showVideoDetailModal('Short 同月最多：${escapeJsAttr(topShortLabel)}', window._musicPaceCache.topShortAllList, 'short', { groupByMonth: true })" class="py-2 flex items-center justify-between gap-2 hover:bg-purple-50/50 px-1 rounded transition cursor-pointer" title="${escapeHtml(topShortEntries.map(x => x[0]).join(' / '))}">
           <div class="flex items-center gap-2 min-w-0">
             <span class="shrink-0 font-bold text-fuchsia-700">Short最多月</span>
             <span class="truncate font-bold text-slate-800">${escapeHtml(topShortLabel)}</span>
@@ -510,7 +510,7 @@ function renderMusicCollabRanking(fulls) {
     if (it.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff; box-shadow:0 1px 3px rgba(234,179,8,0.45);';
     else if (it.rank === 2) rankBadgeStyle = 'background-color:#94a3b8; color:#ffffff; box-shadow:0 1px 3px rgba(148,163,184,0.45);';
     else if (it.rank === 3) rankBadgeStyle = 'background-color:#b45309; color:#ffffff; box-shadow:0 1px 3px rgba(180,83,9,0.4);';
-    const safeName = escapeHtml(it.name).replace(/'/g, "\\'");
+    const safeName = escapeJsAttr(it.name);
     return `<button type="button" onclick="showVideoDetailModal('${modeMeta.title}「${safeName}」一覧', window._musicCollabMap['${safeName}'], 'full')" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-purple-50 transition text-left cursor-pointer">
       <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black shrink-0" style="${rankBadgeStyle}">${it.rank}</span>
       <div class="flex-1 min-w-0">
@@ -733,7 +733,7 @@ function renderMusicGallery() {
          </div>`
       : '';
 
-    return `<div onclick="openSingleVideoModal('${it.mode}','${it.uid}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border border-purple-100/90 hover:border-purple-300 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${it.isExcluded ? 'opacity-75' : ''}">
+    return `<div onclick="openSingleVideoModal('${escapeJsAttr(it.mode)}','${escapeJsAttr(it.uid)}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border border-purple-100/90 hover:border-purple-300 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${it.isExcluded ? 'opacity-75' : ''}">
       <div class="relative w-full aspect-video bg-slate-900/10 overflow-hidden shrink-0">
         ${thumbAreaHtml}
         ${exclOverlayHtml}

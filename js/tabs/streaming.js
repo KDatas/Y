@@ -603,15 +603,15 @@ function renderStreamHeatmap(validStreams, catEntries) {
   if (hiddenRowItems.length || hiddenColItems.length) {
     hiddenBarHtml = `<div class="flex flex-wrap items-center gap-1 mb-1.5 px-1 text-[10px]">
       <span class="text-slate-400 font-bold">非表示中：</span>
-      ${hiddenRowItems.map(r => `<button type="button" onclick="toggleHeatmapRowHidden('${escapeHtml(r.key).replace(/'/g, "\\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(r.label)}</button>`).join('')}
-      ${hiddenColItems.map(c => `<button type="button" onclick="toggleHeatmapColHidden('${escapeHtml(c.key).replace(/'/g, "\\'")}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(c.label)}</button>`).join('')}
+      ${hiddenRowItems.map(r => `<button type="button" onclick="toggleHeatmapRowHidden('${escapeJsAttr(r.key)}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(r.label)}</button>`).join('')}
+      ${hiddenColItems.map(c => `<button type="button" onclick="toggleHeatmapColHidden('${escapeJsAttr(c.key)}')" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 line-through hover:bg-purple-100 hover:text-purple-700 transition cursor-pointer" title="クリックで再表示">${escapeHtml(c.label)}</button>`).join('')}
       <button type="button" onclick="resetHeatmapHiddenItems()" class="ml-auto px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold hover:bg-purple-100 transition cursor-pointer">すべて表示</button>
     </div>`;
   }
 
   let html = hiddenBarHtml + `<table class="${tableCls}" style="${tableStyle}"><colgroup><col style="width:96px;" />${visibleCols.map(() => `<col style="${useFixedCols ? `width:${colWidthPx}px;` : ''}" />`).join('')}</colgroup><thead><tr><th class="sticky top-0 left-0 z-20 hm-sticky-bg text-left text-slate-400 font-bold px-1 py-1 whitespace-nowrap truncate">${escapeHtml(rowDef.axisName)}</th>`;
   visibleCols.forEach(c => {
-    const safeCKey = escapeHtml(c.key).replace(/'/g, "\\'");
+    const safeCKey = escapeJsAttr(c.key);
     const thCls = c.isSat
       ? 'text-sky-600 border-b-2 border-sky-400/70'
       : (c.isSun ? 'text-rose-600 border-b-2 border-rose-400/70' : 'text-slate-600');
@@ -620,16 +620,16 @@ function renderStreamHeatmap(validStreams, catEntries) {
   html += `</tr></thead><tbody>`;
 
   visibleRows.forEach(r => {
-    const safeRKey = escapeHtml(r.key).replace(/'/g, "\\'");
-    const safeRLabel = escapeHtml(r.label).replace(/'/g, "\\'");
+    const safeRKey = escapeJsAttr(r.key);
+    const safeRLabel = escapeJsAttr(r.label);
     const rowTdCls = r.isSat
       ? 'text-sky-600 border-l-2 border-sky-400/70 pl-1.5 pr-1'
       : (r.isSun ? 'text-rose-600 border-l-2 border-rose-400/70 pl-1.5 pr-1' : 'text-slate-600 pr-1');
 
     html += `<tr><td onclick="toggleHeatmapRowHidden('${safeRKey}')" class="sticky left-0 z-10 hm-sticky-bg font-bold whitespace-nowrap truncate text-[10px] cursor-pointer hover:opacity-60 transition ${rowTdCls}" title="クリックで「${escapeHtml(r.label)}」を非表示">${escapeHtml(r.label)}</td>`;
     visibleCols.forEach(c => {
-      const safeCKey = escapeHtml(c.key).replace(/'/g, "\\'");
-      const safeCLabel = escapeHtml(c.label).replace(/'/g, "\\'");
+      const safeCKey = escapeJsAttr(c.key);
+      const safeCLabel = escapeJsAttr(c.label);
       const val = getCellVal(grid[r.key][c.key]);
       const st = getHeatStyle(val);
       const dispText = isHoursMetric ? (val > 0 ? val.toFixed(1) : '0') : String(val);
@@ -753,7 +753,7 @@ function renderStreamLogsGallery(list) {
          </div>`
       : '';
 
-    return `<div onclick="openSingleStreamModal('${s._uid}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border border-purple-100/90 hover:border-purple-300 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${s.isError ? 'opacity-75' : ''}">
+    return `<div onclick="openSingleStreamModal('${escapeJsAttr(s._uid)}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border border-purple-100/90 hover:border-purple-300 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${s.isError ? 'opacity-75' : ''}">
       <div class="relative w-full aspect-video bg-slate-900/10 overflow-hidden shrink-0">
         ${thumbAreaHtml}
         ${exclOverlayHtml}
@@ -802,7 +802,7 @@ function renderStreamLogFilterDropdowns(yearStreams, catEntries) {
       ? catEntries.map(([tag, cnt]) => {
           const checked = selectedStreamLogTags.has(tag);
           const col = getStreamCatColor(tag);
-          const safeTagJs = escapeHtml(tag).replace(/'/g, "\\'");
+          const safeTagJs = escapeJsAttr(tag);
           return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-purple-50 cursor-pointer select-none">
             <span class="flex items-center gap-1.5 min-w-0">
               <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleStreamLogTagOption('${safeTagJs}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
@@ -962,7 +962,7 @@ function renderStreamLogsTable() {
   tbody.innerHTML = list.map(s => {
     const cleanTitle = String(s.title || '').replace(/\r?\n+/g, ' ').trim();
     return `
-    <tr onclick="openSingleStreamModal('${s._uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックで配信詳細を表示">
+    <tr onclick="openSingleStreamModal('${escapeJsAttr(s._uid)}')" class="hover:bg-purple-50/40 cursor-pointer transition ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックで配信詳細を表示">
       <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
       <td class="py-1.5 px-2 log-title-cell">
         <div class="flex items-center gap-1.5 flex-wrap">
@@ -1218,7 +1218,7 @@ function renderStreamSummaryCards(allStreams, validStreams) {
       ${catAvgEntries.map(([tag, st]) => {
         const monthlyCnt = (st.cnt / Math.max(0.1, mDivForAvg)).toFixed(1);
         const avgH = formatHours1Dec(st.sec / Math.max(1, st.cnt));
-        const safeTagJs = escapeHtml(tag).replace(/'/g, "\\'");
+        const safeTagJs = escapeJsAttr(tag);
         return `<div onclick="openStreamSummaryCatModal('${safeTagJs}')" class="py-1.5 px-1 sec-divider-b flex items-center justify-between gap-2 hover:bg-purple-50/40 cursor-pointer" title="クリックで「${escapeHtml(tag)}」の配信一覧を表示（計${st.cnt}回）">
           <div class="min-w-0 truncate">${renderColoredBadge(tag, getStreamCatColor(tag))}</div>
           <div class="text-[10.5px] font-mono text-slate-400 whitespace-nowrap shrink-0">

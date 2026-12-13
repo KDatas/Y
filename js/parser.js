@@ -247,6 +247,7 @@ async function handleFilesSelected(fileList) {
             setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
             events: parsed.events || []
           };
+          sanitizeLoadedDataCollections(appData);
           anyLoaded = true;
           debugLines.push(`✅ JSON復元: ${file.name}`);
         }
@@ -316,6 +317,7 @@ async function handleFilesSelected(fileList) {
   }
 
   if (anyLoaded) {
+    sanitizeLoadedDataCollections(appData);
     appData.isSample = false;
     selectedSetlistTypes.clear();
     saveStateToLocal();
