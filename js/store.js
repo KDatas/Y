@@ -11,7 +11,8 @@ let appData = {
   fullVideos: sampleDefault.fullVideos,
   shortVideos: sampleDefault.shortVideos,
   setlist: sampleDefault.setlist,
-  events: sampleDefault.events
+  events: sampleDefault.events,
+  ignoredVariants: { song: [], collab: [] }
 };
 
 let selectedYear = '2026';
@@ -29,6 +30,8 @@ let streamLogSortBy = 'date';
 let streamStreakMode = 'start';
 let streamSummaryAvgMode = 'overall';
 let streamTop10Mode = 'longest';
+let streamTop10MergeLinked = true;
+let setlistLogNoOrderOnly = false;
 let streamLegendAllHidden = false;
 let streamLogMonthFilter = 'all';
 let streamLogViewMode = 'list';        // 'list' | 'gallery'
@@ -80,7 +83,8 @@ function loadStateFromLocal() {
         })),
         shortVideos: parsed.shortVideos || [],
         setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
-        events: parsed.events || []
+        events: parsed.events || [],
+        ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
       };
       sanitizeLoadedDataCollections(appData);
       return true;
@@ -125,7 +129,8 @@ function executeResetData() {
     fullVideos: def.fullVideos,
     shortVideos: def.shortVideos,
     setlist: def.setlist,
-    events: def.events
+    events: def.events,
+    ignoredVariants: { song: [], collab: [] }
   };
   selectedSetlistTypes.clear();
   closeResetConfirmModal();
@@ -168,7 +173,8 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       })),
       shortVideos: parsed.shortVideos || [],
       setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
-      events: parsed.events || []
+      events: parsed.events || [],
+      ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
     };
     sanitizeLoadedDataCollections(appData);
     return true;

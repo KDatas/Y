@@ -28,6 +28,11 @@
   let isSongTargetManual = false;
   let songCatalogCache = [];
   let songVariantGroupsCache = [];
+  let ignoredVariantGroupsCache = [];
+  let showIgnoredVariantsPanel = false;
+  let isStreamFinderLinkMode = false;
+  let finderStreamLinkSelectedUids = new Set();
+  let editingStreamLinkedUids = new Set();
   let isCollabCandidateDeleteMode = false;
   let showAllCollabQuickPills = false;
 
@@ -202,6 +207,23 @@
                 <input id="finderNoThumbOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>サムネ未設定</span>
               </label>
+              <label id="finderNoOrderWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="曲順が入っていない曲を含むセットリスト枠のみ表示">
+                <input id="finderNoOrderOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+                <span>曲順未入力</span>
+              </label>
+              <button type="button" id="finderStreamLinkModeBtn" onclick="toggleFinderStreamLinkMode()" class="px-2.5 py-1.5 rounded-[3px] border border-indigo-200 bg-white hover:bg-indigo-50 text-[11px] font-bold text-indigo-700 cursor-pointer whitespace-nowrap" title="取り直し枠・接続エラーつなぎ直し枠を複数選択してリンク付けします">🔗 枠リンク</button>
+            </div>
+
+            <!-- Streaming 専用：一覧からの複数枠一括リンク設定バー -->
+            <div id="finderStreamLinkPanel" class="hidden p-2.5 rounded-[3px] bg-indigo-50/70 border border-indigo-200/80 space-y-1.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span id="finderStreamLinkSummary" class="text-[11px] font-bold text-slate-700">リンクしたい配信枠（part1・part2やつなぎ直し枠）に2件以上チェックを入れてください</span>
+                <div class="flex items-center gap-1.5 ml-auto">
+                  <button type="button" onclick="clearFinderStreamLinkSelection()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white text-[10.5px] font-bold text-slate-500 hover:text-slate-700 cursor-pointer">選択クリア</button>
+                  <button type="button" onclick="unlinkSelectedFinderStreams()" class="px-2.5 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer">リンク解除</button>
+                  <button type="button" onclick="linkSelectedFinderStreams()" class="px-3 py-1 rounded-[3px] bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer">選択枠をリンク</button>
+                </div>
+              </div>
             </div>
 
             <!-- 表記ゆれ修正専用（コラボ名 / セトリ曲名 共通）：候補チップ ＆ 一括統一フォーム -->
@@ -417,10 +439,23 @@
               <label for="editFieldOneChorus" class="font-bold text-slate-700 cursor-pointer">ワンコーラスのみ歌唱</label>
             </div>
 
-            <!-- 回数除外フラグ -->
+            <!-- 回数除外フラグ（既存機能そのまま維持） -->
             <div id="editFieldFlagWrap" class="flex items-center gap-2 pt-1">
               <input id="editFieldFlag" type="checkbox" onchange="onEditExcludeFlagChanged()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-4 h-4 cursor-pointer" />
               <label id="editFieldFlagLabel" for="editFieldFlag" class="font-bold text-slate-700 cursor-pointer">回数カウントから除外する</label>
+            </div>
+
+            <!-- Streaming 専用：長時間枠取り直し・接続エラーつなぎ直しリンク設定 -->
+            <div id="editStreamLinkWrap" class="hidden pt-2 border-t border-slate-100 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <label class="font-bold text-slate-600">🔗 配信リンク（枠取り直し・つなぎ直し合算用）</label>
+                <span id="editStreamLinkTotalBadge" class="hidden px-2 py-0.5 rounded-[2px] text-[10.5px] font-mono font-bold stream-link-tag"></span>
+              </div>
+              <div id="editStreamLinkedCurrentList" class="space-y-1"></div>
+              <div class="space-y-1.5">
+                <input id="editStreamLinkSearchInput" type="text" oninput="renderEditStreamLinkCandidates()" placeholder="前後の配信を自動表示中（別日の配信はタイトル・日付で検索）..." class="w-full px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                <div id="editStreamLinkCandidatesList" class="max-h-32 overflow-y-auto custom-scroll divide-y divide-slate-100 border border-slate-200/80 rounded-[3px] bg-slate-50/50 text-[11px]"></div>
+              </div>
             </div>
 
             <!-- サムネイル設定（画像未設定時は空の枠を作らない） -->
@@ -648,6 +683,116 @@
     renderEditFinderList();
   };
 
+  function syncFinderStreamLinkModeUI() {
+    const btn = el('finderStreamLinkModeBtn');
+    const panel = el('finderStreamLinkPanel');
+    const showBtn = finderKind === 'stream';
+    if (btn) {
+      btn.classList.toggle('hidden', !showBtn);
+      btn.className = (!showBtn ? 'hidden ' : '') + (isStreamFinderLinkMode
+        ? 'px-2.5 py-1.5 rounded-[3px] border border-indigo-600 bg-indigo-600 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap'
+        : 'px-2.5 py-1.5 rounded-[3px] border border-indigo-200 bg-white hover:bg-indigo-50 text-[11px] font-bold text-indigo-700 cursor-pointer whitespace-nowrap');
+    }
+    if (panel) {
+      panel.classList.toggle('hidden', !(showBtn && isStreamFinderLinkMode));
+    }
+    updateFinderStreamLinkSummary();
+  }
+
+  function updateFinderStreamLinkSummary() {
+    const sumEl = el('finderStreamLinkSummary');
+    if (!sumEl) return;
+    const uids = Array.from(finderStreamLinkSelectedUids);
+    if (!uids.length) {
+      sumEl.textContent = 'リンクしたい配信枠（part1・part2やつなぎ直し枠）に2件以上チェックを入れてください';
+      return;
+    }
+    const items = (appData.streams || []).filter(s => s && finderStreamLinkSelectedUids.has(s._uid));
+    const totSec = items.reduce((a, s) => a + getStreamSeconds(s), 0);
+    sumEl.textContent = `選択中：${items.length}枠（合計 ${formatSecondsHMS(totSec)} / ${formatHours1Dec(totSec)}h）`;
+  }
+
+  window.toggleFinderStreamLinkMode = function () {
+    isStreamFinderLinkMode = !isStreamFinderLinkMode;
+    if (!isStreamFinderLinkMode) finderStreamLinkSelectedUids.clear();
+    syncFinderStreamLinkModeUI();
+    renderEditFinderList();
+  };
+
+  window.toggleFinderStreamLinkRow = function (uid, ev) {
+    if (ev) ev.stopPropagation();
+    if (!uid) return;
+    if (finderStreamLinkSelectedUids.has(uid)) finderStreamLinkSelectedUids.delete(uid);
+    else finderStreamLinkSelectedUids.add(uid);
+    updateFinderStreamLinkSummary();
+    renderEditFinderList();
+  };
+
+  window.clearFinderStreamLinkSelection = function () {
+    finderStreamLinkSelectedUids.clear();
+    updateFinderStreamLinkSummary();
+    renderEditFinderList();
+  };
+
+  window.linkSelectedFinderStreams = function () {
+    const selectedStreams = (appData.streams || []).filter(s => s && finderStreamLinkSelectedUids.has(s._uid));
+    if (selectedStreams.length < 2) {
+      showToast('リンクする配信枠を2件以上チェックしてください');
+      return;
+    }
+    // 選択枠の中に既存リンクグループがあれば同じグループへ統合
+    const existingLinkIds = Array.from(new Set(selectedStreams.map(s => s.linkId).filter(Boolean)));
+    const targetLinkId = existingLinkIds[0] || makeUid('lnk');
+    (appData.streams || []).forEach(s => {
+      if (!s) return;
+      if (finderStreamLinkSelectedUids.has(s._uid) || (s.linkId && existingLinkIds.includes(s.linkId))) {
+        s.linkId = targetLinkId;
+      }
+    });
+    cleanupOrphanStreamLinks(appData.streams);
+    const linkedGrp = (appData.streams || []).filter(s => s && s.linkId === targetLinkId);
+    const totSec = linkedGrp.reduce((a, x) => a + getStreamSeconds(x), 0);
+    finderStreamLinkSelectedUids.clear();
+    saveStateToLocal();
+    renderAll();
+    markPendingChanges(linkedGrp.length);
+    updateFinderStreamLinkSummary();
+    renderEditFinderList();
+    showToast(`🔗 ${linkedGrp.length}枠をリンクしました（合計 ${formatSecondsHMS(totSec)}）`);
+  };
+
+  window.unlinkSelectedFinderStreams = function () {
+    const selectedStreams = (appData.streams || []).filter(s => s && finderStreamLinkSelectedUids.has(s._uid) && s.linkId);
+    if (!selectedStreams.length) {
+      showToast('リンク解除する配信枠にチェックを入れてください');
+      return;
+    }
+    selectedStreams.forEach(s => { delete s.linkId; });
+    cleanupOrphanStreamLinks(appData.streams);
+    finderStreamLinkSelectedUids.clear();
+    saveStateToLocal();
+    renderAll();
+    markPendingChanges(selectedStreams.length);
+    updateFinderStreamLinkSummary();
+    renderEditFinderList();
+    showToast(`リンクを解除しました（${selectedStreams.length}枠）`);
+  };
+
+  window.unlinkSingleFinderStreamGroup = function (uid, ev) {
+    if (ev) ev.stopPropagation();
+    const target = (appData.streams || []).find(s => s && s._uid === uid);
+    if (!target || !target.linkId) return;
+    const grp = getLinkedStreamGroup(target);
+    if (!window.confirm(`この配信リンク（${grp.length}枠連結）を解除しますか？\n※配信データ自体は削除されません。`)) return;
+    grp.forEach(s => { delete s.linkId; });
+    cleanupOrphanStreamLinks(appData.streams);
+    saveStateToLocal();
+    renderAll();
+    markPendingChanges(grp.length);
+    renderEditFinderList();
+    showToast('配信リンクを解除しました');
+  };
+
   window.setFinderKind = function (kind) {
     finderKind = kind;
     ['stream', 'full', 'short', 'event', 'setlist', 'collab'].forEach(k => {
@@ -658,8 +803,10 @@
     setHidden('variantFixSubModeWrap', !isVariantMode);
     setHidden('finderYearSelect', isVariantMode);
     setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
+    setHidden('finderNoOrderWrap', kind !== 'setlist');
     setHidden('collabMergeSortSelect', !isVariantMode);
     setHidden('collabMergePanel', !isVariantMode);
+    syncFinderStreamLinkModeUI();
     const sInp = el('finderSearchInput');
     if (sInp && !isVariantMode) {
       sInp.placeholder = 'タイトル・日付・タグで検索...';
@@ -781,6 +928,7 @@
     });
 
     const variantGroups = [];
+    const ignoredGroups = [];
     Object.values(byNorm).forEach(grp => {
       if (grp.length < 2) return;
       const sortedGrp = grp.slice().sort((a, b) => {
@@ -790,16 +938,27 @@
         if (aHon !== bHon) return aHon - bHon;
         return b.totalRecords - a.totalRecords || a.name.localeCompare(b.name, 'ja');
       });
-      sortedGrp.forEach(item => { item.inVariantGroup = true; });
-      variantGroups.push({
+      const sig = makeVariantIgnoreSignature(sortedGrp.map(x => x.name));
+      const grpObj = {
+        sig,
         canonical: sortedGrp[0].name,
         names: sortedGrp.map(x => x.name),
+        label: sortedGrp.map(x => x.name).join(' / '),
         totalWeight: sortedGrp.reduce((acc, x) => acc + x.activityWeight, 0)
+      };
+      if (isVariantGroupIgnored('collab', sig)) {
+        ignoredGroups.push(grpObj);
+        return;
+      }
+      sortedGrp.forEach(item => {
+        item.inVariantGroup = true;
+        item.variantGroupSig = sig;
       });
+      variantGroups.push(grpObj);
     });
     variantGroups.sort((a, b) => b.totalWeight - a.totalWeight);
 
-    return { entries, variantGroups };
+    return { entries, variantGroups, ignoredGroups };
   }
 
   // セトリ曲名の表記ゆれ検出用キー（記号・スペース・かなカナ差・末尾の副題括弧を吸収）
@@ -874,6 +1033,7 @@
     });
 
     const variantGroups = [];
+    const ignoredGroups = [];
     Object.entries(byNorm).forEach(([vk, grp]) => {
       const mvCand = mvByVariantKey[vk] || '';
       if (grp.length >= 2) {
@@ -882,32 +1042,50 @@
           if (b.totalRecords !== a.totalRecords) return b.totalRecords - a.totalRecords;
           return b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
         });
-        sortedGrp.forEach(item => {
-          item.inVariantGroup = true;
-          if (mvCand && mvCand !== item.name) item.mvSuggestedTitle = mvCand;
-        });
+        const sigTokens = sortedGrp.map(x => x.name);
+        if (mvCand && !sigTokens.includes(mvCand)) sigTokens.push(`MV:${mvCand}`);
+        const sig = makeVariantIgnoreSignature(sigTokens);
         const canonical = sortedGrp[0].mvExactMatch ? sortedGrp[0].name : (mvCand || sortedGrp[0].name);
-        variantGroups.push({
+        const grpObj = {
+          sig,
           canonical,
           names: sortedGrp.map(x => x.name),
           label: sortedGrp.map(x => x.name).join(' / '),
           totalWeight: sortedGrp.reduce((acc, x) => acc + x.totalRecords, 0)
+        };
+        if (isVariantGroupIgnored('song', sig)) {
+          ignoredGroups.push(grpObj);
+          return;
+        }
+        sortedGrp.forEach(item => {
+          item.inVariantGroup = true;
+          item.variantGroupSig = sig;
+          if (mvCand && mvCand !== item.name) item.mvSuggestedTitle = mvCand;
         });
+        variantGroups.push(grpObj);
       } else if (grp.length === 1 && mvCand && grp[0].name !== mvCand) {
-        // セトリ内は1種類だがFull動画タイトルと表記が異なるケースも候補提示
-        grp[0].inVariantGroup = true;
-        grp[0].mvSuggestedTitle = mvCand;
-        variantGroups.push({
+        // セトリ内は1種類だがFull動画タイトルと表記が異なるケース（Arrange ver.等は候補除外可能）
+        const sig = makeVariantIgnoreSignature([grp[0].name, `MV:${mvCand}`]);
+        const grpObj = {
+          sig,
           canonical: mvCand,
           names: [grp[0].name],
           label: `${grp[0].name} ⇄ MV:${mvCand}`,
           totalWeight: grp[0].totalRecords
-        });
+        };
+        if (isVariantGroupIgnored('song', sig)) {
+          ignoredGroups.push(grpObj);
+          return;
+        }
+        grp[0].inVariantGroup = true;
+        grp[0].variantGroupSig = sig;
+        grp[0].mvSuggestedTitle = mvCand;
+        variantGroups.push(grpObj);
       }
     });
     variantGroups.sort((a, b) => b.totalWeight - a.totalWeight);
 
-    return { entries, variantGroups };
+    return { entries, variantGroups, ignoredGroups };
   }
 
   function updateCollabMergeSummaryBar() {
@@ -1023,6 +1201,104 @@
     updateCollabMergeSummaryBar();
     renderEditFinderList();
   };
+
+
+  function addIgnoredVariantSignature(subMode, sig, labelForToast = '') {
+    if (!sig) return;
+    const store = ensureIgnoredVariantsStore();
+    const list = subMode === 'song' ? store.song : store.collab;
+    if (!list.includes(sig)) {
+      list.push(sig);
+    }
+    // 除外した組の項目が選択中だった場合は選択解除
+    const activeSet = subMode === 'song' ? songMergeSelectedSet : collabMergeSelectedSet;
+    sig.split('||').forEach(tok => {
+      activeSet.delete(tok);
+      if (tok.startsWith('MV:')) activeSet.delete(tok.slice(3));
+    });
+    saveStateToLocal();
+    markPendingChanges(1);
+    renderEditFinderList();
+    showToast(labelForToast ? `「${labelForToast}」を表記ゆれ候補から除きました` : '表記ゆれ候補から除きました');
+  }
+
+  window.ignoreVariantGroupByIdx = function (grpIdx, ev) {
+    if (ev) ev.stopPropagation();
+    const isSong = variantFixSubMode === 'song';
+    const grp = isSong ? songVariantGroupsCache[grpIdx] : collabVariantGroupsCache[grpIdx];
+    if (!grp || !grp.sig) return;
+    addIgnoredVariantSignature(variantFixSubMode, grp.sig, grp.label);
+  };
+
+  window.ignoreVariantByEntryIdx = function (idx, ev) {
+    if (ev) ev.stopPropagation();
+    const isSong = variantFixSubMode === 'song';
+    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
+    if (!entry || !entry.variantGroupSig) return;
+    addIgnoredVariantSignature(variantFixSubMode, entry.variantGroupSig, entry.name);
+  };
+
+  window.toggleIgnoredVariantsPanel = function () {
+    showIgnoredVariantsPanel = !showIgnoredVariantsPanel;
+    renderEditFinderList();
+  };
+
+  window.restoreIgnoredVariantByIdx = function (igIdx) {
+    const grp = ignoredVariantGroupsCache[igIdx];
+    if (!grp || !grp.sig) return;
+    const store = ensureIgnoredVariantsStore();
+    const key = variantFixSubMode === 'song' ? 'song' : 'collab';
+    store[key] = (store[key] || []).filter(s => s !== grp.sig);
+    if (!store[key].length) showIgnoredVariantsPanel = false;
+    saveStateToLocal();
+    markPendingChanges(1);
+    renderEditFinderList();
+    showToast(`「${grp.label}」を表記ゆれ候補に戻しました`);
+  };
+
+  function buildVariantGroupsHeaderHtml(variantGroups, ignoredGroups) {
+    ignoredVariantGroupsCache = ignoredGroups || [];
+    const hasActive = variantGroups.length > 0;
+    const hasIgnored = ignoredVariantGroupsCache.length > 0;
+    if (!hasActive && !hasIgnored) return '';
+
+    let html = '<div class="w-full space-y-1.5">';
+    html += '<div class="flex flex-wrap items-center gap-1.5">';
+    if (hasActive) {
+      html += `<span class="text-[10.5px] font-bold text-amber-700 shrink-0">表記ゆれ候補：</span>`;
+      html += variantGroups.slice(0, 30).map((grp, gIdx) => {
+        const label = grp.label || grp.names.join(' / ');
+        return `<span class="variant-chip-group">
+          <button type="button" onclick="selectCollabVariantGroup(${gIdx})" class="variant-chip-main" title="クリックで選択し「${escapeHtml(grp.canonical)}」を統一後にセット">${escapeHtml(label)}</button>
+          <button type="button" onclick="ignoreVariantGroupByIdx(${gIdx}, event)" class="variant-chip-dismiss" title="別アレンジ等のため表記ゆれ候補から除く">×</button>
+        </span>`;
+      }).join('');
+      if (variantGroups.length > 30) {
+        html += `<span class="text-[10px] text-slate-400">ほか${variantGroups.length - 30}組</span>`;
+      }
+    } else {
+      html += `<span class="text-[10.5px] font-semibold text-slate-400">未処理の表記ゆれ候補はありません</span>`;
+    }
+
+    if (hasIgnored) {
+      html += `<button type="button" onclick="toggleIgnoredVariantsPanel()" class="ml-auto px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[10px] font-bold text-slate-500 cursor-pointer whitespace-nowrap">候補除外済 (${ignoredVariantGroupsCache.length}組) ${showIgnoredVariantsPanel ? '▴' : '▾'}</button>`;
+    }
+    html += '</div>';
+
+    if (hasIgnored && showIgnoredVariantsPanel) {
+      html += `<div class="p-2 rounded-[3px] bg-slate-50 border border-slate-200/80 flex flex-wrap items-center gap-1.5">
+        <span class="text-[10px] font-bold text-slate-500 shrink-0">除外中（クリックで候補に戻す）：</span>
+        ${ignoredVariantGroupsCache.map((grp, igIdx) => `
+          <button type="button" onclick="restoreIgnoredVariantByIdx(${igIdx})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-white hover:bg-purple-50 border border-slate-200 text-[10px] font-semibold text-slate-600 cursor-pointer" title="クリックで表記ゆれ候補に戻す">
+            <span>${escapeHtml(grp.label)}</span>
+            <span class="text-purple-700 font-bold">戻す</span>
+          </button>
+        `).join('')}
+      </div>`;
+    }
+    html += '</div>';
+    return html;
+  }
 
   window.selectCollabVariantGroup = function (grpIdx) {
     const isSong = variantFixSubMode === 'song';
@@ -1434,7 +1710,7 @@
 
       // サブモード B: セトリ曲名の表記ゆれ修正
       if (variantFixSubMode === 'song') {
-        const { entries, variantGroups } = collectSongCatalogAndVariants();
+        const { entries, variantGroups, ignoredGroups } = collectSongCatalogAndVariants();
         songVariantGroupsCache = variantGroups;
 
         const existingSongSet = new Set(entries.map(e => e.name));
@@ -1444,14 +1720,10 @@
 
         const varWrap = el('collabVariantGroupsWrap');
         if (varWrap) {
-          if (variantGroups.length > 0) {
+          const hdrHtml = buildVariantGroupsHeaderHtml(variantGroups, ignoredGroups);
+          if (hdrHtml) {
             varWrap.classList.remove('hidden');
-            varWrap.innerHTML = `<span class="text-[10.5px] font-bold text-amber-700 shrink-0">表記ゆれ候補：</span>` +
-              variantGroups.slice(0, 30).map((grp, gIdx) => {
-                const label = grp.label || grp.names.join(' / ');
-                return `<button type="button" onclick="selectCollabVariantGroup(${gIdx})" class="px-2 py-0.5 rounded-[3px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/70 text-[10.5px] font-bold cursor-pointer transition" title="クリックで選択し「${escapeHtml(grp.canonical)}」を統一後にセット">${escapeHtml(label)}</button>`;
-              }).join('') +
-              (variantGroups.length > 30 ? `<span class="text-[10px] text-slate-400">ほか${variantGroups.length - 30}組（検索で絞り込めます）</span>` : '');
+            varWrap.innerHTML = hdrHtml;
           } else {
             varWrap.classList.add('hidden');
             varWrap.innerHTML = '';
@@ -1520,6 +1792,7 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+              ${entry.inVariantGroup && entry.variantGroupSig ? `<button type="button" onclick="ignoreVariantByEntryIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10px] font-bold cursor-pointer whitespace-nowrap" title="別アレンジ等のため表記ゆれ候補から除く">候補除外</button>` : ''}
               <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲名を「統一後の曲名」欄にセット">基準にする</button>
             </div>
           </div>`;
@@ -1528,7 +1801,7 @@
       }
 
       // サブモード A: コラボ名の名寄せ
-      const { entries, variantGroups } = collectCollabCatalogAndVariants();
+      const { entries, variantGroups, ignoredGroups } = collectCollabCatalogAndVariants();
       collabVariantGroupsCache = variantGroups;
 
       const existingNameSet = new Set(entries.map(e => e.name));
@@ -1538,13 +1811,10 @@
 
       const varWrap = el('collabVariantGroupsWrap');
       if (varWrap) {
-        if (variantGroups.length > 0) {
+        const hdrHtml = buildVariantGroupsHeaderHtml(variantGroups, ignoredGroups);
+        if (hdrHtml) {
           varWrap.classList.remove('hidden');
-          varWrap.innerHTML = `<span class="text-[10.5px] font-bold text-amber-700 shrink-0">表記ゆれ候補：</span>` +
-            variantGroups.map((grp, gIdx) => {
-              const label = grp.names.join(' / ');
-              return `<button type="button" onclick="selectCollabVariantGroup(${gIdx})" class="px-2 py-0.5 rounded-[3px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/70 text-[10.5px] font-bold cursor-pointer transition" title="クリックで選択し「${escapeHtml(grp.canonical)}」を統一後にセット">${escapeHtml(label)}</button>`;
-            }).join('');
+          varWrap.innerHTML = hdrHtml;
         } else {
           varWrap.classList.add('hidden');
           varWrap.innerHTML = '';
@@ -1607,6 +1877,7 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            ${entry.inVariantGroup && entry.variantGroupSig ? `<button type="button" onclick="ignoreVariantByEntryIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10px] font-bold cursor-pointer whitespace-nowrap" title="別人等のため表記ゆれ候補から除く">候補除外</button>` : ''}
             <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この名前を「統一後の名前」欄にセット">基準にする</button>
             <button type="button" onclick="deleteSingleCollabNameByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="間違って登録したこの名前を全データのコラボ欄から消去">削除</button>
           </div>
@@ -1635,7 +1906,9 @@
         sessMap[key].rows.push(r);
       });
 
+      const noOrderOnly = !!el('finderNoOrderOnly')?.checked;
       const sessions = Object.values(sessMap)
+        .filter(s => !noOrderOnly || !s.rows.every(hasValidTrackOrder))
         .filter(s => !q || `${s.dateStr} ${s.streamTitle} ${s.type} ${s.rows.map(x => `${x.title} ${x.collab || ''}`).join(' ')}`.toLowerCase().includes(q))
         .sort((a, b) => b.sortKey.localeCompare(a.sortKey) || a.streamTitle.localeCompare(b.streamTitle, 'ja'));
 
@@ -1653,7 +1926,9 @@
       finderSetlistSessionsList = shown;
       listEl.innerHTML = shown.map((s, sIdx) => {
         const sortedRows = sortSessionSetlistRows(s.rows);
-        const hasOrd = sortedRows.some(hasValidTrackOrder);
+        const ordCnt = sortedRows.filter(hasValidTrackOrder).length;
+        const allHaveOrd = sortedRows.length > 0 && ordCnt === sortedRows.length;
+        const partialOrd = ordCnt > 0 && ordCnt < sortedRows.length;
         const oneCnt = sortedRows.filter(r => r && r.isOneChorus).length;
         const sessCollabs = Array.from(new Set(sortedRows.flatMap(r => r && r.collab ? splitPersonNames(r.collab) : [])));
         const allExcl = sortedRows.every(r => isSetlistRowExcluded(r));
@@ -1664,7 +1939,7 @@
               <span>${escapeHtml(s.dateStr)}</span>
               <span class="font-sans font-bold text-purple-700">${escapeHtml(s.type)}</span>
               <span class="font-sans font-bold text-slate-500">${s.rows.length}曲</span>
-              ${hasOrd ? '<span class="font-sans font-bold text-emerald-600">曲順あり</span>' : ''}
+              ${allHaveOrd ? '<span class="font-sans font-bold text-emerald-600">曲順あり</span>' : (partialOrd ? `<span class="font-sans font-bold text-amber-600">曲順一部のみ(${ordCnt}/${sortedRows.length})</span>` : '<span class="font-sans text-slate-400">曲順なし</span>')}
               ${oneCnt > 0 ? `<span class="font-sans">${renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`)}</span>` : ''}
               ${sessCollabs.length ? `<span class="font-sans">${renderCollabPartnerBadge(sessCollabs.join(', '))}</span>` : ''}
               ${allExcl ? '<span class="font-sans font-bold text-rose-500">(除外)</span>' : ''}
@@ -1737,12 +2012,41 @@
                    (finderKind === 'short' && item.isExcluded) ||
                    (finderKind === 'setlist' && isSetlistRowExcluded(item));
 
+      const streamLinkBadgeHtml = finderKind === 'stream' ? renderStreamLinkBadge(item, true) : '';
+      const durBadgeHtml = finderKind === 'stream' ? `<span class="text-slate-400">${formatSecondsHMS(getStreamSeconds(item))}</span>` : '';
+
+      if (finderKind === 'stream' && isStreamFinderLinkMode) {
+        const checked = finderStreamLinkSelectedUids.has(item._uid);
+        return `<div onclick="toggleFinderStreamLinkRow('${uid}', event)" class="w-full py-2.5 px-2 ${checked ? 'bg-indigo-50/70' : 'hover:bg-purple-50/60'} flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-[3px]">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <input type="checkbox" ${checked ? 'checked' : ''} onclick="toggleFinderStreamLinkRow('${uid}', event)" class="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-400 font-mono">
+                <span>${dateStr}</span>
+                ${durBadgeHtml}
+                ${subBadge ? `<span class="font-sans font-bold text-purple-700 truncate">${subBadge}</span>` : ''}
+                ${collabBadgeHtml ? `<span class="font-sans">${collabBadgeHtml}</span>` : ''}
+                ${streamLinkBadgeHtml ? `<span class="font-sans">${streamLinkBadgeHtml}</span>` : ''}
+                ${excl ? `<span class="font-sans font-bold text-rose-500">(回数除外)</span>` : ''}
+              </div>
+              <div class="font-bold text-slate-800 truncate mt-0.5 ${excl ? 'line-through opacity-60' : ''}">${title}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${streamLinkBadgeHtml ? `<button type="button" onclick="unlinkSingleFinderStreamGroup('${uid}', event)" class="px-2 py-0.5 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-600 cursor-pointer">解除</button>` : ''}
+            <button type="button" onclick="event.stopPropagation(); openEditModal('stream', '${uid}', true)" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-700 font-bold text-[10.5px] cursor-pointer">編集 ›</button>
+          </div>
+        </div>`;
+      }
+
       return `<button type="button" onclick="openEditModal('${finderKind}', '${uid}', true)" class="w-full py-2.5 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-lg">
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-400 font-mono">
             <span>${dateStr}</span>
+            ${durBadgeHtml}
             ${subBadge ? `<span class="font-sans font-bold text-purple-700 truncate">${subBadge}</span>` : ''}
             ${collabBadgeHtml ? `<span class="font-sans">${collabBadgeHtml}</span>` : ''}
+            ${streamLinkBadgeHtml ? `<span class="font-sans">${streamLinkBadgeHtml}</span>` : ''}
             ${excl ? `<span class="font-sans font-bold text-rose-500">(除外)</span>` : ''}
           </div>
           <div class="font-bold text-slate-800 truncate mt-0.5 ${excl ? 'line-through opacity-60' : ''}">${title}</div>
@@ -2161,6 +2465,13 @@
   }
 
   function bindAllStaticMultiPersonInputs() {
+    ['editDurH', 'editDurM', 'editDurS'].forEach(id => {
+      const dInp = el(id);
+      if (dInp && !dInp._durLinkBound) {
+        dInp._durLinkBound = true;
+        dInp.addEventListener('input', () => { if (currentModalKind === 'stream') renderEditStreamLinkSection(); });
+      }
+    });
     bindMultiPersonSuggestEvents(el('editFieldCollab'), getSortedRegisteredCollabEntries, {
       preserveYukimi: false,
       allowDeleteCandidate: true,
@@ -2210,8 +2521,135 @@
     }
   }
 
+
+  // -----------------------------------------------------------------------
+  // 5.8 個別配信フォーム内の配信リンク（枠取り直し・つなぎ直し）設定UI
+  // -----------------------------------------------------------------------
+  function getFormInputDurationSeconds() {
+    const durH = Math.max(0, parseInt(el('editDurH')?.value, 10) || 0);
+    const durM = Math.max(0, parseInt(el('editDurM')?.value, 10) || 0);
+    const durS = Math.max(0, parseInt(el('editDurS')?.value, 10) || 0);
+    return durH * 3600 + durM * 60 + durS;
+  }
+
+  function renderEditStreamLinkSection() {
+    if (currentModalKind !== 'stream') return;
+    const curListEl = el('editStreamLinkedCurrentList');
+    const badgeEl = el('editStreamLinkTotalBadge');
+    if (!curListEl) return;
+
+    const selfUid = (modalMode === 'edit' && currentEditTarget && currentEditTarget.kind === 'stream')
+      ? currentEditTarget.uid
+      : '';
+    const linkedPartners = (appData.streams || [])
+      .filter(s => s && s._uid !== selfUid && editingStreamLinkedUids.has(s._uid))
+      .sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+
+    if (badgeEl) {
+      if (linkedPartners.length > 0) {
+        const totSec = getFormInputDurationSeconds() + linkedPartners.reduce((a, s) => a + getStreamSeconds(s), 0);
+        badgeEl.textContent = `計${linkedPartners.length + 1}枠連結 ／ 合算 ${formatSecondsHMS(totSec)} (${formatHours1Dec(totSec)}h)`;
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+        badgeEl.textContent = '';
+      }
+    }
+
+    if (!linkedPartners.length) {
+      curListEl.innerHTML = `<div class="text-[10.5px] text-slate-400">リンク中の配信枠はありません（下の候補から取り直し枠・つなぎ直し枠を追加できます）</div>`;
+    } else {
+      curListEl.innerHTML = linkedPartners.map(s => {
+        const safeUid = escapeJsAttr(s._uid);
+        return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[3px] bg-indigo-50/70 border border-indigo-200/80 text-[11px]">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 font-mono text-[10px] text-slate-500">
+              <span>${escapeHtml(s.dateStr)}</span>
+              <span>(${formatSecondsHMS(getStreamSeconds(s))})</span>
+              ${s.isError ? `<span class="font-sans font-bold text-rose-500">回数除外</span>` : ''}
+            </div>
+            <div class="font-bold text-slate-800 truncate">${escapeHtml(s.title)}</div>
+          </div>
+          <button type="button" onclick="removeEditStreamLinkPartner('${safeUid}')" class="px-2 py-0.5 rounded-[2px] bg-white hover:bg-rose-50 border border-slate-200 text-rose-600 text-[10px] font-bold cursor-pointer shrink-0">解除 ×</button>
+        </div>`;
+      }).join('');
+    }
+
+    renderEditStreamLinkCandidates();
+  }
+
+  window.renderEditStreamLinkCandidates = function () {
+    const candEl = el('editStreamLinkCandidatesList');
+    if (!candEl || currentModalKind !== 'stream') return;
+
+    const selfUid = (modalMode === 'edit' && currentEditTarget && currentEditTarget.kind === 'stream')
+      ? currentEditTarget.uid
+      : '';
+    const q = (el('editStreamLinkSearchInput')?.value || '').trim().toLowerCase();
+    const dateRaw = (el('editFieldDate')?.value || '').trim();
+    const dm = dateRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    const baseUtc = dm ? Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3])) : null;
+
+    let candidates = [];
+    if (q) {
+      candidates = (appData.streams || [])
+        .filter(s => s && s._uid !== selfUid && !editingStreamLinkedUids.has(s._uid))
+        .filter(s => `${s.dateStr} ${s.title} ${(s.tags || []).join(' ')} ${s.collab || ''}`.toLowerCase().includes(q))
+        .sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || '')))
+        .slice(0, 20);
+    } else if (baseUtc !== null) {
+      // 配信日の前後2日以内（長時間日またぎ・つなぎ直し）を日付が近い順に表示
+      candidates = (appData.streams || [])
+        .filter(s => {
+          if (!s || s._uid === selfUid || editingStreamLinkedUids.has(s._uid)) return false;
+          const sUtc = Date.UTC(s.year, (s.month || 1) - 1, s.day || 1);
+          return Math.abs(sUtc - baseUtc) <= 2 * 86400000;
+        })
+        .sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || '')))
+        .slice(0, 12);
+    }
+
+    if (!candidates.length) {
+      candEl.innerHTML = `<div class="py-2.5 px-2 text-center text-[10.5px] text-slate-400">${q ? '該当する配信が見つかりません' : '前後2日以内の他枠はありません（検索欄で別日の配信を検索できます）'}</div>`;
+      return;
+    }
+
+    candEl.innerHTML = candidates.map(s => {
+      const safeUid = escapeJsAttr(s._uid);
+      const grp = s.linkId ? getLinkedStreamGroup(s) : [];
+      const grpHint = grp.length >= 2 ? ` · 🔗既リンク(${grp.length}枠)` : '';
+      return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 hover:bg-purple-50/50">
+        <div class="min-w-0 flex-1">
+          <div class="font-mono text-[10px] text-slate-400">${escapeHtml(s.dateStr)} · ${formatSecondsHMS(getStreamSeconds(s))}${s.isError ? ' · 回数除外' : ''}${escapeHtml(grpHint)}</div>
+          <div class="font-bold text-slate-700 truncate">${escapeHtml(s.title)}</div>
+        </div>
+        <button type="button" onclick="addEditStreamLinkPartner('${safeUid}')" class="px-2 py-0.5 rounded-[3px] border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer shrink-0">＋ リンク</button>
+      </div>`;
+    }).join('');
+  };
+
+  window.addEditStreamLinkPartner = function (uid) {
+    const target = (appData.streams || []).find(s => s && s._uid === uid);
+    if (!target) return;
+    const selfUid = (modalMode === 'edit' && currentEditTarget && currentEditTarget.kind === 'stream')
+      ? currentEditTarget.uid
+      : '';
+    // 相手が既に別枠とリンクしている場合はそのグループ全員をまとめて追加
+    const grp = getLinkedStreamGroup(target);
+    grp.forEach(s => {
+      if (s && s._uid !== selfUid) editingStreamLinkedUids.add(s._uid);
+    });
+    renderEditStreamLinkSection();
+  };
+
+  window.removeEditStreamLinkPartner = function (uid) {
+    editingStreamLinkedUids.delete(uid);
+    renderEditStreamLinkSection();
+  };
+
   window.onEditDateChanged = function () {
     updateStreamLiveTitleSuggestions();
+    if (currentModalKind === 'stream') renderEditStreamLinkCandidates();
   };
 
   window.onEditDurationPaste = function (ev) {
@@ -2223,6 +2661,7 @@
     el('editDurH').value = String(parseInt(m[1], 10) || 0);
     el('editDurM').value = String(parseInt(m[2], 10) || 0);
     el('editDurS').value = String(m[3] != null ? (parseInt(m[3], 10) || 0) : 0);
+    renderEditStreamLinkSection();
   };
 
   function getQuickTagCandidates(kind) {
@@ -2454,6 +2893,8 @@
     setHidden('editVideoFieldsWrap', !(kind === 'full' || kind === 'short'));
     setHidden('editFullCreditsWrap', kind !== 'full');
     setHidden('editFieldFlagWrap', kind === 'event');
+    setHidden('editStreamLinkWrap', kind !== 'stream');
+    if (kind === 'stream') renderEditStreamLinkSection();
     setHidden('editFieldThumbWrap', kind === 'setlist');
 
     const flagLabels = {
@@ -2532,7 +2973,7 @@
     }
     const nk = normalizeSongMatchKey(val);
     const canonical = nk && cat.byNorm[nk];
-    if (canonical && canonical !== val) {
+    if (canonical && canonical !== val && !isSongVariantPairIgnored(val, canonical)) {
       const safeCanJs = escapeJsAttr(canonical);
       const argStr = rowIdx !== null ? `${rowIdx}, '${safeCanJs}'` : `'${safeCanJs}'`;
       return `<button type="button" onclick="${fixFnName}(${argStr})" class="px-1.5 py-0.5 rounded-[3px] bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 text-[10px] font-bold whitespace-nowrap cursor-pointer" title="クリックで既存登録曲の表記に統一">表記候補: ${escapeHtml(canonical)}</button>`;
@@ -2903,6 +3344,8 @@
     isShortExcludeManual = false;
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
+    editingStreamLinkedUids.clear();
+    if (el('editStreamLinkSearchInput')) el('editStreamLinkSearchInput').value = '';
 
     const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠' };
     el('editFieldTags').value = defaultTags[kind] || '';
@@ -2998,7 +3441,13 @@
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
 
+    editingStreamLinkedUids.clear();
+    if (el('editStreamLinkSearchInput')) el('editStreamLinkSearchInput').value = '';
     if (kind === 'stream') {
+      const linkedGrp = getLinkedStreamGroup(item);
+      linkedGrp.forEach(s => {
+        if (s && s._uid !== item._uid) editingStreamLinkedUids.add(s._uid);
+      });
       el('editFieldTags').value = (item.tags || []).join(', ');
       el('editFieldFlag').checked = !!item.isError;
       currentEditThumbValue = String(item.thumb || '').trim();
@@ -3151,17 +3600,43 @@
       };
       if (streamCollabVal) fields.collab = streamCollabVal;
 
+      let savedStreamRec = null;
+      const prevLinkedPartners = (!isCreate && currentEditTarget)
+        ? getLinkedStreamGroup(currentEditTarget.uid).filter(s => s && s._uid !== currentEditTarget.uid)
+        : [];
+
       if (isCreate) {
         const rec = { _uid: makeUid('st'), ...fields };
         applyThumbField(rec, 'thumb');
         appData.streams.push(rec);
+        savedStreamRec = rec;
       } else {
         const item = appData.streams.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
           if (!streamCollabVal) delete item.collab;
           applyThumbField(item, 'thumb');
+          savedStreamRec = item;
         }
+      }
+
+      if (savedStreamRec) {
+        // 今回解除された相手枠からlinkIdを外す
+        prevLinkedPartners.forEach(p => {
+          if (!editingStreamLinkedUids.has(p._uid)) {
+            delete p.linkId;
+          }
+        });
+        const nextPartners = (appData.streams || []).filter(s => s && s._uid !== savedStreamRec._uid && editingStreamLinkedUids.has(s._uid));
+        if (nextPartners.length > 0) {
+          const existingIds = Array.from(new Set([savedStreamRec.linkId, ...nextPartners.map(s => s.linkId)].filter(Boolean)));
+          const sharedId = existingIds[0] || makeUid('lnk');
+          savedStreamRec.linkId = sharedId;
+          nextPartners.forEach(s => { s.linkId = sharedId; });
+        } else {
+          delete savedStreamRec.linkId;
+        }
+        cleanupOrphanStreamLinks(appData.streams);
       }
       appData.loadedFlags.streaming = true;
     } else if (kind === 'full') {
@@ -3348,6 +3823,9 @@
       el('editDurH').value = '';
       el('editDurM').value = '';
       el('editDurS').value = '';
+      editingStreamLinkedUids.clear();
+      if (el('editStreamLinkSearchInput')) el('editStreamLinkSearchInput').value = '';
+      if (kind === 'stream') renderEditStreamLinkSection();
       currentEditThumbValue = '';
       if (el('editThumbFileInput')) el('editThumbFileInput').value = '';
       if (kind === 'full' || kind === 'short') refreshVideoUrlAutoPreview();
@@ -3411,6 +3889,7 @@
     const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist' }[kind];
     if (mapKey && Array.isArray(appData[mapKey])) {
       appData[mapKey] = appData[mapKey].filter(x => x._uid !== uid);
+      if (kind === 'stream') cleanupOrphanStreamLinks(appData.streams);
     }
 
     saveStateToLocal();

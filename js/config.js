@@ -350,12 +350,19 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.streams.forEach(s => {
       if (!s || typeof s !== 'object') return;
       ensureUniqueUid(s, 'st');
-      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab']);
+      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab', 'linkId']);
+      if (!s.linkId) delete s.linkId;
       if (Array.isArray(s.tags)) {
         s.tags = s.tags.map(cleanSingleLineField).filter(Boolean);
       }
     });
+    cleanupOrphanStreamLinks(dataObj.streams);
   }
+  const rawIv = (dataObj.ignoredVariants && typeof dataObj.ignoredVariants === 'object') ? dataObj.ignoredVariants : {};
+  dataObj.ignoredVariants = {
+    song: Array.isArray(rawIv.song) ? Array.from(new Set(rawIv.song.map(cleanSingleLineField).filter(Boolean))) : [],
+    collab: Array.isArray(rawIv.collab) ? Array.from(new Set(rawIv.collab.map(cleanSingleLineField).filter(Boolean))) : []
+  };
   if (Array.isArray(dataObj.fullVideos)) {
     dataObj.fullVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
@@ -803,4 +810,90 @@ function ensureYukimiInVocalStr(rawStr) {
     if (!res.includes(n)) res.push(n);
   });
   return res.join(', ');
+}
+
+// 1枠しか属していない孤立linkIdを自動整理
+function cleanupOrphanStreamLinks(streamsArr) {
+  const arr = Array.isArray(streamsArr) ? streamsArr : ((typeof appData !== 'undefined' && appData && appData.streams) || []);
+  const counts = {};
+  arr.forEach(s => {
+    if (s && s.linkId) {
+      counts[s.linkId] = (counts[s.linkId] || 0) + 1;
+    }
+  });
+  arr.forEach(s => {
+    if (s && s.linkId && (counts[s.linkId] || 0) < 2) {
+      delete s.linkId;
+    }
+  });
+}
+
+// 指定した配信（または_uid）とリンクされた全配信枠を時系列順（sortKey昇順）で返す
+function getLinkedStreamGroup(streamOrUid) {
+  const streams = (typeof appData !== 'undefined' && appData && Array.isArray(appData.streams)) ? appData.streams : [];
+  const target = typeof streamOrUid === 'string'
+    ? streams.find(x => x && x._uid === streamOrUid)
+    : streamOrUid;
+  if (!target) return [];
+  const lid = String(target.linkId || '').trim();
+  if (!lid) return [target];
+  const group = streams.filter(x => x && x.linkId === lid);
+  if (group.length < 2) return [target];
+  return group.slice().sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+}
+
+function getLinkedStreamTotalSeconds(streamOrUid) {
+  const grp = getLinkedStreamGroup(streamOrUid);
+  return grp.reduce((acc, s) => acc + getStreamSeconds(s), 0);
+}
+
+function renderStreamLinkBadge(stream, showTotal = true) {
+  if (!stream || !stream.linkId) return '';
+  const grp = getLinkedStreamGroup(stream);
+  if (grp.length < 2) return '';
+  const totSec = grp.reduce((acc, s) => acc + getStreamSeconds(s), 0);
+  const idx = grp.findIndex(x => x._uid === stream._uid);
+  const partStr = idx >= 0 ? `${idx + 1}/${grp.length}枠` : `${grp.length}枠連結`;
+  const text = showTotal ? `🔗 ${partStr} (計${formatSecondsHMS(totSec)})` : `🔗 ${partStr}`;
+  const tip = grp.map((x, i) => `[${i + 1}] ${x.dateStr} ${x.title} (${formatSecondsHMS(getStreamSeconds(x))}${x.isError ? '・回数除外' : ''})`).join('\n');
+  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium stream-link-tag whitespace-nowrap shrink-0" title="${escapeHtml(tip)}">${escapeHtml(text)}</span>`;
+}
+
+// 表記ゆれ候補除外用の署名生成＆判定ヘルパー
+function ensureIgnoredVariantsStore() {
+  if (typeof appData === 'undefined' || !appData) return { song: [], collab: [] };
+  if (!appData.ignoredVariants || typeof appData.ignoredVariants !== 'object') {
+    appData.ignoredVariants = { song: [], collab: [] };
+  }
+  if (!Array.isArray(appData.ignoredVariants.song)) appData.ignoredVariants.song = [];
+  if (!Array.isArray(appData.ignoredVariants.collab)) appData.ignoredVariants.collab = [];
+  return appData.ignoredVariants;
+}
+
+function makeVariantIgnoreSignature(tokensArr) {
+  return Array.from(new Set((tokensArr || []).map(s => cleanSingleLineField(s)).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, 'ja'))
+    .join('||');
+}
+
+function isVariantGroupIgnored(subMode, sig) {
+  if (!sig) return false;
+  const store = ensureIgnoredVariantsStore();
+  const list = subMode === 'song' ? store.song : store.collab;
+  return list.includes(sig);
+}
+
+function isSongVariantPairIgnored(rawTitle, canonicalTitle) {
+  const a = cleanSingleLineField(rawTitle);
+  const b = cleanSingleLineField(canonicalTitle);
+  if (!a || !b || a === b) return false;
+  const store = ensureIgnoredVariantsStore();
+  const sigPlain = makeVariantIgnoreSignature([a, b]);
+  const sigMv = makeVariantIgnoreSignature([a, `MV:${b}`]);
+  if (store.song.includes(sigPlain) || store.song.includes(sigMv)) return true;
+  // 3件以上のグループ除外に含まれている場合もカバー
+  return store.song.some(savedSig => {
+    const parts = savedSig.split('||');
+    return parts.includes(a) && (parts.includes(b) || parts.includes(`MV:${b}`));
+  });
 }

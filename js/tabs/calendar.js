@@ -744,7 +744,9 @@ function openAutoCalItemDetail(uid) {
   const it = window._autoCalItemsByUid && window._autoCalItemsByUid[uid];
   if (!it) return;
   if (it.source === 'stream') {
-    showStreamDetailModal(`🎙️ ${it.raw.dateStr} 配信詳細`, [it.raw]);
+    const grp = getLinkedStreamGroup(it.raw);
+    if (grp.length >= 2) showStreamDetailModal(`🎙️ ${grp[0].dateStr} リンク配信詳細（🔗 ${grp.length}枠連結）`, grp);
+    else showStreamDetailModal(`🎙️ ${it.raw.dateStr} 配信詳細`, [it.raw]);
   } else if (it.source === 'full') {
     showVideoDetailModal(`🎵 ${it.raw.dateStr} Full動画詳細`, [it.raw], 'full');
   } else if (it.source === 'short') {

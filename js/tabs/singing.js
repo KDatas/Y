@@ -587,7 +587,24 @@ function renderSetlistLogMonthPills(sessions) {
   wrap.innerHTML = buildFlatMonthPillsHtml(counts, (sessions || []).length, setlistLogMonthFilter, 'setSetlistLogMonthFilter', false);
 }
 
+function updateSetlistLogNoOrderBtn() {
+  const btn = document.getElementById('setlistLogNoOrderBtn');
+  if (!btn) return;
+  if (setlistLogNoOrderOnly) {
+    btn.className = 'px-2.5 py-1 rounded-[3px] bg-purple-700 text-white border border-purple-700 text-[11px] font-bold cursor-pointer whitespace-nowrap';
+  } else {
+    btn.className = 'px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-600 hover:bg-purple-50 cursor-pointer whitespace-nowrap';
+  }
+}
+
+function toggleSetlistLogNoOrderOnly() {
+  setlistLogNoOrderOnly = !setlistLogNoOrderOnly;
+  updateSetlistLogNoOrderBtn();
+  renderSetlistLogsTable();
+}
+
 function renderSetlistLogsTable() {
+  updateSetlistLogNoOrderBtn();
   const validRows = filterBySelectedYear(appData.setlist)
     .filter(r => matchesSetlistScope(r, setlistAnalyticsScope) && matchesSetlistChorusFilter(r))
     .filter(r => selectedSetlistTypes.size === 0 || selectedSetlistTypes.has(normalizeSetlistType(r.type)));
@@ -616,6 +633,7 @@ function renderSetlistLogsTable() {
   const q = (document.getElementById('setlistLogSearchInput')?.value || '').trim().toLowerCase();
 
   const filtered = allSessions
+    .filter(s => !setlistLogNoOrderOnly || !s.songs.every(hasValidTrackOrder))
     .filter(s => setlistLogMonthFilter === 'all' || String(s.month) === String(setlistLogMonthFilter))
     .filter(s => !q || `${s.streamTitle} ${s.type} ${s.songs.map(x => `${x.title} ${x.collab || ''}`).join(' ')}`.toLowerCase().includes(q))
     .sort((a, b) => sortOrders.setlistLog === 'desc'

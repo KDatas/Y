@@ -730,10 +730,14 @@ function renderStreamLogsGallery(list) {
     const dateOnly = dateParts[0] || '';
     const timeOnly = dateParts[1] || '';
     const durText = formatSecondsHMS(getStreamSeconds(s));
+    const linkedGrp = s.linkId ? getLinkedStreamGroup(s) : [];
+    const linkInfoTxt = linkedGrp.length >= 2
+      ? `🔗${linkedGrp.length}枠(計${formatSecondsHMS(linkedGrp.reduce((a, x) => a + getStreamSeconds(x), 0))})`
+      : '';
     const baseSubParts = [timeOnly, tags.join(' · ')].filter(Boolean).join(' · ');
-    const subParts = [baseSubParts, s.collab ? `コラボ: ${s.collab}` : ''].filter(Boolean).join(' · ');
-    const subLineHtml = (baseSubParts || s.collab)
-      ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(baseSubParts)}${baseSubParts && s.collab ? ' · ' : ''}${s.collab ? `<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>` : ''}</div>`
+    const subParts = [baseSubParts, s.collab ? `コラボ: ${s.collab}` : '', linkInfoTxt].filter(Boolean).join(' · ');
+    const subLineHtml = (baseSubParts || s.collab || linkInfoTxt)
+      ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(baseSubParts)}${baseSubParts && s.collab ? ' · ' : ''}${s.collab ? `<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>` : ''}${(baseSubParts || s.collab) && linkInfoTxt ? ' · ' : ''}${linkInfoTxt ? `<span class="text-indigo-600 font-bold">${escapeHtml(linkInfoTxt)}</span>` : ''}</div>`
       : '';
 
     const thumbAreaHtml = thumbSrc
@@ -932,7 +936,7 @@ function renderStreamLogsTable() {
   const preMonthList = yearStreams
     .filter(s => selectedStreamLogTags.size === 0 || (s.tags || []).some(t => selectedStreamLogTags.has(t)))
     .filter(s => selectedStreamLogTimes.size === 0 || selectedStreamLogTimes.has(getTimeBandKey(s.hour)))
-    .filter(s => !q || `${s.title} ${(s.tags || []).join(' ')} ${s.collab || ''}`.toLowerCase().includes(q));
+    .filter(s => !q || `${s.title} ${(s.tags || []).join(' ')} ${s.collab || ''} ${s.linkId ? 'リンク 連結' : ''}`.toLowerCase().includes(q));
 
   renderStreamLogMonthPills(preMonthList);
 
@@ -968,6 +972,7 @@ function renderStreamLogsTable() {
         <div class="flex items-center gap-1.5 flex-wrap">
           <div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>
           ${renderCollabPartnerBadge(s.collab)}
+          ${renderStreamLinkBadge(s, true)}
         </div>
       </td>
       <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
@@ -1030,12 +1035,35 @@ function setStreamStreakMode(mode) {
   renderStreamSummaryCards(streams, validStreams);
 }
 
+function updateStreamTop10LinkMergeBtn() {
+  const btn = document.getElementById('stRankLinkMergeBtn');
+  if (!btn) return;
+  const isSingleRank = streamTop10Mode === 'longest' || streamTop10Mode === 'shortest';
+  btn.classList.toggle('hidden', !isSingleRank);
+  if (streamTop10MergeLinked) {
+    btn.textContent = 'リンク合算：ON';
+    btn.className = (isSingleRank ? '' : 'hidden ') + 'px-2 py-0.5 rounded-[3px] border border-indigo-200 bg-indigo-50 text-indigo-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap';
+  } else {
+    btn.textContent = 'リンク合算：OFF';
+    btn.className = (isSingleRank ? '' : 'hidden ') + 'px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white text-slate-500 hover:bg-purple-50 text-[10.5px] font-bold cursor-pointer whitespace-nowrap';
+  }
+}
+
+function toggleStreamTop10LinkMerge() {
+  streamTop10MergeLinked = !streamTop10MergeLinked;
+  updateStreamTop10LinkMergeBtn();
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  renderStreamTopDuration(validStreams);
+}
+
 function setStreamTop10Mode(mode) {
   streamTop10Mode = mode;
   ['longest', 'shortest', 'dayHours', 'dayCount'].forEach(m => {
     const b = document.getElementById(`stRankBtn-${m}`);
     if (b) b.className = m === mode ? 'seg-sm-on' : 'seg-sm-off';
   });
+  updateStreamTop10LinkMergeBtn();
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
   renderStreamTopDuration(validStreams);
@@ -1330,6 +1358,7 @@ function openStreamSummaryCatModal(tag) {
 function renderStreamTopDuration(validStreams) {
   const wrap = document.getElementById('streamTopDurationWrap');
   const titleEl = document.getElementById('streamTop10Title');
+  updateStreamTop10LinkMergeBtn();
   if (!wrap) return;
 
   const titleMap = {
@@ -1349,28 +1378,87 @@ function renderStreamTopDuration(validStreams) {
   let barColor = '#7c3aed';
 
   if (streamTop10Mode === 'longest' || streamTop10Mode === 'shortest') {
-    const candidates = validStreams.filter(s => getStreamSeconds(s) > 0);
-    const sorted = candidates.slice().sort((a, b) =>
+    // リンク合算ON時は、同じlinkIdを持つ枠（回数除外のつなぎ直し枠や日またぎ枠も含む）を1エントリに束ねて合算集計
+    const entries = [];
+    if (streamTop10MergeLinked) {
+      const seenLinkIds = new Set();
+      validStreams.forEach(s => {
+        const lid = String(s.linkId || '').trim();
+        if (lid) {
+          if (seenLinkIds.has(lid)) return;
+          seenLinkIds.add(lid);
+          const grp = getLinkedStreamGroup(s);
+          if (grp.length >= 2) {
+            const totalSec = grp.reduce((acc, x) => acc + getStreamSeconds(x), 0);
+            if (totalSec <= 0) return;
+            const first = grp[0];
+            const last = grp[grp.length - 1];
+            const dFirst = String(first.dateStr || '').split(' ')[0];
+            const dLast = String(last.dateStr || '').split(' ')[0];
+            const dateRange = (dFirst && dLast && dFirst !== dLast)
+              ? `${dFirst}〜${dLast.slice(5)}`
+              : dFirst;
+            entries.push({
+              sec: totalSec,
+              sortKey: String(first.sortKey || ''),
+              label: first.title,
+              linkCount: grp.length,
+              sub: `${dateRange} (${grp.length}枠合算)`,
+              items: grp
+            });
+            return;
+          }
+        }
+        const sec = getStreamSeconds(s);
+        if (sec > 0) {
+          entries.push({
+            sec,
+            sortKey: String(s.sortKey || ''),
+            label: s.title,
+            linkCount: 1,
+            sub: String(s.dateStr || '').split(' ')[0],
+            items: [s]
+          });
+        }
+      });
+    } else {
+      validStreams.forEach(s => {
+        const sec = getStreamSeconds(s);
+        if (sec > 0) {
+          entries.push({
+            sec,
+            sortKey: String(s.sortKey || ''),
+            label: s.title,
+            linkCount: 1,
+            sub: String(s.dateStr || '').split(' ')[0],
+            items: [s]
+          });
+        }
+      });
+    }
+
+    const sorted = entries.sort((a, b) =>
       streamTop10Mode === 'longest'
-        ? (getStreamSeconds(b) - getStreamSeconds(a))
-        : (getStreamSeconds(a) - getStreamSeconds(b))
+        ? (b.sec - a.sec || b.sortKey.localeCompare(a.sortKey))
+        : (a.sec - b.sec || b.sortKey.localeCompare(a.sortKey))
     );
 
     barColor = streamTop10Mode === 'longest' ? '#7c3aed' : '#0ea5e9';
-    const maxSec = Math.max(1, ...sorted.slice(0, 10).map(s => getStreamSeconds(s)));
+    const maxSec = Math.max(1, ...sorted.slice(0, 10).map(e => e.sec));
     let rank = 1;
     for (let i = 0; i < sorted.length; i++) {
-      const sec = getStreamSeconds(sorted[i]);
-      if (i > 0 && sec !== getStreamSeconds(sorted[i - 1])) rank = i + 1;
+      const cur = sorted[i];
+      if (i > 0 && cur.sec !== sorted[i - 1].sec) rank = i + 1;
       if (rank > 10) break;
       rows.push({
         rank,
-        label: sorted[i].title,
-        sub: sorted[i].dateStr.split(' ')[0],
-        valText: formatSecondsHMS(sec),
-        pct: Math.max(10, Math.round((sec / maxSec) * 100)),
-        modalTitle: `${titleMap[streamTop10Mode].replace(/^[^\s]+\s/, '')} ${rank}位`,
-        items: [sorted[i]]
+        label: cur.label,
+        linkCount: cur.linkCount,
+        sub: cur.sub,
+        valText: formatSecondsHMS(cur.sec),
+        pct: Math.max(10, Math.round((cur.sec / maxSec) * 100)),
+        modalTitle: `${titleMap[streamTop10Mode].replace(/^[^\s]+\s/, '')} ${rank}位${cur.linkCount >= 2 ? `（🔗 ${cur.linkCount}枠合算）` : ''}`,
+        items: cur.items
       });
     }
   } else {
@@ -1399,6 +1487,7 @@ function renderStreamTopDuration(validStreams) {
         rows.push({
           rank,
           label: `${d.dk}（${d.count}回配信）`,
+          linkCount: 1,
           sub: d.list.map(x => x.title).join(' / '),
           valText: formatSecondsHMS(d.totalSec),
           pct: Math.max(10, Math.round((d.totalSec / maxSec) * 100)),
@@ -1418,6 +1507,7 @@ function renderStreamTopDuration(validStreams) {
         rows.push({
           rank,
           label: `${d.dk}（計 ${formatHours1Dec(d.totalSec)}h）`,
+          linkCount: 1,
           sub: d.list.map(x => x.title).join(' / '),
           valText: `${d.count}回`,
           pct: Math.max(10, Math.round((d.count / maxCnt) * 100)),
@@ -1435,19 +1525,25 @@ function renderStreamTopDuration(validStreams) {
     if (r.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff; box-shadow:0 1px 3px rgba(234,179,8,0.45);';
     else if (r.rank === 2) rankBadgeStyle = 'background-color:#94a3b8; color:#ffffff; box-shadow:0 1px 3px rgba(148,163,184,0.45);';
     else if (r.rank === 3) rankBadgeStyle = 'background-color:#b45309; color:#ffffff; box-shadow:0 1px 3px rgba(180,83,9,0.4);';
+    const linkBadgeHtml = r.linkCount >= 2
+      ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold stream-link-tag shrink-0">🔗 ${r.linkCount}枠合算</span>`
+      : '';
 
     return `<button type="button" onclick="openStreamTop10Row(${idx})" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-purple-50 transition text-left cursor-pointer">
       <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black shrink-0" style="${rankBadgeStyle}">${r.rank}</span>
       <div class="flex-1 min-w-0">
         <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-bold text-slate-800 truncate">${escapeHtml(r.label)}</span>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-bold text-slate-800 truncate">${escapeHtml(r.label)}</span>
+            ${linkBadgeHtml}
+          </div>
           <span class="font-mono font-black text-purple-700 shrink-0">${escapeHtml(r.valText)}</span>
         </div>
         <div class="flex items-center justify-between gap-2 mt-0.5">
           <div class="flex-1 h-1.5 bg-purple-100/70 rounded-full overflow-hidden">
             <div style="width:${r.pct}%; background-color:${barColor};" class="h-full rounded-full"></div>
           </div>
-          <span class="text-[10px] text-slate-400 truncate max-w-[140px]">${escapeHtml(r.sub)}</span>
+          <span class="text-[10px] text-slate-400 truncate max-w-[165px]">${escapeHtml(r.sub)}</span>
         </div>
       </div>
     </button>`;
@@ -1470,5 +1566,10 @@ function setStreamSummaryAvgMode(mode) {
 function openSingleStreamModal(uid) {
   const s = (appData.streams || []).find(x => x._uid === uid);
   if (!s) return;
+  const grp = getLinkedStreamGroup(s);
+  if (grp.length >= 2) {
+    showStreamDetailModal(`${grp[0].dateStr} リンク配信詳細（🔗 ${grp.length}枠連結）`, grp);
+    return;
+  }
   showStreamDetailModal(`${s.dateStr} 配信詳細`, [s]);
 }

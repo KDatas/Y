@@ -106,9 +106,12 @@ function inheritStreamThumbs(newList, prevList) {
   const byDayTitle = new Map();
 
   prevList.forEach(s => {
-    const thumb = String((s && s.thumb) || '').trim();
-    if (!thumb) return;
-    const rec = { thumb, thumbPos: String((s && s.thumbPos) || '').trim() };
+    if (!s) return;
+    const thumb = String(s.thumb || '').trim();
+    const linkId = String(s.linkId || '').trim();
+    const collab = String(s.collab || '').trim();
+    if (!thumb && !linkId && !collab) return;
+    const rec = { thumb, thumbPos: String(s.thumbPos || '').trim(), linkId, collab };
     const sk = String(s.sortKey || '');
     const nt = normalizeThumbMatchTitle(s.title);
     if (sk && nt) byDtTitle.set(`${sk}__${nt}`, rec);
@@ -120,7 +123,6 @@ function inheritStreamThumbs(newList, prevList) {
 
   let inherited = 0;
   newList.forEach(s => {
-    if (s.thumb) return;
     const sk = String(s.sortKey || '');
     const nt = normalizeThumbMatchTitle(s.title);
     const hit =
@@ -128,10 +130,14 @@ function inheritStreamThumbs(newList, prevList) {
       (sk && byDt.get(sk)) ||
       (sk.length >= 8 && nt && byDayTitle.get(`${sk.slice(0, 8)}__${nt}`)) ||
       null;
-    if (hit && hit.thumb) {
-      s.thumb = hit.thumb;
-      if (hit.thumbPos) s.thumbPos = hit.thumbPos;
-      inherited += 1;
+    if (hit) {
+      if (!s.thumb && hit.thumb) {
+        s.thumb = hit.thumb;
+        if (hit.thumbPos) s.thumbPos = hit.thumbPos;
+        inherited += 1;
+      }
+      if (!s.linkId && hit.linkId) s.linkId = hit.linkId;
+      if (!s.collab && hit.collab) s.collab = hit.collab;
     }
   });
   return inherited;
@@ -245,7 +251,8 @@ async function handleFilesSelected(fileList) {
             })),
             shortVideos: parsed.shortVideos || [],
             setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
-            events: parsed.events || []
+            events: parsed.events || [],
+            ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
           };
           sanitizeLoadedDataCollections(appData);
           anyLoaded = true;
