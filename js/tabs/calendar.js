@@ -311,8 +311,18 @@ function toggleAutoCalFilterPanel() {
   if (chev) chev.textContent = autoCalFilterOpen ? '▲' : '▼';
 }
 
+function normalizeCalSearchText(str) {
+  return String(str || '').normalize('NFKC').toLowerCase();
+}
+
 function getAutoCalYearRawItems(year) {
   const items = [];
+  const itemsByDate = {};
+  const registerItem = (it) => {
+    items.push(it);
+    if (!itemsByDate[it.dateKey]) itemsByDate[it.dateKey] = [];
+    itemsByDate[it.dateKey].push(it);
+  };
 
   // 1. 配信（Streaming）：回数除外も含めて取得（除外は斜線入り・サムネ非表示）
   (appData.streams || []).forEach(s => {
@@ -322,7 +332,8 @@ function getAutoCalYearRawItems(year) {
     const mm = String(s.month).padStart(2, '0');
     const dd = String(s.day).padStart(2, '0');
     const timePart = (s.dateStr && s.dateStr.includes(' ')) ? s.dateStr.split(' ')[1] : '';
-    items.push({
+    const streamCollabs = getStreamCollabPartners(s);
+    registerItem({
       uid: s._uid,
       source: 'stream',
       isExcluded: !!s.isError,
@@ -330,11 +341,12 @@ function getAutoCalYearRawItems(year) {
       year: s.year, month: s.month, day: s.day,
       sortKey: s.sortKey || `${year}${mm}${dd}0000`,
       title: s.title,
-      sub: [timePart, tags.join('/'), s.collab ? `コラボ:${s.collab}` : ''].filter(Boolean).join(' · '),
+      sub: [timePart, tags.join('/'), streamCollabs.length ? `コラボ:${streamCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags,
       emoji: tags.some(t => /歌枠|カラオケ/i.test(t)) ? '🎤' : (tags.some(t => /ゲーム/i.test(t)) ? '🎮' : '🎙️'),
       color: getStreamCatColor(primaryTag),
-      raw: s
+      raw: s,
+      _collabSet: new Set(streamCollabs)
     });
   });
 
@@ -343,7 +355,8 @@ function getAutoCalYearRawItems(year) {
     if (v.year !== year) return;
     const mm = String(v.month).padStart(2, '0');
     const dd = String(v.day).padStart(2, '0');
-    items.push({
+    const vidCollabs = getVideoCollabPartners(v);
+    registerItem({
       uid: v._uid,
       source: 'full',
       isExcluded: isFullVideoExcluded(v),
@@ -351,11 +364,12 @@ function getAutoCalYearRawItems(year) {
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0001`,
       title: v.title,
-      sub: [v.type || 'Solo', getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
+      sub: [v.type || 'Solo', vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       emoji: '🎵',
       color: getFullTypeColor(v.type),
-      raw: v
+      raw: v,
+      _collabSet: new Set(vidCollabs)
     });
   });
 
@@ -364,7 +378,8 @@ function getAutoCalYearRawItems(year) {
     if (v.year !== year) return;
     const mm = String(v.month).padStart(2, '0');
     const dd = String(v.day).padStart(2, '0');
-    items.push({
+    const vidCollabs = getVideoCollabPartners(v);
+    registerItem({
       uid: v._uid,
       source: 'short',
       isExcluded: !!v.isExcluded,
@@ -372,11 +387,12 @@ function getAutoCalYearRawItems(year) {
       year: v.year, month: v.month, day: v.day,
       sortKey: `${year}${mm}${dd}0002`,
       title: v.title,
-      sub: [v.category || 'Shortのみ', getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : ''].filter(Boolean).join(' · '),
+      sub: [v.category || 'Shortのみ', vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       emoji: '💿',
       color: getShortCatColor(v.category),
-      raw: v
+      raw: v,
+      _collabSet: new Set(vidCollabs)
     });
   });
 
@@ -385,7 +401,8 @@ function getAutoCalYearRawItems(year) {
     if (e.year !== year) return;
     const mm = String(e.month).padStart(2, '0');
     const dd = String(e.day).padStart(2, '0');
-    items.push({
+    const evCollabs = splitPersonNames(e.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+    registerItem({
       uid: e._uid,
       source: 'event',
       isExcluded: !!e.isExcluded,
@@ -397,24 +414,81 @@ function getAutoCalYearRawItems(year) {
       tags: [],
       emoji: '⭐',
       color: getEventTypeColor(e.type),
-      raw: e
+      raw: e,
+      _collabSet: new Set(evCollabs)
     });
+  });
+
+  // 5. 同日の Setlist コラボ欄を該当する配信・イベント予定へ自動紐づけ（カレンダー検索ヒット用）
+  const normMatchTitle = str => String(str || '').normalize('NFKC').replace(/[\s\u3000]+/g, '').toLowerCase();
+  (appData.setlist || []).forEach(r => {
+    if (!r || r.year !== year || !r.collab) return;
+    const partners = splitPersonNames(r.collab)
+      .map(n => n.trim())
+      .filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+    if (!partners.length) return;
+
+    const mm = String(r.month).padStart(2, '0');
+    const dd = String(r.day).padStart(2, '0');
+    const dk = `${year}-${mm}-${dd}`;
+    const dayItems = itemsByDate[dk];
+    if (!dayItems || !dayItems.length) return;
+
+    const dayStreams = dayItems.filter(it => it.source === 'stream');
+    const dayEvents = dayItems.filter(it => it.source === 'event');
+    const stNorm = normMatchTitle(r.streamTitle);
+    let targets = [];
+
+    if (stNorm && stNorm !== '(無題)') {
+      targets = [...dayStreams, ...dayEvents].filter(it => {
+        const itNorm = normMatchTitle(it.title);
+        return itNorm && (itNorm === stNorm || (stNorm.length >= 3 && itNorm.includes(stNorm)) || (itNorm.length >= 3 && stNorm.includes(itNorm)));
+      });
+    }
+
+    if (!targets.length) {
+      const isLiveType = /live|ライブ/i.test(normalizeSetlistType(r.type));
+      if (isLiveType) {
+        const nonTokuten = dayEvents.filter(it => !isTokutenkaiEvent(it.raw));
+        if (nonTokuten.length) targets = nonTokuten;
+        else if (dayEvents.length) targets = dayEvents;
+        else {
+          const singSt = dayStreams.filter(it => isSingingStream(it.raw));
+          targets = singSt.length ? singSt : dayStreams;
+        }
+      } else {
+        const singSt = dayStreams.filter(it => isSingingStream(it.raw));
+        if (singSt.length) targets = singSt;
+        else if (dayStreams.length) targets = dayStreams;
+        else targets = dayEvents;
+      }
+    }
+
+    targets.forEach(tgt => {
+      partners.forEach(p => tgt._collabSet.add(p));
+    });
+  });
+
+  items.forEach(it => {
+    it.searchCollab = Array.from(it._collabSet).join(' ');
+    delete it._collabSet;
   });
 
   return items;
 }
 
 function filterAutoCalItems(rawItems) {
-  const q = (document.getElementById('autoCalSearchInput')?.value || '').trim().toLowerCase();
+  const qRaw = (document.getElementById('autoCalSearchInput')?.value || '').trim();
+  const qTokens = normalizeCalSearchText(qRaw).split(/\s+/).filter(Boolean);
   return rawItems.filter(it => {
     if (autoCalHiddenSources.has(it.source)) return false;
     if (it.source === 'stream') {
       const allTagsHidden = it.tags.length > 0 && it.tags.every(t => autoCalHiddenStreamTags.has(t));
       if (allTagsHidden) return false;
     }
-    if (q) {
-      const hay = `${it.title} ${it.sub} ${(it.tags || []).join(' ')}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+    if (qTokens.length > 0) {
+      const hay = normalizeCalSearchText(`${it.title} ${it.sub} ${(it.tags || []).join(' ')} ${it.searchCollab || ''}`);
+      if (!qTokens.every(tok => hay.includes(tok))) return false;
     }
     return true;
   });
