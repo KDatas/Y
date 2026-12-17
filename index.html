@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=77" />
+  <link rel="stylesheet" href="./css/style.css?v=78" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -879,10 +879,15 @@
               <button type="button" onclick="autoCalChangeYear(1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="翌年">▶</button>
             </div>
 
-            <div class="seg-wrap flex-nowrap shrink-0">
-              <button type="button" id="autoCalViewBtn-month" onclick="setAutoCalViewMode('month')" class="seg-btn-on">月間</button>
-              <button type="button" id="autoCalViewBtn-compact" onclick="setAutoCalViewMode('compact')" class="seg-btn-off" title="1行バッジ＋タイトルで月間をコンパクト表示">コンパクト</button>
-              <button type="button" id="autoCalViewBtn-year" onclick="setAutoCalViewMode('year')" class="seg-btn-off">年間</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="seg-wrap flex-nowrap shrink-0" title="月間 / 年間 切替">
+                <button type="button" id="autoCalViewBtn-month" onclick="setAutoCalViewMode('month')" class="seg-btn-on">月間</button>
+                <button type="button" id="autoCalViewBtn-year" onclick="setAutoCalViewMode('year')" class="seg-btn-off">年間</button>
+              </div>
+              <div class="seg-wrap flex-nowrap shrink-0" title="通常（サムネ切替可） / 1行コンパクト表示">
+                <button type="button" id="autoCalStyleBtn-normal" onclick="setAutoCalCompactMode(false)" class="seg-btn-on">通常</button>
+                <button type="button" id="autoCalStyleBtn-compact" onclick="setAutoCalCompactMode(true)" class="seg-btn-off">コンパクト</button>
+              </div>
             </div>
           </div>
 
@@ -1165,24 +1170,24 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=77"></script>
-  <script src="./js/charts.js?v=77"></script>
-  <script src="./js/sample-data.js?v=77"></script>
-  <script src="./js/store.js?v=77"></script>
-  <script src="./js/parser.js?v=77"></script>
-  <script src="./js/core.js?v=77"></script>
-  <script src="./js/tabs/overview.js?v=77"></script>
-  <script src="./js/tabs/event.js?v=77"></script>
-  <script src="./js/tabs/music.js?v=77"></script>
-  <script src="./js/tabs/streaming.js?v=77"></script>
-  <script src="./js/tabs/singing.js?v=77"></script>
-  <script src="./js/tabs/archive.js?v=77"></script>
-  <script src="./js/modals.js?v=77"></script>
-  <script src="./js/tabs/calendar.js?v=77"></script>
-  <script src="./js/tabs/explorer.js?v=77"></script>
-  <script src="./js/wrapped.js?v=77"></script>
-  <script src="./js/main.js?v=77"></script>
-  <script src="./js/create-entry.js?v=77"></script>
+  <script src="./js/config.js?v=78"></script>
+  <script src="./js/charts.js?v=78"></script>
+  <script src="./js/sample-data.js?v=78"></script>
+  <script src="./js/store.js?v=78"></script>
+  <script src="./js/parser.js?v=78"></script>
+  <script src="./js/core.js?v=78"></script>
+  <script src="./js/tabs/overview.js?v=78"></script>
+  <script src="./js/tabs/event.js?v=78"></script>
+  <script src="./js/tabs/music.js?v=78"></script>
+  <script src="./js/tabs/streaming.js?v=78"></script>
+  <script src="./js/tabs/singing.js?v=78"></script>
+  <script src="./js/tabs/archive.js?v=78"></script>
+  <script src="./js/modals.js?v=78"></script>
+  <script src="./js/tabs/calendar.js?v=78"></script>
+  <script src="./js/tabs/explorer.js?v=78"></script>
+  <script src="./js/wrapped.js?v=78"></script>
+  <script src="./js/main.js?v=78"></script>
+  <script src="./js/create-entry.js?v=78"></script>
   <script>
     (function () {
       try {

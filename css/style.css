@@ -1,7 +1,7 @@
 body {
   font-family: 'Inter', 'Noto Sans JP', sans-serif;
-  background-color: #f5f4f8;
-  color: #2b273c;
+  background-color: #ffffff;
+  color: #241f36;
 }
 .hero-gradient {
   background-color: #634b9e;
@@ -713,7 +713,7 @@ html.dark .seg-sm-off:hover {
 
 /* フラット背景上のヒートマップ固定見出し＆テーブル枠（浮き影なし） */
 .hm-sticky-bg {
-  background-color: #f5f4f8 !important;
+  background-color: #ffffff !important;
 }
 html.dark .hm-sticky-bg {
   background-color: #0e0c18 !important;
@@ -760,7 +760,7 @@ html.dark .loaded-chip-idle {
   border-color: #2f264f !important;
 }
 .st-avg-thead {
-  background-color: #f5f4f8;
+  background-color: #ffffff;
 }
 html.dark .st-avg-thead {
   background-color: #0e0c18;
@@ -819,8 +819,8 @@ html.dark .sec-table-wrap {
 }
 .sec-table-wrap thead,
 .detail-modal-table thead {
-  background-color: #ece9f6 !important;
-  border-bottom: 1px solid rgba(196, 181, 253, 0.7) !important;
+  background-color: #f7f5ff !important;
+  border-bottom: 1px solid #e6defc !important;
 }
 html.dark .sec-table-wrap thead,
 html.dark .detail-modal-table thead {
@@ -1196,11 +1196,6 @@ html.dark .variant-chip-dismiss:hover {
   overscroll-behavior-y: auto;
 }
 
-.exp-compact-thumbs .modal-thumb-sharp {
-  width: 4.25rem !important;
-  height: 2.4rem !important;
-}
-
 @media (max-width: 639px) {
   /* スマホでの月間表示（サムネ・2行表示）は潰れ防止のため横スクロール可能な最小幅を確保 */
   .cal-month-table:not(.cal-is-compact) {
@@ -1226,4 +1221,44 @@ html.dark .variant-chip-dismiss:hover {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* =========================================================================
+   v78: ライトモード背景クリアホワイト化 ＆ 年間カレンダーコンパクト対応
+   ========================================================================= */
+html:not(.dark) body {
+  background-color: #ffffff !important;
+  color: #241f36;
+}
+html:not(.dark) .seg-wrap,
+html:not(.dark) .seg-wrap-sm {
+  background-color: #f5f2ff;
+  border-color: #e5defd;
+}
+html:not(.dark) .cal-month-table td {
+  background-color: #ffffff;
+  border-bottom-color: #efeaf9;
+  border-right-color: #efeaf9;
+}
+html:not(.dark) .cal-table td.cal-cell-valid {
+  background-color: #ffffff;
+}
+html:not(.dark) .cal-sun {
+  background-color: #fff5f7 !important;
+}
+html:not(.dark) .cal-sat {
+  background-color: #f4f9ff !important;
+}
+html:not(.dark) .cal-hatch {
+  background-color: #fbfaff;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(196, 181, 253, 0.18),
+    rgba(196, 181, 253, 0.18) 4px,
+    transparent 4px,
+    transparent 9px
+  );
+}
+.cal-table.cal-is-compact td.cal-cell-valid {
+  padding: 2px 3px !important;
 }

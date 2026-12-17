@@ -209,12 +209,12 @@ function createChart(key, canvasId, config) {
           if (ds.backgroundColor) ds.backgroundColor = applyLightSoftColors(ds.backgroundColor);
           if (ds.borderColor) ds.borderColor = applyLightSoftColors(ds.borderColor);
           if (ds.pointBackgroundColor) ds.pointBackgroundColor = applyLightSoftColors(ds.pointBackgroundColor);
-          if (config.type === 'doughnut') ds.borderColor = '#f5f4f8';
+          if (config.type === 'doughnut') ds.borderColor = '#ffffff';
         });
       }
       if (config.options && config.options.scales) {
         Object.values(config.options.scales).forEach(sc => {
-          if (sc && sc.grid && sc.grid.display !== false) sc.grid.color = '#e6e3f0';
+          if (sc && sc.grid && sc.grid.display !== false) sc.grid.color = '#efeaf9';
         });
       }
     }

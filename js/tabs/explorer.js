@@ -223,9 +223,11 @@ function buildExplorerSongCatalog() {
         // LIVE・歌枠での初披露・最終歌唱
         firstDateStr: '',
         firstSortKey: '',
+        firstType: '',
         firstContext: '',
         latestDateStr: '',
         latestSortKey: '',
+        latestType: '',
         latestContext: '',
         // 動画投稿も含めた全体ソート・一覧日付用
         firstActivityDateStr: '',
@@ -285,11 +287,13 @@ function buildExplorerSongCatalog() {
         if (!grp.firstSortKey || sk < grp.firstSortKey) {
           grp.firstSortKey = sk;
           grp.firstDateStr = ds;
+          grp.firstType = tp;
           grp.firstContext = ctx;
         }
         if (!grp.latestSortKey || sk >= grp.latestSortKey) {
           grp.latestSortKey = sk;
           grp.latestDateStr = ds;
+          grp.latestType = tp;
           grp.latestContext = ctx;
         }
       }
@@ -409,15 +413,19 @@ function buildExplorerCollabCatalog() {
         totalStreamSec: 0,
         firstDateStr: '',
         firstSortKey: '',
+        firstTypeLabel: '',
+        firstTypeColor: '',
         latestDateStr: '',
-        latestSortKey: ''
+        latestSortKey: '',
+        latestTypeLabel: '',
+        latestTypeColor: ''
       };
     }
     return map[clean];
   };
 
-  const recordBoundsAndYear = (rec, year, dateStr, sortKey) => {
-    if (year && year >= MIN_VISUAL_YEAR) {
+  const recordBoundsAndYear = (rec, year, dateStr, sortKey, typeLabel = '', typeColor = '', countYear = true) => {
+    if (countYear && year && year >= MIN_VISUAL_YEAR) {
       rec.yearCounts[year] = (rec.yearCounts[year] || 0) + 1;
     }
     const sk = String(sortKey || '').slice(0, 8);
@@ -426,22 +434,27 @@ function buildExplorerCollabCatalog() {
     if (!rec.firstSortKey || sk < rec.firstSortKey) {
       rec.firstSortKey = sk;
       rec.firstDateStr = ds;
+      rec.firstTypeLabel = typeLabel;
+      rec.firstTypeColor = typeColor;
     }
-    if (!rec.latestSortKey || sk > rec.latestSortKey) {
+    if (!rec.latestSortKey || sk >= rec.latestSortKey) {
       rec.latestSortKey = sk;
       rec.latestDateStr = ds;
+      rec.latestTypeLabel = typeLabel;
+      rec.latestTypeColor = typeColor;
     }
   };
 
   streams.forEach(s => {
     if (!s) return;
     const partners = getStreamCollabPartners(s);
+    const primaryTag = (s.tags && s.tags.length) ? s.tags[0] : '配信';
     partners.forEach(p => {
       const rec = ensurePartner(p);
       if (!rec) return;
       rec.streams.push(s);
       rec.totalStreamSec += getStreamSeconds(s);
-      if (!s.isError) recordBoundsAndYear(rec, s.year, s.dateStr, s.sortKey);
+      if (!s.isError) recordBoundsAndYear(rec, s.year, s.dateStr, s.sortKey, `配信(${primaryTag})`, getStreamCatColor(primaryTag), true);
     });
   });
 
@@ -452,7 +465,7 @@ function buildExplorerCollabCatalog() {
       const rec = ensurePartner(p);
       if (!rec) return;
       rec.fullVideos.push(v);
-      if (!isFullVideoExcluded(v)) recordBoundsAndYear(rec, v.year, v.dateStr, v.sortKey);
+      if (!isFullVideoExcluded(v)) recordBoundsAndYear(rec, v.year, v.dateStr, v.sortKey, 'Full', '#7c3aed', true);
     });
   });
 
@@ -463,7 +476,7 @@ function buildExplorerCollabCatalog() {
       const rec = ensurePartner(p);
       if (!rec) return;
       rec.shortVideos.push(v);
-      if (!v.isExcluded) recordBoundsAndYear(rec, v.year, v.dateStr, v.sortKey);
+      if (!v.isExcluded) recordBoundsAndYear(rec, v.year, v.dateStr, v.sortKey, 'Short', '#2563eb', true);
     });
   });
 
@@ -472,6 +485,7 @@ function buildExplorerCollabCatalog() {
     const partners = Array.from(new Set(splitPersonNames(r.collab).map(x => x.trim()).filter(x => !isExplorerSelfPerson(x))));
     if (!partners.length) return;
     const sessKey = getExplorerSessionKey(r);
+    const normTp = normalizeSetlistType(r.type);
     partners.forEach(p => {
       const rec = ensurePartner(p);
       if (!rec) return;
@@ -480,16 +494,7 @@ function buildExplorerCollabCatalog() {
       rec.setlistSessionKeys.add(sessKey);
       if (isNewSess && !isSetlistRowExcluded(r)) {
         const hasSameDayStream = rec.streams.some(s => String(s.dateStr || '').startsWith(String(r.dateStr || '')));
-        if (!hasSameDayStream) {
-          recordBoundsAndYear(rec, r.year, r.dateStr, r.sortKey);
-        } else {
-          const sk = String(r.sortKey || '').slice(0, 8);
-          const ds = String(r.dateStr || '').split(' ')[0];
-          if (sk && ds) {
-            if (!rec.firstSortKey || sk < rec.firstSortKey) { rec.firstSortKey = sk; rec.firstDateStr = ds; }
-            if (!rec.latestSortKey || sk > rec.latestSortKey) { rec.latestSortKey = sk; rec.latestDateStr = ds; }
-          }
-        }
+        recordBoundsAndYear(rec, r.year, r.dateStr, r.sortKey, normTp, getSetlistTypeColor(normTp), !hasSameDayStream);
       }
     });
   });
@@ -551,8 +556,12 @@ function buildExplorerCreditCatalog() {
         yearCounts: {},
         firstDateStr: '',
         firstSortKey: '',
+        firstTypeLabel: '',
+        firstTypeColor: '',
         latestDateStr: '',
-        latestSortKey: ''
+        latestSortKey: '',
+        latestTypeLabel: '',
+        latestTypeColor: ''
       };
     }
     return map[clean];
@@ -581,9 +590,17 @@ function buildExplorerCreditCatalog() {
         }
         const sk = String(v.sortKey || '').slice(0, 8);
         const ds = String(v.dateStr || '').split(' ')[0];
+        const mLabel = mode === 'full' ? 'Full' : 'Short';
+        const mCol = mode === 'full' ? '#7c3aed' : '#2563eb';
         if (sk && ds) {
-          if (!rec.firstSortKey || sk < rec.firstSortKey) { rec.firstSortKey = sk; rec.firstDateStr = ds; }
-          if (!rec.latestSortKey || sk > rec.latestSortKey) { rec.latestSortKey = sk; rec.latestDateStr = ds; }
+          if (!rec.firstSortKey || sk < rec.firstSortKey) {
+            rec.firstSortKey = sk; rec.firstDateStr = ds;
+            rec.firstTypeLabel = mLabel; rec.firstTypeColor = mCol;
+          }
+          if (!rec.latestSortKey || sk >= rec.latestSortKey) {
+            rec.latestSortKey = sk; rec.latestDateStr = ds;
+            rec.latestTypeLabel = mLabel; rec.latestTypeColor = mCol;
+          }
         }
       }
     });
@@ -1259,12 +1276,12 @@ function buildExplorerSongDetailHtml(song) {
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-xs sm:text-sm font-bold text-slate-800">投稿動画</h4>
         </div>
-        <div class="sec-table-wrap exp-compact-thumbs">
-          <div class="exp-table-scroll max-h-56 custom-scroll">
+        <div class="sec-table-wrap">
+          <div class="exp-table-scroll max-h-64 custom-scroll">
             <table class="w-full text-[11px] text-left">
               <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
                 <tr>
-                  <th class="py-1.5 px-2 w-20"></th>
+                  <th class="py-1.5 px-2 w-24"></th>
                   <th class="py-1.5 px-2">投稿日</th>
                   <th class="py-1.5 px-2">区分</th>
                   <th class="py-1.5 px-2">タイトル</th>
@@ -1285,11 +1302,11 @@ function buildExplorerSongDetailHtml(song) {
                     ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500">↗</span></a>`
                     : titleInner;
                   return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックで動画詳細・クレジットを表示">
-                    <td class="py-1 px-2 w-20 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
-                    <td class="py-1 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-                    <td class="py-1 px-2 whitespace-nowrap">${badgeHtml}</td>
-                    <td class="py-1 px-2 detail-title-cell">${titleCell}</td>
-                    <td class="py-1 px-2 text-slate-600 whitespace-nowrap">
+                    <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
+                    <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
+                    <td class="py-1.5 px-2 whitespace-nowrap">${badgeHtml}</td>
+                    <td class="py-1.5 px-2 detail-title-cell">${titleCell}</td>
+                    <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
                       <div class="truncate max-w-[12rem]" title="Vocal: ${escapeHtml(vocals)}">${escapeHtml(vocals)}</div>
                       ${v.platform ? `<div class="text-[10px] text-slate-400">${escapeHtml(v.platform)}</div>` : ''}
                     </td>
@@ -1369,7 +1386,7 @@ function buildExplorerSongDetailHtml(song) {
                 <th class="py-2 px-2.5 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleExplorerSongHistDateSort()">日付 ${dateArrow}</th>
                 <th class="py-2 px-2 text-center w-20 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleExplorerSongHistOrderSort()" title="クリックで曲順で並び替え">曲順 ${orderArrow}</th>
                 <th class="py-2 px-2.5">種別</th>
-                <th class="py-2 px-2.5">配信 / LIVE タイトル（クリックで当日の全セトリ表示）</th>
+                <th class="py-2 px-2.5">配信 / LIVE タイトル</th>
                 <th class="py-2 px-2.5">コラボ / 備考</th>
               </tr>
             </thead>
@@ -1431,14 +1448,20 @@ function buildExplorerSongDetailHtml(song) {
 
         <div class="pr-2 sm:border-r sec-divider-r">
           <div class="text-[10.5px] font-bold text-indigo-600">初披露</div>
-          <div class="mt-0.5 text-sm font-mono font-bold text-slate-900">${escapeHtml(song.firstDateStr || '-')}</div>
-          <div class="text-[10px] text-slate-400 truncate" title="${escapeHtml(song.firstContext || '')}">${escapeHtml(song.firstContext || '-')}</div>
+          <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span class="text-sm font-mono font-bold text-slate-900">${escapeHtml(song.firstDateStr || '-')}</span>
+            ${song.firstType ? renderColoredBadge(song.firstType, getSetlistTypeColor(song.firstType)) : ''}
+          </div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(song.firstContext || '')}">${escapeHtml(song.firstContext || '-')}</div>
         </div>
 
         <div class="pr-2 sm:border-r sec-divider-r">
           <div class="text-[10.5px] font-bold text-fuchsia-600">最終歌唱</div>
-          <div class="mt-0.5 text-sm font-mono font-bold text-slate-900">${escapeHtml(song.latestDateStr || '-')}</div>
-          <div class="text-[10px] text-slate-400 truncate" title="${escapeHtml(song.latestContext || '')}">${escapeHtml(song.latestContext || '-')}</div>
+          <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span class="text-sm font-mono font-bold text-slate-900">${escapeHtml(song.latestDateStr || '-')}</span>
+            ${song.latestType ? renderColoredBadge(song.latestType, getSetlistTypeColor(song.latestType)) : ''}
+          </div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(song.latestContext || '')}">${escapeHtml(song.latestContext || '-')}</div>
         </div>
 
         <div>
@@ -1506,13 +1529,13 @@ function buildExplorerCollabDetailHtml(partner) {
     (showStreams && !streamCollapsed ? 1 : 0) +
     (showSingings && !singingCollapsed ? 1 : 0);
 
-  // 表示中のセクション数に応じて高さを自動調整（「すべて」で3種同時表示でも縦長にならず各枠内で快適スクロール）
+  // サムネサイズは1分類表示時と同じ大きいサイズ(w-24)に常時統一しつつ、複数表示時は枠の高さのみ調整
   const tableMaxHCls = (!isAllCat || visibleSecCnt <= 1 || openSecCnt <= 1)
-    ? 'max-h-[56vh]'
-    : (openSecCnt === 2 ? 'max-h-52' : 'max-h-40 sm:max-h-44');
-  const compactMultiCls = (isAllCat && visibleSecCnt >= 2) ? ' exp-compact-thumbs' : '';
-  const rowPyCls = (isAllCat && visibleSecCnt >= 2) ? 'py-1' : 'py-1.5';
-  const thumbColWCls = (isAllCat && visibleSecCnt >= 2) ? 'w-20' : 'w-24';
+    ? 'max-h-[58vh]'
+    : (openSecCnt === 2 ? 'max-h-60' : 'max-h-48 sm:max-h-52');
+  const compactMultiCls = '';
+  const rowPyCls = 'py-1.5';
+  const thumbColWCls = 'w-24';
 
   const buildCollabSecHeader = (secKey, titleText, catKey) => {
     if (!isAllCat || visibleSecCnt <= 1) {
@@ -1672,9 +1695,17 @@ function buildExplorerCollabDetailHtml(partner) {
 
   return `
     <div class="pb-3 sec-divider-b space-y-2">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(partner.name)}</h3>
-        <span class="text-[11px] font-mono text-slate-400">初共演 ${escapeHtml(partner.firstDateStr || '-')} 〜 最新 ${escapeHtml(partner.latestDateStr || '-')}</span>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+          <span>初共演</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(partner.firstDateStr || '-')}</span>
+          ${partner.firstTypeLabel ? renderColoredBadge(partner.firstTypeLabel, partner.firstTypeColor || '#7c3aed') : ''}
+          <span class="mx-0.5">〜</span>
+          <span>最新</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(partner.latestDateStr || '-')}</span>
+          ${partner.latestTypeLabel ? renderColoredBadge(partner.latestTypeLabel, partner.latestTypeColor || '#7c3aed') : ''}
+        </div>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-0.5">
@@ -1764,9 +1795,17 @@ function buildExplorerCreatorDetailHtml(creator) {
 
   return `
     <div class="pb-3.5 sec-divider-b space-y-2.5">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(creator.name)}</h3>
-        <span class="text-[11px] font-mono text-slate-400">初担当 ${escapeHtml(creator.firstDateStr || '-')} 〜 最新 ${escapeHtml(creator.latestDateStr || '-')}</span>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+          <span>初担当</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(creator.firstDateStr || '-')}</span>
+          ${creator.firstTypeLabel ? renderColoredBadge(creator.firstTypeLabel, creator.firstTypeColor || '#7c3aed') : ''}
+          <span class="mx-0.5">〜</span>
+          <span>最新</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(creator.latestDateStr || '-')}</span>
+          ${creator.latestTypeLabel ? renderColoredBadge(creator.latestTypeLabel, creator.latestTypeColor || '#7c3aed') : ''}
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">

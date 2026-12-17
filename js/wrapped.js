@@ -10,11 +10,11 @@ let wrappedEndMonth = 12;
 const FLAT_RESULT_THEMES = {
   light: {
     isDark: false,
-    pageBg: '#f5f4f8',
+    pageBg: '#ffffff',
     headerTitle: '#3f3356',
     headerSub: '#8c7da6',
     divider: 'rgba(196, 181, 253, 0.78)',
-    gridLine: '#e6e3f0',
+    gridLine: '#efeaf9',
     ink1: '#1e1b2e',
     ink2: '#475569',
     ink3: '#64748b',

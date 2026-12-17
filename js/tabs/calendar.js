@@ -6,8 +6,9 @@ function isAutoCalMobileViewport() {
   if (window.matchMedia) return window.matchMedia('(max-width: 767px)').matches;
   return window.innerWidth < 768;
 }
-let autoCalViewMode = isAutoCalMobileViewport() ? 'compact' : 'month'; // 'month' | 'compact' | 'year'
-let autoCalViewModeManual = false;
+let autoCalViewMode = 'month'; // 'month' | 'year'
+let autoCalCompactMode = isAutoCalMobileViewport(); // true: 1行コンパクト表示, false: 通常表示(サムネ切替可)
+let autoCalCompactModeManual = false;
 let autoCalYear = 2026;
 let autoCalMonth = new Date().getMonth() + 1;
 let autoCalFilterOpen = false;
@@ -209,22 +210,36 @@ function renderAutoCalThumbFilters() {
     else btnText.textContent = `サムネ (ON ${onCount} / OFF ${offCount})`;
 
     if (toggleBtn) {
-      toggleBtn.className = onCount === 0
-        ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-slate-500 cursor-pointer whitespace-nowrap'
-        : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap';
+      const hiddenCls = autoCalCompactMode ? 'hidden ' : '';
+      toggleBtn.className = hiddenCls + (onCount === 0
+        ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-slate-500 cursor-pointer whitespace-nowrap shrink-0'
+        : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0');
     }
   }
 }
 
 
-// コンパクト表示用の色・種別バッジ判定
-// Full / Short / Event は同一カラー（#059669）でバッジ種別のみ区別、配信は 歌枠 / ゲーム / 雑談 / 企画（その他すべて）の4色
-const AUTO_CAL_COMPACT_WORKS_COLOR = '#059669';
-const AUTO_CAL_COMPACT_STREAM_META = {
-  singing: { badge: '歌枠',   color: '#f59e0b' },
-  game:    { badge: 'ゲーム', color: '#06b6d4' },
-  chat:    { badge: '雑談',   color: '#9333ea' },
-  project: { badge: '企画',   color: '#ec4899' }
+// ライトモード用：背景色（日曜ピンク・土曜ブルー等）と混ざってグレーに濁らないよう白ベースの不透明パステル色を生成
+function blendHexWithWhite(hex, ratio = 0.10) {
+  const m = String(hex || '#7c3aed').trim().match(/^#?([0-9a-fA-F]{6})/);
+  if (!m) return '#f5f2ff';
+  const raw = m[1];
+  const r = parseInt(raw.slice(0, 2), 16);
+  const g = parseInt(raw.slice(2, 4), 16);
+  const b = parseInt(raw.slice(4, 6), 16);
+  const mix = c => Math.round(255 * (1 - ratio) + c * ratio).toString(16).padStart(2, '0');
+  return `#${mix(r)}${mix(g)}${mix(b)}`;
+}
+
+// コンパクト表示用の色・種別バッジ判定（雑談＝エメラルド、Full＝パープル、Short＝ブルー、Event＝ローズ、ゲーム＝シアン、歌枠＝アンバー、企画＝ピンク）
+const AUTO_CAL_COMPACT_PALETTE = {
+  full:    { badge: 'Full',   color: '#7c3aed', lightBg: '#f4f0ff', darkBg: 'rgba(139, 92, 246, 0.20)' },
+  short:   { badge: 'Short',  color: '#2563eb', lightBg: '#ecf3ff', darkBg: 'rgba(59, 130, 246, 0.20)' },
+  event:   { badge: 'Live',   color: '#e11d48', lightBg: '#fff0f3', darkBg: 'rgba(244, 63, 94, 0.20)' },
+  chat:    { badge: '雑談',   color: '#10b981', lightBg: '#ecfdf5', darkBg: 'rgba(16, 185, 129, 0.18)' },
+  game:    { badge: 'ゲーム', color: '#06b6d4', lightBg: '#ecfeff', darkBg: 'rgba(6, 182, 212, 0.18)' },
+  singing: { badge: '歌枠',   color: '#f59e0b', lightBg: '#fffbeb', darkBg: 'rgba(245, 158, 11, 0.18)' },
+  project: { badge: '企画',   color: '#ec4899', lightBg: '#fdf2f8', darkBg: 'rgba(236, 72, 153, 0.18)' }
 };
 
 function getCompactEventBadgeLabel(ev) {
@@ -243,29 +258,25 @@ function getCompactEventBadgeLabel(ev) {
 }
 
 function getCompactCalItemMeta(it) {
-  if (!it) return { badge: '-', color: '#9333ea' };
-  if (it.source === 'full') {
-    return { badge: 'Full', color: AUTO_CAL_COMPACT_WORKS_COLOR };
-  }
-  if (it.source === 'short') {
-    return { badge: 'Short', color: AUTO_CAL_COMPACT_WORKS_COLOR };
-  }
+  if (!it) return AUTO_CAL_COMPACT_PALETTE.chat;
+  if (it.source === 'full') return AUTO_CAL_COMPACT_PALETTE.full;
+  if (it.source === 'short') return AUTO_CAL_COMPACT_PALETTE.short;
   if (it.source === 'event') {
-    return { badge: getCompactEventBadgeLabel(it.raw), color: AUTO_CAL_COMPACT_WORKS_COLOR };
+    return { ...AUTO_CAL_COMPACT_PALETTE.event, badge: getCompactEventBadgeLabel(it.raw) };
   }
   // 配信：歌枠 / ゲーム / 雑談 / 企画（それ以外の全部）
   const tags = Array.isArray(it.tags) ? it.tags : [];
   if (tags.some(t => /歌枠|カラオケ|弾き語り/i.test(t)) || (it.raw && typeof isSingingStream === 'function' && isSingingStream(it.raw))) {
-    return AUTO_CAL_COMPACT_STREAM_META.singing;
+    return AUTO_CAL_COMPACT_PALETTE.singing;
   }
   if (tags.some(t => /ゲーム/i.test(t))) {
-    return AUTO_CAL_COMPACT_STREAM_META.game;
+    return AUTO_CAL_COMPACT_PALETTE.game;
   }
   const hasNonChatSpecial = tags.some(t => !/^(雑談|別枠|youtubelive)$/i.test(String(t || '').trim()));
   if (!hasNonChatSpecial && (tags.length === 0 || tags.some(t => /雑談/i.test(t)))) {
-    return AUTO_CAL_COMPACT_STREAM_META.chat;
+    return AUTO_CAL_COMPACT_PALETTE.chat;
   }
-  return AUTO_CAL_COMPACT_STREAM_META.project;
+  return AUTO_CAL_COMPACT_PALETTE.project;
 }
 
 function renderAutoCalCompactChipHtml(it) {
@@ -275,9 +286,10 @@ function renderAutoCalCompactChipHtml(it) {
   const safeTitle = escapeHtml(cleanTitle);
   const safeSub = escapeHtml(it.sub || '');
   const tipSuffix = isExcl ? ' · 回数除外' : '';
+  const bgCol = isDarkMode() ? meta.darkBg : meta.lightBg;
   const chipStyle = isExcl
     ? ''
-    : `background-color:${meta.color}16; border-left-color:${meta.color};`;
+    : `background-color:${bgCol}; border-left-color:${meta.color};`;
   const badgeStyle = isExcl
     ? 'background-color:#94a3b8; color:#ffffff;'
     : `background-color:${meta.color}; color:#ffffff;`;
@@ -292,7 +304,7 @@ function renderAutoCalCompactChipHtml(it) {
 }
 
 function renderAutoCalChipHtml(it, isYearView = false) {
-  if (autoCalViewMode === 'compact') {
+  if (autoCalCompactMode) {
     return renderAutoCalCompactChipHtml(it);
   }
   const isExcl = !!it.isExcluded;
@@ -304,7 +316,8 @@ function renderAutoCalChipHtml(it, isYearView = false) {
     ? `<span class="text-slate-400 mx-0.5">·</span><span class="cal-collab-sub">コラボ:${escapeHtml(it.collabRaw)}</span>`
     : '';
   const tipSuffix = isExcl ? ' · 回数除外' : '';
-  const style = isExcl ? '' : `background-color:${it.color}1a; color:${it.color}; border-color:${it.color}44;`;
+  const normalBg = isDarkMode() ? `${it.color}22` : blendHexWithWhite(it.color, 0.10);
+  const style = isExcl ? '' : `background-color:${normalBg}; color:${it.color}; border-left-color:${it.color};`;
 
   if (thumbSrc) {
     const safeSrc = escapeHtml(thumbSrc);
@@ -352,20 +365,18 @@ function renderAutoCalChipHtml(it, isYearView = false) {
 
 function autoCalDrillIntoMonth(m) {
   autoCalSelectMonth(m);
-  const targetMode = autoCalViewModeManual && autoCalViewMode !== 'year'
-    ? autoCalViewMode
-    : (isAutoCalMobileViewport() ? 'compact' : 'month');
-  setAutoCalViewMode(targetMode);
+  setAutoCalViewMode('month');
 }
 
 function setAutoCalViewMode(mode) {
-  autoCalViewModeManual = true;
-  autoCalViewMode = (mode === 'year' || mode === 'compact') ? mode : 'month';
-  ['month', 'compact', 'year'].forEach(m => {
-    const b = document.getElementById(`autoCalViewBtn-${m}`);
-    if (b) b.className = autoCalViewMode === m ? 'seg-btn-on' : 'seg-btn-off';
-  });
-  if (autoCalViewMode === 'compact' && autoCalThumbPanelOpen) {
+  autoCalViewMode = mode === 'year' ? 'year' : 'month';
+  renderAutoCalendarSection();
+}
+
+function setAutoCalCompactMode(isCompact) {
+  autoCalCompactModeManual = true;
+  autoCalCompactMode = !!isCompact;
+  if (autoCalCompactMode && autoCalThumbPanelOpen) {
     autoCalThumbPanelOpen = false;
     const tp = document.getElementById('autoCalThumbPanel');
     const tc = document.getElementById('autoCalThumbChevron');
@@ -644,23 +655,36 @@ function autoCalApplyPreset(preset) {
 }
 
 function renderAutoCalendarSection() {
-  if (!autoCalViewModeManual) {
-    autoCalViewMode = isAutoCalMobileViewport() ? 'compact' : 'month';
+  if (!autoCalCompactModeManual) {
+    autoCalCompactMode = isAutoCalMobileViewport();
   }
   autoCalFetchHolidays(autoCalYear);
 
   const yearLabel = document.getElementById('autoCalYearLabel');
   if (yearLabel) yearLabel.textContent = `${autoCalYear}年`;
 
-  ['month', 'compact', 'year'].forEach(m => {
+  ['month', 'year'].forEach(m => {
     const b = document.getElementById(`autoCalViewBtn-${m}`);
     if (b) b.className = autoCalViewMode === m ? 'seg-btn-on' : 'seg-btn-off';
   });
-  const isMonthGrid = autoCalViewMode === 'month' || autoCalViewMode === 'compact';
+  const btnNormal = document.getElementById('autoCalStyleBtn-normal');
+  const btnCompact = document.getElementById('autoCalStyleBtn-compact');
+  if (btnNormal) btnNormal.className = !autoCalCompactMode ? 'seg-btn-on' : 'seg-btn-off';
+  if (btnCompact) btnCompact.className = autoCalCompactMode ? 'seg-btn-on' : 'seg-btn-off';
+
+  const isMonthGrid = autoCalViewMode === 'month';
   const monthNavWrap = document.getElementById('calMonthNavWrap');
   if (monthNavWrap) monthNavWrap.classList.toggle('hidden', !isMonthGrid);
+
+  if (autoCalCompactMode && autoCalThumbPanelOpen) {
+    autoCalThumbPanelOpen = false;
+    const tp = document.getElementById('autoCalThumbPanel');
+    const tc = document.getElementById('autoCalThumbChevron');
+    if (tp) tp.classList.add('hidden');
+    if (tc) tc.textContent = '▼';
+  }
   const thumbToggleBtn = document.getElementById('autoCalThumbToggleBtn');
-  if (thumbToggleBtn) thumbToggleBtn.classList.toggle('hidden', autoCalViewMode === 'compact');
+  if (thumbToggleBtn) thumbToggleBtn.classList.toggle('hidden', autoCalCompactMode);
 
   const monthPillsEl = document.getElementById('autoCalMonthPills');
   if (monthPillsEl) {
@@ -745,7 +769,7 @@ function renderAutoCalBody() {
     arr.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
   });
 
-  if (autoCalViewMode === 'month' || autoCalViewMode === 'compact') {
+  if (autoCalViewMode === 'month') {
     const monthItems = visibleItems.filter(it => it.month === autoCalMonth);
     if (countBadge) countBadge.textContent = `${autoCalYear}年${autoCalMonth}月：${monthItems.length}件`;
     container.innerHTML = buildAutoCalMonthHtml(autoCalYear, autoCalMonth);
@@ -760,7 +784,7 @@ function buildAutoCalMonthHtml(year, month) {
   const daysInMonth = new Date(year, month, 0).getDate();
   const dows = ['日', '月', '火', '水', '木', '金', '土'];
 
-  const compactTblCls = autoCalViewMode === 'compact' ? ' cal-is-compact' : '';
+  const compactTblCls = autoCalCompactMode ? ' cal-is-compact' : '';
   let html = `<table class="cal-month-table${compactTblCls} text-xs">
     <thead>
       <tr>`;
@@ -776,7 +800,7 @@ function buildAutoCalMonthHtml(year, month) {
     if (cellIdx % 7 === 0) html += `<tr>`;
     const dow = cellIdx % 7;
 
-    const isCompact = autoCalViewMode === 'compact';
+    const isCompact = autoCalCompactMode;
     const cellHeightCls = isCompact ? 'h-20 p-1' : 'h-28 p-1.5';
     const listGapCls = isCompact ? 'space-y-0.5' : 'space-y-1';
 
@@ -811,7 +835,8 @@ function buildAutoCalMonthHtml(year, month) {
 }
 
 function buildAutoCalYearHtml(year) {
-  let html = `<table class="cal-table text-xs border-collapse">
+  const isCompact = autoCalCompactMode;
+  let html = `<table class="cal-table${isCompact ? ' cal-is-compact' : ''} text-xs border-collapse">
     <colgroup>
       <col style="width:38px;" />
       ${Array.from({ length: 12 }, () => '<col style="width:156px;" />').join('')}
@@ -851,7 +876,7 @@ function buildAutoCalYearHtml(year) {
 
       html += `<td class="cal-cell-valid border-t border-l border-slate-100 p-1 align-top cursor-pointer ${bgCls}" onclick="openAutoCalDayModal('${dateKey}')">
         ${holName ? `<div class="cal-hol-label text-[9px] font-bold text-rose-500 text-right truncate mb-0.5">${escapeHtml(holName)}</div>` : ''}
-        <div class="space-y-1">
+        <div class="${isCompact ? 'space-y-0.5' : 'space-y-1'}">
           ${dayItems.map(it => renderAutoCalChipHtml(it, true)).join('')}
         </div>
       </td>`;
