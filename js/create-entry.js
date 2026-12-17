@@ -75,6 +75,13 @@
       return (typeof musicGalleryScope !== 'undefined' && musicGalleryScope === 'short') ? 'short' : 'full';
     }
     if (activeTab === 'singing') return 'setlist';
+    if (activeTab === 'explorer') {
+      if (typeof explorerMode !== 'undefined') {
+        if (explorerMode === 'collab') return 'stream';
+        if (explorerMode === 'credit') return 'full';
+      }
+      return 'setlist';
+    }
     return 'stream';
   }
 
@@ -211,17 +218,17 @@
                 <input id="finderNoOrderOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>曲順未入力</span>
               </label>
-              <button type="button" id="finderStreamLinkModeBtn" onclick="toggleFinderStreamLinkMode()" class="px-2.5 py-1.5 rounded-[3px] border border-indigo-200 bg-white hover:bg-indigo-50 text-[11px] font-bold text-indigo-700 cursor-pointer whitespace-nowrap" title="取り直し枠・接続エラーつなぎ直し枠を複数選択してリンク付けします">🔗 枠リンク</button>
+              <button type="button" id="finderStreamLinkModeBtn" onclick="toggleFinderStreamLinkMode()" class="px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="取り直し枠・接続エラーつなぎ直し枠を複数選択してリンク付けします">🔗 枠リンク</button>
             </div>
 
             <!-- Streaming 専用：一覧からの複数枠一括リンク設定バー -->
-            <div id="finderStreamLinkPanel" class="hidden p-2.5 rounded-[3px] bg-indigo-50/70 border border-indigo-200/80 space-y-1.5 text-xs">
+            <div id="finderStreamLinkPanel" class="hidden p-2.5 rounded-[3px] bg-purple-50/70 border border-purple-200 space-y-1.5 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span id="finderStreamLinkSummary" class="text-[11px] font-bold text-slate-700">リンクしたい配信枠（part1・part2やつなぎ直し枠）に2件以上チェックを入れてください</span>
                 <div class="flex items-center gap-1.5 ml-auto">
                   <button type="button" onclick="clearFinderStreamLinkSelection()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white text-[10.5px] font-bold text-slate-500 hover:text-slate-700 cursor-pointer">選択クリア</button>
                   <button type="button" onclick="unlinkSelectedFinderStreams()" class="px-2.5 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer">リンク解除</button>
-                  <button type="button" onclick="linkSelectedFinderStreams()" class="px-3 py-1 rounded-[3px] bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer">選択枠をリンク</button>
+                  <button type="button" onclick="linkSelectedFinderStreams()" class="px-3 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer">選択枠をリンク</button>
                 </div>
               </div>
             </div>
@@ -454,7 +461,7 @@
               <div id="editStreamLinkedCurrentList" class="space-y-1"></div>
               <div class="space-y-1.5">
                 <input id="editStreamLinkSearchInput" type="text" oninput="renderEditStreamLinkCandidates()" placeholder="前後の配信を自動表示中（別日の配信はタイトル・日付で検索）..." class="w-full px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
-                <div id="editStreamLinkCandidatesList" class="max-h-32 overflow-y-auto custom-scroll divide-y divide-slate-100 border border-slate-200/80 rounded-[3px] bg-slate-50/50 text-[11px]"></div>
+                <div id="editStreamLinkCandidatesList" class="max-h-32 overflow-y-auto custom-scroll divide-y divide-slate-100 border border-purple-200 rounded-[3px] bg-white text-[11px]"></div>
               </div>
             </div>
 
@@ -690,8 +697,8 @@
     if (btn) {
       btn.classList.toggle('hidden', !showBtn);
       btn.className = (!showBtn ? 'hidden ' : '') + (isStreamFinderLinkMode
-        ? 'px-2.5 py-1.5 rounded-[3px] border border-indigo-600 bg-indigo-600 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap'
-        : 'px-2.5 py-1.5 rounded-[3px] border border-indigo-200 bg-white hover:bg-indigo-50 text-[11px] font-bold text-indigo-700 cursor-pointer whitespace-nowrap');
+        ? 'px-2.5 py-1.5 rounded-[3px] border border-purple-700 bg-purple-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap'
+        : 'px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap');
     }
     if (panel) {
       panel.classList.toggle('hidden', !(showBtn && isStreamFinderLinkMode));
@@ -2561,7 +2568,7 @@
     } else {
       curListEl.innerHTML = linkedPartners.map(s => {
         const safeUid = escapeJsAttr(s._uid);
-        return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[3px] bg-indigo-50/70 border border-indigo-200/80 text-[11px]">
+        return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[3px] bg-purple-50/70 border border-purple-200 text-[11px]">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 font-mono text-[10px] text-slate-500">
               <span>${escapeHtml(s.dateStr)}</span>
@@ -2620,10 +2627,14 @@
       const grpHint = grp.length >= 2 ? ` · 🔗既リンク(${grp.length}枠)` : '';
       return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 hover:bg-purple-50/50">
         <div class="min-w-0 flex-1">
-          <div class="font-mono text-[10px] text-slate-400">${escapeHtml(s.dateStr)} · ${formatSecondsHMS(getStreamSeconds(s))}${s.isError ? ' · 回数除外' : ''}${escapeHtml(grpHint)}</div>
-          <div class="font-bold text-slate-700 truncate">${escapeHtml(s.title)}</div>
+          <div class="flex items-center gap-1.5 flex-wrap font-mono text-[10px] text-slate-500">
+            <span>${escapeHtml(s.dateStr)} · ${formatSecondsHMS(getStreamSeconds(s))}</span>
+            ${s.isError ? `<span class="font-sans font-bold text-rose-500">回数除外</span>` : ''}
+            ${grpHint ? `<span class="font-sans text-purple-700 font-semibold">${escapeHtml(grpHint.replace(/^\s*·\s*/, ''))}</span>` : ''}
+          </div>
+          <div class="font-bold text-slate-800 truncate">${escapeHtml(s.title)}</div>
         </div>
-        <button type="button" onclick="addEditStreamLinkPartner('${safeUid}')" class="px-2 py-0.5 rounded-[3px] border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer shrink-0">＋ リンク</button>
+        <button type="button" onclick="addEditStreamLinkPartner('${safeUid}')" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10px] font-bold cursor-pointer shrink-0">＋ リンク</button>
       </div>`;
     }).join('');
   };
@@ -2757,7 +2768,7 @@
     const wrap = el('editPlatformPills');
     const inp = el('editFieldPlatform');
     if (!wrap || !inp) return;
-    const cands = currentModalKind === 'short' ? ['YouTube', 'TikTok', 'X'] : ['YouTube', 'ニコニコ', 'X'];
+    const cands = currentModalKind === 'short' ? ['YouTube', 'TikTok', 'Instagram', 'X'] : ['YouTube', 'ニコニコ', 'X'];
     const cur = splitMultiValues(inp.value);
     wrap.innerHTML = cands.map(p => {
       const active = cur.some(x => x.toLowerCase() === p.toLowerCase());

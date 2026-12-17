@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=73" />
+  <link rel="stylesheet" href="./css/style.css?v=75" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -125,6 +125,7 @@
         <button type="button" id="tabBtn-streaming" onclick="switchTab('streaming')" class="nav-tab-off">配信</button>
         <button type="button" id="tabBtn-singing" onclick="switchTab('singing')" class="nav-tab-off">セットリスト</button>
         <button type="button" id="tabBtn-archive" onclick="switchTab('archive')" class="nav-tab-off">比較</button>
+        <button type="button" id="tabBtn-explorer" onclick="switchTab('explorer')" class="nav-tab-off" title="曲・コラボ相手から横断検索">インデックス</button>
       </div>
 
       <div class="flex items-center gap-1.5 pb-1.5">
@@ -540,7 +541,7 @@
           <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
             <h3 id="streamTop10Title" class="text-sm font-bold text-slate-800">配信ランキング TOP10（最長）</h3>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" id="stRankLinkMergeBtn" onclick="toggleStreamTop10LinkMerge()" class="px-2 py-0.5 rounded-[3px] border border-indigo-200 bg-indigo-50 text-indigo-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="枠を取り直した配信やつなぎ直し枠を合算してランキング集計します">リンク合算：ON</button>
+              <button type="button" id="stRankLinkMergeBtn" onclick="toggleStreamTop10LinkMerge()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 text-purple-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="枠を取り直した配信やつなぎ直し枠を合算してランキング集計します">リンク合算：ON</button>
               <div class="seg-wrap-sm">
                 <button type="button" id="stRankBtn-longest" onclick="setStreamTop10Mode('longest')" class="seg-sm-on">最長</button>
                 <button type="button" id="stRankBtn-shortest" onclick="setStreamTop10Mode('shortest')" class="seg-sm-off">最短</button>
@@ -879,6 +880,7 @@
 
             <div class="seg-wrap shrink-0">
               <button type="button" id="autoCalViewBtn-month" onclick="setAutoCalViewMode('month')" class="seg-btn-on">月間</button>
+              <button type="button" id="autoCalViewBtn-compact" onclick="setAutoCalViewMode('compact')" class="seg-btn-off" title="1行バッジ＋タイトルで月間をコンパクト表示">コンパクト</button>
               <button type="button" id="autoCalViewBtn-year" onclick="setAutoCalViewMode('year')" class="seg-btn-off">年間</button>
             </div>
 
@@ -942,6 +944,50 @@
       </div>
     </section>
 
+
+    <!-- ===================================================================
+         TAB 8: インデックス（楽曲・コラボ相手の横断検索＆活動カルテ）
+         =================================================================== -->
+    <section id="tab-explorer" class="hidden space-y-4">
+      <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="seg-wrap">
+            <button type="button" id="expModeBtn-song" onclick="setExplorerMode('song')" class="seg-btn-on">楽曲から探す</button>
+            <button type="button" id="expModeBtn-collab" onclick="setExplorerMode('collab')" class="seg-btn-off">コラボから探す</button>
+          </div>
+          <button type="button" id="expModeBtn-credit" onclick="setExplorerMode('credit')" class="px-2.5 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[11px] font-semibold text-slate-500 hover:text-purple-700 transition cursor-pointer" title="Music / Illustration / Movie / MIX 担当から作品を検索">制作クレジット</button>
+          <span id="expTotalCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[11px] font-bold font-mono">全 0曲</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold text-slate-500">集計範囲：</span>
+          <div class="seg-wrap-sm">
+            <button type="button" id="expScopeBtn-all" onclick="setExplorerPeriodScope('all')" class="seg-sm-on">全期間</button>
+            <button type="button" id="expScopeBtn-year" onclick="setExplorerPeriodScope('year')" class="seg-sm-off">2026年のみ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 左ペイン：楽曲 / コラボ相手 ディレクトリ検索リスト -->
+        <div class="lg:col-span-4 pb-5 border-b lg:pb-0 lg:border-b-0 lg:pr-5 lg:border-r sec-divider-r space-y-2.5">
+          <div class="relative">
+            <input id="expSearchInput" type="text" oninput="onExplorerSearchInput()" placeholder="曲名・Music・LIVE/配信タイトルで検索..." class="w-full pl-3 pr-7 py-1.5 rounded-[3px] border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" />
+            <button type="button" id="expSearchClearBtn" onclick="clearExplorerSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-700 text-xs font-bold cursor-pointer" title="検索をクリア">×</button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div id="expFilterPillsWrap" class="flex flex-wrap items-center gap-1"></div>
+            <select id="expSortSelect" onchange="onExplorerSortChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 focus:outline-none cursor-pointer ml-auto"></select>
+          </div>
+
+          <div id="expDirectoryList" class="max-h-[68vh] overflow-y-auto custom-scroll divide-y divide-slate-100 pr-1"></div>
+        </div>
+
+        <!-- 右ペイン：選択中の楽曲 / コラボ相手 詳細カルテ -->
+        <div id="expDetailPane" class="lg:col-span-8 space-y-4 min-w-0"></div>
+      </div>
+    </section>
   </main>
 
   <!-- フッター：左下のテキストをなくし、右下のみに新規登録・データ編集・データ管理を集約 -->
@@ -1116,23 +1162,24 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=73"></script>
-  <script src="./js/charts.js?v=73"></script>
-  <script src="./js/sample-data.js?v=73"></script>
-  <script src="./js/store.js?v=73"></script>
-  <script src="./js/parser.js?v=73"></script>
-  <script src="./js/core.js?v=73"></script>
-  <script src="./js/tabs/overview.js?v=73"></script>
-  <script src="./js/tabs/event.js?v=73"></script>
-  <script src="./js/tabs/music.js?v=73"></script>
-  <script src="./js/tabs/streaming.js?v=73"></script>
-  <script src="./js/tabs/singing.js?v=73"></script>
-  <script src="./js/tabs/archive.js?v=73"></script>
-  <script src="./js/modals.js?v=73"></script>
-  <script src="./js/tabs/calendar.js?v=73"></script>
-  <script src="./js/wrapped.js?v=73"></script>
-  <script src="./js/main.js?v=73"></script>
-  <script src="./js/create-entry.js?v=73"></script>
+  <script src="./js/config.js?v=75"></script>
+  <script src="./js/charts.js?v=75"></script>
+  <script src="./js/sample-data.js?v=75"></script>
+  <script src="./js/store.js?v=75"></script>
+  <script src="./js/parser.js?v=75"></script>
+  <script src="./js/core.js?v=75"></script>
+  <script src="./js/tabs/overview.js?v=75"></script>
+  <script src="./js/tabs/event.js?v=75"></script>
+  <script src="./js/tabs/music.js?v=75"></script>
+  <script src="./js/tabs/streaming.js?v=75"></script>
+  <script src="./js/tabs/singing.js?v=75"></script>
+  <script src="./js/tabs/archive.js?v=75"></script>
+  <script src="./js/modals.js?v=75"></script>
+  <script src="./js/tabs/calendar.js?v=75"></script>
+  <script src="./js/tabs/explorer.js?v=75"></script>
+  <script src="./js/wrapped.js?v=75"></script>
+  <script src="./js/main.js?v=75"></script>
+  <script src="./js/create-entry.js?v=75"></script>
   <script>
     (function () {
       try {

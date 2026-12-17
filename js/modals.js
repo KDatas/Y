@@ -54,7 +54,7 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
 }
 
 function buildLightboxCreditsHtml(found) {
-  if (!found || !found.item) return { subMeta: '', creditsHtml: '' };
+  if (!found || !found.item) return { subMeta: '', creditsHtml: '', extraHtml: '' };
   const { kind, item } = found;
   const cleanVal = v => {
     const s = String(v || '').trim();
@@ -62,9 +62,11 @@ function buildLightboxCreditsHtml(found) {
   };
   const credits = [];
   let subParts = [];
+  let extraHtml = '';
 
   if (kind === 'full') {
     subParts = [item.dateStr, item.type || 'Solo', cleanVal(item.platform)].filter(Boolean);
+    if (isFullVideoExcluded(item)) subParts.push('回数除外');
     const comp = cleanVal(item.composer);
     const vocals = getVideoVocalNames(item);
     const illust = cleanVal(item.illustrator);
@@ -77,6 +79,7 @@ function buildLightboxCreditsHtml(found) {
     if (mix) credits.push(['MIX', mix]);
   } else if (kind === 'short') {
     subParts = [item.dateStr, item.category || 'Shortのみ', cleanVal(item.platform)].filter(Boolean);
+    if (item.isExcluded) subParts.push('回数除外');
     const comp = cleanVal(item.composer);
     const vocals = getVideoVocalNames(item);
     const illust = cleanVal(item.illustrator);
@@ -89,19 +92,49 @@ function buildLightboxCreditsHtml(found) {
     if (mix) credits.push(['MIX', mix]);
   } else if (kind === 'stream') {
     subParts = [item.dateStr, formatSecondsHMS(getStreamSeconds(item)), (item.tags || []).join(' / ')].filter(Boolean);
+    if (item.isError) subParts.push('回数除外');
     const collabs = getStreamCollabPartners(item);
     if (collabs.length) credits.push(['コラボ', collabs.join(', ')]);
+
+    const grp = typeof getLinkedStreamGroup === 'function' ? getLinkedStreamGroup(item) : [item];
+    if (grp.length >= 2) {
+      const totSec = grp.reduce((a, s) => a + getStreamSeconds(s), 0);
+      extraHtml = `<div class="pt-2 border-t border-white/10 space-y-1 text-[11px]">
+        <div class="font-bold text-purple-300">🔗 リンク配信（${grp.length}枠連結 ／ 合計 ${formatSecondsHMS(totSec)}）</div>
+        <div class="space-y-0.5 text-slate-300">
+          ${grp.map((s, idx) => `<div class="flex items-center justify-between gap-2 ${s._uid === item._uid ? 'text-white font-semibold' : 'opacity-80'}">
+            <span class="truncate">${idx + 1}. ${escapeHtml(s.dateStr)} ${escapeHtml(normalizeOneLineText(s.title))}${s.isError ? ' (回数除外)' : ''}</span>
+            <span class="font-mono shrink-0">${formatSecondsHMS(getStreamSeconds(s))}</span>
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }
   } else if (kind === 'event') {
-    subParts = [item.dateStr, item.type || 'イベント', item.channel || ''].filter(Boolean);
+    const ch = item.channel || (typeof classifyEventChannel === 'function' ? classifyEventChannel(item.title, item.type) : '');
+    subParts = [item.dateStr, item.type || 'イベント', ch].filter(Boolean);
+    const evCollabs = splitPersonNames(item.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+    if (evCollabs.length) credits.push(['共演', evCollabs.join(', ')]);
+
+    const linkedSongs = typeof getEventLinkedSetlistByDate === 'function'
+      ? getEventLinkedSetlistByDate(item.dateStr, item)
+      : [];
+    if (linkedSongs.length > 0) {
+      const safeDate = escapeJsAttr(item.dateStr);
+      const safeTitle = escapeJsAttr(normalizeOneLineText(item.title));
+      extraHtml = `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
+        <span class="text-slate-300">当日のセットリスト：計${linkedSongs.length}曲</span>
+        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEventSetlistModal('${safeDate}', '${safeTitle}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedSongs.length}) を開く ›</button>
+      </div>`;
+    }
   }
 
   const creditsHtml = credits.length
     ? credits.map(([lbl, val]) =>
-        `<span class="inline-flex items-baseline gap-1"><span class="text-slate-400">${escapeHtml(lbl)}:</span><span class="text-slate-200">${escapeHtml(val)}</span></span>`
+        `<span class="inline-flex items-baseline gap-1"><span class="text-slate-400">${escapeHtml(lbl)}:</span><span class="text-slate-300 font-normal">${escapeHtml(val)}</span></span>`
       ).join('<span class="text-slate-600">·</span>')
     : '';
 
-  return { subMeta: subParts.join(' · '), creditsHtml };
+  return { subMeta: subParts.join(' · '), creditsHtml, extraHtml };
 }
 
 function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
@@ -112,19 +145,20 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
     lb.className = 'fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4';
     lb.onclick = () => lb.classList.add('hidden');
     lb.innerHTML = `<div class="max-w-3xl w-full flex flex-col items-center gap-2.5" onclick="event.stopPropagation()">
-      <img id="imageLightboxImg" src="" alt="" referrerpolicy="no-referrer" class="max-h-[72vh] max-w-full rounded-none shadow-2xl object-contain bg-black" />
+      <img id="imageLightboxImg" src="" alt="" referrerpolicy="no-referrer" class="max-h-[72vh] max-w-full rounded-none shadow-2xl object-contain bg-black" onerror="this.classList.add('hidden')" />
       <div class="w-full max-w-2xl bg-slate-900/95 border border-white/15 px-4 py-3 text-white text-xs space-y-2">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <div id="imageLightboxCaption" class="font-bold text-sm text-white break-words"></div>
-            <div id="imageLightboxSubMeta" class="text-[11px] text-slate-400 font-mono mt-0.5"></div>
+            <div id="imageLightboxSubMeta" class="text-[11px] text-slate-400 mt-0.5"></div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <a id="imageLightboxLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold transition">動画を開く ↗</a>
             <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden')" class="px-3 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 font-bold cursor-pointer">閉じる ×</button>
           </div>
         </div>
-        <div id="imageLightboxCredits" class="hidden pt-2 border-t border-white/10 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px]"></div>
+        <div id="imageLightboxCredits" class="hidden pt-2 border-t border-white/10 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]"></div>
+        <div id="imageLightboxExtra" class="hidden"></div>
       </div>
     </div>`;
     document.body.appendChild(lb);
@@ -141,7 +175,7 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
   document.getElementById('imageLightboxCaption').textContent = caption || '';
 
   const found = findRecordForLightbox(recordUid, src, linkUrl);
-  const { subMeta, creditsHtml } = buildLightboxCreditsHtml(found);
+  const { subMeta, creditsHtml, extraHtml } = buildLightboxCreditsHtml(found);
   const subEl = document.getElementById('imageLightboxSubMeta');
   if (subEl) {
     subEl.textContent = subMeta;
@@ -151,6 +185,11 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
   if (credEl) {
     credEl.innerHTML = creditsHtml;
     credEl.classList.toggle('hidden', !creditsHtml);
+  }
+  const extraEl = document.getElementById('imageLightboxExtra');
+  if (extraEl) {
+    extraEl.innerHTML = extraHtml || '';
+    extraEl.classList.toggle('hidden', !extraHtml);
   }
 
   const linkEl = document.getElementById('imageLightboxLink');
@@ -163,6 +202,23 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
     }
   }
   lb.classList.remove('hidden');
+}
+
+function openDirectRecordDetail(sourceKind, rawItem) {
+  if (!rawItem) return;
+  const cleanTitle = normalizeOneLineText(rawItem.title || '(無題)');
+  if (sourceKind === 'full' || sourceKind === 'short') {
+    const info = typeof getVideoThumbnailInfo === 'function'
+      ? getVideoThumbnailInfo(rawItem.url, rawItem.thumbUrl)
+      : { largeThumbUrl: rawItem.thumbUrl || '', thumbUrl: rawItem.thumbUrl || '', linkUrl: rawItem.url || '' };
+    const src = String(info.largeThumbUrl || info.thumbUrl || '').trim();
+    const linkUrl = String(info.linkUrl || rawItem.url || '').trim();
+    openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
+  } else if (sourceKind === 'stream' || sourceKind === 'event') {
+    const src = String(rawItem.thumb || '').trim();
+    const linkUrl = String(rawItem.url || '').trim();
+    openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
+  }
 }
 
 function normalizeOneLineText(str) {
@@ -315,7 +371,9 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
         renderRowsTable,
         g => {
           const sec = (g.items || []).reduce((a, b) => a + getStreamSeconds(b), 0);
-          return `${g.items.length}件 / ${formatHours1Dec(sec)}h`;
+          const validCnt = (g.items || []).filter(s => !s.isError).length;
+          const cntLbl = validCnt === g.items.length ? `${g.items.length}回` : `${validCnt}回 (全${g.items.length}件)`;
+          return `${cntLbl} / ${formatHours1Dec(sec)}h`;
         },
         sortOrder,
         focusLabel
@@ -327,7 +385,11 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
     }
     const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
     const grpSuffix = activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : '';
-    openDetailModal(title, `${sorted.length}件${grpSuffix} ／ 合計 ${formatSecondsHMS(totalSec)} (${formatHours1Dec(totalSec)}h)`, html);
+    const validStreamCnt = sorted.filter(s => !s.isError).length;
+    const streamCntLabel = validStreamCnt === sorted.length
+      ? `${sorted.length}回`
+      : `${validStreamCnt}回（除外含む全${sorted.length}件）`;
+    openDetailModal(title, `${streamCntLabel}${grpSuffix} ／ 合計 ${formatSecondsHMS(totalSec)} (${formatHours1Dec(totalSec)}h)`, html);
   } else if (kind === 'video') {
     const sorted = (list || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
     const validCnt = sorted.filter(v => mode === 'full' ? !isFullVideoExcluded(v) : !v.isExcluded).length;

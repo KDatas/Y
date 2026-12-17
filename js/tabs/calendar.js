@@ -210,7 +210,85 @@ function renderAutoCalThumbFilters() {
   }
 }
 
+
+// コンパクト表示用の色・種別バッジ判定
+// Full / Short / Event は同一カラー（#059669）でバッジ種別のみ区別、配信は 歌枠 / ゲーム / 雑談 / 企画（その他すべて）の4色
+const AUTO_CAL_COMPACT_WORKS_COLOR = '#059669';
+const AUTO_CAL_COMPACT_STREAM_META = {
+  singing: { badge: '歌枠',   color: '#f59e0b' },
+  game:    { badge: 'ゲーム', color: '#06b6d4' },
+  chat:    { badge: '雑談',   color: '#9333ea' },
+  project: { badge: '企画',   color: '#ec4899' }
+};
+
+function getCompactEventBadgeLabel(ev) {
+  if (!ev) return 'Event';
+  const tp = String(ev.type || '').trim();
+  const ch = String(ev.channel || '').trim() || (typeof classifyEventChannel === 'function' ? classifyEventChannel(ev.title, ev.type) : '');
+  if (/オンライン|online/i.test(tp)) return 'オンライン';
+  if (/リリイベ|リリース/i.test(tp)) return 'リリイベ';
+  if (/特典会|チェキ|サイン|お話会|トーク会/i.test(tp)) return tp || '特典会';
+  if (/ファンミ/i.test(tp)) return 'ファンミ';
+  if (ch === 'オンライン' && (!tp || tp === 'その他' || /^live$|^ライブ$/i.test(tp))) return 'オンライン';
+  if (/^live$|^ライブ$/i.test(tp)) return 'Live';
+  if (tp && tp !== 'その他') return tp;
+  if (ch === 'オンライン') return 'オンライン';
+  return 'Live';
+}
+
+function getCompactCalItemMeta(it) {
+  if (!it) return { badge: '-', color: '#9333ea' };
+  if (it.source === 'full') {
+    return { badge: 'Full', color: AUTO_CAL_COMPACT_WORKS_COLOR };
+  }
+  if (it.source === 'short') {
+    return { badge: 'Short', color: AUTO_CAL_COMPACT_WORKS_COLOR };
+  }
+  if (it.source === 'event') {
+    return { badge: getCompactEventBadgeLabel(it.raw), color: AUTO_CAL_COMPACT_WORKS_COLOR };
+  }
+  // 配信：歌枠 / ゲーム / 雑談 / 企画（それ以外の全部）
+  const tags = Array.isArray(it.tags) ? it.tags : [];
+  if (tags.some(t => /歌枠|カラオケ|弾き語り/i.test(t)) || (it.raw && typeof isSingingStream === 'function' && isSingingStream(it.raw))) {
+    return AUTO_CAL_COMPACT_STREAM_META.singing;
+  }
+  if (tags.some(t => /ゲーム/i.test(t))) {
+    return AUTO_CAL_COMPACT_STREAM_META.game;
+  }
+  const hasNonChatSpecial = tags.some(t => !/^(雑談|別枠|youtubelive)$/i.test(String(t || '').trim()));
+  if (!hasNonChatSpecial && (tags.length === 0 || tags.some(t => /雑談/i.test(t)))) {
+    return AUTO_CAL_COMPACT_STREAM_META.chat;
+  }
+  return AUTO_CAL_COMPACT_STREAM_META.project;
+}
+
+function renderAutoCalCompactChipHtml(it) {
+  const isExcl = !!it.isExcluded;
+  const meta = getCompactCalItemMeta(it);
+  const cleanTitle = cleanSingleLineField(it.title || '(無題)');
+  const safeTitle = escapeHtml(cleanTitle);
+  const safeSub = escapeHtml(it.sub || '');
+  const tipSuffix = isExcl ? ' · 回数除外' : '';
+  const chipStyle = isExcl
+    ? ''
+    : `background-color:${meta.color}16; border-left-color:${meta.color};`;
+  const badgeStyle = isExcl
+    ? 'background-color:#94a3b8; color:#ffffff;'
+    : `background-color:${meta.color}; color:#ffffff;`;
+  const titleCls = isExcl
+    ? 'line-through text-slate-400 font-medium'
+    : 'font-semibold text-slate-800';
+
+  return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip-compact w-full${isExcl ? ' cal-item-excluded' : ''}" style="${chipStyle}" title="[${escapeHtml(meta.badge)}] ${safeTitle}${safeSub ? ` (${safeSub}${tipSuffix})` : tipSuffix}">
+    <span class="cal-compact-badge" style="${badgeStyle}">${escapeHtml(meta.badge)}</span>
+    <span class="min-w-0 flex-1 truncate ${titleCls}">${safeTitle}</span>
+  </button>`;
+}
+
 function renderAutoCalChipHtml(it, isYearView = false) {
+  if (autoCalViewMode === 'compact') {
+    return renderAutoCalCompactChipHtml(it);
+  }
   const isExcl = !!it.isExcluded;
   const thumbSrc = (!isExcl && shouldShowAutoCalItemThumb(it)) ? getAutoCalItemThumbUrl(it) : '';
   const safeTitle = escapeHtml(it.title);
@@ -267,11 +345,18 @@ function renderAutoCalChipHtml(it, isYearView = false) {
 }
 
 function setAutoCalViewMode(mode) {
-  autoCalViewMode = mode;
-  const yearBtn = document.getElementById('autoCalViewBtn-year');
-  const monthBtn = document.getElementById('autoCalViewBtn-month');
-  if (yearBtn) yearBtn.className = mode === 'year' ? 'seg-btn-on' : 'seg-btn-off';
-  if (monthBtn) monthBtn.className = mode === 'month' ? 'seg-btn-on' : 'seg-btn-off';
+  autoCalViewMode = (mode === 'year' || mode === 'compact') ? mode : 'month';
+  ['month', 'compact', 'year'].forEach(m => {
+    const b = document.getElementById(`autoCalViewBtn-${m}`);
+    if (b) b.className = autoCalViewMode === m ? 'seg-btn-on' : 'seg-btn-off';
+  });
+  if (autoCalViewMode === 'compact' && autoCalThumbPanelOpen) {
+    autoCalThumbPanelOpen = false;
+    const tp = document.getElementById('autoCalThumbPanel');
+    const tc = document.getElementById('autoCalThumbChevron');
+    if (tp) tp.classList.add('hidden');
+    if (tc) tc.textContent = '▼';
+  }
   renderAutoCalendarSection();
 }
 
@@ -549,8 +634,15 @@ function renderAutoCalendarSection() {
   const yearLabel = document.getElementById('autoCalYearLabel');
   if (yearLabel) yearLabel.textContent = `${autoCalYear}年`;
 
+  ['month', 'compact', 'year'].forEach(m => {
+    const b = document.getElementById(`autoCalViewBtn-${m}`);
+    if (b) b.className = autoCalViewMode === m ? 'seg-btn-on' : 'seg-btn-off';
+  });
+  const isMonthGrid = autoCalViewMode === 'month' || autoCalViewMode === 'compact';
   const monthNavWrap = document.getElementById('calMonthNavWrap');
-  if (monthNavWrap) monthNavWrap.classList.toggle('hidden', autoCalViewMode !== 'month');
+  if (monthNavWrap) monthNavWrap.classList.toggle('hidden', !isMonthGrid);
+  const thumbToggleBtn = document.getElementById('autoCalThumbToggleBtn');
+  if (thumbToggleBtn) thumbToggleBtn.classList.toggle('hidden', autoCalViewMode === 'compact');
 
   const monthPillsEl = document.getElementById('autoCalMonthPills');
   if (monthPillsEl) {
@@ -628,7 +720,7 @@ function renderAutoCalBody() {
     arr.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
   });
 
-  if (autoCalViewMode === 'month') {
+  if (autoCalViewMode === 'month' || autoCalViewMode === 'compact') {
     const monthItems = visibleItems.filter(it => it.month === autoCalMonth);
     if (countBadge) countBadge.textContent = `${autoCalYear}年${autoCalMonth}月：${monthItems.length}件`;
     container.innerHTML = buildAutoCalMonthHtml(autoCalYear, autoCalMonth);
@@ -658,8 +750,12 @@ function buildAutoCalMonthHtml(year, month) {
     if (cellIdx % 7 === 0) html += `<tr>`;
     const dow = cellIdx % 7;
 
+    const isCompact = autoCalViewMode === 'compact';
+    const cellHeightCls = isCompact ? 'h-20 p-1' : 'h-28 p-1.5';
+    const listGapCls = isCompact ? 'space-y-0.5' : 'space-y-1';
+
     if (cellIdx < firstDow || day > daysInMonth) {
-      html += `<td class="cal-hatch h-28 align-top"></td>`;
+      html += `<td class="cal-hatch ${isCompact ? 'h-20' : 'h-28'} align-top"></td>`;
     } else {
       const d = day++;
       const mm = String(month).padStart(2, '0');
@@ -672,12 +768,12 @@ function buildAutoCalMonthHtml(year, month) {
       const numCls = isRed ? 'text-rose-600' : (isBlue ? 'text-sky-600' : 'text-slate-700');
       const dayItems = (window._autoCalItemsByDate && window._autoCalItemsByDate[dateKey]) || [];
 
-      html += `<td class="cal-month-cell h-28 p-1.5 align-top transition cursor-pointer ${bgCls}" onclick="openAutoCalDayModal('${dateKey}')">
-        <div class="flex items-start justify-between gap-1 mb-1">
-          <span class="font-black text-xs ${numCls}">${d}</span>
+      html += `<td class="cal-month-cell ${cellHeightCls} align-top transition cursor-pointer ${bgCls}" onclick="openAutoCalDayModal('${dateKey}')" title="${year}/${mm}/${dd} の活動一覧を表示">
+        <div class="flex items-center justify-between gap-1 ${isCompact ? 'mb-0.5' : 'mb-1'}">
+          <span class="font-black ${isCompact ? 'text-[11px]' : 'text-xs'} hover:underline ${numCls}">${d}</span>
           ${holName ? `<span class="cal-hol-label text-[9px] font-bold text-rose-500 truncate text-right">${escapeHtml(holName)}</span>` : ''}
         </div>
-        <div class="space-y-1">
+        <div class="${listGapCls}">
           ${dayItems.map(it => renderAutoCalChipHtml(it, false)).join('')}
         </div>
       </td>`;
@@ -742,18 +838,8 @@ function buildAutoCalYearHtml(year) {
 
 function openAutoCalItemDetail(uid) {
   const it = window._autoCalItemsByUid && window._autoCalItemsByUid[uid];
-  if (!it) return;
-  if (it.source === 'stream') {
-    const grp = getLinkedStreamGroup(it.raw);
-    if (grp.length >= 2) showStreamDetailModal(`🎙️ ${grp[0].dateStr} リンク配信詳細（🔗 ${grp.length}枠連結）`, grp);
-    else showStreamDetailModal(`🎙️ ${it.raw.dateStr} 配信詳細`, [it.raw]);
-  } else if (it.source === 'full') {
-    showVideoDetailModal(`🎵 ${it.raw.dateStr} Full動画詳細`, [it.raw], 'full');
-  } else if (it.source === 'short') {
-    showVideoDetailModal(`💿 ${it.raw.dateStr} Short動画詳細`, [it.raw], 'short');
-  } else if (it.source === 'event') {
-    showEventDetailModal(`⭐ ${it.raw.dateStr} イベント詳細`, [it.raw]);
-  }
+  if (!it || !it.raw) return;
+  openDirectRecordDetail(it.source, it.raw);
 }
 
 function openAutoCalDayModal(dateKey) {
@@ -777,7 +863,7 @@ function openAutoCalDayModal(dateKey) {
             }
           }
           const cleanTitle = String(it.title || '').replace(/\r?\n+/g, ' ').trim();
-          return `<div class="py-2.5 px-1 flex items-center gap-2.5 ${isExcl ? 'opacity-65' : ''}">
+          return `<div onclick="openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="py-2.5 px-1.5 flex items-center gap-2.5 hover:bg-purple-50/40 cursor-pointer transition ${isExcl ? 'opacity-65' : ''}" title="クリックで詳細を表示">
             ${thumbHtml}
             <div class="min-w-0 flex-1">
               <div class="flex items-start gap-1.5">
@@ -786,6 +872,7 @@ function openAutoCalDayModal(dateKey) {
               </div>
               <div class="mt-1 flex flex-wrap items-center gap-1.5">${renderColoredBadge(it.typeSub || it.sub, it.color)}${it.collabRaw ? renderCollabPartnerBadge(it.collabRaw) : ''}</div>
             </div>
+            <span class="text-xs font-bold text-purple-600 shrink-0">詳細 ›</span>
           </div>`;
         }).join('')}
       </div>`
@@ -793,4 +880,3 @@ function openAutoCalDayModal(dateKey) {
 
   openDetailModal(titleStr, `${items.length}件`, html);
 }
-

@@ -1,0 +1,1669 @@
+// =========================================================================
+// 14.5 TAB: インデックス（楽曲・コラボ相手の横断検索 ＋ おまけ：制作クレジット検索）
+// =========================================================================
+let explorerMode = 'song';               // 'song' | 'collab' | 'credit'
+let explorerPeriodScope = 'all';         // 'all' | 'year'
+
+let explorerSongFilter = 'all';          // 'all' | 'live' | 'stream' | 'karaoke' | 'collab'
+let explorerSongSort = 'count_desc';     // 'count_desc' | 'latest_desc' | 'first_asc' | 'live_desc' | 'name_asc'
+
+let explorerCollabFilter = 'all';        // 'all' | 'video' | 'stream' | 'singing'
+let explorerCollabSort = 'total_desc';   // 'total_desc' | 'latest_desc' | 'first_asc' | 'hours_desc' | 'name_asc'
+
+let explorerCreditFilter = 'all';        // 'all' | 'music' | 'illustration' | 'movie' | 'mix'
+let explorerCreditSort = 'count_desc';   // 'count_desc' | 'latest_desc' | 'first_asc' | 'name_asc'
+
+let explorerSelectedSongKey = '';
+let explorerSelectedPartnerName = '';
+let explorerSelectedCreatorName = '';
+
+let explorerSongHistScope = 'all';       // 'all' | 'live' | 'stream'
+let explorerSongHistPosFilter = 'all';   // 'all' | 'opening' | 'closing_en'
+let explorerSongHistSortBy = 'date';     // 'date' | 'order'
+let explorerSongHistSortDir = 'desc';    // 'desc' | 'asc'
+
+let explorerCollabDetailCat = 'all';     // 'all' | 'video' | 'stream' | 'singing'
+let explorerCollabDetailSort = 'desc';   // 'desc' | 'asc'
+
+let explorerCreditDetailRole = 'all';    // 'all' | 'music' | 'illustration' | 'movie' | 'mix'
+let explorerCreditDetailSort = 'desc';   // 'desc' | 'asc'
+
+let _expSongCatalogCache = [];
+let _expSongKeySetCache = new Set();
+let _expSongFilteredCache = [];
+let _expCollabCatalogCache = [];
+let _expCollabFilteredCache = [];
+let _expCreditCatalogCache = [];
+let _expCreditFilteredCache = [];
+let _expSessionMetaMap = {};
+let _expCurrentSongSetlistRows = [];
+let _expCurrentCollabSetlistRows = [];
+
+function isExplorerSelfPerson(raw) {
+  const n = String(raw || '').trim();
+  if (!n || /^(-|－)$/.test(n)) return true;
+  return /^(雪見|yukimi|ゆきみ)$/i.test(n);
+}
+
+function normalizeExplorerSongKey(rawTitle) {
+  const orig = String(rawTitle || '').normalize('NFKC').trim();
+  if (!orig) return '';
+  let s = orig.toLowerCase();
+  s = s.replace(/[（(][^）)]*(?:cover|solo|collab|original|live|short|mv|ver\.?|version|arrange|inst|歌ってみた|カバー|オリジナル)[^）)]*[）)]/gi, '');
+  s = s.replace(/【[^】]*(?:歌ってみた|カバー|オリジナル|short|mv)[^】]*】/gi, '');
+  s = s.replace(/#\s*shorts?\b/gi, '');
+  s = s.replace(/\bshorts?\b/gi, '');
+  s = s.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  s = s.replace(/[\s\u3000\r\n!！?？「」『』【】()（）\[\]・.,、。~〜ー\-_…'"\x60\/／♪♫♬♩☆★♡♥❤]+/g, '');
+  if (!s) {
+    return orig.toLowerCase().replace(/[\s\u3000]+/g, '');
+  }
+  return s;
+}
+
+function isExplorerLiveSetlistType(tp) {
+  return /live|ライブ/i.test(normalizeSetlistType(tp || '歌枠'));
+}
+
+function parseNumericMainTrackOrder(ord) {
+  if (ord === null || ord === undefined) return null;
+  if (typeof ord === 'number') return (Number.isFinite(ord) && ord > 0) ? ord : null;
+  const s = String(ord).trim().normalize('NFKC');
+  if (/^\d+$/.test(s)) {
+    const n = parseInt(s, 10);
+    return n > 0 ? n : null;
+  }
+  const m = s.match(/^m[-_]?0*(\d+)$/i);
+  if (m) {
+    const n = parseInt(m[1], 10);
+    return n > 0 ? n : null;
+  }
+  return null;
+}
+
+function isEncoreTrackOrder(ord) {
+  if (ord === null || ord === undefined) return false;
+  return /^(?:en|enc|encore|アンコール)/i.test(String(ord).trim().normalize('NFKC'));
+}
+
+function isOpeningTrackOrder(ord) {
+  return parseNumericMainTrackOrder(ord) === 1;
+}
+
+function getExplorerSessionKey(r) {
+  if (!r) return '';
+  const tp = normalizeSetlistType(r.type);
+  const st = cleanSingleLineField(r.streamTitle) || '(無題)';
+  return `${r.dateStr || ''}__${st}__${tp}`;
+}
+
+// 各枠（歌枠・LIVE）の総曲数・曲順完備状況を事前解析し、ラスト曲判定や「#3 / 12」表示に利用
+function buildExplorerSessionMetaMap() {
+  const map = {};
+  (appData.setlist || []).forEach(r => {
+    if (!r || isSetlistRowExcluded(r)) return;
+    const sk = getExplorerSessionKey(r);
+    if (!sk) return;
+    if (!map[sk]) {
+      map[sk] = {
+        totalValidSongs: 0,
+        mainSetSongs: 0,
+        orderedMainSongs: 0,
+        encoreSongs: 0,
+        maxMainNum: 0
+      };
+    }
+    const m = map[sk];
+    m.totalValidSongs += 1;
+    if (isEncoreTrackOrder(r.trackOrder)) {
+      m.encoreSongs += 1;
+    } else {
+      m.mainSetSongs += 1;
+      const num = parseNumericMainTrackOrder(r.trackOrder);
+      if (num !== null) {
+        m.orderedMainSongs += 1;
+        if (num > m.maxMainNum) m.maxMainNum = num;
+      }
+    }
+  });
+  Object.values(map).forEach(m => {
+    // その枠の本編曲がすべて曲順入力済み（2曲以上）なら、maxMainNum を確実な「本編ラスト（トリ）」と判定できる
+    m.isMainFullyOrdered = m.mainSetSongs >= 2 && m.orderedMainSongs === m.mainSetSongs && m.maxMainNum >= 2;
+  });
+  return map;
+}
+
+function getRowPositionFlags(r) {
+  if (!r || !hasValidTrackOrder(r)) {
+    return { isOpening: false, isLastMain: false, isEncore: false, mainSetTotal: null };
+  }
+  const isEnc = isEncoreTrackOrder(r.trackOrder);
+  const num = parseNumericMainTrackOrder(r.trackOrder);
+  const isOpen = num === 1;
+  const sm = _expSessionMetaMap[getExplorerSessionKey(r)];
+  const isLastMain = !!(sm && sm.isMainFullyOrdered && !isEnc && num !== null && num === sm.maxMainNum);
+  const mainSetTotal = (sm && sm.isMainFullyOrdered && !isEnc) ? sm.mainSetSongs : null;
+  return { isOpening: isOpen, isLastMain, isEncore: isEnc, mainSetTotal };
+}
+
+function getTrackOrderSortRank(r) {
+  if (!r || !hasValidTrackOrder(r)) return 999999;
+  if (isEncoreTrackOrder(r.trackOrder)) {
+    const s = String(r.trackOrder).trim().normalize('NFKC');
+    const m = s.match(/(\d+)/);
+    return 10000 + (m ? parseInt(m[1], 10) : 1);
+  }
+  const num = parseNumericMainTrackOrder(r.trackOrder);
+  if (num !== null) return num;
+  return 50000;
+}
+
+function filterExplorerArrayByScope(arr) {
+  const list = Array.isArray(arr) ? arr : [];
+  if (explorerPeriodScope === 'year' && selectedYear !== 'all') {
+    const y = Number(selectedYear);
+    return list.filter(x => x && x.year === y);
+  }
+  return list.slice();
+}
+
+// =========================================================================
+// 1. 楽曲カタログ構築（Setlist歌唱曲に特化・Full/Shortの動画テーブルや本数表示は省きクレジット情報のみ補完）
+// =========================================================================
+function buildExplorerSongCatalog() {
+  const setlists = filterExplorerArrayByScope(appData.setlist);
+
+  // 動画データからはMusic/Illustration/Movie/MIXのクレジット情報のみ参照（検索ヒット＆ヘッダー表示用）
+  const videoCreditsBySongKey = {};
+  const collectVidCredits = (v) => {
+    if (!v) return;
+    const t = cleanSingleLineField(v.title);
+    const k = normalizeExplorerSongKey(t);
+    if (!k) return;
+    if (!videoCreditsBySongKey[k]) {
+      videoCreditsBySongKey[k] = { composers: new Set(), illustrators: new Set(), movies: new Set(), mixers: new Set() };
+    }
+    const bucket = videoCreditsBySongKey[k];
+    const addClean = (raw, setObj) => {
+      const s = cleanSingleLineField(raw);
+      if (!s || s === '-' || s === '－') return;
+      splitPersonNames(s).forEach(n => { if (n) setObj.add(n.trim()); });
+    };
+    addClean(v.composer, bucket.composers);
+    addClean(v.illustrator, bucket.illustrators);
+    addClean(v.movie, bucket.movies);
+    addClean(v.mix, bucket.mixers);
+  };
+  (appData.fullVideos || []).forEach(collectVidCredits);
+  (appData.shortVideos || []).forEach(collectVidCredits);
+
+  const map = {};
+  const ensureGroup = (key) => {
+    if (!map[key]) {
+      map[key] = {
+        key,
+        displayTitle: '',
+        slTitleCounts: {},
+        allTitlesSet: new Set(),
+        collabsSet: new Set(),
+        setlistRows: [],
+        validSetlistCount: 0,
+        liveCount: 0,
+        streamSingCount: 0,
+        karaokeCount: 0,
+        openingCount: 0,
+        lastMainCount: 0,
+        encoreCount: 0,
+        yearCounts: {},
+        firstDateStr: '',
+        firstSortKey: '',
+        firstContext: '',
+        latestDateStr: '',
+        latestSortKey: '',
+        latestContext: ''
+      };
+    }
+    return map[key];
+  };
+
+  setlists.forEach(r => {
+    if (!r) return;
+    const t = cleanSingleLineField(r.title);
+    if (!t) return;
+    const k = normalizeExplorerSongKey(t);
+    if (!k) return;
+    const grp = ensureGroup(k);
+    grp.allTitlesSet.add(t);
+    grp.slTitleCounts[t] = (grp.slTitleCounts[t] || 0) + 1;
+    grp.setlistRows.push(r);
+
+    const tp = normalizeSetlistType(r.type);
+    if (!isSetlistRowExcluded(r)) {
+      grp.validSetlistCount += 1;
+      if (r.year && r.year >= MIN_VISUAL_YEAR) {
+        grp.yearCounts[r.year] = (grp.yearCounts[r.year] || 0) + 1;
+      }
+      if (isExplorerLiveSetlistType(tp)) grp.liveCount += 1;
+      else if (tp === 'カラオケ') grp.karaokeCount += 1;
+      else grp.streamSingCount += 1;
+
+      const pos = getRowPositionFlags(r);
+      if (pos.isOpening) grp.openingCount += 1;
+      if (pos.isLastMain) grp.lastMainCount += 1;
+      if (pos.isEncore) grp.encoreCount += 1;
+
+      const sk = String(r.sortKey || '').slice(0, 8);
+      const ds = String(r.dateStr || '').split(' ')[0];
+      const ordPrefix = hasValidTrackOrder(r) ? `${formatTrackOrderBadge(r)} · ` : '';
+      const ctx = `${ordPrefix}${cleanSingleLineField(r.streamTitle) || tp}`;
+      if (sk && ds) {
+        if (!grp.firstSortKey || sk < grp.firstSortKey) {
+          grp.firstSortKey = sk;
+          grp.firstDateStr = ds;
+          grp.firstContext = ctx;
+        }
+        if (!grp.latestSortKey || sk >= grp.latestSortKey) {
+          grp.latestSortKey = sk;
+          grp.latestDateStr = ds;
+          grp.latestContext = ctx;
+        }
+      }
+    }
+
+    if (r.collab) {
+      splitPersonNames(r.collab).forEach(p => {
+        if (!isExplorerSelfPerson(p)) grp.collabsSet.add(p.trim());
+      });
+    }
+  });
+
+  const list = Object.values(map).map(grp => {
+    const slEntries = Object.entries(grp.slTitleCounts).sort((a, b) => b[1] - a[1]);
+    grp.displayTitle = slEntries.length ? slEntries[0][0] : (Array.from(grp.allTitlesSet)[0] || '(無題)');
+
+    if (!grp.latestSortKey && grp.setlistRows.length) {
+      grp.setlistRows.forEach(r => {
+        const sk = String(r.sortKey || '').slice(0, 8);
+        const ds = String(r.dateStr || '').split(' ')[0];
+        if (sk && ds) {
+          if (!grp.firstSortKey || sk < grp.firstSortKey) { grp.firstSortKey = sk; grp.firstDateStr = ds; }
+          if (!grp.latestSortKey || sk > grp.latestSortKey) { grp.latestSortKey = sk; grp.latestDateStr = ds; }
+        }
+      });
+    }
+
+    const vc = videoCreditsBySongKey[grp.key];
+    grp.composers = vc ? Array.from(vc.composers) : [];
+    grp.illustrators = vc ? Array.from(vc.illustrators) : [];
+    grp.movies = vc ? Array.from(vc.movies) : [];
+    grp.mixers = vc ? Array.from(vc.mixers) : [];
+    grp.collabs = Array.from(grp.collabsSet);
+
+    const searchParts = [
+      grp.displayTitle,
+      ...Array.from(grp.allTitlesSet),
+      ...grp.composers,
+      ...grp.illustrators,
+      ...grp.movies,
+      ...grp.mixers,
+      ...grp.collabs,
+      ...grp.setlistRows.map(r => `${r.streamTitle || ''} ${r.dateStr || ''} ${r.trackOrder || ''}`)
+    ];
+    grp.searchHay = searchParts.join(' ').normalize('NFKC').toLowerCase();
+    return grp;
+  });
+
+  _expSongKeySetCache = new Set(list.map(g => g.key));
+  return list;
+}
+
+// =========================================================================
+// 2. コラボ相手カタログ構築
+// =========================================================================
+function buildExplorerCollabCatalog() {
+  const streams = filterExplorerArrayByScope(appData.streams);
+  const fulls = filterExplorerArrayByScope(appData.fullVideos);
+  const shorts = filterExplorerArrayByScope(appData.shortVideos);
+  const setlists = filterExplorerArrayByScope(appData.setlist);
+
+  const map = {};
+  const ensurePartner = (name) => {
+    const clean = cleanSingleLineField(name);
+    if (!clean || isExplorerSelfPerson(clean)) return null;
+    if (!map[clean]) {
+      map[clean] = {
+        name: clean,
+        normKey: clean.normalize('NFKC').toLowerCase(),
+        streams: [],
+        fullVideos: [],
+        shortVideos: [],
+        setlistRows: [],
+        setlistSessionKeys: new Set(),
+        yearCounts: {},
+        totalStreamSec: 0,
+        firstDateStr: '',
+        firstSortKey: '',
+        latestDateStr: '',
+        latestSortKey: ''
+      };
+    }
+    return map[clean];
+  };
+
+  const recordBoundsAndYear = (rec, year, dateStr, sortKey) => {
+    if (year && year >= MIN_VISUAL_YEAR) {
+      rec.yearCounts[year] = (rec.yearCounts[year] || 0) + 1;
+    }
+    const sk = String(sortKey || '').slice(0, 8);
+    const ds = String(dateStr || '').split(' ')[0];
+    if (!sk || !ds) return;
+    if (!rec.firstSortKey || sk < rec.firstSortKey) {
+      rec.firstSortKey = sk;
+      rec.firstDateStr = ds;
+    }
+    if (!rec.latestSortKey || sk > rec.latestSortKey) {
+      rec.latestSortKey = sk;
+      rec.latestDateStr = ds;
+    }
+  };
+
+  streams.forEach(s => {
+    if (!s) return;
+    const partners = getStreamCollabPartners(s);
+    partners.forEach(p => {
+      const rec = ensurePartner(p);
+      if (!rec) return;
+      rec.streams.push(s);
+      rec.totalStreamSec += getStreamSeconds(s);
+      if (!s.isError) recordBoundsAndYear(rec, s.year, s.dateStr, s.sortKey);
+    });
+  });
+
+  fulls.forEach(v => {
+    if (!v) return;
+    const partners = getVideoCollabPartners(v);
+    partners.forEach(p => {
+      const rec = ensurePartner(p);
+      if (!rec) return;
+      rec.fullVideos.push(v);
+      if (!isFullVideoExcluded(v)) recordBoundsAndYear(rec, v.year, v.dateStr, v.sortKey);
+    });
+  });
+
+  shorts.forEach(v => {
+    if (!v) return;
+    const partners = getVideoCollabPartners(v);
+    partners.forEach(p => {
+      const rec = ensurePartner(p);
+      if (!rec) return;
+      rec.shortVideos.push(v);
+      if (!v.isExcluded) recordBoundsAndYear(rec, v.year, v.dateStr, v.sortKey);
+    });
+  });
+
+  setlists.forEach(r => {
+    if (!r || !r.collab) return;
+    const partners = Array.from(new Set(splitPersonNames(r.collab).map(x => x.trim()).filter(x => !isExplorerSelfPerson(x))));
+    if (!partners.length) return;
+    const sessKey = getExplorerSessionKey(r);
+    partners.forEach(p => {
+      const rec = ensurePartner(p);
+      if (!rec) return;
+      rec.setlistRows.push(r);
+      const isNewSess = !rec.setlistSessionKeys.has(sessKey);
+      rec.setlistSessionKeys.add(sessKey);
+      if (isNewSess && !isSetlistRowExcluded(r)) {
+        const hasSameDayStream = rec.streams.some(s => String(s.dateStr || '').startsWith(String(r.dateStr || '')));
+        if (!hasSameDayStream) {
+          recordBoundsAndYear(rec, r.year, r.dateStr, r.sortKey);
+        } else {
+          const sk = String(r.sortKey || '').slice(0, 8);
+          const ds = String(r.dateStr || '').split(' ')[0];
+          if (sk && ds) {
+            if (!rec.firstSortKey || sk < rec.firstSortKey) { rec.firstSortKey = sk; rec.firstDateStr = ds; }
+            if (!rec.latestSortKey || sk > rec.latestSortKey) { rec.latestSortKey = sk; rec.latestDateStr = ds; }
+          }
+        }
+      }
+    });
+  });
+
+  return Object.values(map).map(rec => {
+    if (!rec.latestSortKey) {
+      [...rec.streams, ...rec.fullVideos, ...rec.shortVideos, ...rec.setlistRows].forEach(it => {
+        recordBoundsAndYear(rec, it.year, it.dateStr, it.sortKey);
+      });
+    }
+    rec.validStreamCount = rec.streams.filter(s => !s.isError).length;
+    rec.videoCount = rec.fullVideos.length + rec.shortVideos.length;
+    rec.setlistSessionCount = rec.setlistSessionKeys.size;
+    rec.setlistSongCount = rec.setlistRows.filter(r => !isSetlistRowExcluded(r)).length;
+
+    const streamDates = new Set(rec.streams.map(s => String(s.dateStr || '').split(' ')[0]));
+    let extraSingSessions = 0;
+    rec.setlistSessionKeys.forEach(sk => {
+      const dPart = sk.split('__')[0];
+      if (!streamDates.has(dPart)) extraSingSessions += 1;
+    });
+    rec.totalActivityCount = rec.videoCount + rec.streams.length + extraSingSessions;
+
+    const searchParts = [
+      rec.name,
+      ...rec.fullVideos.map(v => `${v.title || ''} ${v.composer || ''}`),
+      ...rec.shortVideos.map(v => `${v.title || ''} ${v.composer || ''}`),
+      ...rec.streams.map(s => `${s.title || ''} ${(s.tags || []).join(' ')}`),
+      ...rec.setlistRows.map(r => `${r.title || ''} ${r.streamTitle || ''}`)
+    ];
+    rec.searchHay = searchParts.join(' ').normalize('NFKC').toLowerCase();
+    return rec;
+  });
+}
+
+// =========================================================================
+// 3. おまけ：制作クレジット（Music / Illustration / Movie / MIX）カタログ構築
+// =========================================================================
+const EXPLORER_CREDIT_ROLE_META = {
+  music:        { key: 'music',        label: 'Music',        color: '#9333ea' },
+  illustration: { key: 'illustration', label: 'Illustration', color: '#ec4899' },
+  movie:        { key: 'movie',        label: 'Movie',        color: '#06b6d4' },
+  mix:          { key: 'mix',          label: 'MIX',          color: '#10b981' }
+};
+
+function buildExplorerCreditCatalog() {
+  const fulls = filterExplorerArrayByScope(appData.fullVideos);
+  const shorts = filterExplorerArrayByScope(appData.shortVideos);
+
+  const map = {};
+  const ensureCreator = (rawName) => {
+    const clean = cleanSingleLineField(rawName);
+    if (!clean || clean === '-' || clean === '－') return null;
+    if (!map[clean]) {
+      map[clean] = {
+        name: clean,
+        worksByUid: {}, // uid -> { mode: 'full'|'short', item, roles: Set }
+        roleCounts: { music: 0, illustration: 0, movie: 0, mix: 0 },
+        yearCounts: {},
+        firstDateStr: '',
+        firstSortKey: '',
+        latestDateStr: '',
+        latestSortKey: ''
+      };
+    }
+    return map[clean];
+  };
+
+  const registerVideoRole = (mode, v, roleKey, rawFieldVal) => {
+    const s = cleanSingleLineField(rawFieldVal);
+    if (!s || s === '-' || s === '－') return;
+    const names = Array.from(new Set(splitPersonNames(s).map(x => x.trim()).filter(x => x && x !== '-' && x !== '－')));
+    names.forEach(name => {
+      const rec = ensureCreator(name);
+      if (!rec) return;
+      const uid = v._uid || `${mode}_${v.sortKey}_${v.title}`;
+      const isFirstRoleOnVideo = !rec.worksByUid[uid];
+      if (!rec.worksByUid[uid]) {
+        rec.worksByUid[uid] = { mode, item: v, roles: new Set(), sortKey: String(v.sortKey || '') };
+      }
+      if (!rec.worksByUid[uid].roles.has(roleKey)) {
+        rec.worksByUid[uid].roles.add(roleKey);
+        rec.roleCounts[roleKey] += 1;
+      }
+      const isExcl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+      if (isFirstRoleOnVideo && !isExcl) {
+        if (v.year && v.year >= MIN_VISUAL_YEAR) {
+          rec.yearCounts[v.year] = (rec.yearCounts[v.year] || 0) + 1;
+        }
+        const sk = String(v.sortKey || '').slice(0, 8);
+        const ds = String(v.dateStr || '').split(' ')[0];
+        if (sk && ds) {
+          if (!rec.firstSortKey || sk < rec.firstSortKey) { rec.firstSortKey = sk; rec.firstDateStr = ds; }
+          if (!rec.latestSortKey || sk > rec.latestSortKey) { rec.latestSortKey = sk; rec.latestDateStr = ds; }
+        }
+      }
+    });
+  };
+
+  fulls.forEach(v => {
+    if (!v) return;
+    registerVideoRole('full', v, 'music', v.composer);
+    registerVideoRole('full', v, 'illustration', v.illustrator);
+    registerVideoRole('full', v, 'movie', v.movie);
+    registerVideoRole('full', v, 'mix', v.mix);
+  });
+
+  shorts.forEach(v => {
+    if (!v) return;
+    registerVideoRole('short', v, 'music', v.composer);
+    registerVideoRole('short', v, 'illustration', v.illustrator);
+    registerVideoRole('short', v, 'movie', v.movie);
+    registerVideoRole('short', v, 'mix', v.mix);
+  });
+
+  return Object.values(map).map(rec => {
+    rec.works = Object.values(rec.worksByUid).map(w => ({
+      ...w,
+      rolesList: ['music', 'illustration', 'movie', 'mix'].filter(rk => w.roles.has(rk))
+    }));
+    if (!rec.latestSortKey && rec.works.length) {
+      rec.works.forEach(({ item: v }) => {
+        const sk = String(v.sortKey || '').slice(0, 8);
+        const ds = String(v.dateStr || '').split(' ')[0];
+        if (sk && ds) {
+          if (!rec.firstSortKey || sk < rec.firstSortKey) { rec.firstSortKey = sk; rec.firstDateStr = ds; }
+          if (!rec.latestSortKey || sk > rec.latestSortKey) { rec.latestSortKey = sk; rec.latestDateStr = ds; }
+        }
+      });
+    }
+    rec.fullWorkCount = rec.works.filter(w => w.mode === 'full').length;
+    rec.shortWorkCount = rec.works.filter(w => w.mode === 'short').length;
+    rec.totalWorkCount = rec.works.length;
+    const roleLabels = ['music', 'illustration', 'movie', 'mix']
+      .filter(rk => rec.roleCounts[rk] > 0)
+      .map(rk => EXPLORER_CREDIT_ROLE_META[rk].label);
+    rec.searchHay = [
+      rec.name,
+      ...roleLabels,
+      ...rec.works.map(w => `${w.item.title || ''} ${w.item.dateStr || ''}`)
+    ].join(' ').normalize('NFKC').toLowerCase();
+    return rec;
+  });
+}
+
+// =========================================================================
+// UI切替・イベントハンドラ
+// =========================================================================
+function syncExplorerTopControlsUI() {
+  const bSong = document.getElementById('expModeBtn-song');
+  const bCollab = document.getElementById('expModeBtn-collab');
+  const bCredit = document.getElementById('expModeBtn-credit');
+  if (bSong) bSong.className = explorerMode === 'song' ? 'seg-btn-on' : 'seg-btn-off';
+  if (bCollab) bCollab.className = explorerMode === 'collab' ? 'seg-btn-on' : 'seg-btn-off';
+  if (bCredit) {
+    bCredit.className = explorerMode === 'credit'
+      ? 'px-2.5 py-1 rounded-[3px] border border-purple-700 bg-purple-700 text-[11px] font-bold text-white transition cursor-pointer'
+      : 'px-2.5 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[11px] font-semibold text-slate-500 hover:text-purple-700 transition cursor-pointer';
+  }
+
+  const bAll = document.getElementById('expScopeBtn-all');
+  const bYear = document.getElementById('expScopeBtn-year');
+  if (bAll) bAll.className = explorerPeriodScope === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bYear) {
+    bYear.className = explorerPeriodScope === 'year' ? 'seg-sm-on' : 'seg-sm-off';
+    bYear.textContent = selectedYear === 'all' ? '対象年のみ' : `${selectedYear}年のみ`;
+  }
+
+  const sInp = document.getElementById('expSearchInput');
+  if (sInp) {
+    sInp.placeholder = explorerMode === 'song'
+      ? '曲名・Music・LIVE/配信タイトルで検索...'
+      : (explorerMode === 'collab'
+          ? 'コラボ相手名・動画・配信・曲名で検索...'
+          : 'クリエイター名・曲名で検索...');
+  }
+  const clrBtn = document.getElementById('expSearchClearBtn');
+  if (clrBtn && sInp) {
+    clrBtn.classList.toggle('hidden', !sInp.value.trim());
+  }
+
+  const pillsWrap = document.getElementById('expFilterPillsWrap');
+  if (pillsWrap) {
+    let defs = [];
+    let curFilter = 'all';
+    if (explorerMode === 'song') {
+      curFilter = explorerSongFilter;
+      defs = [
+        { key: 'all',     label: 'すべて' },
+        { key: 'live',    label: 'LIVE' },
+        { key: 'stream',  label: '歌枠' },
+        { key: 'karaoke', label: 'カラオケ' },
+        { key: 'collab',  label: 'コラボ' }
+      ];
+    } else if (explorerMode === 'collab') {
+      curFilter = explorerCollabFilter;
+      defs = [
+        { key: 'all',     label: 'すべて' },
+        { key: 'video',   label: '動画あり' },
+        { key: 'stream',  label: '配信あり' },
+        { key: 'singing', label: '歌唱あり' }
+      ];
+    } else {
+      curFilter = explorerCreditFilter;
+      defs = [
+        { key: 'all',          label: 'すべて' },
+        { key: 'music',        label: 'Music' },
+        { key: 'illustration', label: 'Illust' },
+        { key: 'movie',        label: 'Movie' },
+        { key: 'mix',          label: 'MIX' }
+      ];
+    }
+    pillsWrap.innerHTML = `<div class="seg-wrap-sm">${defs.map(d =>
+      `<button type="button" onclick="setExplorerSubFilter('${d.key}')" class="${curFilter === d.key ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(d.label)}</button>`
+    ).join('')}</div>`;
+  }
+
+  const sortSel = document.getElementById('expSortSelect');
+  if (sortSel) {
+    let opts = [];
+    let curSort = '';
+    if (explorerMode === 'song') {
+      curSort = explorerSongSort;
+      opts = [
+        { val: 'count_desc',  label: '歌唱回数：多い順' },
+        { val: 'latest_desc', label: '最終歌唱：新しい順' },
+        { val: 'first_asc',   label: '初披露：古い順' },
+        { val: 'live_desc',   label: 'LIVE回数：多い順' },
+        { val: 'name_asc',    label: '曲名順' }
+      ];
+    } else if (explorerMode === 'collab') {
+      curSort = explorerCollabSort;
+      opts = [
+        { val: 'total_desc',  label: '共演数：多い順' },
+        { val: 'latest_desc', label: '最終共演：新しい順' },
+        { val: 'first_asc',   label: '初共演：古い順' },
+        { val: 'hours_desc',  label: '配信時間：長い順' },
+        { val: 'name_asc',    label: '名前順' }
+      ];
+    } else {
+      curSort = explorerCreditSort;
+      opts = [
+        { val: 'count_desc',  label: '担当数：多い順' },
+        { val: 'latest_desc', label: '最新投稿：新しい順' },
+        { val: 'first_asc',   label: '初担当：古い順' },
+        { val: 'name_asc',    label: '名前順' }
+      ];
+    }
+    sortSel.innerHTML = opts.map(o => `<option value="${o.val}">${escapeHtml(o.label)}</option>`).join('');
+    sortSel.value = opts.some(o => o.val === curSort) ? curSort : opts[0].val;
+  }
+}
+
+function setExplorerMode(mode) {
+  explorerMode = (mode === 'collab' || mode === 'credit') ? mode : 'song';
+  renderExplorerSection();
+}
+
+function setExplorerPeriodScope(scope) {
+  explorerPeriodScope = scope === 'year' ? 'year' : 'all';
+  renderExplorerSection();
+}
+
+function setExplorerSubFilter(filterKey) {
+  if (explorerMode === 'song') explorerSongFilter = filterKey;
+  else if (explorerMode === 'collab') explorerCollabFilter = filterKey;
+  else explorerCreditFilter = filterKey;
+  renderExplorerDirectoryAndDetail();
+}
+
+function onExplorerSortChange(val) {
+  if (explorerMode === 'song') explorerSongSort = val;
+  else if (explorerMode === 'collab') explorerCollabSort = val;
+  else explorerCreditSort = val;
+  renderExplorerDirectoryAndDetail();
+}
+
+function onExplorerSearchInput() {
+  const sInp = document.getElementById('expSearchInput');
+  const clrBtn = document.getElementById('expSearchClearBtn');
+  if (clrBtn && sInp) clrBtn.classList.toggle('hidden', !sInp.value.trim());
+  renderExplorerDirectoryAndDetail();
+}
+
+function clearExplorerSearch() {
+  const sInp = document.getElementById('expSearchInput');
+  if (sInp) sInp.value = '';
+  const clrBtn = document.getElementById('expSearchClearBtn');
+  if (clrBtn) clrBtn.classList.add('hidden');
+  renderExplorerDirectoryAndDetail();
+}
+
+function selectExplorerItemByIdx(idx) {
+  if (explorerMode === 'song') {
+    const item = _expSongFilteredCache[idx];
+    if (!item) return;
+    explorerSelectedSongKey = item.key;
+  } else if (explorerMode === 'collab') {
+    const item = _expCollabFilteredCache[idx];
+    if (!item) return;
+    explorerSelectedPartnerName = item.name;
+  } else {
+    const item = _expCreditFilteredCache[idx];
+    if (!item) return;
+    explorerSelectedCreatorName = item.name;
+  }
+  renderExplorerDirectoryAndDetail(false);
+  if (window.innerWidth < 1024) {
+    const pane = document.getElementById('expDetailPane');
+    if (pane) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function jumpExplorerToCollab(partnerName) {
+  const clean = cleanSingleLineField(partnerName);
+  if (!clean) return;
+  explorerMode = 'collab';
+  explorerCollabFilter = 'all';
+  explorerCollabDetailCat = 'all';
+  explorerSelectedPartnerName = clean;
+  const sInp = document.getElementById('expSearchInput');
+  if (sInp) sInp.value = '';
+  if (activeTab !== 'explorer') switchTab('explorer');
+  else renderExplorerSection();
+}
+
+function jumpExplorerToSong(rawSongTitle) {
+  const key = normalizeExplorerSongKey(rawSongTitle);
+  if (!key) return;
+  explorerMode = 'song';
+  explorerSongFilter = 'all';
+  explorerSongHistScope = 'all';
+  explorerSongHistPosFilter = 'all';
+  explorerSelectedSongKey = key;
+  const sInp = document.getElementById('expSearchInput');
+  if (sInp) sInp.value = '';
+  if (activeTab !== 'explorer') switchTab('explorer');
+  else renderExplorerSection();
+}
+
+function jumpExplorerToCreator(creatorName, roleFilter = 'all') {
+  const clean = cleanSingleLineField(creatorName);
+  if (!clean) return;
+  explorerMode = 'credit';
+  explorerCreditFilter = roleFilter || 'all';
+  explorerCreditDetailRole = 'all';
+  explorerSelectedCreatorName = clean;
+  const sInp = document.getElementById('expSearchInput');
+  if (sInp) sInp.value = '';
+  if (activeTab !== 'explorer') switchTab('explorer');
+  else renderExplorerSection();
+}
+
+function setExplorerSongHistScope(sc) {
+  explorerSongHistScope = sc;
+  renderExplorerDetailPaneOnly();
+}
+
+function setExplorerSongHistPosFilter(pf) {
+  explorerSongHistPosFilter = pf;
+  renderExplorerDetailPaneOnly();
+}
+
+function toggleExplorerSongHistDateSort() {
+  if (explorerSongHistSortBy === 'date') {
+    explorerSongHistSortDir = explorerSongHistSortDir === 'desc' ? 'asc' : 'desc';
+  } else {
+    explorerSongHistSortBy = 'date';
+    explorerSongHistSortDir = 'desc';
+  }
+  renderExplorerDetailPaneOnly();
+}
+
+function toggleExplorerSongHistOrderSort() {
+  if (explorerSongHistSortBy === 'order') {
+    explorerSongHistSortDir = explorerSongHistSortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    explorerSongHistSortBy = 'order';
+    explorerSongHistSortDir = 'asc';
+  }
+  renderExplorerDetailPaneOnly();
+}
+
+function setExplorerCollabDetailCat(cat) {
+  explorerCollabDetailCat = cat;
+  renderExplorerDetailPaneOnly();
+}
+
+function toggleExplorerCollabDetailSort() {
+  explorerCollabDetailSort = explorerCollabDetailSort === 'desc' ? 'asc' : 'desc';
+  renderExplorerDetailPaneOnly();
+}
+
+function setExplorerCreditDetailRole(rk) {
+  explorerCreditDetailRole = rk;
+  renderExplorerDetailPaneOnly();
+}
+
+function toggleExplorerCreditDetailSort() {
+  explorerCreditDetailSort = explorerCreditDetailSort === 'desc' ? 'asc' : 'desc';
+  renderExplorerDetailPaneOnly();
+}
+
+function openExplorerSetlistSessionModal(rowIdx, fromCollab = false) {
+  const row = fromCollab ? _expCurrentCollabSetlistRows[rowIdx] : _expCurrentSongSetlistRows[rowIdx];
+  if (!row) return;
+  const tp = normalizeSetlistType(row.type);
+  const stTitle = cleanSingleLineField(row.streamTitle) || '(無題)';
+  const sessionSongs = (appData.setlist || []).filter(r =>
+    r &&
+    r.dateStr === row.dateStr &&
+    (cleanSingleLineField(r.streamTitle) || '(無題)') === stTitle &&
+    normalizeSetlistType(r.type) === tp
+  );
+  showSetlistDetailModal(`${row.dateStr} ${stTitle}`, sortSessionSetlistRows(sessionSongs.length ? sessionSongs : [row]));
+}
+
+function openExplorerVideoDirectDetail(mode, uid) {
+  const pool = mode === 'full' ? (appData.fullVideos || []) : (appData.shortVideos || []);
+  const v = pool.find(x => x && x._uid === uid);
+  if (!v) return;
+  if (typeof openDirectRecordDetail === 'function') {
+    openDirectRecordDetail(mode, v);
+  } else {
+    openSingleVideoModal(mode, uid);
+  }
+}
+
+// =========================================================================
+// メイン描画
+// =========================================================================
+function renderExplorerSection() {
+  _expSessionMetaMap = buildExplorerSessionMetaMap();
+  _expSongCatalogCache = buildExplorerSongCatalog();
+  _expCollabCatalogCache = buildExplorerCollabCatalog();
+  _expCreditCatalogCache = buildExplorerCreditCatalog();
+  renderExplorerDirectoryAndDetail(true);
+}
+
+function renderExplorerDirectoryAndDetail(rebuildControls = true) {
+  if (rebuildControls) syncExplorerTopControlsUI();
+
+  const qRaw = (document.getElementById('expSearchInput')?.value || '').trim();
+  const qTokens = qRaw.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+  const qSongKey = qRaw ? normalizeExplorerSongKey(qRaw) : '';
+
+  const totalBadge = document.getElementById('expTotalCountBadge');
+  const dirEl = document.getElementById('expDirectoryList');
+  if (!dirEl) return;
+
+  if (explorerMode === 'song') {
+    let list = _expSongCatalogCache.filter(g => {
+      if (explorerSongFilter === 'live' && g.liveCount === 0) return false;
+      if (explorerSongFilter === 'stream' && g.streamSingCount === 0) return false;
+      if (explorerSongFilter === 'karaoke' && g.karaokeCount === 0) return false;
+      if (explorerSongFilter === 'collab' && g.collabs.length === 0) return false;
+      if (qTokens.length) {
+        const hitTokens = qTokens.every(tok => g.searchHay.includes(tok));
+        const hitNorm = qSongKey && g.key.includes(qSongKey);
+        if (!hitTokens && !hitNorm) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      if (explorerSongSort === 'latest_desc') {
+        return b.latestSortKey.localeCompare(a.latestSortKey) || b.validSetlistCount - a.validSetlistCount || a.displayTitle.localeCompare(b.displayTitle, 'ja');
+      }
+      if (explorerSongSort === 'first_asc') {
+        const fa = a.firstSortKey || '99999999';
+        const fb = b.firstSortKey || '99999999';
+        return fa.localeCompare(fb) || b.validSetlistCount - a.validSetlistCount || a.displayTitle.localeCompare(b.displayTitle, 'ja');
+      }
+      if (explorerSongSort === 'live_desc') {
+        return b.liveCount - a.liveCount || b.validSetlistCount - a.validSetlistCount || a.displayTitle.localeCompare(b.displayTitle, 'ja');
+      }
+      if (explorerSongSort === 'name_asc') {
+        return a.displayTitle.localeCompare(b.displayTitle, 'ja');
+      }
+      return b.validSetlistCount - a.validSetlistCount || b.latestSortKey.localeCompare(a.latestSortKey) || a.displayTitle.localeCompare(b.displayTitle, 'ja');
+    });
+
+    _expSongFilteredCache = list;
+    if (totalBadge) {
+      totalBadge.textContent = list.length === _expSongCatalogCache.length
+        ? `全 ${list.length}曲`
+        : `${list.length} / ${_expSongCatalogCache.length}曲`;
+    }
+
+    if (!list.some(g => g.key === explorerSelectedSongKey)) {
+      explorerSelectedSongKey = list.length ? list[0].key : '';
+    }
+
+    if (!list.length) {
+      dirEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">条件に一致する楽曲がありません</div>`;
+    } else {
+      const shown = list.slice(0, 250);
+      dirEl.innerHTML = shown.map((g, idx) => {
+        const active = g.key === explorerSelectedSongKey;
+        const tags = [];
+        if (g.liveCount > 0) tags.push(`<span class="text-rose-600 font-bold">LIVE ${g.liveCount}</span>`);
+        if (g.streamSingCount > 0) tags.push(`<span class="text-purple-700 font-semibold">歌枠 ${g.streamSingCount}</span>`);
+        if (g.karaokeCount > 0) tags.push(`<span class="text-amber-600 font-semibold">カラオケ ${g.karaokeCount}</span>`);
+
+        return `<button type="button" onclick="selectExplorerItemByIdx(${idx})" class="w-full py-2 px-2 text-left transition cursor-pointer ${active ? 'exp-dir-item-active' : 'hover:bg-purple-50/40'}">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(g.displayTitle)}</span>
+            <span class="text-[11px] font-mono font-bold text-purple-700 shrink-0">×${g.validSetlistCount}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 mt-0.5 text-[10px]">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 truncate">${tags.join('<span class="text-slate-300">·</span>') || '<span class="text-slate-400">-</span>'}</div>
+            <span class="font-mono text-slate-400 shrink-0">${escapeHtml(g.latestDateStr || '')}</span>
+          </div>
+        </button>`;
+      }).join('') + (list.length > 250 ? `<div class="py-2 text-center text-[10.5px] text-slate-400">上位250曲を表示中（上の検索欄で絞り込めます）</div>` : '');
+    }
+  } else if (explorerMode === 'collab') {
+    let list = _expCollabCatalogCache.filter(c => {
+      if (explorerCollabFilter === 'video' && c.videoCount === 0) return false;
+      if (explorerCollabFilter === 'stream' && c.streams.length === 0) return false;
+      if (explorerCollabFilter === 'singing' && c.setlistRows.length === 0) return false;
+      if (qTokens.length) {
+        if (!qTokens.every(tok => c.searchHay.includes(tok))) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      if (explorerCollabSort === 'latest_desc') {
+        return b.latestSortKey.localeCompare(a.latestSortKey) || b.totalActivityCount - a.totalActivityCount || a.name.localeCompare(b.name, 'ja');
+      }
+      if (explorerCollabSort === 'first_asc') {
+        const fa = a.firstSortKey || '99999999';
+        const fb = b.firstSortKey || '99999999';
+        return fa.localeCompare(fb) || b.totalActivityCount - a.totalActivityCount || a.name.localeCompare(b.name, 'ja');
+      }
+      if (explorerCollabSort === 'hours_desc') {
+        return b.totalStreamSec - a.totalStreamSec || b.totalActivityCount - a.totalActivityCount || a.name.localeCompare(b.name, 'ja');
+      }
+      if (explorerCollabSort === 'name_asc') {
+        return a.name.localeCompare(b.name, 'ja');
+      }
+      return b.totalActivityCount - a.totalActivityCount || b.setlistSongCount - a.setlistSongCount || b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
+    });
+
+    _expCollabFilteredCache = list;
+    if (totalBadge) {
+      totalBadge.textContent = list.length === _expCollabCatalogCache.length
+        ? `全 ${list.length}名`
+        : `${list.length} / ${_expCollabCatalogCache.length}名`;
+    }
+
+    if (!list.some(c => c.name === explorerSelectedPartnerName)) {
+      explorerSelectedPartnerName = list.length ? list[0].name : '';
+    }
+
+    if (!list.length) {
+      dirEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">条件に一致するコラボ相手がいません</div>`;
+    } else {
+      dirEl.innerHTML = list.map((c, idx) => {
+        const active = c.name === explorerSelectedPartnerName;
+        const parts = [];
+        if (c.fullVideos.length > 0) parts.push(`<span class="text-fuchsia-700 font-bold">Full ${c.fullVideos.length}</span>`);
+        if (c.shortVideos.length > 0) parts.push(`<span class="text-pink-600 font-semibold">Short ${c.shortVideos.length}</span>`);
+        if (c.streams.length > 0) parts.push(`<span class="text-purple-700 font-semibold">配信 ${c.streams.length}</span>`);
+        if (c.setlistSongCount > 0) parts.push(`<span class="text-amber-700 font-semibold">歌唱 ${c.setlistSongCount}曲</span>`);
+
+        return `<button type="button" onclick="selectExplorerItemByIdx(${idx})" class="w-full py-2 px-2 text-left transition cursor-pointer ${active ? 'exp-dir-item-active' : 'hover:bg-purple-50/40'}">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(c.name)}</span>
+            <span class="text-[11px] font-mono font-bold text-purple-700 shrink-0">計${c.totalActivityCount}件</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 mt-0.5 text-[10px]">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 truncate">${parts.join('<span class="text-slate-300">·</span>') || '<span class="text-slate-400">-</span>'}</div>
+            <span class="font-mono text-slate-400 shrink-0">${escapeHtml(c.latestDateStr || '')}</span>
+          </div>
+        </button>`;
+      }).join('');
+    }
+  } else {
+    // 制作クレジット（おまけ検索）
+    let list = _expCreditCatalogCache.filter(cr => {
+      if (explorerCreditFilter !== 'all' && !(cr.roleCounts[explorerCreditFilter] > 0)) return false;
+      if (qTokens.length) {
+        if (!qTokens.every(tok => cr.searchHay.includes(tok))) return false;
+      }
+      return true;
+    });
+
+    const getSortWorkCnt = cr => explorerCreditFilter === 'all' ? cr.totalWorkCount : (cr.roleCounts[explorerCreditFilter] || 0);
+    list.sort((a, b) => {
+      if (explorerCreditSort === 'latest_desc') {
+        return b.latestSortKey.localeCompare(a.latestSortKey) || getSortWorkCnt(b) - getSortWorkCnt(a) || a.name.localeCompare(b.name, 'ja');
+      }
+      if (explorerCreditSort === 'first_asc') {
+        const fa = a.firstSortKey || '99999999';
+        const fb = b.firstSortKey || '99999999';
+        return fa.localeCompare(fb) || getSortWorkCnt(b) - getSortWorkCnt(a) || a.name.localeCompare(b.name, 'ja');
+      }
+      if (explorerCreditSort === 'name_asc') {
+        return a.name.localeCompare(b.name, 'ja');
+      }
+      return getSortWorkCnt(b) - getSortWorkCnt(a) || b.totalWorkCount - a.totalWorkCount || b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
+    });
+
+    _expCreditFilteredCache = list;
+    if (totalBadge) {
+      totalBadge.textContent = list.length === _expCreditCatalogCache.length
+        ? `全 ${list.length}名`
+        : `${list.length} / ${_expCreditCatalogCache.length}名`;
+    }
+
+    if (!list.some(cr => cr.name === explorerSelectedCreatorName)) {
+      explorerSelectedCreatorName = list.length ? list[0].name : '';
+    }
+
+    if (!list.length) {
+      dirEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">条件に一致するクリエイターがいません</div>`;
+    } else {
+      const shown = list.slice(0, 250);
+      dirEl.innerHTML = shown.map((cr, idx) => {
+        const active = cr.name === explorerSelectedCreatorName;
+        const parts = [];
+        if (cr.roleCounts.music > 0) parts.push(`<span class="text-purple-700 font-semibold">Music ${cr.roleCounts.music}</span>`);
+        if (cr.roleCounts.illustration > 0) parts.push(`<span class="text-pink-600 font-semibold">Illust ${cr.roleCounts.illustration}</span>`);
+        if (cr.roleCounts.movie > 0) parts.push(`<span class="text-sky-600 font-semibold">Movie ${cr.roleCounts.movie}</span>`);
+        if (cr.roleCounts.mix > 0) parts.push(`<span class="text-emerald-600 font-semibold">MIX ${cr.roleCounts.mix}</span>`);
+
+        const cntVal = explorerCreditFilter === 'all' ? cr.totalWorkCount : cr.roleCounts[explorerCreditFilter];
+        return `<button type="button" onclick="selectExplorerItemByIdx(${idx})" class="w-full py-2 px-2 text-left transition cursor-pointer ${active ? 'exp-dir-item-active' : 'hover:bg-purple-50/40'}">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(cr.name)}</span>
+            <span class="text-[11px] font-mono font-bold text-purple-700 shrink-0">${cntVal}作</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 mt-0.5 text-[10px]">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 truncate">${parts.join('<span class="text-slate-300">·</span>')}</div>
+            <span class="font-mono text-slate-400 shrink-0">${escapeHtml(cr.latestDateStr || '')}</span>
+          </div>
+        </button>`;
+      }).join('') + (list.length > 250 ? `<div class="py-2 text-center text-[10.5px] text-slate-400">上位250名を表示中（検索欄で絞り込めます）</div>` : '');
+    }
+  }
+
+  renderExplorerDetailPaneOnly();
+}
+
+function renderExplorerDetailPaneOnly() {
+  const pane = document.getElementById('expDetailPane');
+  if (!pane) return;
+
+  if (explorerMode === 'song') {
+    const song = _expSongCatalogCache.find(g => g.key === explorerSelectedSongKey);
+    if (!song) {
+      pane.innerHTML = `<div class="py-16 text-center text-xs text-slate-400">左の一覧から楽曲を選択してください</div>`;
+      return;
+    }
+    pane.innerHTML = buildExplorerSongDetailHtml(song);
+  } else if (explorerMode === 'collab') {
+    const partner = _expCollabCatalogCache.find(c => c.name === explorerSelectedPartnerName);
+    if (!partner) {
+      pane.innerHTML = `<div class="py-16 text-center text-xs text-slate-400">左の一覧からコラボ相手を選択してください</div>`;
+      return;
+    }
+    pane.innerHTML = buildExplorerCollabDetailHtml(partner);
+  } else {
+    const creator = _expCreditCatalogCache.find(cr => cr.name === explorerSelectedCreatorName);
+    if (!creator) {
+      pane.innerHTML = `<div class="py-16 text-center text-xs text-slate-400">左の一覧からクリエイターを選択してください</div>`;
+      return;
+    }
+    pane.innerHTML = buildExplorerCreatorDetailHtml(creator);
+  }
+}
+
+// =========================================================================
+// 右ペイン①：楽曲カルテ HTML構築（LIVE・歌枠の歌唱日・曲順にフォーカス）
+// =========================================================================
+function buildExplorerSongDetailHtml(song) {
+  const aliasTitles = Array.from(song.allTitlesSet).filter(t => t !== song.displayTitle);
+
+  const breakParts = [];
+  if (song.liveCount > 0) breakParts.push(`LIVE ${song.liveCount}`);
+  if (song.streamSingCount > 0) breakParts.push(`歌枠 ${song.streamSingCount}`);
+  if (song.karaokeCount > 0) breakParts.push(`カラオケ ${song.karaokeCount}`);
+  const breakText = breakParts.length ? breakParts.join(' / ') : '-';
+
+  const yearChips = Object.entries(song.yearCounts)
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([yr, cnt]) => `<span class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 text-slate-600 font-mono text-[10px] font-semibold">${yr}: ${cnt}</span>`)
+    .join('');
+
+  // Musicクレジット（クリックで制作クレジット検索へ移動可能）
+  const musicCreditHtml = song.composers.length
+    ? `<span class="inline-flex flex-wrap items-center gap-1 text-xs text-slate-500 shrink-0">
+        <span class="font-semibold">Music:</span>
+        ${song.composers.map(c =>
+          `<button type="button" onclick="jumpExplorerToCreator('${escapeJsAttr(c)}', 'music')" class="font-bold text-slate-700 hover:text-purple-700 hover:underline cursor-pointer" title="「${escapeHtml(c)}」の担当作品一覧を開く">${escapeHtml(c)}</button>`
+        ).join('<span>, </span>')}
+      </span>`
+    : '';
+
+  // 1曲目・ラスト・アンコール実績チップ ＆ コラボ相手チップ
+  const posBadges = [];
+  if (song.openingCount > 0) {
+    posBadges.push(`<span class="px-2 py-0.5 rounded-[2px] bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">1曲目 ${song.openingCount}回</span>`);
+  }
+  if (song.lastMainCount > 0) {
+    posBadges.push(`<span class="px-2 py-0.5 rounded-[2px] bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">ラスト ${song.lastMainCount}回</span>`);
+  }
+  if (song.encoreCount > 0) {
+    posBadges.push(`<span class="px-2 py-0.5 rounded-[2px] bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-bold">EN ${song.encoreCount}回</span>`);
+  }
+
+  const metaTagsRowParts = [];
+  if (posBadges.length > 0) {
+    metaTagsRowParts.push(`<div class="inline-flex flex-wrap items-center gap-1.5"><span class="text-[10.5px] font-bold text-slate-500">曲順実績：</span>${posBadges.join('')}</div>`);
+  }
+  if (song.collabs.length > 0) {
+    metaTagsRowParts.push(`<div class="inline-flex flex-wrap items-center gap-1.5"><span class="text-[10.5px] font-bold text-slate-500">コラボ共演：</span>${song.collabs.map(p =>
+      `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[10.5px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer" title="クリックで「${escapeHtml(p)}」のコラボ履歴を開く"><span>${escapeHtml(p)}</span><span class="text-[9px] opacity-75">▸</span></button>`
+    ).join('')}</div>`);
+  }
+  const extraBadgesRowHtml = metaTagsRowParts.length
+    ? `<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">${metaTagsRowParts.join('')}</div>`
+    : '';
+
+  // LIVE・歌枠 歌唱履歴テーブル
+  const totalSlRows = song.setlistRows.length;
+  const liveRowsCnt = song.setlistRows.filter(r => isExplorerLiveSetlistType(r.type)).length;
+  const streamRowsCnt = totalSlRows - liveRowsCnt;
+  const hasAnySpecialPos = (song.openingCount + song.lastMainCount + song.encoreCount) > 0;
+
+  let filteredRows = song.setlistRows.filter(r => {
+    if (explorerSongHistScope === 'live' && !isExplorerLiveSetlistType(r.type)) return false;
+    if (explorerSongHistScope === 'stream' && isExplorerLiveSetlistType(r.type)) return false;
+    if (explorerSongHistPosFilter !== 'all') {
+      const pos = getRowPositionFlags(r);
+      if (explorerSongHistPosFilter === 'opening' && !pos.isOpening) return false;
+      if (explorerSongHistPosFilter === 'closing_en' && !(pos.isLastMain || pos.isEncore)) return false;
+    }
+    return true;
+  });
+
+  filteredRows.sort((a, b) => {
+    if (explorerSongHistSortBy === 'order') {
+      const ra = getTrackOrderSortRank(a);
+      const rb = getTrackOrderSortRank(b);
+      if (ra !== rb) {
+        // 未入力(999999)は常に末尾に配置
+        if (ra === 999999) return 1;
+        if (rb === 999999) return -1;
+        return explorerSongHistSortDir === 'asc' ? (ra - rb) : (rb - ra);
+      }
+      return compareSetlistRowsByDateAndOrder(a, b, 'desc');
+    }
+    return compareSetlistRowsByDateAndOrder(a, b, explorerSongHistSortDir);
+  });
+  _expCurrentSongSetlistRows = filteredRows;
+
+  const dateArrow = explorerSongHistSortBy === 'date' ? (explorerSongHistSortDir === 'desc' ? '↓' : '↑') : '⇅';
+  const orderArrow = explorerSongHistSortBy === 'order' ? (explorerSongHistSortDir === 'asc' ? '↑' : '↓') : '⇅';
+
+  const setlistSectionHtml = `
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-800">LIVE・歌枠 歌唱履歴</h4>
+          <div class="seg-wrap-sm">
+            <button type="button" onclick="setExplorerSongHistScope('all')" class="${explorerSongHistScope === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">すべて (${totalSlRows})</button>
+            <button type="button" onclick="setExplorerSongHistScope('live')" class="${explorerSongHistScope === 'live' ? 'seg-sm-on' : 'seg-sm-off'}">LIVE (${liveRowsCnt})</button>
+            <button type="button" onclick="setExplorerSongHistScope('stream')" class="${explorerSongHistScope === 'stream' ? 'seg-sm-on' : 'seg-sm-off'}">歌枠・カラオケ (${streamRowsCnt})</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${(hasAnySpecialPos || explorerSongHistPosFilter !== 'all') ? `
+            <div class="seg-wrap-sm">
+              <button type="button" onclick="setExplorerSongHistPosFilter('all')" class="${explorerSongHistPosFilter === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">全曲順</button>
+              <button type="button" onclick="setExplorerSongHistPosFilter('opening')" class="${explorerSongHistPosFilter === 'opening' ? 'seg-sm-on' : 'seg-sm-off'}">1曲目</button>
+              <button type="button" onclick="setExplorerSongHistPosFilter('closing_en')" class="${explorerSongHistPosFilter === 'closing_en' ? 'seg-sm-on' : 'seg-sm-off'}">ラスト・EN</button>
+            </div>
+          ` : ''}
+          <button type="button" onclick="toggleExplorerSongHistDateSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">日付 ${dateArrow}</button>
+        </div>
+      </div>
+
+      ${filteredRows.length ? `
+        <div class="sec-table-wrap overflow-x-auto max-h-[62vh] custom-scroll">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+              <tr>
+                <th class="py-2 px-2.5 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleExplorerSongHistDateSort()">日付 ${dateArrow}</th>
+                <th class="py-2 px-2 text-center w-20 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleExplorerSongHistOrderSort()" title="クリックで曲順で並び替え">曲順 ${orderArrow}</th>
+                <th class="py-2 px-2.5">種別</th>
+                <th class="py-2 px-2.5">配信 / LIVE タイトル（クリックで当日の全セトリ表示）</th>
+                <th class="py-2 px-2.5">コラボ / 備考</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filteredRows.map((r, rIdx) => {
+                const excl = isSetlistRowExcluded(r);
+                const hasOrd = hasValidTrackOrder(r);
+                const ordTxt = hasOrd ? formatTrackOrderBadge(r) : '-';
+                const pos = getRowPositionFlags(r);
+                const ordCls = !hasOrd
+                  ? 'text-slate-300'
+                  : (pos.isEncore ? 'text-rose-600 font-bold' : (pos.isLastMain ? 'text-indigo-600 font-bold' : 'text-purple-700 font-bold'));
+                const totalSuffixHtml = (hasOrd && pos.mainSetTotal)
+                  ? `<span class="text-[9.5px] text-slate-400 font-normal ml-0.5">/${pos.mainSetTotal}</span>`
+                  : '';
+                const stTitle = cleanSingleLineField(r.streamTitle) || '(無題)';
+                const partners = splitPersonNames(r.collab || '').filter(p => !isExplorerSelfPerson(p));
+                const partnerLinks = partners.map(p =>
+                  `<button type="button" onclick="event.stopPropagation(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer" title="「${escapeHtml(p)}」のコラボ履歴を開く">${escapeHtml(p)} ▸</button>`
+                ).join(' ');
+                const noteHtml = [partnerLinks, renderOneChorusBadge(r.isOneChorus)].filter(Boolean).join(' ');
+
+                return `<tr onclick="openExplorerSetlistSessionModal(${rIdx}, false)" class="hover:bg-purple-50/40 cursor-pointer transition ${excl ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでこの日のセットリスト全体を表示">
+                  <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(r.dateStr)}</td>
+                  <td class="py-1.5 px-2 font-mono text-center whitespace-nowrap ${ordCls}">${escapeHtml(ordTxt)}${totalSuffixHtml}</td>
+                  <td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}</td>
+                  <td class="py-1.5 px-2.5 detail-title-cell">
+                    <div class="detail-title-clamp font-semibold text-slate-800" title="${escapeHtml(stTitle)}">${renderExcludedTitleHtml(stTitle, excl, '回数除外')}</div>
+                  </td>
+                  <td class="py-1.5 px-2.5 whitespace-nowrap">${noteHtml || '<span class="text-slate-300">-</span>'}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="py-10 text-center text-xs text-slate-400">絞り込み条件に一致する歌唱履歴がありません</div>`}
+    </div>`;
+
+  return `
+    <div class="pb-3.5 sec-divider-b space-y-2.5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 break-words">${escapeHtml(song.displayTitle)}</h3>
+          ${aliasTitles.length ? `<div class="text-[10.5px] text-slate-400 mt-0.5">関連表記：${escapeHtml(aliasTitles.join(' / '))}</div>` : ''}
+        </div>
+        ${musicCreditHtml}
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-purple-600">総歌唱回数</div>
+          <div class="mt-0.5 flex items-baseline gap-1">
+            <span class="text-lg font-bold text-slate-900">${song.validSetlistCount}</span>
+            <span class="text-[11px] font-bold text-slate-500">回</span>
+          </div>
+          <div class="text-[10px] text-slate-400 truncate" title="${escapeHtml(breakText)}">${escapeHtml(breakText)}</div>
+        </div>
+
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-indigo-600">初披露</div>
+          <div class="mt-0.5 text-sm font-mono font-bold text-slate-900">${escapeHtml(song.firstDateStr || '-')}</div>
+          <div class="text-[10px] text-slate-400 truncate" title="${escapeHtml(song.firstContext || '')}">${escapeHtml(song.firstContext || '-')}</div>
+        </div>
+
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-fuchsia-600">最終歌唱</div>
+          <div class="mt-0.5 text-sm font-mono font-bold text-slate-900">${escapeHtml(song.latestDateStr || '-')}</div>
+          <div class="text-[10px] text-slate-400 truncate" title="${escapeHtml(song.latestContext || '')}">${escapeHtml(song.latestContext || '-')}</div>
+        </div>
+
+        <div>
+          <div class="text-[10.5px] font-bold text-rose-600">年別歌唱数</div>
+          <div class="mt-1 flex flex-wrap gap-1">${yearChips || '<span class="text-[10px] text-slate-400">-</span>'}</div>
+        </div>
+      </div>
+
+      ${extraBadgesRowHtml}
+    </div>
+
+    ${setlistSectionHtml}
+  `;
+}
+
+// =========================================================================
+// 右ペイン②：コラボ相手カルテ HTML構築
+// =========================================================================
+function buildExplorerCollabDetailHtml(partner) {
+  const innerQ = (document.getElementById('expCollabInnerSearch')?.value || '').trim().normalize('NFKC').toLowerCase();
+  const sortDir = explorerCollabDetailSort;
+  const sortArrow = sortDir === 'desc' ? '↓' : '↑';
+  const cmpKey = (a, b) => sortDir === 'desc'
+    ? String(b.sortKey || '').localeCompare(String(a.sortKey || ''))
+    : String(a.sortKey || '').localeCompare(String(b.sortKey || ''));
+
+  const totalHrs = (partner.totalStreamSec / 3600).toFixed(1);
+  const yearChips = Object.entries(partner.yearCounts)
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([yr, cnt]) => `<span class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 text-slate-600 font-mono text-[10px] font-semibold">${yr}: ${cnt}</span>`)
+    .join('');
+
+  const allPartnerVideos = [
+    ...partner.fullVideos.map(v => ({ mode: 'full', item: v, sortKey: v.sortKey })),
+    ...partner.shortVideos.map(v => ({ mode: 'short', item: v, sortKey: v.sortKey }))
+  ].filter(({ item: v }) => {
+    if (!innerQ) return true;
+    return `${v.title || ''} ${v.composer || ''} ${v.vocal || ''} ${v.collab || ''} ${v.dateStr || ''}`.normalize('NFKC').toLowerCase().includes(innerQ);
+  }).sort(cmpKey);
+
+  const filteredStreams = partner.streams.filter(s => {
+    if (!innerQ) return true;
+    return `${s.title || ''} ${(s.tags || []).join(' ')} ${s.collab || ''} ${s.dateStr || ''}`.normalize('NFKC').toLowerCase().includes(innerQ);
+  }).sort(cmpKey);
+
+  const filteredSetlists = partner.setlistRows.filter(r => {
+    if (!innerQ) return true;
+    return `${r.title || ''} ${r.streamTitle || ''} ${r.type || ''} ${r.collab || ''} ${r.dateStr || ''}`.normalize('NFKC').toLowerCase().includes(innerQ);
+  }).sort((a, b) => compareSetlistRowsByDateAndOrder(a, b, sortDir));
+  _expCurrentCollabSetlistRows = filteredSetlists;
+
+  const showVideos = (explorerCollabDetailCat === 'all' || explorerCollabDetailCat === 'video') && allPartnerVideos.length > 0;
+  const showStreams = (explorerCollabDetailCat === 'all' || explorerCollabDetailCat === 'stream') && filteredStreams.length > 0;
+  const showSingings = (explorerCollabDetailCat === 'all' || explorerCollabDetailCat === 'singing') && filteredSetlists.length > 0;
+
+  const videosBlockHtml = showVideos ? `
+    <div class="space-y-2 pb-4 sec-divider-b">
+      <div class="flex items-center justify-between">
+        <h4 class="text-xs sm:text-sm font-bold text-slate-800">コラボ投稿動画（${allPartnerVideos.length}本）</h4>
+      </div>
+      <div class="sec-table-wrap overflow-x-auto custom-scroll">
+        <table class="w-full text-[11px] text-left">
+          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2 w-24"></th>
+              <th class="py-1.5 px-2">投稿日</th>
+              <th class="py-1.5 px-2">区分</th>
+              <th class="py-1.5 px-2">曲名 / タイトル</th>
+              <th class="py-1.5 px-2">Music / 共演</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${allPartnerVideos.map(({ mode, item: v }) => {
+              const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+              const cleanTitle = cleanSingleLineField(v.title);
+              const vidUrl = String(v.url || '').trim();
+              const coMembers = getVideoCollabPartners(v).filter(p => p !== partner.name);
+              const hasSlHistory = _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
+              const badgeHtml = mode === 'full'
+                ? renderColoredBadge(`Full · ${v.type || 'Collab'}`, getFullTypeColor(v.type || 'Collab'))
+                : renderColoredBadge(`Short · ${v.category || 'Shortのみ'}`, getShortCatColor(v.category));
+              const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+              return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}">
+                <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
+                <td class="py-1.5 px-2 whitespace-nowrap">${badgeHtml}</td>
+                <td class="py-1.5 px-2 detail-title-cell">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${vidUrl ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${titleInner} <span class="text-[10px] text-purple-500">↗</span></a>` : titleInner}
+                    ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の歌唱履歴を開く">歌唱履歴 ▸</button>` : ''}
+                  </div>
+                </td>
+                <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+                  <div>${escapeHtml(v.composer || '-')}</div>
+                  ${coMembers.length ? `<div class="text-[10px] text-slate-400 truncate max-w-[11rem]" title="他共演: ${escapeHtml(coMembers.join(', '))}">他: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : '';
+
+  const hasAnyStreamThumb = filteredStreams.some(s => s && String(s.thumb || '').trim() !== '');
+  const streamsBlockHtml = showStreams ? `
+    <div class="space-y-2 pb-4 sec-divider-b">
+      <div class="flex items-center justify-between">
+        <h4 class="text-xs sm:text-sm font-bold text-slate-800">コラボ配信（${filteredStreams.length}枠）</h4>
+      </div>
+      <div class="sec-table-wrap overflow-x-auto max-h-80 custom-scroll">
+        <table class="w-full text-[11px] text-left">
+          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+            <tr>
+              ${hasAnyStreamThumb ? '<th class="py-1.5 px-2 w-24"></th>' : ''}
+              <th class="py-1.5 px-2.5">日時</th>
+              <th class="py-1.5 px-2.5">配信タイトル</th>
+              <th class="py-1.5 px-2.5">タグ</th>
+              <th class="py-1.5 px-2.5 text-right">時間</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${filteredStreams.map(s => {
+              const cleanTitle = cleanSingleLineField(s.title);
+              const coMembers = getStreamCollabPartners(s).filter(p => p !== partner.name);
+              return `<tr onclick="openSingleStreamModal('${escapeJsAttr(s._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
+                ${hasAnyStreamThumb ? `<td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
+                <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
+                <td class="py-1.5 px-2.5 detail-title-cell">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>
+                    ${renderStreamLinkBadge(s, true)}
+                  </div>
+                  ${coMembers.length ? `<div class="text-[10px] text-slate-400 mt-0.5">他メンバー: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
+                </td>
+                <td class="py-1.5 px-2.5 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
+                <td class="py-1.5 px-2.5 font-mono text-right text-slate-600 whitespace-nowrap">${formatSecondsHMS(getStreamSeconds(s))}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : '';
+
+  const singingsBlockHtml = showSingings ? `
+    <div class="space-y-2">
+      <div class="flex items-center justify-between">
+        <h4 class="text-xs sm:text-sm font-bold text-slate-800">LIVE・歌枠 コラボ歌唱曲（${filteredSetlists.length}曲）</h4>
+      </div>
+      <div class="sec-table-wrap overflow-x-auto max-h-80 custom-scroll">
+        <table class="w-full text-[11px] text-left">
+          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2.5">日付</th>
+              <th class="py-1.5 px-2 text-center w-16">曲順</th>
+              <th class="py-1.5 px-2.5">曲名</th>
+              <th class="py-1.5 px-2.5">種別</th>
+              <th class="py-1.5 px-2.5">配信 / LIVE タイトル</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${filteredSetlists.map((r, rIdx) => {
+              const excl = isSetlistRowExcluded(r);
+              const hasOrd = hasValidTrackOrder(r);
+              const ordTxt = hasOrd ? formatTrackOrderBadge(r) : '-';
+              const pos = getRowPositionFlags(r);
+              const ordCls = !hasOrd ? 'text-slate-300' : (pos.isEncore ? 'text-rose-600 font-bold' : (pos.isLastMain ? 'text-indigo-600 font-bold' : 'text-purple-700 font-bold'));
+              const totalSuffixHtml = (hasOrd && pos.mainSetTotal) ? `<span class="text-[9.5px] text-slate-400 font-normal ml-0.5">/${pos.mainSetTotal}</span>` : '';
+              const cleanSong = cleanSingleLineField(r.title);
+              const cleanStream = cleanSingleLineField(r.streamTitle) || '(無題)';
+              const coMembers = splitPersonNames(r.collab || '').filter(p => !isExplorerSelfPerson(p) && p !== partner.name);
+
+              return `<tr onclick="openExplorerSetlistSessionModal(${rIdx}, true)" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでこの日のセットリスト全体を表示">
+                <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(r.dateStr)}</td>
+                <td class="py-1.5 px-2 font-mono text-center whitespace-nowrap ${ordCls}">${escapeHtml(ordTxt)}${totalSuffixHtml}</td>
+                <td class="py-1.5 px-2.5 detail-title-cell">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanSong)}')" class="font-bold text-slate-800 hover:text-purple-700 hover:underline text-left cursor-pointer" title="クリックで「${escapeHtml(cleanSong)}」の楽曲履歴へ移動">${renderExcludedTitleHtml(cleanSong, excl, '回数除外')}</button>
+                    ${renderOneChorusBadge(r.isOneChorus)}
+                  </div>
+                  ${coMembers.length ? `<div class="text-[10px] text-slate-400">他: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
+                </td>
+                <td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}</td>
+                <td class="py-1.5 px-2.5 detail-title-cell text-slate-600"><div class="detail-title-clamp" title="${escapeHtml(cleanStream)}">${escapeHtml(cleanStream)}</div></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : '';
+
+  const nothingShown = !showVideos && !showStreams && !showSingings;
+
+  return `
+    <div class="pb-3.5 sec-divider-b space-y-2.5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(partner.name)}</h3>
+        <span class="text-[11px] font-mono text-slate-400">初共演 ${escapeHtml(partner.firstDateStr || '-')} 〜 最新 ${escapeHtml(partner.latestDateStr || '-')}</span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-fuchsia-600">コラボ動画</div>
+          <div class="mt-0.5 flex items-baseline gap-1">
+            <span class="text-lg font-bold text-slate-900">${partner.videoCount}</span>
+            <span class="text-[11px] font-bold text-slate-500">本</span>
+          </div>
+          <div class="text-[10px] text-slate-400">Full ${partner.fullVideos.length} / Short ${partner.shortVideos.length}</div>
+        </div>
+
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-purple-600">コラボ配信</div>
+          <div class="mt-0.5 flex items-baseline gap-1">
+            <span class="text-lg font-bold text-slate-900">${partner.validStreamCount}</span>
+            <span class="text-[11px] font-bold text-slate-500">回</span>
+          </div>
+          <div class="text-[10px] text-slate-400">合計 ${totalHrs}時間</div>
+        </div>
+
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-amber-600">LIVE・歌枠 共演</div>
+          <div class="mt-0.5 flex items-baseline gap-1">
+            <span class="text-lg font-bold text-slate-900">${partner.setlistSongCount}</span>
+            <span class="text-[11px] font-bold text-slate-500">曲</span>
+          </div>
+          <div class="text-[10px] text-slate-400">${partner.setlistSessionCount}枠で共演</div>
+        </div>
+
+        <div>
+          <div class="text-[10.5px] font-bold text-indigo-600">年別共演内訳</div>
+          <div class="mt-1 flex flex-wrap gap-1">${yearChips || '<span class="text-[10px] text-slate-400">-</span>'}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="seg-wrap-sm">
+        <button type="button" onclick="setExplorerCollabDetailCat('all')" class="${explorerCollabDetailCat === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">すべて</button>
+        <button type="button" onclick="setExplorerCollabDetailCat('video')" class="${explorerCollabDetailCat === 'video' ? 'seg-sm-on' : 'seg-sm-off'}">動画 (${partner.videoCount})</button>
+        <button type="button" onclick="setExplorerCollabDetailCat('stream')" class="${explorerCollabDetailCat === 'stream' ? 'seg-sm-on' : 'seg-sm-off'}">配信 (${partner.streams.length})</button>
+        <button type="button" onclick="setExplorerCollabDetailCat('singing')" class="${explorerCollabDetailCat === 'singing' ? 'seg-sm-on' : 'seg-sm-off'}">歌唱曲 (${partner.setlistRows.length})</button>
+      </div>
+      <div class="flex items-center gap-1.5 ml-auto">
+        <input id="expCollabInnerSearch" type="text" value="${escapeHtml(innerQ)}" oninput="onExplorerCollabInnerSearch(this)" placeholder="活動内を絞り込み..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
+        <button type="button" onclick="toggleExplorerCollabDetailSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">日付：${sortDir === 'desc' ? '降順' : '昇順'} ${sortArrow}</button>
+      </div>
+    </div>
+
+    ${nothingShown ? '<div class="py-12 text-center text-xs text-slate-400">該当するコラボデータがありません</div>' : ''}
+    ${videosBlockHtml}
+    ${streamsBlockHtml}
+    ${singingsBlockHtml}
+  `;
+}
+
+// =========================================================================
+// 右ペイン③：制作クレジット（おまけ検索）クリエイター詳細 HTML構築
+// =========================================================================
+function buildExplorerCreatorDetailHtml(creator) {
+  const sortDir = explorerCreditDetailSort;
+  const sortArrow = sortDir === 'desc' ? '↓' : '↑';
+
+  const roleBreakParts = ['music', 'illustration', 'movie', 'mix']
+    .filter(rk => creator.roleCounts[rk] > 0)
+    .map(rk => `${EXPLORER_CREDIT_ROLE_META[rk].label} ${creator.roleCounts[rk]}`);
+
+  const yearChips = Object.entries(creator.yearCounts)
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([yr, cnt]) => `<span class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 text-slate-600 font-mono text-[10px] font-semibold">${yr}: ${cnt}</span>`)
+    .join('');
+
+  const activeRoles = ['music', 'illustration', 'movie', 'mix'].filter(rk => creator.roleCounts[rk] > 0);
+  const effectiveRoleFilter = (explorerCreditDetailRole !== 'all' && creator.roleCounts[explorerCreditDetailRole] > 0)
+    ? explorerCreditDetailRole
+    : 'all';
+
+  const worksFiltered = creator.works
+    .filter(w => effectiveRoleFilter === 'all' || w.roles.has(effectiveRoleFilter))
+    .slice()
+    .sort((a, b) => sortDir === 'desc'
+      ? b.sortKey.localeCompare(a.sortKey)
+      : a.sortKey.localeCompare(b.sortKey));
+
+  return `
+    <div class="pb-3.5 sec-divider-b space-y-2.5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(creator.name)}</h3>
+        <span class="text-[11px] font-mono text-slate-400">初担当 ${escapeHtml(creator.firstDateStr || '-')} 〜 最新 ${escapeHtml(creator.latestDateStr || '-')}</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-purple-600">担当作品数</div>
+          <div class="mt-0.5 flex items-baseline gap-1">
+            <span class="text-lg font-bold text-slate-900">${creator.totalWorkCount}</span>
+            <span class="text-[11px] font-bold text-slate-500">作</span>
+          </div>
+          <div class="text-[10px] text-slate-400">Full ${creator.fullWorkCount} / Short ${creator.shortWorkCount}</div>
+        </div>
+
+        <div class="pr-2 sm:border-r sec-divider-r">
+          <div class="text-[10.5px] font-bold text-fuchsia-600">担当パート内訳</div>
+          <div class="mt-1 text-xs font-bold text-slate-800">${escapeHtml(roleBreakParts.join(' / ') || '-')}</div>
+        </div>
+
+        <div>
+          <div class="text-[10.5px] font-bold text-indigo-600">年別担当数</div>
+          <div class="mt-1 flex flex-wrap gap-1">${yearChips || '<span class="text-[10px] text-slate-400">-</span>'}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-800">担当動画一覧（${worksFiltered.length}作）</h4>
+          ${activeRoles.length > 1 ? `
+            <div class="seg-wrap-sm">
+              <button type="button" onclick="setExplorerCreditDetailRole('all')" class="${effectiveRoleFilter === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">すべて (${creator.totalWorkCount})</button>
+              ${activeRoles.map(rk => `<button type="button" onclick="setExplorerCreditDetailRole('${rk}')" class="${effectiveRoleFilter === rk ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(EXPLORER_CREDIT_ROLE_META[rk].label)} (${creator.roleCounts[rk]})</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+        <button type="button" onclick="toggleExplorerCreditDetailSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">投稿日：${sortDir === 'desc' ? '降順' : '昇順'} ${sortArrow}</button>
+      </div>
+
+      <div class="sec-table-wrap overflow-x-auto max-h-[60vh] custom-scroll">
+        <table class="w-full text-[11px] text-left">
+          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2 w-24"></th>
+              <th class="py-1.5 px-2">投稿日</th>
+              <th class="py-1.5 px-2">担当パート</th>
+              <th class="py-1.5 px-2">曲名 / タイトル</th>
+              <th class="py-1.5 px-2">区分 / Vocal</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${worksFiltered.map(({ mode, item: v, rolesList }) => {
+              const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+              const cleanTitle = cleanSingleLineField(v.title);
+              const vidUrl = String(v.url || '').trim();
+              const hasSlHistory = _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
+              const roleBadges = rolesList.map(rk => renderColoredBadge(EXPLORER_CREDIT_ROLE_META[rk].label, EXPLORER_CREDIT_ROLE_META[rk].color)).join(' ');
+              const typeLabel = mode === 'full' ? `Full · ${v.type || 'Solo'}` : `Short · ${v.category || 'Shortのみ'}`;
+              const vocals = getVideoVocalNames(v).join(', ');
+              const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+
+              return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックで動画詳細・クレジットを表示">
+                <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
+                <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-wrap gap-1">${roleBadges}</div></td>
+                <td class="py-1.5 px-2 detail-title-cell">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${vidUrl ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${titleInner} <span class="text-[10px] text-purple-500">↗</span></a>` : titleInner}
+                    ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲のLIVE・歌枠での歌唱履歴を開く">歌唱履歴 ▸</button>` : ''}
+                  </div>
+                </td>
+                <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+                  <div class="text-[10.5px] font-semibold">${escapeHtml(typeLabel)}</div>
+                  <div class="text-[10px] text-slate-400 truncate max-w-[11rem]" title="Vocal: ${escapeHtml(vocals)}">${escapeHtml(vocals)}</div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function onExplorerCollabInnerSearch(inpEl) {
+  const pos = inpEl ? inpEl.selectionStart : null;
+  renderExplorerDetailPaneOnly();
+  const nextInp = document.getElementById('expCollabInnerSearch');
+  if (nextInp) {
+    nextInp.focus();
+    if (pos !== null) {
+      try { nextInp.setSelectionRange(pos, pos); } catch (e) {}
+    }
+  }
+}

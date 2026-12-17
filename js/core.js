@@ -142,7 +142,7 @@ function getActiveMonthDivisor(streams, fulls, shorts, setlists, events) {
 // =========================================================================
 function switchTab(tabId) {
   activeTab = tabId;
-  const tabs = ['overview', 'event', 'music', 'streaming', 'singing', 'archive', 'calendar'];
+  const tabs = ['overview', 'event', 'music', 'streaming', 'singing', 'archive', 'calendar', 'explorer'];
   tabs.forEach(t => {
     const sec = document.getElementById(`tab-${t}`);
     const btn = document.getElementById(`tabBtn-${t}`);
@@ -176,6 +176,7 @@ function renderActiveTab() {
     else if (activeTab === 'singing') renderSingingSection();
     else if (activeTab === 'archive') renderArchiveSection();
     else if (activeTab === 'calendar') renderAutoCalendarSection();
+    else if (activeTab === 'explorer') renderExplorerSection();
   } catch (e) {
     console.error('Render error in tab:', activeTab, e);
   }

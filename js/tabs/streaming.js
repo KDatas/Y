@@ -240,7 +240,7 @@ function renderStreamingSection() {
       onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const monthList = validStreams.filter(s => s.month === m);
+        const monthList = streams.filter(s => s.month === m);
         if (streamViewMode === 'total') {
           showStreamDetailModal(`${m}月 配信一覧`, monthList);
           return;
@@ -737,7 +737,7 @@ function renderStreamLogsGallery(list) {
     const baseSubParts = [timeOnly, tags.join(' · ')].filter(Boolean).join(' · ');
     const subParts = [baseSubParts, s.collab ? `コラボ: ${s.collab}` : '', linkInfoTxt].filter(Boolean).join(' · ');
     const subLineHtml = (baseSubParts || s.collab || linkInfoTxt)
-      ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(baseSubParts)}${baseSubParts && s.collab ? ' · ' : ''}${s.collab ? `<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>` : ''}${(baseSubParts || s.collab) && linkInfoTxt ? ' · ' : ''}${linkInfoTxt ? `<span class="text-indigo-600 font-bold">${escapeHtml(linkInfoTxt)}</span>` : ''}</div>`
+      ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(baseSubParts)}${baseSubParts && s.collab ? ' · ' : ''}${s.collab ? `<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>` : ''}${(baseSubParts || s.collab) && linkInfoTxt ? ' · ' : ''}${linkInfoTxt ? `<span class="text-purple-600 font-bold">${escapeHtml(linkInfoTxt)}</span>` : ''}</div>`
       : '';
 
     const thumbAreaHtml = thumbSrc
@@ -1042,7 +1042,7 @@ function updateStreamTop10LinkMergeBtn() {
   btn.classList.toggle('hidden', !isSingleRank);
   if (streamTop10MergeLinked) {
     btn.textContent = 'リンク合算：ON';
-    btn.className = (isSingleRank ? '' : 'hidden ') + 'px-2 py-0.5 rounded-[3px] border border-indigo-200 bg-indigo-50 text-indigo-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap';
+    btn.className = (isSingleRank ? '' : 'hidden ') + 'px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 text-purple-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap';
   } else {
     btn.textContent = 'リンク合算：OFF';
     btn.className = (isSingleRank ? '' : 'hidden ') + 'px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white text-slate-500 hover:bg-purple-50 text-[10.5px] font-bold cursor-pointer whitespace-nowrap';
