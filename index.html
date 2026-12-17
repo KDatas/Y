@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=75" />
+  <link rel="stylesheet" href="./css/style.css?v=77" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -870,33 +870,36 @@
          =================================================================== -->
     <section id="tab-calendar" class="hidden space-y-2.5">
       <div class="space-y-2.5">
-        <div id="autoCalTopBar" class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pb-2.5 sec-divider-b min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto custom-scroll">
+        <div id="autoCalTopBar" class="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pb-2.5 sec-divider-b min-w-0">
+          <!-- 1段目（スマホ時フル幅）：年切替 ＆ 表示モード切替（潰れ防止のため折り返し禁止・常時表示） -->
+          <div class="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto shrink-0">
             <div class="inline-flex items-center gap-0.5 shrink-0">
               <button type="button" onclick="autoCalChangeYear(-1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="前年">◀</button>
               <span id="autoCalYearLabel" class="text-xs font-bold text-purple-900 px-1 min-w-[48px] text-center whitespace-nowrap">2026年</span>
               <button type="button" onclick="autoCalChangeYear(1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="翌年">▶</button>
             </div>
 
-            <div class="seg-wrap shrink-0">
+            <div class="seg-wrap flex-nowrap shrink-0">
               <button type="button" id="autoCalViewBtn-month" onclick="setAutoCalViewMode('month')" class="seg-btn-on">月間</button>
               <button type="button" id="autoCalViewBtn-compact" onclick="setAutoCalViewMode('compact')" class="seg-btn-off" title="1行バッジ＋タイトルで月間をコンパクト表示">コンパクト</button>
               <button type="button" id="autoCalViewBtn-year" onclick="setAutoCalViewMode('year')" class="seg-btn-off">年間</button>
             </div>
-
-            <div id="calMonthNavWrap" class="hidden flex items-center gap-0.5 min-w-0">
-              <button type="button" onclick="autoCalChangeMonth(-1)" class="w-5 h-5 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="前月">◀</button>
-              <div id="autoCalMonthPills" class="flex items-center gap-0.5 min-w-0"></div>
-              <button type="button" onclick="autoCalChangeMonth(1)" class="w-5 h-5 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="翌月">▶</button>
-            </div>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0 ml-auto">
-            <input id="autoCalSearchInput" type="text" oninput="renderAutoCalBody()" placeholder="タイトル検索..." class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-28 xl:w-36" />
-            <button type="button" id="autoCalThumbToggleBtn" onclick="toggleAutoCalThumbPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap">
+          <!-- 月選択バー（スマホ・タブレットでは独立段でスムーズに横スクロール、PC大画面では中央配置） -->
+          <div id="calMonthNavWrap" class="hidden flex items-center gap-1 w-full xl:w-auto xl:flex-1 min-w-0 order-3 xl:order-2">
+            <button type="button" onclick="autoCalChangeMonth(-1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="前月">◀</button>
+            <div id="autoCalMonthPills" class="flex items-center gap-0.5 overflow-x-auto custom-scroll flex-1 min-w-0 py-0.5"></div>
+            <button type="button" onclick="autoCalChangeMonth(1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="翌月">▶</button>
+          </div>
+
+          <!-- 検索・サムネ・フィルター -->
+          <div class="flex items-center gap-1.5 w-full sm:w-auto sm:ml-auto xl:ml-0 shrink-0 order-2 xl:order-3">
+            <input id="autoCalSearchInput" type="text" oninput="renderAutoCalBody()" placeholder="タイトル検索..." class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 flex-1 sm:flex-none sm:w-32 xl:w-36 min-w-0" />
+            <button type="button" id="autoCalThumbToggleBtn" onclick="toggleAutoCalThumbPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0">
               <span id="autoCalThumbBtnText">サムネ</span><span id="autoCalThumbChevron" class="text-[9px] opacity-70">▼</span>
             </button>
-            <button type="button" id="autoCalFilterToggleBtn" onclick="toggleAutoCalFilterPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap">
+            <button type="button" id="autoCalFilterToggleBtn" onclick="toggleAutoCalFilterPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0">
               <span id="autoCalFilterBtnText">フィルター</span><span id="autoCalFilterChevron" class="text-[9px] opacity-70">▼</span>
             </button>
           </div>
@@ -981,7 +984,7 @@
             <select id="expSortSelect" onchange="onExplorerSortChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 focus:outline-none cursor-pointer ml-auto"></select>
           </div>
 
-          <div id="expDirectoryList" class="max-h-[68vh] overflow-y-auto custom-scroll divide-y divide-slate-100 pr-1"></div>
+          <div id="expDirectoryList" class="max-h-52 sm:max-h-60 lg:max-h-[68vh] overflow-y-auto custom-scroll divide-y divide-slate-100 pr-1"></div>
         </div>
 
         <!-- 右ペイン：選択中の楽曲 / コラボ相手 詳細カルテ -->
@@ -1162,24 +1165,24 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=75"></script>
-  <script src="./js/charts.js?v=75"></script>
-  <script src="./js/sample-data.js?v=75"></script>
-  <script src="./js/store.js?v=75"></script>
-  <script src="./js/parser.js?v=75"></script>
-  <script src="./js/core.js?v=75"></script>
-  <script src="./js/tabs/overview.js?v=75"></script>
-  <script src="./js/tabs/event.js?v=75"></script>
-  <script src="./js/tabs/music.js?v=75"></script>
-  <script src="./js/tabs/streaming.js?v=75"></script>
-  <script src="./js/tabs/singing.js?v=75"></script>
-  <script src="./js/tabs/archive.js?v=75"></script>
-  <script src="./js/modals.js?v=75"></script>
-  <script src="./js/tabs/calendar.js?v=75"></script>
-  <script src="./js/tabs/explorer.js?v=75"></script>
-  <script src="./js/wrapped.js?v=75"></script>
-  <script src="./js/main.js?v=75"></script>
-  <script src="./js/create-entry.js?v=75"></script>
+  <script src="./js/config.js?v=77"></script>
+  <script src="./js/charts.js?v=77"></script>
+  <script src="./js/sample-data.js?v=77"></script>
+  <script src="./js/store.js?v=77"></script>
+  <script src="./js/parser.js?v=77"></script>
+  <script src="./js/core.js?v=77"></script>
+  <script src="./js/tabs/overview.js?v=77"></script>
+  <script src="./js/tabs/event.js?v=77"></script>
+  <script src="./js/tabs/music.js?v=77"></script>
+  <script src="./js/tabs/streaming.js?v=77"></script>
+  <script src="./js/tabs/singing.js?v=77"></script>
+  <script src="./js/tabs/archive.js?v=77"></script>
+  <script src="./js/modals.js?v=77"></script>
+  <script src="./js/tabs/calendar.js?v=77"></script>
+  <script src="./js/tabs/explorer.js?v=77"></script>
+  <script src="./js/wrapped.js?v=77"></script>
+  <script src="./js/main.js?v=77"></script>
+  <script src="./js/create-entry.js?v=77"></script>
   <script>
     (function () {
       try {

@@ -722,7 +722,7 @@ html.dark .hm-sticky-bg {
   background-color: #ffffff;
   border: 1px solid rgba(196, 181, 253, 0.55);
   border-radius: 0.85rem;
-  overflow: hidden;
+  overflow: visible;
 }
 html.dark .sec-table-wrap {
   background-color: #151124;
@@ -1184,4 +1184,46 @@ html.dark .variant-chip-dismiss:hover {
   color: #ffffff;
   flex-shrink: 0;
   letter-spacing: -0.01em;
+}
+
+/* =========================================================================
+   v76: インデックス2軸スクロール保証・コンパクト一覧 ＆ スマホ用カレンダー最適化
+   ========================================================================= */
+.exp-table-scroll {
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+}
+
+.exp-compact-thumbs .modal-thumb-sharp {
+  width: 4.25rem !important;
+  height: 2.4rem !important;
+}
+
+@media (max-width: 639px) {
+  /* スマホでの月間表示（サムネ・2行表示）は潰れ防止のため横スクロール可能な最小幅を確保 */
+  .cal-month-table:not(.cal-is-compact) {
+    min-width: 580px;
+  }
+  /* スマホでのコンパクト表示は7曜日すべてを一画面幅に収め、バッジ＋タイトルを省スペース化 */
+  .cal-month-table.cal-is-compact td.cal-month-cell {
+    padding: 2px 1.5px !important;
+    height: 4.25rem;
+  }
+  .cal-month-table.cal-is-compact .cal-item-chip-compact {
+    padding: 1px 2px !important;
+    gap: 2px !important;
+    border-left-width: 2px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+  .cal-month-table.cal-is-compact .cal-compact-badge {
+    padding: 0 2.5px !important;
+    font-size: 7.5px !important;
+    line-height: 1.2 !important;
+    max-width: 26px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

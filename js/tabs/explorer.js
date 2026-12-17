@@ -4,7 +4,7 @@
 let explorerMode = 'song';               // 'song' | 'collab' | 'credit'
 let explorerPeriodScope = 'all';         // 'all' | 'year'
 
-let explorerSongFilter = 'all';          // 'all' | 'live' | 'stream' | 'karaoke' | 'collab'
+let explorerSongFilter = 'all';          // 'all' | 'live' | 'stream' | 'karaoke' | 'full' | 'short' | 'collab'
 let explorerSongSort = 'count_desc';     // 'count_desc' | 'latest_desc' | 'first_asc' | 'live_desc' | 'name_asc'
 
 let explorerCollabFilter = 'all';        // 'all' | 'video' | 'stream' | 'singing'
@@ -24,6 +24,7 @@ let explorerSongHistSortDir = 'desc';    // 'desc' | 'asc'
 
 let explorerCollabDetailCat = 'all';     // 'all' | 'video' | 'stream' | 'singing'
 let explorerCollabDetailSort = 'desc';   // 'desc' | 'asc'
+let explorerCollabCollapsedSecs = new Set(); // 'video' | 'stream' | 'singing'
 
 let explorerCreditDetailRole = 'all';    // 'all' | 'music' | 'illustration' | 'movie' | 'mix'
 let explorerCreditDetailSort = 'desc';   // 'desc' | 'asc'
@@ -168,12 +169,14 @@ function filterExplorerArrayByScope(arr) {
 }
 
 // =========================================================================
-// 1. 楽曲カタログ構築（Setlist歌唱曲に特化・Full/Shortの動画テーブルや本数表示は省きクレジット情報のみ補完）
+// 1. 楽曲カタログ構築（Setlist歌唱曲 ＋ Full/Short投稿動画を統合、Full/Shortは回数カウントなし）
 // =========================================================================
 function buildExplorerSongCatalog() {
   const setlists = filterExplorerArrayByScope(appData.setlist);
+  const fulls = filterExplorerArrayByScope(appData.fullVideos);
+  const shorts = filterExplorerArrayByScope(appData.shortVideos);
 
-  // 動画データからはMusic/Illustration/Movie/MIXのクレジット情報のみ参照（検索ヒット＆ヘッダー表示用）
+  // 期間絞り込み時でも楽曲クレジット（Music等）が欠けないよう全期間の動画クレジットも参照マップ化
   const videoCreditsBySongKey = {};
   const collectVidCredits = (v) => {
     if (!v) return;
@@ -207,6 +210,8 @@ function buildExplorerSongCatalog() {
         allTitlesSet: new Set(),
         collabsSet: new Set(),
         setlistRows: [],
+        fullVideos: [],
+        shortVideos: [],
         validSetlistCount: 0,
         liveCount: 0,
         streamSingCount: 0,
@@ -215,15 +220,35 @@ function buildExplorerSongCatalog() {
         lastMainCount: 0,
         encoreCount: 0,
         yearCounts: {},
+        // LIVE・歌枠での初披露・最終歌唱
         firstDateStr: '',
         firstSortKey: '',
         firstContext: '',
         latestDateStr: '',
         latestSortKey: '',
-        latestContext: ''
+        latestContext: '',
+        // 動画投稿も含めた全体ソート・一覧日付用
+        firstActivityDateStr: '',
+        firstActivitySortKey: '',
+        latestActivityDateStr: '',
+        latestActivitySortKey: ''
       };
     }
     return map[key];
+  };
+
+  const updateActivityBounds = (grp, dateStr, sortKey) => {
+    const sk = String(sortKey || '').slice(0, 8);
+    const ds = String(dateStr || '').split(' ')[0];
+    if (!sk || !ds) return;
+    if (!grp.firstActivitySortKey || sk < grp.firstActivitySortKey) {
+      grp.firstActivitySortKey = sk;
+      grp.firstActivityDateStr = ds;
+    }
+    if (!grp.latestActivitySortKey || sk >= grp.latestActivitySortKey) {
+      grp.latestActivitySortKey = sk;
+      grp.latestActivityDateStr = ds;
+    }
   };
 
   setlists.forEach(r => {
@@ -268,6 +293,7 @@ function buildExplorerSongCatalog() {
           grp.latestContext = ctx;
         }
       }
+      updateActivityBounds(grp, r.dateStr, r.sortKey);
     }
 
     if (r.collab) {
@@ -277,20 +303,56 @@ function buildExplorerSongCatalog() {
     }
   });
 
+  fulls.forEach(v => {
+    if (!v) return;
+    const t = cleanSingleLineField(v.title);
+    if (!t) return;
+    const k = normalizeExplorerSongKey(t);
+    if (!k) return;
+    const grp = ensureGroup(k);
+    grp.allTitlesSet.add(t);
+    grp.fullVideos.push(v);
+    getVideoCollabPartners(v).forEach(p => grp.collabsSet.add(p));
+    if (!isFullVideoExcluded(v)) {
+      updateActivityBounds(grp, v.dateStr, v.sortKey);
+    }
+  });
+
+  shorts.forEach(v => {
+    if (!v) return;
+    const t = cleanSingleLineField(v.title);
+    if (!t) return;
+    const k = normalizeExplorerSongKey(t);
+    if (!k) return;
+    const grp = ensureGroup(k);
+    grp.allTitlesSet.add(t);
+    grp.shortVideos.push(v);
+    getVideoCollabPartners(v).forEach(p => grp.collabsSet.add(p));
+    if (!v.isExcluded) {
+      updateActivityBounds(grp, v.dateStr, v.sortKey);
+    }
+  });
+
   const list = Object.values(map).map(grp => {
     const slEntries = Object.entries(grp.slTitleCounts).sort((a, b) => b[1] - a[1]);
-    grp.displayTitle = slEntries.length ? slEntries[0][0] : (Array.from(grp.allTitlesSet)[0] || '(無題)');
+    if (slEntries.length) {
+      grp.displayTitle = slEntries[0][0];
+    } else if (grp.fullVideos.length) {
+      grp.displayTitle = cleanSingleLineField(grp.fullVideos[0].title);
+    } else if (grp.shortVideos.length) {
+      grp.displayTitle = cleanSingleLineField(grp.shortVideos[0].title);
+    } else {
+      grp.displayTitle = Array.from(grp.allTitlesSet)[0] || '(無題)';
+    }
 
-    if (!grp.latestSortKey && grp.setlistRows.length) {
-      grp.setlistRows.forEach(r => {
-        const sk = String(r.sortKey || '').slice(0, 8);
-        const ds = String(r.dateStr || '').split(' ')[0];
-        if (sk && ds) {
-          if (!grp.firstSortKey || sk < grp.firstSortKey) { grp.firstSortKey = sk; grp.firstDateStr = ds; }
-          if (!grp.latestSortKey || sk > grp.latestSortKey) { grp.latestSortKey = sk; grp.latestDateStr = ds; }
-        }
+    if (!grp.latestActivitySortKey) {
+      [...grp.setlistRows, ...grp.fullVideos, ...grp.shortVideos].forEach(it => {
+        updateActivityBounds(grp, it.dateStr, it.sortKey);
       });
     }
+
+    grp.hasFull = grp.fullVideos.length > 0;
+    grp.hasShort = grp.shortVideos.length > 0;
 
     const vc = videoCreditsBySongKey[grp.key];
     grp.composers = vc ? Array.from(vc.composers) : [];
@@ -307,6 +369,10 @@ function buildExplorerSongCatalog() {
       ...grp.movies,
       ...grp.mixers,
       ...grp.collabs,
+      grp.hasFull ? 'full mv' : '',
+      grp.hasShort ? 'short shorts' : '',
+      ...grp.fullVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.type || ''} ${v.platform || ''}`),
+      ...grp.shortVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.category || ''} ${v.platform || ''}`),
       ...grp.setlistRows.map(r => `${r.streamTitle || ''} ${r.dateStr || ''} ${r.trackOrder || ''}`)
     ];
     grp.searchHay = searchParts.join(' ').normalize('NFKC').toLowerCase();
@@ -616,6 +682,8 @@ function syncExplorerTopControlsUI() {
         { key: 'live',    label: 'LIVE' },
         { key: 'stream',  label: '歌枠' },
         { key: 'karaoke', label: 'カラオケ' },
+        { key: 'full',    label: 'Full' },
+        { key: 'short',   label: 'Short' },
         { key: 'collab',  label: 'コラボ' }
       ];
     } else if (explorerMode === 'collab') {
@@ -725,6 +793,7 @@ function selectExplorerItemByIdx(idx) {
     const item = _expCollabFilteredCache[idx];
     if (!item) return;
     explorerSelectedPartnerName = item.name;
+    explorerCollabCollapsedSecs.clear();
   } else {
     const item = _expCreditFilteredCache[idx];
     if (!item) return;
@@ -743,6 +812,7 @@ function jumpExplorerToCollab(partnerName) {
   explorerMode = 'collab';
   explorerCollabFilter = 'all';
   explorerCollabDetailCat = 'all';
+  explorerCollabCollapsedSecs.clear();
   explorerSelectedPartnerName = clean;
   const sInp = document.getElementById('expSearchInput');
   if (sInp) sInp.value = '';
@@ -809,6 +879,18 @@ function toggleExplorerSongHistOrderSort() {
 
 function setExplorerCollabDetailCat(cat) {
   explorerCollabDetailCat = cat;
+  if (cat !== 'all') {
+    explorerCollabCollapsedSecs.delete(cat);
+  }
+  renderExplorerDetailPaneOnly();
+}
+
+function toggleExplorerCollabSectionCollapse(secKey) {
+  if (explorerCollabCollapsedSecs.has(secKey)) {
+    explorerCollabCollapsedSecs.delete(secKey);
+  } else {
+    explorerCollabCollapsedSecs.add(secKey);
+  }
   renderExplorerDetailPaneOnly();
 }
 
@@ -879,6 +961,8 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
       if (explorerSongFilter === 'live' && g.liveCount === 0) return false;
       if (explorerSongFilter === 'stream' && g.streamSingCount === 0) return false;
       if (explorerSongFilter === 'karaoke' && g.karaokeCount === 0) return false;
+      if (explorerSongFilter === 'full' && !g.hasFull) return false;
+      if (explorerSongFilter === 'short' && !g.hasShort) return false;
       if (explorerSongFilter === 'collab' && g.collabs.length === 0) return false;
       if (qTokens.length) {
         const hitTokens = qTokens.every(tok => g.searchHay.includes(tok));
@@ -890,11 +974,13 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
 
     list.sort((a, b) => {
       if (explorerSongSort === 'latest_desc') {
-        return b.latestSortKey.localeCompare(a.latestSortKey) || b.validSetlistCount - a.validSetlistCount || a.displayTitle.localeCompare(b.displayTitle, 'ja');
+        const la = a.latestSortKey || a.latestActivitySortKey || '';
+        const lb = b.latestSortKey || b.latestActivitySortKey || '';
+        return lb.localeCompare(la) || b.validSetlistCount - a.validSetlistCount || a.displayTitle.localeCompare(b.displayTitle, 'ja');
       }
       if (explorerSongSort === 'first_asc') {
-        const fa = a.firstSortKey || '99999999';
-        const fb = b.firstSortKey || '99999999';
+        const fa = a.firstSortKey || a.firstActivitySortKey || '99999999';
+        const fb = b.firstSortKey || b.firstActivitySortKey || '99999999';
         return fa.localeCompare(fb) || b.validSetlistCount - a.validSetlistCount || a.displayTitle.localeCompare(b.displayTitle, 'ja');
       }
       if (explorerSongSort === 'live_desc') {
@@ -903,7 +989,9 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
       if (explorerSongSort === 'name_asc') {
         return a.displayTitle.localeCompare(b.displayTitle, 'ja');
       }
-      return b.validSetlistCount - a.validSetlistCount || b.latestSortKey.localeCompare(a.latestSortKey) || a.displayTitle.localeCompare(b.displayTitle, 'ja');
+      const la = a.latestSortKey || a.latestActivitySortKey || '';
+      const lb = b.latestSortKey || b.latestActivitySortKey || '';
+      return b.validSetlistCount - a.validSetlistCount || lb.localeCompare(la) || a.displayTitle.localeCompare(b.displayTitle, 'ja');
     });
 
     _expSongFilteredCache = list;
@@ -927,15 +1015,23 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
         if (g.liveCount > 0) tags.push(`<span class="text-rose-600 font-bold">LIVE ${g.liveCount}</span>`);
         if (g.streamSingCount > 0) tags.push(`<span class="text-purple-700 font-semibold">歌枠 ${g.streamSingCount}</span>`);
         if (g.karaokeCount > 0) tags.push(`<span class="text-amber-600 font-semibold">カラオケ ${g.karaokeCount}</span>`);
+        // Full・Shortは項目ラベルのみ表示（回数カウントは表示しない）
+        if (g.hasFull) tags.push(`<span class="text-fuchsia-700 font-bold">Full</span>`);
+        if (g.hasShort) tags.push(`<span class="text-pink-600 font-semibold">Short</span>`);
+
+        const dispDate = g.latestDateStr || g.latestActivityDateStr || '';
+        const countHtml = g.validSetlistCount > 0
+          ? `<span class="text-[11px] font-mono font-bold text-purple-700 shrink-0">×${g.validSetlistCount}</span>`
+          : '';
 
         return `<button type="button" onclick="selectExplorerItemByIdx(${idx})" class="w-full py-2 px-2 text-left transition cursor-pointer ${active ? 'exp-dir-item-active' : 'hover:bg-purple-50/40'}">
           <div class="flex items-baseline justify-between gap-2">
             <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(g.displayTitle)}</span>
-            <span class="text-[11px] font-mono font-bold text-purple-700 shrink-0">×${g.validSetlistCount}</span>
+            ${countHtml}
           </div>
           <div class="flex items-center justify-between gap-2 mt-0.5 text-[10px]">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 truncate">${tags.join('<span class="text-slate-300">·</span>') || '<span class="text-slate-400">-</span>'}</div>
-            <span class="font-mono text-slate-400 shrink-0">${escapeHtml(g.latestDateStr || '')}</span>
+            <span class="font-mono text-slate-400 shrink-0">${escapeHtml(dispDate)}</span>
           </div>
         </button>`;
       }).join('') + (list.length > 250 ? `<div class="py-2 text-center text-[10.5px] text-slate-400">上位250曲を表示中（上の検索欄で絞り込めます）</div>` : '');
@@ -1108,7 +1204,7 @@ function buildExplorerSongDetailHtml(song) {
   if (song.liveCount > 0) breakParts.push(`LIVE ${song.liveCount}`);
   if (song.streamSingCount > 0) breakParts.push(`歌枠 ${song.streamSingCount}`);
   if (song.karaokeCount > 0) breakParts.push(`カラオケ ${song.karaokeCount}`);
-  const breakText = breakParts.length ? breakParts.join(' / ') : '-';
+  const breakText = breakParts.length ? breakParts.join(' / ') : '歌唱記録なし';
 
   const yearChips = Object.entries(song.yearCounts)
     .sort((a, b) => Number(a[0]) - Number(b[0]))
@@ -1150,7 +1246,63 @@ function buildExplorerSongDetailHtml(song) {
     ? `<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">${metaTagsRowParts.join('')}</div>`
     : '';
 
-  // LIVE・歌枠 歌唱履歴テーブル
+  // 1. 投稿動画（Full / Short 項目自体は表示し、本数カウント表示は省く）
+  const allVideos = [
+    ...song.fullVideos.map(v => ({ mode: 'full', item: v })),
+    ...song.shortVideos.map(v => ({ mode: 'short', item: v }))
+  ].sort((a, b) => String(b.item.sortKey || '').localeCompare(String(a.item.sortKey || '')));
+
+  let videosSectionHtml = '';
+  if (allVideos.length > 0) {
+    videosSectionHtml = `
+      <div class="space-y-1.5 pb-3.5 sec-divider-b">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-800">投稿動画</h4>
+        </div>
+        <div class="sec-table-wrap exp-compact-thumbs">
+          <div class="exp-table-scroll max-h-56 custom-scroll">
+            <table class="w-full text-[11px] text-left">
+              <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+                <tr>
+                  <th class="py-1.5 px-2 w-20"></th>
+                  <th class="py-1.5 px-2">投稿日</th>
+                  <th class="py-1.5 px-2">区分</th>
+                  <th class="py-1.5 px-2">タイトル</th>
+                  <th class="py-1.5 px-2">Vocal / 媒体</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${allVideos.map(({ mode, item: v }) => {
+                  const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+                  const cleanTitle = cleanSingleLineField(v.title);
+                  const vidUrl = String(v.url || '').trim();
+                  const vocals = getVideoVocalNames(v).join(', ');
+                  const badgeHtml = mode === 'full'
+                    ? renderColoredBadge(`Full · ${v.type || 'Solo'}`, getFullTypeColor(v.type))
+                    : renderColoredBadge(`Short · ${v.category || 'Shortのみ'}`, getShortCatColor(v.category));
+                  const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+                  const titleCell = vidUrl
+                    ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500">↗</span></a>`
+                    : titleInner;
+                  return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックで動画詳細・クレジットを表示">
+                    <td class="py-1 px-2 w-20 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
+                    <td class="py-1 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
+                    <td class="py-1 px-2 whitespace-nowrap">${badgeHtml}</td>
+                    <td class="py-1 px-2 detail-title-cell">${titleCell}</td>
+                    <td class="py-1 px-2 text-slate-600 whitespace-nowrap">
+                      <div class="truncate max-w-[12rem]" title="Vocal: ${escapeHtml(vocals)}">${escapeHtml(vocals)}</div>
+                      ${v.platform ? `<div class="text-[10px] text-slate-400">${escapeHtml(v.platform)}</div>` : ''}
+                    </td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // 2. LIVE・歌枠 歌唱履歴テーブル
   const totalSlRows = song.setlistRows.length;
   const liveRowsCnt = song.setlistRows.filter(r => isExplorerLiveSetlistType(r.type)).length;
   const streamRowsCnt = totalSlRows - liveRowsCnt;
@@ -1172,7 +1324,6 @@ function buildExplorerSongDetailHtml(song) {
       const ra = getTrackOrderSortRank(a);
       const rb = getTrackOrderSortRank(b);
       if (ra !== rb) {
-        // 未入力(999999)は常に末尾に配置
         if (ra === 999999) return 1;
         if (rb === 999999) return -1;
         return explorerSongHistSortDir === 'asc' ? (ra - rb) : (rb - ra);
@@ -1210,7 +1361,8 @@ function buildExplorerSongDetailHtml(song) {
       </div>
 
       ${filteredRows.length ? `
-        <div class="sec-table-wrap overflow-x-auto max-h-[62vh] custom-scroll">
+        <div class="sec-table-wrap">
+          <div class="exp-table-scroll max-h-[58vh] custom-scroll">
           <table class="w-full text-[11px] text-left">
             <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
               <tr>
@@ -1252,8 +1404,9 @@ function buildExplorerSongDetailHtml(song) {
               }).join('')}
             </tbody>
           </table>
+          </div>
         </div>
-      ` : `<div class="py-10 text-center text-xs text-slate-400">絞り込み条件に一致する歌唱履歴がありません</div>`}
+      ` : `<div class="py-8 text-center text-xs text-slate-400">${totalSlRows === 0 ? 'LIVE・歌枠での歌唱記録はありません' : '絞り込み条件に一致する歌唱履歴がありません'}</div>`}
     </div>`;
 
   return `
@@ -1297,6 +1450,7 @@ function buildExplorerSongDetailHtml(song) {
       ${extraBadgesRowHtml}
     </div>
 
+    ${videosSectionHtml}
     ${setlistSectionHtml}
   `;
 }
@@ -1337,155 +1491,193 @@ function buildExplorerCollabDetailHtml(partner) {
   }).sort((a, b) => compareSetlistRowsByDateAndOrder(a, b, sortDir));
   _expCurrentCollabSetlistRows = filteredSetlists;
 
-  const showVideos = (explorerCollabDetailCat === 'all' || explorerCollabDetailCat === 'video') && allPartnerVideos.length > 0;
-  const showStreams = (explorerCollabDetailCat === 'all' || explorerCollabDetailCat === 'stream') && filteredStreams.length > 0;
-  const showSingings = (explorerCollabDetailCat === 'all' || explorerCollabDetailCat === 'singing') && filteredSetlists.length > 0;
+  const isAllCat = explorerCollabDetailCat === 'all';
+  const showVideos = (isAllCat || explorerCollabDetailCat === 'video') && allPartnerVideos.length > 0;
+  const showStreams = (isAllCat || explorerCollabDetailCat === 'stream') && filteredStreams.length > 0;
+  const showSingings = (isAllCat || explorerCollabDetailCat === 'singing') && filteredSetlists.length > 0;
+
+  const visibleSecCnt = (showVideos ? 1 : 0) + (showStreams ? 1 : 0) + (showSingings ? 1 : 0);
+  const videoCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('video');
+  const streamCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('stream');
+  const singingCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('singing');
+
+  const openSecCnt =
+    (showVideos && !videoCollapsed ? 1 : 0) +
+    (showStreams && !streamCollapsed ? 1 : 0) +
+    (showSingings && !singingCollapsed ? 1 : 0);
+
+  // 表示中のセクション数に応じて高さを自動調整（「すべて」で3種同時表示でも縦長にならず各枠内で快適スクロール）
+  const tableMaxHCls = (!isAllCat || visibleSecCnt <= 1 || openSecCnt <= 1)
+    ? 'max-h-[56vh]'
+    : (openSecCnt === 2 ? 'max-h-52' : 'max-h-40 sm:max-h-44');
+  const compactMultiCls = (isAllCat && visibleSecCnt >= 2) ? ' exp-compact-thumbs' : '';
+  const rowPyCls = (isAllCat && visibleSecCnt >= 2) ? 'py-1' : 'py-1.5';
+  const thumbColWCls = (isAllCat && visibleSecCnt >= 2) ? 'w-20' : 'w-24';
+
+  const buildCollabSecHeader = (secKey, titleText, catKey) => {
+    if (!isAllCat || visibleSecCnt <= 1) {
+      return `<div class="flex items-center justify-between">
+        <h4 class="text-xs sm:text-sm font-bold text-slate-800">${escapeHtml(titleText)}</h4>
+      </div>`;
+    }
+    const isCollapsed = explorerCollabCollapsedSecs.has(secKey);
+    return `<div class="flex items-center justify-between gap-2">
+      <button type="button" onclick="toggleExplorerCollabSectionCollapse('${secKey}')" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-800 hover:text-purple-700 cursor-pointer text-left" title="クリックでこのセクションを開閉">
+        <span class="text-[10px] text-purple-600 w-3 inline-block">${isCollapsed ? '▶' : '▼'}</span>
+        <span>${escapeHtml(titleText)}</span>
+      </button>
+      <button type="button" onclick="setExplorerCollabDetailCat('${catKey}')" class="px-2 py-0.5 rounded-[2px] text-[10px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap shrink-0" title="このカテゴリのみ大きく表示">単体で見る ▸</button>
+    </div>`;
+  };
 
   const videosBlockHtml = showVideos ? `
-    <div class="space-y-2 pb-4 sec-divider-b">
-      <div class="flex items-center justify-between">
-        <h4 class="text-xs sm:text-sm font-bold text-slate-800">コラボ投稿動画（${allPartnerVideos.length}本）</h4>
-      </div>
-      <div class="sec-table-wrap overflow-x-auto custom-scroll">
-        <table class="w-full text-[11px] text-left">
-          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr>
-              <th class="py-1.5 px-2 w-24"></th>
-              <th class="py-1.5 px-2">投稿日</th>
-              <th class="py-1.5 px-2">区分</th>
-              <th class="py-1.5 px-2">曲名 / タイトル</th>
-              <th class="py-1.5 px-2">Music / 共演</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${allPartnerVideos.map(({ mode, item: v }) => {
-              const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
-              const cleanTitle = cleanSingleLineField(v.title);
-              const vidUrl = String(v.url || '').trim();
-              const coMembers = getVideoCollabPartners(v).filter(p => p !== partner.name);
-              const hasSlHistory = _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
-              const badgeHtml = mode === 'full'
-                ? renderColoredBadge(`Full · ${v.type || 'Collab'}`, getFullTypeColor(v.type || 'Collab'))
-                : renderColoredBadge(`Short · ${v.category || 'Shortのみ'}`, getShortCatColor(v.category));
-              const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
-              return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}">
-                <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-                <td class="py-1.5 px-2 whitespace-nowrap">${badgeHtml}</td>
-                <td class="py-1.5 px-2 detail-title-cell">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    ${vidUrl ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${titleInner} <span class="text-[10px] text-purple-500">↗</span></a>` : titleInner}
-                    ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の歌唱履歴を開く">歌唱履歴 ▸</button>` : ''}
-                  </div>
-                </td>
-                <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
-                  <div>${escapeHtml(v.composer || '-')}</div>
-                  ${coMembers.length ? `<div class="text-[10px] text-slate-400 truncate max-w-[11rem]" title="他共演: ${escapeHtml(coMembers.join(', '))}">他: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
-                </td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
+    <div class="space-y-1.5 pb-3 sec-divider-b">
+      ${buildCollabSecHeader('video', `コラボ投稿動画（${allPartnerVideos.length}本）`, 'video')}
+      ${videoCollapsed ? '' : `
+      <div class="sec-table-wrap${compactMultiCls}">
+        <div class="exp-table-scroll ${tableMaxHCls} custom-scroll">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+              <tr>
+                <th class="py-1.5 px-2 ${thumbColWCls}"></th>
+                <th class="py-1.5 px-2">投稿日</th>
+                <th class="py-1.5 px-2">区分</th>
+                <th class="py-1.5 px-2">曲名 / タイトル</th>
+                <th class="py-1.5 px-2">Music / 共演</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${allPartnerVideos.map(({ mode, item: v }) => {
+                const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+                const cleanTitle = cleanSingleLineField(v.title);
+                const vidUrl = String(v.url || '').trim();
+                const coMembers = getVideoCollabPartners(v).filter(p => p !== partner.name);
+                const hasSlHistory = _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
+                const badgeHtml = mode === 'full'
+                  ? renderColoredBadge(`Full · ${v.type || 'Collab'}`, getFullTypeColor(v.type || 'Collab'))
+                  : renderColoredBadge(`Short · ${v.category || 'Shortのみ'}`, getShortCatColor(v.category));
+                const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+                return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}">
+                  <td class="${rowPyCls} px-2 ${thumbColWCls} whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
+                  <td class="${rowPyCls} px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
+                  <td class="${rowPyCls} px-2 whitespace-nowrap">${badgeHtml}</td>
+                  <td class="${rowPyCls} px-2 detail-title-cell">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      ${vidUrl ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${titleInner} <span class="text-[10px] text-purple-500">↗</span></a>` : titleInner}
+                      ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の楽曲カルテを開く">楽曲履歴 ▸</button>` : ''}
+                    </div>
+                  </td>
+                  <td class="${rowPyCls} px-2 text-slate-600 whitespace-nowrap">
+                    <div>${escapeHtml(v.composer || '-')}</div>
+                    ${coMembers.length ? `<div class="text-[10px] text-slate-400 truncate max-w-[11rem]" title="他共演: ${escapeHtml(coMembers.join(', '))}">他: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`}
     </div>` : '';
 
   const hasAnyStreamThumb = filteredStreams.some(s => s && String(s.thumb || '').trim() !== '');
   const streamsBlockHtml = showStreams ? `
-    <div class="space-y-2 pb-4 sec-divider-b">
-      <div class="flex items-center justify-between">
-        <h4 class="text-xs sm:text-sm font-bold text-slate-800">コラボ配信（${filteredStreams.length}枠）</h4>
-      </div>
-      <div class="sec-table-wrap overflow-x-auto max-h-80 custom-scroll">
-        <table class="w-full text-[11px] text-left">
-          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
-            <tr>
-              ${hasAnyStreamThumb ? '<th class="py-1.5 px-2 w-24"></th>' : ''}
-              <th class="py-1.5 px-2.5">日時</th>
-              <th class="py-1.5 px-2.5">配信タイトル</th>
-              <th class="py-1.5 px-2.5">タグ</th>
-              <th class="py-1.5 px-2.5 text-right">時間</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${filteredStreams.map(s => {
-              const cleanTitle = cleanSingleLineField(s.title);
-              const coMembers = getStreamCollabPartners(s).filter(p => p !== partner.name);
-              return `<tr onclick="openSingleStreamModal('${escapeJsAttr(s._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
-                ${hasAnyStreamThumb ? `<td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
-                <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
-                <td class="py-1.5 px-2.5 detail-title-cell">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>
-                    ${renderStreamLinkBadge(s, true)}
-                  </div>
-                  ${coMembers.length ? `<div class="text-[10px] text-slate-400 mt-0.5">他メンバー: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
-                </td>
-                <td class="py-1.5 px-2.5 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
-                <td class="py-1.5 px-2.5 font-mono text-right text-slate-600 whitespace-nowrap">${formatSecondsHMS(getStreamSeconds(s))}</td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
+    <div class="space-y-1.5 pb-3 ${showSingings ? 'sec-divider-b' : ''}">
+      ${buildCollabSecHeader('stream', `コラボ配信（${filteredStreams.length}枠）`, 'stream')}
+      ${streamCollapsed ? '' : `
+      <div class="sec-table-wrap${compactMultiCls}">
+        <div class="exp-table-scroll ${tableMaxHCls} custom-scroll">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+              <tr>
+                ${hasAnyStreamThumb ? `<th class="py-1.5 px-2 ${thumbColWCls}"></th>` : ''}
+                <th class="py-1.5 px-2.5">日時</th>
+                <th class="py-1.5 px-2.5">配信タイトル</th>
+                <th class="py-1.5 px-2.5">タグ</th>
+                <th class="py-1.5 px-2.5 text-right">時間</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filteredStreams.map(s => {
+                const cleanTitle = cleanSingleLineField(s.title);
+                const coMembers = getStreamCollabPartners(s).filter(p => p !== partner.name);
+                return `<tr onclick="openSingleStreamModal('${escapeJsAttr(s._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
+                  ${hasAnyStreamThumb ? `<td class="${rowPyCls} px-2 ${thumbColWCls} whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
+                  <td class="${rowPyCls} px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
+                  <td class="${rowPyCls} px-2.5 detail-title-cell">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>
+                      ${renderStreamLinkBadge(s, true)}
+                    </div>
+                    ${coMembers.length ? `<div class="text-[10px] text-slate-400 mt-0.5">他メンバー: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
+                  </td>
+                  <td class="${rowPyCls} px-2.5 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
+                  <td class="${rowPyCls} px-2.5 font-mono text-right text-slate-600 whitespace-nowrap">${formatSecondsHMS(getStreamSeconds(s))}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`}
     </div>` : '';
 
   const singingsBlockHtml = showSingings ? `
-    <div class="space-y-2">
-      <div class="flex items-center justify-between">
-        <h4 class="text-xs sm:text-sm font-bold text-slate-800">LIVE・歌枠 コラボ歌唱曲（${filteredSetlists.length}曲）</h4>
-      </div>
-      <div class="sec-table-wrap overflow-x-auto max-h-80 custom-scroll">
-        <table class="w-full text-[11px] text-left">
-          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
-            <tr>
-              <th class="py-1.5 px-2.5">日付</th>
-              <th class="py-1.5 px-2 text-center w-16">曲順</th>
-              <th class="py-1.5 px-2.5">曲名</th>
-              <th class="py-1.5 px-2.5">種別</th>
-              <th class="py-1.5 px-2.5">配信 / LIVE タイトル</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${filteredSetlists.map((r, rIdx) => {
-              const excl = isSetlistRowExcluded(r);
-              const hasOrd = hasValidTrackOrder(r);
-              const ordTxt = hasOrd ? formatTrackOrderBadge(r) : '-';
-              const pos = getRowPositionFlags(r);
-              const ordCls = !hasOrd ? 'text-slate-300' : (pos.isEncore ? 'text-rose-600 font-bold' : (pos.isLastMain ? 'text-indigo-600 font-bold' : 'text-purple-700 font-bold'));
-              const totalSuffixHtml = (hasOrd && pos.mainSetTotal) ? `<span class="text-[9.5px] text-slate-400 font-normal ml-0.5">/${pos.mainSetTotal}</span>` : '';
-              const cleanSong = cleanSingleLineField(r.title);
-              const cleanStream = cleanSingleLineField(r.streamTitle) || '(無題)';
-              const coMembers = splitPersonNames(r.collab || '').filter(p => !isExplorerSelfPerson(p) && p !== partner.name);
+    <div class="space-y-1.5">
+      ${buildCollabSecHeader('singing', `LIVE・歌枠 コラボ歌唱曲（${filteredSetlists.length}曲）`, 'singing')}
+      ${singingCollapsed ? '' : `
+      <div class="sec-table-wrap">
+        <div class="exp-table-scroll ${tableMaxHCls} custom-scroll">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+              <tr>
+                <th class="py-1.5 px-2.5">日付</th>
+                <th class="py-1.5 px-2 text-center w-16">曲順</th>
+                <th class="py-1.5 px-2.5">曲名</th>
+                <th class="py-1.5 px-2.5">種別</th>
+                <th class="py-1.5 px-2.5">配信 / LIVE タイトル</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filteredSetlists.map((r, rIdx) => {
+                const excl = isSetlistRowExcluded(r);
+                const hasOrd = hasValidTrackOrder(r);
+                const ordTxt = hasOrd ? formatTrackOrderBadge(r) : '-';
+                const pos = getRowPositionFlags(r);
+                const ordCls = !hasOrd ? 'text-slate-300' : (pos.isEncore ? 'text-rose-600 font-bold' : (pos.isLastMain ? 'text-indigo-600 font-bold' : 'text-purple-700 font-bold'));
+                const totalSuffixHtml = (hasOrd && pos.mainSetTotal) ? `<span class="text-[9.5px] text-slate-400 font-normal ml-0.5">/${pos.mainSetTotal}</span>` : '';
+                const cleanSong = cleanSingleLineField(r.title);
+                const cleanStream = cleanSingleLineField(r.streamTitle) || '(無題)';
+                const coMembers = splitPersonNames(r.collab || '').filter(p => !isExplorerSelfPerson(p) && p !== partner.name);
 
-              return `<tr onclick="openExplorerSetlistSessionModal(${rIdx}, true)" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでこの日のセットリスト全体を表示">
-                <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(r.dateStr)}</td>
-                <td class="py-1.5 px-2 font-mono text-center whitespace-nowrap ${ordCls}">${escapeHtml(ordTxt)}${totalSuffixHtml}</td>
-                <td class="py-1.5 px-2.5 detail-title-cell">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanSong)}')" class="font-bold text-slate-800 hover:text-purple-700 hover:underline text-left cursor-pointer" title="クリックで「${escapeHtml(cleanSong)}」の楽曲履歴へ移動">${renderExcludedTitleHtml(cleanSong, excl, '回数除外')}</button>
-                    ${renderOneChorusBadge(r.isOneChorus)}
-                  </div>
-                  ${coMembers.length ? `<div class="text-[10px] text-slate-400">他: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
-                </td>
-                <td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}</td>
-                <td class="py-1.5 px-2.5 detail-title-cell text-slate-600"><div class="detail-title-clamp" title="${escapeHtml(cleanStream)}">${escapeHtml(cleanStream)}</div></td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
+                return `<tr onclick="openExplorerSetlistSessionModal(${rIdx}, true)" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでこの日のセットリスト全体を表示">
+                  <td class="${rowPyCls} px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(r.dateStr)}</td>
+                  <td class="${rowPyCls} px-2 font-mono text-center whitespace-nowrap ${ordCls}">${escapeHtml(ordTxt)}${totalSuffixHtml}</td>
+                  <td class="${rowPyCls} px-2.5 detail-title-cell">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanSong)}')" class="font-bold text-slate-800 hover:text-purple-700 hover:underline text-left cursor-pointer" title="クリックで「${escapeHtml(cleanSong)}」の楽曲履歴へ移動">${renderExcludedTitleHtml(cleanSong, excl, '回数除外')}</button>
+                      ${renderOneChorusBadge(r.isOneChorus)}
+                    </div>
+                    ${coMembers.length ? `<div class="text-[10px] text-slate-400">他: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
+                  </td>
+                  <td class="${rowPyCls} px-2.5 whitespace-nowrap">${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}</td>
+                  <td class="${rowPyCls} px-2.5 detail-title-cell text-slate-600"><div class="detail-title-clamp" title="${escapeHtml(cleanStream)}">${escapeHtml(cleanStream)}</div></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`}
     </div>` : '';
 
   const nothingShown = !showVideos && !showStreams && !showSingings;
 
   return `
-    <div class="pb-3.5 sec-divider-b space-y-2.5">
+    <div class="pb-3 sec-divider-b space-y-2">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(partner.name)}</h3>
         <span class="text-[11px] font-mono text-slate-400">初共演 ${escapeHtml(partner.firstDateStr || '-')} 〜 最新 ${escapeHtml(partner.latestDateStr || '-')}</span>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-0.5">
         <div class="pr-2 sm:border-r sec-divider-r">
           <div class="text-[10.5px] font-bold text-fuchsia-600">コラボ動画</div>
           <div class="mt-0.5 flex items-baseline gap-1">
@@ -1528,15 +1720,17 @@ function buildExplorerCollabDetailHtml(partner) {
         <button type="button" onclick="setExplorerCollabDetailCat('singing')" class="${explorerCollabDetailCat === 'singing' ? 'seg-sm-on' : 'seg-sm-off'}">歌唱曲 (${partner.setlistRows.length})</button>
       </div>
       <div class="flex items-center gap-1.5 ml-auto">
-        <input id="expCollabInnerSearch" type="text" value="${escapeHtml(innerQ)}" oninput="onExplorerCollabInnerSearch(this)" placeholder="活動内を絞り込み..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
+        <input id="expCollabInnerSearch" type="text" value="${escapeHtml(innerQ)}" oninput="onExplorerCollabInnerSearch(this)" placeholder="活動内を絞り込み..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-32 sm:w-44" />
         <button type="button" onclick="toggleExplorerCollabDetailSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">日付：${sortDir === 'desc' ? '降順' : '昇順'} ${sortArrow}</button>
       </div>
     </div>
 
     ${nothingShown ? '<div class="py-12 text-center text-xs text-slate-400">該当するコラボデータがありません</div>' : ''}
-    ${videosBlockHtml}
-    ${streamsBlockHtml}
-    ${singingsBlockHtml}
+    <div class="space-y-3">
+      ${videosBlockHtml}
+      ${streamsBlockHtml}
+      ${singingsBlockHtml}
+    </div>
   `;
 }
 
@@ -1611,7 +1805,8 @@ function buildExplorerCreatorDetailHtml(creator) {
         <button type="button" onclick="toggleExplorerCreditDetailSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">投稿日：${sortDir === 'desc' ? '降順' : '昇順'} ${sortArrow}</button>
       </div>
 
-      <div class="sec-table-wrap overflow-x-auto max-h-[60vh] custom-scroll">
+      <div class="sec-table-wrap">
+        <div class="exp-table-scroll max-h-[58vh] custom-scroll">
         <table class="w-full text-[11px] text-left">
           <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
             <tr>
@@ -1640,7 +1835,7 @@ function buildExplorerCreatorDetailHtml(creator) {
                 <td class="py-1.5 px-2 detail-title-cell">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     ${vidUrl ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${titleInner} <span class="text-[10px] text-purple-500">↗</span></a>` : titleInner}
-                    ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲のLIVE・歌枠での歌唱履歴を開く">歌唱履歴 ▸</button>` : ''}
+                    ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の楽曲カルテを開く">楽曲履歴 ▸</button>` : ''}
                   </div>
                 </td>
                 <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
@@ -1651,6 +1846,7 @@ function buildExplorerCreatorDetailHtml(creator) {
             }).join('')}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   `;

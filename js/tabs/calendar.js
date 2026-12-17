@@ -1,7 +1,13 @@
 // =========================================================================
 // 16. TAB 7: 📅 自動連携カレンダー（Excelデータ自動マッピング）
 // =========================================================================
-let autoCalViewMode = 'month'; // 'month' | 'year'
+function isAutoCalMobileViewport() {
+  if (typeof window === 'undefined') return false;
+  if (window.matchMedia) return window.matchMedia('(max-width: 767px)').matches;
+  return window.innerWidth < 768;
+}
+let autoCalViewMode = isAutoCalMobileViewport() ? 'compact' : 'month'; // 'month' | 'compact' | 'year'
+let autoCalViewModeManual = false;
 let autoCalYear = 2026;
 let autoCalMonth = new Date().getMonth() + 1;
 let autoCalFilterOpen = false;
@@ -344,7 +350,16 @@ function renderAutoCalChipHtml(it, isYearView = false) {
   </button>`;
 }
 
+function autoCalDrillIntoMonth(m) {
+  autoCalSelectMonth(m);
+  const targetMode = autoCalViewModeManual && autoCalViewMode !== 'year'
+    ? autoCalViewMode
+    : (isAutoCalMobileViewport() ? 'compact' : 'month');
+  setAutoCalViewMode(targetMode);
+}
+
 function setAutoCalViewMode(mode) {
+  autoCalViewModeManual = true;
   autoCalViewMode = (mode === 'year' || mode === 'compact') ? mode : 'month';
   ['month', 'compact', 'year'].forEach(m => {
     const b = document.getElementById(`autoCalViewBtn-${m}`);
@@ -629,6 +644,9 @@ function autoCalApplyPreset(preset) {
 }
 
 function renderAutoCalendarSection() {
+  if (!autoCalViewModeManual) {
+    autoCalViewMode = isAutoCalMobileViewport() ? 'compact' : 'month';
+  }
   autoCalFetchHolidays(autoCalYear);
 
   const yearLabel = document.getElementById('autoCalYearLabel');
@@ -650,10 +668,17 @@ function renderAutoCalendarSection() {
       const m = i + 1;
       const active = m === autoCalMonth;
       const cls = active
-        ? 'px-1.5 py-0.5 text-[11px] font-bold text-purple-700 border-b-2 border-purple-600 cursor-pointer whitespace-nowrap'
-        : 'px-1.5 py-0.5 text-[11px] font-bold text-slate-600 hover:text-purple-700 border-b-2 border-transparent cursor-pointer whitespace-nowrap';
-      return `<button type="button" onclick="autoCalSelectMonth(${m})" class="${cls}">${m}月</button>`;
+        ? 'px-1.5 py-0.5 text-[11px] font-bold text-purple-700 border-b-2 border-purple-600 cursor-pointer whitespace-nowrap shrink-0'
+        : 'px-1.5 py-0.5 text-[11px] font-bold text-slate-600 hover:text-purple-700 border-b-2 border-transparent cursor-pointer whitespace-nowrap shrink-0';
+      return `<button type="button" ${active ? 'data-cal-month-active="1"' : ''} onclick="autoCalSelectMonth(${m})" class="${cls}">${m}月</button>`;
     }).join('');
+    requestAnimationFrame(() => {
+      const activeBtn = monthPillsEl.querySelector('[data-cal-month-active="1"]');
+      if (activeBtn && monthPillsEl.scrollWidth > monthPillsEl.clientWidth) {
+        const targetLeft = activeBtn.offsetLeft - (monthPillsEl.clientWidth - activeBtn.offsetWidth) / 2;
+        monthPillsEl.scrollLeft = Math.max(0, targetLeft);
+      }
+    });
   }
 
   renderAutoCalThumbFilters();
@@ -735,7 +760,8 @@ function buildAutoCalMonthHtml(year, month) {
   const daysInMonth = new Date(year, month, 0).getDate();
   const dows = ['日', '月', '火', '水', '木', '金', '土'];
 
-  let html = `<table class="cal-month-table text-xs">
+  const compactTblCls = autoCalViewMode === 'compact' ? ' cal-is-compact' : '';
+  let html = `<table class="cal-month-table${compactTblCls} text-xs">
     <thead>
       <tr>`;
   dows.forEach((d, idx) => {
@@ -794,7 +820,7 @@ function buildAutoCalYearHtml(year) {
       <tr>
         <th class="cal-sticky-corner py-2 px-1 text-center font-black">日</th>`;
   for (let m = 1; m <= 12; m++) {
-    html += `<th class="cal-sticky-month py-2 px-2 text-center font-black border-l border-purple-100 cursor-pointer hover:underline" onclick="autoCalSelectMonth(${m}); setAutoCalViewMode('month');" title="${m}月の月間表示へ切替">${m}月</th>`;
+    html += `<th class="cal-sticky-month py-2 px-2 text-center font-black border-l border-purple-100 cursor-pointer hover:underline" onclick="autoCalDrillIntoMonth(${m})" title="${m}月の月間表示へ切替">${m}月</th>`;
   }
   html += `</tr></thead><tbody>`;
 
