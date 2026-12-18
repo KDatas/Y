@@ -194,4 +194,3 @@ function buildSampleData() {
 
   return { streams, fullVideos, shortVideos, setlist, events };
 }
-

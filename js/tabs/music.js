@@ -317,8 +317,6 @@ function renderMusicTablesOnly() {
   }
 }
 
-
-
 function calcAveragePostIntervalDays(items) {
   if (!items || items.length < 2) return null;
   const times = items
@@ -534,7 +532,6 @@ function openSingleVideoModal(mode, uid) {
   showVideoDetailModal(label, [v], mode);
 }
 
-
 // =========================================================================
 // MVジャケット風ギャラリー表示（動画・ショートタブ）
 // =========================================================================
@@ -564,17 +561,6 @@ function setMusicGalleryScope(scope) {
   renderMusicGallery();
 }
 
-function toggleMusicGallerySeasonGroup() {
-  musicGallerySeasonGroup = !musicGallerySeasonGroup;
-  const b = document.getElementById('mvGalSeasonBtn');
-  if (b) {
-    b.className = musicGallerySeasonGroup
-      ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-purple-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap'
-      : 'px-2 py-1 rounded-lg text-[11px] font-bold border border-purple-200 text-purple-700 hover:bg-purple-50 transition cursor-pointer whitespace-nowrap';
-  }
-  renderMusicGallery();
-}
-
 function setMusicGalleryCols(cols) {
   musicGalleryCols = cols;
   [3, 4, 5].forEach(n => {
@@ -591,29 +577,6 @@ function toggleMusicGallerySort() {
   renderMusicGallery();
 }
 
-function normalizeMusicCrossTitle(raw) {
-  let s = String(raw || '').toLowerCase();
-  // 括弧内の補足を除去（例: (Cover), (Solo), (Collab), 【歌ってみた】等）
-  s = s.replace(/[（(][^）)]*(?:cover|solo|collab|original|live|short|mv|ver|歌ってみた|カバー|オリジナル)[^）)]*[）)]/gi, '');
-  s = s.replace(/【[^】]*(?:歌ってみた|カバー|オリジナル|short|mv)[^】]*】/gi, '');
-  s = s.replace(/\bshort\b/gi, '');
-  s = s.replace(/[\s\u3000\r\n!！?？「」『』【】()（）\[\]・.,、。~〜ー\-_…'"\x60\/／]+/g, '');
-  return s;
-}
-
-function getMusicGallerySeasonMeta(month) {
-  if (month >= 1 && month <= 3) return { key: 'Q1', order: 1, label: '1〜3月（冬〜早春）' };
-  if (month >= 4 && month <= 6) return { key: 'Q2', order: 2, label: '4〜6月（春〜初夏）' };
-  if (month >= 7 && month <= 9) return { key: 'Q3', order: 3, label: '7〜9月（夏）' };
-  return { key: 'Q4', order: 4, label: '10〜12月（秋〜冬）' };
-}
-
-function openGalleryCrossSetlist(normKey, displayTitle) {
-  const rows = (window._musicGalSetlistMap && window._musicGalSetlistMap[normKey]) || [];
-  if (!rows.length) return;
-  showSetlistDetailModal(`「${displayTitle}」 歌唱履歴`, rows);
-}
-
 function renderMusicGallery() {
   const wrap = document.getElementById('musicGalleryGridContainer');
   const badge = document.getElementById('mvGalCountBadge');
@@ -622,24 +585,6 @@ function renderMusicGallery() {
   const q = (document.getElementById('mvGalSearchInput')?.value || '').trim().toLowerCase();
   const yearFulls = filterBySelectedYear(appData.fullVideos);
   const yearShorts = filterBySelectedYear(appData.shortVideos);
-
-  // Setlist & Short クロス集計マップ構築
-  const slRows = filterBySelectedYear(appData.setlist).filter(r => !isSetlistRowExcluded(r));
-  const slMap = {};
-  slRows.forEach(r => {
-    const k = normalizeMusicCrossTitle(r.title);
-    if (!k) return;
-    if (!slMap[k]) slMap[k] = [];
-    slMap[k].push(r);
-  });
-  window._musicGalSetlistMap = slMap;
-
-  const shortCountByNorm = {};
-  yearShorts.filter(s => !s.isExcluded).forEach(s => {
-    const k = normalizeMusicCrossTitle(s.title);
-    if (!k) return;
-    shortCountByNorm[k] = (shortCountByNorm[k] || 0) + 1;
-  });
 
   let items = [];
   if (musicGalleryScope === 'full' || musicGalleryScope === 'all') {
@@ -719,11 +664,9 @@ function renderMusicGallery() {
     const thumbAreaHtml = thumbSrc
       ? `<img src="${escapeHtml(thumbSrc)}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
          <div class="hidden w-full h-full flex flex-col items-center justify-center mv-thumb-fallback">
-           <span class="text-2xl opacity-70">${it.mode === 'full' ? '' : ''}</span>
            <span class="text-[10px] font-bold opacity-75 mt-1">${escapeHtml(it.badgeLabel)}</span>
          </div>`
       : `<div class="w-full h-full flex flex-col items-center justify-center mv-thumb-fallback">
-           <span class="text-2xl opacity-70">${it.mode === 'full' ? '' : ''}</span>
            <span class="text-[10px] font-bold opacity-75 mt-1">${escapeHtml(it.badgeLabel)}</span>
          </div>`;
 
@@ -748,49 +691,5 @@ function renderMusicGallery() {
     </div>`;
   };
 
-  if (!musicGallerySeasonGroup) {
-    wrap.innerHTML = `<div class="grid ${gridColsCls} gap-3">${items.map(renderCard).join('')}</div>`;
-    return;
-  }
-
-  // 季節グルーピング（全期間モード時は年度別グルーピング）
-  const sections = [];
-  if (selectedYear === 'all') {
-    const byYear = {};
-    items.forEach(it => {
-      if (!byYear[it.year]) byYear[it.year] = [];
-      byYear[it.year].push(it);
-    });
-    const yKeys = Object.keys(byYear).map(Number).sort((a, b) => musicGallerySort === 'desc' ? b - a : a - b);
-    yKeys.forEach(y => {
-      sections.push({ label: `${y}年`, items: byYear[y] });
-    });
-  } else {
-    const bySeason = {};
-    items.forEach(it => {
-      const sm = getMusicGallerySeasonMeta(it.month);
-      if (!bySeason[sm.key]) bySeason[sm.key] = { meta: sm, items: [] };
-      bySeason[sm.key].items.push(it);
-    });
-    Object.values(bySeason)
-      .sort((a, b) => musicGallerySort === 'desc' ? b.meta.order - a.meta.order : a.meta.order - b.meta.order)
-      .forEach(sec => {
-        sections.push({ label: sec.meta.label, items: sec.items });
-      });
-  }
-
-  wrap.innerHTML = `<div class="space-y-4">
-    ${sections.map(sec => {
-      const vc = sec.items.filter(x => !x.isExcluded).length;
-      return `<div>
-        <div class="flex items-center justify-between gap-2 mb-2 pb-1 border-b border-purple-100">
-          <span class="text-xs font-black text-purple-800">${escapeHtml(sec.label)}</span>
-          <span class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold">${vc === sec.items.length ? `${sec.items.length}本` : `${vc}本 (全${sec.items.length}件)`}</span>
-        </div>
-        <div class="grid ${gridColsCls} gap-3">
-          ${sec.items.map(renderCard).join('')}
-        </div>
-      </div>`;
-    }).join('')}
-  </div>`;
+  wrap.innerHTML = `<div class="grid ${gridColsCls} gap-3">${items.map(renderCard).join('')}</div>`;
 }

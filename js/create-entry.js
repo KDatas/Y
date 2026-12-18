@@ -16,7 +16,6 @@
   let activeSuggestIdx = -1;
   let currentSuggestItems = [];
   let editingSetlistSession = null;
-  let finderSetlistSessionsMap = {};
   let finderSetlistSessionsList = [];
   let collabMergeSelectedSet = new Set();
   let collabMergeSortMode = 'variant'; // 'variant' | 'count' | 'name'
@@ -328,7 +327,6 @@
 
             <!-- Setlist 新規登録・セッション編集共通：複数曲ビルダー（候補選択・曲順手打ち対応） -->
             <div id="editBulkSongsWrap" class="hidden space-y-2">
-              <textarea id="editFieldBulkSongs" rows="1" class="hidden"></textarea>
               <div id="slBuilderRoot" class="space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <label class="font-bold text-slate-600">歌唱曲リスト</label>
@@ -437,8 +435,6 @@
                 </div>
               </div>
             </div>
-
-            <div id="editFieldExtraWrap" class="hidden"><input id="editFieldExtra" type="text" /></div>
 
             <!-- 単一Setlist曲編集時のワンコーラスフラグ -->
             <div id="editSingleOneChorusWrap" class="hidden flex items-center gap-2 pt-1">
@@ -1209,7 +1205,6 @@
     renderEditFinderList();
   };
 
-
   function addIgnoredVariantSignature(subMode, sig, labelForToast = '') {
     if (!sig) return;
     const store = ensureIgnoredVariantsStore();
@@ -1919,9 +1914,6 @@
         .filter(s => !q || `${s.dateStr} ${s.streamTitle} ${s.type} ${s.rows.map(x => `${x.title} ${x.collab || ''}`).join(' ')}`.toLowerCase().includes(q))
         .sort((a, b) => b.sortKey.localeCompare(a.sortKey) || a.streamTitle.localeCompare(b.streamTitle, 'ja'));
 
-      finderSetlistSessionsMap = {};
-      sessions.forEach(s => { finderSetlistSessionsMap[s.key] = s; });
-
       if (cntBadge) cntBadge.textContent = `${sessions.length}件`;
       if (!sessions.length) {
         finderSetlistSessionsList = [];
@@ -2114,7 +2106,6 @@
     fill('dlMergeSongTitles', allSongTitles);
     updateStreamLiveTitleSuggestions();
   }
-
 
   // -----------------------------------------------------------------------
   // 5.2 複数人コラボ＆クレジット候補選択（2人目以降も候補から連続選択＋誤登録名の削除）
@@ -2528,7 +2519,6 @@
     }
   }
 
-
   // -----------------------------------------------------------------------
   // 5.8 個別配信フォーム内の配信リンク（枠取り直し・つなぎ直し）設定UI
   // -----------------------------------------------------------------------
@@ -2837,7 +2827,6 @@
   function configureModalFieldsForKind(kind) {
     currentModalKind = kind;
     updateRootModeTabButtons();
-    setHidden('editFinderView', false);
     setHidden('editFinderView', true);
     setHidden('editFormView', false);
 
@@ -3102,11 +3091,6 @@
     showToast(val ? `全曲のコラボに「${val}」を反映しました` : '全曲のコラボをクリアしました');
   };
 
-  function syncHiddenBulkTextarea() {
-    const ta = el('editFieldBulkSongs');
-    if (ta) ta.value = slBuilderRows.map(r => String(r.title || '').replace(/[\r\n]+/g, ' ').trim()).filter(Boolean).join('\n');
-  }
-
   window.autoNumberSlBuilderRows = function () {
     slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
     renderSlBuilderRows();
@@ -3244,7 +3228,6 @@
       inp.addEventListener('input', () => {
         slBuilderRows[idx].title = inp.value;
         if (statusBox) statusBox.innerHTML = buildSongMatchStatusHtml(inp.value, 'applyRowCanonicalSong', idx);
-        syncHiddenBulkTextarea();
       });
       bindSongSuggestEvents(
         inp,
@@ -3252,7 +3235,6 @@
           inp.value = selectedTitle;
           slBuilderRows[idx].title = selectedTitle;
           if (statusBox) statusBox.innerHTML = buildSongMatchStatusHtml(selectedTitle, 'applyRowCanonicalSong', idx);
-          syncHiddenBulkTextarea();
           if (idx + 1 < titleInputs.length) titleInputs[idx + 1].focus();
           else addSlBuilderRow(true);
         },
@@ -3264,7 +3246,6 @@
       );
     });
 
-    syncHiddenBulkTextarea();
   }
 
   function openEditSetlistSessionObj(sess) {
@@ -3313,12 +3294,6 @@
     openEditSetlistSessionObj(sess);
   };
 
-  window.openEditSetlistSession = function (sessionKey) {
-    const sess = finderSetlistSessionsMap && finderSetlistSessionsMap[sessionKey];
-    if (!sess) return;
-    openEditSetlistSessionObj(sess);
-  };
-
   // -----------------------------------------------------------------------
   // 7. 新規登録を開く / 個別編集を開く
   // -----------------------------------------------------------------------
@@ -3340,7 +3315,6 @@
     el('editDurS').value = '';
     el('editFieldTitle').value = '';
     el('editFieldStreamTitle').value = '';
-    el('editFieldBulkSongs').value = '';
     el('editFieldUrl').value = '';
     el('editFieldComposer').value = '';
     el('editFieldPlatform').value = 'YouTube';
@@ -3436,7 +3410,6 @@
 
     el('editFieldTitle').value = item.title || '';
     el('editFieldStreamTitle').value = item.streamTitle || '';
-    el('editFieldBulkSongs').value = '';
     el('editFieldUrl').value = item.url || '';
     el('editFieldComposer').value = item.composer || '';
     el('editFieldPlatform').value = item.platform || 'YouTube';
@@ -3825,7 +3798,6 @@
       updateSessionBadgeUI();
       populateDatalists();
       el('editFieldTitle').value = '';
-      el('editFieldBulkSongs').value = '';
       if (el('editFieldCollab')) el('editFieldCollab').value = '';
       if (el('editFieldVocal')) el('editFieldVocal').value = '雪見';
       if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;

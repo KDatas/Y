@@ -78,27 +78,6 @@ function setSetlistMode(mode) {
   filterSetlistDisplay();
 }
 
-function collectUniqueCollabNames(rows) {
-  const names = [];
-  (rows || []).forEach(r => {
-    if (r && r.collab) {
-      splitPersonNames(r.collab).forEach(n => {
-        if (n && !names.includes(n)) names.push(n);
-      });
-    }
-  });
-  return names;
-}
-
-function renderGroupOneChorusSummaryBadge(rows) {
-  const arr = rows || [];
-  if (!arr.length) return '';
-  const oneCnt = arr.filter(r => r && r.isOneChorus).length;
-  if (oneCnt === 0) return '';
-  if (oneCnt === arr.length) return renderOneChorusBadge(true, 'ワンコーラス');
-  return renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`);
-}
-
 function renderSingingSection() {
   const setlists = filterBySelectedYear(appData.setlist)
     .filter(r => matchesSetlistScope(r, setlistAnalyticsScope) && matchesSetlistChorusFilter(r));
@@ -640,8 +619,6 @@ function renderSetlistLogsTable() {
       ? b.sortKey.localeCompare(a.sortKey)
       : a.sortKey.localeCompare(b.sortKey));
 
-  window._setlistLogSessionMap = {};
-  filtered.forEach(s => { window._setlistLogSessionMap[s.key] = s; });
   window._setlistLogSessionsList = filtered;
 
   const tbody = document.getElementById('setlistLogsTableBody');
@@ -677,12 +654,6 @@ function openSetlistUniqueCardByIdx(idx, isUnsung = false) {
 
 function openSetlistLogSessionByIdx(idx) {
   const sess = window._setlistLogSessionsList && window._setlistLogSessionsList[idx];
-  if (!sess) return;
-  showSetlistDetailModal(`${sess.dateStr} ${cleanSingleLineField(sess.streamTitle)}`, sortSessionSetlistRows(sess.songs));
-}
-
-function openSetlistLogSessionModal(sessKey) {
-  const sess = window._setlistLogSessionMap && window._setlistLogSessionMap[sessKey];
   if (!sess) return;
   showSetlistDetailModal(`${sess.dateStr} ${cleanSingleLineField(sess.streamTitle)}`, sortSessionSetlistRows(sess.songs));
 }

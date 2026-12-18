@@ -87,10 +87,6 @@ function isEncoreTrackOrder(ord) {
   return /^(?:en|enc|encore|アンコール)/i.test(String(ord).trim().normalize('NFKC'));
 }
 
-function isOpeningTrackOrder(ord) {
-  return parseNumericMainTrackOrder(ord) === 1;
-}
-
 function getExplorerSessionKey(r) {
   if (!r) return '';
   const tp = normalizeSetlistType(r.type);

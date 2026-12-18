@@ -91,7 +91,6 @@ function parseDurationSeconds(val) {
   return 0;
 }
 
-
 function normalizeThumbMatchTitle(str) {
   return String(str || '')
     .toLowerCase()
@@ -508,4 +507,3 @@ function updateLoadedStatusUI() {
     updateEmbeddedThumbCountBadge();
   }
 }
-

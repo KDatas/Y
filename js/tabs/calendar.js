@@ -218,7 +218,6 @@ function renderAutoCalThumbFilters() {
   }
 }
 
-
 // ライトモード用：背景色（日曜ピンク・土曜ブルー等）と混ざってグレーに濁らないよう白ベースの不透明パステル色を生成
 function blendHexWithWhite(hex, ratio = 0.10) {
   const m = String(hex || '#7c3aed').trim().match(/^#?([0-9a-fA-F]{6})/);
@@ -264,7 +263,7 @@ function getCompactCalItemMeta(it) {
   if (it.source === 'event') {
     return { ...AUTO_CAL_COMPACT_PALETTE.event, badge: getCompactEventBadgeLabel(it.raw) };
   }
-  // 配信：歌枠 / ゲーム / 雑談 / 企画（それ以外の全部）
+  // 配信：歌枠 / ゲーム / 雑談（スペース・YoutubeLive含む） / 企画（それ以外の全部）
   const tags = Array.isArray(it.tags) ? it.tags : [];
   if (tags.some(t => /歌枠|カラオケ|弾き語り/i.test(t)) || (it.raw && typeof isSingingStream === 'function' && isSingingStream(it.raw))) {
     return AUTO_CAL_COMPACT_PALETTE.singing;
@@ -272,8 +271,13 @@ function getCompactCalItemMeta(it) {
   if (tags.some(t => /ゲーム/i.test(t))) {
     return AUTO_CAL_COMPACT_PALETTE.game;
   }
-  const hasNonChatSpecial = tags.some(t => !/^(雑談|別枠|youtubelive)$/i.test(String(t || '').trim()));
-  if (!hasNonChatSpecial && (tags.length === 0 || tags.some(t => /雑談/i.test(t)))) {
+  const CHAT_EQUIV_TAG_RE = /^(雑談|スペース|space|youtubelive|youtube\s*live)$/i;
+  const NEUTRAL_META_TAG_RE = /^(別枠|削除済)$/i;
+  const hasProjectTag = tags.some(t => {
+    const s = String(t || '').trim();
+    return s !== '' && !CHAT_EQUIV_TAG_RE.test(s) && !NEUTRAL_META_TAG_RE.test(s);
+  });
+  if (!hasProjectTag) {
     return AUTO_CAL_COMPACT_PALETTE.chat;
   }
   return AUTO_CAL_COMPACT_PALETTE.project;
@@ -752,7 +756,6 @@ function renderAutoCalFilters() {
 
 function renderAutoCalBody() {
   const container = document.getElementById('autoCalBodyContainer');
-  const countBadge = document.getElementById('autoCalCountBadge');
   if (!container) return;
 
   const rawItems = getAutoCalYearRawItems(autoCalYear);
@@ -769,14 +772,9 @@ function renderAutoCalBody() {
     arr.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
   });
 
-  if (autoCalViewMode === 'month') {
-    const monthItems = visibleItems.filter(it => it.month === autoCalMonth);
-    if (countBadge) countBadge.textContent = `${autoCalYear}年${autoCalMonth}月：${monthItems.length}件`;
-    container.innerHTML = buildAutoCalMonthHtml(autoCalYear, autoCalMonth);
-  } else {
-    if (countBadge) countBadge.textContent = `${autoCalYear}年：${visibleItems.length}件`;
-    container.innerHTML = buildAutoCalYearHtml(autoCalYear);
-  }
+  container.innerHTML = autoCalViewMode === 'month'
+    ? buildAutoCalMonthHtml(autoCalYear, autoCalMonth)
+    : buildAutoCalYearHtml(autoCalYear);
 }
 
 function buildAutoCalMonthHtml(year, month) {

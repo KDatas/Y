@@ -5,7 +5,6 @@ function renderArchiveSection() {
   renderArchiveComparison();
 }
 
-
 function setArchiveCompareMode(mode) {
   archiveCompareMode = mode;
   const bM = document.getElementById('cmpModeBtn-monthly');
@@ -627,8 +626,6 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     }
   });
 }
-
-
 
 function calcYearStreakDays(yearNum) {
   const valid = (appData.streams || []).filter(s => s.year === yearNum && !s.isError);

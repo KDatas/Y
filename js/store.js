@@ -22,7 +22,6 @@ let radarScaleMode = 'pair';
 let styleShiftMode = 'time';
 let archiveCompareMode = 'monthly';
 let styleShiftUnitMode = 'count';
-let streamViewMode = 'time';
 let streamHeatmapRowAxis = 'time';
 let streamHeatmapColAxis = 'dow';
 let streamHeatmapMetric = 'count';
@@ -32,7 +31,6 @@ let streamSummaryAvgMode = 'overall';
 let streamTop10Mode = 'longest';
 let streamTop10MergeLinked = true;
 let setlistLogNoOrderOnly = false;
-let streamLegendAllHidden = false;
 let streamLogMonthFilter = 'all';
 let streamLogViewMode = 'list';        // 'list' | 'gallery'
 let streamGalleryCols = 5;             // 3 | 4 | 5
@@ -47,7 +45,6 @@ let activeCreditKey = 'composer';
 let musicRankingMode = 'collab';
 let musicViewMode = 'list';          // 'list' | 'gallery'
 let musicGalleryScope = 'all';       // 'full' | 'short' | 'all'
-let musicGallerySeasonGroup = false;  // 季節（四半期）グルーピング ON/OFF
 let musicGalleryCols = 5;            // 3 | 4 | 5
 let musicGallerySort = 'desc';       // 'desc' | 'asc'
 let setlistAnalyticsScope = 'stream';
@@ -140,7 +137,6 @@ function executeResetData() {
   showToast('🗑️ 初期サンプルデータに戻しました');
 }
 
-
 async function loadHostedDefaultData(forceOverwrite = false) {
   try {
     const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -197,7 +193,6 @@ async function reloadHostedDefaultData() {
     showToast('⚠️ ./data/default_data.json にデータが見つかりません');
   }
 }
-
 
 // =========================================================================
 // 4-B. 埋め込み画像の外部ファイル分離（作業フォルダ直接保存 ＆ ZIP出力）

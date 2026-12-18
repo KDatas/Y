@@ -29,19 +29,6 @@ body {
 .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: #9333ea;
 }
-.tab-btn-active {
-  background: linear-gradient(135deg, #7c5cc4 0%, #9472db 100%);
-  color: #ffffff;
-  box-shadow: 0 3px 10px -2px rgba(124, 92, 196, 0.28);
-}
-.tab-btn-idle {
-  color: #475569;
-  background: transparent;
-}
-.tab-btn-idle:hover {
-  background: #f3e8ff;
-  color: #6b21a8;
-}
 .drop-active {
   border-color: #9333ea !important;
   background-color: #faf5ff !important;
@@ -58,7 +45,6 @@ body {
   border: 1px solid #cbd5e1;
   color: #94a3b8;
 }
-
 
 /* ライトモード時のクリア＆目に優しいトーン調整（html:not(.dark)） */
 html:not(.dark) .bg-purple-700 { background-color: #7c5cc4 !important; }
@@ -93,13 +79,6 @@ html.dark .custom-scroll::-webkit-scrollbar-thumb {
 }
 html.dark .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: #7e22ce;
-}
-html.dark .tab-btn-idle {
-  color: #cbd5e1;
-}
-html.dark .tab-btn-idle:hover {
-  background: #2a2145;
-  color: #e9d5ff;
 }
 html.dark .drop-active {
   border-color: #c084fc !important;
@@ -417,7 +396,7 @@ html.dark .cal-hol-label {
 .cal-thumb-box {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 0.3rem;
+  border-radius: 2px;
   overflow: hidden;
   background-color: rgba(15, 23, 42, 0.08);
 }
@@ -530,9 +509,8 @@ html.dark .mv-thumb-fallback {
   box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
 }
 
-
 /* =========================================================================
-   v57: 線によるセクション区分 ＆ 固定ポイント数の選択肢スタイル
+   線によるセクション区分 ＆ 固定ポイント数の選択肢スタイル
    ========================================================================= */
 .sec-divider-t {
   border-top: 1px solid rgba(196, 181, 253, 0.55);
@@ -710,7 +688,6 @@ html.dark .seg-sm-off:hover {
   padding: 4px 10px !important;
 }
 
-
 /* フラット背景上のヒートマップ固定見出し＆テーブル枠（浮き影なし） */
 .hm-sticky-bg {
   background-color: #ffffff !important;
@@ -718,20 +695,9 @@ html.dark .seg-sm-off:hover {
 html.dark .hm-sticky-bg {
   background-color: #0e0c18 !important;
 }
-.sec-table-wrap {
-  background-color: #ffffff;
-  border: 1px solid rgba(196, 181, 253, 0.55);
-  border-radius: 0.85rem;
-  overflow: visible;
-}
-html.dark .sec-table-wrap {
-  background-color: #151124;
-  border-color: #2d254c;
-}
-
 
 /* =========================================================================
-   v62: ダークモード読込済ステータス補正 ＆ 配信サマリー平均テーブル
+   ダークモード読込済ステータス補正 ＆ 配信サマリー平均テーブル
    ========================================================================= */
 html.dark .bg-emerald-50 {
   background-color: #102d25 !important;
@@ -767,7 +733,7 @@ html.dark .st-avg-thead {
 }
 
 /* =========================================================================
-   v63: 統合フラットデザイン・ダークモード補正・サジェストUI
+   統合フラットデザイン・ダークモード補正・サジェストUI
    ========================================================================= */
 html.dark .bg-purple-50\/90,
 html.dark .bg-purple-50\/50,
@@ -811,6 +777,7 @@ html.dark #pendingChangesBar .bg-purple-700 span { color: #ffffff !important; }
   border-top: 1px solid rgba(196, 181, 253, 0.65) !important;
   border-bottom: 1px solid rgba(196, 181, 253, 0.65) !important;
   border-radius: 0 !important;
+  overflow: visible;
 }
 html.dark .sec-table-wrap {
   background-color: transparent !important;
@@ -867,7 +834,6 @@ button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #lo
   border-left-width: 2.5px !important;
   border-left-style: solid !important;
 }
-.cal-thumb-box { border-radius: 2px !important; }
 
 .mv-gallery-card {
   background-color: transparent !important;
@@ -901,7 +867,7 @@ html.dark .sl-suggest-dropdown {
 html.dark .sl-suggest-item:hover, html.dark .sl-suggest-item.is-active { background-color: #322454; color: #f3e8ff; }
 
 /* =========================================================================
-   v64: Event Setlistボタン・ワンコーラス・コラボ相手・配信稼働バー
+   Event Setlistボタン・ワンコーラス・コラボ相手・配信稼働バー
    ========================================================================= */
 html.dark .bg-pink-50\/80,
 html.dark .bg-pink-100 { background-color: #35172c !important; }
@@ -970,7 +936,7 @@ html.dark .st-meter-off-dot {
 }
 
 /* =========================================================================
-   v65: モーダル内サムネイル角丸ゼロ化・ローズバッジDark対応
+   モーダル内サムネイル角丸ゼロ化・ローズバッジDark対応
    ========================================================================= */
 html.dark .text-rose-700 {
   color: #fda4af !important;
@@ -985,7 +951,7 @@ html.dark .text-rose-700 {
 
 html.dark .text-amber-600 { color: #fbbf24 !important; }
 
-/* v68: サムネイル周りの枠線を完全廃止 */
+/* サムネイル周りの枠線を完全廃止 */
 .modal-thumb-sharp,
 .modal-thumb-sharp img,
 .cal-thumb-box,
@@ -999,12 +965,12 @@ html.dark .text-amber-600 { color: #fbbf24 !important; }
   box-shadow: none !important;
 }
 
-/* v69: コラボ名寄せパネル ダークモード視認性補正 */
+/* コラボ名寄せパネル ダークモード視認性補正 */
 html.dark .hover\:bg-purple-50\/60:hover { background-color: #2a2048 !important; }
 html.dark .hover\:bg-amber-100:hover { background-color: #463217 !important; }
 html.dark .text-amber-800 { color: #fde68a !important; }
 
-/* v70: 複数人コラボ候補ドロップダウン＆登録名削除UI */
+/* 複数人コラボ候補ドロップダウン＆登録名削除UI */
 .collab-suggest-row {
   display: flex;
   align-items: center;
@@ -1055,7 +1021,6 @@ html.dark .collab-suggest-del:hover {
   background-color: #4c1d2e;
   color: #fda4af;
 }
-html.dark .text-rose-700 { color: #fda4af !important; }
 html.dark .border-rose-300 { border-color: #881337 !important; }
 html.dark .hover\:bg-rose-100:hover { background-color: #4c1d2e !important; }
 
@@ -1063,7 +1028,7 @@ html.dark .text-sky-700 { color: #7dd3fc !important; }
 html.dark .hover\:bg-sky-100:hover { background-color: #1a3652 !important; }
 
 /* =========================================================================
-   v73: 配信リンクバッジ・表記ゆれ候補除外チップ
+   配信リンクバッジ・表記ゆれ候補除外チップ
    ========================================================================= */
 html.dark .bg-slate-50\/50 { background-color: #161225 !important; }
 html.dark .bg-indigo-50\/70 { background-color: #241b42 !important; }
@@ -1146,7 +1111,7 @@ html.dark .variant-chip-dismiss:hover {
 }
 
 /* =========================================================================
-   v75: カレンダー1行コンパクト表示モード ＆ ダイレクト詳細カード
+   カレンダー1行コンパクト表示モード ＆ ダイレクト詳細カード
    ========================================================================= */
 .cal-item-chip-compact {
   display: flex;
@@ -1187,7 +1152,7 @@ html.dark .variant-chip-dismiss:hover {
 }
 
 /* =========================================================================
-   v76: インデックス2軸スクロール保証・コンパクト一覧 ＆ スマホ用カレンダー最適化
+   インデックス2軸スクロール保証・コンパクト一覧 ＆ スマホ用カレンダー最適化
    ========================================================================= */
 .exp-table-scroll {
   overflow-x: auto !important;
@@ -1224,7 +1189,7 @@ html.dark .variant-chip-dismiss:hover {
 }
 
 /* =========================================================================
-   v78: ライトモード背景クリアホワイト化 ＆ 年間カレンダーコンパクト対応
+   ライトモード背景クリアホワイト化 ＆ 年間カレンダーコンパクト対応
    ========================================================================= */
 html:not(.dark) body {
   background-color: #ffffff !important;

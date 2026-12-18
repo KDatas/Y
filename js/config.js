@@ -246,7 +246,6 @@ function getSetlistScopeMeta(scope) {
   return map[scope] || map.stream;
 }
 
-
 const DURATION_BANDS = [
   { key: 'd_30m',  label: '〜30m',    maxSec: 30 * 60,       color: '#06b6d4' }, // シアン
   { key: 'd_1h',   label: '30m〜',    maxSec: 60 * 60,       color: '#10b981' }, // エメラルド
@@ -840,11 +839,6 @@ function getLinkedStreamGroup(streamOrUid) {
   const group = streams.filter(x => x && x.linkId === lid);
   if (group.length < 2) return [target];
   return group.slice().sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
-}
-
-function getLinkedStreamTotalSeconds(streamOrUid) {
-  const grp = getLinkedStreamGroup(streamOrUid);
-  return grp.reduce((acc, s) => acc + getStreamSeconds(s), 0);
 }
 
 function renderStreamLinkBadge(stream, showTotal = true) {

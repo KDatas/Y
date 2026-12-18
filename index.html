@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=78" />
+  <link rel="stylesheet" href="./css/style.css?v=79" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -952,7 +952,6 @@
       </div>
     </section>
 
-
     <!-- ===================================================================
          TAB 8: インデックス（楽曲・コラボ相手の横断検索＆活動カルテ）
          =================================================================== -->
@@ -1108,52 +1107,8 @@
     </div>
   </div>
 
-  <!-- 新規登録・既存データ編集モーダル（create-entry.js で統合UIへ初期化） -->
-  <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeEditModal()">
-    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-purple-100 overflow-hidden">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-purple-50/60">
-        <h3 id="editModalHeading" class="text-sm font-bold text-slate-900">データ編集</h3>
-        <button type="button" onclick="closeEditModal()" class="w-8 h-8 rounded-full hover:bg-purple-100 text-slate-500 font-bold text-lg flex items-center justify-center cursor-pointer">×</button>
-      </div>
-      <div class="p-5 space-y-3 text-xs">
-        <div>
-          <label class="block font-bold text-slate-600 mb-1">タイトル / 曲名</label>
-          <input id="editFieldTitle" type="text" class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-        </div>
-        <div>
-          <label id="editFieldTagLabel" class="block font-bold text-slate-600 mb-1">種別 / タグ</label>
-          <input id="editFieldTags" type="text" class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-        </div>
-        <div id="editFieldExtraWrap" class="hidden">
-          <label id="editFieldExtraLabel" class="block font-bold text-slate-600 mb-1">補足</label>
-          <input id="editFieldExtra" type="text" class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-        </div>
-        <div id="editFieldFlagWrap" class="hidden flex items-center gap-2 pt-1">
-          <input id="editFieldFlag" type="checkbox" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-4 h-4" />
-          <label id="editFieldFlagLabel" for="editFieldFlag" class="font-bold text-slate-700 cursor-pointer">回数カウントから除外する</label>
-        </div>
-        <div id="editFieldThumbWrap" class="hidden pt-2 border-t border-slate-100 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <label class="block font-bold text-slate-600">サムネイル画像</label>
-            <span id="editThumbDragHint" class="hidden text-[10px] font-bold text-purple-600">ドラッグで表示範囲を調整</span>
-          </div>
-          <div id="editThumbPreviewBox" class="hidden relative w-full aspect-video rounded-none bg-slate-100 overflow-hidden flex items-center justify-center select-none"></div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <input id="editThumbFileInput" type="file" accept="image/*" class="hidden" onchange="onEditThumbFileSelected(this)" />
-            <button type="button" onclick="pasteEditThumbFromClipboard()" class="flex-1 px-2.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] shadow-sm cursor-pointer text-center whitespace-nowrap">コピペ貼付</button>
-            <button type="button" onclick="document.getElementById('editThumbFileInput').click()" class="flex-1 px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 font-bold text-[11px] cursor-pointer text-center whitespace-nowrap">ファイル選択</button>
-            <button type="button" id="editThumbResetPosBtn" onclick="resetEditThumbPos()" class="hidden px-2 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold text-[10px] cursor-pointer whitespace-nowrap">中央</button>
-            <button type="button" id="editThumbClearBtn" onclick="clearEditThumb()" class="hidden px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-bold text-[10px] cursor-pointer whitespace-nowrap">解除</button>
-          </div>
-          <p id="editThumbInfoText" class="text-[10px] text-slate-400">Ctrl+V で画像を貼り付けできます。</p>
-        </div>
-      </div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-        <button type="button" onclick="closeEditModal()" class="px-4 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-white cursor-pointer">キャンセル</button>
-        <button type="button" onclick="saveEditModal()" class="px-4 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer">保存</button>
-      </div>
-    </div>
-  </div>
+  <!-- 新規登録・既存データ編集モーダル（create-entry.js で統合UIをマウント） -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeEditModal()"></div>
 
   <!-- 初期化確認モーダル -->
   <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeResetConfirmModal()">
@@ -1170,24 +1125,24 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=78"></script>
-  <script src="./js/charts.js?v=78"></script>
-  <script src="./js/sample-data.js?v=78"></script>
-  <script src="./js/store.js?v=78"></script>
-  <script src="./js/parser.js?v=78"></script>
-  <script src="./js/core.js?v=78"></script>
-  <script src="./js/tabs/overview.js?v=78"></script>
-  <script src="./js/tabs/event.js?v=78"></script>
-  <script src="./js/tabs/music.js?v=78"></script>
-  <script src="./js/tabs/streaming.js?v=78"></script>
-  <script src="./js/tabs/singing.js?v=78"></script>
-  <script src="./js/tabs/archive.js?v=78"></script>
-  <script src="./js/modals.js?v=78"></script>
-  <script src="./js/tabs/calendar.js?v=78"></script>
-  <script src="./js/tabs/explorer.js?v=78"></script>
-  <script src="./js/wrapped.js?v=78"></script>
-  <script src="./js/main.js?v=78"></script>
-  <script src="./js/create-entry.js?v=78"></script>
+  <script src="./js/config.js?v=79"></script>
+  <script src="./js/charts.js?v=79"></script>
+  <script src="./js/sample-data.js?v=79"></script>
+  <script src="./js/store.js?v=79"></script>
+  <script src="./js/parser.js?v=79"></script>
+  <script src="./js/core.js?v=79"></script>
+  <script src="./js/tabs/overview.js?v=79"></script>
+  <script src="./js/tabs/event.js?v=79"></script>
+  <script src="./js/tabs/music.js?v=79"></script>
+  <script src="./js/tabs/streaming.js?v=79"></script>
+  <script src="./js/tabs/singing.js?v=79"></script>
+  <script src="./js/tabs/archive.js?v=79"></script>
+  <script src="./js/modals.js?v=79"></script>
+  <script src="./js/tabs/calendar.js?v=79"></script>
+  <script src="./js/tabs/explorer.js?v=79"></script>
+  <script src="./js/wrapped.js?v=79"></script>
+  <script src="./js/main.js?v=79"></script>
+  <script src="./js/create-entry.js?v=79"></script>
   <script>
     (function () {
       try {

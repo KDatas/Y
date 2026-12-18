@@ -1,63 +1,6 @@
 // =========================================================================
 // 12. TAB 4: 配信
 // =========================================================================
-function setStreamViewMode(mode) {
-  streamViewMode = mode;
-  streamLegendAllHidden = false;
-  updateStreamLegendBulkBtn();
-  ['total', 'time', 'duration'].forEach(m => {
-    const btn = document.getElementById(`stModeBtn-${m}`);
-    if (btn) btn.className = m === mode ? 'seg-btn-on' : 'seg-btn-off';
-  });
-  renderStreamingSection();
-}
-
-function updateStreamLegendBulkBtn() {
-  const btn = document.getElementById('btnStreamLegendBulk');
-  if (!btn) return;
-  if (streamLegendAllHidden) {
-    btn.textContent = 'すべて表示';
-    btn.className = 'px-2.5 py-1 rounded-xl bg-purple-700 hover:bg-purple-800 text-white border border-purple-700 shadow-sm transition cursor-pointer';
-  } else {
-    btn.textContent = '一括非表示';
-    btn.className = 'px-2.5 py-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer';
-  }
-}
-
-function toggleAllStreamBarDatasets() {
-  streamLegendAllHidden = !streamLegendAllHidden;
-  const visible = !streamLegendAllHidden;
-  ['streamMonthly', 'streamHoursMonthly'].forEach(key => {
-    const ch = chartInstances[key];
-    if (!ch || !ch.data || !ch.data.datasets) return;
-    ch.data.datasets.forEach((_, idx) => {
-      ch.setDatasetVisibility(idx, visible);
-    });
-    ch.update();
-  });
-
-  // 円グラフ（構成比）とカスタム凡例にも連動反映
-  const donut = chartInstances['streamCat'];
-  if (donut && donut.data && donut.data.labels) {
-    donut.data.labels.forEach((_, idx) => {
-      const curVis = typeof donut.getDataVisibility === 'function' ? donut.getDataVisibility(idx) : true;
-      if (curVis !== visible) {
-        donut.toggleDataVisibility(idx);
-      }
-    });
-    donut.update();
-    const legendEl = document.getElementById('legendStreamCat');
-    if (legendEl) {
-      legendEl.querySelectorAll('button').forEach(btn => {
-        btn.classList.toggle('opacity-40', !visible);
-        btn.classList.toggle('line-through', !visible);
-      });
-    }
-  }
-
-  updateStreamLegendBulkBtn();
-}
-
 function onHeatmapAxisChange(changedSide) {
   const rowSel = document.getElementById('hmRowAxisSelect');
   const colSel = document.getElementById('hmColAxisSelect');
@@ -94,23 +37,12 @@ function renderStreamingSection() {
   const mDiv = getActiveMonthDivisor(streams, [], [], [], []);
   const months = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
 
-  const bulkWrap = document.getElementById('streamLegendBulkWrap');
-  if (bulkWrap) bulkWrap.classList.toggle('hidden', streamViewMode === 'total');
-
-  const modeLabels = {
-    total: '総数',
-    time: '時間帯別',
-    category: '配信種別',
-    duration: '配信あたりの時間別'
-  };
-  const modeLabel = modeLabels[streamViewMode] || '総数';
-
   const countTitleEl = document.getElementById('streamCountChartTitle');
   const hoursTitleEl = document.getElementById('streamHoursChartTitle');
   if (countTitleEl) countTitleEl.textContent = '月別 配信回数';
   if (hoursTitleEl) hoursTitleEl.textContent = '月別 配信時間 (h)';
 
-  // タグ集計（ログフィルター用＆種別モード用）
+  // タグ集計（ドーナツ構成比 ＆ ログフィルター用）
   const catMap = {};
   validStreams.forEach(s => {
     (s.tags && s.tags.length ? s.tags : ['その他']).forEach(t => { catMap[t] = (catMap[t] || 0) + 1; });
@@ -118,158 +50,69 @@ function renderStreamingSection() {
   const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
 
   // -----------------------------------------------------------------------
-  // 1段目：左＝月別 配信回数 ／ 右＝月別 配信時間 (h)
+  // 1段目：左＝月別 配信回数 ／ 右＝月別 配信時間 (h)（時間帯別スタック）
   // -----------------------------------------------------------------------
-  let countDS = [];
-  let hoursDS = [];
-  let isStacked = true;
-  let reverseLegend = false;
+  const activeTimeBands = TIME_BANDS.filter(tb =>
+    streams.some(s => getTimeBandKey(s.hour) === tb.key)
+  );
+  const countDS = activeTimeBands.map(tb => ({
+    label: tb.label,
+    data: Array.from({ length: 12 }, (_, mi) =>
+      validStreams.filter(s => s.month === mi + 1 && getTimeBandKey(s.hour) === tb.key).length
+    ),
+    backgroundColor: tb.color,
+    borderRadius: 0,
+    _filterFn: s => getTimeBandKey(s.hour) === tb.key
+  }));
+  const hoursDS = activeTimeBands.map(tb => ({
+    label: tb.label,
+    data: Array.from({ length: 12 }, (_, mi) => {
+      const sec = streams
+        .filter(s => s.month === mi + 1 && getTimeBandKey(s.hour) === tb.key)
+        .reduce((a, b) => a + getStreamSeconds(b), 0);
+      return Math.round((sec / 3600) * 10) / 10;
+    }),
+    backgroundColor: tb.color,
+    borderRadius: 0,
+    _filterFn: s => getTimeBandKey(s.hour) === tb.key
+  }));
 
-  if (streamViewMode === 'total') {
-    isStacked = false;
-    countDS = [{
-      label: '配信回数',
-      data: Array.from({ length: 12 }, (_, mi) => validStreams.filter(s => s.month === mi + 1).length),
-      backgroundColor: '#9333ea',
-      borderRadius: 0,
-      maxBarThickness: 28,
-      _filterFn: null
-    }];
-    hoursDS = [{
-      label: '配信時間 (h)',
-      data: Array.from({ length: 12 }, (_, mi) => {
-        const sec = streams.filter(s => s.month === mi + 1).reduce((a, b) => a + getStreamSeconds(b), 0);
-        return Math.round((sec / 3600) * 10) / 10;
-      }),
-      backgroundColor: '#6366f1',
-      borderRadius: 0,
-      maxBarThickness: 28,
-      _filterFn: null
-    }];
-  } else if (streamViewMode === 'time') {
-    reverseLegend = true;
-    const activeTimeBands = TIME_BANDS.filter(tb =>
-      streams.some(s => getTimeBandKey(s.hour) === tb.key)
-    );
-    countDS = activeTimeBands.map(tb => ({
-      label: tb.label,
-      data: Array.from({ length: 12 }, (_, mi) =>
-        validStreams.filter(s => s.month === mi + 1 && getTimeBandKey(s.hour) === tb.key).length
-      ),
-      backgroundColor: tb.color,
-      borderRadius: 0,
-      _filterFn: s => getTimeBandKey(s.hour) === tb.key
-    }));
-    hoursDS = activeTimeBands.map(tb => ({
-      label: tb.label,
-      data: Array.from({ length: 12 }, (_, mi) => {
-        const sec = streams
-          .filter(s => s.month === mi + 1 && getTimeBandKey(s.hour) === tb.key)
-          .reduce((a, b) => a + getStreamSeconds(b), 0);
-        return Math.round((sec / 3600) * 10) / 10;
-      }),
-      backgroundColor: tb.color,
-      borderRadius: 0,
-      _filterFn: s => getTimeBandKey(s.hour) === tb.key
-    }));
-  } else if (streamViewMode === 'category') {
-    // その他でまとめず、該当する全種別を表示（主タグベースで件数・時間を集計）
-    const primaryCountMap = {};
-    streams.forEach(s => {
-      const p = (s.tags && s.tags.length ? s.tags[0] : 'その他');
-      primaryCountMap[p] = (primaryCountMap[p] || 0) + 1;
-    });
-    const allPrimaryTags = Object.entries(primaryCountMap)
-      .sort((a, b) => b[1] - a[1])
-      .map(x => x[0]);
-    const tagGroups = allPrimaryTags.length ? allPrimaryTags : ['雑談'];
-
-    countDS = tagGroups.map(grp => ({
-      label: grp,
-      data: Array.from({ length: 12 }, (_, mi) =>
-        validStreams.filter(s => s.month === mi + 1 && (s.tags && s.tags.length ? s.tags[0] : 'その他') === grp).length
-      ),
-      backgroundColor: getStreamCatColor(grp),
-      borderRadius: 0,
-      _filterFn: s => (s.tags && s.tags.length ? s.tags[0] : 'その他') === grp
-    }));
-    hoursDS = tagGroups.map(grp => ({
-      label: grp,
-      data: Array.from({ length: 12 }, (_, mi) => {
-        const sec = streams
-          .filter(s => s.month === mi + 1 && (s.tags && s.tags.length ? s.tags[0] : 'その他') === grp)
-          .reduce((a, b) => a + getStreamSeconds(b), 0);
-        return Math.round((sec / 3600) * 10) / 10;
-      }),
-      backgroundColor: getStreamCatColor(grp),
-      borderRadius: 0,
-      _filterFn: s => (s.tags && s.tags.length ? s.tags[0] : 'その他') === grp
-    }));
-  } else if (streamViewMode === 'duration') {
-    const activeBands = DURATION_BANDS.filter(b =>
-      streams.some(s => getDurationBandKey(getStreamSeconds(s)) === b.key)
-    );
-    countDS = activeBands.map(db => ({
-      label: db.label,
-      data: Array.from({ length: 12 }, (_, mi) =>
-        validStreams.filter(s => s.month === mi + 1 && getDurationBandKey(getStreamSeconds(s)) === db.key).length
-      ),
-      backgroundColor: db.color,
-      borderRadius: 0,
-      _filterFn: s => getDurationBandKey(getStreamSeconds(s)) === db.key
-    }));
-    hoursDS = activeBands.map(db => ({
-      label: db.label,
-      data: Array.from({ length: 12 }, (_, mi) => {
-        const sec = streams
-          .filter(s => s.month === mi + 1 && getDurationBandKey(getStreamSeconds(s)) === db.key)
-          .reduce((a, b) => a + getStreamSeconds(b), 0);
-        return Math.round((sec / 3600) * 10) / 10;
-      }),
-      backgroundColor: db.color,
-      borderRadius: 0,
-      _filterFn: s => getDurationBandKey(getStreamSeconds(s)) === db.key
-    }));
-  }
+  const handleMonthlyBarClick = (datasets, elems, chart) => {
+    if (!elems.length) return;
+    const m = elems[0].index + 1;
+    const monthList = streams.filter(s => s.month === m);
+    const orderedDS = datasets.map((ds, idx) => ({ ds, idx }))
+      .filter(({ idx }) => !chart || chart.isDatasetVisible(idx))
+      .reverse();
+    const groups = orderedDS.map(({ ds }) => ({
+      label: ds.label,
+      color: ds.backgroundColor,
+      items: typeof ds._filterFn === 'function' ? monthList.filter(ds._filterFn) : monthList
+    })).filter(g => g.items.length > 0);
+    const matchedSet = new Set();
+    groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
+    const clickedLabel = (datasets[elems[0].datasetIndex] && datasets[elems[0].datasetIndex].label) || '';
+    showStreamDetailModal(`${m}月 配信一覧（時間帯別）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
+  };
 
   createChart('streamMonthly', 'chartStreamMonthly', {
     type: 'bar',
     data: { labels: months, datasets: countDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems, chart) => {
-        if (!elems.length) return;
-        const m = elems[0].index + 1;
-        const monthList = streams.filter(s => s.month === m);
-        if (streamViewMode === 'total') {
-          showStreamDetailModal(`${m}月 配信一覧`, monthList);
-          return;
-        }
-        const orderedDS = countDS.map((ds, idx) => ({ ds, idx }))
-          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx));
-        if (reverseLegend) orderedDS.reverse();
-        const groups = orderedDS.map(({ ds }) => ({
-          label: ds.label,
-          color: ds.backgroundColor,
-          items: typeof ds._filterFn === 'function' ? monthList.filter(ds._filterFn) : monthList
-        })).filter(g => g.items.length > 0);
-        const matchedSet = new Set();
-        groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
-        const clickedLabel = (countDS[elems[0].datasetIndex] && countDS[elems[0].datasetIndex].label) || '';
-        showStreamDetailModal(`${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
-      },
+      onClick: (evt, elems, chart) => handleMonthlyBarClick(countDS, elems, chart),
       plugins: {
         barTotal: { enabled: true, unit: '回', summaryElId: 'streamMonthlySummary', monthDiv: mDiv },
         legend: {
-          display: streamViewMode !== 'total',
+          display: true,
           position: 'bottom',
-          reverse: reverseLegend,
+          reverse: true,
           labels: { font: { size: 10 }, boxWidth: 10 }
         }
       },
       scales: {
-        x: { stacked: isStacked, grid: { display: false }, ticks: { font: { size: 10 } } },
-        y: { stacked: isStacked, beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } }
+        x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } }
       }
     }
   });
@@ -279,27 +122,7 @@ function renderStreamingSection() {
     data: { labels: months, datasets: hoursDS },
     options: {
       responsive: true, maintainAspectRatio: false,
-      onClick: (evt, elems, chart) => {
-        if (!elems.length) return;
-        const m = elems[0].index + 1;
-        const monthList = streams.filter(s => s.month === m);
-        if (streamViewMode === 'total') {
-          showStreamDetailModal(`${m}月 配信一覧`, monthList);
-          return;
-        }
-        const orderedDS = hoursDS.map((ds, idx) => ({ ds, idx }))
-          .filter(({ idx }) => !chart || chart.isDatasetVisible(idx));
-        if (reverseLegend) orderedDS.reverse();
-        const groups = orderedDS.map(({ ds }) => ({
-          label: ds.label,
-          color: ds.backgroundColor,
-          items: typeof ds._filterFn === 'function' ? monthList.filter(ds._filterFn) : monthList
-        })).filter(g => g.items.length > 0);
-        const matchedSet = new Set();
-        groups.forEach(g => g.items.forEach(item => matchedSet.add(item)));
-        const clickedLabel = (hoursDS[elems[0].datasetIndex] && hoursDS[elems[0].datasetIndex].label) || '';
-        showStreamDetailModal(`${m}月 配信一覧（${modeLabel}）`, Array.from(matchedSet), { groups, focusLabel: clickedLabel });
-      },
+      onClick: (evt, elems, chart) => handleMonthlyBarClick(hoursDS, elems, chart),
       plugins: {
         barTotal: { enabled: true, fixed1: true, unit: 'h', summaryElId: 'streamHoursSummary', monthDiv: mDiv },
         tooltip: {
@@ -308,73 +131,27 @@ function renderStreamingSection() {
           }
         },
         legend: {
-          display: streamViewMode !== 'total',
+          display: true,
           position: 'bottom',
-          reverse: reverseLegend,
+          reverse: true,
           labels: { font: { size: 10 }, boxWidth: 10 }
         }
       },
       scales: {
-        x: { stacked: isStacked, grid: { display: false }, ticks: { font: { size: 10 } } },
-        y: { stacked: isStacked, beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } }
+        x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } }
       }
     }
   });
 
   // -----------------------------------------------------------------------
-  // 2段目左：構成比ドーナツチャート（モード連動）
+  // 2段目左：配信カテゴリ構成比ドーナツチャート
   // -----------------------------------------------------------------------
   const catTitleEl = document.getElementById('streamCatTitle');
-  let donutLabels = [];
-  let donutVals = [];
-  let donutCols = [];
-  let donutCenterLabel = '合計';
-  let donutUnit = '回';
-  let onDonutClick = null;
-
-  if (false && streamViewMode === 'time') {
-    if (catTitleEl) catTitleEl.textContent = '時間帯別 配信構成比';
-    const ordered = TIME_BANDS.slice().reverse();
-    const entries = ordered
-      .map(tb => [tb.label, validStreams.filter(s => getTimeBandKey(s.hour) === tb.key).length, tb.color, tb.key])
-      .filter(e => e[1] > 0);
-    const hasAny = entries.length > 0;
-    donutLabels = hasAny ? entries.map(e => e[0]) : ['データなし'];
-    donutVals = hasAny ? entries.map(e => e[1]) : [1];
-    donutCols = hasAny ? entries.map(e => e[2]) : ['#e2e8f0'];
-    onDonutClick = idx => {
-      if (!hasAny) return;
-      const e = entries[idx];
-      showStreamDetailModal(`時間帯「${e[0]}」配信一覧`, validStreams.filter(s => getTimeBandKey(s.hour) === e[3]));
-    };
-  } else if (streamViewMode === 'duration') {
-    if (catTitleEl) catTitleEl.textContent = '配信あたりの時間 構成比';
-    const activeBands = DURATION_BANDS.filter(b =>
-      validStreams.some(s => getDurationBandKey(getStreamSeconds(s)) === b.key)
-    );
-    const entries = activeBands.map(db => [db.label, validStreams.filter(s => getDurationBandKey(getStreamSeconds(s)) === db.key).length, db.color, db.key]);
-    const hasAny = entries.length > 0;
-    donutLabels = hasAny ? entries.map(e => e[0]) : ['データなし'];
-    donutVals = hasAny ? entries.map(e => e[1]) : [1];
-    donutCols = hasAny ? entries.map(e => e[2]) : ['#e2e8f0'];
-    onDonutClick = idx => {
-      if (!hasAny) return;
-      const e = entries[idx];
-      showStreamDetailModal(`配信時間「${e[0]}」一覧`, validStreams.filter(s => getDurationBandKey(getStreamSeconds(s)) === e[3]));
-    };
-  } else {
-    if (catTitleEl) catTitleEl.textContent = '配信カテゴリ構成比';
-    donutCenterLabel = '延べ';
-    donutUnit = '件';
-    donutLabels = catEntries.length ? catEntries.map(x => x[0]) : ['データなし'];
-    donutVals = catEntries.length ? catEntries.map(x => x[1]) : [1];
-    donutCols = catEntries.length ? donutLabels.map(getStreamCatColor) : ['#e2e8f0'];
-    onDonutClick = idx => {
-      if (!catEntries.length) return;
-      const tag = donutLabels[idx];
-      showStreamDetailModal(`配信カテゴリ「${tag}」一覧`, validStreams.filter(s => (s.tags || []).includes(tag)));
-    };
-  }
+  if (catTitleEl) catTitleEl.textContent = '配信カテゴリ構成比';
+  const donutLabels = catEntries.length ? catEntries.map(x => x[0]) : ['データなし'];
+  const donutVals = catEntries.length ? catEntries.map(x => x[1]) : [1];
+  const donutCols = catEntries.length ? donutLabels.map(getStreamCatColor) : ['#e2e8f0'];
 
   createChart('streamCat', 'chartStreamCat', {
     type: 'doughnut',
@@ -382,10 +159,11 @@ function renderStreamingSection() {
     options: {
       responsive: true, maintainAspectRatio: false, cutout: '58%',
       onClick: (evt, elems) => {
-        if (!elems.length || !onDonutClick) return;
-        onDonutClick(elems[0].index);
+        if (!elems.length || !catEntries.length) return;
+        const tag = donutLabels[elems[0].index];
+        showStreamDetailModal(`配信カテゴリ「${tag}」一覧`, validStreams.filter(s => (s.tags || []).includes(tag)));
       },
-      plugins: { centerText: { label: donutCenterLabel, unit: donutUnit }, legend: { display: false } }
+      plugins: { centerText: { label: '延べ', unit: '件' }, legend: { display: false } }
     }
   });
   renderCustomLegend('legendStreamCat', 'streamCat', donutLabels, donutVals, donutCols);
@@ -982,7 +760,6 @@ function renderStreamLogsTable() {
   }).join('');
 }
 
-
 function setStreamHeatmapMetric(metric) {
   streamHeatmapMetric = metric;
   const bCnt = document.getElementById('hmMetricBtn-count');
@@ -1347,7 +1124,6 @@ function renderStreamSummaryCards(allStreams, validStreams) {
     </div>
   `;
 }
-
 
 function openStreamSummaryCatModal(tag) {
   const list = ((window._streamSummaryCache && window._streamSummaryCache.validStreams) || [])
