@@ -884,10 +884,207 @@ function isSongVariantPairIgnored(rawTitle, canonicalTitle) {
   const store = ensureIgnoredVariantsStore();
   const sigPlain = makeVariantIgnoreSignature([a, b]);
   const sigMv = makeVariantIgnoreSignature([a, `MV:${b}`]);
-  if (store.song.includes(sigPlain) || store.song.includes(sigMv)) return true;
+  const sigShort = makeVariantIgnoreSignature([a, `Short:${b}`]);
+  if (store.song.includes(sigPlain) || store.song.includes(sigMv) || store.song.includes(sigShort)) return true;
   // 3件以上のグループ除外に含まれている場合もカバー
   return store.song.some(savedSig => {
     const parts = savedSig.split('||');
-    return parts.includes(a) && (parts.includes(b) || parts.includes(`MV:${b}`));
+    return parts.includes(a) && (parts.includes(b) || parts.includes(`MV:${b}`) || parts.includes(`Short:${b}`));
   });
+}
+
+// -------------------------------------------------------------------------
+// 配信（歌枠・カラオケ等）と Setlist の自動紐づけヘルパー（日付インデックスによる高速照合）
+// -------------------------------------------------------------------------
+let _streamSetlistDateIdxCache = null;
+let _streamSetlistDateIdxScheduled = false;
+
+function normalizeStreamSetlistMatchTitle(raw) {
+  return cleanSingleLineField(raw)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\u3000!！?？「」『』【】()（）\[\]・.,、。~〜ー\-_…'"\x60\/／]+/g, '');
+}
+
+function isSingingCandidateStream(st) {
+  if (!st || st.isError) return false;
+  const title = String(st.title || '');
+  if (/接続エラー/i.test(title)) return false;
+  const tags = Array.isArray(st.tags) ? st.tags : [];
+  if (tags.some(t => /歌枠|カラオケ|弾き語り/i.test(t))) return true;
+  if (/live|ライブ/i.test(tags.join(' '))) return false;
+  return /歌枠|カラオケ|弾き語り/i.test(title);
+}
+
+function getStreamSetlistDateIndex() {
+  if (_streamSetlistDateIdxCache) return _streamSetlistDateIdxCache;
+  const slByDate = {};
+  const setlists = (typeof appData !== 'undefined' && appData && Array.isArray(appData.setlist)) ? appData.setlist : [];
+  setlists.forEach(r => {
+    if (!r || isSetlistRowExcluded(r)) return;
+    const tp = normalizeSetlistType(r.type);
+    // LIVE系セトリはEvent側に紐づくため配信歌枠の紐づけ対象から除外
+    if (/live|ライブ/i.test(tp)) return;
+    const d = String(r.dateStr || '').split(' ')[0];
+    if (!d) return;
+    if (!slByDate[d]) slByDate[d] = [];
+    slByDate[d].push(r);
+  });
+
+  const streamsByDate = {};
+  const streams = (typeof appData !== 'undefined' && appData && Array.isArray(appData.streams)) ? appData.streams : [];
+  streams.forEach(s => {
+    if (!s) return;
+    const d = String(s.dateStr || '').split(' ')[0];
+    if (!d) return;
+    if (!streamsByDate[d]) streamsByDate[d] = [];
+    streamsByDate[d].push(s);
+  });
+
+  _streamSetlistDateIdxCache = { slByDate, streamsByDate };
+  if (!_streamSetlistDateIdxScheduled && typeof requestAnimationFrame === 'function') {
+    _streamSetlistDateIdxScheduled = true;
+    requestAnimationFrame(() => {
+      _streamSetlistDateIdxCache = null;
+      _streamSetlistDateIdxScheduled = false;
+    });
+  }
+  return _streamSetlistDateIdxCache;
+}
+
+function getStreamLinkedSetlist(streamObj) {
+  if (!streamObj) return [];
+  const sDate = String(streamObj.dateStr || '').split(' ')[0];
+  if (!sDate) return [];
+  const idx = getStreamSetlistDateIndex();
+  const sameDaySl = idx.slByDate[sDate];
+  if (!sameDaySl || !sameDaySl.length) return [];
+
+  const sameDayStreams = idx.streamsByDate[sDate] || [streamObj];
+  const sNorm = normalizeStreamSetlistMatchTitle(streamObj.title);
+
+  // 1. タイトル完全一致（正規化後）を最優先
+  if (sNorm) {
+    const exactRows = sameDaySl.filter(r => normalizeStreamSetlistMatchTitle(r.streamTitle) === sNorm);
+    if (exactRows.length > 0) {
+      if (streamObj.isError) {
+        const validHasSameTitle = sameDayStreams.some(other =>
+          other && other._uid !== streamObj._uid && !other.isError &&
+          normalizeStreamSetlistMatchTitle(other.title) === sNorm
+        );
+        if (validHasSameTitle) return [];
+      }
+      return exactRows;
+    }
+  }
+
+  if (streamObj.isError) return [];
+
+  // 他枠にタイトル完全一致で既に割り当て済みのセトリ行を除外
+  const otherStreamNorms = new Set(
+    sameDayStreams
+      .filter(other => other && other._uid !== streamObj._uid && !other.isError)
+      .map(other => normalizeStreamSetlistMatchTitle(other.title))
+      .filter(Boolean)
+  );
+  const unclaimedSl = sameDaySl.filter(r => {
+    const rn = normalizeStreamSetlistMatchTitle(r.streamTitle);
+    return !rn || !otherStreamNorms.has(rn);
+  });
+  if (!unclaimedSl.length) return [];
+
+  // 2. 部分タイトル一致（4文字以上）
+  if (sNorm.length >= 4) {
+    const partialRows = unclaimedSl.filter(r => {
+      const rn = normalizeStreamSetlistMatchTitle(r.streamTitle);
+      return rn.length >= 4 && (sNorm.includes(rn) || rn.includes(sNorm));
+    });
+    if (partialRows.length > 0) return partialRows;
+  }
+
+  // 3. 同日の歌枠系配信へのフォールバック（雑談・ゲーム等の非歌枠には誤紐づけしない）
+  if (!isSingingCandidateStream(streamObj)) return [];
+
+  const unlinkedSingingStreams = sameDayStreams.filter(other => {
+    if (!other || !isSingingCandidateStream(other)) return false;
+    const on = normalizeStreamSetlistMatchTitle(other.title);
+    const hasOwnExact = on && sameDaySl.some(r => normalizeStreamSetlistMatchTitle(r.streamTitle) === on);
+    return !hasOwnExact;
+  });
+
+  if (unlinkedSingingStreams.length === 1 && unlinkedSingingStreams[0]._uid === streamObj._uid) {
+    return unclaimedSl;
+  }
+  return [];
+}
+
+function getStreamGroupLinkedSetlist(streamOrUid) {
+  const grp = getLinkedStreamGroup(streamOrUid);
+  if (!grp.length) return [];
+  const seen = new Set();
+  const out = [];
+  grp.forEach(s => {
+    getStreamLinkedSetlist(s).forEach(r => {
+      const key = r._uid || `${r.dateStr}_${r.streamTitle}_${r.title}_${r.trackOrder || ''}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(r);
+      }
+    });
+  });
+  return out;
+}
+
+function buildLinkedSetlistSectionsHtml(songs, fallbackTitle = 'Setlist') {
+  if (!Array.isArray(songs) || !songs.length) return '';
+  const grouped = {};
+  songs.forEach(r => {
+    const stTitle = cleanSingleLineField(r.streamTitle || fallbackTitle || 'Setlist') || 'Setlist';
+    if (!grouped[stTitle]) grouped[stTitle] = [];
+    grouped[stTitle].push(r);
+  });
+  const sections = Object.entries(grouped);
+  return `<div class="space-y-4">
+    ${sections.map(([stTitle, rawRows]) => {
+      const rows = sortSessionSetlistRows(rawRows);
+      const dateDisp = cleanSingleLineField(rows[0] && rows[0].dateStr);
+      return `<div>
+        <div class="flex items-center justify-between gap-2 pb-1.5 mb-1 sec-divider-b">
+          <span class="text-xs font-bold text-purple-700 truncate">${escapeHtml(stTitle)}${sections.length > 1 && dateDisp ? ` (${escapeHtml(dateDisp)})` : ''}</span>
+          <span class="text-[11px] font-mono font-bold text-slate-400 shrink-0">${rows.length}曲</span>
+        </div>
+        <div class="divide-y divide-slate-100">
+          ${rows.map(r => `
+            <div class="flex items-center justify-between gap-3 py-1.5 px-1 text-xs hover:bg-purple-50/40">
+              <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+                ${hasValidTrackOrder(r) ? `<span class="min-w-[28px] shrink-0 font-mono text-[11px] font-bold text-purple-600 text-right">${escapeHtml(formatTrackOrderBadge(r))}</span>` : ''}
+                <span class="font-bold text-slate-800 detail-title-clamp min-w-0">${escapeHtml(cleanSingleLineField(r.title))}</span>
+                ${renderOneChorusBadge(r.isOneChorus)}
+                ${renderCollabPartnerBadge(r.collab)}
+              </div>
+              ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function openStreamSetlistModal(streamUid) {
+  const streams = (typeof appData !== 'undefined' && appData && Array.isArray(appData.streams)) ? appData.streams : [];
+  const s = streams.find(x => x && x._uid === streamUid);
+  if (!s) return;
+  let songs = getStreamLinkedSetlist(s);
+  if (!songs.length && s.linkId) {
+    songs = getStreamGroupLinkedSetlist(s);
+  }
+  const sDate = String(s.dateStr || '').split(' ')[0];
+  const cleanTitle = cleanSingleLineField(s.title) || '歌枠';
+  const html = songs.length
+    ? buildLinkedSetlistSectionsHtml(songs, cleanTitle)
+    : '<div class="py-8 text-center text-slate-400">該当するSetlistデータがありません</div>';
+  if (typeof openDetailModal === 'function') {
+    openDetailModal(`${sDate} ${cleanTitle} Setlist`, `${songs.length}曲`, html);
+  }
 }

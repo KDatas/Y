@@ -1692,6 +1692,12 @@ function buildExplorerCollabDetailHtml(partner) {
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>
                       ${renderStreamLinkBadge(s, true)}
+                      ${(() => {
+                        const sl = getStreamLinkedSetlist(s);
+                        return sl.length
+                          ? `<button type="button" onclick="event.stopPropagation(); openStreamSetlistModal('${escapeJsAttr(s._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`
+                          : '';
+                      })()}
                     </div>
                     ${coMembers.length ? `<div class="text-[10px] text-slate-400 mt-0.5">他メンバー: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
                   </td>

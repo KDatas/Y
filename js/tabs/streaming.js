@@ -546,6 +546,12 @@ function renderStreamLogsGallery(list) {
       <div class="p-2.5 flex-1">
         <div class="text-xs leading-snug log-title-clamp ${s.isError ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
         ${subLineHtml}
+        ${(() => {
+          const linkedSl = getStreamLinkedSetlist(s);
+          return linkedSl.length
+            ? `<div class="mt-1.5"><button type="button" onclick="event.stopPropagation(); openStreamSetlistModal('${escapeJsAttr(s._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer">Setlist (${linkedSl.length}) ›</button></div>`
+            : '';
+        })()}
       </div>
     </div>`;
   }).join('')}</div>`;
@@ -738,11 +744,15 @@ function renderStreamLogsTable() {
   const tbody = document.getElementById('streamLogsTableBody');
   if (!tbody) return;
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">該当する配信ログがありません</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">該当する配信ログがありません</td></tr>';
     return;
   }
   tbody.innerHTML = list.map(s => {
     const cleanTitle = String(s.title || '').replace(/\r?\n+/g, ' ').trim();
+    const linkedSongs = getStreamLinkedSetlist(s);
+    const setlistCellHtml = linkedSongs.length
+      ? `<button type="button" onclick="openStreamSetlistModal('${escapeJsAttr(s._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linkedSongs.length}) ›</button>`
+      : `<span class="text-[10px] text-slate-300">-</span>`;
     return `
     <tr onclick="openSingleStreamModal('${escapeJsAttr(s._uid)}')" class="hover:bg-purple-50/40 cursor-pointer transition ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックで配信詳細を表示">
       <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
@@ -754,6 +764,7 @@ function renderStreamLogsTable() {
         </div>
       </td>
       <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
+      <td class="py-1.5 px-2 whitespace-nowrap" onclick="event.stopPropagation()">${setlistCellHtml}</td>
       <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${formatSecondsHMS(getStreamSeconds(s))}</td>
     </tr>
   `;

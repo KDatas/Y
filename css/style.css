@@ -1317,3 +1317,8 @@ html.dark #tab-calendar.cal-fullscreen-active {
   max-height: none !important;
   height: 100% !important;
 }
+
+html.dark .border-fuchsia-200,
+html.dark .border-fuchsia-200\/80 {
+  border-color: #582266 !important;
+}

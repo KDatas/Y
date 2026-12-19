@@ -969,7 +969,24 @@ function openAutoCalDayModal(dateKey) {
                 <span class="text-sm shrink-0">${it.emoji}</span>
                 <div class="detail-title-clamp font-bold text-slate-800" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}</div>
               </div>
-              <div class="mt-1 flex flex-wrap items-center gap-1.5">${renderColoredBadge(it.typeSub || it.sub, it.color)}${it.collabRaw ? renderCollabPartnerBadge(it.collabRaw) : ''}</div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                ${renderColoredBadge(it.typeSub || it.sub, it.color)}
+                ${it.collabRaw ? renderCollabPartnerBadge(it.collabRaw) : ''}
+                ${(() => {
+                  if (it.source === 'stream' && it.raw && typeof getStreamLinkedSetlist === 'function') {
+                    const sl = getStreamLinkedSetlist(it.raw);
+                    if (sl.length > 0) {
+                      return `<button type="button" onclick="event.stopPropagation(); openStreamSetlistModal('${escapeJsAttr(it.raw._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`;
+                    }
+                  } else if (it.source === 'event' && it.raw && typeof getEventLinkedSetlistByDate === 'function') {
+                    const sl = getEventLinkedSetlistByDate(it.raw.dateStr, it.raw);
+                    if (sl.length > 0) {
+                      return `<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${escapeJsAttr(it.raw.dateStr)}', '${escapeJsAttr(cleanTitle)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`;
+                    }
+                  }
+                  return '';
+                })()}
+              </div>
             </div>
             <span class="text-xs font-bold text-purple-600 shrink-0">詳細 ›</span>
           </div>`;

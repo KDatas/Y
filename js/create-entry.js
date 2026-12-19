@@ -950,15 +950,23 @@
     return { entries, variantGroups, ignoredGroups };
   }
 
-  // セトリ曲名の表記ゆれ検出用キー（記号・スペース・かなカナ差・末尾の副題括弧を吸収）
+  // Short動画タイトルから末尾の #Shorts 等を除いた純粋な曲名を抽出
+  function extractCleanShortSongTitle(rawTitle) {
+    const s = cleanSingleLineField(rawTitle);
+    if (!s) return '';
+    const stripped = s.replace(/\s*#shorts?\b.*$/i, '').trim();
+    return stripped || s;
+  }
+
+  // セトリ曲名の表記ゆれ検出用キー（記号・スペース・かなカナ差・末尾の副題括弧・#Shortsを吸収）
   function normalizeSongVariantGroupKey(title) {
-    const raw = String(title || '').trim();
+    const raw = extractCleanShortSongTitle(title);
     if (!raw) return '';
     const strict = normalizeSongMatchKey(raw)
       .replace(/[♪♫♬♩☆★♡♥❤♦♣♠■□◆◇●○◎△▲▽▼※†‡°]+/g, '');
     let stripped = raw
       .replace(/\s*【[^】]+】\s*$/g, '')
-      .replace(/\s*[（(][^）)]*(?:ver\.?|version|arrange|cover|short|inst|feat\.?|ft\.?|歌ってみた|カバー)[^）)]*[）)]\s*$/gi, '')
+      .replace(/\s*[（(][^）)]*(?:ver\.?|version|arrange|cover|short|shorts|inst|feat\.?|ft\.?|歌ってみた|カバー)[^）)]*[）)]\s*$/gi, '')
       .trim();
     const baseKey = normalizeSongMatchKey(stripped)
       .replace(/[♪♫♬♩☆★♡♥❤♦♣♠■□◆◇●○◎△▲▽▼※†‡°]+/g, '');
@@ -970,11 +978,21 @@
     const mvTitlesSet = new Set();
     const mvByVariantKey = {};
     (appData.fullVideos || []).forEach(v => {
-      const t = String((v && v.title) || '').trim();
+      const t = cleanSingleLineField(v && v.title);
       if (!t) return;
       mvTitlesSet.add(t);
       const vk = normalizeSongVariantGroupKey(t);
       if (vk && !mvByVariantKey[vk]) mvByVariantKey[vk] = t;
+    });
+
+    const shortTitlesSet = new Set();
+    const shortByVariantKey = {};
+    (appData.shortVideos || []).forEach(v => {
+      const t = extractCleanShortSongTitle(v && v.title);
+      if (!t) return;
+      shortTitlesSet.add(t);
+      const vk = normalizeSongVariantGroupKey(t);
+      if (vk && !shortByVariantKey[vk]) shortByVariantKey[vk] = t;
     });
 
     const map = {};
@@ -992,7 +1010,9 @@
           latestDateStr: '',
           latestSortKey: '',
           mvExactMatch: mvTitlesSet.has(title),
+          shortExactMatch: shortTitlesSet.has(title),
           mvSuggestedTitle: '',
+          shortSuggestedTitle: '',
           inVariantGroup: false
         };
       }
@@ -1025,16 +1045,20 @@
     const ignoredGroups = [];
     Object.entries(byNorm).forEach(([vk, grp]) => {
       const mvCand = mvByVariantKey[vk] || '';
+      const shortCand = shortByVariantKey[vk] || '';
       if (grp.length >= 2) {
         const sortedGrp = grp.slice().sort((a, b) => {
           if (a.mvExactMatch !== b.mvExactMatch) return a.mvExactMatch ? -1 : 1;
+          if (a.shortExactMatch !== b.shortExactMatch) return a.shortExactMatch ? -1 : 1;
           if (b.totalRecords !== a.totalRecords) return b.totalRecords - a.totalRecords;
           return b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
         });
         const sigTokens = sortedGrp.map(x => x.name);
         if (mvCand && !sigTokens.includes(mvCand)) sigTokens.push(`MV:${mvCand}`);
+        if (shortCand && shortCand !== mvCand && !sigTokens.includes(shortCand)) sigTokens.push(`Short:${shortCand}`);
         const sig = makeVariantIgnoreSignature(sigTokens);
-        const canonical = sortedGrp[0].mvExactMatch ? sortedGrp[0].name : (mvCand || sortedGrp[0].name);
+        const topHasVideoMatch = sortedGrp[0].mvExactMatch || sortedGrp[0].shortExactMatch;
+        const canonical = topHasVideoMatch ? sortedGrp[0].name : (mvCand || shortCand || sortedGrp[0].name);
         const grpObj = {
           sig,
           canonical,
@@ -1050,26 +1074,55 @@
           item.inVariantGroup = true;
           item.variantGroupSig = sig;
           if (mvCand && mvCand !== item.name) item.mvSuggestedTitle = mvCand;
+          if (shortCand && shortCand !== item.name && shortCand !== mvCand) item.shortSuggestedTitle = shortCand;
         });
         variantGroups.push(grpObj);
-      } else if (grp.length === 1 && mvCand && grp[0].name !== mvCand) {
-        // セトリ内は1種類だがFull動画タイトルと表記が異なるケース（Arrange ver.等は候補除外可能）
-        const sig = makeVariantIgnoreSignature([grp[0].name, `MV:${mvCand}`]);
-        const grpObj = {
-          sig,
-          canonical: mvCand,
-          names: [grp[0].name],
-          label: `${grp[0].name} ⇄ MV:${mvCand}`,
-          totalWeight: grp[0].totalRecords
-        };
-        if (isVariantGroupIgnored('song', sig)) {
-          ignoredGroups.push(grpObj);
-          return;
+      } else if (grp.length === 1) {
+        const item = grp[0];
+        let flaggedByMv = false;
+
+        // 1. Full動画(MV)タイトルとの表記差チェック
+        if (mvCand && item.name !== mvCand) {
+          const mvSig = makeVariantIgnoreSignature([item.name, `MV:${mvCand}`]);
+          const mvGrpObj = {
+            sig: mvSig,
+            canonical: mvCand,
+            names: [item.name],
+            label: `${item.name} ⇄ MV:${mvCand}`,
+            totalWeight: item.totalRecords
+          };
+          if (isVariantGroupIgnored('song', mvSig)) {
+            ignoredGroups.push(mvGrpObj);
+          } else {
+            item.inVariantGroup = true;
+            item.variantGroupSig = mvSig;
+            item.mvSuggestedTitle = mvCand;
+            variantGroups.push(mvGrpObj);
+            flaggedByMv = true;
+          }
         }
-        grp[0].inVariantGroup = true;
-        grp[0].variantGroupSig = sig;
-        grp[0].mvSuggestedTitle = mvCand;
-        variantGroups.push(grpObj);
+
+        // 2. Short動画タイトルとの表記差チェック（Fullと既に完全一致している曲は不要な候補を出さない）
+        if (shortCand && item.name !== shortCand && shortCand !== mvCand && !item.mvExactMatch) {
+          const shSig = makeVariantIgnoreSignature([item.name, `Short:${shortCand}`]);
+          const shGrpObj = {
+            sig: shSig,
+            canonical: shortCand,
+            names: [item.name],
+            label: `${item.name} ⇄ Short:${shortCand}`,
+            totalWeight: item.totalRecords
+          };
+          if (isVariantGroupIgnored('song', shSig)) {
+            ignoredGroups.push(shGrpObj);
+          } else {
+            item.shortSuggestedTitle = shortCand;
+            if (!flaggedByMv) {
+              item.inVariantGroup = true;
+              item.variantGroupSig = shSig;
+              variantGroups.push(shGrpObj);
+            }
+          }
+        }
       }
     });
     variantGroups.sort((a, b) => b.totalWeight - a.totalWeight);
@@ -1107,11 +1160,17 @@
           if (isSong) {
             selectedEntries.sort((a, b) => {
               if (a.mvExactMatch !== b.mvExactMatch) return a.mvExactMatch ? -1 : 1;
+              if (a.shortExactMatch !== b.shortExactMatch) return a.shortExactMatch ? -1 : 1;
               return b.totalRecords - a.totalRecords || a.name.localeCompare(b.name, 'ja');
             });
-            inp.value = selectedEntries[0].mvExactMatch
-              ? selectedEntries[0].name
-              : (selectedEntries.length === 1 && selectedEntries[0].mvSuggestedTitle ? selectedEntries[0].mvSuggestedTitle : selectedEntries[0].name);
+            const top = selectedEntries[0];
+            if (top.mvExactMatch || top.shortExactMatch) {
+              inp.value = top.name;
+            } else if (selectedEntries.length === 1 && (top.mvSuggestedTitle || top.shortSuggestedTitle)) {
+              inp.value = top.mvSuggestedTitle || top.shortSuggestedTitle;
+            } else {
+              inp.value = top.name;
+            }
           } else {
             selectedEntries.sort((a, b) => {
               if (b.activityWeight !== a.activityWeight) return b.activityWeight - a.activityWeight;
@@ -1191,6 +1250,18 @@
     renderEditFinderList();
   };
 
+  window.applyShortSuggestedSongTitleByIdx = function (idx, ev) {
+    if (ev) ev.stopPropagation();
+    const entry = songCatalogCache[idx];
+    if (!entry || !entry.shortSuggestedTitle) return;
+    songMergeSelectedSet.add(entry.name);
+    isSongTargetManual = true;
+    const inp = el('collabMergeTargetInput');
+    if (inp) inp.value = entry.shortSuggestedTitle;
+    updateCollabMergeSummaryBar();
+    renderEditFinderList();
+  };
+
   function addIgnoredVariantSignature(subMode, sig, labelForToast = '') {
     if (!sig) return;
     const store = ensureIgnoredVariantsStore();
@@ -1203,6 +1274,7 @@
     sig.split('||').forEach(tok => {
       activeSet.delete(tok);
       if (tok.startsWith('MV:')) activeSet.delete(tok.slice(3));
+      if (tok.startsWith('Short:')) activeSet.delete(tok.slice(6));
     });
     saveStateToLocal();
     markPendingChanges(1);
@@ -1769,7 +1841,9 @@
                   <span class="font-bold text-slate-800 break-all">${escapeHtml(entry.name)}</span>
                   ${entry.inVariantGroup ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[9.5px] font-bold shrink-0">表記ゆれ候補</span>` : ''}
                   ${entry.mvExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[9.5px] font-bold shrink-0">MV曲一致</span>` : ''}
+                  ${entry.shortExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 text-[9.5px] font-bold shrink-0">Short曲一致</span>` : ''}
                   ${entry.mvSuggestedTitle ? `<button type="button" onclick="applyMvSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでMV表記「${escapeHtml(entry.mvSuggestedTitle)}」を統一後にセット">MV表記: ${escapeHtml(entry.mvSuggestedTitle)}</button>` : ''}
+                  ${entry.shortSuggestedTitle ? `<button type="button" onclick="applyShortSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでShort表記「${escapeHtml(entry.shortSuggestedTitle)}」を統一後にセット">Short表記: ${escapeHtml(entry.shortSuggestedTitle)}</button>` : ''}
                   ${isTarget ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-700 text-white text-[9.5px] font-bold shrink-0">統一先</span>` : ''}
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-slate-400">
@@ -2926,7 +3000,11 @@
       exactCounts[t] = (exactCounts[t] || 0) + 1;
     });
     (appData.fullVideos || []).forEach(v => {
-      const t = String((v && v.title) || '').trim();
+      const t = cleanSingleLineField(v && v.title);
+      if (t && !(t in exactCounts)) exactCounts[t] = 0;
+    });
+    (appData.shortVideos || []).forEach(v => {
+      const t = extractCleanShortSongTitle(v && v.title);
       if (t && !(t in exactCounts)) exactCounts[t] = 0;
     });
 

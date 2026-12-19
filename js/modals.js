@@ -109,6 +109,17 @@ function buildLightboxCreditsHtml(found) {
         </div>
       </div>`;
     }
+
+    const linkedStreamSongs = typeof getStreamGroupLinkedSetlist === 'function'
+      ? getStreamGroupLinkedSetlist(item)
+      : [];
+    if (linkedStreamSongs.length > 0) {
+      const safeUid = escapeJsAttr(item._uid);
+      extraHtml += `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
+        <span class="text-slate-300">この配信のセットリスト：計${linkedStreamSongs.length}曲</span>
+        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openStreamSetlistModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedStreamSongs.length}) を開く ›</button>
+      </div>`;
+    }
   } else if (kind === 'event') {
     const ch = item.channel || (typeof classifyEventChannel === 'function' ? classifyEventChannel(item.title, item.type) : '');
     subParts = [item.dateStr, item.type || 'イベント', ch].filter(Boolean);
@@ -341,19 +352,25 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
     const renderRowsTable = (items) => {
       const rows = (items || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
       const hasAnyThumb = rows.some(s => s && String(s.thumb || '').trim() !== '');
+      const hasAnySetlist = typeof getStreamLinkedSetlist === 'function' && rows.some(s => getStreamLinkedSetlist(s).length > 0);
       return `<div class="overflow-x-auto custom-scroll">
         <table class="detail-modal-table w-full text-left">
           <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr>${hasAnyThumb ? '<th class="py-1.5 px-2"></th>' : ''}<th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日時${dateArrow}</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">タグ</th><th class="py-1.5 px-2 text-right">時間</th></tr>
+            <tr>${hasAnyThumb ? '<th class="py-1.5 px-2"></th>' : ''}<th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">日時${dateArrow}</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">タグ</th>${hasAnySetlist ? '<th class="py-1.5 px-2">Setlist</th>' : ''}<th class="py-1.5 px-2 text-right">時間</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${rows.map(s => {
               const cleanTitle = normalizeOneLineText(s.title);
+              const linkedSl = hasAnySetlist ? getStreamLinkedSetlist(s) : [];
+              const slBtnHtml = linkedSl.length
+                ? `<button type="button" onclick="openStreamSetlistModal('${escapeJsAttr(s._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linkedSl.length}) ›</button>`
+                : '<span class="text-slate-300">-</span>';
               return `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
-                <td class="py-1.5 px-2 detail-title-cell"><div class="flex items-center gap-1.5 flex-wrap"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>${renderStreamLinkBadge(s, false)}</div></td>
+                <td class="py-1.5 px-2 detail-title-cell"><div class="flex items-center gap-1.5 flex-wrap"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>${renderCollabPartnerBadge(s.collab)}${renderStreamLinkBadge(s, false)}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
+                ${hasAnySetlist ? `<td class="py-1.5 px-2 whitespace-nowrap">${slBtnHtml}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${formatSecondsHMS(getStreamSeconds(s))}</td>
               </tr>`;
             }).join('')}
@@ -381,7 +398,18 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       html = grouped.html || (renderFlatDetailSortToolbar(sortOrder) + renderRowsTable(sorted));
       focusIdxToScroll = grouped.focusIdx;
     } else {
-      html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + renderRowsTable(sorted);
+      const isSingleSession = sorted.length === 1 || (sorted.length > 1 && sorted[0].linkId && sorted.every(x => x.linkId === sorted[0].linkId));
+      let inlineSetlistHtml = '';
+      if (isSingleSession && typeof getStreamGroupLinkedSetlist === 'function' && typeof buildLinkedSetlistSectionsHtml === 'function') {
+        const inlineSongs = sorted.length === 1 ? getStreamLinkedSetlist(sorted[0]) : getStreamGroupLinkedSetlist(sorted[0]);
+        if (inlineSongs.length > 0) {
+          inlineSetlistHtml = `<div class="mt-4 pt-3 sec-divider-t">
+            <div class="text-[11px] font-bold text-slate-500 mb-2">歌唱セットリスト</div>
+            ${buildLinkedSetlistSectionsHtml(inlineSongs, normalizeOneLineText(sorted[0].title))}
+          </div>`;
+        }
+      }
+      html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + renderRowsTable(sorted) + inlineSetlistHtml;
     }
     const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
     const grpSuffix = activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : '';
