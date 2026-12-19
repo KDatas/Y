@@ -25,7 +25,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#fef3c7',
     songBadgeText: '#b45309',
     avgLine: '#d97706',
-    kpiColors: ['#7c5cc4', '#6366f1', '#e11d48', '#c026d3', '#db2777']
+    kpiColors: ['#7c5cc4', '#6366f1', '#e11d48', '#c026d3', '#db2777', '#d97706']
   },
   dark: {
     isDark: true,
@@ -44,7 +44,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#332512',
     songBadgeText: '#fcd34d',
     avgLine: '#fbbf24',
-    kpiColors: ['#a855f7', '#818cf8', '#fb7185', '#e879f9', '#f472b6']
+    kpiColors: ['#a855f7', '#818cf8', '#fb7185', '#e879f9', '#f472b6', '#fbbf24']
   }
 };
 
@@ -221,6 +221,58 @@ function buildWrappedStreamTimeSeries(streams) {
   return { series: stackSeries, legendSeries, monthlyTotals };
 }
 
+function buildWrappedStreamCountSeries(validStreams) {
+  const monthlyCntByBand = {};
+  const totalCntByBand = {};
+  const monthlyTotals = Array(12).fill(0);
+
+  TIME_BANDS.forEach(tb => {
+    monthlyCntByBand[tb.key] = Array(12).fill(0);
+    totalCntByBand[tb.key] = 0;
+  });
+
+  validStreams.forEach(s => {
+    if (!s || s.month < 1 || s.month > 12) return;
+    const bk = getTimeBandKey(s.hour);
+    if (!monthlyCntByBand[bk]) monthlyCntByBand[bk] = Array(12).fill(0);
+    monthlyCntByBand[bk][s.month - 1] += 1;
+    totalCntByBand[bk] = (totalCntByBand[bk] || 0) + 1;
+    monthlyTotals[s.month - 1] += 1;
+  });
+
+  const stackSeries = TIME_BANDS
+    .filter(tb => (totalCntByBand[tb.key] || 0) > 0)
+    .map(tb => ({
+      key: tb.key,
+      label: tb.short,
+      total: totalCntByBand[tb.key],
+      color: tb.color,
+      data: monthlyCntByBand[tb.key]
+    }));
+
+  const legendSeries = stackSeries.slice().reverse();
+  return { series: stackSeries, legendSeries, monthlyTotals };
+}
+
+function classifyWrappedSingingStreamType(s) {
+  const tags = Array.isArray(s && s.tags) ? s.tags : [];
+  const text = `${tags.join(' ')} ${(s && s.title) || ''}`;
+  if (/カラオケ/i.test(text)) return 'カラオケ';
+  if (/弾き語り/i.test(text)) return '弾き語り';
+  if (tags.some(t => /コラボ/i.test(t)) || String((s && s.collab) || '').trim() !== '') return 'コラボ歌枠';
+  return '歌枠';
+}
+
+function getWrappedSingingStreamColor(tp) {
+  const map = {
+    '歌枠': '#f59e0b',
+    'コラボ歌枠': '#6366f1',
+    'カラオケ': '#f97316',
+    '弾き語り': '#10b981'
+  };
+  return map[tp] || '#f59e0b';
+}
+
 function collectWrappedMetrics(yearVal, endMonthVal = 12) {
   const isAll = yearVal === 'all';
   const targetYear = isAll ? null : Number(yearVal);
@@ -255,8 +307,17 @@ function collectWrappedMetrics(yearVal, endMonthVal = 12) {
   const yearSharePct = spanTotalHours > 0 ? (totalHours / spanTotalHours) * 100 : 0;
   const dailyAvgSec = Math.round(totalSec / Math.max(1, spanDays));
 
-  // 1. 配信 月別・時間帯別（朝〜深夜）積み上げ集計
+  // 1. 配信回数 ＆ 配信時間 月別・時間帯別（朝〜深夜）積み上げ集計
+  const streamCountChart = buildWrappedStreamCountSeries(validStreams);
   const streamChart = buildWrappedStreamTimeSeries(streams);
+
+  // 1.5 歌枠数 月別・種別（歌枠 / コラボ歌枠 / カラオケ / 弾き語り）積み上げ集計
+  const singingChart = buildWrappedStackedSeries(
+    singingStreams,
+    classifyWrappedSingingStreamType,
+    getWrappedSingingStreamColor
+  );
+  const singingSetlists = setlists.filter(r => !/live|ライブ/i.test(normalizeSetlistType(r.type)));
 
   // 2. イベント（特典会含む）月別・種別積み上げ集計
   const eventChart = buildWrappedStackedSeries(
@@ -324,10 +385,17 @@ function collectWrappedMetrics(yearVal, endMonthVal = 12) {
     dailyAvgJa: formatSecondsJaHM(dailyAvgSec),
     streamPaceText: formatPaceText(validStreams.length, spanDays, '回'),
     singingCount: singingStreams.length,
+    singingMonthlyAvg: singingStreams.length / Math.max(1, activeMonthsDiv),
+    singingPaceText: formatPaceText(singingStreams.length, spanDays, '回'),
     songsTotalCount: setlists.length,
+    singingStreamSongsCount: singingSetlists.length,
     bestStreak,
+    streamCountChart,
+    streamCountChartAvg: calcChartAvg(streamCountChart.monthlyTotals, validStreams.length),
     streamChart,
     streamChartAvg: calcChartAvg(streamChart.monthlyTotals, totalHours),
+    singingChart,
+    singingChartAvg: calcChartAvg(singingChart.monthlyTotals, singingStreams.length),
     // イベント（特典会含む）
     eventCount: eventsAll.length,
     eventMonthlyAvg: eventsAll.length / Math.max(1, activeMonthsDiv),
@@ -394,15 +462,15 @@ function fitCanvasText(ctx, str, maxWidth) {
 function drawResultKpiBlock(ctx, kx, ky, colW, k, th, compact) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
   ctx.fillStyle = k.color;
-  ctx.font = `700 ${compact ? 12.5 : 13.5}px ${fontFam}`;
+  ctx.font = `700 ${compact ? 12 : 13}px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(k.label, kx, ky);
 
   if (k.badge) {
-    ctx.font = `700 ${compact ? 10 : 11}px ${fontFam}`;
+    ctx.font = `700 ${compact ? 9.8 : 10.5}px ${fontFam}`;
     const bw = ctx.measureText(k.badge).width + 10;
-    const bh = compact ? 17 : 19;
+    const bh = compact ? 16 : 18;
     const bx = kx + colW - bw;
     fillStrokeCard(ctx, bx, ky - 1, bw, bh, 3, k.badgeBg, null, 0);
     ctx.fillStyle = k.badgeFg;
@@ -411,31 +479,31 @@ function drawResultKpiBlock(ctx, kx, ky, colW, k, th, compact) {
     ctx.fillText(k.badge, bx + bw / 2, ky - 1 + bh / 2 + 0.5);
   }
 
-  const numY = ky + (compact ? 20 : 22);
+  const numY = ky + (compact ? 18 : 21);
   ctx.fillStyle = th.ink1;
-  ctx.font = `700 ${compact ? 30 : 35}px ${fontFam}`;
+  ctx.font = `700 ${compact ? 27 : 33}px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(k.val, kx, numY);
   const vw = ctx.measureText(k.val).width;
 
   ctx.fillStyle = th.ink2;
-  ctx.font = `700 ${compact ? 12 : 13.5}px ${fontFam}`;
-  ctx.fillText(k.unit, kx + vw + 5, numY + (compact ? 14 : 17));
+  ctx.font = `700 ${compact ? 11.5 : 13}px ${fontFam}`;
+  ctx.fillText(k.unit, kx + vw + 5, numY + (compact ? 12 : 16));
 
-  const sub1Y = numY + (compact ? 37 : 44);
+  const sub1Y = numY + (compact ? 33 : 41);
   ctx.fillStyle = th.ink2;
-  ctx.font = `600 ${compact ? 11 : 11.8}px ${fontFam}`;
+  ctx.font = `600 ${compact ? 10.5 : 11.2}px ${fontFam}`;
   ctx.fillText(fitCanvasText(ctx, k.sub1 || '', colW), kx, sub1Y);
 
-  const sub2Y = sub1Y + (compact ? 16 : 18);
+  const sub2Y = sub1Y + (compact ? 15 : 17);
   if (k.sub2) {
     ctx.fillStyle = th.ink3;
-    ctx.font = `600 ${compact ? 10.5 : 11.5}px ${fontFam}`;
+    ctx.font = `600 ${compact ? 10 : 10.8}px ${fontFam}`;
     ctx.fillText(fitCanvasText(ctx, k.sub2, colW), kx, sub2Y);
   }
 
-  const barY = sub2Y + (compact ? 18 : 21);
+  const barY = sub2Y + (compact ? 16 : 19);
   ctx.fillStyle = k.color;
   ctx.fillRect(kx, barY, colW, 2.5);
   return barY + 2.5;
@@ -443,25 +511,27 @@ function drawResultKpiBlock(ctx, kx, ky, colW, k, th, compact) {
 
 function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
-  ctx.fillStyle = th.ink1;
-  ctx.font = `700 ${compact ? 15.5 : 17.5}px ${fontFam}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(cfg.title, x, y);
-
+  let badgeW = 0;
   if (cfg.badgeText) {
-    ctx.font = `700 ${compact ? 11 : 12}px ${fontFam}`;
-    const bw = ctx.measureText(cfg.badgeText).width + 14;
-    const bh = compact ? 21 : 23;
-    const bx = x + w - bw;
-    fillStrokeCard(ctx, bx, y - 1, bw, bh, 3, th.badgeBg, null, 0);
+    ctx.font = `700 ${compact ? 10 : 11}px ${fontFam}`;
+    badgeW = ctx.measureText(cfg.badgeText).width + 12;
+    const bh = compact ? 19 : 21;
+    const bx = x + w - badgeW;
+    fillStrokeCard(ctx, bx, y - 1, badgeW, bh, 3, th.badgeBg, null, 0);
     ctx.fillStyle = th.badgeText;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(cfg.badgeText, bx + bw / 2, y - 1 + bh / 2 + 0.5);
+    ctx.fillText(cfg.badgeText, bx + badgeW / 2, y - 1 + bh / 2 + 0.5);
   }
 
-  const legY = y + (compact ? 26 : 30);
+  ctx.fillStyle = th.ink1;
+  ctx.font = `700 ${compact ? 14 : 16}px ${fontFam}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  const maxTitleW = Math.max(80, w - badgeW - 8);
+  ctx.fillText(fitCanvasText(ctx, cfg.title, maxTitleW), x, y);
+
+  const legY = y + (compact ? 23 : 27);
   const stackSeries = (cfg.series || []).map(s => ({
     ...s,
     drawColor: (!th.isDark && typeof softenColorForLightMode === 'function') ? softenColorForLightMode(s.color) : s.color
@@ -474,27 +544,27 @@ function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
   if (legendList.length > 0) {
     let lx = x;
     const maxLx = x + w;
-    ctx.font = `600 ${compact ? 10.5 : 11.5}px ${fontFam}`;
+    ctx.font = `600 ${compact ? 9.8 : 10.8}px ${fontFam}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     for (let i = 0; i < legendList.length; i++) {
       const s = legendList[i];
       const valLbl = cfg.fixed1 ? `${Math.round(s.total)}h` : String(s.total);
       const txt = `${s.label} (${valLbl})`;
-      const need = 11 + ctx.measureText(txt).width + 11;
+      const need = 10 + ctx.measureText(txt).width + 9;
       if (lx + need > maxLx && i > 0) break;
-      fillStrokeCard(ctx, lx, legY + 2, 7.5, 7.5, 1.5, s.drawColor, null, 0);
+      fillStrokeCard(ctx, lx, legY + 2, 7, 7, 1.5, s.drawColor, null, 0);
       ctx.fillStyle = th.ink2;
-      ctx.fillText(txt, lx + 11, legY);
+      ctx.fillText(txt, lx + 9.5, legY);
       lx += need;
     }
   }
 
   const activeEndM = Math.max(1, Math.min(12, cfg.activeEndMonth || 12));
   const plotX = x + 2;
-  const plotY = y + (compact ? 54 : 62);
+  const plotY = y + (compact ? 48 : 56);
   const plotW = w - 4;
-  const plotH = h - (compact ? 78 : 88);
+  const plotH = h - (compact ? 70 : 80);
 
   const totals = (cfg.monthlyTotals || Array(12).fill(0)).map((v, idx) => idx < activeEndM ? v : 0);
   const maxValData = Math.max(0, ...totals);
@@ -512,7 +582,7 @@ function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
   }
 
   const slotW = plotW / 12;
-  let barW = Math.round(Math.min(compact ? 24 : 38, slotW * 0.58));
+  let barW = Math.round(Math.min(compact ? 22 : 28, slotW * 0.58));
   if (barW % 2 !== 0) barW -= 1;
   const plotBottom = Math.round(plotY + plotH);
 
@@ -548,17 +618,17 @@ function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
       }
 
       ctx.fillStyle = th.ink2;
-      ctx.font = `700 ${compact ? 11 : 12.5}px ${fontFam}`;
+      ctx.font = `700 ${compact ? 10 : 11.5}px ${fontFam}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText(cfg.fixed1 ? tot.toFixed(0) : String(tot), cx, topY - 3);
+      ctx.fillText(cfg.fixed1 ? tot.toFixed(0) : String(tot), cx, topY - 2.5);
     }
 
     ctx.fillStyle = th.ink3;
-    ctx.font = `600 ${compact ? 11 : 12}px ${fontFam}`;
+    ctx.font = `600 ${compact ? 10 : 11}px ${fontFam}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText(`${mi + 1}月`, cx, plotY + plotH + 6);
+    ctx.fillText(`${mi + 1}月`, cx, plotY + plotH + 5);
   }
 
   if (wrappedShowAvgLine && cfg.avgVal > 0) {
@@ -595,12 +665,12 @@ function renderWrappedCanvas() {
   ctx.fillStyle = th.pageBg;
   ctx.fillRect(0, 0, W, H);
 
-  const pad = isLandscape ? 48 : 36;
-  const hdrH = isLandscape ? 66 : 58;
+  const pad = isLandscape ? 44 : 34;
+  const hdrH = isLandscape ? 60 : 52;
   const reportHeading = m.isAll ? '全期間 Report' : (m.endM < 12 ? `${yVal}年 1〜${m.endM}月 Report` : `${yVal}年 Report`);
 
   ctx.fillStyle = th.headerTitle;
-  ctx.font = `700 ${isLandscape ? 26 : 22}px ${fontFam}`;
+  ctx.font = `700 ${isLandscape ? 25 : 21}px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(reportHeading, pad, hdrH / 2 + 2);
@@ -623,6 +693,7 @@ function renderWrappedCanvas() {
   const evBreakStr = m.eventChart.series.length ? m.eventChart.series.map(s => `${s.label} ${s.total}`).join(' / ') : '内訳：-';
   const fullBreakStr = m.fullChart.series.length ? m.fullChart.series.map(s => `${s.label} ${s.total}`).join(' / ') : '内訳：-';
   const shortBreakStr = m.shortChart.series.length ? m.shortChart.series.map(s => `${s.label} ${s.total}`).join(' / ') : '内訳：-';
+  const singingBreakStr = m.singingChart.series.length ? m.singingChart.series.map(s => `${s.label} ${s.total}`).join(' / ') : '内訳：-';
 
   const kpis = [
     {
@@ -652,6 +723,13 @@ function renderWrappedCanvas() {
       val: m.shortCount.toLocaleString(), unit: '本',
       sub1: `月平均 ${m.shortMonthlyAvg.toFixed(1)}本${m.shortPaceText ? ` / ${m.shortPaceText}` : ''}`,
       sub2: shortBreakStr
+    },
+    {
+      label: '歌枠回数', color: th.kpiColors[5],
+      val: m.singingCount.toLocaleString(), unit: '回',
+      badge: `計${m.songsTotalCount}曲`, badgeBg: th.songBadgeBg, badgeFg: th.songBadgeText,
+      sub1: `月平均 ${m.singingMonthlyAvg.toFixed(1)}回${m.singingPaceText ? ` / ${m.singingPaceText}` : ''}`,
+      sub2: singingBreakStr
     }
   ];
 
@@ -659,41 +737,50 @@ function renderWrappedCanvas() {
   let kpiBottomY = 0;
 
   if (isLandscape) {
-    const kpiTopY = hdrH + 18;
-    const kpiGap = 28;
-    const kpiColW = (contentW - kpiGap * 4) / 5;
+    const kpiTopY = hdrH + 15;
+    const kpiGap = 20;
+    const kpiColW = (contentW - kpiGap * 5) / 6;
     kpis.forEach((k, idx) => {
       kpiBottomY = Math.max(kpiBottomY, drawResultKpiBlock(ctx, pad + idx * (kpiColW + kpiGap), kpiTopY, kpiColW, k, th, false));
     });
   } else {
-    const row1Y = hdrH + 16;
-    const gapX = 24;
-    const halfW = (contentW - gapX) / 2;
-    let row1Bot = 0;
-    row1Bot = Math.max(row1Bot, drawResultKpiBlock(ctx, pad, row1Y, halfW, kpis[0], th, true));
-    row1Bot = Math.max(row1Bot, drawResultKpiBlock(ctx, pad + halfW + gapX, row1Y, halfW, kpis[1], th, true));
-
-    const row2Y = row1Bot + 16;
+    const row1Y = hdrH + 13;
+    const gapX = 18;
     const thirdW = (contentW - gapX * 2) / 3;
+    let row1Bot = 0;
     for (let i = 0; i < 3; i++) {
-      kpiBottomY = Math.max(kpiBottomY, drawResultKpiBlock(ctx, pad + i * (thirdW + gapX), row2Y, thirdW, kpis[i + 2], th, true));
+      row1Bot = Math.max(row1Bot, drawResultKpiBlock(ctx, pad + i * (thirdW + gapX), row1Y, thirdW, kpis[i], th, true));
+    }
+    const row2Y = row1Bot + 13;
+    for (let i = 0; i < 3; i++) {
+      kpiBottomY = Math.max(kpiBottomY, drawResultKpiBlock(ctx, pad + i * (thirdW + gapX), row2Y, thirdW, kpis[i + 3], th, true));
     }
   }
 
-  const chartStream = {
+  const chartStreamCount = {
+    title: '月別 配信回数', badgeText: `合計：${m.streamCount}回 / ${m.avgLabelPrefix}：${m.streamCountChartAvg.toFixed(1)}回`,
+    monthlyTotals: m.streamCountChart.monthlyTotals, activeEndMonth: m.activeEndMonth, avgVal: m.streamCountChartAvg,
+    fixed1: false, minYMax: 8, series: m.streamCountChart.series, legendSeries: m.streamCountChart.legendSeries
+  };
+  const chartStreamHours = {
     title: '月別 配信時間 (h)', badgeText: `合計：${m.totalHours.toFixed(1)}h / ${m.avgLabelPrefix}：${m.streamChartAvg.toFixed(1)}h`,
     monthlyTotals: m.streamChart.monthlyTotals, activeEndMonth: m.activeEndMonth, avgVal: m.streamChartAvg,
     fixed1: true, minYMax: 20, series: m.streamChart.series, legendSeries: m.streamChart.legendSeries
   };
-  const chartFull = {
-    title: '月別 Full投稿数', badgeText: `合計：${m.fullCount}本 / ${m.avgLabelPrefix}：${m.fullChartAvg.toFixed(1)}本`,
-    monthlyTotals: m.fullChart.monthlyTotals, activeEndMonth: m.activeEndMonth, avgVal: m.fullChartAvg,
-    fixed1: false, minYMax: 4, series: m.fullChart.series
+  const chartSinging = {
+    title: '月別 歌枠数', badgeText: `合計：${m.singingCount}回 / ${m.avgLabelPrefix}：${m.singingChartAvg.toFixed(1)}回`,
+    monthlyTotals: m.singingChart.monthlyTotals, activeEndMonth: m.activeEndMonth, avgVal: m.singingChartAvg,
+    fixed1: false, minYMax: 4, series: m.singingChart.series
   };
   const chartEvent = {
     title: '月別 イベント推移', badgeText: `合計：${m.eventCount}回 / ${m.avgLabelPrefix}：${m.eventChartAvg.toFixed(1)}回`,
     monthlyTotals: m.eventChart.monthlyTotals, activeEndMonth: m.activeEndMonth, avgVal: m.eventChartAvg,
     fixed1: false, minYMax: 4, series: m.eventChart.series
+  };
+  const chartFull = {
+    title: '月別 Full投稿数', badgeText: `合計：${m.fullCount}本 / ${m.avgLabelPrefix}：${m.fullChartAvg.toFixed(1)}本`,
+    monthlyTotals: m.fullChart.monthlyTotals, activeEndMonth: m.activeEndMonth, avgVal: m.fullChartAvg,
+    fixed1: false, minYMax: 4, series: m.fullChart.series
   };
   const chartShort = {
     title: '月別 Short投稿数', badgeText: `合計：${m.shortCount}本 / ${m.avgLabelPrefix}：${m.shortChartAvg.toFixed(1)}本`,
@@ -701,34 +788,82 @@ function renderWrappedCanvas() {
     fixed1: false, minYMax: 5, series: m.shortChart.series
   };
 
-  const gridTop = Math.round(kpiBottomY + (isLandscape ? 24 : 22));
-  const footDivY = H - (isLandscape ? 36 : 34) + 0.5;
-  const gridAvailH = footDivY - gridTop - (isLandscape ? 14 : 12);
-  const colPad = isLandscape ? 28 : 20;
-  const rowPad = isLandscape ? 20 : 18;
-  const chartW = (contentW - colPad * 2) / 2;
-  const chartH = (gridAvailH - rowPad * 2) / 2;
-  const midX = Math.round(W / 2) + 0.5;
-  const midY = Math.round(gridTop + chartH + rowPad) + 0.5;
+  const gridTop = Math.round(kpiBottomY + (isLandscape ? 20 : 18));
+  const footDivY = H - (isLandscape ? 34 : 32) + 0.5;
+  const gridAvailH = footDivY - gridTop - (isLandscape ? 12 : 10);
 
-  const compactChart = !isLandscape;
-  drawFlatSectionChart(ctx, pad, gridTop, chartW, chartH, chartStream, th, compactChart);
-  drawFlatSectionChart(ctx, midX + colPad, gridTop, chartW, chartH, chartFull, th, compactChart);
-  drawFlatSectionChart(ctx, pad, midY + rowPad, chartW, chartH, chartEvent, th, compactChart);
-  drawFlatSectionChart(ctx, midX + colPad, midY + rowPad, chartW, chartH, chartShort, th, compactChart);
+  if (isLandscape) {
+    // 16:9 横：3列 × 2段（上段：配信回数・配信時間・歌枠数 ／ 下段：Full・Short・イベント）
+    const colPad = 20;
+    const rowPad = 18;
+    const chartW = (contentW - colPad * 4) / 3;
+    const chartH = (gridAvailH - rowPad * 2) / 2;
 
-  ctx.strokeStyle = th.divider;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(midX, gridTop);
-  ctx.lineTo(midX, midY - 8);
-  ctx.moveTo(midX, midY + 8);
-  ctx.lineTo(midX, footDivY - 10);
-  ctx.moveTo(pad, midY);
-  ctx.lineTo(W - pad, midY);
-  ctx.moveTo(pad, footDivY);
-  ctx.lineTo(W - pad, footDivY);
-  ctx.stroke();
+    const divX1 = Math.round(pad + chartW + colPad) + 0.5;
+    const divX2 = Math.round(divX1 + colPad + chartW + colPad) + 0.5;
+    const midY = Math.round(gridTop + chartH + rowPad) + 0.5;
+
+    const colXs = [pad, divX1 + colPad, divX2 + colPad];
+    const topRowCharts = [chartStreamCount, chartStreamHours, chartSinging];
+    const botRowCharts = [chartFull, chartShort, chartEvent];
+
+    topRowCharts.forEach((ch, ci) => drawFlatSectionChart(ctx, colXs[ci], gridTop, chartW, chartH, ch, th, false));
+    botRowCharts.forEach((ch, ci) => drawFlatSectionChart(ctx, colXs[ci], midY + rowPad, chartW, chartH, ch, th, false));
+
+    ctx.strokeStyle = th.divider;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    [divX1, divX2].forEach(dx => {
+      ctx.moveTo(dx, gridTop);
+      ctx.lineTo(dx, midY - 8);
+      ctx.moveTo(dx, midY + 8);
+      ctx.lineTo(dx, footDivY - 8);
+    });
+    ctx.moveTo(pad, midY);
+    ctx.lineTo(W - pad, midY);
+    ctx.moveTo(pad, footDivY);
+    ctx.lineTo(W - pad, footDivY);
+    ctx.stroke();
+  } else {
+    // 4:5 縦：2列 × 3段（1段目：配信回数・配信時間 ／ 2段目：Full・Short ／ 3段目：イベント・歌枠数）
+    const colPad = 18;
+    const rowPad = 14;
+    const chartW = (contentW - colPad * 2) / 2;
+    const chartH = (gridAvailH - rowPad * 4) / 3;
+
+    const midX = Math.round(W / 2) + 0.5;
+    const divY1 = Math.round(gridTop + chartH + rowPad) + 0.5;
+    const divY2 = Math.round(divY1 + rowPad + chartH + rowPad) + 0.5;
+
+    const rowYs = [gridTop, divY1 + rowPad, divY2 + rowPad];
+    const rowsCharts = [
+      [chartStreamCount, chartStreamHours],
+      [chartFull, chartShort],
+      [chartEvent, chartSinging]
+    ];
+
+    rowsCharts.forEach((pair, ri) => {
+      drawFlatSectionChart(ctx, pad, rowYs[ri], chartW, chartH, pair[0], th, true);
+      drawFlatSectionChart(ctx, midX + colPad, rowYs[ri], chartW, chartH, pair[1], th, true);
+    });
+
+    ctx.strokeStyle = th.divider;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(midX, gridTop);
+    ctx.lineTo(midX, divY1 - 6);
+    ctx.moveTo(midX, divY1 + 6);
+    ctx.lineTo(midX, divY2 - 6);
+    ctx.moveTo(midX, divY2 + 6);
+    ctx.lineTo(midX, footDivY - 8);
+    ctx.moveTo(pad, divY1);
+    ctx.lineTo(W - pad, divY1);
+    ctx.moveTo(pad, divY2);
+    ctx.lineTo(W - pad, divY2);
+    ctx.moveTo(pad, footDivY);
+    ctx.lineTo(W - pad, footDivY);
+    ctx.stroke();
+  }
 
   ctx.fillStyle = th.ink3;
   ctx.font = `600 11px ${fontFam}`;

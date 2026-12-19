@@ -31,24 +31,6 @@ document.addEventListener('click', (e) => {
 });
 
 let overviewAllYearsState = 'default'; // 'default' | 'all' | 'none'
-let overviewStreamMetric = 'hours'; // 'hours' | 'streams'
-
-function updateOverviewStreamMetricUI() {
-  const bH = document.getElementById('ovStreamMetricBtn-hours');
-  const bS = document.getElementById('ovStreamMetricBtn-streams');
-  if (bH) bH.className = overviewStreamMetric === 'hours' ? 'seg-sm-on' : 'seg-sm-off';
-  if (bS) bS.className = overviewStreamMetric === 'streams' ? 'seg-sm-on' : 'seg-sm-off';
-  const titleEl = document.getElementById('ovStreamChartTitle');
-  if (titleEl) {
-    titleEl.textContent = overviewStreamMetric === 'streams' ? '月別 配信回数' : '月別 配信時間 (h)';
-  }
-}
-
-function setOverviewStreamMetric(metric) {
-  overviewStreamMetric = metric === 'streams' ? 'streams' : 'hours';
-  updateOverviewStreamMetricUI();
-  renderOverviewSection();
-}
 
 function updateOverviewAllYearsBtn() {
   ['default', 'all', 'none'].forEach(st => {
@@ -129,7 +111,6 @@ function buildMonthlyMatrix(years) {
 
 function renderOverviewSection() {
   updateOverviewAllYearsBtn();
-  updateOverviewStreamMetricUI();
   const years = getAvailableYears();
   const matrix = buildMonthlyMatrix(years);
   const targetYear = selectedYear === 'all' ? years[0] : Number(selectedYear);
@@ -149,15 +130,13 @@ function renderOverviewSection() {
   const getYearLineColor = (y) => yearLineColors[y] || hashColor(`${y}年`);
   const hasYearData = (y, key) => matrix[y] && matrix[y][key].some(v => v > 0);
 
-  const streamCfg = overviewStreamMetric === 'streams'
-    ? { chartKey: 'ov_stream', key: 'streams', canvas: 'chartOvStream', badge: 'ovStreamBadge', color: '#6366f1', unit: '回', fixed1: false, title: '配信回数' }
-    : { chartKey: 'ov_stream', key: 'hours',   canvas: 'chartOvStream', badge: 'ovStreamBadge', color: '#9333ea', unit: 'h',  fixed1: true,  title: '配信時間' };
-
   const configs = [
-    streamCfg,
-    { chartKey: 'ov_events', key: 'events', canvas: 'chartOvEvents', badge: 'ovEventsBadge', color: '#e11d48', unit: '回', fixed1: false, title: 'イベント' },
-    { chartKey: 'ov_full',   key: 'full',   canvas: 'chartOvFull',   badge: 'ovFullBadge',   color: '#d946ef', unit: '本', fixed1: false, title: 'Full動画' },
-    { chartKey: 'ov_short',  key: 'short',  canvas: 'chartOvShort',  badge: 'ovShortBadge',  color: '#ec4899', unit: '本', fixed1: false, title: 'Short動画' }
+    { chartKey: 'ov_streams', key: 'streams', canvas: 'chartOvStreams', badge: 'ovStreamsBadge', color: '#9333ea', unit: '回', fixed1: false, title: '配信回数' },
+    { chartKey: 'ov_hours',   key: 'hours',   canvas: 'chartOvHours',   badge: 'ovHoursBadge',   color: '#6366f1', unit: 'h',  fixed1: true,  title: '配信時間' },
+    { chartKey: 'ov_full',    key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    color: '#d946ef', unit: '本', fixed1: false, title: 'Full動画' },
+    { chartKey: 'ov_short',   key: 'short',   canvas: 'chartOvShort',   badge: 'ovShortBadge',   color: '#ec4899', unit: '本', fixed1: false, title: 'Short動画' },
+    { chartKey: 'ov_events',  key: 'events',  canvas: 'chartOvEvents',  badge: 'ovEventsBadge',  color: '#e11d48', unit: '回', fixed1: false, title: 'イベント' },
+    { chartKey: 'ov_singing', key: 'singing', canvas: 'chartOvSinging', badge: 'ovSingingBadge', color: '#f59e0b', unit: '回', fixed1: false, title: '歌枠数' }
   ];
 
   configs.forEach(cfg => {
@@ -304,6 +283,8 @@ function renderOverviewSection() {
             showVideoDetailModal(`${lbl} Short動画一覧`, appData.shortVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'short');
           } else if (cfg.key === 'events') {
             showEventDetailModal(`${lbl} イベント一覧`, appData.events.filter(e => targetYears.includes(e.year) && e.month === m));
+          } else if (cfg.key === 'singing') {
+            showStreamDetailModal(`${lbl} 歌枠一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m && isSingingStream(s)));
           } else {
             showStreamDetailModal(`${lbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year) && s.month === m));
           }

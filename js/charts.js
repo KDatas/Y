@@ -129,7 +129,59 @@ const barCenterLabelPlugin = {
   }
 };
 
-Chart.register(centerTextPlugin, barTotalPlugin, barCenterLabelPlugin);
+const mixedLegendIconPlugin = {
+  id: 'mixedLegendIcon',
+  afterDraw(chart) {
+    try {
+      const legend = chart.legend;
+      if (!legend || !legend.options || legend.options.display === false) return;
+      const items = legend.legendItems || [];
+      const hitBoxes = legend.legendHitBoxes || [];
+      if (!items.length || items.length !== hitBoxes.length) return;
+      if (!items.some(it => it && it._customMixedIcon)) return;
+
+      const ctx = chart.ctx;
+      const defaultBoxW = (legend.options.labels && legend.options.labels.boxWidth) || 18;
+      items.forEach((item, idx) => {
+        if (!item || !item._customMixedIcon) return;
+        const hb = hitBoxes[idx];
+        if (!hb) return;
+        const cy = hb.top + hb.height / 2;
+        const x0 = hb.left;
+        const col = item._iconColor || '#9333ea';
+        const boxW = defaultBoxW;
+
+        ctx.save();
+        if (item.hidden) ctx.globalAlpha = 0.35;
+
+        if (item._isLine) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.2;
+          if (Array.isArray(item._borderDash) && item._borderDash.length) {
+            ctx.setLineDash(item._borderDash);
+          }
+          ctx.beginPath();
+          ctx.moveTo(x0, cy);
+          ctx.lineTo(x0 + boxW, cy);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(x0 + boxW / 2, cy, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const sq = 10;
+          ctx.fillStyle = col;
+          ctx.fillRect(x0 + (boxW - sq) / 2, cy - sq / 2, sq, sq);
+        }
+        ctx.restore();
+      });
+    } catch (e) {}
+  }
+};
+
+Chart.register(centerTextPlugin, barTotalPlugin, barCenterLabelPlugin, mixedLegendIconPlugin);
 
 function softenColorForLightMode(col) {
   if (typeof col !== 'string') return col;
@@ -239,6 +291,35 @@ function createChart(key, canvasId, config) {
           ds.borderColor = '#0e0c18';
         });
       }
+    }
+
+    // 折れ線データセットを含むグラフ（棒＋折れ線複合、または累計折れ線）は凡例記号を線グラフ表示（─●─ / -●-）にする
+    const isCartesianMixedOrLine = config && config.type !== 'radar' && config.type !== 'doughnut' && config.type !== 'pie' &&
+      config.data && Array.isArray(config.data.datasets) &&
+      config.data.datasets.some(ds => (ds.type || config.type) === 'line');
+    if (isCartesianMixedOrLine && config.options && config.options.plugins && config.options.plugins.legend && config.options.plugins.legend.display !== false) {
+      const legLabels = config.options.plugins.legend.labels || (config.options.plugins.legend.labels = {});
+      legLabels.boxWidth = 18;
+      legLabels.boxHeight = 10;
+      legLabels.generateLabels = (ch) => {
+        const base = Chart.defaults.plugins.legend.labels.generateLabels(ch);
+        return base.map(item => {
+          const ds = ch.data.datasets[item.datasetIndex] || {};
+          const isLine = (ds.type || ch.config.type) === 'line';
+          const rawCol = isLine ? (ds.borderColor || ds.backgroundColor) : (ds.backgroundColor || ds.borderColor);
+          const col = Array.isArray(rawCol) ? rawCol[0] : rawCol;
+          return {
+            ...item,
+            fillStyle: 'rgba(0,0,0,0)',
+            strokeStyle: 'rgba(0,0,0,0)',
+            lineWidth: 0,
+            _customMixedIcon: true,
+            _isLine: isLine,
+            _iconColor: col || '#9333ea',
+            _borderDash: Array.isArray(ds.borderDash) ? ds.borderDash : []
+          };
+        });
+      };
     }
 
     chartInstances[key] = new Chart(canvas, config);

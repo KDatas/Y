@@ -381,20 +381,22 @@ html.dark .cal-hol-label {
   overflow-wrap: anywhere;
 }
 
-/* カレンダー内サムネイル表示用 */
+/* カレンダー内サムネイル表示用（iPad Safari でも拡大・見切れしない確定16:9比率ボックス） */
 .cal-item-chip-thumb {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.25rem;
-  border-radius: 0.45rem;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 2px;
   padding: 0.25rem;
   font-size: 11px;
   line-height: 1.3;
   cursor: pointer;
   text-align: left;
   border: 1px solid transparent;
-  max-width: 100%;
   overflow: hidden;
   transition: transform 0.1s ease, filter 0.12s ease;
   word-break: break-word;
@@ -404,8 +406,12 @@ html.dark .cal-hol-label {
   transform: translateY(-0.5px);
 }
 .cal-thumb-box {
+  position: relative;
+  display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 0;
+  padding-bottom: 56.25%;
+  margin-bottom: 0.25rem;
   border-radius: 2px;
   overflow: hidden;
   background-color: rgba(15, 23, 42, 0.08);
@@ -414,9 +420,15 @@ html.dark .cal-thumb-box {
   background-color: rgba(0, 0, 0, 0.35);
 }
 .cal-thumb-box img {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
   object-fit: cover;
+  object-position: 50% 50%;
   display: block;
 }
 
@@ -438,6 +450,7 @@ html.dark .cal-thumb-box {
 .cal-month-table td {
   border-bottom: 1px solid #f1f5f9;
   border-right: 1px solid #f1f5f9;
+  overflow: hidden;
 }
 .cal-month-table td:first-child {
   border-left: 1px solid #efeaf9;
@@ -1215,11 +1228,14 @@ html.dark .variant-chip-dismiss:hover {
   overscroll-behavior-y: auto;
 }
 
-@media (max-width: 639px) {
-  /* スマホでの月間表示（サムネ・2行表示）は潰れ防止のため横スクロール可能な最小幅を確保 */
+@media (max-width: 899px) {
+  /* スマホ・iPad縦向き等での通常月間表示（サムネあり）は列潰れ防止のため横スクロール可能な最小幅を確保 */
   .cal-month-table:not(.cal-is-compact) {
-    min-width: 580px;
+    min-width: 640px;
   }
+}
+
+@media (max-width: 639px) {
   /* スマホでのコンパクト表示は7曜日すべてを一画面幅に収め、バッジ＋タイトルを省スペース化 */
   .cal-month-table.cal-is-compact td.cal-month-cell {
     padding: 2px 1.5px !important;
