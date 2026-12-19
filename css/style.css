@@ -211,9 +211,14 @@ html.dark select option {
 }
 .cal-table th.cal-sticky-day {
   position: sticky; left: 0; z-index: 20;
-  background-color: #ffffff; color: #64748b;
-  border-right: 2px solid #e9d5ff;
+  background-color: #f7f5ff; color: #475569;
+  border-left: 1px solid #e6defc;
+  border-right: 2px solid #ddd6fe;
   width: 38px;
+}
+.cal-table tr.cal-milestone-row th.cal-sticky-day {
+  background-color: #efeaf9;
+  color: #6b21a8;
 }
 .cal-table th.cal-sticky-corner {
   position: sticky; top: 0; left: 0; z-index: 30;
@@ -283,8 +288,13 @@ html.dark .cal-table th.cal-sticky-month {
   border-bottom-color: #3b2d63;
 }
 html.dark .cal-table th.cal-sticky-day {
-  background-color: #181428; color: #94a3b8;
+  background-color: #201937; color: #cbd5e1;
+  border-left-color: #2d254c;
   border-right-color: #3b2d63;
+}
+html.dark .cal-table tr.cal-milestone-row th.cal-sticky-day {
+  background-color: #281f45;
+  color: #e9d5ff;
 }
 html.dark .cal-table th.cal-sticky-corner {
   background-color: #2f234f; color: #f3e8ff;
@@ -429,8 +439,16 @@ html.dark .cal-thumb-box {
   border-bottom: 1px solid #f1f5f9;
   border-right: 1px solid #f1f5f9;
 }
+.cal-month-table td:first-child {
+  border-left: 1px solid #efeaf9;
+}
 .cal-month-table td:last-child {
-  border-right: none;
+  border-right: 1px solid #efeaf9;
+}
+html.dark .cal-month-table td:first-child,
+html.dark .cal-month-table td:last-child {
+  border-left-color: #2a2342;
+  border-right-color: #2a2342;
 }
 html.dark .cal-month-table th.cal-sticky-dow {
   background-color: #261c42;
@@ -534,27 +552,62 @@ html.dark .sec-divider-r {
 /* 下線型メインタブ（ボックスで囲わず線で区分・文字サイズ固定） */
 .nav-tab-on,
 .nav-tab-off {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
   font-size: 12.5px !important;
   line-height: 1.4 !important;
   font-weight: 700 !important;
-  padding: 8px 13px 10px !important;
+  padding: 8px 13px 9px !important;
   border-bottom: 2.5px solid transparent;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.nav-tabs-bar > button:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 14px;
+  background-color: #e4dcfb;
+  pointer-events: none;
+}
+html.dark .nav-tabs-bar > button:not(:last-child)::after {
+  background-color: #2f264f;
+}
+.nav-tab-icon {
+  width: 13.5px;
+  height: 13.5px;
+  flex-shrink: 0;
 }
 .nav-tab-on {
   color: #6b21a8 !important;
+  background-color: rgba(124, 92, 196, 0.08);
   border-bottom-color: #7c5cc4 !important;
+}
+.nav-tab-on .nav-tab-icon {
+  opacity: 1;
 }
 .nav-tab-off {
   color: #64748b !important;
 }
+.nav-tab-off .nav-tab-icon {
+  opacity: 0.72;
+}
 .nav-tab-off:hover {
   color: #4c1d95 !important;
+  background-color: rgba(124, 92, 196, 0.04);
+}
+.nav-tab-off:hover .nav-tab-icon {
+  opacity: 0.95;
 }
 html.dark .nav-tab-on {
   color: #f3e8ff !important;
+  background-color: rgba(192, 132, 252, 0.13);
   border-bottom-color: #c084fc !important;
 }
 html.dark .nav-tab-off {
@@ -562,6 +615,7 @@ html.dark .nav-tab-off {
 }
 html.dark .nav-tab-off:hover {
   color: #e9d5ff !important;
+  background-color: rgba(192, 132, 252, 0.07);
 }
 
 /* 複数選択肢（セグメントボタン）：未選択・選択時とも同じポイント数・太さに完全固定 */
@@ -845,7 +899,7 @@ button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #lo
 .mv-gallery-card > div:first-child span { border-radius: 2px !important; }
 .mv-gallery-card > div:last-child { padding: 6px 2px 4px 2px !important; }
 
-#detailModal > div, #wrappedModal > div, #editModal > div, #resetModal > div {
+#detailModal > div, #wrappedModal > div, #editModal > div {
   border-radius: 6px !important;
 }
 
@@ -1226,4 +1280,40 @@ html:not(.dark) .cal-hatch {
 }
 .cal-table.cal-is-compact td.cal-cell-valid {
   padding: 2px 3px !important;
+}
+
+/* =========================================================================
+   カレンダー全画面表示モード ＆ 曲順実績バッジ ダークモード枠線対応
+   ========================================================================= */
+html.dark .border-amber-200 {
+  border-color: #6b4c1b !important;
+}
+body.cal-fs-body-lock {
+  overflow: hidden !important;
+}
+#tab-calendar.cal-fullscreen-active {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 45 !important;
+  background-color: #ffffff !important;
+  padding: 10px 14px 12px !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+html.dark #tab-calendar.cal-fullscreen-active {
+  background-color: #0e0c18 !important;
+}
+#tab-calendar.cal-fullscreen-active > .sec-table-wrap {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalBodyContainer {
+  flex: 1 1 0% !important;
+  max-height: none !important;
+  height: 100% !important;
 }

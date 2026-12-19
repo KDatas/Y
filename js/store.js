@@ -110,33 +110,6 @@ function exportStateJson() {
   }
 }
 
-function openResetConfirmModal() {
-  document.getElementById('resetModal').classList.remove('hidden');
-}
-function closeResetConfirmModal() {
-  document.getElementById('resetModal').classList.add('hidden');
-}
-function executeResetData() {
-  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-  const def = buildSampleData();
-  appData = {
-    isSample: true,
-    loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false },
-    streams: def.streams,
-    fullVideos: def.fullVideos,
-    shortVideos: def.shortVideos,
-    setlist: def.setlist,
-    events: def.events,
-    ignoredVariants: { song: [], collab: [] }
-  };
-  selectedSetlistTypes.clear();
-  closeResetConfirmModal();
-  refreshYearSelectors();
-  updateLoadedStatusUI();
-  renderAll();
-  showToast('🗑️ 初期サンプルデータに戻しました');
-}
-
 async function loadHostedDefaultData(forceOverwrite = false) {
   try {
     const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -290,134 +263,6 @@ function buildSeparatedExportPlan(sourceData) {
   };
 }
 
-// 純JS 無圧縮ZIP (STORE) 生成器（外部ライブラリ不要・UTF-8ファイル名対応）
-let _crc32Table = null;
-function calcCrc32(bytes) {
-  if (!_crc32Table) {
-    _crc32Table = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) {
-      let c = i;
-      for (let k = 0; k < 8; k++) {
-        c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-      }
-      _crc32Table[i] = c >>> 0;
-    }
-  }
-  let crc = 0xFFFFFFFF;
-  for (let i = 0; i < bytes.length; i++) {
-    crc = _crc32Table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
-  }
-  return (crc ^ 0xFFFFFFFF) >>> 0;
-}
-
-function buildStoreZipBlob(entries) {
-  // entries: [{ path: 'data/default_data.json', bytes: Uint8Array }]
-  const encoder = new TextEncoder();
-  const localParts = [];
-  const centralParts = [];
-  let offset = 0;
-
-  const now = new Date();
-  const dosTime = ((now.getHours() & 0x1F) << 11) | ((now.getMinutes() & 0x3F) << 5) | ((now.getSeconds() >> 1) & 0x1F);
-  const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7F) << 9) | (((now.getMonth() + 1) & 0x0F) << 5) | (now.getDate() & 0x1F);
-
-  entries.forEach(entry => {
-    const nameBytes = encoder.encode(entry.path.replace(/\\/g, '/'));
-    const data = entry.bytes;
-    const crc = calcCrc32(data);
-    const size = data.length;
-
-    // Local File Header (30 bytes + name)
-    const lh = new Uint8Array(30 + nameBytes.length);
-    const lv = new DataView(lh.buffer);
-    lv.setUint32(0, 0x04034b50, true);
-    lv.setUint16(4, 20, true);       // version needed
-    lv.setUint16(6, 0x0800, true);   // UTF-8 flag
-    lv.setUint16(8, 0, true);        // compression: STORE
-    lv.setUint16(10, dosTime, true);
-    lv.setUint16(12, dosDate, true);
-    lv.setUint32(14, crc, true);
-    lv.setUint32(18, size, true);
-    lv.setUint32(22, size, true);
-    lv.setUint16(26, nameBytes.length, true);
-    lv.setUint16(28, 0, true);
-    lh.set(nameBytes, 30);
-
-    localParts.push(lh, data);
-
-    // Central Directory Header (46 bytes + name)
-    const ch = new Uint8Array(46 + nameBytes.length);
-    const cv = new DataView(ch.buffer);
-    cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);       // version made by
-    cv.setUint16(6, 20, true);       // version needed
-    cv.setUint16(8, 0x0800, true);   // UTF-8 flag
-    cv.setUint16(10, 0, true);       // STORE
-    cv.setUint16(12, dosTime, true);
-    cv.setUint16(14, dosDate, true);
-    cv.setUint32(16, crc, true);
-    cv.setUint32(20, size, true);
-    cv.setUint32(24, size, true);
-    cv.setUint16(28, nameBytes.length, true);
-    cv.setUint16(30, 0, true);
-    cv.setUint16(32, 0, true);
-    cv.setUint16(34, 0, true);
-    cv.setUint16(36, 0, true);
-    cv.setUint32(38, 0, true);
-    cv.setUint32(42, offset, true);
-    ch.set(nameBytes, 46);
-
-    centralParts.push(ch);
-    offset += lh.length + size;
-  });
-
-  const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
-  const eocd = new Uint8Array(22);
-  const ev = new DataView(eocd.buffer);
-  ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(4, 0, true);
-  ev.setUint16(6, 0, true);
-  ev.setUint16(8, entries.length, true);
-  ev.setUint16(10, entries.length, true);
-  ev.setUint32(12, centralSize, true);
-  ev.setUint32(16, offset, true);
-  ev.setUint16(20, 0, true);
-
-  return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
-}
-
-function exportSeparatedZip() {
-  try {
-    const plan = buildSeparatedExportPlan(appData);
-    const zipEntries = [
-      { path: 'data/default_data.json', bytes: plan.jsonBytes },
-      ...plan.imageFiles.map(f => ({ path: f.relPath, bytes: f.bytes }))
-    ];
-    const blob = buildStoreZipBlob(zipEntries);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const dt = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    a.href = url;
-    a.download = `yukimi_data_and_thumbs_${dt}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-
-    const kb = Math.round(plan.jsonBytes.length / 1024);
-    const logEl = document.getElementById('importDebugLog');
-    if (logEl) {
-      logEl.innerHTML = `<div>📦 ZIP書き出し完了：画像 ${plan.imageFiles.length}枚を分離 ＋ 軽量JSON (${kb}KB)</div>` +
-        `<div class="text-slate-400">作業フォルダ（C:\\Users\\X71254\\Documents\\Y 等）にそのまま上書き解凍してご利用ください。</div>`;
-      logEl.classList.remove('hidden');
-    }
-    showToast(`📦 画像${plan.imageFiles.length}枚＋軽量JSONをZIP出力しました！`);
-  } catch (e) {
-    console.error('ZIP export failed:', e);
-    showToast('⚠️ ZIP出力に失敗しました');
-  }
-}
-
 async function writeBytesToSubPath(rootDirHandle, pathParts, bytes) {
   let dir = rootDirHandle;
   for (let i = 0; i < pathParts.length - 1; i++) {
@@ -430,11 +275,9 @@ async function writeBytesToSubPath(rootDirHandle, pathParts, bytes) {
 }
 
 async function saveToProjectFolder() {
-  // File System Access API が使えない環境（file:// 直接起動や未対応ブラウザ）はZIP出力へフォールバック
   const canUseDirPicker = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
   if (!canUseDirPicker) {
-    showToast('ℹ️ この開き方では直接書込できないため、画像分離ZIPを出力します');
-    exportSeparatedZip();
+    showToast('⚠️ この開き方ではフォルダ直接保存に対応していません。「JSON出力」をご利用ください');
     return;
   }
 
@@ -490,7 +333,6 @@ async function saveToProjectFolder() {
     if (err && err.name === 'AbortError') return; // ユーザーがキャンセル
     console.error('Direct folder save failed:', err);
     cachedProjectDirHandle = null;
-    showToast('⚠️ フォルダ直接保存できなかったため、画像分離ZIPを出力します');
-    exportSeparatedZip();
+    showToast('⚠️ フォルダへの直接保存に失敗しました（フォルダ選択やアクセス権限を確認してください）');
   }
 }

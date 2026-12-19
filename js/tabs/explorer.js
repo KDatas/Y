@@ -18,7 +18,7 @@ let explorerSelectedPartnerName = '';
 let explorerSelectedCreatorName = '';
 
 let explorerSongHistScope = 'all';       // 'all' | 'live' | 'stream'
-let explorerSongHistPosFilter = 'all';   // 'all' | 'opening' | 'closing_en'
+let explorerSongHistPosFilter = 'all';   // 'all' | 'first' | 'early' | 'mid' | 'late' | 'last' | 'en'
 let explorerSongHistSortBy = 'date';     // 'date' | 'order'
 let explorerSongHistSortDir = 'desc';    // 'desc' | 'asc'
 
@@ -130,17 +130,79 @@ function buildExplorerSessionMetaMap() {
   return map;
 }
 
+const EXPLORER_TRACK_POS_ORDER = ['first', 'early', 'mid', 'late', 'last', 'en'];
+const EXPLORER_TRACK_POS_META = {
+  first: {
+    key: 'first', label: '1番目', desc: 'セットリスト1曲目',
+    chipIdle: 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100',
+    chipActive: 'bg-purple-700 text-white border-purple-700 shadow-xs',
+    cellCls: 'text-purple-700 font-bold'
+  },
+  early: {
+    key: 'early', label: '前半', desc: '本編前半（1曲目・ラスト除く上1/3）',
+    chipIdle: 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100',
+    chipActive: 'bg-sky-600 text-white border-sky-600 shadow-xs',
+    cellCls: 'text-sky-700 font-bold'
+  },
+  mid: {
+    key: 'mid', label: '中盤', desc: '本編中盤（中央1/3）',
+    chipIdle: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
+    chipActive: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+    cellCls: 'text-emerald-700 font-bold'
+  },
+  late: {
+    key: 'late', label: '終盤', desc: '本編終盤（1曲目・ラスト除く下1/3）',
+    chipIdle: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100',
+    chipActive: 'bg-amber-600 text-white border-amber-600 shadow-xs',
+    cellCls: 'text-amber-700 font-bold'
+  },
+  last: {
+    key: 'last', label: 'ラスト', desc: '本編ラスト（トリ）',
+    chipIdle: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100',
+    chipActive: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
+    cellCls: 'text-indigo-600 font-bold'
+  },
+  en: {
+    key: 'en', label: 'EN', desc: 'アンコール',
+    chipIdle: 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100',
+    chipActive: 'bg-rose-600 text-white border-rose-600 shadow-xs',
+    cellCls: 'text-rose-600 font-bold'
+  }
+};
+
+// セットリスト全体の曲順割合から 1番目 / 前半 / 中盤 / 終盤 / ラスト / EN を判定
 function getRowPositionFlags(r) {
   if (!r || !hasValidTrackOrder(r)) {
-    return { isOpening: false, isLastMain: false, isEncore: false, mainSetTotal: null };
+    return { posKey: '', posLabel: '', mainSetTotal: null };
   }
-  const isEnc = isEncoreTrackOrder(r.trackOrder);
+  if (isEncoreTrackOrder(r.trackOrder)) {
+    return { posKey: 'en', posLabel: 'EN', mainSetTotal: null };
+  }
   const num = parseNumericMainTrackOrder(r.trackOrder);
-  const isOpen = num === 1;
   const sm = _expSessionMetaMap[getExplorerSessionKey(r)];
-  const isLastMain = !!(sm && sm.isMainFullyOrdered && !isEnc && num !== null && num === sm.maxMainNum);
-  const mainSetTotal = (sm && sm.isMainFullyOrdered && !isEnc) ? sm.mainSetSongs : null;
-  return { isOpening: isOpen, isLastMain, isEncore: isEnc, mainSetTotal };
+  const mainSetTotal = (sm && sm.isMainFullyOrdered) ? Math.max(sm.mainSetSongs, sm.maxMainNum) : null;
+
+  if (num === 1) {
+    return { posKey: 'first', posLabel: '1番目', mainSetTotal };
+  }
+  if (num !== null && mainSetTotal !== null && mainSetTotal >= 2) {
+    if (num >= mainSetTotal) {
+      return { posKey: 'last', posLabel: 'ラスト', mainSetTotal };
+    }
+    if (mainSetTotal >= 3 && num > 1 && num < mainSetTotal) {
+      // 1番目とラストを除いた本編中間曲 (2 .. N-1) の位置割合を3等分（整数演算で浮動小数点誤差なし）
+      const lhs = 3 * (2 * num - 3);
+      const span = mainSetTotal - 2;
+      if (lhs < 2 * span) {
+        return { posKey: 'early', posLabel: '前半', mainSetTotal };
+      }
+      if (lhs < 4 * span) {
+        return { posKey: 'mid', posLabel: '中盤', mainSetTotal };
+      }
+      return { posKey: 'late', posLabel: '終盤', mainSetTotal };
+    }
+  }
+  return { posKey: '', posLabel: '', mainSetTotal };
 }
 
 function getTrackOrderSortRank(r) {
@@ -212,9 +274,8 @@ function buildExplorerSongCatalog() {
         liveCount: 0,
         streamSingCount: 0,
         karaokeCount: 0,
-        openingCount: 0,
-        lastMainCount: 0,
-        encoreCount: 0,
+        posCounts: { first: 0, early: 0, mid: 0, late: 0, last: 0, en: 0 },
+        posClassifiedTotal: 0,
         yearCounts: {},
         // LIVE・歌枠での初披露・最終歌唱
         firstDateStr: '',
@@ -271,9 +332,10 @@ function buildExplorerSongCatalog() {
       else grp.streamSingCount += 1;
 
       const pos = getRowPositionFlags(r);
-      if (pos.isOpening) grp.openingCount += 1;
-      if (pos.isLastMain) grp.lastMainCount += 1;
-      if (pos.isEncore) grp.encoreCount += 1;
+      if (pos.posKey && grp.posCounts[pos.posKey] !== undefined) {
+        grp.posCounts[pos.posKey] += 1;
+        grp.posClassifiedTotal += 1;
+      }
 
       const sk = String(r.sortKey || '').slice(0, 8);
       const ds = String(r.dateStr || '').split(' ')[0];
@@ -802,6 +864,7 @@ function selectExplorerItemByIdx(idx) {
     const item = _expSongFilteredCache[idx];
     if (!item) return;
     explorerSelectedSongKey = item.key;
+    explorerSongHistPosFilter = 'all';
   } else if (explorerMode === 'collab') {
     const item = _expCollabFilteredCache[idx];
     if (!item) return;
@@ -866,7 +929,7 @@ function setExplorerSongHistScope(sc) {
 }
 
 function setExplorerSongHistPosFilter(pf) {
-  explorerSongHistPosFilter = pf;
+  explorerSongHistPosFilter = (pf !== 'all' && explorerSongHistPosFilter === pf) ? 'all' : pf;
   renderExplorerDetailPaneOnly();
 }
 
@@ -1234,17 +1297,19 @@ function buildExplorerSongDetailHtml(song) {
       </span>`
     : '';
 
-  // 1曲目・ラスト・アンコール実績チップ ＆ コラボ相手チップ
-  const posBadges = [];
-  if (song.openingCount > 0) {
-    posBadges.push(`<span class="px-2 py-0.5 rounded-[2px] bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">1曲目 ${song.openingCount}回</span>`);
-  }
-  if (song.lastMainCount > 0) {
-    posBadges.push(`<span class="px-2 py-0.5 rounded-[2px] bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">ラスト ${song.lastMainCount}回</span>`);
-  }
-  if (song.encoreCount > 0) {
-    posBadges.push(`<span class="px-2 py-0.5 rounded-[2px] bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-bold">EN ${song.encoreCount}回</span>`);
-  }
+  // セットリスト曲順割合に基づく曲順実績バッジ（1番目 / 前半 / 中盤 / 終盤 / ラスト / EN）＆ コラボ相手チップ
+  const posCounts = song.posCounts || {};
+  const posTotal = song.posClassifiedTotal || 0;
+  const posBadges = EXPLORER_TRACK_POS_ORDER
+    .filter(pk => (posCounts[pk] || 0) > 0)
+    .map(pk => {
+      const cnt = posCounts[pk];
+      const meta = EXPLORER_TRACK_POS_META[pk];
+      const pct = posTotal > 0 ? Math.round((cnt / posTotal) * 100) : 0;
+      const isSelected = explorerSongHistPosFilter === pk;
+      const cls = isSelected ? meta.chipActive : meta.chipIdle;
+      return `<button type="button" onclick="setExplorerSongHistPosFilter('${pk}')" class="px-2 py-0.5 rounded-[2px] border text-[10px] font-bold transition cursor-pointer ${cls}" title="${escapeHtml(meta.desc)}：${cnt}回（曲順記録${posTotal}回中 ${pct}%・クリックで履歴を絞り込み）">${escapeHtml(meta.label)} ${cnt}回</button>`;
+    });
 
   const metaTagsRowParts = [];
   if (posBadges.length > 0) {
@@ -1319,15 +1384,14 @@ function buildExplorerSongDetailHtml(song) {
   const totalSlRows = song.setlistRows.length;
   const liveRowsCnt = song.setlistRows.filter(r => isExplorerLiveSetlistType(r.type)).length;
   const streamRowsCnt = totalSlRows - liveRowsCnt;
-  const hasAnySpecialPos = (song.openingCount + song.lastMainCount + song.encoreCount) > 0;
+  const activePosFilterKeys = EXPLORER_TRACK_POS_ORDER.filter(pk => (posCounts[pk] || 0) > 0 || explorerSongHistPosFilter === pk);
 
   let filteredRows = song.setlistRows.filter(r => {
     if (explorerSongHistScope === 'live' && !isExplorerLiveSetlistType(r.type)) return false;
     if (explorerSongHistScope === 'stream' && isExplorerLiveSetlistType(r.type)) return false;
     if (explorerSongHistPosFilter !== 'all') {
       const pos = getRowPositionFlags(r);
-      if (explorerSongHistPosFilter === 'opening' && !pos.isOpening) return false;
-      if (explorerSongHistPosFilter === 'closing_en' && !(pos.isLastMain || pos.isEncore)) return false;
+      if (pos.posKey !== explorerSongHistPosFilter) return false;
     }
     return true;
   });
@@ -1362,11 +1426,10 @@ function buildExplorerSongDetailHtml(song) {
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          ${(hasAnySpecialPos || explorerSongHistPosFilter !== 'all') ? `
+          ${activePosFilterKeys.length > 0 ? `
             <div class="seg-wrap-sm">
               <button type="button" onclick="setExplorerSongHistPosFilter('all')" class="${explorerSongHistPosFilter === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">全曲順</button>
-              <button type="button" onclick="setExplorerSongHistPosFilter('opening')" class="${explorerSongHistPosFilter === 'opening' ? 'seg-sm-on' : 'seg-sm-off'}">1曲目</button>
-              <button type="button" onclick="setExplorerSongHistPosFilter('closing_en')" class="${explorerSongHistPosFilter === 'closing_en' ? 'seg-sm-on' : 'seg-sm-off'}">ラスト・EN</button>
+              ${activePosFilterKeys.map(pk => `<button type="button" onclick="setExplorerSongHistPosFilter('${pk}')" class="${explorerSongHistPosFilter === pk ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(EXPLORER_TRACK_POS_META[pk].label)}</button>`).join('')}
             </div>
           ` : ''}
           <button type="button" onclick="toggleExplorerSongHistDateSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">日付 ${dateArrow}</button>
@@ -1394,7 +1457,10 @@ function buildExplorerSongDetailHtml(song) {
                 const pos = getRowPositionFlags(r);
                 const ordCls = !hasOrd
                   ? 'text-slate-300'
-                  : (pos.isEncore ? 'text-rose-600 font-bold' : (pos.isLastMain ? 'text-indigo-600 font-bold' : 'text-purple-700 font-bold'));
+                  : ((pos.posKey && EXPLORER_TRACK_POS_META[pos.posKey]) ? EXPLORER_TRACK_POS_META[pos.posKey].cellCls : 'text-purple-700 font-bold');
+                const ordTitleAttr = (hasOrd && pos.posLabel)
+                  ? ` title="${escapeHtml(ordTxt)}${pos.mainSetTotal ? ` / ${pos.mainSetTotal}曲` : ''}（${escapeHtml(pos.posLabel)}）"`
+                  : '';
                 const totalSuffixHtml = (hasOrd && pos.mainSetTotal)
                   ? `<span class="text-[9.5px] text-slate-400 font-normal ml-0.5">/${pos.mainSetTotal}</span>`
                   : '';
@@ -1407,7 +1473,7 @@ function buildExplorerSongDetailHtml(song) {
 
                 return `<tr onclick="openExplorerSetlistSessionModal(${rIdx}, false)" class="hover:bg-purple-50/40 cursor-pointer transition ${excl ? 'bg-slate-50/80 text-slate-400' : ''}" title="クリックでこの日のセットリスト全体を表示">
                   <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(r.dateStr)}</td>
-                  <td class="py-1.5 px-2 font-mono text-center whitespace-nowrap ${ordCls}">${escapeHtml(ordTxt)}${totalSuffixHtml}</td>
+                  <td class="py-1.5 px-2 font-mono text-center whitespace-nowrap ${ordCls}"${ordTitleAttr}>${escapeHtml(ordTxt)}${totalSuffixHtml}</td>
                   <td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}</td>
                   <td class="py-1.5 px-2.5 detail-title-cell">
                     <div class="detail-title-clamp font-semibold text-slate-800" title="${escapeHtml(stTitle)}">${renderExcludedTitleHtml(stTitle, excl, '回数除外')}</div>
@@ -1661,7 +1727,7 @@ function buildExplorerCollabDetailHtml(partner) {
                 const hasOrd = hasValidTrackOrder(r);
                 const ordTxt = hasOrd ? formatTrackOrderBadge(r) : '-';
                 const pos = getRowPositionFlags(r);
-                const ordCls = !hasOrd ? 'text-slate-300' : (pos.isEncore ? 'text-rose-600 font-bold' : (pos.isLastMain ? 'text-indigo-600 font-bold' : 'text-purple-700 font-bold'));
+                const ordCls = !hasOrd ? 'text-slate-300' : ((pos.posKey && EXPLORER_TRACK_POS_META[pos.posKey]) ? EXPLORER_TRACK_POS_META[pos.posKey].cellCls : 'text-purple-700 font-bold');
                 const totalSuffixHtml = (hasOrd && pos.mainSetTotal) ? `<span class="text-[9.5px] text-slate-400 font-normal ml-0.5">/${pos.mainSetTotal}</span>` : '';
                 const cleanSong = cleanSingleLineField(r.title);
                 const cleanStream = cleanSingleLineField(r.streamTitle) || '(無題)';

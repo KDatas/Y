@@ -123,13 +123,6 @@
         clearPendingChanges();
       };
     }
-    if (typeof window.exportSeparatedZip === 'function') {
-      const origZip = window.exportSeparatedZip;
-      window.exportSeparatedZip = function () {
-        origZip.apply(this, arguments);
-        clearPendingChanges();
-      };
-    }
     if (typeof window.saveToProjectFolder === 'function') {
       const origFolder = window.saveToProjectFolder;
       window.saveToProjectFolder = async function () {
@@ -141,13 +134,6 @@
       const origReload = window.reloadHostedDefaultData;
       window.reloadHostedDefaultData = async function () {
         await origReload.apply(this, arguments);
-        clearPendingChanges();
-      };
-    }
-    if (typeof window.executeResetData === 'function') {
-      const origReset = window.executeResetData;
-      window.executeResetData = function () {
-        origReset.apply(this, arguments);
         clearPendingChanges();
       };
     }

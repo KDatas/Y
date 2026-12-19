@@ -13,6 +13,7 @@ let autoCalYear = 2026;
 let autoCalMonth = new Date().getMonth() + 1;
 let autoCalFilterOpen = false;
 let autoCalThumbPanelOpen = false;
+let autoCalFullscreen = false;
 let autoCalHolidays = {};
 let autoCalHolidaysLoaded = false;
 
@@ -59,6 +60,54 @@ async function autoCalFetchHolidays(targetYear = null) {
     renderAutoCalBody();
   }
 }
+
+function syncAutoCalFullscreenUI() {
+  const sec = document.getElementById('tab-calendar');
+  const btn = document.getElementById('autoCalFullscreenBtn');
+  const txt = document.getElementById('autoCalFullscreenText');
+  const icExpand = document.getElementById('autoCalFsIconExpand');
+  const icShrink = document.getElementById('autoCalFsIconShrink');
+
+  if (sec) sec.classList.toggle('cal-fullscreen-active', autoCalFullscreen);
+  document.body.classList.toggle('cal-fs-body-lock', autoCalFullscreen);
+
+  if (icExpand) icExpand.classList.toggle('hidden', autoCalFullscreen);
+  if (icShrink) icShrink.classList.toggle('hidden', !autoCalFullscreen);
+  if (txt) txt.textContent = autoCalFullscreen ? '全画面終了' : '全画面';
+  if (btn) {
+    btn.className = autoCalFullscreen
+      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-700 bg-purple-700 hover:bg-purple-800 text-[11px] font-bold text-white cursor-pointer whitespace-nowrap shrink-0 shadow-sm'
+      : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0';
+  }
+}
+
+function setAutoCalFullscreen(flag) {
+  autoCalFullscreen = !!flag;
+  syncAutoCalFullscreenUI();
+}
+
+function toggleAutoCalFullscreen() {
+  setAutoCalFullscreen(!autoCalFullscreen);
+}
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || !autoCalFullscreen) return;
+  const lb = document.getElementById('imageLightboxOverlay');
+  if (lb && !lb.classList.contains('hidden')) {
+    lb.classList.add('hidden');
+    return;
+  }
+  const dm = document.getElementById('detailModal');
+  if (dm && !dm.classList.contains('hidden')) {
+    if (typeof closeDetailModal === 'function') closeDetailModal();
+    return;
+  }
+  const em = document.getElementById('editModal');
+  if (em && !em.classList.contains('hidden')) return;
+  const wm = document.getElementById('wrappedModal');
+  if (wm && !wm.classList.contains('hidden')) return;
+  setAutoCalFullscreen(false);
+});
 
 function toggleAutoCalThumbPanel() {
   autoCalThumbPanelOpen = !autoCalThumbPanelOpen;
@@ -709,6 +758,7 @@ function renderAutoCalendarSection() {
     });
   }
 
+  syncAutoCalFullscreenUI();
   renderAutoCalThumbFilters();
   renderAutoCalFilters();
   renderAutoCalBody();
@@ -850,7 +900,7 @@ function buildAutoCalYearHtml(year) {
   for (let d = 1; d <= 31; d++) {
     const isMilestone = d % 5 === 0;
     const rowCls = isMilestone ? 'cal-milestone-row' : '';
-    const dayNumCls = isMilestone ? 'font-black text-purple-700' : 'font-bold text-slate-500';
+    const dayNumCls = isMilestone ? 'font-black text-purple-700' : 'font-bold text-slate-600';
     html += `<tr class="${rowCls}">
       <th class="cal-sticky-day py-1.5 px-1 text-center font-mono text-[11px] border-t border-slate-100 ${dayNumCls}">${d}</th>`;
 

@@ -141,6 +141,9 @@ function getActiveMonthDivisor(streams, fulls, shorts, setlists, events) {
 // 7. タブ切替＆全体レンダリング
 // =========================================================================
 function switchTab(tabId) {
+  if (tabId !== 'calendar' && typeof setAutoCalFullscreen === 'function') {
+    setAutoCalFullscreen(false);
+  }
   activeTab = tabId;
   const tabs = ['overview', 'event', 'music', 'streaming', 'singing', 'archive', 'calendar', 'explorer'];
   tabs.forEach(t => {
