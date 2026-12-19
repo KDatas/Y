@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=82" />
+  <link rel="stylesheet" href="./css/style.css?v=83" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -959,36 +959,59 @@
         <div id="autoCalThumbPanel" class="hidden py-3 sec-divider-t sec-divider-b space-y-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-bold text-slate-500">サムネ切替：</span>
-            <button type="button" onclick="autoCalApplyThumbPreset('default')" class="px-2.5 py-0.5 rounded-lg bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">初期設定</button>
-            <button type="button" onclick="autoCalApplyThumbPreset('all')" class="px-2.5 py-0.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
-            <button type="button" onclick="autoCalApplyThumbPreset('works_events')" class="px-2.5 py-0.5 rounded-lg bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
-            <button type="button" onclick="autoCalApplyThumbPreset('none')" class="px-2.5 py-0.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
+            <button type="button" onclick="autoCalApplyThumbPreset('default')" class="px-2.5 py-0.5 rounded-[3px] bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">初期設定</button>
+            <button type="button" onclick="autoCalApplyThumbPreset('all')" class="px-2.5 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
+            <button type="button" onclick="autoCalApplyThumbPreset('works_events')" class="px-2.5 py-0.5 rounded-[3px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
+            <button type="button" onclick="autoCalApplyThumbPreset('none')" class="px-2.5 py-0.5 rounded-[3px] bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 mr-1">種別：</span>
-            <div id="autoCalThumbSourceFilters" class="flex flex-wrap gap-1.5"></div>
+            <span class="text-[11px] font-bold text-slate-500 mr-1">分類：</span>
+            <div id="autoCalThumbBaseFilters" class="flex flex-wrap gap-1.5"></div>
+            <button type="button" id="autoCalThumbFineToggleBtn" onclick="toggleAutoCalThumbFinePanel()" class="ml-auto px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">＋ 細かい分類 ▾</button>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 mr-1">配信タグ：</span>
-            <div id="autoCalThumbStreamTagFilters" class="flex flex-wrap gap-1.5"></div>
+          <div id="autoCalThumbFineWrap" class="hidden pt-2 mt-1 border-t border-purple-100/80 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">配信タグ：</span>
+              <div id="autoCalThumbStreamTagFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">イベント種別：</span>
+              <div id="autoCalThumbEventTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">動画区分：</span>
+              <div id="autoCalThumbVideoTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+            </div>
           </div>
         </div>
 
         <div id="autoCalFilterPanel" class="hidden py-3 sec-divider-t sec-divider-b space-y-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-bold text-slate-500">クイック切替：</span>
-            <button type="button" onclick="autoCalApplyPreset('all')" class="px-2.5 py-0.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
-            <button type="button" onclick="autoCalApplyPreset('none')" class="px-2.5 py-0.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
-            <button type="button" onclick="autoCalApplyPreset('no_chat')" class="px-2.5 py-0.5 rounded-lg bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">雑談以外</button>
-            <button type="button" onclick="autoCalApplyPreset('works_events')" class="px-2.5 py-0.5 rounded-lg bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
+            <button type="button" onclick="autoCalApplyPreset('all')" class="px-2.5 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
+            <button type="button" onclick="autoCalApplyPreset('none')" class="px-2.5 py-0.5 rounded-[3px] bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
+            <button type="button" onclick="autoCalApplyPreset('no_chat')" class="px-2.5 py-0.5 rounded-[3px] bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">雑談以外</button>
+            <button type="button" onclick="autoCalApplyPreset('works_events')" class="px-2.5 py-0.5 rounded-[3px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
+            <button type="button" onclick="autoCalApplyPreset('streams_only')" class="px-2.5 py-0.5 rounded-[3px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold border border-emerald-200 cursor-pointer">配信のみ</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 mr-1">種別：</span>
-            <div id="autoCalSourceFilters" class="flex flex-wrap gap-1.5"></div>
+            <span class="text-[11px] font-bold text-slate-500 mr-1">分類：</span>
+            <div id="autoCalBaseFilters" class="flex flex-wrap gap-1.5"></div>
+            <button type="button" id="autoCalFineToggleBtn" onclick="toggleAutoCalFinePanel()" class="ml-auto px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">＋ 細かい分類 ▾</button>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 mr-1">配信タグ：</span>
-            <div id="autoCalStreamTagFilters" class="flex flex-wrap gap-1.5"></div>
+          <div id="autoCalFineWrap" class="hidden pt-2 mt-1 border-t border-purple-100/80 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">配信タグ：</span>
+              <div id="autoCalStreamTagFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">イベント種別：</span>
+              <div id="autoCalEventTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">動画区分：</span>
+              <div id="autoCalVideoTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1157,24 +1180,24 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=82"></script>
-  <script src="./js/charts.js?v=82"></script>
-  <script src="./js/sample-data.js?v=82"></script>
-  <script src="./js/store.js?v=82"></script>
-  <script src="./js/parser.js?v=82"></script>
-  <script src="./js/core.js?v=82"></script>
-  <script src="./js/tabs/overview.js?v=82"></script>
-  <script src="./js/tabs/event.js?v=82"></script>
-  <script src="./js/tabs/music.js?v=82"></script>
-  <script src="./js/tabs/streaming.js?v=82"></script>
-  <script src="./js/tabs/singing.js?v=82"></script>
-  <script src="./js/tabs/archive.js?v=82"></script>
-  <script src="./js/modals.js?v=82"></script>
-  <script src="./js/tabs/calendar.js?v=82"></script>
-  <script src="./js/tabs/explorer.js?v=82"></script>
-  <script src="./js/wrapped.js?v=82"></script>
-  <script src="./js/main.js?v=82"></script>
-  <script src="./js/create-entry.js?v=82"></script>
+  <script src="./js/config.js?v=83"></script>
+  <script src="./js/charts.js?v=83"></script>
+  <script src="./js/sample-data.js?v=83"></script>
+  <script src="./js/store.js?v=83"></script>
+  <script src="./js/parser.js?v=83"></script>
+  <script src="./js/core.js?v=83"></script>
+  <script src="./js/tabs/overview.js?v=83"></script>
+  <script src="./js/tabs/event.js?v=83"></script>
+  <script src="./js/tabs/music.js?v=83"></script>
+  <script src="./js/tabs/streaming.js?v=83"></script>
+  <script src="./js/tabs/singing.js?v=83"></script>
+  <script src="./js/tabs/archive.js?v=83"></script>
+  <script src="./js/modals.js?v=83"></script>
+  <script src="./js/tabs/calendar.js?v=83"></script>
+  <script src="./js/tabs/explorer.js?v=83"></script>
+  <script src="./js/wrapped.js?v=83"></script>
+  <script src="./js/main.js?v=83"></script>
+  <script src="./js/create-entry.js?v=83"></script>
   <script>
     (function () {
       try {

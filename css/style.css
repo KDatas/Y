@@ -734,7 +734,11 @@ html.dark .seg-sm-off:hover {
 #editPlatformPills > button,
 #editQuickTagPills > button,
 #autoCalThumbStreamTagFilters > button,
-#autoCalStreamTagFilters > button {
+#autoCalThumbEventTypeFilters > button,
+#autoCalThumbVideoTypeFilters > button,
+#autoCalStreamTagFilters > button,
+#autoCalEventTypeFilters > button,
+#autoCalVideoTypeFilters > button {
   font-size: 10.5px !important;
   line-height: 1.35 !important;
   font-weight: 700 !important;
@@ -745,8 +749,8 @@ html.dark .seg-sm-off:hover {
 #autoCalMonthPills > button,
 #eventLogTypePills > button,
 #setlistTypeFilterBar > button,
-#autoCalThumbSourceFilters > button,
-#autoCalSourceFilters > button,
+#autoCalThumbBaseFilters > button,
+#autoCalBaseFilters > button,
 #createKindTabsBar > button,
 #finderKindTabsBar > button {
   font-size: 11px !important;

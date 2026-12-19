@@ -753,8 +753,28 @@ function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
   if (!wrap) return;
   const yearsAsc = yearsDesc.slice().sort((a, b) => a - b);
 
+  // 年ごとの生データ登録件数（カウント除外含む）を集計し、「カウント除外で0」と「未登録（データなし）」を区別
+  const rawCountsByYear = {};
+  yearsAsc.forEach(y => {
+    rawCountsByYear[y] = { streams: 0, full: 0, short: 0, singingRaw: 0, songs: 0, events: 0 };
+  });
+  (appData.streams || []).forEach(s => {
+    if (s && rawCountsByYear[s.year]) {
+      rawCountsByYear[s.year].streams += 1;
+      const tags = Array.isArray(s.tags) ? s.tags : [];
+      if (tags.some(t => /歌枠|カラオケ|弾き語り/i.test(t)) || /歌枠/i.test(String(s.title || ''))) {
+        rawCountsByYear[s.year].singingRaw += 1;
+      }
+    }
+  });
+  (appData.fullVideos || []).forEach(v => { if (v && rawCountsByYear[v.year]) rawCountsByYear[v.year].full += 1; });
+  (appData.shortVideos || []).forEach(v => { if (v && rawCountsByYear[v.year]) rawCountsByYear[v.year].short += 1; });
+  (appData.setlist || []).forEach(r => { if (r && rawCountsByYear[r.year]) rawCountsByYear[r.year].songs += 1; });
+  (appData.events || []).forEach(e => { if (e && rawCountsByYear[e.year]) rawCountsByYear[e.year].events += 1; });
+
   const rows = yearsAsc.map(y => {
     const m = matrix[y] || {};
+    const raw = rawCountsByYear[y] || { streams: 0, full: 0, short: 0, singingRaw: 0, songs: 0, events: 0 };
     const streams = (m.streams || []).reduce((a, b) => a + b, 0);
     const hoursSec = (m.hoursSec || []).reduce((a, b) => a + b, 0);
     const hours = Math.round((hoursSec / 3600) * 10) / 10;
@@ -764,7 +784,7 @@ function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
     const singing = (m.singing || []).reduce((a, b) => a + b, 0);
     const songs = (m.songs || []).reduce((a, b) => a + b, 0);
     const events = (m.summaryEvents || m.events || []).reduce((a, b) => a + b, 0);
-    return { y, streams, hours, avgSec, full, short, singing, songs, events };
+    return { y, raw, streams, hours, avgSec, full, short, singing, songs, events };
   });
 
   const maxMap = {};
@@ -772,7 +792,10 @@ function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
     maxMap[k] = Math.max(0, ...rows.map(r => r[k]));
   });
 
-  const cell = (val, maxVal, disp) => {
+  const cell = (val, maxVal, disp, hasRawData) => {
+    if (!hasRawData) {
+      return `<span class="font-sans text-[10px] text-slate-400">データなし</span>`;
+    }
     const isTop = val > 0 && val === maxVal;
     return isTop
       ? `<span class="inline-flex items-center gap-0.5 font-black text-purple-700"><span>👑</span><span>${disp}</span></span>`
@@ -796,14 +819,14 @@ function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
     <tbody class="divide-y divide-slate-100 font-mono">
       ${rows.slice().reverse().map(r => `<tr class="hover:bg-purple-50/40">
         <td class="py-1.5 px-2 text-left font-black text-slate-800 whitespace-nowrap">${r.y}年</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.streams, maxMap.streams, `${r.streams}回`)}</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.hours, maxMap.hours, `${r.hours.toFixed(1)}h`)}</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.avgSec, maxMap.avgSec, r.avgSec > 0 ? formatSecondsHMS(r.avgSec) : '-')}</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.full, maxMap.full, `${r.full}本`)}</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.short, maxMap.short, `${r.short}本`)}</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.singing, maxMap.singing, `${r.singing}回`)}</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.songs, maxMap.songs, `${r.songs}曲`)}</td>
-        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.events, maxMap.events, `${r.events}回`)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.streams, maxMap.streams, `${r.streams}回`, r.raw.streams > 0)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.hours, maxMap.hours, `${r.hours.toFixed(1)}h`, r.raw.streams > 0)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.avgSec, maxMap.avgSec, r.avgSec > 0 ? formatSecondsHMS(r.avgSec) : '0:00:00', r.raw.streams > 0)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.full, maxMap.full, `${r.full}本`, r.raw.full > 0)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.short, maxMap.short, `${r.short}本`, r.raw.short > 0)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.singing, maxMap.singing, `${r.singing}回`, r.raw.streams > 0 || r.raw.singingRaw > 0)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.songs, maxMap.songs, `${r.songs}曲`, r.raw.songs > 0)}</td>
+        <td class="py-1.5 px-2 whitespace-nowrap">${cell(r.events, maxMap.events, `${r.events}回`, r.raw.events > 0)}</td>
       </tr>`).join('')}
     </tbody>
   </table>`;

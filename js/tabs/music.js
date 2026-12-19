@@ -211,7 +211,7 @@ function renderMusicSection() {
   renderMusicTablesOnly();
   renderMusicGallery();
   renderMusicPaceSummary(fulls, shorts);
-  renderMusicCollabRanking(fulls);
+  renderMusicCollabRanking(filterBySelectedYear(appData.fullVideos));
 }
 
 function renderFullCreditChart() {
@@ -335,8 +335,7 @@ function setMusicRankingMode(mode) {
     const b = document.getElementById(`mRankBtn-${m}`);
     if (b) b.className = m === mode ? 'seg-sm-on' : 'seg-sm-off';
   });
-  const fulls = filterBySelectedYear(appData.fullVideos).filter(v => !isFullVideoExcluded(v));
-  renderMusicCollabRanking(fulls);
+  renderMusicCollabRanking(filterBySelectedYear(appData.fullVideos));
 }
 
 function renderMusicPaceSummary(fulls, shorts) {
@@ -456,65 +455,85 @@ function renderMusicPaceSummary(fulls, shorts) {
   `;
 }
 
-function renderMusicCollabRanking(fulls) {
+function renderMusicCollabRanking(allYearFulls) {
   const wrap = document.getElementById('musicCollabRankingWrap');
   const badge = document.getElementById('musicCollabCountBadge');
   const titleEl = document.getElementById('musicRankingTitle');
   if (!wrap) return;
 
   const modeMeta = {
-    collab:      { title: 'コラボランキング',        field: 'vocal',       barCol: '#3b82f6', unit: '曲', empty: 'コラボ共演データがありません', excludeSelf: true  },
-    composer:    { title: 'Musicランキング',         field: 'composer',    barCol: '#9333ea', unit: '曲', empty: 'Musicデータがありません',      excludeSelf: false },
-    illustrator: { title: 'Illustrationランキング', field: 'illustrator', barCol: '#ec4899', unit: '作', empty: 'Illustrationデータがありません', excludeSelf: false },
-    movie:       { title: 'Movieランキング',         field: 'movie',       barCol: '#06b6d4', unit: '作', empty: 'Movieデータがありません',        excludeSelf: false },
-    mix:         { title: 'MIXランキング',           field: 'mix',         barCol: '#10b981', unit: '作', empty: 'MIXデータがありません',          excludeSelf: false }
-  }[musicRankingMode] || { title: 'コラボランキング', field: 'vocal', barCol: '#3b82f6', unit: '曲', empty: 'データがありません', excludeSelf: true };
+    collab:      { title: 'コラボランキング',        field: 'vocal',       barCol: '#3b82f6', unit: '曲', excludeSelf: true  },
+    composer:    { title: 'Musicランキング',         field: 'composer',    barCol: '#9333ea', unit: '曲', excludeSelf: false },
+    illustrator: { title: 'Illustrationランキング', field: 'illustrator', barCol: '#ec4899', unit: '作', excludeSelf: false },
+    movie:       { title: 'Movieランキング',         field: 'movie',       barCol: '#06b6d4', unit: '作', excludeSelf: false },
+    mix:         { title: 'MIXランキング',           field: 'mix',         barCol: '#10b981', unit: '作', excludeSelf: false }
+  }[musicRankingMode] || { title: 'コラボランキング', field: 'vocal', barCol: '#3b82f6', unit: '曲', excludeSelf: true };
 
   if (titleEl) titleEl.textContent = modeMeta.title;
 
-  const partnerMap = {};
-  fulls.forEach(v => {
+  const partnerAllMap = {};
+  const partnerValidCount = {};
+  (allYearFulls || []).forEach(v => {
+    if (!v) return;
+    const isExcl = isFullVideoExcluded(v);
     const names = splitPersonNames(v[modeMeta.field] || '');
     names.forEach(raw => {
       const n = raw.trim();
       if (!n || /^(-|－)$/.test(n)) return;
       if (modeMeta.excludeSelf && /^(雪見|yukimi|ゆきみ)$/i.test(n)) return;
-      if (!partnerMap[n]) partnerMap[n] = [];
-      if (!partnerMap[n].includes(v)) partnerMap[n].push(v);
+      if (!partnerAllMap[n]) {
+        partnerAllMap[n] = [];
+        partnerValidCount[n] = 0;
+      }
+      if (!partnerAllMap[n].includes(v)) {
+        partnerAllMap[n].push(v);
+        if (!isExcl) partnerValidCount[n] += 1;
+      }
     });
   });
 
-  const sorted = Object.entries(partnerMap).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ja'));
-  if (badge) badge.textContent = `${sorted.length}人`;
+  const sorted = Object.keys(partnerAllMap)
+    .map(name => ({
+      name,
+      videos: partnerAllMap[name],
+      validCount: partnerValidCount[name] || 0
+    }))
+    .sort((a, b) => b.validCount - a.validCount || b.videos.length - a.videos.length || a.name.localeCompare(b.name, 'ja'));
 
   if (!sorted.length) {
-    wrap.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">対象期間の${modeMeta.empty}</div>`;
+    if (badge) badge.textContent = 'データなし';
+    wrap.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">データなし</div>`;
     return;
   }
 
-  window._musicCollabMap = partnerMap;
-  const maxCnt = sorted[0][1].length;
+  const validPeopleCnt = sorted.filter(x => x.validCount > 0).length;
+  if (badge) badge.textContent = `${validPeopleCnt > 0 ? validPeopleCnt : 0}人`;
+
+  window._musicCollabMap = partnerAllMap;
+  const maxCnt = sorted[0].validCount;
   let rank = 1;
   const items = [];
   for (let i = 0; i < sorted.length; i++) {
-    if (i > 0 && sorted[i][1].length < sorted[i - 1][1].length) rank = i + 1;
+    if (i > 0 && sorted[i].validCount < sorted[i - 1].validCount) rank = i + 1;
     if (rank > 10) break;
-    items.push({ rank, name: sorted[i][0], videos: sorted[i][1] });
+    items.push({ rank, ...sorted[i] });
   }
 
   wrap.innerHTML = items.map(it => {
-    const pct = Math.max(10, Math.round((it.videos.length / maxCnt) * 100));
+    const pct = (maxCnt > 0 && it.validCount > 0) ? Math.max(10, Math.round((it.validCount / maxCnt) * 100)) : 0;
     let rankBadgeStyle = 'background-color:#f3e8ff; color:#7e22ce;';
-    if (it.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff; box-shadow:0 1px 3px rgba(234,179,8,0.45);';
+    if (it.validCount === 0) rankBadgeStyle = 'background-color:#f1f5f9; color:#94a3b8;';
+    else if (it.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff; box-shadow:0 1px 3px rgba(234,179,8,0.45);';
     else if (it.rank === 2) rankBadgeStyle = 'background-color:#94a3b8; color:#ffffff; box-shadow:0 1px 3px rgba(148,163,184,0.45);';
     else if (it.rank === 3) rankBadgeStyle = 'background-color:#b45309; color:#ffffff; box-shadow:0 1px 3px rgba(180,83,9,0.4);';
     const safeName = escapeJsAttr(it.name);
+    const cntColorCls = it.validCount > 0 ? 'text-purple-700' : 'text-slate-400';
     return `<button type="button" onclick="showVideoDetailModal('${modeMeta.title}「${safeName}」一覧', window._musicCollabMap['${safeName}'], 'full')" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-purple-50 transition text-left cursor-pointer">
-      <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black shrink-0" style="${rankBadgeStyle}">${it.rank}</span>
+      <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black shrink-0" style="${rankBadgeStyle}">${it.validCount > 0 ? it.rank : '-'}</span>
       <div class="flex-1 min-w-0">
         <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-bold text-slate-800 truncate">${escapeHtml(it.name)}</span>
-          <span class="font-black text-purple-700 shrink-0">${it.videos.length}${modeMeta.unit}</span>
+          <span class="font-bold ${it.validCount > 0 ? 'text-slate-800' : 'text-slate-500'} truncate">${escapeHtml(it.name)}</span>
+          <span class="font-black ${cntColorCls} shrink-0">${it.validCount}${modeMeta.unit}</span>
         </div>
         <div class="w-full h-1.5 bg-purple-100/70 rounded-full mt-0.5 overflow-hidden">
           <div style="width:${pct}%; background-color:${modeMeta.barCol};" class="h-full rounded-full"></div>

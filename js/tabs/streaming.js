@@ -170,7 +170,7 @@ function renderStreamingSection() {
 
   // 配信サマリーカード（ミニ記録4枚）＆配信時間 TOP10
   renderStreamSummaryCards(streams, validStreams);
-  renderStreamTopDuration(validStreams);
+  renderStreamTopDuration(streams, validStreams);
 
   // -----------------------------------------------------------------------
   // 2段目右：ヒートマップ（モード連動 ＋ 総数モード時は軸を自由切替）
@@ -842,7 +842,7 @@ function toggleStreamTop10LinkMerge() {
   updateStreamTop10LinkMergeBtn();
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
-  renderStreamTopDuration(validStreams);
+  renderStreamTopDuration(streams, validStreams);
 }
 
 function setStreamTop10Mode(mode) {
@@ -854,7 +854,7 @@ function setStreamTop10Mode(mode) {
   updateStreamTop10LinkMergeBtn();
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
-  renderStreamTopDuration(validStreams);
+  renderStreamTopDuration(streams, validStreams);
 }
 
 function formatDateKeyUTC(utcMs) {
@@ -934,8 +934,8 @@ function renderStreamSummaryCards(allStreams, validStreams) {
   const wrap = document.getElementById('streamSummaryCards');
   if (!wrap) return;
 
-  if (!validStreams.length) {
-    wrap.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">配信データがありません</div>';
+  if (!allStreams.length) {
+    wrap.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">データなし</div>';
     return;
   }
 
@@ -1142,7 +1142,7 @@ function openStreamSummaryCatModal(tag) {
   showStreamDetailModal(`配信種別「${tag}」一覧`, list);
 }
 
-function renderStreamTopDuration(validStreams) {
+function renderStreamTopDuration(allStreams, validStreams) {
   const wrap = document.getElementById('streamTopDurationWrap');
   const titleEl = document.getElementById('streamTop10Title');
   updateStreamTop10LinkMergeBtn();
@@ -1156,8 +1156,12 @@ function renderStreamTopDuration(validStreams) {
   };
   if (titleEl) titleEl.textContent = titleMap[streamTop10Mode] || titleMap.longest;
 
-  if (!validStreams.length) {
-    wrap.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">配信データがありません</div>';
+  const rawList = Array.isArray(allStreams) ? allStreams : [];
+  const validList = Array.isArray(validStreams) ? validStreams : [];
+
+  // なにも登録がない場合は「データなし」
+  if (!rawList.length) {
+    wrap.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">データなし</div>';
     return;
   }
 
@@ -1165,17 +1169,19 @@ function renderStreamTopDuration(validStreams) {
   let barColor = '#7c3aed';
 
   if (streamTop10Mode === 'longest' || streamTop10Mode === 'shortest') {
-    // リンク合算ON時は、同じlinkIdを持つ枠（回数除外のつなぎ直し枠や日またぎ枠も含む）を1エントリに束ねて合算集計
     const entries = [];
+    const coveredUids = new Set();
+
     if (streamTop10MergeLinked) {
       const seenLinkIds = new Set();
-      validStreams.forEach(s => {
+      validList.forEach(s => {
         const lid = String(s.linkId || '').trim();
         if (lid) {
           if (seenLinkIds.has(lid)) return;
           seenLinkIds.add(lid);
           const grp = getLinkedStreamGroup(s);
           if (grp.length >= 2) {
+            grp.forEach(x => coveredUids.add(x._uid));
             const totalSec = grp.reduce((acc, x) => acc + getStreamSeconds(x), 0);
             if (totalSec <= 0) return;
             const first = grp[0];
@@ -1187,6 +1193,7 @@ function renderStreamTopDuration(validStreams) {
               : dFirst;
             entries.push({
               sec: totalSec,
+              isZeroExcluded: false,
               sortKey: String(first.sortKey || ''),
               label: first.title,
               linkCount: grp.length,
@@ -1196,10 +1203,12 @@ function renderStreamTopDuration(validStreams) {
             return;
           }
         }
+        coveredUids.add(s._uid);
         const sec = getStreamSeconds(s);
         if (sec > 0) {
           entries.push({
             sec,
+            isZeroExcluded: false,
             sortKey: String(s.sortKey || ''),
             label: s.title,
             linkCount: 1,
@@ -1209,11 +1218,13 @@ function renderStreamTopDuration(validStreams) {
         }
       });
     } else {
-      validStreams.forEach(s => {
+      validList.forEach(s => {
+        coveredUids.add(s._uid);
         const sec = getStreamSeconds(s);
         if (sec > 0) {
           entries.push({
             sec,
+            isZeroExcluded: false,
             sortKey: String(s.sortKey || ''),
             label: s.title,
             linkCount: 1,
@@ -1231,7 +1242,7 @@ function renderStreamTopDuration(validStreams) {
     );
 
     barColor = streamTop10Mode === 'longest' ? '#7c3aed' : '#0ea5e9';
-    const maxSec = Math.max(1, ...sorted.slice(0, 10).map(e => e.sec));
+    const maxSec = sorted.length ? Math.max(1, ...sorted.slice(0, 10).map(e => e.sec)) : 1;
     let rank = 1;
     for (let i = 0; i < sorted.length; i++) {
       const cur = sorted[i];
@@ -1239,6 +1250,7 @@ function renderStreamTopDuration(validStreams) {
       if (rank > 10) break;
       rows.push({
         rank,
+        isZeroExcluded: false,
         label: cur.label,
         linkCount: cur.linkCount,
         sub: cur.sub,
@@ -1248,83 +1260,129 @@ function renderStreamTopDuration(validStreams) {
         items: cur.items
       });
     }
+
+    // カウント除外のみの枠が残っていてTOP10に空きがある場合（またはカウント除外のみ登録されている場合）は0回として末尾に表示
+    if (rows.length < 10) {
+      const exclOnly = rawList
+        .filter(s => s && s.isError && !coveredUids.has(s._uid))
+        .slice()
+        .sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || '')));
+      for (let i = 0; i < exclOnly.length && rows.length < 10; i++) {
+        const s = exclOnly[i];
+        rows.push({
+          rank: '-',
+          isZeroExcluded: true,
+          label: s.title,
+          linkCount: 1,
+          sub: `${String(s.dateStr || '').split(' ')[0]} (カウント除外)`,
+          valText: '0回',
+          pct: 0,
+          modalTitle: `${s.dateStr} 配信詳細（カウント除外）`,
+          items: [s]
+        });
+      }
+    }
   } else {
     const dayMap = {};
-    validStreams.forEach(s => {
+    rawList.forEach(s => {
       const dk = `${s.year}/${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`;
       if (!dayMap[dk]) dayMap[dk] = [];
       dayMap[dk].push(s);
     });
-    const dayEntries = Object.entries(dayMap).map(([dk, list]) => ({
-      dk,
-      list,
-      totalSec: list.reduce((a, b) => a + getStreamSeconds(b), 0),
-      count: list.length
-    }));
+    const dayEntries = Object.entries(dayMap).map(([dk, list]) => {
+      const validCnt = list.filter(x => !x.isError).length;
+      const validSec = list.filter(x => !x.isError).reduce((a, b) => a + getStreamSeconds(b), 0);
+      const rawSec = list.reduce((a, b) => a + getStreamSeconds(b), 0);
+      return {
+        dk,
+        list,
+        validCnt,
+        validSec,
+        rawSec
+      };
+    });
 
     if (streamTop10Mode === 'dayHours') {
       barColor = '#ec4899';
-      dayEntries.sort((a, b) => b.totalSec - a.totalSec || b.dk.localeCompare(a.dk));
-      const maxSec = Math.max(1, dayEntries[0]?.totalSec || 1);
+      dayEntries.sort((a, b) =>
+        (b.validCnt > 0 ? 1 : 0) - (a.validCnt > 0 ? 1 : 0) ||
+        b.validSec - a.validSec ||
+        b.rawSec - a.rawSec ||
+        b.dk.localeCompare(a.dk)
+      );
+      const maxSec = Math.max(1, dayEntries[0]?.validSec || 1);
       let rank = 1;
       for (let i = 0; i < dayEntries.length; i++) {
         const d = dayEntries[i];
-        if (i > 0 && d.totalSec !== dayEntries[i - 1].totalSec) rank = i + 1;
-        if (rank > 10) break;
+        const isZero = d.validCnt === 0;
+        if (!isZero && i > 0 && d.validSec !== dayEntries[i - 1].validSec) rank = i + 1;
+        if (!isZero && rank > 10) break;
+        if (isZero && rows.length >= 10) break;
         rows.push({
-          rank,
-          label: `${d.dk}（${d.count}回配信）`,
+          rank: isZero ? '-' : rank,
+          isZeroExcluded: isZero,
+          label: `${d.dk}（${d.validCnt}回配信）`,
           linkCount: 1,
           sub: d.list.map(x => x.title).join(' / '),
-          valText: formatSecondsHMS(d.totalSec),
-          pct: Math.max(10, Math.round((d.totalSec / maxSec) * 100)),
-          modalTitle: `${d.dk} の配信一覧（合計 ${formatSecondsHMS(d.totalSec)}）`,
+          valText: isZero ? '0回' : formatSecondsHMS(d.validSec),
+          pct: (!isZero && d.validSec > 0) ? Math.max(10, Math.round((d.validSec / maxSec) * 100)) : 0,
+          modalTitle: `${d.dk} の配信一覧`,
           items: d.list
         });
       }
     } else {
       barColor = '#6366f1';
-      dayEntries.sort((a, b) => b.count - a.count || b.totalSec - a.totalSec || b.dk.localeCompare(a.dk));
-      const maxCnt = Math.max(1, dayEntries[0]?.count || 1);
+      dayEntries.sort((a, b) => b.validCnt - a.validCnt || b.validSec - a.validSec || b.dk.localeCompare(a.dk));
+      const maxCnt = Math.max(1, dayEntries[0]?.validCnt || 1);
       let rank = 1;
       for (let i = 0; i < dayEntries.length; i++) {
         const d = dayEntries[i];
-        if (i > 0 && d.count !== dayEntries[i - 1].count) rank = i + 1;
-        if (rank > 10) break;
+        const isZero = d.validCnt === 0;
+        if (!isZero && i > 0 && d.validCnt !== dayEntries[i - 1].validCnt) rank = i + 1;
+        if (!isZero && rank > 10) break;
+        if (isZero && rows.length >= 10) break;
         rows.push({
-          rank,
-          label: `${d.dk}（計 ${formatHours1Dec(d.totalSec)}h）`,
+          rank: isZero ? '-' : rank,
+          isZeroExcluded: isZero,
+          label: isZero ? `${d.dk}（カウント除外）` : `${d.dk}（計 ${formatHours1Dec(d.validSec)}h）`,
           linkCount: 1,
           sub: d.list.map(x => x.title).join(' / '),
-          valText: `${d.count}回`,
-          pct: Math.max(10, Math.round((d.count / maxCnt) * 100)),
-          modalTitle: `${d.dk} の配信一覧（${d.count}回）`,
+          valText: `${d.validCnt}回`,
+          pct: !isZero ? Math.max(10, Math.round((d.validCnt / maxCnt) * 100)) : 0,
+          modalTitle: `${d.dk} の配信一覧（${d.validCnt}回）`,
           items: d.list
         });
       }
     }
   }
 
+  if (!rows.length) {
+    wrap.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">データなし</div>';
+    return;
+  }
+
   window._streamTop10RowsCache = rows;
 
   wrap.innerHTML = rows.map((r, idx) => {
     let rankBadgeStyle = 'background-color:#f3e8ff; color:#7e22ce;';
-    if (r.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff; box-shadow:0 1px 3px rgba(234,179,8,0.45);';
+    if (r.isZeroExcluded) rankBadgeStyle = 'background-color:#f1f5f9; color:#94a3b8;';
+    else if (r.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff; box-shadow:0 1px 3px rgba(234,179,8,0.45);';
     else if (r.rank === 2) rankBadgeStyle = 'background-color:#94a3b8; color:#ffffff; box-shadow:0 1px 3px rgba(148,163,184,0.45);';
     else if (r.rank === 3) rankBadgeStyle = 'background-color:#b45309; color:#ffffff; box-shadow:0 1px 3px rgba(180,83,9,0.4);';
     const linkBadgeHtml = r.linkCount >= 2
       ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold stream-link-tag shrink-0">🔗 ${r.linkCount}枠合算</span>`
       : '';
+    const valColorCls = r.isZeroExcluded ? 'text-slate-400' : 'text-purple-700';
 
     return `<button type="button" onclick="openStreamTop10Row(${idx})" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-purple-50 transition text-left cursor-pointer">
       <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black shrink-0" style="${rankBadgeStyle}">${r.rank}</span>
       <div class="flex-1 min-w-0">
         <div class="flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="font-bold text-slate-800 truncate">${escapeHtml(r.label)}</span>
+            <span class="font-bold ${r.isZeroExcluded ? 'text-slate-500' : 'text-slate-800'} truncate">${escapeHtml(r.label)}</span>
             ${linkBadgeHtml}
           </div>
-          <span class="font-mono font-black text-purple-700 shrink-0">${escapeHtml(r.valText)}</span>
+          <span class="font-mono font-black ${valColorCls} shrink-0">${escapeHtml(r.valText)}</span>
         </div>
         <div class="flex items-center justify-between gap-2 mt-0.5">
           <div class="flex-1 h-1.5 bg-purple-100/70 rounded-full overflow-hidden">

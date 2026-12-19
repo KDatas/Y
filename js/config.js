@@ -222,8 +222,8 @@ function renderExcludedTitleHtml(title, isExcluded, reasonLabel = '回数除外'
   return `<span class="line-through text-slate-400">${escapeHtml(title)}</span> <span class="text-[9px] text-rose-500 font-semibold whitespace-nowrap">(${escapeHtml(reasonLabel)})</span>`;
 }
 
-function matchesSetlistScope(row, scope) {
-  if (!row || isSetlistRowExcluded(row)) return false;
+function matchesSetlistScopeRaw(row, scope) {
+  if (!row) return false;
   const type = normalizeSetlistType(row.type || '歌枠');
 
   const isLive = /live|ライブ/i.test(type);
@@ -233,6 +233,11 @@ function matchesSetlistScope(row, scope) {
   if (scope === 'live_solo') return isLive && /solo|ソロ/i.test(type);
   if (scope === 'live_comp') return isLive && /comp|コンピ|guest|ゲスト/i.test(type);
   return true;
+}
+
+function matchesSetlistScope(row, scope) {
+  if (!row || isSetlistRowExcluded(row)) return false;
+  return matchesSetlistScopeRaw(row, scope);
 }
 
 function getSetlistScopeMeta(scope) {

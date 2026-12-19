@@ -180,9 +180,11 @@ function renderSingingSection() {
 
 function renderSetlistSummaryAndTop10() {
   const meta = getSetlistScopeMeta(setlistAnalyticsScope);
-  const allValidScoped = (appData.setlist || [])
-    .filter(r => !isSetlistRowExcluded(r) && matchesSetlistScope(r, setlistAnalyticsScope) && matchesSetlistChorusFilter(r));
-  const scoped = filterBySelectedYear(allValidScoped);
+  const allRawScoped = (appData.setlist || [])
+    .filter(r => matchesSetlistScopeRaw(r, setlistAnalyticsScope) && matchesSetlistChorusFilter(r));
+  const rawScoped = filterBySelectedYear(allRawScoped);
+  const allValidScoped = allRawScoped.filter(r => !isSetlistRowExcluded(r));
+  const scoped = rawScoped.filter(r => !isSetlistRowExcluded(r));
 
   const unsungBtn = document.getElementById('slModeBtn-unsung');
   if (unsungBtn) unsungBtn.textContent = selectedYear === 'all' ? '未歌唱（過去曲）' : `${selectedYear}年未歌唱`;
@@ -275,8 +277,8 @@ function renderSetlistSummaryAndTop10() {
 
   const wrap = document.getElementById('setlistSummaryCardWrap');
   if (wrap) {
-    if (!totalSongs && !unsungSongCnt) {
-      wrap.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">${escapeHtml(meta.label)} のデータがありません</div>`;
+    if (!rawScoped.length && !unsungSongCnt) {
+      wrap.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">データなし</div>`;
     } else {
       const topGridCols = selectedYear !== 'all' ? 'grid-cols-3' : 'grid-cols-2';
       const unsungColHtml = selectedYear !== 'all'
@@ -332,34 +334,51 @@ function renderSetlistSummaryAndTop10() {
     }
   }
 
-  const sortedSongs = Object.entries(songMap).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ja'));
+  const rawSongAllMap = {};
+  rawScoped.forEach(r => {
+    const key = String(r.title || '').trim();
+    if (!key) return;
+    if (!rawSongAllMap[key]) rawSongAllMap[key] = [];
+    rawSongAllMap[key].push(r);
+  });
+
+  const sortedSongs = Object.keys(rawSongAllMap)
+    .map(title => ({
+      title,
+      allRows: rawSongAllMap[title],
+      validCount: (songMap[title] || []).length
+    }))
+    .sort((a, b) => b.validCount - a.validCount || b.allRows.length - a.allRows.length || a.title.localeCompare(b.title, 'ja'));
+
   const topList = [];
   let rank = 1;
   for (let i = 0; i < sortedSongs.length; i++) {
-    if (i > 0 && sortedSongs[i][1].length < sortedSongs[i - 1][1].length) rank = i + 1;
+    if (i > 0 && sortedSongs[i].validCount < sortedSongs[i - 1].validCount) rank = i + 1;
     if (rank > 10) break;
-    topList.push({ rank, title: sortedSongs[i][0], rows: sortedSongs[i][1] });
+    topList.push({ rank, ...sortedSongs[i] });
   }
-  window._slTop10Map = songMap;
+  window._slTop10Map = rawSongAllMap;
 
   const topWrap = document.getElementById('topSungTableWrap');
   if (topWrap) {
-    if (!topList.length) {
-      topWrap.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">ランキングデータがありません</div>`;
+    if (!rawScoped.length || !topList.length) {
+      topWrap.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">データなし</div>`;
     } else {
-      const maxCnt = topList[0].rows.length;
+      const maxCnt = topList[0].validCount;
       topWrap.innerHTML = `<div class="space-y-1">${topList.map(item => {
-        const pct = Math.max(8, Math.round((item.rows.length / maxCnt) * 100));
+        const isZero = item.validCount === 0;
+        const pct = (!isZero && maxCnt > 0) ? Math.max(8, Math.round((item.validCount / maxCnt) * 100)) : 0;
         let rankBadgeStyle = 'background-color:#f3e8ff; color:#7e22ce;';
-        if (item.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff;';
+        if (isZero) rankBadgeStyle = 'background-color:#f1f5f9; color:#94a3b8;';
+        else if (item.rank === 1) rankBadgeStyle = 'background-color:#eab308; color:#ffffff;';
         else if (item.rank === 2) rankBadgeStyle = 'background-color:#94a3b8; color:#ffffff;';
         else if (item.rank === 3) rankBadgeStyle = 'background-color:#b45309; color:#ffffff;';
         return `<button type="button" onclick="openSongHistoryModal('${escapeJsAttr(item.title)}')" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-[3px] hover:bg-purple-50 text-left cursor-pointer">
-          <span class="w-5 h-5 rounded-[3px] inline-flex items-center justify-center text-[11px] font-bold shrink-0" style="${rankBadgeStyle}">${item.rank}</span>
+          <span class="w-5 h-5 rounded-[3px] inline-flex items-center justify-center text-[11px] font-bold shrink-0" style="${rankBadgeStyle}">${isZero ? '-' : item.rank}</span>
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="font-bold text-slate-800 truncate">${escapeHtml(item.title)}</span>
-              <span class="font-bold text-purple-700 shrink-0">${item.rows.length}回</span>
+              <span class="font-bold ${isZero ? 'text-slate-500' : 'text-slate-800'} truncate">${escapeHtml(item.title)}</span>
+              <span class="font-bold ${isZero ? 'text-slate-400' : 'text-purple-700'} shrink-0">${item.validCount}回</span>
             </div>
             <div class="w-full h-1.5 bg-purple-100/70 rounded-full mt-0.5 overflow-hidden"><div style="width:${pct}%; background-color:${meta.color};" class="h-full rounded-full"></div></div>
           </div>
@@ -423,7 +442,7 @@ function filterSetlistDisplay() {
   grid.className = 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-0 sec-divider-t max-h-80 overflow-y-auto custom-scroll pr-1';
 
   const allScopedByType = (appData.setlist || [])
-    .filter(r => matchesSetlistScope(r, setlistAnalyticsScope) && matchesSetlistChorusFilter(r))
+    .filter(r => matchesSetlistScopeRaw(r, setlistAnalyticsScope) && matchesSetlistChorusFilter(r))
     .filter(r => selectedSetlistTypes.size === 0 || selectedSetlistTypes.has(normalizeSetlistType(r.type)));
   const allValidScopedByType = allScopedByType.filter(r => !isSetlistRowExcluded(r));
 
