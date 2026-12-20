@@ -275,7 +275,9 @@ function collectWrappedMetrics(yearVal, endMonthVal = 12) {
   const isAll = yearVal === 'all';
   const parsedYears = (!isAll && typeof parseYearSpecList === 'function') ? parseYearSpecList(yearVal) : (!isAll && Number(yearVal) ? [Number(yearVal)] : []);
   const isMulti = !isAll && parsedYears.length > 1;
-  const targetYearSet = new Set(parsedYears);
+  const singleYear = (!isAll && parsedYears.length >= 1) ? parsedYears[parsedYears.length - 1] : (Number(yearVal) || new Date().getFullYear());
+  const multiTitle = isMulti && typeof formatYearSpecLabel === 'function' ? formatYearSpecLabel(parsedYears, false) : `${parsedYears.join('・')}年`;
+  const targetYearSet = new Set(parsedYears.length ? parsedYears : (singleYear ? [singleYear] : []));
   const endM = (isAll || isMulti) ? 12 : Math.max(1, Math.min(12, Number(endMonthVal) || 12));
   const filterFn = arr => (arr || []).filter(x => {
     if (!x) return false;
@@ -362,16 +364,18 @@ function collectWrappedMetrics(yearVal, endMonthVal = 12) {
 
   const subTitle = isAll
     ? '全期間 活動まとめレポート'
-    : (endM < 12 ? `${targetYear}年 1〜${endM}月 活動まとめレポート` : `${targetYear}年 年間活動まとめレポート`);
+    : (isMulti
+        ? `${multiTitle} 活動まとめレポート`
+        : (endM < 12 ? `${singleYear}年 1〜${endM}月 活動まとめレポート` : `${singleYear}年 年間活動まとめレポート`));
 
   return {
     isAll,
     isMulti,
     endM,
-    activeEndMonth: isAll ? 12 : endM,
+    activeEndMonth: (isAll || isMulti) ? 12 : endM,
     spanDays,
     spanLabel,
-    yearLabel: isAll ? 'ALL TIME' : `${targetYear}`,
+    yearLabel: isAll ? 'ALL TIME' : (isMulti ? multiTitle : `${singleYear}`),
     subTitle,
     // 配信
     totalSec,
@@ -416,7 +420,7 @@ function collectWrappedMetrics(yearVal, endMonthVal = 12) {
     shortOnlyCount: shorts.filter(v => v.category !== 'Full関連').length,
     shortChart,
     shortChartAvg: calcChartAvg(shortChart.monthlyTotals, shorts.length),
-    avgLabelPrefix: isAll ? '合算平均' : '月平均'
+    avgLabelPrefix: (isAll || isMulti) ? '合算平均' : '月平均'
   };
 }
 

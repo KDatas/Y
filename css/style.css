@@ -1484,9 +1484,14 @@ html.dark .rel-track-row {
 .seg-wrap-nowrap {
   flex-wrap: nowrap !important;
 }
-.seg-wrap-tight > button {
-  padding: 3px 6px !important;
-  font-size: 10px !important;
+.seg-wrap-sm.seg-wrap-tight {
+  gap: 1px !important;
+  padding: 1.5px !important;
+}
+.seg-wrap-sm.seg-wrap-tight > button {
+  padding: 2.5px 4.5px !important;
+  font-size: 9.5px !important;
+  line-height: 1.25 !important;
 }
 
 /* 比較タブ：比較インサイト（ペース・最高記録・楽曲＆共演）用スタイル */
