@@ -185,6 +185,17 @@ function renderStreamingSection() {
     if (!catMap[t]) selectedStreamLogTags.delete(t);
   });
   window._streamLogAllTagsCache = catEntries.map(([t]) => t);
+  const sListWrap = document.getElementById('streamLogListViewWrap');
+  const sGalWrap = document.getElementById('streamLogGalleryViewWrap');
+  const sGalCtrls = document.getElementById('streamGalleryControls');
+  if (sListWrap) sListWrap.classList.toggle('hidden', streamLogViewMode !== 'list');
+  if (sGalWrap) sGalWrap.classList.toggle('hidden', streamLogViewMode !== 'gallery');
+  if (sGalCtrls) sGalCtrls.classList.toggle('hidden', streamLogViewMode !== 'gallery');
+  const sBtnList = document.getElementById('streamLogViewBtn-list');
+  const sBtnGal = document.getElementById('streamLogViewBtn-gallery');
+  if (sBtnList) sBtnList.className = streamLogViewMode === 'list' ? 'seg-btn-on' : 'seg-btn-off';
+  if (sBtnGal) sBtnGal.className = streamLogViewMode === 'gallery' ? 'seg-btn-on' : 'seg-btn-off';
+
   renderStreamLogFilterDropdowns(streams, catEntries);
   renderStreamLogsTable();
 }
@@ -512,10 +523,21 @@ function renderStreamLogsGallery(list) {
     const linkInfoTxt = linkedGrp.length >= 2
       ? `🔗${linkedGrp.length}枠(計${formatSecondsHMS(linkedGrp.reduce((a, x) => a + getStreamSeconds(x), 0))})`
       : '';
+    const linkedSl = getStreamLinkedSetlist(s);
+    const setlistTxt = linkedSl.length ? `Setlist (${linkedSl.length})` : '';
     const baseSubParts = [timeOnly, tags.join(' · ')].filter(Boolean).join(' · ');
-    const subParts = [baseSubParts, s.collab ? `コラボ: ${s.collab}` : '', linkInfoTxt].filter(Boolean).join(' · ');
-    const subLineHtml = (baseSubParts || s.collab || linkInfoTxt)
-      ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${escapeHtml(baseSubParts)}${baseSubParts && s.collab ? ' · ' : ''}${s.collab ? `<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>` : ''}${(baseSubParts || s.collab) && linkInfoTxt ? ' · ' : ''}${linkInfoTxt ? `<span class="text-purple-600 font-bold">${escapeHtml(linkInfoTxt)}</span>` : ''}</div>`
+    const subParts = [baseSubParts, setlistTxt, s.collab ? `コラボ: ${s.collab}` : '', linkInfoTxt].filter(Boolean).join(' · ');
+
+    const subHtmlSegments = [];
+    if (baseSubParts) subHtmlSegments.push(`<span>${escapeHtml(baseSubParts)}</span>`);
+    if (linkedSl.length) {
+      subHtmlSegments.push(`<span onclick="event.stopPropagation(); openStreamSetlistModal('${escapeJsAttr(s._uid)}')" class="cal-setlist-sub cursor-pointer" title="クリックでセットリスト（${linkedSl.length}曲）を表示">Setlist (${linkedSl.length}) ›</span>`);
+    }
+    if (s.collab) subHtmlSegments.push(`<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>`);
+    if (linkInfoTxt) subHtmlSegments.push(`<span class="text-purple-600 font-bold">${escapeHtml(linkInfoTxt)}</span>`);
+
+    const subLineHtml = subHtmlSegments.length
+      ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${subHtmlSegments.join(' · ')}</div>`
       : '';
 
     const thumbAreaHtml = thumbSrc
@@ -546,12 +568,6 @@ function renderStreamLogsGallery(list) {
       <div class="p-2.5 flex-1">
         <div class="text-xs leading-snug log-title-clamp ${s.isError ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
         ${subLineHtml}
-        ${(() => {
-          const linkedSl = getStreamLinkedSetlist(s);
-          return linkedSl.length
-            ? `<div class="mt-1.5"><button type="button" onclick="event.stopPropagation(); openStreamSetlistModal('${escapeJsAttr(s._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer">Setlist (${linkedSl.length}) ›</button></div>`
-            : '';
-        })()}
       </div>
     </div>`;
   }).join('')}</div>`;

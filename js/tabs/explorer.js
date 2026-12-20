@@ -286,7 +286,6 @@ function buildExplorerSongCatalog() {
         allTitlesSet: new Set(),
         collabsSet: new Set(),
         setlistRows: [],
-        releases: [],
         fullVideos: [],
         shortVideos: [],
         releaseEntries: [],
@@ -522,6 +521,7 @@ function buildExplorerCollabCatalog() {
         fullVideos: [],
         shortVideos: [],
         setlistRows: [],
+        releases: [],
         setlistSessionKeys: new Set(),
         yearCounts: {},
         totalStreamSec: 0,
@@ -619,6 +619,7 @@ function buildExplorerCollabCatalog() {
     partners.forEach(p => {
       const rec = ensurePartner(p);
       if (!rec) return;
+      if (!Array.isArray(rec.releases)) rec.releases = [];
       if (!rec.releases.includes(rel)) rec.releases.push(rel);
       if (!rel.isExcluded) recordBoundsAndYear(rec, rel.year, rel.dateStr, rel.sortKey, 'Release', '#c026d3', true);
     });
@@ -641,7 +642,7 @@ function buildExplorerCollabCatalog() {
       const dPart = sk.split('__')[0];
       if (!streamDates.has(dPart)) extraSingSessions += 1;
     });
-    rec.releaseCount = rec.releases.length;
+    rec.releaseCount = Array.isArray(rec.releases) ? rec.releases.length : 0;
     rec.totalActivityCount = rec.videoCount + rec.streams.length + extraSingSessions + rec.releaseCount;
 
     const searchParts = [

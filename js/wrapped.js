@@ -140,14 +140,6 @@ function formatSecondsJaFull(totalSec) {
   return `${h.toLocaleString()}時間${String(m).padStart(2, '0')}分${String(s).padStart(2, '0')}秒`;
 }
 
-function formatSecondsJaHM(totalSec) {
-  const totalMin = Math.max(0, Math.round((Number(totalSec) || 0) / 60));
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  if (h <= 0) return `${m}分`;
-  return `${h}時間${String(m).padStart(2, '0')}分`;
-}
-
 function formatPaceText(count, spanDays, unit) {
   if (!count || count <= 0) return '記録なし';
   const daysPer = spanDays / count;

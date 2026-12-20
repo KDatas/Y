@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=84" />
+  <link rel="stylesheet" href="./css/style.css?v=85" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -410,12 +410,12 @@
           <div class="flex flex-wrap items-center gap-2.5">
             <h3 class="text-sm font-bold text-slate-800">投稿動画</h3>
             <div class="seg-wrap">
-              <button type="button" id="musicViewBtn-list" onclick="setMusicViewMode('list')" class="seg-btn-on">リスト</button>
-              <button type="button" id="musicViewBtn-gallery" onclick="setMusicViewMode('gallery')" class="seg-btn-off">ギャラリー</button>
+              <button type="button" id="musicViewBtn-list" onclick="setMusicViewMode('list')" class="seg-btn-off">リスト</button>
+              <button type="button" id="musicViewBtn-gallery" onclick="setMusicViewMode('gallery')" class="seg-btn-on">ギャラリー</button>
             </div>
           </div>
 
-          <div id="musicGalleryControls" class="hidden flex flex-wrap items-center gap-1.5 ml-auto">
+          <div id="musicGalleryControls" class="flex flex-wrap items-center gap-1.5 ml-auto">
             <div class="seg-wrap-sm">
               <button type="button" id="mvGalScopeBtn-full" onclick="setMusicGalleryScope('full')" class="seg-sm-off">Full</button>
               <button type="button" id="mvGalScopeBtn-short" onclick="setMusicGalleryScope('short')" class="seg-sm-off">Short</button>
@@ -432,11 +432,11 @@
           </div>
         </div>
 
-        <div id="musicGalleryViewWrap" class="hidden">
+        <div id="musicGalleryViewWrap">
           <div id="musicGalleryGridContainer" class="max-h-[72vh] overflow-y-auto custom-scroll pr-1"></div>
         </div>
 
-        <div id="musicListViewWrap" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div id="musicListViewWrap" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
           <div class="space-y-2">
             <h4 class="text-xs sm:text-sm font-bold text-slate-800">Full一覧</h4>
             <!-- 表の直上：左＝月ピル、右上＝検索・ソート -->
@@ -602,10 +602,10 @@
         <div class="flex flex-wrap items-center gap-2.5">
           <h3 class="text-sm font-bold text-slate-800">配信ログ</h3>
           <div class="seg-wrap">
-            <button type="button" id="streamLogViewBtn-list" onclick="setStreamLogViewMode('list')" class="seg-btn-on">リスト</button>
-            <button type="button" id="streamLogViewBtn-gallery" onclick="setStreamLogViewMode('gallery')" class="seg-btn-off">ギャラリー</button>
+            <button type="button" id="streamLogViewBtn-list" onclick="setStreamLogViewMode('list')" class="seg-btn-off">リスト</button>
+            <button type="button" id="streamLogViewBtn-gallery" onclick="setStreamLogViewMode('gallery')" class="seg-btn-on">ギャラリー</button>
           </div>
-          <div id="streamGalleryControls" class="hidden flex flex-wrap items-center gap-1.5">
+          <div id="streamGalleryControls" class="flex flex-wrap items-center gap-1.5">
             <div class="seg-wrap-sm" title="カード表示サイズ">
               <button type="button" id="stGalColBtn-3" onclick="setStreamGalleryCols(3)" class="seg-sm-off">大</button>
               <button type="button" id="stGalColBtn-4" onclick="setStreamGalleryCols(4)" class="seg-sm-off">中</button>
@@ -658,7 +658,7 @@
           </div>
         </div>
 
-        <div id="streamLogListViewWrap" class="sec-table-wrap">
+        <div id="streamLogListViewWrap" class="hidden sec-table-wrap">
           <div class="overflow-x-auto max-h-80 custom-scroll">
             <table class="w-full text-[11px] text-left">
               <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
@@ -675,7 +675,7 @@
           </div>
         </div>
 
-        <div id="streamLogGalleryViewWrap" class="hidden max-h-[72vh] overflow-y-auto custom-scroll pr-1"></div>
+        <div id="streamLogGalleryViewWrap" class="max-h-[72vh] overflow-y-auto custom-scroll pr-1"></div>
       </div>
     </section>
 
@@ -1244,25 +1244,25 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=84"></script>
-  <script src="./js/charts.js?v=84"></script>
-  <script src="./js/sample-data.js?v=84"></script>
-  <script src="./js/store.js?v=84"></script>
-  <script src="./js/parser.js?v=84"></script>
-  <script src="./js/core.js?v=84"></script>
-  <script src="./js/tabs/overview.js?v=84"></script>
-  <script src="./js/tabs/event.js?v=84"></script>
-  <script src="./js/tabs/music.js?v=84"></script>
-  <script src="./js/tabs/streaming.js?v=84"></script>
-  <script src="./js/tabs/singing.js?v=84"></script>
-  <script src="./js/tabs/release.js?v=84"></script>
-  <script src="./js/tabs/archive.js?v=84"></script>
-  <script src="./js/modals.js?v=84"></script>
-  <script src="./js/tabs/calendar.js?v=84"></script>
-  <script src="./js/tabs/explorer.js?v=84"></script>
-  <script src="./js/wrapped.js?v=84"></script>
-  <script src="./js/main.js?v=84"></script>
-  <script src="./js/create-entry.js?v=84"></script>
+  <script src="./js/config.js?v=85"></script>
+  <script src="./js/charts.js?v=85"></script>
+  <script src="./js/sample-data.js?v=85"></script>
+  <script src="./js/store.js?v=85"></script>
+  <script src="./js/parser.js?v=85"></script>
+  <script src="./js/core.js?v=85"></script>
+  <script src="./js/tabs/overview.js?v=85"></script>
+  <script src="./js/tabs/event.js?v=85"></script>
+  <script src="./js/tabs/music.js?v=85"></script>
+  <script src="./js/tabs/streaming.js?v=85"></script>
+  <script src="./js/tabs/singing.js?v=85"></script>
+  <script src="./js/tabs/release.js?v=85"></script>
+  <script src="./js/tabs/archive.js?v=85"></script>
+  <script src="./js/modals.js?v=85"></script>
+  <script src="./js/tabs/calendar.js?v=85"></script>
+  <script src="./js/tabs/explorer.js?v=85"></script>
+  <script src="./js/wrapped.js?v=85"></script>
+  <script src="./js/main.js?v=85"></script>
+  <script src="./js/create-entry.js?v=85"></script>
   <script>
     (function () {
       try {

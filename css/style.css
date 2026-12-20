@@ -993,6 +993,16 @@ html.dark .collab-partner-tag {
 html.dark .cal-collab-sub {
   color: #7dd3fc !important;
 }
+.cal-setlist-sub {
+  color: #be185d !important;
+  font-weight: 700;
+}
+.cal-setlist-sub:hover {
+  text-decoration: underline;
+}
+html.dark .cal-setlist-sub {
+  color: #f472b6 !important;
+}
 
 .st-meter-on-bar {
   background-color: #7c5cc4;

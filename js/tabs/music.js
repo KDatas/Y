@@ -208,6 +208,17 @@ function renderMusicSection() {
   });
   renderCustomLegend('legendShortComposers', 'shortComposers', shLabels, shVals, shCols);
 
+  const mListWrap = document.getElementById('musicListViewWrap');
+  const mGalWrap = document.getElementById('musicGalleryViewWrap');
+  const mGalCtrls = document.getElementById('musicGalleryControls');
+  if (mListWrap) mListWrap.classList.toggle('hidden', musicViewMode !== 'list');
+  if (mGalWrap) mGalWrap.classList.toggle('hidden', musicViewMode !== 'gallery');
+  if (mGalCtrls) mGalCtrls.classList.toggle('hidden', musicViewMode !== 'gallery');
+  const mBtnList = document.getElementById('musicViewBtn-list');
+  const mBtnGal = document.getElementById('musicViewBtn-gallery');
+  if (mBtnList) mBtnList.className = musicViewMode === 'list' ? 'seg-btn-on' : 'seg-btn-off';
+  if (mBtnGal) mBtnGal.className = musicViewMode === 'gallery' ? 'seg-btn-on' : 'seg-btn-off';
+
   renderMusicTablesOnly();
   renderMusicGallery();
   renderMusicPaceSummary(fulls, shorts);
