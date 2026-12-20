@@ -669,7 +669,7 @@
     editOpenedFromFinder = true;
     currentEditTarget = null;
     editingSetlistSession = null;
-    finderKind = defaultKind || finderKind || inferDefaultKindFromTab();
+    finderKind = defaultKind || (keepModalOpen ? finderKind : inferDefaultKindFromTab()) || 'stream';
 
     updateRootModeTabButtons();
     setHidden('editFinderView', false);
@@ -1567,8 +1567,7 @@
         showToast('変更・統一したい曲名にチェックを入れてください');
         return;
       }
-      const targetTitle = (el('collabMergeTargetInput')?.value || '').replace(/[
-]+/g, ' ').trim();
+      const targetTitle = (el('collabMergeTargetInput')?.value || '').replace(/[\r\n]+/g, ' ').trim();
       if (!targetTitle) {
         showToast('統一後の曲名を入力してください');
         el('collabMergeTargetInput')?.focus();
@@ -1619,13 +1618,9 @@
       if (cntSetlist > 0) targetSummaryParts.push(`Setlist ${cntSetlist}曲（${affectedSessions.size}枠）`);
       if (cntReleaseTracks > 0) targetSummaryParts.push(`Release ${cntReleaseTracks}曲（${affectedReleases.size}作）`);
       const ok = window.confirm(
-        `以下の曲名を「${targetTitle}」へ一括統一しますか？
-
-` +
-        `変更前：${fromLabel}
-` +
-        `統一後：${targetTitle}
-` +
+        `以下の曲名を「${targetTitle}」へ一括統一しますか？\n\n` +
+        `変更前：${fromLabel}\n` +
+        `統一後：${targetTitle}\n` +
         `更新対象：${targetSummaryParts.join(' ／ ')}`
       );
       if (!ok) return;
