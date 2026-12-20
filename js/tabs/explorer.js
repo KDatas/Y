@@ -27,7 +27,9 @@ let explorerCollabDetailSort = 'desc';   // 'desc' | 'asc'
 let explorerCollabCollapsedSecs = new Set(); // 'video' | 'stream' | 'singing'
 
 let explorerCreditDetailRole = 'all';    // 'all' | 'music' | 'illustration' | 'movie' | 'mix'
+let explorerCreditDetailCat = 'all';     // 'all' | 'full' | 'short' | 'release'
 let explorerCreditDetailSort = 'desc';   // 'desc' | 'asc'
+let explorerCreditCollapsedSecs = new Set(); // 'full' | 'short' | 'release'
 
 let _expSongCatalogCache = [];
 let _expSongKeySetCache = new Set();
@@ -704,7 +706,7 @@ function buildExplorerCreditCatalog() {
     return map[clean];
   };
 
-  const registerVideoRole = (mode, v, roleKey, rawFieldVal) => {
+  const registerVideoRole = (mode, v, roleKey, rawFieldVal, trackMeta = null) => {
     const s = cleanSingleLineField(rawFieldVal);
     if (!s || s === '-' || s === '－') return;
     const names = Array.from(new Set(splitPersonNames(s).map(x => x.trim()).filter(x => x && x !== '-' && x !== '－')));
@@ -714,11 +716,17 @@ function buildExplorerCreditCatalog() {
       const uid = v._uid || `${mode}_${v.sortKey}_${v.title}`;
       const isFirstRoleOnVideo = !rec.worksByUid[uid];
       if (!rec.worksByUid[uid]) {
-        rec.worksByUid[uid] = { mode, item: v, roles: new Set(), sortKey: String(v.sortKey || '') };
+        rec.worksByUid[uid] = { mode, item: v, roles: new Set(), matchedTracks: [], sortKey: String(v.sortKey || '') };
       }
       if (!rec.worksByUid[uid].roles.has(roleKey)) {
         rec.worksByUid[uid].roles.add(roleKey);
         rec.roleCounts[roleKey] += 1;
+      }
+      if (trackMeta && trackMeta.title) {
+        const tmKey = `${trackMeta.orderLabel || ''}__${trackMeta.title}`;
+        if (!rec.worksByUid[uid].matchedTracks.some(x => `${x.orderLabel || ''}__${x.title}` === tmKey)) {
+          rec.worksByUid[uid].matchedTracks.push(trackMeta);
+        }
       }
       const isExcl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
       if (isFirstRoleOnVideo && !isExcl) {
@@ -762,8 +770,17 @@ function buildExplorerCreditCatalog() {
   releases.forEach(rel => {
     if (!rel) return;
     registerVideoRole('release', rel, 'illustration', rel.illustrator);
-    getReleaseEffectiveTracks(rel).forEach(tr => {
-      if (tr.composer) registerVideoRole('release', rel, 'music', tr.composer);
+    const tracks = getReleaseEffectiveTracks(rel);
+    tracks.forEach((tr, idx) => {
+      if (tr.composer) {
+        registerVideoRole('release', rel, 'music', tr.composer, {
+          order: tr.order,
+          orderLabel: formatReleaseTrackOrderLabel(tr.order, idx + 1),
+          title: tr.title,
+          collab: tr.collab || '',
+          isCdOnly: !!tr.isCdOnly
+        });
+      }
     });
   });
 
@@ -793,7 +810,7 @@ function buildExplorerCreditCatalog() {
       rec.name,
       ...roleLabels,
       rec.roleCounts.illustration > 0 ? 'illustration illust' : '',
-      ...rec.works.map(w => `${w.item.title || ''} ${w.item.dateStr || ''}`)
+      ...rec.works.map(w => `${w.item.title || ''} ${w.item.dateStr || ''} ${(w.matchedTracks || []).map(t => t.title).join(' ')}`)
     ].join(' ').normalize('NFKC').toLowerCase();
     return rec;
   });
@@ -965,6 +982,7 @@ function selectExplorerItemByIdx(idx) {
     const item = _expCreditFilteredCache[idx];
     if (!item) return;
     explorerSelectedCreatorName = item.name;
+    explorerCreditCollapsedSecs.clear();
   }
   renderExplorerDirectoryAndDetail(false);
   if (window.innerWidth < 1024) {
@@ -1007,6 +1025,8 @@ function jumpExplorerToCreator(creatorName, roleFilter = 'all') {
   explorerMode = 'credit';
   explorerCreditFilter = roleFilter || 'all';
   explorerCreditDetailRole = 'all';
+  explorerCreditDetailCat = 'all';
+  explorerCreditCollapsedSecs.clear();
   explorerSelectedCreatorName = clean;
   const sInp = document.getElementById('expSearchInput');
   if (sInp) sInp.value = '';
@@ -1068,6 +1088,23 @@ function toggleExplorerCollabDetailSort() {
 
 function setExplorerCreditDetailRole(rk) {
   explorerCreditDetailRole = rk;
+  renderExplorerDetailPaneOnly();
+}
+
+function setExplorerCreditDetailCat(cat) {
+  explorerCreditDetailCat = ['full', 'short', 'release'].includes(cat) ? cat : 'all';
+  if (explorerCreditDetailCat !== 'all') {
+    explorerCreditCollapsedSecs.delete(explorerCreditDetailCat);
+  }
+  renderExplorerDetailPaneOnly();
+}
+
+function toggleExplorerCreditSectionCollapse(secKey) {
+  if (explorerCreditCollapsedSecs.has(secKey)) {
+    explorerCreditCollapsedSecs.delete(secKey);
+  } else {
+    explorerCreditCollapsedSecs.add(secKey);
+  }
   renderExplorerDetailPaneOnly();
 }
 
@@ -1183,8 +1220,8 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
         if (g.streamSingCount > 0) tags.push(`<span class="text-purple-700 font-semibold">歌枠 ${g.streamSingCount}</span>`);
         if (g.karaokeCount > 0) tags.push(`<span class="text-amber-600 font-semibold">カラオケ ${g.karaokeCount}</span>`);
         // Full・Shortは項目ラベルのみ表示（回数カウントは表示しない）
-        if (g.hasFull) tags.push(`<span class="text-fuchsia-700 font-bold">Full</span>`);
-        if (g.hasShort) tags.push(`<span class="text-pink-600 font-semibold">Short</span>`);
+        if (g.hasFull) tags.push(`<span class="text-violet-700 font-bold">Full</span>`);
+        if (g.hasShort) tags.push(`<span class="text-blue-600 font-semibold">Short</span>`);
         if (g.hasRelease) {
           const onlyCd = g.releaseEntries.every(e => e.hasCdOnly && !e.hasDigital);
           tags.push(`<span class="text-fuchsia-600 font-bold">Release${onlyCd ? '(CD限定)' : ''}</span>`);
@@ -1254,8 +1291,8 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
       dirEl.innerHTML = list.map((c, idx) => {
         const active = c.name === explorerSelectedPartnerName;
         const parts = [];
-        if (c.fullVideos.length > 0) parts.push(`<span class="text-fuchsia-700 font-bold">Full ${c.fullVideos.length}</span>`);
-        if (c.shortVideos.length > 0) parts.push(`<span class="text-pink-600 font-semibold">Short ${c.shortVideos.length}</span>`);
+        if (c.fullVideos.length > 0) parts.push(`<span class="text-violet-700 font-bold">Full ${c.fullVideos.length}</span>`);
+        if (c.shortVideos.length > 0) parts.push(`<span class="text-blue-600 font-semibold">Short ${c.shortVideos.length}</span>`);
         if (c.streams.length > 0) parts.push(`<span class="text-purple-700 font-semibold">配信 ${c.streams.length}</span>`);
         if (c.setlistSongCount > 0) parts.push(`<span class="text-amber-700 font-semibold">歌唱 ${c.setlistSongCount}曲</span>`);
         if (c.releaseCount > 0) parts.push(`<span class="text-fuchsia-600 font-bold">Release ${c.releaseCount}</span>`);
@@ -1461,10 +1498,12 @@ function buildExplorerSongDetailHtml(song) {
                   const songTrackCollabStr = (Array.isArray(trackCollabs) && trackCollabs.length)
                     ? trackCollabs.join(', ')
                     : (tr && tr.collab ? tr.collab : '');
-                  const metaParts = [
-                    tr && tr.composer ? `Music:${tr.composer}` : '',
-                    songTrackCollabStr ? `コラボ:${songTrackCollabStr}` : '',
-                    rel.illustrator ? `Illust:${rel.illustrator}` : '',
+                  const metaLine1 = [
+                    tr && tr.composer ? `Music: ${tr.composer}` : '',
+                    rel.illustrator ? `Illust: ${rel.illustrator}` : ''
+                  ].filter(Boolean).join(' · ');
+                  const metaLine2 = [
+                    songTrackCollabStr ? `コラボ: ${songTrackCollabStr}` : '',
                     rel.note || ''
                   ].filter(Boolean).join(' · ');
 
@@ -1479,8 +1518,10 @@ function buildExplorerSongDetailHtml(song) {
                       </div>
                     </td>
                     <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">${titleCell}</td>
-                    <td class="py-1.5 px-2 text-slate-500 whitespace-nowrap">
-                      <div class="truncate max-w-[14rem]" title="${escapeHtml(metaParts)}">${escapeHtml(metaParts || '-')}</div>
+                    <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+                      ${metaLine1 ? `<div class="truncate max-w-[16rem]" title="${escapeHtml(metaLine1)}">${escapeHtml(metaLine1)}</div>` : ''}
+                      ${metaLine2 ? `<div class="text-[10px] text-slate-400 truncate max-w-[16rem] ${metaLine1 ? 'mt-0.5' : ''}" title="${escapeHtml(metaLine2)}">${escapeHtml(metaLine2)}</div>` : ''}
+                      ${(!metaLine1 && !metaLine2) ? '<span class="text-slate-300">-</span>' : ''}
                     </td>
                   </tr>`;
                 }).join('')}
@@ -2058,6 +2099,9 @@ function buildExplorerCollabDetailHtml(partner) {
 function buildExplorerCreatorDetailHtml(creator) {
   const sortDir = explorerCreditDetailSort;
   const sortArrow = sortDir === 'desc' ? '↓' : '↑';
+  const cmpWork = (a, b) => sortDir === 'desc'
+    ? String(b.sortKey || '').localeCompare(String(a.sortKey || ''))
+    : String(a.sortKey || '').localeCompare(String(b.sortKey || ''));
 
   const roleBreakParts = ['music', 'illustration', 'movie', 'mix']
     .filter(rk => creator.roleCounts[rk] > 0)
@@ -2073,12 +2117,222 @@ function buildExplorerCreatorDetailHtml(creator) {
     ? explorerCreditDetailRole
     : 'all';
 
-  const worksFiltered = creator.works
+  const worksRoleFiltered = creator.works
     .filter(w => effectiveRoleFilter === 'all' || w.roles.has(effectiveRoleFilter))
     .slice()
-    .sort((a, b) => sortDir === 'desc'
-      ? b.sortKey.localeCompare(a.sortKey)
-      : a.sortKey.localeCompare(b.sortKey));
+    .sort(cmpWork);
+
+  const fullWorks = worksRoleFiltered.filter(w => w.mode === 'full');
+  const shortWorks = worksRoleFiltered.filter(w => w.mode === 'short');
+  const releaseWorks = worksRoleFiltered.filter(w => w.mode === 'release');
+
+  const availableCats = [
+    ...(fullWorks.length ? ['full'] : []),
+    ...(shortWorks.length ? ['short'] : []),
+    ...(releaseWorks.length ? ['release'] : [])
+  ];
+  const effectiveCat = (explorerCreditDetailCat !== 'all' && availableCats.includes(explorerCreditDetailCat))
+    ? explorerCreditDetailCat
+    : 'all';
+  const isAllCat = effectiveCat === 'all';
+
+  const showFull = (isAllCat || effectiveCat === 'full') && fullWorks.length > 0;
+  const showShort = (isAllCat || effectiveCat === 'short') && shortWorks.length > 0;
+  const showRelease = (isAllCat || effectiveCat === 'release') && releaseWorks.length > 0;
+
+  const visibleSecCnt = (showFull ? 1 : 0) + (showShort ? 1 : 0) + (showRelease ? 1 : 0);
+  const fullCollapsed = isAllCat && visibleSecCnt > 1 && explorerCreditCollapsedSecs.has('full');
+  const shortCollapsed = isAllCat && visibleSecCnt > 1 && explorerCreditCollapsedSecs.has('short');
+  const releaseCollapsed = isAllCat && visibleSecCnt > 1 && explorerCreditCollapsedSecs.has('release');
+
+  const openSecCnt =
+    (showFull && !fullCollapsed ? 1 : 0) +
+    (showShort && !shortCollapsed ? 1 : 0) +
+    (showRelease && !releaseCollapsed ? 1 : 0);
+
+  const tableMaxHCls = (!isAllCat || visibleSecCnt <= 1 || openSecCnt <= 1)
+    ? 'max-h-[58vh]'
+    : (openSecCnt === 2 ? 'max-h-64' : 'max-h-52');
+
+  const buildCreditSecHeader = (secKey, titleText, catKey) => {
+    if (!isAllCat || visibleSecCnt <= 1) {
+      return `<div class="flex items-center justify-between">
+        <h4 class="text-xs sm:text-sm font-bold text-slate-800">${escapeHtml(titleText)}</h4>
+      </div>`;
+    }
+    const isCollapsed = explorerCreditCollapsedSecs.has(secKey);
+    return `<div class="flex items-center justify-between gap-2">
+      <button type="button" onclick="toggleExplorerCreditSectionCollapse('${secKey}')" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-800 hover:text-purple-700 cursor-pointer text-left" title="クリックでこのセクションを開閉">
+        <span class="text-[10px] text-purple-600 w-3 inline-block">${isCollapsed ? '▶' : '▼'}</span>
+        <span>${escapeHtml(titleText)}</span>
+      </button>
+      <button type="button" onclick="setExplorerCreditDetailCat('${catKey}')" class="px-2 py-0.5 rounded-[2px] text-[10px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap shrink-0" title="この項目のみ大きく表示">単体で見る ▸</button>
+    </div>`;
+  };
+
+  const renderVideoWorksTable = (items, modeKey) => `
+    <div class="sec-table-wrap">
+      <div class="exp-table-scroll ${tableMaxHCls} custom-scroll">
+        <table class="w-full text-[11px] text-left">
+          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2 w-24"></th>
+              <th class="py-1.5 px-2">投稿日</th>
+              <th class="py-1.5 px-2">担当パート</th>
+              <th class="py-1.5 px-2">曲名 / タイトル</th>
+              <th class="py-1.5 px-2">${modeKey === 'full' ? '種別 / Vocal' : '分類 / Vocal'}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${items.map(({ item: v, rolesList }) => {
+              const excl = modeKey === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+              const cleanTitle = cleanSingleLineField(v.title);
+              const vidUrl = String(v.url || '').trim();
+              const hasSlHistory = _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
+              const dispRoles = effectiveRoleFilter === 'all' ? rolesList : rolesList.filter(rk => rk === effectiveRoleFilter);
+              const roleBadges = dispRoles.map(rk => renderColoredBadge(EXPLORER_CREDIT_ROLE_META[rk].label, EXPLORER_CREDIT_ROLE_META[rk].color)).join(' ');
+              const typeBadge = modeKey === 'full'
+                ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type))
+                : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category));
+              const vocals = getVideoVocalNames(v).join(', ');
+              const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+
+              return `<tr onclick="openExplorerVideoDirectDetail('${modeKey}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックで動画詳細・クレジットを表示">
+                <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
+                <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-wrap gap-1">${roleBadges}</div></td>
+                <td class="py-1.5 px-2 detail-title-cell">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${vidUrl ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${titleInner} <span class="text-[10px] text-purple-500">↗</span></a>` : titleInner}
+                    ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の楽曲カルテを開く">楽曲履歴 ▸</button>` : ''}
+                  </div>
+                </td>
+                <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+                  <div>${typeBadge}</div>
+                  <div class="text-[10px] text-slate-400 truncate max-w-[11rem] mt-0.5" title="Vocal: ${escapeHtml(vocals)}">${escapeHtml(vocals)}</div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+
+  const fullBlockHtml = showFull ? `
+    <div class="space-y-1.5 ${showShort || showRelease ? 'pb-3 sec-divider-b' : ''}">
+      ${buildCreditSecHeader('full', `Full動画（${fullWorks.length}本）`, 'full')}
+      ${fullCollapsed ? '' : renderVideoWorksTable(fullWorks, 'full')}
+    </div>` : '';
+
+  const shortBlockHtml = showShort ? `
+    <div class="space-y-1.5 ${showRelease ? 'pb-3 sec-divider-b' : ''}">
+      ${buildCreditSecHeader('short', `Short動画（${shortWorks.length}本）`, 'short')}
+      ${shortCollapsed ? '' : renderVideoWorksTable(shortWorks, 'short')}
+    </div>` : '';
+
+  const releaseBlockHtml = showRelease ? `
+    <div class="space-y-1.5">
+      ${buildCreditSecHeader('release', `Release（${releaseWorks.length}作）`, 'release')}
+      ${releaseCollapsed ? '' : `
+      <div class="sec-table-wrap">
+        <div class="exp-table-scroll ${tableMaxHCls} custom-scroll">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+              <tr>
+                <th class="py-1.5 px-2 w-16"></th>
+                <th class="py-1.5 px-2">リリース日</th>
+                <th class="py-1.5 px-2">担当パート</th>
+                <th class="py-1.5 px-2">担当曲 / リリース名</th>
+                <th class="py-1.5 px-2">種別 / Vocal</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${releaseWorks.map(({ item: rel, rolesList, matchedTracks }) => {
+                const excl = !!rel.isExcluded;
+                const cleanRelTitle = cleanSingleLineField(rel.title || '(無題)');
+                const relUrl = String(rel.url || '').trim();
+                const tp = String(rel.type || 'Album').trim() || 'Album';
+                const dispRoles = effectiveRoleFilter === 'all' ? rolesList : rolesList.filter(rk => rk === effectiveRoleFilter);
+                const roleBadges = dispRoles.map(rk => renderColoredBadge(EXPLORER_CREDIT_ROLE_META[rk].label, EXPLORER_CREDIT_ROLE_META[rk].color)).join(' ');
+                const allRelTracks = getReleaseEffectiveTracks(rel);
+                const showTracks = (effectiveRoleFilter !== 'illustration' && Array.isArray(matchedTracks) && matchedTracks.length > 0)
+                  ? matchedTracks
+                  : [];
+
+                let titleCellHtml = '';
+                let vocalSummary = '雪見';
+
+                if (showTracks.length > 0) {
+                  const isSingleSameName = allRelTracks.length === 1 && showTracks.length === 1 && normalizeExplorerSongKey(showTracks[0].title) === normalizeExplorerSongKey(cleanRelTitle);
+                  const trCollabSet = new Set();
+                  showTracks.forEach(tr => {
+                    splitPersonNames(tr.collab || '').map(p => p.trim()).filter(p => !isExplorerSelfPerson(p)).forEach(p => trCollabSet.add(p));
+                  });
+                  vocalSummary = trCollabSet.size > 0 ? `雪見, ${Array.from(trCollabSet).join(', ')}` : '雪見';
+
+                  if (isSingleSameName) {
+                    const st = showTracks[0];
+                    const hasSongEntry = _expSongKeySetCache.has(normalizeExplorerSongKey(st.title));
+                    const sInner = renderExcludedTitleHtml(st.title, excl, '回数除外');
+                    titleCellHtml = `<div class="flex items-center gap-1.5 flex-wrap">
+                      ${relUrl ? `<a href="${escapeHtml(relUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="font-bold text-slate-800 hover:underline">${sInner} <span class="text-[10px] text-purple-500">↗</span></a>` : `<span class="font-bold text-slate-800">${sInner}</span>`}
+                      ${renderReleaseTrackEditionBadge(st.isCdOnly, false)}
+                      ${hasSongEntry ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(st.title)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の楽曲カルテを開く">楽曲履歴 ▸</button>` : ''}
+                    </div>`;
+                  } else {
+                    const tracksHtml = showTracks.map(tr => {
+                      const hasSongEntry = _expSongKeySetCache.has(normalizeExplorerSongKey(tr.title));
+                      return `<div class="flex items-center gap-1.5 flex-wrap">
+                        ${tr.orderLabel ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 font-mono text-[10px] font-bold shrink-0">${escapeHtml(tr.orderLabel)}</span>` : ''}
+                        <span class="font-bold text-slate-800">${escapeHtml(tr.title)}</span>
+                        ${renderReleaseTrackEditionBadge(tr.isCdOnly, false)}
+                        ${hasSongEntry ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の楽曲カルテを開く">楽曲履歴 ▸</button>` : ''}
+                      </div>`;
+                    }).join('<div class="mt-1"></div>');
+
+                    const relSubInner = renderExcludedTitleHtml(cleanRelTitle, excl, '回数除外');
+                    const relSubHtml = relUrl
+                      ? `<a href="${escapeHtml(relUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${relSubInner} <span class="text-[10px] text-purple-500">↗</span></a>`
+                      : relSubInner;
+                    titleCellHtml = `<div class="space-y-0.5">
+                      <div>${tracksHtml}</div>
+                      <div class="text-[10px] text-slate-400">収録：${relSubHtml}</div>
+                    </div>`;
+                  }
+                } else {
+                  const relInner = renderExcludedTitleHtml(cleanRelTitle, excl, '回数除外');
+                  titleCellHtml = `<div class="space-y-0.5">
+                    <div class="font-bold text-slate-800">
+                      ${relUrl ? `<a href="${escapeHtml(relUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${relInner} <span class="text-[10px] text-purple-500">↗</span></a>` : relInner}
+                    </div>
+                    ${allRelTracks.length >= 2 ? `<div class="text-[10px] text-slate-400">ジャケット担当（全${allRelTracks.length}曲）</div>` : ''}
+                  </div>`;
+                  if (allRelTracks.length === 1) {
+                    const rcs = getReleaseCollabPartners(rel);
+                    vocalSummary = rcs.length ? `雪見, ${rcs.join(', ')}` : '雪見';
+                  } else {
+                    vocalSummary = allRelTracks.length ? `全${allRelTracks.length}曲` : '雪見';
+                  }
+                }
+
+                return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックでリリースの全収録曲・詳細を表示">
+                  <td class="py-1.5 px-2 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanRelTitle, rel.thumbPos, rel._uid, 'w-12 h-12', relUrl)}</td>
+                  <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
+                  <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-wrap gap-1">${roleBadges}</div></td>
+                  <td class="py-1.5 px-2 detail-title-cell">${titleCellHtml}</td>
+                  <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+                    <div>${renderColoredBadge(tp, getReleaseTypeColor(tp))}</div>
+                    <div class="text-[10px] text-slate-400 truncate max-w-[11rem] mt-0.5" title="${escapeHtml(vocalSummary)}">${escapeHtml(vocalSummary)}</div>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`}
+    </div>` : '';
+
+  const nothingShown = !showFull && !showShort && !showRelease;
 
   return `
     <div class="pb-3.5 sec-divider-b space-y-2.5">
@@ -2117,74 +2371,31 @@ function buildExplorerCreatorDetailHtml(creator) {
       </div>
     </div>
 
-    <div class="space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <h4 class="text-xs sm:text-sm font-bold text-slate-800">担当動画一覧（${worksFiltered.length}作）</h4>
-          ${activeRoles.length > 1 ? `
-            <div class="seg-wrap-sm">
-              <button type="button" onclick="setExplorerCreditDetailRole('all')" class="${effectiveRoleFilter === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">すべて (${creator.totalWorkCount})</button>
-              ${activeRoles.map(rk => `<button type="button" onclick="setExplorerCreditDetailRole('${rk}')" class="${effectiveRoleFilter === rk ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(EXPLORER_CREDIT_ROLE_META[rk].label)} (${creator.roleCounts[rk]})</button>`).join('')}
-            </div>
-          ` : ''}
-        </div>
-        <button type="button" onclick="toggleExplorerCreditDetailSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">投稿日：${sortDir === 'desc' ? '降順' : '昇順'} ${sortArrow}</button>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        ${availableCats.length > 1 ? `
+          <div class="seg-wrap-sm">
+            <button type="button" onclick="setExplorerCreditDetailCat('all')" class="${effectiveCat === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">すべて (${worksRoleFiltered.length})</button>
+            ${fullWorks.length > 0 ? `<button type="button" onclick="setExplorerCreditDetailCat('full')" class="${effectiveCat === 'full' ? 'seg-sm-on' : 'seg-sm-off'}">Full (${fullWorks.length})</button>` : ''}
+            ${shortWorks.length > 0 ? `<button type="button" onclick="setExplorerCreditDetailCat('short')" class="${effectiveCat === 'short' ? 'seg-sm-on' : 'seg-sm-off'}">Short (${shortWorks.length})</button>` : ''}
+            ${releaseWorks.length > 0 ? `<button type="button" onclick="setExplorerCreditDetailCat('release')" class="${effectiveCat === 'release' ? 'seg-sm-on' : 'seg-sm-off'}">Release (${releaseWorks.length})</button>` : ''}
+          </div>
+        ` : ''}
+        ${activeRoles.length > 1 ? `
+          <div class="seg-wrap-sm">
+            <button type="button" onclick="setExplorerCreditDetailRole('all')" class="${effectiveRoleFilter === 'all' ? 'seg-sm-on' : 'seg-sm-off'}">全パート (${creator.totalWorkCount})</button>
+            ${activeRoles.map(rk => `<button type="button" onclick="setExplorerCreditDetailRole('${rk}')" class="${effectiveRoleFilter === rk ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(EXPLORER_CREDIT_ROLE_META[rk].label)} (${creator.roleCounts[rk]})</button>`).join('')}
+          </div>
+        ` : ''}
       </div>
+      <button type="button" onclick="toggleExplorerCreditDetailSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap ml-auto">日付：${sortDir === 'desc' ? '降順' : '昇順'} ${sortArrow}</button>
+    </div>
 
-      <div class="sec-table-wrap">
-        <div class="exp-table-scroll max-h-[58vh] custom-scroll">
-        <table class="w-full text-[11px] text-left">
-          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
-            <tr>
-              <th class="py-1.5 px-2 w-24"></th>
-              <th class="py-1.5 px-2">投稿日</th>
-              <th class="py-1.5 px-2">担当パート</th>
-              <th class="py-1.5 px-2">曲名 / タイトル</th>
-              <th class="py-1.5 px-2">区分 / Vocal</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${worksFiltered.map(({ mode, item: v, rolesList }) => {
-              const isRel = mode === 'release';
-              const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
-              const cleanTitle = cleanSingleLineField(v.title);
-              const vidUrl = String(v.url || '').trim();
-              const hasSlHistory = !isRel && _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
-              const roleBadges = rolesList.map(rk => renderColoredBadge(EXPLORER_CREDIT_ROLE_META[rk].label, EXPLORER_CREDIT_ROLE_META[rk].color)).join(' ');
-              const typeLabel = isRel
-                ? `Release · ${v.type || 'Album'}`
-                : (mode === 'full' ? `Full · ${v.type || 'Solo'}` : `Short · ${v.category || 'Shortのみ'}`);
-              const vocals = isRel
-                ? (() => { const rcs = getReleaseCollabPartners(v); return rcs.length ? `雪見, ${rcs.join(', ')}` : '雪見'; })()
-                : getVideoVocalNames(v).join(', ');
-              const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
-              const rowOnclick = isRel
-                ? `openSingleReleaseModal('${escapeJsAttr(v._uid)}')`
-                : `openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')`;
-              const thumbCellHtml = isRel
-                ? renderReleaseThumbHtml(v.thumb, cleanTitle, v.thumbPos, v._uid, 'w-14 h-14', vidUrl)
-                : renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid);
-
-              return `<tr onclick="${rowOnclick}" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックで詳細・クレジットを表示">
-                <td class="py-1.5 px-2 w-24 whitespace-nowrap">${thumbCellHtml}</td>
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-                <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-wrap gap-1">${roleBadges}</div></td>
-                <td class="py-1.5 px-2 detail-title-cell">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    ${vidUrl ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline">${titleInner} <span class="text-[10px] text-purple-500">↗</span></a>` : titleInner}
-                    ${hasSlHistory ? `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(cleanTitle)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲の楽曲カルテを開く">楽曲履歴 ▸</button>` : ''}
-                  </div>
-                </td>
-                <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
-                  <div class="text-[10.5px] font-semibold">${escapeHtml(typeLabel)}</div>
-                  <div class="text-[10px] text-slate-400 truncate max-w-[11rem]" title="Vocal: ${escapeHtml(vocals)}">${escapeHtml(vocals)}</div>
-                </td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-        </div>
-      </div>
+    ${nothingShown ? '<div class="py-12 text-center text-xs text-slate-400">該当する担当データがありません</div>' : ''}
+    <div class="space-y-3">
+      ${fullBlockHtml}
+      ${shortBlockHtml}
+      ${releaseBlockHtml}
     </div>
   `;
 }

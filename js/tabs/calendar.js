@@ -395,9 +395,9 @@ function renderAutoCalThumbFilters() {
       if (!it.isExcluded && getAutoCalItemThumbUrl(it) !== '') evThumbCounts[k] = (evThumbCounts[k] || 0) + 1;
     });
     const evEntries = Object.entries(evCounts).sort((a, b) => b[1] - a[1]);
-    const evCol = AUTO_CAL_BASE_CAT_MAP.event.color;
     evWrap.innerHTML = evEntries.length
       ? evEntries.map(([k]) => {
+          const evCol = getEventTypeColor(k);
           const active = !autoCalThumbHiddenBaseCats.has('event') && !autoCalThumbHiddenEventTypes.has(k);
           return `<button type="button" onclick="autoCalToggleThumbEventType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(evCol, active)}">${escapeHtml(k)} (${evThumbCounts[k] || 0})</button>`;
         }).join('')
@@ -419,7 +419,8 @@ function renderAutoCalThumbFilters() {
       ? vidEntries.map(([k]) => {
           const isFull = k.startsWith('Full: ');
           const bKey = isFull ? 'full' : 'short';
-          const col = AUTO_CAL_BASE_CAT_MAP[bKey].color;
+          const subTp = k.replace(/^(?:Full|Short):\s*/, '');
+          const col = isFull ? getFullTypeColor(subTp) : getShortCatColor(subTp);
           const active = !autoCalThumbHiddenBaseCats.has(bKey) && !autoCalThumbHiddenVideoTypes.has(k);
           return `<button type="button" onclick="autoCalToggleThumbVideoType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(col, active)}">${escapeHtml(k)} (${vidThumbCounts[k] || 0})</button>`;
         }).join('')
@@ -437,9 +438,9 @@ function renderAutoCalThumbFilters() {
       if (!it.isExcluded && getAutoCalItemThumbUrl(it) !== '') relThumbCounts[k] = (relThumbCounts[k] || 0) + 1;
     });
     const relEntries = Object.entries(relCounts).sort((a, b) => b[1] - a[1]);
-    const relCol = AUTO_CAL_BASE_CAT_MAP.release.color;
     relWrap.innerHTML = relEntries.length
       ? relEntries.map(([k]) => {
+          const relCol = getReleaseTypeColor(k);
           const active = !autoCalThumbHiddenBaseCats.has('release') && !autoCalThumbHiddenReleaseTypes.has(k);
           return `<button type="button" onclick="autoCalToggleThumbReleaseType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(relCol, active)}">${escapeHtml(k)} (${relThumbCounts[k] || 0})</button>`;
         }).join('')
@@ -1111,9 +1112,9 @@ function renderAutoCalFilters() {
       if (k) evCounts[k] = (evCounts[k] || 0) + 1;
     });
     const evEntries = Object.entries(evCounts).sort((a, b) => b[1] - a[1]);
-    const evCol = AUTO_CAL_BASE_CAT_MAP.event.color;
     evWrap.innerHTML = evEntries.length
       ? evEntries.map(([k, cnt]) => {
+          const evCol = getEventTypeColor(k);
           const active = !autoCalHiddenBaseCats.has('event') && !autoCalHiddenEventTypes.has(k);
           return `<button type="button" onclick="autoCalToggleEventType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(evCol, active)}">${escapeHtml(k)} (${cnt})</button>`;
         }).join('')
@@ -1132,7 +1133,8 @@ function renderAutoCalFilters() {
       ? vidEntries.map(([k, cnt]) => {
           const isFull = k.startsWith('Full: ');
           const bKey = isFull ? 'full' : 'short';
-          const col = AUTO_CAL_BASE_CAT_MAP[bKey].color;
+          const subTp = k.replace(/^(?:Full|Short):\s*/, '');
+          const col = isFull ? getFullTypeColor(subTp) : getShortCatColor(subTp);
           const active = !autoCalHiddenBaseCats.has(bKey) && !autoCalHiddenVideoTypes.has(k);
           return `<button type="button" onclick="autoCalToggleVideoType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(col, active)}">${escapeHtml(k)} (${cnt})</button>`;
         }).join('')
@@ -1147,9 +1149,9 @@ function renderAutoCalFilters() {
       if (k) relCounts[k] = (relCounts[k] || 0) + 1;
     });
     const relEntries = Object.entries(relCounts).sort((a, b) => b[1] - a[1]);
-    const relCol = AUTO_CAL_BASE_CAT_MAP.release.color;
     relWrap.innerHTML = relEntries.length
       ? relEntries.map(([k, cnt]) => {
+          const relCol = getReleaseTypeColor(k);
           const active = !autoCalHiddenBaseCats.has('release') && !autoCalHiddenReleaseTypes.has(k);
           return `<button type="button" onclick="autoCalToggleReleaseType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(relCol, active)}">${escapeHtml(k)} (${cnt})</button>`;
         }).join('')

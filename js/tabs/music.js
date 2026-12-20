@@ -622,47 +622,55 @@ function renderMusicGallery() {
 
   let items = [];
   if (musicGalleryScope === 'full' || musicGalleryScope === 'all') {
-    items.push(...yearFulls.map(v => ({
-      mode: 'full',
-      uid: v._uid,
-      year: v.year,
-      month: v.month,
-      dateStr: String(v.dateStr || '').split(' ')[0],
-      sortKey: v.sortKey,
-      title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
-      badgeLabel: v.type || 'Solo',
-      badgeColor: getFullTypeColor(v.type),
-      subLine: [extractVideoTimePart(v), v.composer ? `Music:${v.composer}` : (v.movie ? `Movie:${v.movie}` : (v.illustrator ? `Illust:${v.illustrator}` : '')), getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : '', v.note || ''].filter(Boolean).join(' · '),
-      url: v.url || '',
-      thumbUrl: v.thumbUrl || '',
-      thumbPos: v.thumbPos || '',
-      isExcluded: isFullVideoExcluded(v),
-      raw: v
-    })));
+    items.push(...yearFulls.map(v => {
+      const partners = getVideoCollabPartners(v);
+      return {
+        mode: 'full',
+        uid: v._uid,
+        year: v.year,
+        month: v.month,
+        dateStr: String(v.dateStr || '').split(' ')[0],
+        sortKey: v.sortKey,
+        title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
+        badgeLabel: v.type || 'Solo',
+        badgeColor: getFullTypeColor(v.type),
+        subLine: [extractVideoTimePart(v), v.composer ? `Music:${v.composer}` : (v.movie ? `Movie:${v.movie}` : (v.illustrator ? `Illust:${v.illustrator}` : '')), v.note || ''].filter(Boolean).join(' · '),
+        collabLine: partners.length ? `コラボ: ${partners.join(', ')}` : '',
+        url: v.url || '',
+        thumbUrl: v.thumbUrl || '',
+        thumbPos: v.thumbPos || '',
+        isExcluded: isFullVideoExcluded(v),
+        raw: v
+      };
+    }));
   }
   if (musicGalleryScope === 'short' || musicGalleryScope === 'all') {
-    items.push(...yearShorts.map(v => ({
-      mode: 'short',
-      uid: v._uid,
-      year: v.year,
-      month: v.month,
-      dateStr: String(v.dateStr || '').split(' ')[0],
-      sortKey: v.sortKey,
-      title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
-      badgeLabel: v.category || 'Shortのみ',
-      badgeColor: getShortCatColor(v.category),
-      subLine: [extractVideoTimePart(v), v.composer ? `Music:${v.composer}` : '', getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : '', v.note || ''].filter(Boolean).join(' · '),
-      url: v.url || '',
-      thumbUrl: v.thumbUrl || '',
-      thumbPos: v.thumbPos || '',
-      isExcluded: !!v.isExcluded,
-      raw: v
-    })));
+    items.push(...yearShorts.map(v => {
+      const partners = getVideoCollabPartners(v);
+      return {
+        mode: 'short',
+        uid: v._uid,
+        year: v.year,
+        month: v.month,
+        dateStr: String(v.dateStr || '').split(' ')[0],
+        sortKey: v.sortKey,
+        title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
+        badgeLabel: v.category || 'Shortのみ',
+        badgeColor: getShortCatColor(v.category),
+        subLine: [extractVideoTimePart(v), v.composer ? `Music:${v.composer}` : '', v.note || ''].filter(Boolean).join(' · '),
+        collabLine: partners.length ? `コラボ: ${partners.join(', ')}` : '',
+        url: v.url || '',
+        thumbUrl: v.thumbUrl || '',
+        thumbPos: v.thumbPos || '',
+        isExcluded: !!v.isExcluded,
+        raw: v
+      };
+    }));
   }
 
   if (q) {
     items = items.filter(it =>
-      `${it.title} ${it.badgeLabel} ${it.subLine} ${it.dateStr}`.toLowerCase().includes(q)
+      `${it.title} ${it.badgeLabel} ${it.subLine} ${it.collabLine} ${it.dateStr}`.toLowerCase().includes(q)
     );
   }
 
@@ -721,6 +729,7 @@ function renderMusicGallery() {
       <div class="p-2.5 flex-1">
         <div class="text-xs leading-snug log-title-clamp ${it.isExcluded ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
         ${it.subLine ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(it.subLine)}">${escapeHtml(it.subLine)}</div>` : ''}
+        ${it.collabLine ? `<div class="text-[10px] cal-collab-sub truncate mt-0.5" title="${escapeHtml(it.collabLine)}">${escapeHtml(it.collabLine)}</div>` : ''}
       </div>
     </div>`;
   };

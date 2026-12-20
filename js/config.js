@@ -72,16 +72,16 @@ const FULL_TYPE_COLORS = {
 };
 
 const SHORT_CAT_COLORS = {
-  'Full関連': '#3b82f6',
+  'Full関連': '#2563eb',
   'Shortのみ': '#d946ef'
 };
 
 const FIXED_STREAM_CAT_COLORS = {
-  '雑談': '#9333ea',
+  '雑談': '#10b981',
   '企画': '#ec4899',
   'ゲーム': '#06b6d4',
   '歌枠': '#f59e0b',
-  'コラボ': '#10b981',
+  'コラボ': '#3b82f6',
   'カメラ': '#6366f1',
   '別枠': '#ef4444',
   '告知': '#f97316',

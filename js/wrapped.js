@@ -25,7 +25,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#fef3c7',
     songBadgeText: '#b45309',
     avgLine: '#d97706',
-    kpiColors: ['#7c5cc4', '#6366f1', '#d97706', '#e11d48', '#c026d3', '#db2777']
+    kpiColors: ['#9333ea', '#6366f1', '#d97706', '#e11d48', '#7c3aed', '#2563eb']
   },
   dark: {
     isDark: true,
@@ -44,7 +44,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#332512',
     songBadgeText: '#fcd34d',
     avgLine: '#fbbf24',
-    kpiColors: ['#a855f7', '#818cf8', '#fbbf24', '#fb7185', '#e879f9', '#f472b6']
+    kpiColors: ['#a855f7', '#818cf8', '#fbbf24', '#fb7185', '#c084fc', '#60a5fa']
   }
 };
 
@@ -262,13 +262,16 @@ function classifyWrappedSingingStreamType(s) {
 }
 
 function getWrappedSingingStreamColor(tp) {
+  if (typeof getSetlistTypeColor === 'function') {
+    return getSetlistTypeColor(tp);
+  }
   const map = {
-    '歌枠': '#8b5cf6',
-    'カラオケ': '#06b6d4',
-    'コラボ歌枠': '#ec4899',
+    '歌枠': '#9333ea',
+    'カラオケ': '#f59e0b',
+    'コラボ歌枠': '#6366f1',
     '弾き語り': '#10b981'
   };
-  return map[tp] || '#8b5cf6';
+  return map[tp] || '#9333ea';
 }
 
 function collectWrappedMetrics(yearVal, endMonthVal = 12) {

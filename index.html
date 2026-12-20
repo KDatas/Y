@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=96" />
+  <link rel="stylesheet" href="./css/style.css?v=97" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -109,8 +109,8 @@
         <div id="kpiEventsBreakdown" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">内訳：-</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-fuchsia-500">
-        <div class="text-[11px] font-bold text-fuchsia-600">Full動画</div>
+      <div class="pb-2.5 border-b-2 border-violet-500">
+        <div class="text-[11px] font-bold text-violet-600">Full動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiFullVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
           <span class="text-[11px] font-bold text-slate-500">本</span>
@@ -118,8 +118,8 @@
         <div id="kpiFullSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-pink-500">
-        <div class="text-[11px] font-bold text-pink-600">Short動画</div>
+      <div class="pb-2.5 border-b-2 border-blue-500">
+        <div class="text-[11px] font-bold text-blue-600">Short動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiShortVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
           <span class="text-[11px] font-bold text-slate-500">本</span>
@@ -128,9 +128,9 @@
       </div>
     </section>
 
-    <!-- タブナビゲーション（下線で区分） -->
-    <nav class="sec-divider-b flex flex-wrap items-end justify-between gap-2">
-      <div class="nav-tabs-bar flex flex-wrap items-center">
+    <!-- タブナビゲーション（下線で区分・右端にハイライト切替を同一行配置） -->
+    <nav class="sec-divider-b flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+      <div class="nav-tabs-bar flex flex-wrap lg:flex-nowrap items-center min-w-0">
         <button type="button" id="tabBtn-overview" onclick="switchTab('overview')" class="nav-tab-on">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>
           <span>年間推移</span>
@@ -169,21 +169,10 @@
         </button>
       </div>
 
-      <div class="flex items-center gap-1.5 pb-1.5 ml-auto">
-        <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer" title="ハイライト表示切替">
+      <div class="flex items-center py-1 lg:py-0 ml-auto shrink-0">
+        <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer whitespace-nowrap" title="ハイライト表示切替">
           <span>ハイライト</span><span id="kpiToggleChevron" class="text-[9px] opacity-80">▲</span>
         </button>
-
-        <div id="guidePopoverWrap" class="relative group" onmouseenter="alignGuidePopover()" onfocusin="alignGuidePopover()">
-          <button type="button" onclick="toggleGuidePopover(event)" class="inline-flex items-center px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-slate-600 hover:text-purple-700 hover:bg-purple-50 border border-purple-200/50 cursor-pointer" aria-label="操作ヒント">操作ヒント</button>
-          <div id="guidePopover" class="hidden group-hover:block fixed inset-x-3 sm:inset-x-auto sm:absolute sm:right-0 mt-1.5 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-white border border-purple-200 rounded-2xl p-3.5 shadow-xl z-40 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
-            <div class="font-bold text-slate-800 text-xs pb-1 border-b border-slate-100">操作ヒント</div>
-            <div>・<span class="font-bold text-purple-700">対象年・Result（右上）</span>：複数年の同時選択や全期間切替、活動まとめ画像のPNG保存</div>
-            <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・一覧</span>：クリックで詳細・画像拡大を表示（凡例クリックで表示切替）</div>
-            <div>・<span class="font-bold text-purple-700">曲名・コラボ・クレジット</span>：クリックでインデックスの各カルテへ直接移動</div>
-            <div>・<span class="font-bold text-purple-700">登録・編集・管理（右下）</span>：新規登録（Ctrl+Vで画像貼付・URL日時取得）、データ編集（表記ゆれ修正）、保存・読込</div>
-          </div>
-        </div>
       </div>
     </nav>
 
@@ -249,7 +238,7 @@
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <div class="flex items-center justify-between gap-1.5 mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Full投稿数</h3>
-            <span id="ovFullBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-fuchsia-50 text-fuchsia-700"></span>
+            <span id="ovFullBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-violet-50 text-violet-700"></span>
           </div>
           <div class="h-56"><canvas id="chartOvFull"></canvas></div>
         </div>
@@ -257,7 +246,7 @@
         <div>
           <div class="flex items-center justify-between gap-1.5 mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Short投稿数</h3>
-            <span id="ovShortBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700"></span>
+            <span id="ovShortBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-blue-50 text-blue-700"></span>
           </div>
           <div class="h-56"><canvas id="chartOvShort"></canvas></div>
         </div>
@@ -343,7 +332,7 @@
         <div>
           <div class="flex items-center justify-between gap-1 mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Short投稿数</h3>
-            <span id="shortMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-fuchsia-50 text-fuchsia-700">合計：0本</span>
+            <span id="shortMonthlySummary" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-blue-50 text-blue-700">合計：0本</span>
           </div>
           <div class="h-44"><canvas id="chartShortMonthly"></canvas></div>
         </div>
@@ -1181,16 +1170,29 @@
       <div id="importDebugLog" class="hidden mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-500 space-y-1 font-mono"></div>
     </div>
 
-    <div class="flex flex-wrap items-center justify-end gap-1.5 text-[11px] text-slate-400">
-      <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="データの新規登録">
-        <span>＋</span><span>新規登録</span>
-      </button>
-      <button type="button" onclick="openManageEditModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="既存データの検索・編集・削除">
-        <span>✎</span><span>データ編集</span>
-      </button>
-      <button type="button" onclick="toggleImporter()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="ファイル読込・JSON出力パネルを開閉">
-        <span>⚙</span><span>データ管理</span>
-      </button>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div id="guidePopoverWrap" class="relative group">
+        <button type="button" onclick="toggleGuidePopover(event)" class="w-6 h-6 rounded-full border border-purple-200/80 bg-white/80 hover:bg-purple-50 text-slate-400 hover:text-purple-700 hover:border-purple-300 font-mono font-bold text-xs flex items-center justify-center transition cursor-pointer" title="操作ヒント" aria-label="操作ヒント">?</button>
+        <div id="guidePopover" class="hidden group-hover:block absolute bottom-full left-0 mb-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white border border-purple-200 rounded-2xl p-3.5 shadow-xl z-40 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
+          <div class="font-bold text-slate-800 text-xs pb-1 border-b border-slate-100">操作ヒント</div>
+          <div>・<span class="font-bold text-purple-700">対象年・Result（右上）</span>：複数年の同時選択や全期間切替、活動まとめ画像のPNG保存</div>
+          <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・一覧</span>：クリックで詳細・画像拡大を表示（凡例クリックで表示切替）</div>
+          <div>・<span class="font-bold text-purple-700">曲名・コラボ・クレジット</span>：クリックでインデックスの各カルテへ直接移動</div>
+          <div>・<span class="font-bold text-purple-700">登録・編集・管理（右下）</span>：新規登録（Ctrl+Vで画像貼付・URL日時取得）、データ編集（表記ゆれ修正）、保存・読込</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
+        <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="データの新規登録">
+          <span>＋</span><span>新規登録</span>
+        </button>
+        <button type="button" onclick="openManageEditModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="既存データの検索・編集・削除">
+          <span>✎</span><span>データ編集</span>
+        </button>
+        <button type="button" onclick="toggleImporter()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="ファイル読込・JSON出力パネルを開閉">
+          <span>⚙</span><span>データ管理</span>
+        </button>
+      </div>
     </div>
   </footer>
 
@@ -1261,25 +1263,25 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=96"></script>
-  <script src="./js/charts.js?v=96"></script>
-  <script src="./js/sample-data.js?v=96"></script>
-  <script src="./js/store.js?v=96"></script>
-  <script src="./js/parser.js?v=96"></script>
-  <script src="./js/core.js?v=96"></script>
-  <script src="./js/tabs/overview.js?v=96"></script>
-  <script src="./js/tabs/event.js?v=96"></script>
-  <script src="./js/tabs/music.js?v=96"></script>
-  <script src="./js/tabs/streaming.js?v=96"></script>
-  <script src="./js/tabs/singing.js?v=96"></script>
-  <script src="./js/tabs/release.js?v=96"></script>
-  <script src="./js/tabs/archive.js?v=96"></script>
-  <script src="./js/modals.js?v=96"></script>
-  <script src="./js/tabs/calendar.js?v=96"></script>
-  <script src="./js/tabs/explorer.js?v=96"></script>
-  <script src="./js/wrapped.js?v=96"></script>
-  <script src="./js/main.js?v=96"></script>
-  <script src="./js/create-entry.js?v=96"></script>
+  <script src="./js/config.js?v=97"></script>
+  <script src="./js/charts.js?v=97"></script>
+  <script src="./js/sample-data.js?v=97"></script>
+  <script src="./js/store.js?v=97"></script>
+  <script src="./js/parser.js?v=97"></script>
+  <script src="./js/core.js?v=97"></script>
+  <script src="./js/tabs/overview.js?v=97"></script>
+  <script src="./js/tabs/event.js?v=97"></script>
+  <script src="./js/tabs/music.js?v=97"></script>
+  <script src="./js/tabs/streaming.js?v=97"></script>
+  <script src="./js/tabs/singing.js?v=97"></script>
+  <script src="./js/tabs/release.js?v=97"></script>
+  <script src="./js/tabs/archive.js?v=97"></script>
+  <script src="./js/modals.js?v=97"></script>
+  <script src="./js/tabs/calendar.js?v=97"></script>
+  <script src="./js/tabs/explorer.js?v=97"></script>
+  <script src="./js/wrapped.js?v=97"></script>
+  <script src="./js/main.js?v=97"></script>
+  <script src="./js/create-entry.js?v=97"></script>
   <script>
     (function () {
       try {

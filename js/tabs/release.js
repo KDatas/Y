@@ -233,8 +233,8 @@ function renderReleaseBodyOnly() {
           const sk = normalizeSongCrossKey(songName);
           const st = sk ? songStatsMap[sk] : null;
           const b = [];
-          if (st && st.hasFull) b.push(`<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 text-purple-700 border border-purple-200 text-[9.5px] font-bold shrink-0">Full</span>`);
-          if (st && st.hasShort) b.push(`<span class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 text-sky-700 border border-sky-200 text-[9.5px] font-bold shrink-0">Short</span>`);
+          if (st && st.hasFull) b.push(`<span class="px-1.5 py-0.5 rounded-[2px] bg-violet-50 text-violet-700 border border-purple-200 text-[9.5px] font-bold shrink-0">Full</span>`);
+          if (st && st.hasShort) b.push(`<span class="px-1.5 py-0.5 rounded-[2px] bg-blue-50 text-blue-700 border border-sky-200 text-[9.5px] font-bold shrink-0">Short</span>`);
           if (st && st.singCount > 0) b.push(`<span class="px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/80 text-[9.5px] font-bold font-mono shrink-0">歌唱 ${st.singCount}</span>`);
           return b.join('');
         };
@@ -256,14 +256,14 @@ function renderReleaseBodyOnly() {
               `<button type="button" onclick="jumpExplorerToCreator('${escapeJsAttr(c)}', 'illustration')" class="font-bold text-slate-700 hover:text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`
             ).join('<span>, </span>')}</span>`);
           }
-          if (mergedCollabs.length) {
-            singleMetaParts.push(`<span class="inline-flex flex-wrap items-center gap-1">${mergedCollabs.map(p =>
-              `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)} ▸</button>`
-            ).join('')}</span>`);
-          }
           if (rel.note) {
             singleMetaParts.push(`<span class="text-[11px] text-slate-500">${escapeHtml(rel.note)}</span>`);
           }
+          const singleCollabRowHtml = mergedCollabs.length
+            ? `<div class="mt-1 flex flex-wrap items-center gap-1"><span class="text-[10.5px] text-slate-400 mr-0.5">コラボ:</span>${mergedCollabs.map(p =>
+                `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)} ▸</button>`
+              ).join('')}</div>`
+            : '';
           const singleBadgesHtml = buildSongActivityBadges(songTitle);
 
           return `<div class="py-3 px-2 flex flex-col sm:flex-row items-start gap-3.5 ${isExcl ? 'opacity-70' : ''}">
@@ -285,9 +285,12 @@ function renderReleaseBodyOnly() {
                 </div>
               </div>
 
-              ${(singleMetaParts.length || singleBadgesHtml) ? `
-                <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">${singleMetaParts.join('')}</div>
+              ${(singleMetaParts.length || singleCollabRowHtml || singleBadgesHtml) ? `
+                <div class="mt-1.5 flex flex-wrap items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    ${singleMetaParts.length ? `<div class="flex flex-wrap items-center gap-x-3 gap-y-1">${singleMetaParts.join('')}</div>` : ''}
+                    ${singleCollabRowHtml}
+                  </div>
                   ${singleBadgesHtml ? `<div class="flex items-center gap-1 shrink-0 ml-auto">${singleBadgesHtml}</div>` : ''}
                 </div>
               ` : ''}
@@ -319,17 +322,18 @@ function renderReleaseBodyOnly() {
                   const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1).replace(/^Tr\./, '');
                   const trCollabs = splitPersonNames(tr.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
                   const badgesHtml = buildSongActivityBadges(tr.title);
-                  const hasExtraInline = !!(tr.composer || trCollabs.length);
-                  const titleWidthCls = hasExtraInline ? 'shrink-0 max-w-[68%] truncate' : 'min-w-0 truncate';
-                  return `<div class="rel-track-row py-1.5 px-1 flex items-center justify-between gap-2 hover:bg-purple-50/40 transition min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-                      <span class="w-5 font-mono text-[10.5px] font-bold text-slate-400 text-right shrink-0">${escapeHtml(ordLbl)}</span>
-                      <button type="button" onclick="jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="font-bold text-xs text-slate-800 hover:text-purple-700 hover:underline text-left cursor-pointer ${titleWidthCls}" title="「${escapeHtml(tr.title)}」の楽曲カルテを開く">${escapeHtml(tr.title)}</button>
-                      ${renderReleaseTrackEditionBadge(tr.isCdOnly, false)}
-                      ${tr.composer ? `<span class="text-[10px] text-slate-400 truncate min-w-0" title="Music: ${escapeHtml(tr.composer)}">Music: ${escapeHtml(tr.composer)}</span>` : ''}
-                      ${trCollabs.map(p => `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer shrink-0">${escapeHtml(p)}</button>`).join('')}
+                  const titleWidthCls = tr.composer ? 'shrink-0 max-w-[70%] truncate' : 'min-w-0 truncate';
+                  return `<div class="rel-track-row py-1.5 px-1 flex items-start justify-between gap-2 hover:bg-purple-50/40 transition min-w-0">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                        <span class="w-5 font-mono text-[10.5px] font-bold text-slate-400 text-right shrink-0">${escapeHtml(ordLbl)}</span>
+                        <button type="button" onclick="jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="font-bold text-xs text-slate-800 hover:text-purple-700 hover:underline text-left cursor-pointer ${titleWidthCls}" title="「${escapeHtml(tr.title)}」の楽曲カルテを開く">${escapeHtml(tr.title)}</button>
+                        ${renderReleaseTrackEditionBadge(tr.isCdOnly, false)}
+                        ${tr.composer ? `<span class="text-[10px] text-slate-400 truncate min-w-0" title="Music: ${escapeHtml(tr.composer)}">Music: ${escapeHtml(tr.composer)}</span>` : ''}
+                      </div>
+                      ${trCollabs.length ? `<div class="pl-6 mt-0.5 flex flex-wrap items-center gap-1"><span class="text-[9.5px] text-slate-400">コラボ:</span>${trCollabs.map(p => `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)}</button>`).join('')}</div>` : ''}
                     </div>
-                    ${badgesHtml ? `<div class="flex items-center gap-1 shrink-0">${badgesHtml}</div>` : ''}
+                    ${badgesHtml ? `<div class="flex items-center gap-1 shrink-0 pt-0.5">${badgesHtml}</div>` : ''}
                   </div>`;
                 }).join('')}
               </div>
@@ -445,12 +449,12 @@ function renderReleaseBodyOnly() {
             const urlStr = String(rel.url || '').trim();
             const trackPreview = tracks.slice(0, 3).map(t => t.title).join(' / ') + (tracks.length > 3 ? ` ほか${tracks.length - 3}曲` : '');
             const allCollabs = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
-            const credText = [
-              (isSingleTrack && tracks[0].composer) ? `Music:${tracks[0].composer}` : '',
-              rel.illustrator ? `Illust:${rel.illustrator}` : '',
-              allCollabs.length ? `参加:${allCollabs.join(', ')}` : '',
+            const credLine1 = [
+              (isSingleTrack && tracks[0].composer) ? `Music: ${tracks[0].composer}` : '',
+              rel.illustrator ? `Illust: ${rel.illustrator}` : '',
               rel.note || ''
             ].filter(Boolean).join(' · ');
+            const credLine2 = allCollabs.length ? `コラボ: ${allCollabs.join(', ')}` : '';
 
             return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer transition ${isExcl ? 'opacity-65' : ''}" title="クリックで詳細を表示">
               <td class="py-1.5 px-3 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, dispTitle, rel.thumbPos, rel._uid, 'w-12 h-12', urlStr)}</td>
@@ -470,7 +474,7 @@ function renderReleaseBodyOnly() {
               </td>
               <td class="py-1.5 px-3 whitespace-nowrap text-[11px] text-slate-500">
                 <div class="flex items-center gap-2">
-                  ${credText ? `<span class="truncate max-w-[14rem]" title="${escapeHtml(credText)}">${escapeHtml(credText)}</span>` : '<span class="text-slate-300">-</span>'}
+                  ${(credLine1 || credLine2) ? `<div class="min-w-0">${credLine1 ? `<div class="truncate max-w-[15rem]" title="${escapeHtml(credLine1)}">${escapeHtml(credLine1)}</div>` : ''}${credLine2 ? `<div class="text-[10px] text-slate-400 truncate max-w-[15rem] ${credLine1 ? 'mt-0.5' : ''}" title="${escapeHtml(credLine2)}">${escapeHtml(credLine2)}</div>` : ''}</div>` : '<span class="text-slate-300">-</span>'}
                   ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-[10px] font-bold">開く ↗</a>` : ''}
                 </div>
               </td>

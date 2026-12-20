@@ -16,41 +16,11 @@ function toggleKpiSection() {
   }
 }
 
-function alignGuidePopover() {
-  const wrap = document.getElementById('guidePopoverWrap');
-  const pop = document.getElementById('guidePopover');
-  if (!wrap || !pop) return;
-  if (window.innerWidth < 640) {
-    pop.style.left = '';
-    pop.style.right = '';
-    return;
-  }
-  const rect = wrap.getBoundingClientRect();
-  const popW = Math.min(320, window.innerWidth - 24);
-  const margin = 12;
-  // 右端揃えで画面左端からはみ出さない場合は右端揃え、はみ出す場合はボタン左端基準＋画面内クランプ
-  let desiredVpLeft = rect.right - popW;
-  if (desiredVpLeft < margin) {
-    desiredVpLeft = Math.min(rect.left, window.innerWidth - popW - margin);
-  }
-  desiredVpLeft = Math.max(margin, Math.min(window.innerWidth - popW - margin, desiredVpLeft));
-  pop.style.right = 'auto';
-  pop.style.left = `${Math.round(desiredVpLeft - rect.left)}px`;
-}
-
 function toggleGuidePopover(evt) {
   if (evt) evt.stopPropagation();
   const pop = document.getElementById('guidePopover');
-  if (!pop) return;
-  const willShow = pop.classList.contains('hidden');
-  if (willShow) alignGuidePopover();
-  pop.classList.toggle('hidden');
+  if (pop) pop.classList.toggle('hidden');
 }
-
-window.addEventListener('resize', () => {
-  const pop = document.getElementById('guidePopover');
-  if (pop && !pop.classList.contains('hidden')) alignGuidePopover();
-});
 
 document.addEventListener('click', (e) => {
   const wrap = document.getElementById('guidePopoverWrap');
@@ -168,8 +138,8 @@ function renderOverviewSection() {
     { chartKey: 'ov_hours',   key: 'hours',   canvas: 'chartOvHours',   badge: 'ovHoursBadge',   color: '#6366f1', unit: 'h',  fixed1: true,  title: '配信時間' },
     { chartKey: 'ov_singing', key: 'singing', canvas: 'chartOvSinging', badge: 'ovSingingBadge', color: '#f59e0b', unit: '回', fixed1: false, title: '歌枠数' },
     { chartKey: 'ov_events',  key: 'events',  canvas: 'chartOvEvents',  badge: 'ovEventsBadge',  color: '#e11d48', unit: '回', fixed1: false, title: 'イベント' },
-    { chartKey: 'ov_full',    key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    color: '#d946ef', unit: '本', fixed1: false, title: 'Full動画' },
-    { chartKey: 'ov_short',   key: 'short',   canvas: 'chartOvShort',   badge: 'ovShortBadge',   color: '#ec4899', unit: '本', fixed1: false, title: 'Short動画' }
+    { chartKey: 'ov_full',    key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    color: '#7c3aed', unit: '本', fixed1: false, title: 'Full動画' },
+    { chartKey: 'ov_short',   key: 'short',   canvas: 'chartOvShort',   badge: 'ovShortBadge',   color: '#2563eb', unit: '本', fixed1: false, title: 'Short動画' }
   ];
 
   configs.forEach(cfg => {

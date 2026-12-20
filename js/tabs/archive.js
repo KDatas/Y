@@ -788,8 +788,8 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
     const sList = (appData.shortVideos || []).filter(v => v && ySet.has(v.year) && (monthFilter === null || v.month === monthFilter));
     const combined = [...fList, ...sList];
     const groups = [
-      { label: 'Full動画', color: '#9333ea', items: fList },
-      { label: 'Short動画', color: '#ec4899', items: sList }
+      { label: 'Full動画', color: '#7c3aed', items: fList },
+      { label: 'Short動画', color: '#2563eb', items: sList }
     ].filter(g => g.items.length > 0);
     showVideoDetailModal(modalTitle, combined, 'all', groups.length > 1 ? { groups } : {});
   };
