@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=97" />
+  <link rel="stylesheet" href="./css/style.css?v=98" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -129,8 +129,8 @@
     </section>
 
     <!-- タブナビゲーション（下線で区分・右端にハイライト切替を同一行配置） -->
-    <nav class="sec-divider-b flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
-      <div class="nav-tabs-bar flex flex-wrap lg:flex-nowrap items-center min-w-0">
+    <nav class="sec-divider-b flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5">
+      <div class="nav-tabs-bar flex flex-wrap md:flex-nowrap items-center min-w-0">
         <button type="button" id="tabBtn-overview" onclick="switchTab('overview')" class="nav-tab-on">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>
           <span>年間推移</span>
@@ -169,7 +169,7 @@
         </button>
       </div>
 
-      <div class="flex items-center py-1 lg:py-0 ml-auto shrink-0">
+      <div class="flex items-center py-1 md:py-0 ml-auto shrink-0">
         <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer whitespace-nowrap" title="ハイライト表示切替">
           <span>ハイライト</span><span id="kpiToggleChevron" class="text-[9px] opacity-80">▲</span>
         </button>
@@ -338,45 +338,51 @@
         </div>
       </div>
 
-      <!-- 2段目：内訳ドーナツ4種（浮きボックスを廃して線で区分） -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 xl:gap-5">
-        <div class="min-w-0 pb-5 border-b sm:pb-0 sm:border-b-0 sm:pr-4 xl:pr-5 sm:border-r sec-divider-r flex flex-col">
-          <div class="flex items-center justify-between min-h-[26px] mb-2">
-            <h3 class="text-xs font-bold text-slate-800">Full 種別</h3>
+      <!-- 2段目：内訳ドーナツ4種（1段目と完全連動：左半分＝Full 2種 ／ 右半分＝Short 2種 の4列横並び） -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- 左半分（Full）：Full 種別 ＆ クレジット別 -->
+        <div class="min-w-0 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r grid grid-cols-1 sm:grid-cols-2 gap-4 xl:gap-5">
+          <div class="min-w-0 pb-5 border-b sm:pb-0 sm:border-b-0 sm:pr-4 xl:pr-5 sm:border-r sec-divider-r flex flex-col">
+            <div class="flex items-center justify-between min-h-[26px] mb-2">
+              <h3 class="text-xs font-bold text-slate-800">Full 種別</h3>
+            </div>
+            <div class="h-44"><canvas id="chartFullType"></canvas></div>
           </div>
-          <div class="h-44"><canvas id="chartFullType"></canvas></div>
-        </div>
 
-        <div class="min-w-0 pb-5 border-b sm:pb-0 sm:border-b-0 lg:pr-4 xl:pr-5 lg:border-r sec-divider-r flex flex-col">
-          <div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 min-h-[26px] mb-2">
-            <h3 class="text-xs font-bold text-slate-800 whitespace-nowrap shrink-0">クレジット別</h3>
-            <div class="seg-wrap-sm seg-wrap-nowrap seg-wrap-tight max-w-full">
-              <button type="button" id="crBtn-composer" onclick="switchCreditRanking('composer')" class="seg-sm-on">Music</button>
-              <button type="button" id="crBtn-illustrator" onclick="switchCreditRanking('illustrator')" class="seg-sm-off">Illust</button>
-              <button type="button" id="crBtn-movie" onclick="switchCreditRanking('movie')" class="seg-sm-off">Movie</button>
-              <button type="button" id="crBtn-mix" onclick="switchCreditRanking('mix')" class="seg-sm-off">MIX</button>
+          <div class="min-w-0 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 min-h-[26px] mb-2">
+              <h3 class="text-xs font-bold text-slate-800 whitespace-nowrap shrink-0">クレジット別</h3>
+              <div class="seg-wrap-sm seg-wrap-nowrap seg-wrap-tight max-w-full">
+                <button type="button" id="crBtn-composer" onclick="switchCreditRanking('composer')" class="seg-sm-on">Music</button>
+                <button type="button" id="crBtn-illustrator" onclick="switchCreditRanking('illustrator')" class="seg-sm-off">Illust</button>
+                <button type="button" id="crBtn-movie" onclick="switchCreditRanking('movie')" class="seg-sm-off">Movie</button>
+                <button type="button" id="crBtn-mix" onclick="switchCreditRanking('mix')" class="seg-sm-off">MIX</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-12 gap-1.5 items-center h-44">
+              <div class="col-span-6 h-36"><canvas id="chartFullCredits"></canvas></div>
+              <div id="legendFullCredits" class="col-span-6 h-36 overflow-y-auto custom-scroll space-y-0.5 pr-0.5 text-[10px]"></div>
             </div>
           </div>
-          <div class="grid grid-cols-12 gap-1.5 items-center h-44">
-            <div class="col-span-6 h-36"><canvas id="chartFullCredits"></canvas></div>
-            <div id="legendFullCredits" class="col-span-6 h-36 overflow-y-auto custom-scroll space-y-0.5 pr-0.5 text-[10px]"></div>
-          </div>
         </div>
 
-        <div class="min-w-0 pb-5 border-b sm:pb-0 sm:border-b-0 sm:pt-4 lg:pt-0 sm:pr-4 xl:pr-5 sm:border-r sec-divider-r flex flex-col">
-          <div class="flex items-center justify-between min-h-[26px] mb-2">
-            <h3 class="text-xs font-bold text-slate-800">Short カテゴリ</h3>
+        <!-- 右半分（Short）：Short カテゴリ ＆ Short Music -->
+        <div class="min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-4 xl:gap-5">
+          <div class="min-w-0 pb-5 border-b sm:pb-0 sm:border-b-0 sm:pr-4 xl:pr-5 sm:border-r sec-divider-r flex flex-col">
+            <div class="flex items-center justify-between min-h-[26px] mb-2">
+              <h3 class="text-xs font-bold text-slate-800">Short カテゴリ</h3>
+            </div>
+            <div class="h-44"><canvas id="chartShortType"></canvas></div>
           </div>
-          <div class="h-44"><canvas id="chartShortType"></canvas></div>
-        </div>
 
-        <div class="min-w-0 sm:pt-4 lg:pt-0 flex flex-col">
-          <div class="flex items-center justify-between min-h-[26px] mb-2">
-            <h3 class="text-xs font-bold text-slate-800">Short Music</h3>
-          </div>
-          <div class="grid grid-cols-12 gap-1.5 items-center h-44">
-            <div class="col-span-6 h-36"><canvas id="chartShortComposers"></canvas></div>
-            <div id="legendShortComposers" class="col-span-6 h-36 overflow-y-auto custom-scroll space-y-0.5 pr-0.5 text-[10px]"></div>
+          <div class="min-w-0 flex flex-col">
+            <div class="flex items-center justify-between min-h-[26px] mb-2">
+              <h3 class="text-xs font-bold text-slate-800">Short Music</h3>
+            </div>
+            <div class="grid grid-cols-12 gap-1.5 items-center h-44">
+              <div class="col-span-6 h-36"><canvas id="chartShortComposers"></canvas></div>
+              <div id="legendShortComposers" class="col-span-6 h-36 overflow-y-auto custom-scroll space-y-0.5 pr-0.5 text-[10px]"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1263,25 +1269,25 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=97"></script>
-  <script src="./js/charts.js?v=97"></script>
-  <script src="./js/sample-data.js?v=97"></script>
-  <script src="./js/store.js?v=97"></script>
-  <script src="./js/parser.js?v=97"></script>
-  <script src="./js/core.js?v=97"></script>
-  <script src="./js/tabs/overview.js?v=97"></script>
-  <script src="./js/tabs/event.js?v=97"></script>
-  <script src="./js/tabs/music.js?v=97"></script>
-  <script src="./js/tabs/streaming.js?v=97"></script>
-  <script src="./js/tabs/singing.js?v=97"></script>
-  <script src="./js/tabs/release.js?v=97"></script>
-  <script src="./js/tabs/archive.js?v=97"></script>
-  <script src="./js/modals.js?v=97"></script>
-  <script src="./js/tabs/calendar.js?v=97"></script>
-  <script src="./js/tabs/explorer.js?v=97"></script>
-  <script src="./js/wrapped.js?v=97"></script>
-  <script src="./js/main.js?v=97"></script>
-  <script src="./js/create-entry.js?v=97"></script>
+  <script src="./js/config.js?v=98"></script>
+  <script src="./js/charts.js?v=98"></script>
+  <script src="./js/sample-data.js?v=98"></script>
+  <script src="./js/store.js?v=98"></script>
+  <script src="./js/parser.js?v=98"></script>
+  <script src="./js/core.js?v=98"></script>
+  <script src="./js/tabs/overview.js?v=98"></script>
+  <script src="./js/tabs/event.js?v=98"></script>
+  <script src="./js/tabs/music.js?v=98"></script>
+  <script src="./js/tabs/streaming.js?v=98"></script>
+  <script src="./js/tabs/singing.js?v=98"></script>
+  <script src="./js/tabs/release.js?v=98"></script>
+  <script src="./js/tabs/archive.js?v=98"></script>
+  <script src="./js/modals.js?v=98"></script>
+  <script src="./js/tabs/calendar.js?v=98"></script>
+  <script src="./js/tabs/explorer.js?v=98"></script>
+  <script src="./js/wrapped.js?v=98"></script>
+  <script src="./js/main.js?v=98"></script>
+  <script src="./js/create-entry.js?v=98"></script>
   <script>
     (function () {
       try {

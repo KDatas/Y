@@ -1546,7 +1546,19 @@ html.dark .cmp-diff-even {
   color: #94a3b8 !important;
 }
 
-/* 9つのメインタブ＋右端のハイライト切替がPC幅（1024px〜）で折り返さず1行に収まるよう調整 */
+/* 9つのメインタブ＋右端のハイライト切替がPC幅（高DPI拡大表示の768px〜含む）で折り返さず1行に収まるよう調整 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .nav-tab-on,
+  .nav-tab-off {
+    font-size: 11px !important;
+    padding: 7px 6.5px 8px !important;
+    gap: 3px;
+  }
+  .nav-tab-icon {
+    width: 12px;
+    height: 12px;
+  }
+}
 @media (min-width: 1024px) and (max-width: 1200px) {
   .nav-tab-on,
   .nav-tab-off {
