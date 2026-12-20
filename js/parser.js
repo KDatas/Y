@@ -265,7 +265,7 @@ async function handleFilesSelected(fileList) {
             setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
             events: parsed.events || [],
             releases: parsed.releases || [],
-            ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
+            ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
           };
           sanitizeLoadedDataCollections(appData);
           anyLoaded = true;

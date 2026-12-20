@@ -13,7 +13,7 @@ let appData = {
   setlist: sampleDefault.setlist,
   events: sampleDefault.events,
   releases: sampleDefault.releases || [],
-  ignoredVariants: { song: [], collab: [] }
+  ignoredVariants: { song: [], collab: [], credit: [] }
 };
 
 let selectedYear = '2026';
@@ -88,7 +88,7 @@ function loadStateFromLocal() {
         setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
         events: parsed.events || [],
         releases: parsed.releases || [],
-        ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
+        ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
       return true;
@@ -153,7 +153,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
       events: parsed.events || [],
       releases: parsed.releases || [],
-      ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
+      ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);
     return true;

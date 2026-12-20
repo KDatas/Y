@@ -20,13 +20,25 @@
   let collabMergeSelectedSet = new Set();
   let collabMergeSortMode = 'variant'; // 'variant' | 'count' | 'name'
   let isCollabTargetManual = false;
-  let variantFixSubMode = 'collab'; // 'collab' | 'song'
+  let variantFixSubMode = 'collab'; // 'collab' | 'song' | 'credit'
+  let creditVariantRoleFilter = 'all'; // 'all' | 'music' | 'illustration' | 'movie' | 'mix'
   let collabCatalogCache = [];
   let collabVariantGroupsCache = [];
   let songMergeSelectedSet = new Set();
   let isSongTargetManual = false;
   let songCatalogCache = [];
   let songVariantGroupsCache = [];
+  let creditMergeSelectedSet = new Set();
+  let isCreditTargetManual = false;
+  let creditCatalogCache = [];
+  let creditVariantGroupsCache = [];
+
+  const CREDIT_VARIANT_ROLE_META = {
+    music:        { key: 'music',        label: 'Music',  badgeCls: 'bg-purple-50 text-purple-700 border border-purple-200/80' },
+    illustration: { key: 'illustration', label: 'Illust', badgeCls: 'bg-pink-50 text-pink-700 border border-pink-200/80' },
+    movie:        { key: 'movie',        label: 'Movie',  badgeCls: 'bg-sky-50 text-sky-700 border border-sky-200/80' },
+    mix:          { key: 'mix',          label: 'MIX',    badgeCls: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' }
+  };
   let ignoredVariantGroupsCache = [];
   let showIgnoredVariantsPanel = false;
   let isStreamFinderLinkMode = false;
@@ -188,9 +200,17 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <div id="variantFixSubModeWrap" class="hidden seg-wrap-sm shrink-0">
+              <div id="variantFixSubModeWrap" class="hidden seg-wrap-sm seg-wrap-nowrap shrink-0">
                 <button type="button" id="varSubBtn-collab" onclick="setVariantFixSubMode('collab')" class="seg-sm-on">コラボ名</button>
                 <button type="button" id="varSubBtn-song" onclick="setVariantFixSubMode('song')" class="seg-sm-off">曲名</button>
+                <button type="button" id="varSubBtn-credit" onclick="setVariantFixSubMode('credit')" class="seg-sm-off">クレジット</button>
+              </div>
+              <div id="creditVariantRoleWrap" class="hidden seg-wrap-sm seg-wrap-nowrap shrink-0" title="担当パートで絞り込み">
+                <button type="button" id="crVarRoleBtn-all" onclick="setCreditVariantRoleFilter('all')" class="seg-sm-on">すべて</button>
+                <button type="button" id="crVarRoleBtn-music" onclick="setCreditVariantRoleFilter('music')" class="seg-sm-off">Music</button>
+                <button type="button" id="crVarRoleBtn-illustration" onclick="setCreditVariantRoleFilter('illustration')" class="seg-sm-off">Illust</button>
+                <button type="button" id="crVarRoleBtn-movie" onclick="setCreditVariantRoleFilter('movie')" class="seg-sm-off">Movie</button>
+                <button type="button" id="crVarRoleBtn-mix" onclick="setCreditVariantRoleFilter('mix')" class="seg-sm-off">MIX</button>
               </div>
               <select id="finderYearSelect" onchange="renderEditFinderList()" class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
               <input id="finderSearchInput" type="text" oninput="renderEditFinderList()" placeholder="タイトル・日付・タグで検索..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" />
@@ -539,6 +559,7 @@
         <datalist id="dlStreamLiveTitles"></datalist>
         <datalist id="dlCollabPartners"></datalist>
         <datalist id="dlMergeSongTitles"></datalist>
+        <datalist id="dlMergeCreditNames"></datalist>
       </div>
     `;
 
@@ -669,6 +690,9 @@
     editOpenedFromFinder = true;
     currentEditTarget = null;
     editingSetlistSession = null;
+    if (!keepModalOpen && !defaultKind && typeof activeTab !== 'undefined' && activeTab === 'explorer' && typeof explorerMode !== 'undefined') {
+      variantFixSubMode = (explorerMode === 'song' || explorerMode === 'credit') ? explorerMode : 'collab';
+    }
     finderKind = defaultKind || (keepModalOpen ? finderKind : inferDefaultKindFromTab()) || 'stream';
 
     updateRootModeTabButtons();
@@ -685,40 +709,71 @@
 
   function syncVariantFixSubModeUI() {
     const isSong = variantFixSubMode === 'song';
-    if (el('varSubBtn-collab')) el('varSubBtn-collab').className = !isSong ? 'seg-sm-on' : 'seg-sm-off';
+    const isCredit = variantFixSubMode === 'credit';
+    const isCollab = !isSong && !isCredit;
+    if (el('varSubBtn-collab')) el('varSubBtn-collab').className = isCollab ? 'seg-sm-on' : 'seg-sm-off';
     if (el('varSubBtn-song')) el('varSubBtn-song').className = isSong ? 'seg-sm-on' : 'seg-sm-off';
+    if (el('varSubBtn-credit')) el('varSubBtn-credit').className = isCredit ? 'seg-sm-on' : 'seg-sm-off';
+
+    const showCreditRoles = finderKind === 'collab' && isCredit;
+    setHidden('creditVariantRoleWrap', !showCreditRoles);
+    if (showCreditRoles) {
+      ['all', 'music', 'illustration', 'movie', 'mix'].forEach(rk => {
+        const b = el(`crVarRoleBtn-${rk}`);
+        if (b) b.className = creditVariantRoleFilter === rk ? 'seg-sm-on' : 'seg-sm-off';
+      });
+    }
 
     const delSelBtn = el('collabMergeDeleteSelBtn');
-    if (delSelBtn) delSelBtn.classList.toggle('hidden', isSong);
+    if (delSelBtn) {
+      delSelBtn.classList.toggle('hidden', isSong);
+      delSelBtn.title = isCredit
+        ? 'チェックしたクレジット名を全データのクレジット欄から消去'
+        : 'チェックしたコラボ名を全データのコラボ欄から消去';
+    }
 
     const tgtInp = el('collabMergeTargetInput');
     if (tgtInp) {
-      tgtInp.setAttribute('list', isSong ? 'dlMergeSongTitles' : 'dlCollabPartners');
+      const dlId = isSong ? 'dlMergeSongTitles' : (isCredit ? 'dlMergeCreditNames' : 'dlCollabPartners');
+      tgtInp.setAttribute('list', dlId);
       tgtInp.placeholder = isSong
         ? '統一後の曲名を入力（各行の「基準にする」で引用可）'
-        : '統一後の名前を入力（各行の「基準にする」で引用可）';
+        : (isCredit
+            ? '統一後のクレジット名を入力（カンマ区切りで複数人への分割も可）'
+            : '統一後の名前を入力（各行の「基準にする」で引用可）');
     }
 
     if (finderKind === 'collab') {
       const sInp = el('finderSearchInput');
       if (sInp) {
-        sInp.placeholder = isSong ? '曲名で絞り込み（Setlist・Release）...' : 'コラボ名で絞り込み...';
+        sInp.placeholder = isSong
+          ? '曲名で絞り込み（Setlist・Release）...'
+          : (isCredit ? 'クリエイター名・曲名で絞り込み...' : 'コラボ名で絞り込み...');
       }
       const footHint = el('finderFooterHintText');
       if (footHint) {
         footHint.textContent = isSong
           ? 'Setlist・Release 内の曲名の表記ゆれを一括で統一します（内訳クリックで該当一覧へ移動）'
-          : '配信・Full・Short・Setlist・Release を一括で名寄せします（内訳クリックで該当一覧へ移動）';
+          : (isCredit
+              ? 'Full・Short・Release の制作クレジット（Music / Illust / Movie / MIX）を一括で名寄せします'
+              : '配信・Full・Short・Setlist・Release を一括で名寄せします（内訳クリックで該当一覧へ移動）');
       }
     }
   }
 
   window.setVariantFixSubMode = function (subMode) {
-    variantFixSubMode = subMode === 'song' ? 'song' : 'collab';
+    variantFixSubMode = (subMode === 'song' || subMode === 'credit') ? subMode : 'collab';
     const tgtInp = el('collabMergeTargetInput');
     if (tgtInp) tgtInp.value = '';
     if (variantFixSubMode === 'song') isSongTargetManual = false;
+    else if (variantFixSubMode === 'credit') isCreditTargetManual = false;
     else isCollabTargetManual = false;
+    syncVariantFixSubModeUI();
+    renderEditFinderList();
+  };
+
+  window.setCreditVariantRoleFilter = function (roleKey) {
+    creditVariantRoleFilter = ['music', 'illustration', 'movie', 'mix'].includes(roleKey) ? roleKey : 'all';
     syncVariantFixSubModeUI();
     renderEditFinderList();
   };
@@ -841,6 +896,7 @@
     });
     const isVariantMode = kind === 'collab';
     setHidden('variantFixSubModeWrap', !isVariantMode);
+    if (!isVariantMode) setHidden('creditVariantRoleWrap', true);
     setHidden('finderYearSelect', isVariantMode);
     setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
     setHidden('finderNoOrderWrap', kind !== 'setlist');
@@ -999,6 +1055,198 @@
         totalWeight: sortedGrp.reduce((acc, x) => acc + x.activityWeight, 0)
       };
       if (isVariantGroupIgnored('collab', sig)) {
+        ignoredGroups.push(grpObj);
+        return;
+      }
+      sortedGrp.forEach(item => {
+        item.inVariantGroup = true;
+        item.variantGroupSig = sig;
+      });
+      variantGroups.push(grpObj);
+    });
+    variantGroups.sort((a, b) => b.totalWeight - a.totalWeight);
+
+    return { entries, variantGroups, ignoredGroups };
+  }
+
+  function isEmptyCreditPlaceholder(rawName) {
+    const n = cleanSingleLineField(rawName);
+    return !n || /^(-|－)$/.test(n);
+  }
+
+  function normalizeCreditVariantKey(str) {
+    let s = String(str || '').normalize('NFKC').trim().toLowerCase();
+    s = s.replace(/^[@＠]+/, '');
+    s = s.replace(/[（(][^）)]*(?:敬称略)[^）)]*[）)]$/i, '').trim();
+    s = s.replace(/(?:さん|くん|君|ちゃん|たん|様|さま|氏|殿|先生|先輩)+$/i, '').trim();
+    s = s.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    s = s.replace(/[\s\u3000・･_.\-ー。!！?？☆彡★♪]+/g, '');
+    return s;
+  }
+
+  function normalizeCreditGroupKey(str) {
+    const fullKey = normalizeCreditVariantKey(str);
+    const raw = String(str || '').normalize('NFKC').trim();
+    const stripped = raw.replace(/\s*[（(][^）)]+[）)]\s*$/, '').trim();
+    if (stripped && stripped !== raw) {
+      const baseKey = normalizeCreditVariantKey(stripped);
+      if (baseKey.length >= 2) return baseKey;
+    }
+    return fullKey;
+  }
+
+  function collectCreditCatalogAndVariants() {
+    const map = {};
+    const ensure = (rawName) => {
+      const name = cleanSingleLineField(rawName);
+      if (isEmptyCreditPlaceholder(name)) return null;
+      if (!map[name]) {
+        map[name] = {
+          name,
+          normKey: normalizeCreditVariantKey(name),
+          groupKey: normalizeCreditGroupKey(name),
+          roleWorkSets: {
+            music: new Set(),
+            illustration: new Set(),
+            movie: new Set(),
+            mix: new Set()
+          },
+          fullUids: new Set(),
+          shortUids: new Set(),
+          releaseUids: new Set(),
+          workTitlesSet: new Set(),
+          latestDateStr: '',
+          latestSortKey: '',
+          inVariantGroup: false,
+          variantGroupSig: ''
+        };
+      }
+      return map[name];
+    };
+
+    const registerRole = (sourceKind, item, roleKey, rawVal) => {
+      const s = cleanSingleLineField(rawVal);
+      if (isEmptyCreditPlaceholder(s)) return;
+      const names = Array.from(new Set(splitPersonNames(s).map(cleanSingleLineField).filter(n => !isEmptyCreditPlaceholder(n))));
+      if (!names.length) return;
+      const uid = item._uid || `${sourceKind}_${item.sortKey || ''}_${item.title || ''}`;
+      const workTitle = cleanSingleLineField(item.title || '');
+      const sk = String(item.sortKey || '').slice(0, 8);
+      const ds = String(item.dateStr || '').split(' ')[0];
+
+      names.forEach(n => {
+        const rec = ensure(n);
+        if (!rec) return;
+        rec.roleWorkSets[roleKey].add(`${sourceKind}:${uid}`);
+        if (sourceKind === 'full') rec.fullUids.add(uid);
+        else if (sourceKind === 'short') rec.shortUids.add(uid);
+        else if (sourceKind === 'release') rec.releaseUids.add(uid);
+        if (workTitle) rec.workTitlesSet.add(workTitle);
+        if (sk && sk >= rec.latestSortKey) {
+          rec.latestSortKey = sk;
+          rec.latestDateStr = ds;
+        }
+      });
+    };
+
+    (appData.fullVideos || []).forEach(v => {
+      if (!v) return;
+      registerRole('full', v, 'music', v.composer);
+      registerRole('full', v, 'illustration', v.illustrator);
+      registerRole('full', v, 'movie', v.movie);
+      registerRole('full', v, 'mix', v.mix);
+    });
+
+    (appData.shortVideos || []).forEach(v => {
+      if (!v) return;
+      registerRole('short', v, 'music', v.composer);
+      registerRole('short', v, 'illustration', v.illustrator);
+      registerRole('short', v, 'movie', v.movie);
+      registerRole('short', v, 'mix', v.mix);
+    });
+
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      registerRole('release', rel, 'illustration', rel.illustrator);
+      getReleaseEffectiveTracks(rel).forEach(tr => {
+        if (tr && tr.composer) {
+          registerRole('release', rel, 'music', tr.composer);
+          const trTitle = cleanSingleLineField(tr.title || '');
+          if (trTitle) {
+            splitPersonNames(tr.composer).map(cleanSingleLineField).forEach(n => {
+              if (map[n]) map[n].workTitlesSet.add(trTitle);
+            });
+          }
+        }
+      });
+    });
+
+    const entries = Object.values(map).map(e => {
+      const roleCounts = {
+        music: e.roleWorkSets.music.size,
+        illustration: e.roleWorkSets.illustration.size,
+        movie: e.roleWorkSets.movie.size,
+        mix: e.roleWorkSets.mix.size
+      };
+      const fullCount = e.fullUids.size;
+      const shortCount = e.shortUids.size;
+      const releaseCount = e.releaseUids.size;
+      const totalWorks = fullCount + shortCount + releaseCount;
+      const totalRoleAssignments = roleCounts.music + roleCounts.illustration + roleCounts.movie + roleCounts.mix;
+      return {
+        name: e.name,
+        normKey: e.normKey,
+        groupKey: e.groupKey,
+        roleCounts,
+        fullCount,
+        shortCount,
+        releaseCount,
+        totalRecords: totalRoleAssignments,
+        activityWeight: totalWorks,
+        workTitlesList: Array.from(e.workTitlesSet),
+        latestDateStr: e.latestDateStr,
+        latestSortKey: e.latestSortKey,
+        inVariantGroup: false,
+        variantGroupSig: ''
+      };
+    });
+
+    const byGroup = {};
+    entries.forEach(e => {
+      const gk = e.groupKey || e.normKey;
+      if (!gk) return;
+      if (!byGroup[gk]) byGroup[gk] = [];
+      byGroup[gk].push(e);
+    });
+
+    const variantGroups = [];
+    const ignoredGroups = [];
+    Object.values(byGroup).forEach(grp => {
+      if (grp.length < 2) return;
+      const sortedGrp = grp.slice().sort((a, b) => {
+        if (b.activityWeight !== a.activityWeight) return b.activityWeight - a.activityWeight;
+        const aHon = hasTrailingHonorific(a.name) ? 1 : 0;
+        const bHon = hasTrailingHonorific(b.name) ? 1 : 0;
+        if (aHon !== bHon) return aHon - bHon;
+        if (b.totalRecords !== a.totalRecords) return b.totalRecords - a.totalRecords;
+        return b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
+      });
+      const sig = makeVariantIgnoreSignature(sortedGrp.map(x => x.name));
+      const rolesSet = new Set();
+      sortedGrp.forEach(it => {
+        ['music', 'illustration', 'movie', 'mix'].forEach(rk => {
+          if (it.roleCounts[rk] > 0) rolesSet.add(rk);
+        });
+      });
+      const grpObj = {
+        sig,
+        canonical: sortedGrp[0].name,
+        names: sortedGrp.map(x => x.name),
+        label: sortedGrp.map(x => x.name).join(' / '),
+        rolesSet,
+        totalWeight: sortedGrp.reduce((acc, x) => acc + x.activityWeight, 0)
+      };
+      if (isVariantGroupIgnored('credit', sig)) {
         ignoredGroups.push(grpObj);
         return;
       }
@@ -1266,32 +1514,64 @@
     return { entries, variantGroups, ignoredGroups };
   }
 
+  function getActiveVariantSubModeState() {
+    if (variantFixSubMode === 'song') {
+      return {
+        mode: 'song',
+        selectedSet: songMergeSelectedSet,
+        isManual: isSongTargetManual,
+        setManual: v => { isSongTargetManual = v; },
+        catalogCache: songCatalogCache,
+        variantGroupsCache: songVariantGroupsCache
+      };
+    }
+    if (variantFixSubMode === 'credit') {
+      return {
+        mode: 'credit',
+        selectedSet: creditMergeSelectedSet,
+        isManual: isCreditTargetManual,
+        setManual: v => { isCreditTargetManual = v; },
+        catalogCache: creditCatalogCache,
+        variantGroupsCache: creditVariantGroupsCache
+      };
+    }
+    return {
+      mode: 'collab',
+      selectedSet: collabMergeSelectedSet,
+      isManual: isCollabTargetManual,
+      setManual: v => { isCollabTargetManual = v; },
+      catalogCache: collabCatalogCache,
+      variantGroupsCache: collabVariantGroupsCache
+    };
+  }
+
   function updateCollabMergeSummaryBar() {
     const sumEl = el('collabMergeSelectionSummary');
     const clrBtn = el('collabMergeClearSelBtn');
     const inp = el('collabMergeTargetInput');
-    const isSong = variantFixSubMode === 'song';
-    const activeSet = isSong ? songMergeSelectedSet : collabMergeSelectedSet;
-    const activeManual = isSong ? isSongTargetManual : isCollabTargetManual;
-    const activeCache = isSong ? songCatalogCache : collabCatalogCache;
+    const st = getActiveVariantSubModeState();
+    const isSong = st.mode === 'song';
+    const isCredit = st.mode === 'credit';
 
-    const selectedArr = Array.from(activeSet);
+    const selectedArr = Array.from(st.selectedSet);
     if (clrBtn) clrBtn.classList.toggle('hidden', selectedArr.length === 0);
     if (sumEl) {
       if (!selectedArr.length) {
         sumEl.textContent = isSong
           ? '変更・統一したい曲名にチェックを入れてください（Setlist・Release収録曲の改名・統合が可能）'
-          : '変更・統一したいコラボ名にチェックを入れてください（複数選択可）';
+          : (isCredit
+              ? '変更・統一したいクレジット名にチェックを入れてください（1名の改名・複数表記の統合どちらも可）'
+              : '変更・統一したいコラボ名にチェックを入れてください（複数選択可）');
       } else {
         const preview = selectedArr.slice(0, 3).join(' / ') + (selectedArr.length > 3 ? ` ほか${selectedArr.length - 3}件` : '');
         sumEl.textContent = `選択中 (${selectedArr.length}${isSong ? '曲' : '名'})：${preview}`;
       }
     }
-    if (inp && !activeManual) {
+    if (inp && !st.isManual) {
       if (!selectedArr.length) {
         inp.value = '';
       } else {
-        const selectedEntries = activeCache.filter(e => activeSet.has(e.name));
+        const selectedEntries = st.catalogCache.filter(e => st.selectedSet.has(e.name));
         if (selectedEntries.length) {
           if (isSong) {
             selectedEntries.sort((a, b) => {
@@ -1314,7 +1594,7 @@
               const aHon = hasTrailingHonorific(a.name) ? 1 : 0;
               const bHon = hasTrailingHonorific(b.name) ? 1 : 0;
               if (aHon !== bHon) return aHon - bHon;
-              return b.totalRecords - a.totalRecords;
+              return b.totalRecords - a.totalRecords || a.name.localeCompare(b.name, 'ja');
             });
             inp.value = selectedEntries[0].name;
           }
@@ -1330,45 +1610,34 @@
 
   window.onCollabMergeTargetManualInput = function () {
     const v = (el('collabMergeTargetInput')?.value || '').trim();
-    if (variantFixSubMode === 'song') isSongTargetManual = v !== '';
-    else isCollabTargetManual = v !== '';
+    getActiveVariantSubModeState().setManual(v !== '');
   };
 
   window.clearCollabMergeSelection = function () {
-    if (variantFixSubMode === 'song') {
-      songMergeSelectedSet.clear();
-      isSongTargetManual = false;
-    } else {
-      collabMergeSelectedSet.clear();
-      isCollabTargetManual = false;
-    }
+    const st = getActiveVariantSubModeState();
+    st.selectedSet.clear();
+    st.setManual(false);
     if (el('collabMergeTargetInput')) el('collabMergeTargetInput').value = '';
     renderEditFinderList();
   };
 
   window.toggleCollabMergeRow = function (idx) {
-    const isSong = variantFixSubMode === 'song';
-    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
+    const st = getActiveVariantSubModeState();
+    const entry = st.catalogCache[idx];
     if (!entry) return;
-    const activeSet = isSong ? songMergeSelectedSet : collabMergeSelectedSet;
-    if (activeSet.has(entry.name)) activeSet.delete(entry.name);
-    else activeSet.add(entry.name);
+    if (st.selectedSet.has(entry.name)) st.selectedSet.delete(entry.name);
+    else st.selectedSet.add(entry.name);
     updateCollabMergeSummaryBar();
     renderEditFinderList();
   };
 
   window.setCollabMergeCanonicalByIdx = function (idx, ev) {
     if (ev) ev.stopPropagation();
-    const isSong = variantFixSubMode === 'song';
-    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
+    const st = getActiveVariantSubModeState();
+    const entry = st.catalogCache[idx];
     if (!entry) return;
-    if (isSong) {
-      songMergeSelectedSet.add(entry.name);
-      isSongTargetManual = true;
-    } else {
-      collabMergeSelectedSet.add(entry.name);
-      isCollabTargetManual = true;
-    }
+    st.selectedSet.add(entry.name);
+    st.setManual(true);
     const inp = el('collabMergeTargetInput');
     if (inp) inp.value = entry.name;
     updateCollabMergeSummaryBar();
@@ -1414,12 +1683,11 @@
   function addIgnoredVariantSignature(subMode, sig, labelForToast = '') {
     if (!sig) return;
     const store = ensureIgnoredVariantsStore();
-    const list = subMode === 'song' ? store.song : store.collab;
+    const list = subMode === 'song' ? store.song : (subMode === 'credit' ? store.credit : store.collab);
     if (!list.includes(sig)) {
       list.push(sig);
     }
-    // 除外した組の項目が選択中だった場合は選択解除
-    const activeSet = subMode === 'song' ? songMergeSelectedSet : collabMergeSelectedSet;
+    const activeSet = subMode === 'song' ? songMergeSelectedSet : (subMode === 'credit' ? creditMergeSelectedSet : collabMergeSelectedSet);
     sig.split('||').forEach(tok => {
       activeSet.delete(tok);
       if (tok.startsWith('MV:')) activeSet.delete(tok.slice(3));
@@ -1434,18 +1702,18 @@
 
   window.ignoreVariantGroupByIdx = function (grpIdx, ev) {
     if (ev) ev.stopPropagation();
-    const isSong = variantFixSubMode === 'song';
-    const grp = isSong ? songVariantGroupsCache[grpIdx] : collabVariantGroupsCache[grpIdx];
+    const st = getActiveVariantSubModeState();
+    const grp = st.variantGroupsCache[grpIdx];
     if (!grp || !grp.sig) return;
-    addIgnoredVariantSignature(variantFixSubMode, grp.sig, grp.label);
+    addIgnoredVariantSignature(st.mode, grp.sig, grp.label);
   };
 
   window.ignoreVariantByEntryIdx = function (idx, ev) {
     if (ev) ev.stopPropagation();
-    const isSong = variantFixSubMode === 'song';
-    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
+    const st = getActiveVariantSubModeState();
+    const entry = st.catalogCache[idx];
     if (!entry || !entry.variantGroupSig) return;
-    addIgnoredVariantSignature(variantFixSubMode, entry.variantGroupSig, entry.name);
+    addIgnoredVariantSignature(st.mode, entry.variantGroupSig, entry.name);
   };
 
   window.toggleIgnoredVariantsPanel = function () {
@@ -1457,7 +1725,7 @@
     const grp = ignoredVariantGroupsCache[igIdx];
     if (!grp || !grp.sig) return;
     const store = ensureIgnoredVariantsStore();
-    const key = variantFixSubMode === 'song' ? 'song' : 'collab';
+    const key = variantFixSubMode === 'song' ? 'song' : (variantFixSubMode === 'credit' ? 'credit' : 'collab');
     store[key] = (store[key] || []).filter(s => s !== grp.sig);
     if (!store[key].length) showIgnoredVariantsPanel = false;
     saveStateToLocal();
@@ -1472,6 +1740,7 @@
     const hasIgnored = ignoredVariantGroupsCache.length > 0;
     if (!hasActive && !hasIgnored) return '';
 
+    const dismissTip = variantFixSubMode === 'song' ? '別アレンジ等のため表記ゆれ候補から除く' : '別人等のため表記ゆれ候補から除く';
     let html = '<div class="w-full space-y-1.5">';
     html += '<div class="flex flex-wrap items-center gap-1.5">';
     if (hasActive) {
@@ -1480,7 +1749,7 @@
         const label = grp.label || grp.names.join(' / ');
         return `<span class="variant-chip-group">
           <button type="button" onclick="selectCollabVariantGroup(${gIdx})" class="variant-chip-main" title="クリックで選択し「${escapeHtml(grp.canonical)}」を統一後にセット">${escapeHtml(label)}</button>
-          <button type="button" onclick="ignoreVariantGroupByIdx(${gIdx}, event)" class="variant-chip-dismiss" title="別アレンジ等のため表記ゆれ候補から除く">×</button>
+          <button type="button" onclick="ignoreVariantGroupByIdx(${gIdx}, event)" class="variant-chip-dismiss" title="${dismissTip}">×</button>
         </span>`;
       }).join('');
     } else {
@@ -1508,16 +1777,12 @@
   }
 
   window.selectCollabVariantGroup = function (grpIdx) {
-    const isSong = variantFixSubMode === 'song';
-    const grp = isSong ? songVariantGroupsCache[grpIdx] : collabVariantGroupsCache[grpIdx];
+    const st = getActiveVariantSubModeState();
+    const grp = st.variantGroupsCache[grpIdx];
     if (!grp) return;
-    if (isSong) {
-      songMergeSelectedSet = new Set(grp.names);
-      isSongTargetManual = true;
-    } else {
-      collabMergeSelectedSet = new Set(grp.names);
-      isCollabTargetManual = true;
-    }
+    st.selectedSet.clear();
+    (grp.names || []).forEach(n => st.selectedSet.add(n));
+    st.setManual(true);
     const inp = el('collabMergeTargetInput');
     if (inp) inp.value = grp.canonical;
     updateCollabMergeSummaryBar();
@@ -1526,8 +1791,8 @@
 
   window.jumpFinderToCollabSource = function (idx, targetKind, ev) {
     if (ev) ev.stopPropagation();
-    const isSong = variantFixSubMode === 'song';
-    const entry = isSong ? songCatalogCache[idx] : collabCatalogCache[idx];
+    const st = getActiveVariantSubModeState();
+    const entry = st.catalogCache[idx];
     if (!entry) return;
     const ySel = el('finderYearSelect');
     if (ySel) ySel.value = 'all';
@@ -1559,6 +1824,33 @@
     const hadDuplicateCollapse = mapped.length < tokens.length;
     if (!renamedAny && !hadDuplicateCollapse) return { changed: false, value: orig };
     return { changed: true, value: mapped.join(', ') };
+  }
+
+  function replaceCreditNamesInField(rawStr, oldNamesSet, targetTokens) {
+    const orig = String(rawStr == null ? '' : rawStr);
+    if (!orig.trim()) return { changed: false, value: orig };
+    const tokens = splitPersonNames(orig);
+    if (!tokens.length) return { changed: false, value: orig };
+
+    let hitOld = false;
+    const mapped = [];
+    tokens.forEach(tok => {
+      if (oldNamesSet.has(tok)) {
+        hitOld = true;
+        targetTokens.forEach(tt => {
+          if (tt && !mapped.includes(tt)) mapped.push(tt);
+        });
+      } else {
+        if (!mapped.includes(tok)) mapped.push(tok);
+      }
+    });
+
+    if (!hitOld) return { changed: false, value: orig };
+    const nextVal = mapped.join(', ');
+    if (nextVal === tokens.join(', ') && tokens.length === mapped.length && tokens.every((t, i) => t === mapped[i])) {
+      return { changed: false, value: orig };
+    }
+    return { changed: true, value: nextVal };
   }
 
   window.executeCollabNameMerge = function () {
@@ -1663,6 +1955,138 @@
       markPendingChanges(totalUpdated);
       renderEditFinderList();
       showToast(`曲名を「${targetTitle}」に統一しました（${targetSummaryParts.join('・')}）`);
+      return;
+    }
+
+    if (variantFixSubMode === 'credit') {
+      if (!creditMergeSelectedSet.size) {
+        showToast('変更・統一したいクレジット名にチェックを入れてください');
+        return;
+      }
+      const rawTarget = (el('collabMergeTargetInput')?.value || '').replace(/[\r\n]+/g, ' ').trim();
+      const targetTokens = Array.from(new Set(splitPersonNames(rawTarget).map(cleanSingleLineField).filter(n => !isEmptyCreditPlaceholder(n))));
+      if (!targetTokens.length) {
+        showToast('統一後のクレジット名を入力してください');
+        el('collabMergeTargetInput')?.focus();
+        return;
+      }
+      const targetDisplay = targetTokens.join(', ');
+
+      let cntFull = 0, cntShort = 0, cntRelease = 0;
+      const roleHitCounts = { music: 0, illustration: 0, movie: 0, mix: 0 };
+
+      (appData.fullVideos || []).forEach(v => {
+        if (!v) return;
+        const cMusic = replaceCreditNamesInField(v.composer, creditMergeSelectedSet, targetTokens).changed;
+        const cIllust = replaceCreditNamesInField(v.illustrator, creditMergeSelectedSet, targetTokens).changed;
+        const cMovie = replaceCreditNamesInField(v.movie, creditMergeSelectedSet, targetTokens).changed;
+        const cMix = replaceCreditNamesInField(v.mix, creditMergeSelectedSet, targetTokens).changed;
+        if (cMusic) roleHitCounts.music += 1;
+        if (cIllust) roleHitCounts.illustration += 1;
+        if (cMovie) roleHitCounts.movie += 1;
+        if (cMix) roleHitCounts.mix += 1;
+        if (cMusic || cIllust || cMovie || cMix) cntFull += 1;
+      });
+
+      (appData.shortVideos || []).forEach(v => {
+        if (!v) return;
+        const cMusic = replaceCreditNamesInField(v.composer, creditMergeSelectedSet, targetTokens).changed;
+        const cIllust = replaceCreditNamesInField(v.illustrator, creditMergeSelectedSet, targetTokens).changed;
+        const cMovie = replaceCreditNamesInField(v.movie, creditMergeSelectedSet, targetTokens).changed;
+        const cMix = replaceCreditNamesInField(v.mix, creditMergeSelectedSet, targetTokens).changed;
+        if (cMusic) roleHitCounts.music += 1;
+        if (cIllust) roleHitCounts.illustration += 1;
+        if (cMovie) roleHitCounts.movie += 1;
+        if (cMix) roleHitCounts.mix += 1;
+        if (cMusic || cIllust || cMovie || cMix) cntShort += 1;
+      });
+
+      (appData.releases || []).forEach(rel => {
+        if (!rel) return;
+        let hitRel = false;
+        if (replaceCreditNamesInField(rel.illustrator, creditMergeSelectedSet, targetTokens).changed) {
+          roleHitCounts.illustration += 1;
+          hitRel = true;
+        }
+        (rel.tracks || []).forEach(tr => {
+          if (tr && replaceCreditNamesInField(tr.composer, creditMergeSelectedSet, targetTokens).changed) {
+            roleHitCounts.music += 1;
+            hitRel = true;
+          }
+        });
+        if (hitRel) cntRelease += 1;
+      });
+
+      const totalChanged = cntFull + cntShort + cntRelease;
+      if (totalChanged === 0) {
+        showToast('すでに統一後のクレジット名と一致しているため変更対象がありません');
+        return;
+      }
+
+      const fromNames = Array.from(creditMergeSelectedSet).filter(n => n !== targetDisplay);
+      const fromLabel = fromNames.length ? fromNames.join(' / ') : Array.from(creditMergeSelectedSet).join(' / ');
+      const detailParts = [
+        cntFull ? `Full ${cntFull}件` : '',
+        cntShort ? `Short ${cntShort}件` : '',
+        cntRelease ? `Release ${cntRelease}作` : ''
+      ].filter(Boolean).join(' / ');
+      const roleParts = [
+        roleHitCounts.music ? `Music ${roleHitCounts.music}` : '',
+        roleHitCounts.illustration ? `Illust ${roleHitCounts.illustration}` : '',
+        roleHitCounts.movie ? `Movie ${roleHitCounts.movie}` : '',
+        roleHitCounts.mix ? `MIX ${roleHitCounts.mix}` : ''
+      ].filter(Boolean).join('・');
+
+      const ok = window.confirm(
+        `以下のクレジット名を「${targetDisplay}」へ一括統一しますか？\n\n` +
+        `変更前：${fromLabel}\n` +
+        `統一後：${targetDisplay}\n` +
+        `更新対象：計${totalChanged}件（${detailParts}${roleParts ? ` ／ ${roleParts}` : ''}）`
+      );
+      if (!ok) return;
+
+      const applyField = (obj, key) => {
+        if (!obj || !obj[key]) return;
+        const res = replaceCreditNamesInField(obj[key], creditMergeSelectedSet, targetTokens);
+        if (res.changed) obj[key] = res.value;
+      };
+
+      (appData.fullVideos || []).forEach(v => {
+        applyField(v, 'composer');
+        applyField(v, 'illustrator');
+        applyField(v, 'movie');
+        applyField(v, 'mix');
+      });
+      (appData.shortVideos || []).forEach(v => {
+        applyField(v, 'composer');
+        applyField(v, 'illustrator');
+        applyField(v, 'movie');
+        applyField(v, 'mix');
+      });
+      (appData.releases || []).forEach(rel => {
+        if (!rel) return;
+        applyField(rel, 'illustrator');
+        (rel.tracks || []).forEach(tr => applyField(tr, 'composer'));
+      });
+
+      ['editFieldComposer', 'editFieldIllustrator', 'editFieldMovie', 'editFieldMix', 'editFieldRelIllustrator'].forEach(id => {
+        const node = el(id);
+        if (node && node.value) {
+          const r = replaceCreditNamesInField(node.value, creditMergeSelectedSet, targetTokens);
+          if (r.changed) node.value = r.value;
+        }
+      });
+
+      creditMergeSelectedSet.clear();
+      isCreditTargetManual = false;
+      if (el('collabMergeTargetInput')) el('collabMergeTargetInput').value = '';
+
+      saveStateToLocal();
+      populateDatalists();
+      renderAll();
+      markPendingChanges(totalChanged);
+      renderEditFinderList();
+      showToast(`クレジット名を「${targetDisplay}」に統一しました（計${totalChanged}件更新）`);
       return;
     }
 
@@ -1973,6 +2397,105 @@
     return true;
   }
 
+  function deleteRegisteredCreditNames(namesArray) {
+    const cleanTargets = Array.from(new Set((namesArray || []).map(cleanSingleLineField).filter(s => !isEmptyCreditPlaceholder(s))));
+    if (!cleanTargets.length) return false;
+    const delSet = new Set(cleanTargets);
+
+    let cntFull = 0, cntShort = 0, cntRelease = 0;
+    (appData.fullVideos || []).forEach(v => {
+      if (!v) return;
+      if (['composer', 'illustrator', 'movie', 'mix'].some(k => stripDeletedNamesFromStr(v[k], delSet, false).changed)) cntFull += 1;
+    });
+    (appData.shortVideos || []).forEach(v => {
+      if (!v) return;
+      if (['composer', 'illustrator', 'movie', 'mix'].some(k => stripDeletedNamesFromStr(v[k], delSet, false).changed)) cntShort += 1;
+    });
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      let hit = stripDeletedNamesFromStr(rel.illustrator, delSet, false).changed;
+      (rel.tracks || []).forEach(tr => {
+        if (tr && stripDeletedNamesFromStr(tr.composer, delSet, false).changed) hit = true;
+      });
+      if (hit) cntRelease += 1;
+    });
+
+    const totalAffected = cntFull + cntShort + cntRelease;
+    const labelStr = cleanTargets.length <= 4 ? cleanTargets.join(' / ') : `${cleanTargets.slice(0, 4).join(' / ')} ほか${cleanTargets.length - 4}名`;
+    const detailParts = [
+      cntFull ? `Full ${cntFull}件` : '',
+      cntShort ? `Short ${cntShort}件` : '',
+      cntRelease ? `Release ${cntRelease}作` : ''
+    ].filter(Boolean).join(' / ');
+
+    const msg = totalAffected > 0
+      ? `登録済みのクレジット名「${labelStr}」を全データから消去しますか？\n\n` +
+        `更新対象：計${totalAffected}件（${detailParts}）\n` +
+        `※動画やリリースデータ自体は削除されず、該当クレジット欄からこの名前のみ消去されます。`
+      : `「${labelStr}」を候補から消去しますか？`;
+
+    if (!window.confirm(msg)) return false;
+
+    const stripObjField = (obj, key, keepEmptyStr = true) => {
+      if (!obj || !obj[key]) return;
+      const res = stripDeletedNamesFromStr(obj[key], delSet, false);
+      if (res.changed) {
+        if (res.value) obj[key] = res.value;
+        else if (keepEmptyStr) obj[key] = '';
+        else delete obj[key];
+      }
+    };
+
+    (appData.fullVideos || []).forEach(v => {
+      ['composer', 'illustrator', 'movie', 'mix'].forEach(k => stripObjField(v, k, true));
+    });
+    (appData.shortVideos || []).forEach(v => {
+      stripObjField(v, 'composer', true);
+      ['illustrator', 'movie', 'mix'].forEach(k => stripObjField(v, k, false));
+    });
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      stripObjField(rel, 'illustrator', true);
+      (rel.tracks || []).forEach(tr => stripObjField(tr, 'composer', false));
+    });
+
+    ['editFieldComposer', 'editFieldIllustrator', 'editFieldMovie', 'editFieldMix', 'editFieldRelIllustrator'].forEach(id => {
+      const node = el(id);
+      if (node && node.value) {
+        const r = stripDeletedNamesFromStr(node.value, delSet, false);
+        if (r.changed) node.value = r.value;
+      }
+    });
+
+    cleanTargets.forEach(n => creditMergeSelectedSet.delete(n));
+    const targetInp = el('collabMergeTargetInput');
+    if (targetInp && delSet.has(targetInp.value.trim())) {
+      targetInp.value = '';
+      isCreditTargetManual = false;
+    }
+
+    if (totalAffected > 0) {
+      saveStateToLocal();
+      populateDatalists();
+      renderAll();
+      markPendingChanges(totalAffected);
+    } else {
+      populateDatalists();
+    }
+    if (modalMode === 'finder' && finderKind === 'collab') {
+      renderEditFinderList();
+    }
+    showToast(`クレジット名「${labelStr}」を削除しました${totalAffected > 0 ? `（計${totalAffected}件更新）` : ''}`);
+    return true;
+  }
+
+  window.deleteSingleCreditNameByIdx = function (idx, ev) {
+    if (ev) ev.stopPropagation();
+    const entry = creditCatalogCache[idx];
+    if (!entry) return;
+    deleteRegisteredCreditNames([entry.name]);
+  };
+
   window.deleteSingleCollabNameByIdx = function (idx, ev) {
     if (ev) ev.stopPropagation();
     const entry = collabCatalogCache[idx];
@@ -1981,6 +2504,14 @@
   };
 
   window.deleteSelectedCollabNames = function () {
+    if (variantFixSubMode === 'credit') {
+      if (!creditMergeSelectedSet.size) {
+        showToast('削除したいクレジット名にチェックを入れてください');
+        return;
+      }
+      deleteRegisteredCreditNames(Array.from(creditMergeSelectedSet));
+      return;
+    }
     if (!collabMergeSelectedSet.size) {
       showToast('削除したいコラボ名にチェックを入れてください');
       return;
@@ -2007,7 +2538,131 @@
     if (finderKind === 'collab') {
       syncVariantFixSubModeUI();
 
-      // サブモード B: セトリ曲名の表記ゆれ修正
+      // サブモード C: 制作クレジット（Music / Illust / Movie / MIX）の表記ゆれ修正
+      if (variantFixSubMode === 'credit') {
+        const { entries, variantGroups, ignoredGroups } = collectCreditCatalogAndVariants();
+
+        const existingCreditSet = new Set(entries.map(e => e.name));
+        Array.from(creditMergeSelectedSet).forEach(n => {
+          if (!existingCreditSet.has(n)) creditMergeSelectedSet.delete(n);
+        });
+
+        const roleFilter = creditVariantRoleFilter;
+        const scopedVariantGroups = roleFilter === 'all'
+          ? variantGroups
+          : variantGroups.filter(g => g.rolesSet && g.rolesSet.has(roleFilter));
+        const scopedIgnoredGroups = roleFilter === 'all'
+          ? ignoredGroups
+          : ignoredGroups.filter(g => g.rolesSet && g.rolesSet.has(roleFilter));
+        creditVariantGroupsCache = scopedVariantGroups;
+
+        const activeGroupSigs = new Set(scopedVariantGroups.map(g => g.sig));
+
+        const varWrap = el('collabVariantGroupsWrap');
+        if (varWrap) {
+          const hdrHtml = buildVariantGroupsHeaderHtml(scopedVariantGroups, scopedIgnoredGroups);
+          if (hdrHtml) {
+            varWrap.classList.remove('hidden');
+            varWrap.innerHTML = hdrHtml;
+          } else {
+            varWrap.classList.add('hidden');
+            varWrap.innerHTML = '';
+          }
+        }
+
+        const q = (el('finderSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
+        const qNorm = normalizeCreditVariantKey(q);
+        const filtered = entries.filter(e => {
+          if (roleFilter !== 'all') {
+            const hasRole = (e.roleCounts[roleFilter] || 0) > 0;
+            const inRoleVariantGrp = e.variantGroupSig && activeGroupSigs.has(e.variantGroupSig);
+            if (!hasRole && !inRoleVariantGrp) return false;
+          }
+          if (!q) return true;
+          const workHay = (e.workTitlesList || []).join(' ').normalize('NFKC').toLowerCase();
+          return e.name.normalize('NFKC').toLowerCase().includes(q) || workHay.includes(q) || (qNorm && e.normKey.includes(qNorm));
+        });
+
+        filtered.sort((a, b) => {
+          if (collabMergeSortMode === 'name') {
+            return a.name.localeCompare(b.name, 'ja');
+          }
+          if (collabMergeSortMode === 'variant') {
+            const aIn = a.inVariantGroup && (roleFilter === 'all' || activeGroupSigs.has(a.variantGroupSig));
+            const bIn = b.inVariantGroup && (roleFilter === 'all' || activeGroupSigs.has(b.variantGroupSig));
+            if (aIn !== bIn) return aIn ? -1 : 1;
+            if (aIn && bIn && a.groupKey !== b.groupKey) {
+              return a.groupKey.localeCompare(b.groupKey, 'ja');
+            }
+          }
+          const aScore = roleFilter === 'all' ? a.activityWeight : (a.roleCounts[roleFilter] || 0);
+          const bScore = roleFilter === 'all' ? b.activityWeight : (b.roleCounts[roleFilter] || 0);
+          return bScore - aScore || b.activityWeight - a.activityWeight || b.totalRecords - a.totalRecords || a.name.localeCompare(b.name, 'ja');
+        });
+
+        creditCatalogCache = filtered;
+        updateCollabMergeSummaryBar();
+
+        if (cntBadge) {
+          cntBadge.textContent = `${filtered.length}名${scopedVariantGroups.length ? `（候補${scopedVariantGroups.length}組）` : ''}`;
+        }
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="py-10 text-center text-slate-400">${entries.length ? '該当するクレジット名がありません' : '登録済みのクレジットがまだありません'}</div>`;
+          return;
+        }
+
+        const currentTargetVal = (el('collabMergeTargetInput')?.value || '').trim();
+        listEl.innerHTML = filtered.map((entry, idx) => {
+          const checked = creditMergeSelectedSet.has(entry.name);
+          const isTarget = currentTargetVal !== '' && currentTargetVal === entry.name;
+          const rowBg = checked ? 'bg-purple-50/70' : 'hover:bg-purple-50/40';
+          const isFlagged = entry.inVariantGroup && (roleFilter === 'all' || activeGroupSigs.has(entry.variantGroupSig));
+
+          const roleBadges = ['music', 'illustration', 'movie', 'mix']
+            .filter(rk => entry.roleCounts[rk] > 0)
+            .map(rk => {
+              const rm = CREDIT_VARIANT_ROLE_META[rk];
+              return `<span class="px-1.5 py-0.5 rounded-[2px] ${rm.badgeCls} text-[9.5px] font-bold font-mono shrink-0">${rm.label} ${entry.roleCounts[rk]}</span>`;
+            })
+            .join('');
+
+          const srcBadges = [
+            entry.fullCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'full', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでFull動画を検索">Full ${entry.fullCount}</button>` : '',
+            entry.shortCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'short', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでShort動画を検索">Short ${entry.shortCount}</button>` : '',
+            entry.releaseCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'release', event)" class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200/70 text-[10px] font-mono cursor-pointer" title="クリックでReleaseを検索">Release ${entry.releaseCount}作</button>` : ''
+          ].filter(Boolean).join('');
+
+          const samplePreview = (entry.workTitlesList || []).slice(0, 3).join(' / ') + ((entry.workTitlesList || []).length > 3 ? ' …' : '');
+
+          return `<div onclick="toggleCollabMergeRow(${idx})" class="w-full py-2 px-2 ${rowBg} flex items-center justify-between gap-2.5 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation(); toggleCollabMergeRow(${idx})" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-slate-800 break-all">${escapeHtml(entry.name)}</span>
+                  ${isFlagged ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[9.5px] font-bold shrink-0">表記ゆれ候補</span>` : ''}
+                  ${roleBadges}
+                  ${isTarget ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-700 text-white text-[9.5px] font-bold shrink-0">統一先</span>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-slate-400">
+                  ${srcBadges}
+                  ${samplePreview ? `<span class="truncate max-w-[16rem]" title="${escapeHtml((entry.workTitlesList || []).join(' / '))}">${escapeHtml(samplePreview)}</span>` : ''}
+                  ${entry.latestDateStr ? `<span class="font-mono shrink-0">最新: ${escapeHtml(entry.latestDateStr)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${isFlagged && entry.variantGroupSig ? `<button type="button" onclick="ignoreVariantByEntryIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10px] font-bold cursor-pointer whitespace-nowrap" title="別人等のため表記ゆれ候補から除く">候補除外</button>` : ''}
+              <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この名前を「統一後のクレジット名」欄にセット">基準にする</button>
+              <button type="button" onclick="deleteSingleCreditNameByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="間違って登録したこのクレジット名を全データから消去">削除</button>
+            </div>
+          </div>`;
+        }).join('');
+        return;
+      }
+
+      // サブモード B: 曲名の表記ゆれ修正
       if (variantFixSubMode === 'song') {
         const { entries, variantGroups, ignoredGroups } = collectSongCatalogAndVariants();
         songVariantGroupsCache = variantGroups;
@@ -2269,7 +2924,7 @@
       if (q) {
         const hay = [
           item.title, item.dateStr, item.streamTitle, item.type, item.category,
-          item.composer, item.illustrator, item.note, item.vocal, item.collab,
+          item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab,
           Array.isArray(item.tags) ? item.tags.join(' ') : '',
           Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'}`).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
@@ -2396,7 +3051,11 @@
       splitPersonNames(v.mix).forEach(x => mixers.push(x));
     });
     (appData.shortVideos || []).forEach(v => {
+      if (!v) return;
       splitPersonNames(v.composer).forEach(x => composers.push(x));
+      splitPersonNames(v.illustrator).forEach(x => illusts.push(x));
+      splitPersonNames(v.movie).forEach(x => movies.push(x));
+      splitPersonNames(v.mix).forEach(x => mixers.push(x));
     });
     (appData.releases || []).forEach(rel => {
       if (!rel) return;
@@ -2424,6 +3083,7 @@
     (appData.releases || []).forEach(rel => getReleaseEffectiveTracks(rel).forEach(tr => { if (tr.title) allSongTitles.push(tr.title); }));
     fill('dlCollabPartners', collabPartners);
     fill('dlMergeSongTitles', allSongTitles);
+    fill('dlMergeCreditNames', [...composers, ...illusts, ...movies, ...mixers]);
     updateStreamLiveTitleSuggestions();
   }
 

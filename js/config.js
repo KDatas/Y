@@ -433,7 +433,8 @@ function sanitizeLoadedDataCollections(dataObj) {
   const rawIv = (dataObj.ignoredVariants && typeof dataObj.ignoredVariants === 'object') ? dataObj.ignoredVariants : {};
   dataObj.ignoredVariants = {
     song: Array.isArray(rawIv.song) ? Array.from(new Set(rawIv.song.map(cleanSingleLineField).filter(Boolean))) : [],
-    collab: Array.isArray(rawIv.collab) ? Array.from(new Set(rawIv.collab.map(cleanSingleLineField).filter(Boolean))) : []
+    collab: Array.isArray(rawIv.collab) ? Array.from(new Set(rawIv.collab.map(cleanSingleLineField).filter(Boolean))) : [],
+    credit: Array.isArray(rawIv.credit) ? Array.from(new Set(rawIv.credit.map(cleanSingleLineField).filter(Boolean))) : []
   };
   if (Array.isArray(dataObj.fullVideos)) {
     dataObj.fullVideos.forEach(v => {
@@ -448,7 +449,7 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.shortVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'sv');
-      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'category', 'composer', 'vocal', 'collab', 'platform', 'url', 'note']);
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'category', 'composer', 'illustrator', 'movie', 'mix', 'vocal', 'collab', 'platform', 'url', 'note']);
       if (!v.note) delete v.note;
       syncVideoDateTimeFields(v);
     });
@@ -1012,12 +1013,13 @@ function renderStreamLinkBadge(stream, showTotal = true) {
 
 // 表記ゆれ候補除外用の署名生成＆判定ヘルパー
 function ensureIgnoredVariantsStore() {
-  if (typeof appData === 'undefined' || !appData) return { song: [], collab: [] };
+  if (typeof appData === 'undefined' || !appData) return { song: [], collab: [], credit: [] };
   if (!appData.ignoredVariants || typeof appData.ignoredVariants !== 'object') {
-    appData.ignoredVariants = { song: [], collab: [] };
+    appData.ignoredVariants = { song: [], collab: [], credit: [] };
   }
   if (!Array.isArray(appData.ignoredVariants.song)) appData.ignoredVariants.song = [];
   if (!Array.isArray(appData.ignoredVariants.collab)) appData.ignoredVariants.collab = [];
+  if (!Array.isArray(appData.ignoredVariants.credit)) appData.ignoredVariants.credit = [];
   return appData.ignoredVariants;
 }
 
@@ -1030,7 +1032,7 @@ function makeVariantIgnoreSignature(tokensArr) {
 function isVariantGroupIgnored(subMode, sig) {
   if (!sig) return false;
   const store = ensureIgnoredVariantsStore();
-  const list = subMode === 'song' ? store.song : store.collab;
+  const list = subMode === 'song' ? store.song : (subMode === 'credit' ? store.credit : store.collab);
   return list.includes(sig);
 }
 
