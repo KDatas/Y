@@ -2139,7 +2139,7 @@
           item.title, item.dateStr, item.streamTitle, item.type, item.category,
           item.composer, item.illustrator, item.note, item.vocal, item.collab,
           Array.isArray(item.tags) ? item.tags.join(' ') : '',
-          Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''}`).join(' ') : ''
+          Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'}`).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -2179,7 +2179,8 @@
         if (item.collab) collabBadgeHtml = renderCollabPartnerBadge(item.collab);
       } else if (finderKind === 'release') {
         const trs = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(item) : [];
-        subBadge = escapeHtml(`${item.type || 'Album'}${trs.length ? ` · ${trs.length}曲` : ''}`);
+        const cdCnt = trs.filter(t => t.isCdOnly).length;
+        subBadge = escapeHtml(`${item.type || 'Album'}${trs.length ? ` · ${trs.length}曲${cdCnt > 0 ? ` (うちCD限定${cdCnt})` : ''}` : ''}`);
         const rCols = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
         if (rCols.length) collabBadgeHtml = renderCollabPartnerBadge(rCols.join(', '));
       }
@@ -2896,7 +2897,7 @@
       return [...base, ...Array.from(new Set(extra))];
     }
     if (kind === 'release') {
-      const base = ['Album', 'Mini Album', 'EP', 'Single', 'Digital', 'Compilation', 'Blu-ray / DVD'];
+      const base = ['Album', 'Mini Album', 'EP', 'Single', 'Compilation'];
       const extra = [];
       (appData.releases || []).forEach(r => { if (r && r.type && !base.includes(r.type)) extra.push(r.type); });
       return [...base, ...Array.from(new Set(extra))];
@@ -3098,7 +3099,7 @@
       short:   '分類（Shortのみ / Full関連）',
       event:   '種別（ライブ / リリイベ / ファンミ / 特典会 等）',
       setlist: '種別（歌枠 / カラオケ / LIVE (solo) / LIVE (Comp) / LIVE (Guest)）',
-      release: 'リリース種別（Album / Mini Album / EP / Single / Digital / Compilation 等）'
+      release: 'リリース種別（Album / Mini Album / EP / Single / Compilation 等）'
     };
     el('editFieldTagLabel').textContent = tagLabels[kind];
 
@@ -3358,7 +3359,7 @@
   }
 
   function resetSlBuilder(defaultCount = 3) {
-    slBuilderRows = Array.from({ length: defaultCount }, (_, idx) => ({ _uid: '', order: currentModalKind === 'release' ? String(idx + 1) : '', title: '', composer: '', collab: '', isOneChorus: false }));
+    slBuilderRows = Array.from({ length: defaultCount }, (_, idx) => ({ _uid: '', order: currentModalKind === 'release' ? String(idx + 1) : '', title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false }));
     renderSlBuilderRows();
   }
 
@@ -3379,7 +3380,7 @@
     const quoted = raw.match(/「([^」]+)」/);
     const songTitle = quoted ? quoted[1].trim() : raw;
     if (!slBuilderRows.length) {
-      slBuilderRows.push({ _uid: '', order: '1', title: songTitle, composer: '', collab: '', isOneChorus: false });
+      slBuilderRows.push({ _uid: '', order: '1', title: songTitle, composer: '', collab: '', isOneChorus: false, isCdOnly: false });
     } else {
       slBuilderRows[0].title = songTitle;
       if (!String(slBuilderRows[0].order || '').trim()) slBuilderRows[0].order = '1';
@@ -3418,7 +3419,7 @@
         const nk = normalizeSongMatchKey(t);
         if (nk && cat.byNorm[nk]) t = cat.byNorm[nk];
       }
-      return { _uid: '', order: item.order, title: t, composer: '', collab: '', isOneChorus: false };
+      return { _uid: '', order: item.order, title: t, composer: '', collab: '', isOneChorus: false, isCdOnly: false };
     });
     const existingNonEmpty = slBuilderRows.filter(r => String(r.title || '').trim());
     const hadSeq = existingNonEmpty.length > 0 && isSequentialNumericOrders(existingNonEmpty);
@@ -3438,7 +3439,7 @@
       const prevOrd = String(slBuilderRows[slBuilderRows.length - 1].order || '').trim();
       if (/^\d+$/.test(prevOrd)) nextOrd = String(parseInt(prevOrd, 10) + 1);
     }
-    slBuilderRows.push({ _uid: '', order: nextOrd || (currentModalKind === 'release' ? String(slBuilderRows.length + 1) : ''), title: '', composer: '', collab: '', isOneChorus: false });
+    slBuilderRows.push({ _uid: '', order: nextOrd || (currentModalKind === 'release' ? String(slBuilderRows.length + 1) : ''), title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false });
     renderSlBuilderRows();
     if (focusNew) {
       const inputs = document.querySelectorAll('#slBuilderRowsWrap input[data-sl-title]');
@@ -3460,10 +3461,27 @@
   window.removeSlBuilderRow = function (idx) {
     const wasSeq = isSequentialNumericOrders(slBuilderRows);
     if (slBuilderRows.length <= 1) {
-      slBuilderRows[0] = { _uid: '', order: currentModalKind === 'release' ? '1' : '', title: '', composer: '', collab: '', isOneChorus: false };
+      slBuilderRows[0] = { _uid: '', order: currentModalKind === 'release' ? '1' : '', title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false };
     } else {
       slBuilderRows.splice(idx, 1);
       if (wasSeq) slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
+    }
+    renderSlBuilderRows();
+  };
+
+  window.setSlBuilderRowCdOnly = function (idx, flag) {
+    if (!slBuilderRows[idx]) return;
+    const isCd = !!flag;
+    slBuilderRows[idx].isCdOnly = isCd;
+    const wrap = el('slBuilderRowsWrap');
+    if (wrap) {
+      const btnDig = wrap.querySelector(`button[data-sl-ed-dig="${idx}"]`);
+      const btnCd = wrap.querySelector(`button[data-sl-ed-cd="${idx}"]`);
+      if (btnDig && btnCd) {
+        btnDig.className = `tr-ed-btn ${!isCd ? 'tr-ed-dig-on' : 'tr-ed-off'}`;
+        btnCd.className = `tr-ed-btn ${isCd ? 'tr-ed-cd-on' : 'tr-ed-off'}`;
+        return;
+      }
     }
     renderSlBuilderRows();
   };
@@ -3482,21 +3500,24 @@
     const isReleaseMode = currentModalKind === 'release';
     wrap.innerHTML = slBuilderRows.map((row, idx) => `
       <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-        <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="${isReleaseMode ? 'Tr.' : '曲順'}" class="w-12 sm:w-14 px-1.5 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="${isReleaseMode ? 'トラック番号（例: 1, 2, Disc2-1）' : '曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）'}" />
-        <div class="relative flex-1 min-w-[140px]">
+        <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="${isReleaseMode ? 'Tr.' : '曲順'}" class="w-11 sm:w-12 px-1 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="${isReleaseMode ? 'トラック番号（例: 1, 2, Disc2-1）' : '曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）'}" />
+        <div class="relative flex-1 min-w-[125px]">
           <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
         </div>
         <div data-sl-status="${idx}" class="shrink-0">${buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
         ${isReleaseMode
-          ? `<div class="relative w-28 sm:w-32 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
+          ? `<div class="relative w-24 sm:w-28 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
           : ''}
-        <div class="relative w-28 sm:w-32 shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
-        ${!isReleaseMode
-          ? `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
+        <div class="relative w-24 sm:w-28 shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
+        ${isReleaseMode
+          ? `<div class="tr-ed-wrap shrink-0" title="この曲の収録形態（デジタル配信あり / CD限定）">
+              <button type="button" data-sl-ed-dig="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, false)" class="tr-ed-btn ${!row.isCdOnly ? 'tr-ed-dig-on' : 'tr-ed-off'}">デジタル</button>
+              <button type="button" data-sl-ed-cd="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, true)" class="tr-ed-btn ${row.isCdOnly ? 'tr-ed-cd-on' : 'tr-ed-off'}">CD限定</button>
+            </div>`
+          : `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
               <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
               <span>ワンコーラス</span>
-            </label>`
-          : ''}
+            </label>`}
         <div class="flex items-center gap-0.5 shrink-0">
           <button type="button" onclick="moveSlBuilderRow(${idx}, -1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="上へ">↑</button>
           <button type="button" onclick="moveSlBuilderRow(${idx}, 1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="下へ">↓</button>
@@ -3794,9 +3815,10 @@
             title: cleanSingleLineField(tr.title),
             composer: cleanSingleLineField(tr.composer),
             collab: cleanSingleLineField(tr.collab),
-            isOneChorus: false
+            isOneChorus: false,
+            isCdOnly: !!tr.isCdOnly
           }))
-        : [{ _uid: '', order: '1', title: '', composer: '', collab: '', isOneChorus: false }];
+        : [{ _uid: '', order: '1', title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false }];
     }
 
     if (el('editThumbFileInput')) el('editThumbFileInput').value = '';
@@ -3830,7 +3852,8 @@
           composer: cleanSingleLineField(r.composer || ''),
           note: cleanSingleLineField(r.note || ''),
           collab: Array.from(new Set(splitPersonNames(String(r.collab || '').trim() || (kind === 'setlist' ? sessionCollabDefault : '')).filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', '),
-          isOneChorus: !!r.isOneChorus
+          isOneChorus: !!r.isOneChorus,
+          isCdOnly: !!r.isCdOnly
         })).filter(r => r.title !== '')
       : [];
 
@@ -4147,6 +4170,7 @@
         };
         if (r.composer) tr.composer = r.composer;
         if (r.collab) tr.collab = r.collab;
+        if (r.isCdOnly) tr.isCdOnly = true;
         return tr;
       });
       const fields = {

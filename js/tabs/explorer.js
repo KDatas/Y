@@ -429,11 +429,15 @@ function buildExplorerSongCatalog() {
       const existing = grp.releaseEntries.find(x => x.release._uid === rel._uid);
       if (existing) {
         if (ordLbl && !existing.orderLabels.includes(ordLbl)) existing.orderLabels.push(ordLbl);
+        if (tr.isCdOnly) existing.hasCdOnly = true;
+        else existing.hasDigital = true;
       } else {
         grp.releaseEntries.push({
           release: rel,
           track: tr,
-          orderLabels: ordLbl ? [ordLbl] : []
+          orderLabels: ordLbl ? [ordLbl] : [],
+          hasCdOnly: !!tr.isCdOnly,
+          hasDigital: !tr.isCdOnly
         });
       }
       relLevelCollabs.forEach(p => grp.collabsSet.add(p.trim()));
@@ -486,7 +490,7 @@ function buildExplorerSongCatalog() {
       grp.hasFull ? 'full mv' : '',
       grp.hasShort ? 'short shorts' : '',
       grp.hasRelease ? 'release album single ep リリース 収録' : '',
-      ...grp.releaseEntries.map(e => `${e.release.title || ''} ${e.release.type || ''} ${e.release.dateStr || ''}`),
+      ...grp.releaseEntries.map(e => `${e.release.title || ''} ${e.release.type || ''} ${e.release.dateStr || ''} ${e.hasCdOnly ? 'cd限定 cdのみ' : ''} ${e.hasDigital ? 'デジタル 配信' : ''}`),
       ...grp.fullVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.type || ''} ${v.platform || ''} ${v.note || ''}`),
       ...grp.shortVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.category || ''} ${v.platform || ''} ${v.note || ''}`),
       ...grp.setlistRows.map(r => `${r.streamTitle || ''} ${r.dateStr || ''} ${r.trackOrder || ''} ${r.note || ''}`)
@@ -1177,7 +1181,10 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
         // Full・Shortは項目ラベルのみ表示（回数カウントは表示しない）
         if (g.hasFull) tags.push(`<span class="text-fuchsia-700 font-bold">Full</span>`);
         if (g.hasShort) tags.push(`<span class="text-pink-600 font-semibold">Short</span>`);
-        if (g.hasRelease) tags.push(`<span class="text-fuchsia-600 font-bold">Release</span>`);
+        if (g.hasRelease) {
+          const onlyCd = g.releaseEntries.every(e => e.hasCdOnly && !e.hasDigital);
+          tags.push(`<span class="text-fuchsia-600 font-bold">Release${onlyCd ? '(CD限定)' : ''}</span>`);
+        }
 
         const dispDate = g.latestDateStr || g.latestActivityDateStr || '';
         const countHtml = g.validSetlistCount > 0
@@ -1434,12 +1441,16 @@ function buildExplorerSongDetailHtml(song) {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${releaseEntries.map(({ release: rel, track: tr, orderLabels }) => {
+                ${releaseEntries.map(({ release: rel, track: tr, orderLabels, hasCdOnly, hasDigital }) => {
                   const excl = !!rel.isExcluded;
                   const cleanRelTitle = cleanSingleLineField(rel.title || '(無題)');
                   const relUrl = String(rel.url || '').trim();
                   const tp = String(rel.type || 'Album').trim() || 'Album';
                   const ordText = (orderLabels && orderLabels.length) ? orderLabels.join(', ') : '';
+                  const edBadgesHtml = [
+                    hasDigital ? renderReleaseTrackEditionBadge(false, true) : '',
+                    hasCdOnly ? renderReleaseTrackEditionBadge(true, false) : ''
+                  ].filter(Boolean).join('');
                   const titleInner = renderExcludedTitleHtml(cleanRelTitle, excl, '回数除外');
                   const titleCell = relUrl
                     ? `<a href="${escapeHtml(relUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500">↗</span></a>`
@@ -1455,9 +1466,10 @@ function buildExplorerSongDetailHtml(song) {
                     <td class="py-1.5 px-2 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanRelTitle, rel.thumbPos, rel._uid, 'w-12 h-12', relUrl)}</td>
                     <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
                     <td class="py-1.5 px-2 whitespace-nowrap">
-                      <div class="flex items-center gap-1.5">
+                      <div class="flex items-center gap-1.5 flex-wrap">
                         ${renderColoredBadge(`Release · ${tp}`, getReleaseTypeColor(tp))}
                         ${ordText ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 font-mono text-[10px] font-bold">${escapeHtml(ordText)}</span>` : ''}
+                        ${edBadgesHtml}
                       </div>
                     </td>
                     <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">${titleCell}</td>

@@ -424,6 +424,7 @@ function sanitizeLoadedDataCollections(dataObj) {
             const col = cleanSingleLineField(t.collab);
             if (comp) rec.composer = comp;
             if (col) rec.collab = col;
+            if (t.isCdOnly) rec.isCdOnly = true;
             return rec;
           })
           .filter(t => t.title !== '');
@@ -1190,21 +1191,33 @@ function getReleaseEffectiveTracks(rel) {
         title: cleanSingleLineField(t && t.title),
         collab: cleanSingleLineField(t && t.collab),
         composer: cleanSingleLineField(t && t.composer),
+        isCdOnly: !!(t && t.isCdOnly),
         isImplicit: false
       }))
       .filter(t => t.title !== '');
   }
-  // Single / Digital で収録曲行が未入力の場合はリリースタイトル自体を1曲目として自動認識
+  // Single 等で収録曲行が未入力の場合はリリースタイトル自体を1曲目（デジタル）として自動認識
   if (rel.title && /single|シングル|digital|配信/i.test(String(rel.type || ''))) {
     return [{
       order: 1,
       title: cleanSingleLineField(rel.title),
       collab: cleanSingleLineField(rel.collab || ''),
       composer: '',
+      isCdOnly: false,
       isImplicit: true
     }];
   }
   return [];
+}
+
+function renderReleaseTrackEditionBadge(isCdOnly, showDigitalBadge = false) {
+  if (isCdOnly) {
+    return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold rel-cdonly-tag whitespace-nowrap shrink-0" title="CD限定収録（デジタル未配信）">CD限定</span>`;
+  }
+  if (showDigitalBadge) {
+    return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold rel-digital-tag whitespace-nowrap shrink-0" title="デジタル配信あり">デジタル</span>`;
+  }
+  return '';
 }
 
 function getReleaseCollabPartners(rel) {
@@ -1241,11 +1254,15 @@ function getSongLinkedReleasesMap() {
       const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
       if (existing) {
         if (ordLbl && !existing.orderLabels.includes(ordLbl)) existing.orderLabels.push(ordLbl);
+        if (tr.isCdOnly) existing.hasCdOnly = true;
+        else existing.hasDigital = true;
       } else {
         map[k].push({
           release: rel,
           track: tr,
-          orderLabels: ordLbl ? [ordLbl] : []
+          orderLabels: ordLbl ? [ordLbl] : [],
+          hasCdOnly: !!tr.isCdOnly,
+          hasDigital: !tr.isCdOnly
         });
       }
     });

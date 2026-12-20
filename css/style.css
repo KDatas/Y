@@ -1386,3 +1386,78 @@ html.dark .rel-jacket-box {
   object-position: 50% 50%;
   display: block;
 }
+
+/* =========================================================================
+   リリース収録曲ごと デジタル / CD限定 バッジ ＆ 切替スイッチ
+   ========================================================================= */
+.rel-cdonly-tag {
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+html.dark .rel-cdonly-tag {
+  background-color: #362611 !important;
+  color: #fde68a !important;
+  border-color: #785118 !important;
+}
+.rel-digital-tag {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+html.dark .rel-digital-tag {
+  background-color: #12293d !important;
+  color: #7dd3fc !important;
+  border-color: #1e496b !important;
+}
+.tr-ed-wrap {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px;
+  border-radius: 3px;
+  background-color: #f5f2ff;
+  border: 1px solid #ddd6fe;
+}
+html.dark .tr-ed-wrap {
+  background-color: #1e1836;
+  border-color: #352a59;
+}
+.tr-ed-btn {
+  font-size: 10px !important;
+  line-height: 1.25 !important;
+  font-weight: 700 !important;
+  padding: 3.5px 6px !important;
+  border-radius: 2px !important;
+  white-space: nowrap !important;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.tr-ed-dig-on {
+  background-color: #7c5cc4 !important;
+  color: #ffffff !important;
+}
+html.dark .tr-ed-dig-on {
+  background-color: #7e22ce !important;
+  color: #ffffff !important;
+}
+.tr-ed-cd-on {
+  background-color: #d97706 !important;
+  color: #ffffff !important;
+}
+html.dark .tr-ed-cd-on {
+  background-color: #b45309 !important;
+  color: #fef3c7 !important;
+}
+.tr-ed-off {
+  background-color: transparent !important;
+  color: #64748b !important;
+}
+.tr-ed-off:hover {
+  color: #4c1d95 !important;
+}
+html.dark .tr-ed-off {
+  color: #94a3b8 !important;
+}
+html.dark .tr-ed-off:hover {
+  color: #e9d5ff !important;
+}

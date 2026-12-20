@@ -200,13 +200,13 @@ function buildSampleData() {
       tracks: ['シエレトワール', '少女レイ', '夏の半券', '小夜子', 'フラジール', 'バレリーコ', '夕染', 'About me']
     },
     {
-      year: 2024, month: 11, day: 20, type: 'EP', title: 'Digital EP「冬の残響」',
-      illustrator: 'B氏', collab: '', note: '配信限定EP',
+      year: 2024, month: 11, day: 20, type: 'EP', title: '1st EP「冬の残響」',
+      illustrator: 'B氏', collab: '', note: '各種配信サイトにてリリース',
       tracks: ['白い雪のプリンセスは', 'さよならエレジー', 'ライアーダンス', 'お気に召すまま']
     },
     {
       year: 2025, month: 7, day: 12, type: 'Single', title: 'うつけ論争',
-      illustrator: 'C氏', collab: '', note: 'Digital Single',
+      illustrator: 'C氏', collab: '', note: '',
       tracks: ['うつけ論争']
     },
     {
@@ -230,12 +230,16 @@ function buildSampleData() {
       note: sr.note,
       url: '',
       isExcluded: false,
-      tracks: sr.tracks.map((t, i) => ({
-        order: i + 1,
-        title: t,
-        composer: sampleComposers[(sr.month + i) % sampleComposers.length],
-        collab: (sr.collab && i === 3) ? sr.collab : ''
-      }))
+      tracks: sr.tracks.map((t, i) => {
+        const rec = {
+          order: i + 1,
+          title: t,
+          composer: sampleComposers[(sr.month + i) % sampleComposers.length],
+          collab: (sr.collab && i === 3) ? sr.collab : ''
+        };
+        if (sr.type === 'Album' && i === sr.tracks.length - 1) rec.isCdOnly = true;
+        return rec;
+      })
     });
   });
 
