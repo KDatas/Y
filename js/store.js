@@ -6,12 +6,13 @@ const sampleDefault = buildSampleData();
 
 let appData = {
   isSample: true,
-  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false },
+  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false, release: false },
   streams: sampleDefault.streams,
   fullVideos: sampleDefault.fullVideos,
   shortVideos: sampleDefault.shortVideos,
   setlist: sampleDefault.setlist,
   events: sampleDefault.events,
+  releases: sampleDefault.releases || [],
   ignoredVariants: { song: [], collab: [] }
 };
 
@@ -50,7 +51,11 @@ let musicGallerySort = 'desc';       // 'desc' | 'asc'
 let setlistAnalyticsScope = 'stream';
 let setlistDisplayMode = 'unique';
 let selectedSetlistTypes = new Set();
-let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc' };
+let releasePeriodScope = 'year';     // 'year' (上部の対象年と連動) | 'all' (全期間ディスコグラフィ)
+let releaseViewMode = 'card';        // 'card' | 'jacket' | 'list'
+let releaseJacketCols = 4;           // 3 | 4 | 5
+let releaseTypeFilter = 'all';
+let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc' };
 let currentEditTarget = null;
 
 function saveStateToLocal() {
@@ -81,6 +86,7 @@ function loadStateFromLocal() {
         shortVideos: parsed.shortVideos || [],
         setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
         events: parsed.events || [],
+        releases: parsed.releases || [],
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
       };
       sanitizeLoadedDataCollections(appData);
@@ -122,7 +128,8 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       (parsed.fullVideos || []).length +
       (parsed.shortVideos || []).length +
       (parsed.setlist || []).length +
-      (parsed.events || []).length;
+      (parsed.events || []).length +
+      (parsed.releases || []).length;
 
     if (totalCount === 0) return false;
 
@@ -133,7 +140,8 @@ async function loadHostedDefaultData(forceOverwrite = false) {
         song: (parsed.fullVideos || []).length > 0,
         short: (parsed.shortVideos || []).length > 0,
         setlist: (parsed.setlist || []).length > 0,
-        event: (parsed.events || []).length > 0
+        event: (parsed.events || []).length > 0,
+        release: (parsed.releases || []).length > 0
       },
       streams: parsed.streams || [],
       fullVideos: (parsed.fullVideos || []).map(v => ({
@@ -143,6 +151,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       shortVideos: parsed.shortVideos || [],
       setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
       events: parsed.events || [],
+      releases: parsed.releases || [],
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
     };
     sanitizeLoadedDataCollections(appData);
@@ -174,7 +183,7 @@ let cachedProjectDirHandle = null;
 
 function countEmbeddedThumbsInData(dataObj) {
   let cnt = 0;
-  ['streams', 'events', 'fullVideos', 'shortVideos'].forEach(key => {
+  ['streams', 'events', 'releases', 'fullVideos', 'shortVideos'].forEach(key => {
     (dataObj && Array.isArray(dataObj[key]) ? dataObj[key] : []).forEach(item => {
       if (!item || typeof item !== 'object') return;
       ['thumb', 'thumbUrl'].forEach(field => {
@@ -251,6 +260,7 @@ function buildSeparatedExportPlan(sourceData) {
   processAnyField(cloned.events, 'ev');
   processAnyField(cloned.fullVideos, 'fv');
   processAnyField(cloned.shortVideos, 'sv');
+  processAnyField(cloned.releases, 'rel');
 
   const jsonStr = JSON.stringify(cloned);
   const jsonBytes = new TextEncoder().encode(jsonStr);

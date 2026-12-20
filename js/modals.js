@@ -12,6 +12,7 @@ function toggleSortOrder(key) {
   else if (key === 'stream') { streamLogSortBy = 'date'; updateStreamDurationSortBtn(); renderStreamLogsTable(); }
   else if (key === 'setlist') filterSetlistDisplay();
   else if (key === 'setlistLog') renderSetlistLogsTable();
+  else if (key === 'release' && typeof renderReleaseBodyOnly === 'function') renderReleaseBodyOnly();
 }
 
 function openDetailModal(title, countText, bodyHtml) {
@@ -31,7 +32,8 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
       ['full', appData.fullVideos || []],
       ['short', appData.shortVideos || []],
       ['stream', appData.streams || []],
-      ['event', appData.events || []]
+      ['event', appData.events || []],
+      ['release', appData.releases || []]
     ];
     for (const [kind, arr] of pools) {
       const hit = arr.find(x => x && x._uid === recordUid);
@@ -49,6 +51,8 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
     if (st) return { kind: 'stream', item: st };
     const ev = (appData.events || []).find(x => x && String(x.thumb || '').trim() === src);
     if (ev) return { kind: 'event', item: ev };
+    const rel = (appData.releases || []).find(x => x && String(x.thumb || '').trim() === src);
+    if (rel) return { kind: 'release', item: rel };
   }
   return null;
 }
@@ -77,6 +81,18 @@ function buildLightboxCreditsHtml(found) {
     if (illust) credits.push(['Illustration', illust]);
     if (movie) credits.push(['Movie', movie]);
     if (mix) credits.push(['MIX', mix]);
+    if (typeof getLinkedReleasesForSongTitle === 'function') {
+      const linkedRels = getLinkedReleasesForSongTitle(item.title);
+      if (linkedRels.length > 0) {
+        extraHtml = `<div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="text-slate-400 shrink-0">収録リリース:</span>
+          ${linkedRels.map(({ release: rel, orderLabels }) => {
+            const ord = (orderLabels && orderLabels.length) ? ` (${orderLabels.join(',')})` : '';
+            return `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="px-2 py-0.5 rounded-[2px] bg-fuchsia-600/80 hover:bg-fuchsia-500 text-white font-bold cursor-pointer">${escapeHtml(cleanSingleLineField(rel.title))}${escapeHtml(ord)} ›</button>`;
+          }).join('')}
+        </div>`;
+      }
+    }
   } else if (kind === 'short') {
     subParts = [item.dateStr, item.category || 'Shortのみ', cleanVal(item.platform)].filter(Boolean);
     if (item.isExcluded) subParts.push('回数除外');
@@ -90,6 +106,18 @@ function buildLightboxCreditsHtml(found) {
     if (illust) credits.push(['Illustration', illust]);
     if (movie) credits.push(['Movie', movie]);
     if (mix) credits.push(['MIX', mix]);
+    if (typeof getLinkedReleasesForSongTitle === 'function') {
+      const linkedRels = getLinkedReleasesForSongTitle(item.title);
+      if (linkedRels.length > 0) {
+        extraHtml = `<div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="text-slate-400 shrink-0">収録リリース:</span>
+          ${linkedRels.map(({ release: rel, orderLabels }) => {
+            const ord = (orderLabels && orderLabels.length) ? ` (${orderLabels.join(',')})` : '';
+            return `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="px-2 py-0.5 rounded-[2px] bg-fuchsia-600/80 hover:bg-fuchsia-500 text-white font-bold cursor-pointer">${escapeHtml(cleanSingleLineField(rel.title))}${escapeHtml(ord)} ›</button>`;
+          }).join('')}
+        </div>`;
+      }
+    }
   } else if (kind === 'stream') {
     subParts = [item.dateStr, formatSecondsHMS(getStreamSeconds(item)), (item.tags || []).join(' / ')].filter(Boolean);
     if (item.isError) subParts.push('回数除外');
@@ -135,6 +163,30 @@ function buildLightboxCreditsHtml(found) {
       extraHtml = `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
         <span class="text-slate-300">当日のセットリスト：計${linkedSongs.length}曲</span>
         <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEventSetlistModal('${safeDate}', '${safeTitle}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedSongs.length}) を開く ›</button>
+      </div>`;
+    }
+  } else if (kind === 'release') {
+    const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(item) : [];
+    subParts = [item.dateStr, item.type || 'Release', tracks.length ? `全${tracks.length}曲` : ''].filter(Boolean);
+    if (item.isExcluded) subParts.push('回数除外');
+    const illust = cleanVal(item.illustrator);
+    const relCollabs = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
+    const note = cleanVal(item.note);
+    if (illust) credits.push(['Illustration', illust]);
+    if (relCollabs.length) credits.push(['参加・コラボ', relCollabs.join(', ')]);
+    if (note) credits.push(['メモ', note]);
+
+    if (tracks.length > 0) {
+      const safeUid = escapeJsAttr(item._uid);
+      const previewList = tracks.slice(0, 6).map((t, idx) =>
+        `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); jumpExplorerToSong('${escapeJsAttr(t.title)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-white/10 hover:bg-purple-600/80 text-slate-200 hover:text-white text-[10.5px] font-semibold cursor-pointer transition" title="クリックで楽曲カルテを開く"><span class="font-mono text-[9.5px] opacity-70">${idx + 1}.</span><span>${escapeHtml(t.title)}</span></button>`
+      ).join('');
+      extraHtml = `<div class="pt-2 border-t border-white/10 space-y-2 text-[11px]">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-300 font-bold">収録曲（計${tracks.length}曲 · クリックで楽曲カルテへ）</span>
+          <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openSingleReleaseModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">収録曲一覧を開く ›</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${previewList}${tracks.length > 6 ? `<span class="text-[10px] text-slate-400 self-center">ほか${tracks.length - 6}曲</span>` : ''}</div>
       </div>`;
     }
   }
@@ -207,6 +259,7 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
   if (linkEl) {
     if (linkUrl) {
       linkEl.href = linkUrl;
+      linkEl.textContent = (found && found.kind === 'release') ? '特設・配信を開く ↗' : '動画を開く ↗';
       linkEl.classList.remove('hidden');
     } else {
       linkEl.classList.add('hidden');
@@ -225,7 +278,7 @@ function openDirectRecordDetail(sourceKind, rawItem) {
     const src = String(info.largeThumbUrl || info.thumbUrl || '').trim();
     const linkUrl = String(info.linkUrl || rawItem.url || '').trim();
     openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
-  } else if (sourceKind === 'stream' || sourceKind === 'event') {
+  } else if (sourceKind === 'stream' || sourceKind === 'event' || sourceKind === 'release') {
     const src = String(rawItem.thumb || '').trim();
     const linkUrl = String(rawItem.url || '').trim();
     openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
@@ -563,6 +616,84 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
     }
     const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
     openDetailModal(title, `${sorted.length}件${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
+  } else if (kind === 'release') {
+    const sorted = (list || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
+    let html = '';
+    if (!sorted.length) {
+      html = '<div class="py-8 text-center text-slate-400">該当するリリースデータがありません</div>';
+    } else if (sorted.length === 1) {
+      const rel = sorted[0];
+      const cleanTitle = normalizeOneLineText(rel.title);
+      const tp = String(rel.type || 'Album').trim() || 'Album';
+      const tpCol = getReleaseTypeColor(tp);
+      const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+      const urlStr = String(rel.url || '').trim();
+      const illusts = splitPersonNames(rel.illustrator || '').filter(n => n && !/^(-|－)$/.test(n));
+      const relCollabs = splitPersonNames(rel.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+
+      html = `<div class="space-y-4">
+        <div class="flex flex-col sm:flex-row items-start gap-4 pb-3 sec-divider-b">
+          ${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, 'w-28 h-28 sm:w-36 sm:h-36', urlStr)}
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-bold text-slate-500">${escapeHtml(rel.dateStr || '')}</span>
+              ${renderColoredBadge(tp, tpCol)}
+              ${tracks.length ? `<span class="text-xs font-mono font-bold text-slate-400">全${tracks.length}曲</span>` : ''}
+            </div>
+            <div class="text-sm sm:text-base font-bold text-slate-900 break-words">${renderExcludedTitleHtml(cleanTitle, !!rel.isExcluded, '回数除外')}</div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              ${illusts.length ? `<span><span class="text-slate-400">Illustration:</span> ${illusts.map(c => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCreator('${escapeJsAttr(c)}', 'illustration')" class="font-bold text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`).join(', ')}</span>` : ''}
+              ${relCollabs.length ? `<span><span class="text-slate-400">参加:</span> ${relCollabs.map(p => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="font-bold text-sky-700 hover:underline cursor-pointer">${escapeHtml(p)}</button>`).join(', ')}</span>` : ''}
+              ${rel.note ? `<span class="text-slate-500">${escapeHtml(rel.note)}</span>` : ''}
+            </div>
+            ${urlStr ? `<div class="pt-1"><a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold">特設・配信ページを開く ↗</a></div>` : ''}
+          </div>
+        </div>
+        ${tracks.length ? `
+          <div>
+            <div class="text-[11px] font-bold text-slate-500 mb-1.5">収録曲リスト（曲名クリックでインデックスの楽曲カルテへ移動）</div>
+            <div class="divide-y divide-slate-100 sec-table-wrap">
+              ${tracks.map((tr, idx) => {
+                const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
+                const trCollabs = splitPersonNames(tr.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+                return `<div class="py-2 px-2 flex items-center justify-between gap-3 hover:bg-purple-50/40">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1 flex-wrap">
+                    <span class="w-10 font-mono text-[11px] font-bold text-purple-600 shrink-0">${escapeHtml(ordLbl)}</span>
+                    <button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="font-bold text-xs text-slate-800 hover:text-purple-700 hover:underline text-left cursor-pointer">${escapeHtml(tr.title)}</button>
+                    ${tr.composer ? `<span class="text-[10.5px] text-slate-400">Music: ${escapeHtml(tr.composer)}</span>` : ''}
+                    ${trCollabs.map(p => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')}
+                  </div>
+                  <button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="text-[10.5px] font-bold text-purple-700 hover:underline shrink-0 cursor-pointer">楽曲カルテ ▸</button>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+        ` : '<div class="py-4 text-center text-slate-400">収録曲リストは未登録です</div>'}
+      </div>`;
+    } else {
+      html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+        <table class="detail-modal-table w-full text-left">
+          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+            <tr><th class="py-1.5 px-2 w-14"></th><th class="py-1.5 px-2 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleDetailModalSortOrder()">リリース日${dateArrow}</th><th class="py-1.5 px-2">タイトル</th><th class="py-1.5 px-2">種別</th><th class="py-1.5 px-2 text-right">収録曲</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${sorted.map(rel => {
+              const cleanTitle = normalizeOneLineText(rel.title);
+              const tp = String(rel.type || 'Album').trim() || 'Album';
+              const trs = getReleaseEffectiveTracks(rel);
+              return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer">
+                <td class="py-1.5 px-2 w-14 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, 'w-11 h-11', rel.url || '')}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
+                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp">${escapeHtml(cleanTitle)}</div></td>
+                <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(tp, getReleaseTypeColor(tp))}</td>
+                <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-purple-700 font-bold">${trs.length}曲 ›</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    }
+    openDetailModal(title, `${sorted.length}作`, html);
   } else if (kind === 'setlist') {
     const sorted = (list || []).slice().sort((a, b) => compareSetlistRowsByDateAndOrder(a, b, sortOrder));
 
@@ -690,6 +821,11 @@ function showStreamDetailModal(title, list, opts = {}) {
 
 function showVideoDetailModal(title, list, mode, opts = {}) {
   detailModalState = { kind: 'video', title, list: list || [], mode, opts: opts || {}, sortOrder: 'desc' };
+  renderCurrentDetailModal(false);
+}
+
+function showReleaseDetailModal(title, list, opts = {}) {
+  detailModalState = { kind: 'release', title, list: list || [], mode: '', opts: opts || {}, sortOrder: 'desc' };
   renderCurrentDetailModal(false);
 }
 
@@ -889,7 +1025,8 @@ function setupEditThumbDrag(box, imgEl) {
     const natH = imgEl.naturalHeight || 0;
     if (!natW || !natH) return;
     const boxRect = box.getBoundingClientRect();
-    const boxRatio = (boxRect.width && boxRect.height) ? (boxRect.width / boxRect.height) : (16 / 9);
+    const fallbackRatio = box.classList.contains('aspect-square') ? 1 : (16 / 9);
+    const boxRatio = (boxRect.width && boxRect.height) ? (boxRect.width / boxRect.height) : fallbackRatio;
     const imgRatio = natW / natH;
     const canDragY = imgRatio < boxRatio - 0.03;
     const canDragX = imgRatio > boxRatio + 0.03;
@@ -1060,9 +1197,13 @@ function processEditThumbBlob(blob, sourceLabel = '画像') {
         currentEditThumbPosX = 50;
         currentEditThumbPosY = 50;
         const kb = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
-        const isTall = (h / Math.max(1, w)) > (9 / 16 + 0.03);
-        const guide = isTall
-          ? `${sourceLabel}を高画質WebPで読み込みました（${w}×${h}px / 約${kb}KB）。上の画像を上下にドラッグして表示範囲を選んでください。`
+        const boxEl = document.getElementById('editThumbPreviewBox');
+        const isSquareBox = !!(boxEl && boxEl.classList.contains('aspect-square'));
+        const targetRatio = isSquareBox ? 1 : (16 / 9);
+        const imgRatio = w / Math.max(1, h);
+        const needsCropDrag = Math.abs(imgRatio - targetRatio) > 0.04;
+        const guide = needsCropDrag
+          ? `${sourceLabel}を高画質WebPで読み込みました（${w}×${h}px / 約${kb}KB）。${isSquareBox ? '正方形枠' : 'プレビュー枠'}をドラッグして表示位置を調整できます。`
           : `${sourceLabel}を高画質WebPで読み込みました（${w}×${h}px / 約${kb}KB）。フォルダ保存時に外部WebPファイルとして出力されます。`;
         updateEditThumbPreviewUI(dataUrl, guide, '50% 50%');
         showToast(`🖼️ ${sourceLabel}を貼り付けました（約${kb}KB）`);

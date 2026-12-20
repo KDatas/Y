@@ -397,6 +397,36 @@ function sanitizeLoadedDataCollections(dataObj) {
       cleanFields(e, ['title', 'dateStr', 'sortKey', 'type', 'channel', 'collab']);
     });
   }
+  if (!Array.isArray(dataObj.releases)) {
+    dataObj.releases = [];
+  } else {
+    dataObj.releases.forEach(rel => {
+      if (!rel || typeof rel !== 'object') return;
+      ensureUniqueUid(rel, 'rel');
+      cleanFields(rel, ['title', 'dateStr', 'sortKey', 'type', 'collab', 'illustrator', 'url', 'note']);
+      if (Array.isArray(rel.tracks)) {
+        rel.tracks = rel.tracks
+          .filter(t => t && typeof t === 'object')
+          .map((t, idx) => {
+            const ord = t.order !== undefined && t.order !== null && String(t.order).trim() !== ''
+              ? parseTrackOrderInput(t.order) || String(t.order).trim()
+              : (idx + 1);
+            const rec = {
+              order: ord,
+              title: cleanSingleLineField(t.title)
+            };
+            const comp = cleanSingleLineField(t.composer);
+            const col = cleanSingleLineField(t.collab);
+            if (comp) rec.composer = comp;
+            if (col) rec.collab = col;
+            return rec;
+          })
+          .filter(t => t.title !== '');
+      } else {
+        rel.tracks = [];
+      }
+    });
+  }
   return dataObj;
 }
 
@@ -1092,4 +1122,167 @@ function openStreamSetlistModal(streamUid) {
   if (typeof openDetailModal === 'function') {
     openDetailModal(`${sDate} ${cleanTitle} Setlist`, `${songs.length}曲`, html);
   }
+}
+
+// -------------------------------------------------------------------------
+// リリース（正方形ジャケット描画 ＆ 収録曲⇔楽曲名クロスリンク用ヘルパー）
+// -------------------------------------------------------------------------
+const FIXED_RELEASE_TYPE_COLORS = {
+  'Album': '#c026d3',
+  'Full Album': '#c026d3',
+  'Mini Album': '#9333ea',
+  'EP': '#7c3aed',
+  'Single': '#2563eb',
+  'Digital': '#0ea5e9',
+  'Digital Single': '#0ea5e9',
+  'Compilation': '#ec4899',
+  'Blu-ray / DVD': '#0d9488',
+  'Other': '#64748b'
+};
+
+function getReleaseTypeColor(type) {
+  const k = String(type || 'Album').trim();
+  if (!k) return '#c026d3';
+  for (const [key, val] of Object.entries(FIXED_RELEASE_TYPE_COLORS)) {
+    if (key.toLowerCase() === k.toLowerCase()) return val;
+  }
+  if (/album|アルバム/i.test(k)) return '#c026d3';
+  if (/ep/i.test(k)) return '#7c3aed';
+  if (/single|シングル/i.test(k)) return '#2563eb';
+  if (/digital|配信/i.test(k)) return '#0ea5e9';
+  if (/comp|コンピ|参加/i.test(k)) return '#ec4899';
+  return hashColor(k);
+}
+
+function normalizeSongCrossKey(rawTitle) {
+  const orig = String(rawTitle || '').normalize('NFKC').trim();
+  if (!orig) return '';
+  let s = orig.toLowerCase();
+  s = s.replace(/[（(][^）)]*(?:cover|solo|collab|original|live|short|mv|ver\.?|version|arrange|inst|歌ってみた|カバー|オリジナル)[^）)]*[）)]/gi, '');
+  s = s.replace(/【[^】]*(?:歌ってみた|カバー|オリジナル|short|mv)[^】]*】/gi, '');
+  s = s.replace(/#\s*shorts?\b/gi, '');
+  s = s.replace(/\bshorts?\b/gi, '');
+  s = s.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  s = s.replace(/[\s\u3000\r\n!！?？「」『』【】()（）\[\]・.,、。~〜ー\-_…'"\x60\/／♪♫♬♩☆★♡♥❤]+/g, '');
+  return s || orig.toLowerCase().replace(/[\s\u3000]+/g, '');
+}
+
+function formatReleaseTrackOrderLabel(ord, fallbackIdx = 0) {
+  if (ord === null || ord === undefined || String(ord).trim() === '') {
+    return fallbackIdx > 0 ? `Tr.${String(fallbackIdx).padStart(2, '0')}` : '';
+  }
+  const s = String(ord).trim().normalize('NFKC');
+  if (/^\d+$/.test(s)) return `Tr.${s.padStart(2, '0')}`;
+  return s;
+}
+
+function getReleaseEffectiveTracks(rel) {
+  if (!rel) return [];
+  if (Array.isArray(rel.tracks) && rel.tracks.length > 0) {
+    return rel.tracks
+      .map((t, idx) => ({
+        order: (t && t.order !== undefined && t.order !== null && String(t.order).trim() !== '') ? t.order : (idx + 1),
+        title: cleanSingleLineField(t && t.title),
+        collab: cleanSingleLineField(t && t.collab),
+        composer: cleanSingleLineField(t && t.composer),
+        isImplicit: false
+      }))
+      .filter(t => t.title !== '');
+  }
+  // Single / Digital で収録曲行が未入力の場合はリリースタイトル自体を1曲目として自動認識
+  if (rel.title && /single|シングル|digital|配信/i.test(String(rel.type || ''))) {
+    return [{
+      order: 1,
+      title: cleanSingleLineField(rel.title),
+      collab: cleanSingleLineField(rel.collab || ''),
+      composer: '',
+      isImplicit: true
+    }];
+  }
+  return [];
+}
+
+function getReleaseCollabPartners(rel) {
+  if (!rel) return [];
+  const set = new Set();
+  splitPersonNames(rel.collab || '').forEach(n => {
+    const c = cleanSingleLineField(n);
+    if (c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c)) set.add(c);
+  });
+  getReleaseEffectiveTracks(rel).forEach(t => {
+    splitPersonNames(t.collab || '').forEach(n => {
+      const c = cleanSingleLineField(n);
+      if (c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c)) set.add(c);
+    });
+  });
+  return Array.from(set);
+}
+
+let _songLinkedReleasesMapCache = null;
+let _songLinkedReleasesScheduled = false;
+
+function getSongLinkedReleasesMap() {
+  if (_songLinkedReleasesMapCache) return _songLinkedReleasesMapCache;
+  const map = {};
+  const releases = (typeof appData !== 'undefined' && appData && Array.isArray(appData.releases)) ? appData.releases : [];
+  releases.forEach(rel => {
+    if (!rel) return;
+    const tracks = getReleaseEffectiveTracks(rel);
+    tracks.forEach((tr, idx) => {
+      const k = normalizeSongCrossKey(tr.title);
+      if (!k) return;
+      if (!map[k]) map[k] = [];
+      const existing = map[k].find(x => x.release._uid === rel._uid);
+      const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
+      if (existing) {
+        if (ordLbl && !existing.orderLabels.includes(ordLbl)) existing.orderLabels.push(ordLbl);
+      } else {
+        map[k].push({
+          release: rel,
+          track: tr,
+          orderLabels: ordLbl ? [ordLbl] : []
+        });
+      }
+    });
+  });
+  Object.values(map).forEach(arr => {
+    arr.sort((a, b) => String(b.release.sortKey || '').localeCompare(String(a.release.sortKey || '')));
+  });
+  _songLinkedReleasesMapCache = map;
+  if (!_songLinkedReleasesScheduled && typeof requestAnimationFrame === 'function') {
+    _songLinkedReleasesScheduled = true;
+    requestAnimationFrame(() => {
+      _songLinkedReleasesMapCache = null;
+      _songLinkedReleasesScheduled = false;
+    });
+  }
+  return map;
+}
+
+function getLinkedReleasesForSongTitle(rawSongTitle) {
+  const k = normalizeSongCrossKey(rawSongTitle);
+  if (!k) return [];
+  const map = getSongLinkedReleasesMap();
+  return map[k] || [];
+}
+
+function renderReleaseThumbHtml(thumbPath, title = '', thumbPos = '', recordUid = '', sizeCls = 'w-14 h-14 sm:w-16 sm:h-16', linkUrl = '') {
+  const src = String(thumbPath || '').trim();
+  const safeTitle = escapeHtml(title || 'ジャケット画像');
+  const safeTitleJs = escapeJsAttr(title || 'ジャケット画像');
+  const safeUidJs = escapeJsAttr(recordUid || '');
+  const safeLinkJs = escapeJsAttr(linkUrl || '');
+  if (!src) {
+    if (recordUid) {
+      return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('', '${safeTitleJs}', '${safeLinkJs}', '${safeUidJs}')" title="クリックでリリース詳細を表示" class="modal-thumb-sharp ${sizeCls} aspect-square rounded-none bg-fuchsia-50/80 hover:bg-fuchsia-100/80 flex flex-col items-center justify-center text-[9px] font-bold text-fuchsia-700 shrink-0 cursor-pointer"><span>RELEASE</span></button>`;
+    }
+    return `<div class="modal-thumb-sharp ${sizeCls} aspect-square rounded-none bg-fuchsia-50/60 flex items-center justify-center text-[9px] font-bold text-fuchsia-600 shrink-0 select-none">RELEASE</div>`;
+  }
+  const safeSrc = escapeHtml(src);
+  const safeSrcJs = escapeJsAttr(src);
+  const posStyle = thumbPos ? `object-position:${normalizeThumbPos(thumbPos)};` : '';
+  return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeSrcJs}', '${safeTitleJs}', '${safeLinkJs}', '${safeUidJs}')" title="クリックでジャケット拡大・収録曲表示" class="modal-thumb-sharp group relative block ${sizeCls} aspect-square rounded-none overflow-hidden bg-transparent shrink-0 cursor-pointer">
+    <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full rounded-none object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+    <div class="hidden w-full h-full flex items-center justify-center bg-fuchsia-50/80 text-[9px] font-bold text-fuchsia-700">RELEASE</div>
+  </button>`;
 }

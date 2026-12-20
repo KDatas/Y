@@ -3,7 +3,7 @@
 // =========================================================================
 function getAvailableYears() {
   const ySet = new Set();
-  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events].forEach(arr => {
+  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases].forEach(arr => {
     (arr || []).forEach(item => {
       if (item && typeof item.year === 'number' && item.year >= MIN_VISUAL_YEAR) {
         ySet.add(item.year);
@@ -81,7 +81,8 @@ function getActiveMonthDivisor(streams, fulls, shorts, setlists, events) {
     ...(appData.fullVideos || []),
     ...(appData.shortVideos || []),
     ...(appData.setlist || []),
-    ...(appData.events || [])
+    ...(appData.events || []),
+    ...(appData.releases || [])
   ];
 
   // 全期間：最古データ日〜最新データ日（今日以前）の総日数を平均1か月日数(365.2425/12)で換算
@@ -145,7 +146,7 @@ function switchTab(tabId) {
     setAutoCalFullscreen(false);
   }
   activeTab = tabId;
-  const tabs = ['overview', 'event', 'music', 'streaming', 'singing', 'archive', 'calendar', 'explorer'];
+  const tabs = ['overview', 'event', 'music', 'streaming', 'singing', 'release', 'archive', 'calendar', 'explorer'];
   tabs.forEach(t => {
     const sec = document.getElementById(`tab-${t}`);
     const btn = document.getElementById(`tabBtn-${t}`);
@@ -177,6 +178,7 @@ function renderActiveTab() {
     else if (activeTab === 'music') renderMusicSection();
     else if (activeTab === 'streaming') renderStreamingSection();
     else if (activeTab === 'singing') renderSingingSection();
+    else if (activeTab === 'release') renderReleaseSection();
     else if (activeTab === 'archive') renderArchiveSection();
     else if (activeTab === 'calendar') renderAutoCalendarSection();
     else if (activeTab === 'explorer') renderExplorerSection();

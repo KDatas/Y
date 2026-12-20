@@ -233,6 +233,7 @@ function buildExplorerSongCatalog() {
   const setlists = filterExplorerArrayByScope(appData.setlist);
   const fulls = filterExplorerArrayByScope(appData.fullVideos);
   const shorts = filterExplorerArrayByScope(appData.shortVideos);
+  const releases = filterExplorerArrayByScope(appData.releases);
 
   // 期間絞り込み時でも楽曲クレジット（Music等）が欠けないよう全期間の動画クレジットも参照マップ化
   const videoCreditsBySongKey = {};
@@ -257,6 +258,23 @@ function buildExplorerSongCatalog() {
   };
   (appData.fullVideos || []).forEach(collectVidCredits);
   (appData.shortVideos || []).forEach(collectVidCredits);
+  (appData.releases || []).forEach(rel => {
+    if (!rel) return;
+    getReleaseEffectiveTracks(rel).forEach(tr => {
+      const k = normalizeExplorerSongKey(tr.title);
+      if (!k) return;
+      if (!videoCreditsBySongKey[k]) {
+        videoCreditsBySongKey[k] = { composers: new Set(), illustrators: new Set(), movies: new Set(), mixers: new Set() };
+      }
+      const bucket = videoCreditsBySongKey[k];
+      if (tr.composer && !/^(-|－)$/.test(tr.composer)) {
+        splitPersonNames(tr.composer).forEach(n => { if (n) bucket.composers.add(n.trim()); });
+      }
+      if (rel.illustrator && !/^(-|－)$/.test(rel.illustrator)) {
+        splitPersonNames(rel.illustrator).forEach(n => { if (n) bucket.illustrators.add(n.trim()); });
+      }
+    });
+  });
 
   const map = {};
   const ensureGroup = (key) => {
@@ -268,8 +286,10 @@ function buildExplorerSongCatalog() {
         allTitlesSet: new Set(),
         collabsSet: new Set(),
         setlistRows: [],
+        releases: [],
         fullVideos: [],
         shortVideos: [],
+        releaseEntries: [],
         validSetlistCount: 0,
         liveCount: 0,
         streamSingCount: 0,
@@ -395,10 +415,42 @@ function buildExplorerSongCatalog() {
     }
   });
 
+  releases.forEach(rel => {
+    if (!rel) return;
+    const relLevelCollabs = splitPersonNames(rel.collab || '').filter(p => !isExplorerSelfPerson(p));
+    const tracks = getReleaseEffectiveTracks(rel);
+    tracks.forEach((tr, idx) => {
+      const t = cleanSingleLineField(tr.title);
+      if (!t) return;
+      const k = normalizeExplorerSongKey(t);
+      if (!k) return;
+      const grp = ensureGroup(k);
+      grp.allTitlesSet.add(t);
+      const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
+      const existing = grp.releaseEntries.find(x => x.release._uid === rel._uid);
+      if (existing) {
+        if (ordLbl && !existing.orderLabels.includes(ordLbl)) existing.orderLabels.push(ordLbl);
+      } else {
+        grp.releaseEntries.push({
+          release: rel,
+          track: tr,
+          orderLabels: ordLbl ? [ordLbl] : []
+        });
+      }
+      relLevelCollabs.forEach(p => grp.collabsSet.add(p.trim()));
+      splitPersonNames(tr.collab || '').filter(p => !isExplorerSelfPerson(p)).forEach(p => grp.collabsSet.add(p.trim()));
+      if (!rel.isExcluded) {
+        updateActivityBounds(grp, rel.dateStr, rel.sortKey);
+      }
+    });
+  });
+
   const list = Object.values(map).map(grp => {
     const slEntries = Object.entries(grp.slTitleCounts).sort((a, b) => b[1] - a[1]);
     if (slEntries.length) {
       grp.displayTitle = slEntries[0][0];
+    } else if (grp.releaseEntries.length) {
+      grp.displayTitle = cleanSingleLineField(grp.releaseEntries[0].track.title);
     } else if (grp.fullVideos.length) {
       grp.displayTitle = cleanSingleLineField(grp.fullVideos[0].title);
     } else if (grp.shortVideos.length) {
@@ -408,13 +460,14 @@ function buildExplorerSongCatalog() {
     }
 
     if (!grp.latestActivitySortKey) {
-      [...grp.setlistRows, ...grp.fullVideos, ...grp.shortVideos].forEach(it => {
+      [...grp.setlistRows, ...grp.fullVideos, ...grp.shortVideos, ...grp.releaseEntries.map(e => e.release)].forEach(it => {
         updateActivityBounds(grp, it.dateStr, it.sortKey);
       });
     }
 
     grp.hasFull = grp.fullVideos.length > 0;
     grp.hasShort = grp.shortVideos.length > 0;
+    grp.hasRelease = grp.releaseEntries.length > 0;
 
     const vc = videoCreditsBySongKey[grp.key];
     grp.composers = vc ? Array.from(vc.composers) : [];
@@ -433,6 +486,8 @@ function buildExplorerSongCatalog() {
       ...grp.collabs,
       grp.hasFull ? 'full mv' : '',
       grp.hasShort ? 'short shorts' : '',
+      grp.hasRelease ? 'release album single ep リリース 収録' : '',
+      ...grp.releaseEntries.map(e => `${e.release.title || ''} ${e.release.type || ''} ${e.release.dateStr || ''}`),
       ...grp.fullVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.type || ''} ${v.platform || ''}`),
       ...grp.shortVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.category || ''} ${v.platform || ''}`),
       ...grp.setlistRows.map(r => `${r.streamTitle || ''} ${r.dateStr || ''} ${r.trackOrder || ''}`)
@@ -453,6 +508,7 @@ function buildExplorerCollabCatalog() {
   const fulls = filterExplorerArrayByScope(appData.fullVideos);
   const shorts = filterExplorerArrayByScope(appData.shortVideos);
   const setlists = filterExplorerArrayByScope(appData.setlist);
+  const releases = filterExplorerArrayByScope(appData.releases);
 
   const map = {};
   const ensurePartner = (name) => {
@@ -557,9 +613,20 @@ function buildExplorerCollabCatalog() {
     });
   });
 
+  releases.forEach(rel => {
+    if (!rel) return;
+    const partners = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
+    partners.forEach(p => {
+      const rec = ensurePartner(p);
+      if (!rec) return;
+      if (!rec.releases.includes(rel)) rec.releases.push(rel);
+      if (!rel.isExcluded) recordBoundsAndYear(rec, rel.year, rel.dateStr, rel.sortKey, 'Release', '#c026d3', true);
+    });
+  });
+
   return Object.values(map).map(rec => {
     if (!rec.latestSortKey) {
-      [...rec.streams, ...rec.fullVideos, ...rec.shortVideos, ...rec.setlistRows].forEach(it => {
+      [...rec.streams, ...rec.fullVideos, ...rec.shortVideos, ...rec.setlistRows, ...rec.releases].forEach(it => {
         recordBoundsAndYear(rec, it.year, it.dateStr, it.sortKey);
       });
     }
@@ -574,14 +641,16 @@ function buildExplorerCollabCatalog() {
       const dPart = sk.split('__')[0];
       if (!streamDates.has(dPart)) extraSingSessions += 1;
     });
-    rec.totalActivityCount = rec.videoCount + rec.streams.length + extraSingSessions;
+    rec.releaseCount = rec.releases.length;
+    rec.totalActivityCount = rec.videoCount + rec.streams.length + extraSingSessions + rec.releaseCount;
 
     const searchParts = [
       rec.name,
       ...rec.fullVideos.map(v => `${v.title || ''} ${v.composer || ''}`),
       ...rec.shortVideos.map(v => `${v.title || ''} ${v.composer || ''}`),
       ...rec.streams.map(s => `${s.title || ''} ${(s.tags || []).join(' ')}`),
-      ...rec.setlistRows.map(r => `${r.title || ''} ${r.streamTitle || ''}`)
+      ...rec.setlistRows.map(r => `${r.title || ''} ${r.streamTitle || ''}`),
+      ...rec.releases.map(rel => `${rel.title || ''} ${rel.type || ''}`)
     ];
     rec.searchHay = searchParts.join(' ').normalize('NFKC').toLowerCase();
     return rec;
@@ -601,6 +670,7 @@ const EXPLORER_CREDIT_ROLE_META = {
 function buildExplorerCreditCatalog() {
   const fulls = filterExplorerArrayByScope(appData.fullVideos);
   const shorts = filterExplorerArrayByScope(appData.shortVideos);
+  const releases = filterExplorerArrayByScope(appData.releases);
 
   const map = {};
   const ensureCreator = (rawName) => {
@@ -648,8 +718,8 @@ function buildExplorerCreditCatalog() {
         }
         const sk = String(v.sortKey || '').slice(0, 8);
         const ds = String(v.dateStr || '').split(' ')[0];
-        const mLabel = mode === 'full' ? 'Full' : 'Short';
-        const mCol = mode === 'full' ? '#7c3aed' : '#2563eb';
+        const mLabel = mode === 'full' ? 'Full' : (mode === 'release' ? 'Release' : 'Short');
+        const mCol = mode === 'full' ? '#7c3aed' : (mode === 'release' ? '#c026d3' : '#2563eb');
         if (sk && ds) {
           if (!rec.firstSortKey || sk < rec.firstSortKey) {
             rec.firstSortKey = sk; rec.firstDateStr = ds;
@@ -680,6 +750,14 @@ function buildExplorerCreditCatalog() {
     registerVideoRole('short', v, 'mix', v.mix);
   });
 
+  releases.forEach(rel => {
+    if (!rel) return;
+    registerVideoRole('release', rel, 'illustration', rel.illustrator);
+    getReleaseEffectiveTracks(rel).forEach(tr => {
+      if (tr.composer) registerVideoRole('release', rel, 'music', tr.composer);
+    });
+  });
+
   return Object.values(map).map(rec => {
     rec.works = Object.values(rec.worksByUid).map(w => ({
       ...w,
@@ -697,6 +775,7 @@ function buildExplorerCreditCatalog() {
     }
     rec.fullWorkCount = rec.works.filter(w => w.mode === 'full').length;
     rec.shortWorkCount = rec.works.filter(w => w.mode === 'short').length;
+    rec.releaseWorkCount = rec.works.filter(w => w.mode === 'release').length;
     rec.totalWorkCount = rec.works.length;
     const roleLabels = ['music', 'illustration', 'movie', 'mix']
       .filter(rk => rec.roleCounts[rk] > 0)
@@ -759,6 +838,7 @@ function syncExplorerTopControlsUI() {
         { key: 'karaoke', label: 'カラオケ' },
         { key: 'full',    label: 'Full' },
         { key: 'short',   label: 'Short' },
+        { key: 'release', label: 'Release' },
         { key: 'collab',  label: 'コラボ' }
       ];
     } else if (explorerMode === 'collab') {
@@ -767,7 +847,8 @@ function syncExplorerTopControlsUI() {
         { key: 'all',     label: 'すべて' },
         { key: 'video',   label: '動画あり' },
         { key: 'stream',  label: '配信あり' },
-        { key: 'singing', label: '歌唱あり' }
+        { key: 'singing', label: '歌唱あり' },
+        { key: 'release', label: 'Release' }
       ];
     } else {
       curFilter = explorerCreditFilter;
@@ -1039,6 +1120,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
       if (explorerSongFilter === 'karaoke' && g.karaokeCount === 0) return false;
       if (explorerSongFilter === 'full' && !g.hasFull) return false;
       if (explorerSongFilter === 'short' && !g.hasShort) return false;
+      if (explorerSongFilter === 'release' && !g.hasRelease) return false;
       if (explorerSongFilter === 'collab' && g.collabs.length === 0) return false;
       if (qTokens.length) {
         const hitTokens = qTokens.every(tok => g.searchHay.includes(tok));
@@ -1094,6 +1176,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
         // Full・Shortは項目ラベルのみ表示（回数カウントは表示しない）
         if (g.hasFull) tags.push(`<span class="text-fuchsia-700 font-bold">Full</span>`);
         if (g.hasShort) tags.push(`<span class="text-pink-600 font-semibold">Short</span>`);
+        if (g.hasRelease) tags.push(`<span class="text-fuchsia-600 font-bold">Release</span>`);
 
         const dispDate = g.latestDateStr || g.latestActivityDateStr || '';
         const countHtml = g.validSetlistCount > 0
@@ -1117,6 +1200,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
       if (explorerCollabFilter === 'video' && c.videoCount === 0) return false;
       if (explorerCollabFilter === 'stream' && c.streams.length === 0) return false;
       if (explorerCollabFilter === 'singing' && c.setlistRows.length === 0) return false;
+      if (explorerCollabFilter === 'release' && c.releaseCount === 0) return false;
       if (qTokens.length) {
         if (!qTokens.every(tok => c.searchHay.includes(tok))) return false;
       }
@@ -1162,6 +1246,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
         if (c.shortVideos.length > 0) parts.push(`<span class="text-pink-600 font-semibold">Short ${c.shortVideos.length}</span>`);
         if (c.streams.length > 0) parts.push(`<span class="text-purple-700 font-semibold">配信 ${c.streams.length}</span>`);
         if (c.setlistSongCount > 0) parts.push(`<span class="text-amber-700 font-semibold">歌唱 ${c.setlistSongCount}曲</span>`);
+        if (c.releaseCount > 0) parts.push(`<span class="text-fuchsia-600 font-bold">Release ${c.releaseCount}</span>`);
 
         return `<button type="button" onclick="selectExplorerItemByIdx(${idx})" class="w-full py-2 px-2 text-left transition cursor-pointer ${active ? 'exp-dir-item-active' : 'hover:bg-purple-50/40'}">
           <div class="flex items-baseline justify-between gap-2">
@@ -1323,6 +1408,69 @@ function buildExplorerSongDetailHtml(song) {
   const extraBadgesRowHtml = metaTagsRowParts.length
     ? `<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">${metaTagsRowParts.join('')}</div>`
     : '';
+
+  // 0. 収録リリース（正方形ジャケット ＆ トラック番号 ＆ 詳細連動）
+  const releaseEntries = (song.releaseEntries || []).slice().sort((a, b) =>
+    String(b.release.sortKey || '').localeCompare(String(a.release.sortKey || ''))
+  );
+  let releasesSectionHtml = '';
+  if (releaseEntries.length > 0) {
+    releasesSectionHtml = `
+      <div class="space-y-1.5 pb-3.5 sec-divider-b">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-800">収録リリース</h4>
+        </div>
+        <div class="sec-table-wrap">
+          <div class="exp-table-scroll max-h-56 custom-scroll">
+            <table class="w-full text-[11px] text-left">
+              <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+                <tr>
+                  <th class="py-1.5 px-2 w-16"></th>
+                  <th class="py-1.5 px-2">リリース日</th>
+                  <th class="py-1.5 px-2">種別 / 曲順</th>
+                  <th class="py-1.5 px-2">リリース名</th>
+                  <th class="py-1.5 px-2">クレジット / 備考</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${releaseEntries.map(({ release: rel, track: tr, orderLabels }) => {
+                  const excl = !!rel.isExcluded;
+                  const cleanRelTitle = cleanSingleLineField(rel.title || '(無題)');
+                  const relUrl = String(rel.url || '').trim();
+                  const tp = String(rel.type || 'Album').trim() || 'Album';
+                  const ordText = (orderLabels && orderLabels.length) ? orderLabels.join(', ') : '';
+                  const titleInner = renderExcludedTitleHtml(cleanRelTitle, excl, '回数除外');
+                  const titleCell = relUrl
+                    ? `<a href="${escapeHtml(relUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500">↗</span></a>`
+                    : titleInner;
+                  const metaParts = [
+                    tr && tr.composer ? `Music:${tr.composer}` : '',
+                    (tr && tr.collab) || rel.collab ? `参加:${(tr && tr.collab) || rel.collab}` : '',
+                    rel.illustrator ? `Illust:${rel.illustrator}` : '',
+                    rel.note || ''
+                  ].filter(Boolean).join(' · ');
+
+                  return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックでリリースの全収録曲・詳細を表示">
+                    <td class="py-1.5 px-2 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanRelTitle, rel.thumbPos, rel._uid, 'w-12 h-12', relUrl)}</td>
+                    <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
+                    <td class="py-1.5 px-2 whitespace-nowrap">
+                      <div class="flex items-center gap-1.5">
+                        ${renderColoredBadge(`Release · ${tp}`, getReleaseTypeColor(tp))}
+                        ${ordText ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 font-mono text-[10px] font-bold">${escapeHtml(ordText)}</span>` : ''}
+                      </div>
+                    </td>
+                    <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">${titleCell}</td>
+                    <td class="py-1.5 px-2 text-slate-500 whitespace-nowrap">
+                      <div class="truncate max-w-[14rem]" title="${escapeHtml(metaParts)}">${escapeHtml(metaParts || '-')}</div>
+                    </td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+  }
 
   // 1. 投稿動画（Full / Short 項目自体は表示し、本数カウント表示は省く）
   const allVideos = [
@@ -1535,6 +1683,7 @@ function buildExplorerSongDetailHtml(song) {
       ${extraBadgesRowHtml}
     </div>
 
+    ${releasesSectionHtml}
     ${videosSectionHtml}
     ${setlistSectionHtml}
   `;
@@ -1576,17 +1725,26 @@ function buildExplorerCollabDetailHtml(partner) {
   }).sort((a, b) => compareSetlistRowsByDateAndOrder(a, b, sortDir));
   _expCurrentCollabSetlistRows = filteredSetlists;
 
+  const filteredReleases = (partner.releases || []).filter(rel => {
+    if (!innerQ) return true;
+    const trText = getReleaseEffectiveTracks(rel).map(t => `${t.title} ${t.collab || ''}`).join(' ');
+    return `${rel.title || ''} ${rel.type || ''} ${rel.collab || ''} ${rel.dateStr || ''} ${trText}`.normalize('NFKC').toLowerCase().includes(innerQ);
+  }).sort(cmpKey);
+
   const isAllCat = explorerCollabDetailCat === 'all';
+  const showReleases = (isAllCat || explorerCollabDetailCat === 'release') && filteredReleases.length > 0;
   const showVideos = (isAllCat || explorerCollabDetailCat === 'video') && allPartnerVideos.length > 0;
   const showStreams = (isAllCat || explorerCollabDetailCat === 'stream') && filteredStreams.length > 0;
   const showSingings = (isAllCat || explorerCollabDetailCat === 'singing') && filteredSetlists.length > 0;
 
-  const visibleSecCnt = (showVideos ? 1 : 0) + (showStreams ? 1 : 0) + (showSingings ? 1 : 0);
+  const visibleSecCnt = (showReleases ? 1 : 0) + (showVideos ? 1 : 0) + (showStreams ? 1 : 0) + (showSingings ? 1 : 0);
+  const releaseCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('release');
   const videoCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('video');
   const streamCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('stream');
   const singingCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('singing');
 
   const openSecCnt =
+    (showReleases && !releaseCollapsed ? 1 : 0) +
     (showVideos && !videoCollapsed ? 1 : 0) +
     (showStreams && !streamCollapsed ? 1 : 0) +
     (showSingings && !singingCollapsed ? 1 : 0);
@@ -1759,7 +1917,48 @@ function buildExplorerCollabDetailHtml(partner) {
       </div>`}
     </div>` : '';
 
-  const nothingShown = !showVideos && !showStreams && !showSingings;
+  const releasesBlockHtml = showReleases ? `
+    <div class="space-y-1.5">
+      ${buildCollabSecHeader('release', `参加リリース（${filteredReleases.length}作）`, 'release')}
+      ${releaseCollapsed ? '' : `
+      <div class="sec-table-wrap">
+        <div class="exp-table-scroll ${tableMaxHCls} custom-scroll">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+              <tr>
+                <th class="py-1.5 px-2 w-16"></th>
+                <th class="py-1.5 px-2">リリース日</th>
+                <th class="py-1.5 px-2">種別</th>
+                <th class="py-1.5 px-2">リリース名</th>
+                <th class="py-1.5 px-2">関連収録曲</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filteredReleases.map(rel => {
+                const cleanTitle = cleanSingleLineField(rel.title || '(無題)');
+                const tp = String(rel.type || 'Album').trim() || 'Album';
+                const tracks = getReleaseEffectiveTracks(rel);
+                const partnerTracks = tracks.filter(t => splitPersonNames(t.collab || '').includes(partner.name));
+                const dispTracks = partnerTracks.length ? partnerTracks : tracks.slice(0, 3);
+                return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer">
+                  <td class="py-1.5 px-2 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, 'w-12 h-12', rel.url || '')}</td>
+                  <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
+                  <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(`Release · ${tp}`, getReleaseTypeColor(tp))}</td>
+                  <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">${escapeHtml(cleanTitle)}</td>
+                  <td class="py-1.5 px-2 whitespace-nowrap">
+                    <div class="flex flex-wrap gap-1">
+                      ${dispTracks.map(t => `<button type="button" onclick="event.stopPropagation(); jumpExplorerToSong('${escapeJsAttr(t.title)}')" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[9.5px] font-bold cursor-pointer">${escapeHtml(t.title)} ▸</button>`).join('') || '<span class="text-slate-300">-</span>'}
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`}
+    </div>` : '';
+
+  const nothingShown = !showReleases && !showVideos && !showStreams && !showSingings;
 
   return `
     <div class="pb-3 sec-divider-b space-y-2">
@@ -1817,6 +2016,7 @@ function buildExplorerCollabDetailHtml(partner) {
         <button type="button" onclick="setExplorerCollabDetailCat('video')" class="${explorerCollabDetailCat === 'video' ? 'seg-sm-on' : 'seg-sm-off'}">動画 (${partner.videoCount})</button>
         <button type="button" onclick="setExplorerCollabDetailCat('stream')" class="${explorerCollabDetailCat === 'stream' ? 'seg-sm-on' : 'seg-sm-off'}">配信 (${partner.streams.length})</button>
         <button type="button" onclick="setExplorerCollabDetailCat('singing')" class="${explorerCollabDetailCat === 'singing' ? 'seg-sm-on' : 'seg-sm-off'}">歌唱曲 (${partner.setlistRows.length})</button>
+        ${partner.releaseCount > 0 ? `<button type="button" onclick="setExplorerCollabDetailCat('release')" class="${explorerCollabDetailCat === 'release' ? 'seg-sm-on' : 'seg-sm-off'}">Release (${partner.releaseCount})</button>` : ''}
       </div>
       <div class="flex items-center gap-1.5 ml-auto">
         <input id="expCollabInnerSearch" type="text" value="${escapeHtml(innerQ)}" oninput="onExplorerCollabInnerSearch(this)" placeholder="活動内を絞り込み..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-32 sm:w-44" />
@@ -1826,6 +2026,7 @@ function buildExplorerCollabDetailHtml(partner) {
 
     ${nothingShown ? '<div class="py-12 text-center text-xs text-slate-400">該当するコラボデータがありません</div>' : ''}
     <div class="space-y-3">
+      ${releasesBlockHtml}
       ${videosBlockHtml}
       ${streamsBlockHtml}
       ${singingsBlockHtml}
@@ -1883,7 +2084,7 @@ function buildExplorerCreatorDetailHtml(creator) {
             <span class="text-lg font-bold text-slate-900">${creator.totalWorkCount}</span>
             <span class="text-[11px] font-bold text-slate-500">作</span>
           </div>
-          <div class="text-[10px] text-slate-400">Full ${creator.fullWorkCount} / Short ${creator.shortWorkCount}</div>
+          <div class="text-[10px] text-slate-400">Full ${creator.fullWorkCount} / Short ${creator.shortWorkCount}${creator.releaseWorkCount ? ` / Release ${creator.releaseWorkCount}` : ''}</div>
         </div>
 
         <div class="pr-2 sm:border-r sec-divider-r">
@@ -1926,17 +2127,28 @@ function buildExplorerCreatorDetailHtml(creator) {
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${worksFiltered.map(({ mode, item: v, rolesList }) => {
+              const isRel = mode === 'release';
               const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
               const cleanTitle = cleanSingleLineField(v.title);
               const vidUrl = String(v.url || '').trim();
-              const hasSlHistory = _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
+              const hasSlHistory = !isRel && _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
               const roleBadges = rolesList.map(rk => renderColoredBadge(EXPLORER_CREDIT_ROLE_META[rk].label, EXPLORER_CREDIT_ROLE_META[rk].color)).join(' ');
-              const typeLabel = mode === 'full' ? `Full · ${v.type || 'Solo'}` : `Short · ${v.category || 'Shortのみ'}`;
-              const vocals = getVideoVocalNames(v).join(', ');
+              const typeLabel = isRel
+                ? `Release · ${v.type || 'Album'}`
+                : (mode === 'full' ? `Full · ${v.type || 'Solo'}` : `Short · ${v.category || 'Shortのみ'}`);
+              const vocals = isRel
+                ? (v.collab ? `雪見, ${v.collab}` : '雪見')
+                : getVideoVocalNames(v).join(', ');
               const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+              const rowOnclick = isRel
+                ? `openSingleReleaseModal('${escapeJsAttr(v._uid)}')`
+                : `openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')`;
+              const thumbCellHtml = isRel
+                ? renderReleaseThumbHtml(v.thumb, cleanTitle, v.thumbPos, v._uid, 'w-14 h-14', vidUrl)
+                : renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid);
 
-              return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックで動画詳細・クレジットを表示">
-                <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
+              return `<tr onclick="${rowOnclick}" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}" title="クリックで詳細・クレジットを表示">
+                <td class="py-1.5 px-2 w-24 whitespace-nowrap">${thumbCellHtml}</td>
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-wrap gap-1">${roleBadges}</div></td>
                 <td class="py-1.5 px-2 detail-title-cell">

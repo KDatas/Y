@@ -40,7 +40,8 @@
     full:    { label: 'Full',      short: 'Full動画' },
     short:   { label: 'Short',     short: 'Short動画' },
     event:   { label: 'Event',     short: 'イベント' },
-    setlist: { label: 'Setlist',   short: 'セットリスト' }
+    setlist: { label: 'Setlist',   short: 'セットリスト' },
+    release: { label: 'Release',   short: 'リリース' }
   };
 
   function el(id) {
@@ -74,6 +75,7 @@
       return (typeof musicGalleryScope !== 'undefined' && musicGalleryScope === 'short') ? 'short' : 'full';
     }
     if (activeTab === 'singing') return 'setlist';
+    if (activeTab === 'release') return 'release';
     if (activeTab === 'explorer') {
       if (typeof explorerMode !== 'undefined') {
         if (explorerMode === 'collab') return 'stream';
@@ -178,6 +180,7 @@
                 <button type="button" id="finderKindTab-short" onclick="setFinderKind('short')" class="seg-btn-off">Short</button>
                 <button type="button" id="finderKindTab-event" onclick="setFinderKind('event')" class="seg-btn-off">Event</button>
                 <button type="button" id="finderKindTab-setlist" onclick="setFinderKind('setlist')" class="seg-btn-off">Setlist</button>
+                <button type="button" id="finderKindTab-release" onclick="setFinderKind('release')" class="seg-btn-off">Release</button>
                 <button type="button" id="finderKindTab-collab" onclick="setFinderKind('collab')" class="seg-btn-off">表記ゆれ修正</button>
               </div>
               <span id="finderCountBadge" class="text-[11px] font-bold text-slate-400 font-mono">0件</span>
@@ -256,6 +259,7 @@
               <button type="button" id="createKindTab-short" onclick="switchCreateModalKind('short')" class="seg-btn-off">Short</button>
               <button type="button" id="createKindTab-event" onclick="switchCreateModalKind('event')" class="seg-btn-off">Event</button>
               <button type="button" id="createKindTab-setlist" onclick="switchCreateModalKind('setlist')" class="seg-btn-off">Setlist</button>
+              <button type="button" id="createKindTab-release" onclick="switchCreateModalKind('release')" class="seg-btn-off">Release</button>
             </div>
           </div>
 
@@ -315,8 +319,9 @@
             <div id="editBulkSongsWrap" class="hidden space-y-2">
               <div id="slBuilderRoot" class="space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <label class="font-bold text-slate-600">歌唱曲リスト</label>
+                  <label id="slBuilderListHeading" class="font-bold text-slate-600">歌唱曲リスト</label>
                   <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="slBuilderCopyTitleBtn" onclick="fillFirstTrackFromReleaseTitle()" class="hidden px-2 py-0.5 rounded-[3px] border border-fuchsia-200 bg-fuchsia-50 hover:bg-fuchsia-100 text-[10.5px] font-bold text-fuchsia-800 cursor-pointer" title="Single等の場合に上のリリース名を1曲目へコピーします">タイトルを1曲目に反映</button>
                     <button type="button" onclick="autoNumberSlBuilderRows()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer" title="上から1, 2, 3...と連番を入力">1から連番</button>
                     <button type="button" onclick="clearSlBuilderOrders()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-bold text-slate-500 cursor-pointer" title="すべての曲順を空欄（曲順なし）にする">曲順クリア</button>
                     <button type="button" onclick="toggleSlBuilderPastePanel()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10.5px] font-bold text-purple-800 cursor-pointer">テキスト一括貼付</button>
@@ -419,6 +424,26 @@
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <!-- Release 専用：特設/配信URL・ジャケットIllustration・メモ -->
+            <div id="editReleaseFieldsWrap" class="hidden space-y-2.5 pt-2 border-t border-slate-100">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">特設・配信・販売URL（任意）</label>
+                  <input id="editFieldRelUrl" type="url" placeholder="https://..." class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Illustration（ジャケット絵師・任意）</label>
+                  <div class="relative">
+                    <input id="editFieldRelIllustrator" type="text" autocomplete="off" placeholder="Illustration担当（複数はカンマ区切り）" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">メモ・仕様（任意）</label>
+                <input id="editFieldRelNote" type="text" placeholder="例：初回限定盤 / 全8曲 / BOOTH通販・各種サブスク配信" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
               </div>
             </div>
 
@@ -784,7 +809,7 @@
 
   window.setFinderKind = function (kind) {
     finderKind = kind;
-    ['stream', 'full', 'short', 'event', 'setlist', 'collab'].forEach(k => {
+    ['stream', 'full', 'short', 'event', 'setlist', 'release', 'collab'].forEach(k => {
       const b = el(`finderKindTab-${k}`);
       if (b) b.className = k === kind ? 'seg-btn-on' : 'seg-btn-off';
     });
@@ -843,6 +868,7 @@
           fullCount: 0,
           shortCount: 0,
           setlistCount: 0,
+          releaseCount: 0,
           setlistSessions: new Set(),
           totalRecords: 0,
           inVariantGroup: false
@@ -903,10 +929,20 @@
       });
     });
 
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      const names = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
+      names.filter(n => !isExcludedSelfOrEmptyPerson(n)).forEach(n => {
+        const rec = ensure(n);
+        rec.releaseCount += 1;
+        rec.totalRecords += 1;
+      });
+    });
+
     const entries = Object.values(map).map(e => ({
       ...e,
       setlistSessionCount: e.setlistSessions.size,
-      activityWeight: e.streamCount + e.fullCount + e.shortCount + e.setlistSessions.size
+      activityWeight: e.streamCount + e.fullCount + e.shortCount + e.setlistSessions.size + e.releaseCount
     }));
 
     const byNorm = {};
@@ -995,6 +1031,19 @@
       if (vk && !shortByVariantKey[vk]) shortByVariantKey[vk] = t;
     });
 
+    const relTitlesSet = new Set();
+    const relByVariantKey = {};
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      getReleaseEffectiveTracks(rel).forEach(tr => {
+        const t = cleanSingleLineField(tr && tr.title);
+        if (!t) return;
+        relTitlesSet.add(t);
+        const vk = normalizeSongVariantGroupKey(t);
+        if (vk && !relByVariantKey[vk]) relByVariantKey[vk] = t;
+      });
+    });
+
     const map = {};
     (appData.setlist || []).forEach(r => {
       if (!r) return;
@@ -1011,8 +1060,10 @@
           latestSortKey: '',
           mvExactMatch: mvTitlesSet.has(title),
           shortExactMatch: shortTitlesSet.has(title),
+          relExactMatch: relTitlesSet.has(title),
           mvSuggestedTitle: '',
           shortSuggestedTitle: '',
+          relSuggestedTitle: '',
           inVariantGroup: false
         };
       }
@@ -1046,6 +1097,7 @@
     Object.entries(byNorm).forEach(([vk, grp]) => {
       const mvCand = mvByVariantKey[vk] || '';
       const shortCand = shortByVariantKey[vk] || '';
+      const relCand = relByVariantKey[vk] || '';
       if (grp.length >= 2) {
         const sortedGrp = grp.slice().sort((a, b) => {
           if (a.mvExactMatch !== b.mvExactMatch) return a.mvExactMatch ? -1 : 1;
@@ -1075,6 +1127,7 @@
           item.variantGroupSig = sig;
           if (mvCand && mvCand !== item.name) item.mvSuggestedTitle = mvCand;
           if (shortCand && shortCand !== item.name && shortCand !== mvCand) item.shortSuggestedTitle = shortCand;
+          if (relCand && relCand !== item.name && relCand !== mvCand && relCand !== shortCand) item.relSuggestedTitle = relCand;
         });
         variantGroups.push(grpObj);
       } else if (grp.length === 1) {
@@ -1460,6 +1513,15 @@
           r.title = targetTitle;
         }
       });
+      (appData.releases || []).forEach(rel => {
+        if (!rel || !Array.isArray(rel.tracks)) return;
+        rel.tracks.forEach(tr => {
+          const cur = String((tr && tr.title) || '').trim();
+          if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
+            tr.title = targetTitle;
+          }
+        });
+      });
 
       songMergeSelectedSet.clear();
       isSongTargetManual = false;
@@ -1486,7 +1548,7 @@
       return;
     }
 
-    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0;
+    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntRelease = 0;
     (appData.streams || []).forEach(s => {
       if (s && replacePersonNamesInField(s.collab, collabMergeSelectedSet, targetName).changed) cntStream += 1;
     });
@@ -1505,8 +1567,16 @@
     (appData.setlist || []).forEach(r => {
       if (r && replacePersonNamesInField(r.collab, collabMergeSelectedSet, targetName).changed) cntSetlist += 1;
     });
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      let hit = replacePersonNamesInField(rel.collab, collabMergeSelectedSet, targetName).changed;
+      (rel.tracks || []).forEach(tr => {
+        if (tr && replacePersonNamesInField(tr.collab, collabMergeSelectedSet, targetName).changed) hit = true;
+      });
+      if (hit) cntRelease += 1;
+    });
 
-    const totalChanged = cntStream + cntFull + cntShort + cntSetlist;
+    const totalChanged = cntStream + cntFull + cntShort + cntSetlist + cntRelease;
     if (totalChanged === 0) {
       showToast('すでに統一後の名前と一致しているため変更対象がありません');
       return;
@@ -1518,7 +1588,8 @@
       cntStream ? `配信 ${cntStream}件` : '',
       cntFull ? `Full ${cntFull}件` : '',
       cntShort ? `Short ${cntShort}件` : '',
-      cntSetlist ? `Setlist ${cntSetlist}曲` : ''
+      cntSetlist ? `Setlist ${cntSetlist}曲` : '',
+      cntRelease ? `Release ${cntRelease}作` : ''
     ].filter(Boolean).join(' / ');
 
     const ok = window.confirm(
@@ -1561,6 +1632,19 @@
       const res = replacePersonNamesInField(r.collab, collabMergeSelectedSet, targetName);
       if (res.changed) r.collab = res.value;
     });
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      if (rel.collab) {
+        const rr = replacePersonNamesInField(rel.collab, collabMergeSelectedSet, targetName);
+        if (rr.changed) rel.collab = rr.value;
+      }
+      (rel.tracks || []).forEach(tr => {
+        if (tr && tr.collab) {
+          const rt = replacePersonNamesInField(tr.collab, collabMergeSelectedSet, targetName);
+          if (rt.changed) tr.collab = rt.value;
+        }
+      });
+    });
 
     collabMergeSelectedSet.clear();
     isCollabTargetManual = false;
@@ -1592,7 +1676,7 @@
     if (!cleanTargets.length) return false;
     const delSet = new Set(cleanTargets);
 
-    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0;
+    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0, cntRelease = 0;
     (appData.streams || []).forEach(s => {
       if (s && stripDeletedNamesFromStr(s.collab, delSet, false).changed) cntStream += 1;
     });
@@ -1614,15 +1698,24 @@
     (appData.events || []).forEach(e => {
       if (e && stripDeletedNamesFromStr(e.collab, delSet, false).changed) cntEvent += 1;
     });
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      let hit = stripDeletedNamesFromStr(rel.collab, delSet, false).changed;
+      (rel.tracks || []).forEach(tr => {
+        if (tr && stripDeletedNamesFromStr(tr.collab, delSet, false).changed) hit = true;
+      });
+      if (hit) cntRelease += 1;
+    });
 
-    const totalAffected = cntStream + cntFull + cntShort + cntSetlist + cntEvent;
+    const totalAffected = cntStream + cntFull + cntShort + cntSetlist + cntEvent + cntRelease;
     const labelStr = cleanTargets.length <= 4 ? cleanTargets.join(' / ') : `${cleanTargets.slice(0, 4).join(' / ')} ほか${cleanTargets.length - 4}名`;
     const detailParts = [
       cntStream ? `配信 ${cntStream}件` : '',
       cntFull ? `Full ${cntFull}件` : '',
       cntShort ? `Short ${cntShort}件` : '',
       cntSetlist ? `Setlist ${cntSetlist}曲` : '',
-      cntEvent ? `Event ${cntEvent}件` : ''
+      cntEvent ? `Event ${cntEvent}件` : '',
+      cntRelease ? `Release ${cntRelease}作` : ''
     ].filter(Boolean).join(' / ');
 
     const msg = totalAffected > 0
@@ -1688,6 +1781,22 @@
         else delete e.collab;
       }
     });
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      if (rel.collab) {
+        const rr = stripDeletedNamesFromStr(rel.collab, delSet, false);
+        if (rr.changed) rel.collab = rr.value || '';
+      }
+      (rel.tracks || []).forEach(tr => {
+        if (tr && tr.collab) {
+          const rt = stripDeletedNamesFromStr(tr.collab, delSet, false);
+          if (rt.changed) {
+            if (rt.value) tr.collab = rt.value;
+            else delete tr.collab;
+          }
+        }
+      });
+    });
 
     const colInp = el('editFieldCollab');
     if (colInp && colInp.value) {
@@ -1751,7 +1860,7 @@
 
   function hasRecordThumb(kind, item) {
     if (!item) return false;
-    if (kind === 'stream' || kind === 'event') return !!String(item.thumb || '').trim();
+    if (kind === 'stream' || kind === 'event' || kind === 'release') return !!String(item.thumb || '').trim();
     if (kind === 'full' || kind === 'short') {
       if (String(item.thumbUrl || '').trim()) return true;
       const info = typeof getVideoThumbnailInfo === 'function' ? getVideoThumbnailInfo(item.url, '') : { thumbUrl: '' };
@@ -1842,6 +1951,7 @@
                   ${entry.inVariantGroup ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[9.5px] font-bold shrink-0">表記ゆれ候補</span>` : ''}
                   ${entry.mvExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[9.5px] font-bold shrink-0">MV曲一致</span>` : ''}
                   ${entry.shortExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 text-[9.5px] font-bold shrink-0">Short曲一致</span>` : ''}
+                  ${entry.relExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 text-purple-700 border border-purple-200/80 text-[9.5px] font-bold shrink-0">Release曲一致</span>` : ''}
                   ${entry.mvSuggestedTitle ? `<button type="button" onclick="applyMvSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでMV表記「${escapeHtml(entry.mvSuggestedTitle)}」を統一後にセット">MV表記: ${escapeHtml(entry.mvSuggestedTitle)}</button>` : ''}
                   ${entry.shortSuggestedTitle ? `<button type="button" onclick="applyShortSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでShort表記「${escapeHtml(entry.shortSuggestedTitle)}」を統一後にセット">Short表記: ${escapeHtml(entry.shortSuggestedTitle)}</button>` : ''}
                   ${isTarget ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-700 text-white text-[9.5px] font-bold shrink-0">統一先</span>` : ''}
@@ -2012,7 +2122,7 @@
       return;
     }
 
-    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist' }[finderKind];
+    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist', release: 'releases' }[finderKind];
     const rawArr = (appData && Array.isArray(appData[mapKey])) ? appData[mapKey] : [];
     const yVal = el('finderYearSelect')?.value || 'all';
     const q = (el('finderSearchInput')?.value || '').trim().toLowerCase();
@@ -2025,7 +2135,9 @@
       if (q) {
         const hay = [
           item.title, item.dateStr, item.streamTitle, item.type, item.category,
-          item.composer, item.vocal, item.collab, Array.isArray(item.tags) ? item.tags.join(' ') : ''
+          item.composer, item.illustrator, item.note, item.vocal, item.collab,
+          Array.isArray(item.tags) ? item.tags.join(' ') : '',
+          Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''}`).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -2063,13 +2175,19 @@
       } else if (finderKind === 'setlist') {
         subBadge = escapeHtml(`${normalizeSetlistType(item.type)} · ${item.streamTitle || ''}`);
         if (item.collab) collabBadgeHtml = renderCollabPartnerBadge(item.collab);
+      } else if (finderKind === 'release') {
+        const trs = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(item) : [];
+        subBadge = escapeHtml(`${item.type || 'Album'}${trs.length ? ` · ${trs.length}曲` : ''}`);
+        const rCols = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
+        if (rCols.length) collabBadgeHtml = renderCollabPartnerBadge(rCols.join(', '));
       }
 
       const thumbOk = finderKind !== 'setlist' && hasRecordThumb(finderKind, item);
       const excl = (finderKind === 'stream' && item.isError) ||
                    (finderKind === 'full' && isFullVideoExcluded(item)) ||
                    (finderKind === 'short' && item.isExcluded) ||
-                   (finderKind === 'setlist' && isSetlistRowExcluded(item));
+                   (finderKind === 'setlist' && isSetlistRowExcluded(item)) ||
+                   (finderKind === 'release' && !!item.isExcluded);
 
       const streamLinkBadgeHtml = finderKind === 'stream' ? renderStreamLinkBadge(item, true) : '';
       const durBadgeHtml = finderKind === 'stream' ? `<span class="text-slate-400">${formatSecondsHMS(getStreamSeconds(item))}</span>` : '';
@@ -2146,6 +2264,13 @@
     (appData.shortVideos || []).forEach(v => {
       splitPersonNames(v.composer).forEach(x => composers.push(x));
     });
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      splitPersonNames(rel.illustrator).forEach(x => illusts.push(x));
+      getReleaseEffectiveTracks(rel).forEach(tr => {
+        splitPersonNames(tr.composer).forEach(x => composers.push(x));
+      });
+    });
     const collabPartners = [];
     (appData.streams || []).forEach(s => splitPersonNames(s && s.collab).forEach(x => collabPartners.push(x)));
     (appData.setlist || []).forEach(r => splitPersonNames(r && r.collab).forEach(x => collabPartners.push(x)));
@@ -2162,6 +2287,7 @@
     const allSongTitles = [];
     (appData.fullVideos || []).forEach(v => { if (v && v.title) allSongTitles.push(String(v.title).trim()); });
     (appData.setlist || []).forEach(r => { if (r && r.title) allSongTitles.push(String(r.title).trim()); });
+    (appData.releases || []).forEach(rel => getReleaseEffectiveTracks(rel).forEach(tr => { if (tr.title) allSongTitles.push(tr.title); }));
     fill('dlCollabPartners', collabPartners);
     fill('dlMergeSongTitles', allSongTitles);
     updateStreamLiveTitleSuggestions();
@@ -2183,6 +2309,23 @@
       (appData.shortVideos || []).forEach(v => {
         if (!v) return;
         splitPersonNames(v.composer || '').forEach(n => {
+          if (!n || /^(-|－)$/.test(n)) return;
+          counts[n] = (counts[n] || 0) + 1;
+        });
+      });
+      (appData.releases || []).forEach(rel => {
+        getReleaseEffectiveTracks(rel).forEach(tr => {
+          splitPersonNames(tr.composer || '').forEach(n => {
+            if (!n || /^(-|－)$/.test(n)) return;
+            counts[n] = (counts[n] || 0) + 1;
+          });
+        });
+      });
+    }
+    if (fieldName === 'illustrator') {
+      (appData.releases || []).forEach(rel => {
+        if (!rel) return;
+        splitPersonNames(rel.illustrator || '').forEach(n => {
           if (!n || /^(-|－)$/.test(n)) return;
           counts[n] = (counts[n] || 0) + 1;
         });
@@ -2556,6 +2699,10 @@
       preserveYukimi: false,
       allowDeleteCandidate: false
     });
+    bindMultiPersonSuggestEvents(el('editFieldRelIllustrator'), () => buildPersonCreditCatalog('illustrator'), {
+      preserveYukimi: false,
+      allowDeleteCandidate: false
+    });
   }
 
   function updateStreamLiveTitleSuggestions() {
@@ -2745,6 +2892,12 @@
       (appData.events || []).forEach(e => { if (e.type && !base.includes(e.type)) extra.push(e.type); });
       return [...base, ...Array.from(new Set(extra))];
     }
+    if (kind === 'release') {
+      const base = ['Album', 'Mini Album', 'EP', 'Single', 'Digital', 'Compilation', 'Blu-ray / DVD'];
+      const extra = [];
+      (appData.releases || []).forEach(r => { if (r && r.type && !base.includes(r.type)) extra.push(r.type); });
+      return [...base, ...Array.from(new Set(extra))];
+    }
     return ['歌枠', 'カラオケ', 'LIVE (solo)', 'LIVE (Comp)', 'LIVE (Guest)'];
   }
 
@@ -2753,6 +2906,7 @@
     if (kind === 'full') return getFullTypeColor(label);
     if (kind === 'short') return getShortCatColor(label);
     if (kind === 'event') return getEventTypeColor(label);
+    if (kind === 'release') return getReleaseTypeColor(label);
     return getSetlistTypeColor(label);
   }
 
@@ -2890,7 +3044,7 @@
     setHidden('editFinderView', true);
     setHidden('editFormView', false);
 
-    ['stream', 'full', 'short', 'event', 'setlist'].forEach(k => {
+    ['stream', 'full', 'short', 'event', 'setlist', 'release'].forEach(k => {
       const b = el(`createKindTab-${k}`);
       if (b) b.className = k === kind ? 'seg-btn-on' : 'seg-btn-off';
     });
@@ -2910,19 +3064,29 @@
     setHidden('editDurationCol', kind !== 'stream');
     el('editDateCol').className = kind === 'stream' ? 'sm:col-span-5' : 'sm:col-span-6';
     el('editFieldDateLabel').textContent =
-      kind === 'stream' ? '配信日' : (kind === 'event' ? '開催日' : (kind === 'setlist' ? '日付' : '投稿日'));
+      kind === 'stream' ? '配信日' : (kind === 'event' ? '開催日' : (kind === 'release' ? 'リリース日' : (kind === 'setlist' ? '日付' : '投稿日')));
 
-    const useSlBuilder = kind === 'setlist' && (isCreate || !!editingSetlistSession);
+    const isSlSessionBuilder = kind === 'setlist' && (isCreate || !!editingSetlistSession);
+    const useTrackBuilder = isSlSessionBuilder || kind === 'release';
     setHidden('editStreamTitleWrap', kind !== 'setlist');
-    setHidden('editBulkSongsWrap', !useSlBuilder);
-    setHidden('editSingleTitleWrap', useSlBuilder);
+    setHidden('editBulkSongsWrap', !useTrackBuilder);
+    setHidden('editSingleTitleWrap', isSlSessionBuilder);
+
+    const builderHeading = el('slBuilderListHeading');
+    if (builderHeading) {
+      builderHeading.textContent = kind === 'release'
+        ? '収録曲リスト（楽曲名でインデックスと自動連携・Singleは空欄でもタイトルで自動紐づけ）'
+        : '歌唱曲リスト';
+    }
+    setHidden('slBuilderCopyTitleBtn', kind !== 'release');
 
     const titleLabels = {
       stream:  ['配信タイトル', '例：【雑談】夜まったり雑談枠'],
       full:    ['曲名 / タイトル', '例：少女レイ'],
       short:   ['タイトル', '例：少女レイ #Shorts'],
       event:   ['イベント名', '例：雪見 ワンマンライブ 2026'],
-      setlist: ['曲名', '例：少女レイ']
+      setlist: ['曲名', '例：少女レイ'],
+      release: ['リリース名 / タイトル', '例：1st Full Album「シエレトワール」 / 少女レイ']
     };
     el('editFieldTitleLabel').textContent = titleLabels[kind][0];
     el('editFieldTitle').placeholder = titleLabels[kind][1];
@@ -2932,36 +3096,62 @@
       full:    '種別（Solo / Collab / Original / Live action）',
       short:   '分類（Shortのみ / Full関連）',
       event:   '種別（ライブ / リリイベ / ファンミ / 特典会 等）',
-      setlist: '種別（歌枠 / カラオケ / LIVE (solo) / LIVE (Comp) / LIVE (Guest)）'
+      setlist: '種別（歌枠 / カラオケ / LIVE (solo) / LIVE (Comp) / LIVE (Guest)）',
+      release: 'リリース種別（Album / Mini Album / EP / Single / Digital / Compilation 等）'
     };
     el('editFieldTagLabel').textContent = tagLabels[kind];
 
-    const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short';
+    const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short' || kind === 'release';
     setHidden('editCollabPartnerWrap', !showCollabWrap);
     if (showCollabWrap) {
       const colLbl = el('editFieldCollabLabel');
       if (colLbl) {
-        colLbl.textContent = (kind === 'setlist' && useSlBuilder)
-          ? 'コラボ（枠全体で共通の場合に入力・曲ごとの個別入力も可）'
-          : 'コラボ（複数人はカンマ区切り・ソロ時は空欄）';
+        colLbl.textContent = kind === 'release'
+          ? 'コラボ・参加名義（ユニット・コンピ共演者等・ソロ時は空欄）'
+          : (isSlSessionBuilder
+              ? 'コラボ（枠全体で共通の場合に入力・曲ごとの個別入力も可）'
+              : 'コラボ（複数人はカンマ区切り・ソロ時は空欄）');
       }
-      setHidden('editApplyCollabAllBtn', !(kind === 'setlist' && useSlBuilder));
+      setHidden('editApplyCollabAllBtn', !useTrackBuilder);
     }
-    setHidden('editSingleOneChorusWrap', !(kind === 'setlist' && !useSlBuilder));
+    setHidden('editSingleOneChorusWrap', !(kind === 'setlist' && !isSlSessionBuilder));
 
     setHidden('editChannelWrap', kind !== 'event');
     setHidden('editVideoFieldsWrap', !(kind === 'full' || kind === 'short'));
     setHidden('editFullCreditsWrap', kind !== 'full');
+    setHidden('editReleaseFieldsWrap', kind !== 'release');
     setHidden('editFieldFlagWrap', kind === 'event');
     setHidden('editStreamLinkWrap', kind !== 'stream');
     if (kind === 'stream') renderEditStreamLinkSection();
     setHidden('editFieldThumbWrap', kind === 'setlist');
 
+    // Release 選択時はジャケット画像プレビュー枠を 1:1 正方形（aspect-square）に切り替える
+    const thumbBox = el('editThumbPreviewBox');
+    const thumbLbl = el('editThumbLabel');
+    const thumbInfo = el('editThumbInfoText');
+    if (thumbBox) {
+      const wasHidden = thumbBox.classList.contains('hidden');
+      if (kind === 'release') {
+        thumbBox.className = (wasHidden ? 'hidden ' : '') + 'relative w-44 sm:w-52 mx-auto aspect-square rounded-none bg-slate-100 overflow-hidden flex items-center justify-center select-none';
+      } else {
+        thumbBox.className = (wasHidden ? 'hidden ' : '') + 'relative w-full aspect-video rounded-none bg-slate-100 overflow-hidden flex items-center justify-center select-none';
+      }
+    }
+    if (thumbLbl) {
+      thumbLbl.textContent = kind === 'release' ? 'ジャケット画像（正方形 1:1）' : 'サムネイル画像';
+    }
+    if (thumbInfo && !currentEditThumbValue) {
+      thumbInfo.textContent = kind === 'release'
+        ? 'この画面で Ctrl+V を押すと正方形ジャケット画像を貼り付けできます（非正方形画像もドラッグで位置調整可・高画質WebP保存）。'
+        : 'この画面で Ctrl+V を押すとクリップボードの画像を貼り付けできます（高画質WebP・最大幅1280pxで保存）。';
+    }
+
     const flagLabels = {
       stream:  '配信回数カウントから除外する（接続エラー等）',
       full:    '本数カウントから除外する（XFD・ドキュメンタリー等）',
       short:   '本数カウントから除外する（Xのみ投稿等）',
-      setlist: '歌唱回数カウントから除外する'
+      setlist: '歌唱回数カウントから除外する',
+      release: 'リリース作品数カウントから除外する（特典盤・再販等）'
     };
     if (flagLabels[kind]) el('editFieldFlagLabel').textContent = flagLabels[kind];
 
@@ -3006,6 +3196,12 @@
     (appData.shortVideos || []).forEach(v => {
       const t = extractCleanShortSongTitle(v && v.title);
       if (t && !(t in exactCounts)) exactCounts[t] = 0;
+    });
+    (appData.releases || []).forEach(rel => {
+      getReleaseEffectiveTracks(rel).forEach(tr => {
+        const t = cleanSingleLineField(tr && tr.title);
+        if (t && !(t in exactCounts)) exactCounts[t] = 0;
+      });
     });
 
     const entries = Object.entries(exactCounts).map(([title, count]) => ({
@@ -3144,7 +3340,7 @@
   }
 
   function resetSlBuilder(defaultCount = 3) {
-    slBuilderRows = Array.from({ length: defaultCount }, () => ({ _uid: '', order: '', title: '', collab: '', isOneChorus: false }));
+    slBuilderRows = Array.from({ length: defaultCount }, (_, idx) => ({ _uid: '', order: currentModalKind === 'release' ? String(idx + 1) : '', title: '', composer: '', collab: '', isOneChorus: false }));
     renderSlBuilderRows();
   }
 
@@ -3153,6 +3349,25 @@
     slBuilderRows.forEach(r => { r.collab = val; });
     renderSlBuilderRows();
     showToast(val ? `全曲のコラボに「${val}」を反映しました` : '全曲のコラボをクリアしました');
+  };
+
+  window.fillFirstTrackFromReleaseTitle = function () {
+    const raw = cleanSingleLineField(el('editFieldTitle')?.value || '');
+    if (!raw) {
+      showToast('先にリリース名 / タイトルを入力してください');
+      el('editFieldTitle')?.focus();
+      return;
+    }
+    const quoted = raw.match(/「([^」]+)」/);
+    const songTitle = quoted ? quoted[1].trim() : raw;
+    if (!slBuilderRows.length) {
+      slBuilderRows.push({ _uid: '', order: '1', title: songTitle, composer: '', collab: '', isOneChorus: false });
+    } else {
+      slBuilderRows[0].title = songTitle;
+      if (!String(slBuilderRows[0].order || '').trim()) slBuilderRows[0].order = '1';
+    }
+    renderSlBuilderRows();
+    showToast(`1曲目に「${songTitle}」をセットしました`);
   };
 
   window.autoNumberSlBuilderRows = function () {
@@ -3185,7 +3400,7 @@
         const nk = normalizeSongMatchKey(t);
         if (nk && cat.byNorm[nk]) t = cat.byNorm[nk];
       }
-      return { _uid: '', order: item.order, title: t, collab: '', isOneChorus: false };
+      return { _uid: '', order: item.order, title: t, composer: '', collab: '', isOneChorus: false };
     });
     const existingNonEmpty = slBuilderRows.filter(r => String(r.title || '').trim());
     const hadSeq = existingNonEmpty.length > 0 && isSequentialNumericOrders(existingNonEmpty);
@@ -3205,7 +3420,7 @@
       const prevOrd = String(slBuilderRows[slBuilderRows.length - 1].order || '').trim();
       if (/^\d+$/.test(prevOrd)) nextOrd = String(parseInt(prevOrd, 10) + 1);
     }
-    slBuilderRows.push({ _uid: '', order: nextOrd, title: '', collab: '', isOneChorus: false });
+    slBuilderRows.push({ _uid: '', order: nextOrd || (currentModalKind === 'release' ? String(slBuilderRows.length + 1) : ''), title: '', composer: '', collab: '', isOneChorus: false });
     renderSlBuilderRows();
     if (focusNew) {
       const inputs = document.querySelectorAll('#slBuilderRowsWrap input[data-sl-title]');
@@ -3227,7 +3442,7 @@
   window.removeSlBuilderRow = function (idx) {
     const wasSeq = isSequentialNumericOrders(slBuilderRows);
     if (slBuilderRows.length <= 1) {
-      slBuilderRows[0] = { _uid: '', order: '', title: '', collab: '', isOneChorus: false };
+      slBuilderRows[0] = { _uid: '', order: currentModalKind === 'release' ? '1' : '', title: '', composer: '', collab: '', isOneChorus: false };
     } else {
       slBuilderRows.splice(idx, 1);
       if (wasSeq) slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
@@ -3246,18 +3461,24 @@
     if (!wrap) return;
     closeSongSuggestDropdown();
 
+    const isReleaseMode = currentModalKind === 'release';
     wrap.innerHTML = slBuilderRows.map((row, idx) => `
       <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-        <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="曲順" class="w-12 sm:w-14 px-1.5 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）" />
+        <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="${isReleaseMode ? 'Tr.' : '曲順'}" class="w-12 sm:w-14 px-1.5 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="${isReleaseMode ? 'トラック番号（例: 1, 2, Disc2-1）' : '曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）'}" />
         <div class="relative flex-1 min-w-[140px]">
           <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
         </div>
         <div data-sl-status="${idx}" class="shrink-0">${buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
+        ${isReleaseMode
+          ? `<div class="relative w-28 sm:w-32 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
+          : ''}
         <div class="relative w-28 sm:w-32 shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
-        <label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
-          <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
-          <span>ワンコーラス</span>
-        </label>
+        ${!isReleaseMode
+          ? `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
+              <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
+              <span>ワンコーラス</span>
+            </label>`
+          : ''}
         <div class="flex items-center gap-0.5 shrink-0">
           <button type="button" onclick="moveSlBuilderRow(${idx}, -1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="上へ">↑</button>
           <button type="button" onclick="moveSlBuilderRow(${idx}, 1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="下へ">↓</button>
@@ -3279,6 +3500,17 @@
         minMenuWidth: 220,
         alignRight: true,
         onValueChange: (val) => { if (slBuilderRows[idx]) slBuilderRows[idx].collab = val; }
+      });
+    });
+    wrap.querySelectorAll('input[data-sl-composer]').forEach(inp => {
+      const idx = Number(inp.getAttribute('data-sl-composer'));
+      inp.addEventListener('input', () => { slBuilderRows[idx].composer = inp.value; });
+      bindMultiPersonSuggestEvents(inp, () => buildPersonCreditCatalog('composer'), {
+        preserveYukimi: false,
+        allowDeleteCandidate: false,
+        minMenuWidth: 200,
+        alignRight: true,
+        onValueChange: (val) => { if (slBuilderRows[idx]) slBuilderRows[idx].composer = val; }
       });
     });
     wrap.querySelectorAll('input[data-sl-onechorus]').forEach(chk => {
@@ -3386,6 +3618,9 @@
     el('editFieldIllustrator').value = '';
     el('editFieldMovie').value = '';
     el('editFieldMix').value = '';
+    if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
+    if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
+    if (el('editFieldRelNote')) el('editFieldRelNote').value = '';
     if (el('editFieldCollab')) el('editFieldCollab').value = '';
     if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
     el('editFieldFlag').checked = false;
@@ -3396,7 +3631,7 @@
     editingStreamLinkedUids.clear();
     if (el('editStreamLinkSearchInput')) el('editStreamLinkSearchInput').value = '';
 
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album' };
     el('editFieldTags').value = defaultTags[kind] || '';
     setEditEventChannel('リアル', false);
 
@@ -3406,7 +3641,7 @@
     updateStreamLiveTitleSuggestions();
 
     configureModalFieldsForKind(kind);
-    resetSlBuilder(3);
+    resetSlBuilder(kind === 'release' ? 2 : 3);
     if (kind === 'full' || kind === 'short') refreshVideoUrlAutoPreview();
 
     if (!keepModalOpen) {
@@ -3417,7 +3652,7 @@
   window.switchCreateModalKind = function (kind) {
     if (modalMode !== 'create') return;
     editingSetlistSession = null;
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album' };
     el('editFieldTags').value = defaultTags[kind] || '';
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
@@ -3427,8 +3662,10 @@
       el('editFieldPlatform').value = 'YouTube';
     }
     configureModalFieldsForKind(kind);
-    if (kind === 'setlist' && (!slBuilderRows.length || slBuilderRows.every(r => !r.title))) {
-      resetSlBuilder(3);
+    if ((kind === 'setlist' || kind === 'release') && (!slBuilderRows.length || slBuilderRows.every(r => !r.title))) {
+      resetSlBuilder(kind === 'release' ? 2 : 3);
+    } else if (kind === 'setlist' || kind === 'release') {
+      renderSlBuilderRows();
     }
     if (kind === 'full' || kind === 'short') refreshVideoUrlAutoPreview();
     else updateEditThumbPreviewUI(currentEditThumbValue, '');
@@ -3441,6 +3678,7 @@
     else if (kind === 'short') item = appData.shortVideos.find(x => x._uid === uid);
     else if (kind === 'event') item = appData.events.find(x => x._uid === uid);
     else if (kind === 'setlist') item = appData.setlist.find(x => x._uid === uid);
+    else if (kind === 'release') item = (appData.releases || []).find(x => x._uid === uid);
     if (!item) return;
 
     modalMode = 'edit';
@@ -3481,6 +3719,9 @@
     el('editFieldIllustrator').value = item.illustrator || '';
     el('editFieldMovie').value = item.movie || '';
     el('editFieldMix').value = item.mix || '';
+    if (el('editFieldRelUrl')) el('editFieldRelUrl').value = item.url || '';
+    if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = item.illustrator || '';
+    if (el('editFieldRelNote')) el('editFieldRelNote').value = item.note || '';
     if (el('editFieldCollab')) el('editFieldCollab').value = item.collab || '';
     if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = !!item.isOneChorus;
 
@@ -3519,11 +3760,29 @@
       el('editFieldTags').value = normalizeSetlistType(item.type);
       el('editFieldFlag').checked = isSetlistRowExcluded(item);
       currentEditThumbValue = '';
+    } else if (kind === 'release') {
+      el('editFieldTags').value = item.type || 'Album';
+      el('editFieldFlag').checked = !!item.isExcluded;
+      currentEditThumbValue = String(item.thumb || '').trim();
+      const rawTracks = Array.isArray(item.tracks) ? item.tracks : [];
+      slBuilderRows = rawTracks.length
+        ? rawTracks.map((tr, idx) => ({
+            _uid: '',
+            order: tr.order !== undefined && tr.order !== null ? String(tr.order) : String(idx + 1),
+            title: cleanSingleLineField(tr.title),
+            composer: cleanSingleLineField(tr.composer),
+            collab: cleanSingleLineField(tr.collab),
+            isOneChorus: false
+          }))
+        : [{ _uid: '', order: '1', title: '', composer: '', collab: '', isOneChorus: false }];
     }
 
     if (el('editThumbFileInput')) el('editThumbFileInput').value = '';
     configureModalFieldsForKind(kind);
-    if ((kind === 'full' || kind === 'short') && !currentEditThumbValue) {
+    if (kind === 'release') {
+      renderSlBuilderRows();
+      updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
+    } else if ((kind === 'full' || kind === 'short') && !currentEditThumbValue) {
       refreshVideoUrlAutoPreview();
     }
 
@@ -3541,12 +3800,13 @@
     const titleVal = cleanSingleLineField(el('editFieldTitle')?.value || '');
     const isSlSessionEdit = (kind === 'setlist' && !isCreate && !!editingSetlistSession);
     const sessionCollabDefault = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
-    const validSlBuilderRows = (kind === 'setlist' && (isCreate || isSlSessionEdit))
-      ? slBuilderRows.map(r => ({
+    const validSlBuilderRows = ((kind === 'setlist' && (isCreate || isSlSessionEdit)) || kind === 'release')
+      ? slBuilderRows.map((r, rIdx) => ({
           _uid: r._uid || '',
           title: String(r.title || '').replace(/[\r\n]+/g, ' ').trim(),
-          order: parseTrackOrderInput(r.order),
-          collab: Array.from(new Set(splitPersonNames(String(r.collab || '').trim() || sessionCollabDefault).filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', '),
+          order: parseTrackOrderInput(r.order) ?? (kind === 'release' ? (rIdx + 1) : null),
+          composer: cleanSingleLineField(r.composer || ''),
+          collab: Array.from(new Set(splitPersonNames(String(r.collab || '').trim() || (kind === 'setlist' ? sessionCollabDefault : '')).filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', '),
           isOneChorus: !!r.isOneChorus
         })).filter(r => r.title !== '')
       : [];
@@ -3599,7 +3859,8 @@
       appData.shortVideos = [];
       appData.setlist = [];
       appData.events = [];
-      appData.loadedFlags = { streaming: false, song: false, short: false, setlist: false, event: false };
+      appData.releases = [];
+      appData.loadedFlags = { streaming: false, song: false, short: false, setlist: false, event: false, release: false };
       appData.isSample = false;
     }
 
@@ -3838,6 +4099,44 @@
         }
       }
       appData.loadedFlags.setlist = true;
+    } else if (kind === 'release') {
+      if (!Array.isArray(appData.releases)) appData.releases = [];
+      const relCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
+      const relTracks = validSlBuilderRows.map((r, idx) => {
+        const tr = {
+          order: r.order !== null ? r.order : (idx + 1),
+          title: r.title
+        };
+        if (r.composer) tr.composer = r.composer;
+        if (r.collab) tr.collab = r.collab;
+        return tr;
+      });
+      const fields = {
+        year, month, day,
+        dateStr: `${year}/${mm}/${dd}`,
+        sortKey: `${year}${mm}${dd}`,
+        title: titleVal,
+        type: tagsVal || 'Album',
+        url: (el('editFieldRelUrl')?.value || '').trim(),
+        illustrator: cleanSingleLineField(el('editFieldRelIllustrator')?.value || ''),
+        note: cleanSingleLineField(el('editFieldRelNote')?.value || ''),
+        isExcluded: flagVal,
+        tracks: relTracks
+      };
+      if (relCollabVal) fields.collab = relCollabVal;
+      if (isCreate) {
+        const rec = { _uid: makeUid('rel'), ...fields };
+        applyThumbField(rec, 'thumb');
+        appData.releases.push(rec);
+      } else {
+        const item = appData.releases.find(x => x._uid === currentEditTarget.uid);
+        if (item) {
+          Object.assign(item, fields);
+          if (!relCollabVal) delete item.collab;
+          applyThumbField(item, 'thumb');
+        }
+      }
+      appData.loadedFlags.release = true;
     }
 
     if (typeof selectedYear !== 'undefined' && selectedYear !== 'all' && Number(selectedYear) !== year && year >= MIN_VISUAL_YEAR) {
@@ -3867,6 +4166,9 @@
       if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
       renderCollabQuickPills();
       el('editFieldUrl').value = '';
+      if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
+      if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
+      if (el('editFieldRelNote')) el('editFieldRelNote').value = '';
       el('editDurH').value = '';
       el('editDurM').value = '';
       el('editDurS').value = '';
@@ -3881,6 +4183,9 @@
         resetSlBuilder(3);
         const firstInp = document.querySelector('#slBuilderRowsWrap input[data-sl-title="0"]');
         if (firstInp) firstInp.focus();
+      } else if (kind === 'release') {
+        resetSlBuilder(2);
+        el('editFieldTitle')?.focus();
       } else {
         el('editFieldTitle')?.focus();
       }
@@ -3933,7 +4238,7 @@
     const titleVal = (el('editFieldTitle')?.value || '').trim();
     if (!window.confirm(`この${meta.short}データ「${titleVal}」を削除しますか？`)) return;
 
-    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist' }[kind];
+    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist', release: 'releases' }[kind];
     if (mapKey && Array.isArray(appData[mapKey])) {
       appData[mapKey] = appData[mapKey].filter(x => x._uid !== uid);
       if (kind === 'stream') cleanupOrphanStreamLinks(appData.streams);

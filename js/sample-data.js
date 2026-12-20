@@ -7,6 +7,7 @@ function buildSampleData() {
   const shortVideos = [];
   const setlist = [];
   const events = [];
+  const releases = [];
 
   const yearProfiles = {
     2020: { sBase: 22, hBase: 1.4, fBase: 2, sgBase: 2, evBase: 1 },
@@ -192,5 +193,51 @@ function buildSampleData() {
     }
   }
 
-  return { streams, fullVideos, shortVideos, setlist, events };
+  const sampleReleasesDef = [
+    {
+      year: 2023, month: 8, day: 19, type: 'Album', title: '1st Full Album「シエレトワール」',
+      illustrator: 'A氏', collab: '', note: '全8曲収録',
+      tracks: ['シエレトワール', '少女レイ', '夏の半券', '小夜子', 'フラジール', 'バレリーコ', '夕染', 'About me']
+    },
+    {
+      year: 2024, month: 11, day: 20, type: 'EP', title: 'Digital EP「冬の残響」',
+      illustrator: 'B氏', collab: '', note: '配信限定EP',
+      tracks: ['白い雪のプリンセスは', 'さよならエレジー', 'ライアーダンス', 'お気に召すまま']
+    },
+    {
+      year: 2025, month: 7, day: 12, type: 'Single', title: 'うつけ論争',
+      illustrator: 'C氏', collab: '', note: 'Digital Single',
+      tracks: ['うつけ論争']
+    },
+    {
+      year: 2026, month: 3, day: 25, type: 'Mini Album', title: 'Mini Album「御伽話のような」',
+      illustrator: 'D氏', collab: 'ゲスト', note: '初回限定ジャケット仕様',
+      tracks: ['御伽話のような', '夜撫でるメノウ', 'ヘモグロビン', 'エンヴィキャットウォーク', 'キメラ']
+    }
+  ];
+  sampleReleasesDef.forEach(sr => {
+    const mm = String(sr.month).padStart(2, '0');
+    const dd = String(sr.day).padStart(2, '0');
+    releases.push({
+      _uid: makeUid('rel'),
+      year: sr.year, month: sr.month, day: sr.day,
+      dateStr: `${sr.year}/${mm}/${dd}`,
+      sortKey: `${sr.year}${mm}${dd}`,
+      title: sr.title,
+      type: sr.type,
+      illustrator: sr.illustrator,
+      collab: sr.collab,
+      note: sr.note,
+      url: '',
+      isExcluded: false,
+      tracks: sr.tracks.map((t, i) => ({
+        order: i + 1,
+        title: t,
+        composer: sampleComposers[(sr.month + i) % sampleComposers.length],
+        collab: (sr.collab && i === 3) ? sr.collab : ''
+      }))
+    });
+  });
+
+  return { streams, fullVideos, shortVideos, setlist, events, releases };
 }

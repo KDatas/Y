@@ -458,13 +458,20 @@ function filterSetlistDisplay() {
     });
   };
 
-  const buildTypeSummaryInline = (rows) => {
+  const buildTypeSummaryInline = (rows, songTitle = '') => {
     const typeCounts = {};
     rows.forEach(r => { const tp = normalizeSetlistType(r.type); typeCounts[tp] = (typeCounts[tp] || 0) + 1; });
-    return Object.entries(typeCounts)
+    const parts = Object.entries(typeCounts)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
-      .map(([tp, cnt]) => `${renderColoredBadge(tp, getSetlistTypeColor(tp))}<span class="text-[10px] font-mono text-slate-400 ml-0.5">${cnt}</span>`)
-      .join('<span class="mx-1 text-slate-300">·</span>');
+      .map(([tp, cnt]) => `${renderColoredBadge(tp, getSetlistTypeColor(tp))}<span class="text-[10px] font-mono text-slate-400 ml-0.5">${cnt}</span>`);
+    if (songTitle && typeof getLinkedReleasesForSongTitle === 'function') {
+      const rels = getLinkedReleasesForSongTitle(songTitle);
+      if (rels.length > 0) {
+        const firstRel = rels[0].release;
+        parts.push(`<button type="button" onclick="event.stopPropagation(); openSingleReleaseModal('${escapeJsAttr(firstRel._uid)}')" class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200/80 text-[9.5px] font-bold cursor-pointer" title="収録リリース：${escapeHtml(cleanSingleLineField(firstRel.title))}">Release</button>`);
+      }
+    }
+    return parts.join('<span class="mx-1 text-slate-300">·</span>');
   };
 
   if (setlistDisplayMode === 'unsung') {
@@ -504,7 +511,7 @@ function filterSetlistDisplay() {
           <span class="text-[11px] font-mono font-bold text-amber-600 shrink-0">×${totalRows.length}</span>
         </div>
         <div class="flex items-center justify-between gap-2 text-[10px]">
-          <div class="flex items-center flex-wrap">${buildTypeSummaryInline(totalRows)}</div>
+          <div class="flex items-center flex-wrap">${buildTypeSummaryInline(totalRows, title)}</div>
           <span class="font-mono text-slate-400 shrink-0">${escapeHtml(latest.dateStr)}</span>
         </div>
       </div>`;
@@ -543,7 +550,7 @@ function filterSetlistDisplay() {
           <span class="text-[11px] font-mono font-bold text-purple-700 shrink-0">×${rows.length}</span>
         </div>
         <div class="flex items-center justify-between gap-2 text-[10px]">
-          <div class="flex items-center flex-wrap">${buildTypeSummaryInline(rows)}</div>
+          <div class="flex items-center flex-wrap">${buildTypeSummaryInline(rows, title)}</div>
           <span class="font-mono text-slate-400 shrink-0">${escapeHtml(latest.dateStr)}</span>
         </div>
       </div>`;

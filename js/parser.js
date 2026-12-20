@@ -229,6 +229,7 @@ async function handleFilesSelected(fileList) {
       appData.shortVideos = [];
       appData.setlist = [];
       appData.events = [];
+      appData.releases = [];
       appData.isSample = false;
     }
   }
@@ -251,6 +252,7 @@ async function handleFilesSelected(fileList) {
             shortVideos: parsed.shortVideos || [],
             setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
             events: parsed.events || [],
+            releases: parsed.releases || [],
             ignoredVariants: parsed.ignoredVariants || { song: [], collab: [] }
           };
           sanitizeLoadedDataCollections(appData);
@@ -300,6 +302,13 @@ async function handleFilesSelected(fileList) {
         appData.loadedFlags.event = true;
         anyLoaded = true;
         debugLines.push(`✅ Ivent: ${parsed.length}件${kept ? `（サムネ引継: ${kept}件）` : ''} (${file.name})`);
+      } else if (/release|discography|album/i.test(fname)) {
+        const parsed = parseReleaseRows(rows, ws);
+        const kept = inheritEventThumbs(parsed, appData.releases);
+        appData.releases = parsed;
+        appData.loadedFlags.release = true;
+        anyLoaded = true;
+        debugLines.push(`✅ Release: ${parsed.length}作${kept ? `（ジャケット引継: ${kept}件）` : ''} (${file.name})`);
       } else if (/song|full/i.test(fname)) {
         const parsed = parseSongRows(rows, ws);
         const kept = inheritVideoThumbUrls(parsed, appData.fullVideos);
@@ -487,6 +496,40 @@ function parseEventRows(rows, ws) {
   return list;
 }
 
+function parseReleaseRows(rows, ws) {
+  const list = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || (!r[0] && !r[1])) continue;
+    const title = getCellDisplayText(ws, i, 0, r[0]);
+    if (!title) continue;
+    const dt = parseFlexibleDate(r[2]) || parseFlexibleDate(r[3]) || parseFlexibleDate(r[1]);
+    if (!dt) continue;
+    const typeRaw = (!parseFlexibleDate(r[1]) && String(r[1] || '').trim()) ? String(r[1]).trim() : 'Album';
+    const rawTracks = getCellDisplayText(ws, i, 3, r[3]);
+    const tracks = (!parseFlexibleDate(r[3]) && rawTracks)
+      ? rawTracks.split(/[\r\n,]+/).map(s => s.trim()).filter(Boolean).map((t, idx) => ({ order: idx + 1, title: t }))
+      : [];
+    const mm = String(dt.month).padStart(2, '0');
+    const dd = String(dt.day).padStart(2, '0');
+    list.push({
+      _uid: makeUid('rel'),
+      year: dt.year, month: dt.month, day: dt.day,
+      dateStr: `${dt.year}/${mm}/${dd}`,
+      sortKey: `${dt.year}${mm}${dd}`,
+      title,
+      type: typeRaw || 'Album',
+      collab: String(r[4] || '').trim(),
+      illustrator: String(r[5] || '').trim(),
+      url: String(r[6] || '').trim(),
+      note: String(r[7] || '').trim(),
+      isExcluded: false,
+      tracks
+    });
+  }
+  return list;
+}
+
 function updateLoadedStatusUI() {
   const statusEl = document.getElementById('loadedFilesStatus');
   if (statusEl) {
@@ -495,7 +538,8 @@ function updateLoadedStatusUI() {
       ['Song', appData.loadedFlags.song, appData.fullVideos.length],
       ['Short', appData.loadedFlags.short, appData.shortVideos.length],
       ['Setlist', appData.loadedFlags.setlist, appData.setlist.length],
-      ['Event', appData.loadedFlags.event, appData.events.length]
+      ['Event', appData.loadedFlags.event, appData.events.length],
+      ['Release', !!(appData.loadedFlags.release || (appData.releases && appData.releases.length && !appData.isSample)), (appData.releases || []).length]
     ];
     statusEl.innerHTML = items.map(([name, ok, cnt]) => {
       const cls = ok ? 'loaded-chip-ok font-bold' : 'loaded-chip-idle font-semibold';
