@@ -352,14 +352,16 @@
                     <button type="button" id="slBuilderCopyTitleBtn" onclick="fillFirstTrackFromReleaseTitle()" class="hidden px-2 py-0.5 rounded-[3px] border border-fuchsia-200 bg-fuchsia-50 hover:bg-fuchsia-100 text-[10.5px] font-bold text-fuchsia-800 cursor-pointer" title="Single等の場合に上のリリース名を1曲目へコピーします">タイトルを1曲目に反映</button>
                     <button type="button" onclick="autoNumberSlBuilderRows()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer" title="上から1, 2, 3...と連番を入力">1から連番</button>
                     <button type="button" onclick="clearSlBuilderOrders()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-bold text-slate-500 cursor-pointer" title="すべての曲順を空欄（曲順なし）にする">曲順クリア</button>
+                    <button type="button" onclick="clearAllSlBuilderRows()" class="px-2 py-0.5 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer" title="入力中の曲リストをすべて一括消去して空にします">曲一括消去</button>
                     <button type="button" onclick="toggleSlBuilderPastePanel()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10.5px] font-bold text-purple-800 cursor-pointer">テキスト一括貼付</button>
                   </div>
                 </div>
                 <div id="slBuilderPastePanel" class="hidden p-2.5 rounded-[4px] bg-slate-50 border border-purple-200/80 space-y-1.5">
                   <textarea id="slBuilderPasteInput" rows="3" placeholder="1行に1曲ずつ貼り付け（例：「1. 少女レイ」「EN1. 夏の半券」のように番号付きで貼ると曲順もそのまま反映されます）" class="w-full px-2.5 py-1.5 border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"></textarea>
-                  <div class="flex justify-end gap-1.5">
+                  <div class="flex flex-wrap justify-end gap-1.5">
                     <button type="button" onclick="toggleSlBuilderPastePanel(false)" class="px-2.5 py-1 rounded-[3px] border border-slate-200 bg-white text-[11px] font-bold text-slate-600 cursor-pointer">閉じる</button>
-                    <button type="button" onclick="applySlBuilderBulkPaste()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 text-white text-[11px] font-bold cursor-pointer">行リストに反映</button>
+                    <button type="button" onclick="applySlBuilderBulkPaste(true)" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-bold cursor-pointer" title="既存の曲リストを消去して貼り付けた曲で置き換えます">上書きで反映</button>
+                    <button type="button" onclick="applySlBuilderBulkPaste(false)" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer" title="既存の曲リストの末尾に追加します">行リストに反映</button>
                   </div>
                 </div>
                 <div id="slBuilderRowsWrap" class="space-y-1.5"></div>
@@ -4136,18 +4138,16 @@
     };
     el('editFieldTagLabel').textContent = tagLabels[kind];
 
-    const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short' || kind === 'release';
+    const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short';
     setHidden('editCollabPartnerWrap', !showCollabWrap);
     if (showCollabWrap) {
       const colLbl = el('editFieldCollabLabel');
       if (colLbl) {
-        colLbl.textContent = kind === 'release'
-          ? 'コラボ・参加名義（ユニット・コンピ共演者等・ソロ時は空欄）'
-          : (isSlSessionBuilder
-              ? 'コラボ（枠全体で共通の場合に入力・曲ごとの個別入力も可）'
-              : 'コラボ（複数人はカンマ区切り・ソロ時は空欄）');
+        colLbl.textContent = isSlSessionBuilder
+          ? 'コラボ（枠全体で共通の場合に入力・曲ごとの個別入力も可）'
+          : 'コラボ（複数人はカンマ区切り・ソロ時は空欄）';
       }
-      setHidden('editApplyCollabAllBtn', !useTrackBuilder);
+      setHidden('editApplyCollabAllBtn', !isSlSessionBuilder);
     }
     setHidden('editSingleOneChorusWrap', !(kind === 'setlist' && !isSlSessionBuilder));
 
@@ -4446,6 +4446,19 @@
     renderSlBuilderRows();
   };
 
+  window.clearAllSlBuilderRows = function () {
+    const filledCnt = slBuilderRows.filter(r => String((r && r.title) || '').trim() !== '').length;
+    if (filledCnt > 0) {
+      if (!window.confirm(`入力中の曲リスト（${filledCnt}曲）をすべて消去しますか？\n※保存ボタンを押すまでは元データは変更されません。`)) {
+        return;
+      }
+    }
+    resetSlBuilder(1);
+    const firstInp = document.querySelector('#slBuilderRowsWrap input[data-sl-title="0"]');
+    if (firstInp) firstInp.focus();
+    if (filledCnt > 0) showToast(`曲リスト（${filledCnt}曲）を一括消去しました`);
+  };
+
   window.toggleSlBuilderPastePanel = function (force) {
     const p = el('slBuilderPastePanel');
     if (!p) return;
@@ -4454,27 +4467,32 @@
     if (next) el('slBuilderPasteInput')?.focus();
   };
 
-  window.applySlBuilderBulkPaste = function () {
+  window.applySlBuilderBulkPaste = function (overwrite = false) {
     const inp = el('slBuilderPasteInput');
     if (!inp) return;
     const parsedLines = String(inp.value || '').split(/[\r\n]+/).map(parsePastedSetlistLine).filter(Boolean);
     if (!parsedLines.length) return;
     const cat = buildRegisteredSongCatalog();
-    const mapped = parsedLines.map(item => {
+    const mapped = parsedLines.map((item, idx) => {
       let t = item.title;
       if (!(t in cat.exactCounts)) {
         const nk = normalizeSongMatchKey(t);
         if (nk && cat.byNorm[nk]) t = cat.byNorm[nk];
       }
-      return { _uid: '', order: item.order, title: t, composer: '', collab: '', isOneChorus: false, isCdOnly: false };
+      const ord = item.order || (currentModalKind === 'release' && overwrite ? String(idx + 1) : '');
+      return { _uid: '', order: ord, title: t, composer: '', collab: '', isOneChorus: false, isCdOnly: false };
     });
-    const existingNonEmpty = slBuilderRows.filter(r => String(r.title || '').trim());
-    const hadSeq = existingNonEmpty.length > 0 && isSequentialNumericOrders(existingNonEmpty);
-    const anyPastedOrder = mapped.some(r => r.order !== '');
-    if (hadSeq && !anyPastedOrder) {
-      mapped.forEach((r, i) => { r.order = String(existingNonEmpty.length + i + 1); });
+    if (overwrite) {
+      slBuilderRows = mapped;
+    } else {
+      const existingNonEmpty = slBuilderRows.filter(r => String(r.title || '').trim());
+      const hadSeq = existingNonEmpty.length > 0 && isSequentialNumericOrders(existingNonEmpty);
+      const anyPastedOrder = mapped.some(r => r.order !== '');
+      if (hadSeq && !anyPastedOrder) {
+        mapped.forEach((r, i) => { r.order = String(existingNonEmpty.length + i + 1); });
+      }
+      slBuilderRows = [...existingNonEmpty, ...mapped];
     }
-    slBuilderRows = [...existingNonEmpty, ...mapped];
     inp.value = '';
     toggleSlBuilderPastePanel(false);
     renderSlBuilderRows();
@@ -5227,7 +5245,6 @@
       appData.loadedFlags.setlist = true;
     } else if (kind === 'release') {
       if (!Array.isArray(appData.releases)) appData.releases = [];
-      const relCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
       const relTracks = validSlBuilderRows.map((r, idx) => {
         const tr = {
           order: r.order !== null ? r.order : (idx + 1),
@@ -5250,7 +5267,6 @@
         isExcluded: flagVal,
         tracks: relTracks
       };
-      if (relCollabVal) fields.collab = relCollabVal;
       if (isCreate) {
         const rec = { _uid: makeUid('rel'), ...fields };
         applyThumbField(rec, 'thumb');
@@ -5259,7 +5275,7 @@
         const item = appData.releases.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
-          if (!relCollabVal) delete item.collab;
+          delete item.collab;
           applyThumbField(item, 'thumb');
         }
       }

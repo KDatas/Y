@@ -498,6 +498,10 @@ function sanitizeLoadedDataCollections(dataObj) {
             return rec;
           })
           .filter(t => t.title !== '');
+        // 1曲のみのリリースで旧作品全体のcollabのみ入っていた場合は1曲目のcollabへ引き継ぐ（複数曲アルバムは曲ごとの判定を厳守）
+        if (rel.tracks.length === 1 && !rel.tracks[0].collab && rel.collab) {
+          rel.tracks[0].collab = rel.collab;
+        }
       } else {
         rel.tracks = [];
       }
@@ -1341,10 +1345,7 @@ function renderReleaseTrackEditionBadge(isCdOnly, showDigitalBadge = false) {
 function getReleaseCollabPartners(rel) {
   if (!rel) return [];
   const set = new Set();
-  splitPersonNames(rel.collab || '').forEach(n => {
-    const c = cleanSingleLineField(n);
-    if (c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c)) set.add(c);
-  });
+  // アルバム等のコラボ判定は曲ごと（各収録曲の t.collab）のみで判定する
   getReleaseEffectiveTracks(rel).forEach(t => {
     splitPersonNames(t.collab || '').forEach(n => {
       const c = cleanSingleLineField(n);
@@ -1424,5 +1425,22 @@ function renderReleaseThumbHtml(thumbPath, title = '', thumbPos = '', recordUid 
   return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeSrcJs}', '${safeTitleJs}', '${safeLinkJs}', '${safeUidJs}')" title="クリックでジャケット拡大・収録曲表示" class="modal-thumb-sharp group relative block ${sizeCls} aspect-square rounded-none overflow-hidden bg-transparent shrink-0 cursor-pointer">
     <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full rounded-none object-cover group-hover:scale-105 transition duration-200" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
     <div class="hidden w-full h-full flex items-center justify-center bg-fuchsia-50/80 text-[9px] font-bold text-fuchsia-700">RELEASE</div>
+  </button>`;
+}
+
+function renderCalModalReleaseThumbHtml(thumbPath, title = '', thumbPos = '', recordUid = '', linkUrl = '') {
+  const src = String(thumbPath || '').trim();
+  const safeTitle = escapeHtml(title || 'ジャケット画像');
+  const safeTitleJs = escapeJsAttr(title || 'ジャケット画像');
+  const safeUidJs = escapeJsAttr(recordUid || '');
+  const safeLinkJs = escapeJsAttr(linkUrl || '');
+  if (!src) return '';
+  const safeSrc = escapeHtml(src);
+  const safeSrcJs = escapeJsAttr(src);
+  const posStyle = thumbPos ? `object-position:${normalizeThumbPos(thumbPos)};` : '';
+  return `<button type="button" onclick="event.stopPropagation(); openImageLightbox('${safeSrcJs}', '${safeTitleJs}', '${safeLinkJs}', '${safeUidJs}')" title="クリックでジャケット拡大・収録曲表示" class="modal-thumb-sharp group relative flex items-center justify-center w-20 h-11 sm:w-24 sm:h-14 rounded-none overflow-hidden bg-slate-900/5 dark:bg-black/35 shrink-0 cursor-pointer">
+    <span class="h-full aspect-square overflow-hidden block shrink-0">
+      <img src="${safeSrc}" alt="${safeTitle}" loading="lazy" style="${posStyle}" class="w-full h-full rounded-none object-cover group-hover:scale-105 transition duration-200" onerror="this.closest('button').style.display='none';" />
+    </span>
   </button>`;
 }

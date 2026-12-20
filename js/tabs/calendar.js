@@ -555,9 +555,11 @@ function renderAutoCalChipHtml(it, isYearView = false) {
     const thumbPos = (it.raw && it.raw.thumbPos && typeof normalizeThumbPos === 'function')
       ? `object-position:${normalizeThumbPos(it.raw.thumbPos)};`
       : '';
-    const boxRatioCls = it.source === 'release' ? 'cal-thumb-box cal-thumb-square' : 'cal-thumb-box';
+    const thumbBoxHtml = it.source === 'release'
+      ? `<div class="cal-thumb-box cal-thumb-release"><span class="cal-release-inner-sq"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.closest('.cal-thumb-box').style.display='none'" /></span></div>`
+      : `<div class="cal-thumb-box"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>`;
     return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip-thumb w-full" style="${style}" title="[${escapeHtml(meta.badge)}] ${safeTitle}${safeSub ? ` (${safeSub})` : ''}">
-      <div class="${boxRatioCls}"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>
+      ${thumbBoxHtml}
       ${topRowHtml}
       <div class="${titleBlockCls}">${safeTitle}</div>
     </button>`;
@@ -1323,7 +1325,7 @@ function openAutoCalDayModal(dateKey) {
           let thumbHtml = '';
           if (!isExcl) {
             if (it.source === 'release' && it.raw && String(it.raw.thumb || '').trim()) {
-              thumbHtml = renderReleaseThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid, 'w-14 h-14 sm:w-16 sm:h-16', it.raw.url || '');
+              thumbHtml = renderCalModalReleaseThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid, it.raw.url || '');
             } else if ((it.source === 'stream' || it.source === 'event') && it.raw && String(it.raw.thumb || '').trim()) {
               thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid);
             } else if ((it.source === 'full' || it.source === 'short') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {

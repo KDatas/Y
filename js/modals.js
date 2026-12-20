@@ -684,8 +684,8 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       const illusts = splitPersonNames(rel.illustrator || '').filter(n => n && !/^(-|－)$/.test(n));
       const composers = isSingleTrack ? splitPersonNames(tracks[0].composer || '').filter(n => n && !/^(-|－)$/.test(n)) : [];
       const mergedCollabs = isSingleTrack
-        ? (typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [])
-        : splitPersonNames(rel.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+        ? splitPersonNames(tracks[0].collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n))
+        : [];
 
       html = `<div class="space-y-4">
         <div class="flex flex-col sm:flex-row items-start gap-4 ${tracks.length >= 2 ? 'pb-3 sec-divider-b' : ''}">

@@ -263,12 +263,12 @@ function classifyWrappedSingingStreamType(s) {
 
 function getWrappedSingingStreamColor(tp) {
   const map = {
-    '歌枠': '#f59e0b',
-    'コラボ歌枠': '#6366f1',
-    'カラオケ': '#f97316',
+    '歌枠': '#8b5cf6',
+    'カラオケ': '#06b6d4',
+    'コラボ歌枠': '#ec4899',
     '弾き語り': '#10b981'
   };
-  return map[tp] || '#f59e0b';
+  return map[tp] || '#8b5cf6';
 }
 
 function collectWrappedMetrics(yearVal, endMonthVal = 12) {

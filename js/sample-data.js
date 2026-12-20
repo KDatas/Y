@@ -226,7 +226,7 @@ function buildSampleData() {
       title: sr.title,
       type: sr.type,
       illustrator: sr.illustrator,
-      collab: sr.collab,
+      collab: '',
       note: sr.note,
       url: '',
       isExcluded: false,

@@ -131,7 +131,8 @@ html.dark .border-emerald-200\/80 { border-color: #1f4f42 !important; }
 html.dark .border-amber-200\/70 { border-color: #5c4018 !important; }
 html.dark .border-indigo-200\/70 { border-color: #31366e !important; }
 html.dark .border-slate-200\/80 { border-color: #2c2645 !important; }
-html.dark .border-rose-100 { border-color: #4d2030 !important; }
+html.dark .border-rose-100,
+html.dark .border-rose-200 { border-color: #582236 !important; }
 html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #2a2342 !important; }
 
 html.dark .text-slate-900 { color: #f8fafc !important; }
@@ -1359,8 +1360,26 @@ html.dark .border-fuchsia-200\/80 {
 /* =========================================================================
    リリースタブ正方形ジャケット ＆ カレンダー1:1ジャケットサムネイル対応
    ========================================================================= */
-.cal-thumb-box.cal-thumb-square {
-  padding-bottom: 100%;
+.cal-thumb-box.cal-thumb-release {
+  padding-bottom: 56.25%;
+}
+.cal-thumb-box.cal-thumb-release .cal-release-inner-sq {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  display: block;
+}
+.cal-thumb-box.cal-thumb-release .cal-release-inner-sq img {
+  position: static;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  display: block;
 }
 .rel-jacket-box {
   position: relative;

@@ -178,7 +178,7 @@ function renderReleaseBodyOnly() {
       if (q) {
         const tracks = getReleaseEffectiveTracks(r);
         const hay = [
-          r.title, tp, r.dateStr, r.collab, r.illustrator, r.note,
+          r.title, tp, r.dateStr, r.illustrator, r.note,
           ...tracks.map(t => `${t.title} ${t.composer || ''} ${t.collab || ''} ${t.isCdOnly ? 'cd限定 cdのみ' : 'デジタル 配信'}`)
         ].filter(Boolean).join(' ').normalize('NFKC').toLowerCase();
         if (!hay.includes(q)) return false;
@@ -228,7 +228,6 @@ function renderReleaseBodyOnly() {
         const tracks = getReleaseEffectiveTracks(rel);
         const urlStr = String(rel.url || '').trim();
         const illusts = splitPersonNames(rel.illustrator || '').filter(n => n && !/^(-|－)$/.test(n));
-        const relCollabs = splitPersonNames(rel.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
 
         const buildSongActivityBadges = (songName) => {
           const sk = normalizeSongCrossKey(songName);
@@ -245,10 +244,7 @@ function renderReleaseBodyOnly() {
           const tr = tracks[0];
           const songTitle = tr.title || cleanTitle;
           const composers = splitPersonNames(tr.composer || '').filter(n => n && !/^(-|－)$/.test(n));
-          const mergedCollabs = Array.from(new Set([
-            ...splitPersonNames(tr.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n)),
-            ...relCollabs
-          ]));
+          const mergedCollabs = splitPersonNames(tr.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
           const singleMetaParts = [];
           if (composers.length) {
             singleMetaParts.push(`<span class="inline-flex items-center gap-1 text-[11px] text-slate-500"><span>Music:</span>${composers.map(c =>
@@ -305,11 +301,7 @@ function renderReleaseBodyOnly() {
             `<button type="button" onclick="jumpExplorerToCreator('${escapeJsAttr(c)}', 'illustration')" class="font-bold text-slate-700 hover:text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`
           ).join('<span>, </span>')}</span>`);
         }
-        if (relCollabs.length) {
-          creditsParts.push(`<span class="inline-flex flex-wrap items-center gap-1">${relCollabs.map(p =>
-            `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)} ▸</button>`
-          ).join('')}</span>`);
-        }
+
         if (rel.note) {
           creditsParts.push(`<span class="text-[11px] text-slate-500">${escapeHtml(rel.note)}</span>`);
         }

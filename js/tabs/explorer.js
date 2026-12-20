@@ -416,7 +416,6 @@ function buildExplorerSongCatalog() {
 
   releases.forEach(rel => {
     if (!rel) return;
-    const relLevelCollabs = splitPersonNames(rel.collab || '').filter(p => !isExplorerSelfPerson(p));
     const tracks = getReleaseEffectiveTracks(rel);
     tracks.forEach((tr, idx) => {
       const t = cleanSingleLineField(tr.title);
@@ -426,22 +425,27 @@ function buildExplorerSongCatalog() {
       const grp = ensureGroup(k);
       grp.allTitlesSet.add(t);
       const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
+      const trCollabs = splitPersonNames(tr.collab || '').map(p => p.trim()).filter(p => !isExplorerSelfPerson(p));
       const existing = grp.releaseEntries.find(x => x.release._uid === rel._uid);
       if (existing) {
         if (ordLbl && !existing.orderLabels.includes(ordLbl)) existing.orderLabels.push(ordLbl);
         if (tr.isCdOnly) existing.hasCdOnly = true;
         else existing.hasDigital = true;
+        trCollabs.forEach(p => {
+          if (!existing.trackCollabs.includes(p)) existing.trackCollabs.push(p);
+        });
       } else {
         grp.releaseEntries.push({
           release: rel,
           track: tr,
           orderLabels: ordLbl ? [ordLbl] : [],
+          trackCollabs: [...trCollabs],
           hasCdOnly: !!tr.isCdOnly,
           hasDigital: !tr.isCdOnly
         });
       }
-      relLevelCollabs.forEach(p => grp.collabsSet.add(p.trim()));
-      splitPersonNames(tr.collab || '').filter(p => !isExplorerSelfPerson(p)).forEach(p => grp.collabsSet.add(p.trim()));
+      // コラボアルバム収録曲でも曲ごとのコラボ指定（tr.collab）のみでコラボ判定する
+      trCollabs.forEach(p => grp.collabsSet.add(p));
       if (!rel.isExcluded) {
         updateActivityBounds(grp, rel.dateStr, rel.sortKey);
       }
@@ -1440,7 +1444,7 @@ function buildExplorerSongDetailHtml(song) {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${releaseEntries.map(({ release: rel, track: tr, orderLabels, hasCdOnly, hasDigital }) => {
+                ${releaseEntries.map(({ release: rel, track: tr, orderLabels, trackCollabs, hasCdOnly, hasDigital }) => {
                   const excl = !!rel.isExcluded;
                   const cleanRelTitle = cleanSingleLineField(rel.title || '(無題)');
                   const relUrl = String(rel.url || '').trim();
@@ -1454,9 +1458,12 @@ function buildExplorerSongDetailHtml(song) {
                   const titleCell = relUrl
                     ? `<a href="${escapeHtml(relUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500">↗</span></a>`
                     : titleInner;
+                  const songTrackCollabStr = (Array.isArray(trackCollabs) && trackCollabs.length)
+                    ? trackCollabs.join(', ')
+                    : (tr && tr.collab ? tr.collab : '');
                   const metaParts = [
                     tr && tr.composer ? `Music:${tr.composer}` : '',
-                    (tr && tr.collab) || rel.collab ? `参加:${(tr && tr.collab) || rel.collab}` : '',
+                    songTrackCollabStr ? `コラボ:${songTrackCollabStr}` : '',
                     rel.illustrator ? `Illust:${rel.illustrator}` : '',
                     rel.note || ''
                   ].filter(Boolean).join(' · ');
@@ -1740,7 +1747,7 @@ function buildExplorerCollabDetailHtml(partner) {
   const filteredReleases = (partner.releases || []).filter(rel => {
     if (!innerQ) return true;
     const trText = getReleaseEffectiveTracks(rel).map(t => `${t.title} ${t.collab || ''}`).join(' ');
-    return `${rel.title || ''} ${rel.type || ''} ${rel.collab || ''} ${rel.dateStr || ''} ${trText}`.normalize('NFKC').toLowerCase().includes(innerQ);
+    return `${rel.title || ''} ${rel.type || ''} ${rel.dateStr || ''} ${trText}`.normalize('NFKC').toLowerCase().includes(innerQ);
   }).sort(cmpKey);
 
   const isAllCat = explorerCollabDetailCat === 'all';
@@ -1950,8 +1957,7 @@ function buildExplorerCollabDetailHtml(partner) {
                 const cleanTitle = cleanSingleLineField(rel.title || '(無題)');
                 const tp = String(rel.type || 'Album').trim() || 'Album';
                 const tracks = getReleaseEffectiveTracks(rel);
-                const partnerTracks = tracks.filter(t => splitPersonNames(t.collab || '').includes(partner.name));
-                const dispTracks = partnerTracks.length ? partnerTracks : tracks.slice(0, 3);
+                const dispTracks = tracks.filter(t => splitPersonNames(t.collab || '').map(x => x.trim()).includes(partner.name));
                 return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer">
                   <td class="py-1.5 px-2 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, 'w-12 h-12', rel.url || '')}</td>
                   <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
@@ -2149,7 +2155,7 @@ function buildExplorerCreatorDetailHtml(creator) {
                 ? `Release · ${v.type || 'Album'}`
                 : (mode === 'full' ? `Full · ${v.type || 'Solo'}` : `Short · ${v.category || 'Shortのみ'}`);
               const vocals = isRel
-                ? (v.collab ? `雪見, ${v.collab}` : '雪見')
+                ? (() => { const rcs = getReleaseCollabPartners(v); return rcs.length ? `雪見, ${rcs.join(', ')}` : '雪見'; })()
                 : getVideoVocalNames(v).join(', ');
               const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
               const rowOnclick = isRel
