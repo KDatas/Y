@@ -16,11 +16,41 @@ function toggleKpiSection() {
   }
 }
 
+function alignGuidePopover() {
+  const wrap = document.getElementById('guidePopoverWrap');
+  const pop = document.getElementById('guidePopover');
+  if (!wrap || !pop) return;
+  if (window.innerWidth < 640) {
+    pop.style.left = '';
+    pop.style.right = '';
+    return;
+  }
+  const rect = wrap.getBoundingClientRect();
+  const popW = Math.min(320, window.innerWidth - 24);
+  const margin = 12;
+  // 右端揃えで画面左端からはみ出さない場合は右端揃え、はみ出す場合はボタン左端基準＋画面内クランプ
+  let desiredVpLeft = rect.right - popW;
+  if (desiredVpLeft < margin) {
+    desiredVpLeft = Math.min(rect.left, window.innerWidth - popW - margin);
+  }
+  desiredVpLeft = Math.max(margin, Math.min(window.innerWidth - popW - margin, desiredVpLeft));
+  pop.style.right = 'auto';
+  pop.style.left = `${Math.round(desiredVpLeft - rect.left)}px`;
+}
+
 function toggleGuidePopover(evt) {
   if (evt) evt.stopPropagation();
   const pop = document.getElementById('guidePopover');
-  if (pop) pop.classList.toggle('hidden');
+  if (!pop) return;
+  const willShow = pop.classList.contains('hidden');
+  if (willShow) alignGuidePopover();
+  pop.classList.toggle('hidden');
 }
+
+window.addEventListener('resize', () => {
+  const pop = document.getElementById('guidePopover');
+  if (pop && !pop.classList.contains('hidden')) alignGuidePopover();
+});
 
 document.addEventListener('click', (e) => {
   const wrap = document.getElementById('guidePopoverWrap');

@@ -190,7 +190,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <div id="variantFixSubModeWrap" class="hidden seg-wrap-sm shrink-0">
                 <button type="button" id="varSubBtn-collab" onclick="setVariantFixSubMode('collab')" class="seg-sm-on">コラボ名</button>
-                <button type="button" id="varSubBtn-song" onclick="setVariantFixSubMode('song')" class="seg-sm-off">セトリ曲名</button>
+                <button type="button" id="varSubBtn-song" onclick="setVariantFixSubMode('song')" class="seg-sm-off">曲名</button>
               </div>
               <select id="finderYearSelect" onchange="renderEditFinderList()" class="px-2.5 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
               <input id="finderSearchInput" type="text" oninput="renderEditFinderList()" placeholder="タイトル・日付・タグで検索..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" />
@@ -702,13 +702,13 @@
     if (finderKind === 'collab') {
       const sInp = el('finderSearchInput');
       if (sInp) {
-        sInp.placeholder = isSong ? 'セトリ曲名で絞り込み...' : 'コラボ名で絞り込み...';
+        sInp.placeholder = isSong ? '曲名で絞り込み（Setlist・Release）...' : 'コラボ名で絞り込み...';
       }
       const footHint = el('finderFooterHintText');
       if (footHint) {
         footHint.textContent = isSong
-          ? 'Setlist 内の曲名の表記ゆれを一括で統一します（内訳クリックで該当枠の一覧へ移動）'
-          : '配信・Full・Short・Setlist の4箇所を一括で名寄せします（内訳クリックで該当一覧へ移動）';
+          ? 'Setlist・Release 内の曲名の表記ゆれを一括で統一します（内訳クリックで該当一覧へ移動）'
+          : '配信・Full・Short・Setlist・Release を一括で名寄せします（内訳クリックで該当一覧へ移動）';
       }
     }
   }
@@ -1072,16 +1072,17 @@
     });
 
     const map = {};
-    (appData.setlist || []).forEach(r => {
-      if (!r) return;
-      const title = String(r.title || '').trim();
-      if (!title) return;
+    const ensureEntry = (title) => {
       if (!map[title]) {
         map[title] = {
           name: title,
           normKey: normalizeSongVariantGroupKey(title),
+          setlistCount: 0,
+          releaseTrackCount: 0,
           totalRecords: 0,
           sessions: new Set(),
+          releaseUids: new Set(),
+          releaseNames: new Set(),
           typeCounts: {},
           latestDateStr: '',
           latestSortKey: '',
@@ -1094,22 +1095,52 @@
           inVariantGroup: false
         };
       }
-      const rec = map[title];
+      return map[title];
+    };
+
+    (appData.setlist || []).forEach(r => {
+      if (!r) return;
+      const title = String(r.title || '').trim();
+      if (!title) return;
+      const rec = ensureEntry(title);
+      rec.setlistCount += 1;
       rec.totalRecords += 1;
       rec.sessions.add(`${r.dateStr || ''}__${r.streamTitle || ''}`);
       const tp = normalizeSetlistType(r.type);
       rec.typeCounts[tp] = (rec.typeCounts[tp] || 0) + 1;
-      const sk = String(r.sortKey || '');
-      if (sk >= rec.latestSortKey) {
+      const sk = String(r.sortKey || '').slice(0, 8);
+      if (sk && sk >= rec.latestSortKey) {
         rec.latestSortKey = sk;
-        rec.latestDateStr = r.dateStr || '';
+        rec.latestDateStr = String(r.dateStr || '').split(' ')[0];
       }
+    });
+
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      const relName = cleanSingleLineField(rel.title || '(無題)');
+      const sk = String(rel.sortKey || '').slice(0, 8);
+      const ds = String(rel.dateStr || '').split(' ')[0];
+      getReleaseEffectiveTracks(rel).forEach(tr => {
+        const title = cleanSingleLineField(tr && tr.title);
+        if (!title) return;
+        const rec = ensureEntry(title);
+        rec.releaseTrackCount += 1;
+        rec.totalRecords += 1;
+        if (rel._uid) rec.releaseUids.add(rel._uid);
+        if (relName) rec.releaseNames.add(relName);
+        if (sk && sk >= rec.latestSortKey) {
+          rec.latestSortKey = sk;
+          rec.latestDateStr = ds;
+        }
+      });
     });
 
     const entries = Object.values(map).map(e => ({
       ...e,
       sessionCount: e.sessions.size,
-      activityWeight: e.totalRecords
+      releaseCount: e.releaseUids.size,
+      releaseNamesList: Array.from(e.releaseNames),
+      activityWeight: e.setlistCount + e.releaseUids.size
     }));
 
     const byNorm = {};
@@ -1128,16 +1159,18 @@
       if (grp.length >= 2) {
         const sortedGrp = grp.slice().sort((a, b) => {
           if (a.mvExactMatch !== b.mvExactMatch) return a.mvExactMatch ? -1 : 1;
+          if (a.relExactMatch !== b.relExactMatch) return a.relExactMatch ? -1 : 1;
           if (a.shortExactMatch !== b.shortExactMatch) return a.shortExactMatch ? -1 : 1;
           if (b.totalRecords !== a.totalRecords) return b.totalRecords - a.totalRecords;
           return b.latestSortKey.localeCompare(a.latestSortKey) || a.name.localeCompare(b.name, 'ja');
         });
         const sigTokens = sortedGrp.map(x => x.name);
         if (mvCand && !sigTokens.includes(mvCand)) sigTokens.push(`MV:${mvCand}`);
-        if (shortCand && shortCand !== mvCand && !sigTokens.includes(shortCand)) sigTokens.push(`Short:${shortCand}`);
+        if (relCand && relCand !== mvCand && !sigTokens.includes(relCand)) sigTokens.push(`Release:${relCand}`);
+        if (shortCand && shortCand !== mvCand && shortCand !== relCand && !sigTokens.includes(shortCand)) sigTokens.push(`Short:${shortCand}`);
         const sig = makeVariantIgnoreSignature(sigTokens);
-        const topHasVideoMatch = sortedGrp[0].mvExactMatch || sortedGrp[0].shortExactMatch;
-        const canonical = topHasVideoMatch ? sortedGrp[0].name : (mvCand || shortCand || sortedGrp[0].name);
+        const topHasAuthMatch = sortedGrp[0].mvExactMatch || sortedGrp[0].relExactMatch || sortedGrp[0].shortExactMatch;
+        const canonical = topHasAuthMatch ? sortedGrp[0].name : (mvCand || relCand || shortCand || sortedGrp[0].name);
         const grpObj = {
           sig,
           canonical,
@@ -1153,13 +1186,13 @@
           item.inVariantGroup = true;
           item.variantGroupSig = sig;
           if (mvCand && mvCand !== item.name) item.mvSuggestedTitle = mvCand;
-          if (shortCand && shortCand !== item.name && shortCand !== mvCand) item.shortSuggestedTitle = shortCand;
-          if (relCand && relCand !== item.name && relCand !== mvCand && relCand !== shortCand) item.relSuggestedTitle = relCand;
+          if (relCand && relCand !== item.name && relCand !== mvCand) item.relSuggestedTitle = relCand;
+          if (shortCand && shortCand !== item.name && shortCand !== mvCand && shortCand !== relCand) item.shortSuggestedTitle = shortCand;
         });
         variantGroups.push(grpObj);
       } else if (grp.length === 1) {
         const item = grp[0];
-        let flaggedByMv = false;
+        let flaggedPrimary = false;
 
         // 1. Full動画(MV)タイトルとの表記差チェック
         if (mvCand && item.name !== mvCand) {
@@ -1178,12 +1211,35 @@
             item.variantGroupSig = mvSig;
             item.mvSuggestedTitle = mvCand;
             variantGroups.push(mvGrpObj);
-            flaggedByMv = true;
+            flaggedPrimary = true;
           }
         }
 
-        // 2. Short動画タイトルとの表記差チェック（Fullと既に完全一致している曲は不要な候補を出さない）
-        if (shortCand && item.name !== shortCand && shortCand !== mvCand && !item.mvExactMatch) {
+        // 2. Release収録曲タイトルとの表記差チェック
+        if (relCand && item.name !== relCand && relCand !== mvCand && !item.mvExactMatch) {
+          const relSig = makeVariantIgnoreSignature([item.name, `Release:${relCand}`]);
+          const relGrpObj = {
+            sig: relSig,
+            canonical: relCand,
+            names: [item.name],
+            label: `${item.name} ⇄ Release:${relCand}`,
+            totalWeight: item.totalRecords
+          };
+          if (isVariantGroupIgnored('song', relSig)) {
+            ignoredGroups.push(relGrpObj);
+          } else {
+            item.relSuggestedTitle = relCand;
+            if (!flaggedPrimary) {
+              item.inVariantGroup = true;
+              item.variantGroupSig = relSig;
+              variantGroups.push(relGrpObj);
+              flaggedPrimary = true;
+            }
+          }
+        }
+
+        // 3. Short動画タイトルとの表記差チェック（FullまたはReleaseと既に完全一致している曲は不要な候補を出さない）
+        if (shortCand && item.name !== shortCand && shortCand !== mvCand && shortCand !== relCand && !item.mvExactMatch && !item.relExactMatch) {
           const shSig = makeVariantIgnoreSignature([item.name, `Short:${shortCand}`]);
           const shGrpObj = {
             sig: shSig,
@@ -1196,7 +1252,7 @@
             ignoredGroups.push(shGrpObj);
           } else {
             item.shortSuggestedTitle = shortCand;
-            if (!flaggedByMv) {
+            if (!flaggedPrimary) {
               item.inVariantGroup = true;
               item.variantGroupSig = shSig;
               variantGroups.push(shGrpObj);
@@ -1224,7 +1280,7 @@
     if (sumEl) {
       if (!selectedArr.length) {
         sumEl.textContent = isSong
-          ? '変更・統一したいセトリ曲名にチェックを入れてください（1曲の改名・複数曲の統合どちらも可）'
+          ? '変更・統一したい曲名にチェックを入れてください（Setlist・Release収録曲の改名・統合が可能）'
           : '変更・統一したいコラボ名にチェックを入れてください（複数選択可）';
       } else {
         const preview = selectedArr.slice(0, 3).join(' / ') + (selectedArr.length > 3 ? ` ほか${selectedArr.length - 3}件` : '');
@@ -1240,14 +1296,15 @@
           if (isSong) {
             selectedEntries.sort((a, b) => {
               if (a.mvExactMatch !== b.mvExactMatch) return a.mvExactMatch ? -1 : 1;
+              if (a.relExactMatch !== b.relExactMatch) return a.relExactMatch ? -1 : 1;
               if (a.shortExactMatch !== b.shortExactMatch) return a.shortExactMatch ? -1 : 1;
               return b.totalRecords - a.totalRecords || a.name.localeCompare(b.name, 'ja');
             });
             const top = selectedEntries[0];
-            if (top.mvExactMatch || top.shortExactMatch) {
+            if (top.mvExactMatch || top.relExactMatch || top.shortExactMatch) {
               inp.value = top.name;
-            } else if (selectedEntries.length === 1 && (top.mvSuggestedTitle || top.shortSuggestedTitle)) {
-              inp.value = top.mvSuggestedTitle || top.shortSuggestedTitle;
+            } else if (selectedEntries.length === 1 && (top.mvSuggestedTitle || top.relSuggestedTitle || top.shortSuggestedTitle)) {
+              inp.value = top.mvSuggestedTitle || top.relSuggestedTitle || top.shortSuggestedTitle;
             } else {
               inp.value = top.name;
             }
@@ -1342,6 +1399,18 @@
     renderEditFinderList();
   };
 
+  window.applyRelSuggestedSongTitleByIdx = function (idx, ev) {
+    if (ev) ev.stopPropagation();
+    const entry = songCatalogCache[idx];
+    if (!entry || !entry.relSuggestedTitle) return;
+    songMergeSelectedSet.add(entry.name);
+    isSongTargetManual = true;
+    const inp = el('collabMergeTargetInput');
+    if (inp) inp.value = entry.relSuggestedTitle;
+    updateCollabMergeSummaryBar();
+    renderEditFinderList();
+  };
+
   function addIgnoredVariantSignature(subMode, sig, labelForToast = '') {
     if (!sig) return;
     const store = ensureIgnoredVariantsStore();
@@ -1355,6 +1424,7 @@
       activeSet.delete(tok);
       if (tok.startsWith('MV:')) activeSet.delete(tok.slice(3));
       if (tok.startsWith('Short:')) activeSet.delete(tok.slice(6));
+      if (tok.startsWith('Release:')) activeSet.delete(tok.slice(8));
     });
     saveStateToLocal();
     markPendingChanges(1);
@@ -1494,10 +1564,11 @@
   window.executeCollabNameMerge = function () {
     if (variantFixSubMode === 'song') {
       if (!songMergeSelectedSet.size) {
-        showToast('変更・統一したいセトリ曲名にチェックを入れてください');
+        showToast('変更・統一したい曲名にチェックを入れてください');
         return;
       }
-      const targetTitle = (el('collabMergeTargetInput')?.value || '').replace(/[\r\n]+/g, ' ').trim();
+      const targetTitle = (el('collabMergeTargetInput')?.value || '').replace(/[
+]+/g, ' ').trim();
       if (!targetTitle) {
         showToast('統一後の曲名を入力してください');
         el('collabMergeTargetInput')?.focus();
@@ -1515,18 +1586,47 @@
         }
       });
 
-      if (cntSetlist === 0) {
+      let cntReleaseTracks = 0;
+      const affectedReleases = new Set();
+      (appData.releases || []).forEach(rel => {
+        if (!rel) return;
+        if (Array.isArray(rel.tracks) && rel.tracks.length > 0) {
+          rel.tracks.forEach(tr => {
+            const cur = cleanSingleLineField(tr && tr.title);
+            if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
+              cntReleaseTracks += 1;
+              affectedReleases.add(rel._uid || rel.title);
+            }
+          });
+        } else if (rel.title && /single|シングル|digital|配信/i.test(String(rel.type || ''))) {
+          const cur = cleanSingleLineField(rel.title);
+          if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
+            cntReleaseTracks += 1;
+            affectedReleases.add(rel._uid || rel.title);
+          }
+        }
+      });
+
+      const totalUpdated = cntSetlist + cntReleaseTracks;
+      if (totalUpdated === 0) {
         showToast('すでに統一後の曲名と一致しているため変更対象がありません');
         return;
       }
 
       const fromTitles = Array.from(songMergeSelectedSet).filter(t => t !== targetTitle);
       const fromLabel = fromTitles.join(' / ');
+      const targetSummaryParts = [];
+      if (cntSetlist > 0) targetSummaryParts.push(`Setlist ${cntSetlist}曲（${affectedSessions.size}枠）`);
+      if (cntReleaseTracks > 0) targetSummaryParts.push(`Release ${cntReleaseTracks}曲（${affectedReleases.size}作）`);
       const ok = window.confirm(
-        `以下のセトリ曲名を「${targetTitle}」へ一括統一しますか？\n\n` +
-        `変更前：${fromLabel}\n` +
-        `統一後：${targetTitle}\n` +
-        `更新対象：Setlist 計${cntSetlist}曲（${affectedSessions.size}枠）`
+        `以下の曲名を「${targetTitle}」へ一括統一しますか？
+
+` +
+        `変更前：${fromLabel}
+` +
+        `統一後：${targetTitle}
+` +
+        `更新対象：${targetSummaryParts.join(' ／ ')}`
       );
       if (!ok) return;
 
@@ -1538,13 +1638,24 @@
         }
       });
       (appData.releases || []).forEach(rel => {
-        if (!rel || !Array.isArray(rel.tracks)) return;
-        rel.tracks.forEach(tr => {
-          const cur = String((tr && tr.title) || '').trim();
-          if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
-            tr.title = targetTitle;
+        if (!rel) return;
+        if (Array.isArray(rel.tracks) && rel.tracks.length > 0) {
+          const wasSingleSameTitle = rel.tracks.length === 1 && cleanSingleLineField(rel.title) === cleanSingleLineField(rel.tracks[0].title);
+          rel.tracks.forEach(tr => {
+            const cur = cleanSingleLineField(tr && tr.title);
+            if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
+              tr.title = targetTitle;
+            }
+          });
+          if (wasSingleSameTitle && /single|シングル/i.test(String(rel.type || ''))) {
+            rel.title = targetTitle;
           }
-        });
+        } else if (rel.title && /single|シングル|digital|配信/i.test(String(rel.type || ''))) {
+          const cur = cleanSingleLineField(rel.title);
+          if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
+            rel.title = targetTitle;
+          }
+        }
       });
 
       songMergeSelectedSet.clear();
@@ -1554,9 +1665,9 @@
       saveStateToLocal();
       populateDatalists();
       renderAll();
-      markPendingChanges(cntSetlist);
+      markPendingChanges(totalUpdated);
       renderEditFinderList();
-      showToast(`セトリ曲名を「${targetTitle}」に統一しました（計${cntSetlist}曲更新）`);
+      showToast(`曲名を「${targetTitle}」に統一しました（${targetSummaryParts.join('・')}）`);
       return;
     }
 
@@ -1927,7 +2038,8 @@
         const qNorm = normalizeSongVariantGroupKey(q);
         const filtered = entries.filter(e => {
           if (!q) return true;
-          return e.name.normalize('NFKC').toLowerCase().includes(q) || (qNorm && e.normKey.includes(qNorm));
+          const relHay = (e.releaseNamesList || []).join(' ').normalize('NFKC').toLowerCase();
+          return e.name.normalize('NFKC').toLowerCase().includes(q) || relHay.includes(q) || (qNorm && e.normKey.includes(qNorm));
         });
 
         filtered.sort((a, b) => {
@@ -1951,7 +2063,7 @@
         }
 
         if (!filtered.length) {
-          listEl.innerHTML = `<div class="py-10 text-center text-slate-400">${entries.length ? '該当するセトリ曲名がありません' : '登録済みのセトリ曲がまだありません'}</div>`;
+          listEl.innerHTML = `<div class="py-10 text-center text-slate-400">${entries.length ? '該当する曲名がありません' : '登録済みの曲データがまだありません'}</div>`;
           return;
         }
 
@@ -1976,11 +2088,13 @@
                   ${entry.shortExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 text-[9.5px] font-bold shrink-0">Short曲一致</span>` : ''}
                   ${entry.relExactMatch ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 text-purple-700 border border-purple-200/80 text-[9.5px] font-bold shrink-0">Release曲一致</span>` : ''}
                   ${entry.mvSuggestedTitle ? `<button type="button" onclick="applyMvSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでMV表記「${escapeHtml(entry.mvSuggestedTitle)}」を統一後にセット">MV表記: ${escapeHtml(entry.mvSuggestedTitle)}</button>` : ''}
+                  ${entry.relSuggestedTitle ? `<button type="button" onclick="applyRelSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでRelease表記「${escapeHtml(entry.relSuggestedTitle)}」を統一後にセット">Release表記: ${escapeHtml(entry.relSuggestedTitle)}</button>` : ''}
                   ${entry.shortSuggestedTitle ? `<button type="button" onclick="applyShortSuggestedSongTitleByIdx(${idx}, event)" class="px-1.5 py-0.5 rounded-[2px] bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[9.5px] font-bold cursor-pointer shrink-0" title="クリックでShort表記「${escapeHtml(entry.shortSuggestedTitle)}」を統一後にセット">Short表記: ${escapeHtml(entry.shortSuggestedTitle)}</button>` : ''}
                   ${isTarget ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-700 text-white text-[9.5px] font-bold shrink-0">統一先</span>` : ''}
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-slate-400">
-                  <button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでこの曲を含むSetlistを検索">Setlist ${entry.sessionCount}枠 (${entry.totalRecords}回)</button>
+                  ${entry.setlistCount > 0 ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでこの曲を含むSetlistを検索">Setlist ${entry.sessionCount}枠 (${entry.setlistCount}回)</button>` : ''}
+                  ${entry.releaseCount > 0 ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'release', event)" class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200/70 text-[10px] font-mono cursor-pointer" title="クリックでこの曲を収録したRelease（${escapeHtml((entry.releaseNamesList || []).join(' / '))}）を検索">Release ${entry.releaseCount}作${entry.releaseNamesList && entry.releaseNamesList.length ? ` (${escapeHtml(entry.releaseNamesList[0])}${entry.releaseNamesList.length > 1 ? '…' : ''})` : ''}</button>` : ''}
                   ${typeBreakStr ? `<span>${escapeHtml(typeBreakStr)}</span>` : ''}
                   ${entry.latestDateStr ? `<span class="font-mono">最終: ${escapeHtml(entry.latestDateStr)}</span>` : ''}
                 </div>
@@ -2056,7 +2170,8 @@
           entry.streamCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'stream', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックで配信データを検索">配信 ${entry.streamCount}</button>` : '',
           entry.fullCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'full', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでFull動画を検索">Full ${entry.fullCount}</button>` : '',
           entry.shortCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'short', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでShort動画を検索">Short ${entry.shortCount}</button>` : '',
-          entry.setlistCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでSetlistを検索">Setlist ${entry.setlistSessionCount}枠 (${entry.setlistCount}曲)</button>` : ''
+          entry.setlistCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでSetlistを検索">Setlist ${entry.setlistSessionCount}枠 (${entry.setlistCount}曲)</button>` : '',
+          entry.releaseCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'release', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでReleaseを検索">Release ${entry.releaseCount}作</button>` : ''
         ].filter(Boolean).join('');
 
         return `<div onclick="toggleCollabMergeRow(${idx})" class="w-full py-2 px-2 ${rowBg} flex items-center justify-between gap-2.5 cursor-pointer transition">
@@ -3466,6 +3581,8 @@
 
   function buildRegisteredSongCatalog() {
     const exactCounts = {};
+    const videoTitlesSet = new Set();
+    const releaseTitlesSet = new Set();
     (appData.setlist || []).forEach(r => {
       const t = String((r && r.title) || '').trim();
       if (!t) return;
@@ -3473,26 +3590,37 @@
     });
     (appData.fullVideos || []).forEach(v => {
       const t = cleanSingleLineField(v && v.title);
-      if (t && !(t in exactCounts)) exactCounts[t] = 0;
+      if (!t) return;
+      videoTitlesSet.add(t);
+      if (!(t in exactCounts)) exactCounts[t] = 0;
     });
     (appData.shortVideos || []).forEach(v => {
       const t = extractCleanShortSongTitle(v && v.title);
-      if (t && !(t in exactCounts)) exactCounts[t] = 0;
+      if (!t) return;
+      videoTitlesSet.add(t);
+      if (!(t in exactCounts)) exactCounts[t] = 0;
     });
     (appData.releases || []).forEach(rel => {
       getReleaseEffectiveTracks(rel).forEach(tr => {
         const t = cleanSingleLineField(tr && tr.title);
-        if (t && !(t in exactCounts)) exactCounts[t] = 0;
+        if (!t) return;
+        releaseTitlesSet.add(t);
+        if (!(t in exactCounts)) exactCounts[t] = 0;
       });
     });
 
     const entries = Object.entries(exactCounts).map(([title, count]) => ({
-      title, count, normKey: normalizeSongMatchKey(title), lower: title.toLowerCase()
-    })).sort((a, b) => b.count - a.count || a.title.localeCompare(b.title, 'ja'));
+      title,
+      count,
+      inVideo: videoTitlesSet.has(title),
+      inRelease: releaseTitlesSet.has(title),
+      normKey: normalizeSongMatchKey(title),
+      lower: title.toLowerCase()
+    })).sort((a, b) => b.count - a.count || (b.inVideo ? 1 : 0) - (a.inVideo ? 1 : 0) || (b.inRelease ? 1 : 0) - (a.inRelease ? 1 : 0) || a.title.localeCompare(b.title, 'ja'));
 
     const byNorm = {};
     entries.forEach(e => { if (e.normKey && !byNorm[e.normKey]) byNorm[e.normKey] = e.title; });
-    return { exactCounts, entries, byNorm };
+    return { exactCounts, videoTitlesSet, releaseTitlesSet, entries, byNorm };
   }
 
   function parsePastedSetlistLine(rawLine) {
@@ -3511,7 +3639,8 @@
     const cat = buildRegisteredSongCatalog();
     if (val in cat.exactCounts) {
       const cnt = cat.exactCounts[val];
-      return `<span class="text-[10px] font-bold text-purple-600 whitespace-nowrap">${cnt > 0 ? `登録済 (${cnt}回)` : '動画曲一致'}</span>`;
+      const zeroLbl = (cat.releaseTitlesSet.has(val) && !cat.videoTitlesSet.has(val)) ? 'Release曲一致' : '動画曲一致';
+      return `<span class="text-[10px] font-bold text-purple-600 whitespace-nowrap">${cnt > 0 ? `登録済 (${cnt}回)` : zeroLbl}</span>`;
     }
     const nk = normalizeSongMatchKey(val);
     const canonical = nk && cat.byNorm[nk];

@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=92" />
+  <link rel="stylesheet" href="./css/style.css?v=93" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -169,19 +169,19 @@
         </button>
       </div>
 
-      <div class="flex items-center gap-1.5 pb-1.5">
+      <div class="flex items-center gap-1.5 pb-1.5 ml-auto">
         <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer" title="ハイライト表示切替">
           <span>ハイライト</span><span id="kpiToggleChevron" class="text-[9px] opacity-80">▲</span>
         </button>
 
-        <div id="guidePopoverWrap" class="relative group">
+        <div id="guidePopoverWrap" class="relative group" onmouseenter="alignGuidePopover()" onfocusin="alignGuidePopover()">
           <button type="button" onclick="toggleGuidePopover(event)" class="inline-flex items-center px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-slate-600 hover:text-purple-700 hover:bg-purple-50 border border-purple-200/50 cursor-pointer" aria-label="操作ヒント">操作ヒント</button>
-          <div id="guidePopover" class="hidden group-hover:block fixed inset-x-4 sm:inset-x-auto sm:absolute sm:right-0 mt-1.5 sm:w-72 bg-white border border-purple-200 rounded-2xl p-3 shadow-xl z-40 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
+          <div id="guidePopover" class="hidden group-hover:block fixed inset-x-3 sm:inset-x-auto sm:absolute sm:right-0 mt-1.5 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-white border border-purple-200 rounded-2xl p-3.5 shadow-xl z-40 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
             <div class="font-bold text-slate-800 text-xs pb-1 border-b border-slate-100">操作ヒント</div>
-            <div>・<span class="font-bold text-purple-700">棒・円・ヒートマップをクリック</span>：該当データの詳細を表示</div>
-            <div>・<span class="font-bold text-purple-700">凡例をクリック</span>：各年・種別の表示／非表示を切替</div>
-            <div>・<span class="font-bold text-purple-700">サマリー・一覧の行をクリック</span>：内訳や履歴を表示</div>
-            <div>・<span class="font-bold text-purple-700">右下のメニュー</span>：データの新規登録・編集・出力</div>
+            <div>・<span class="font-bold text-purple-700">対象年・Result（右上）</span>：複数年の同時選択や全期間切替、活動まとめ画像のPNG保存</div>
+            <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・一覧</span>：クリックで詳細・画像拡大を表示（凡例クリックで表示切替）</div>
+            <div>・<span class="font-bold text-purple-700">曲名・コラボ・クレジット</span>：クリックでインデックスの各カルテへ直接移動</div>
+            <div>・<span class="font-bold text-purple-700">登録・編集・管理（右下）</span>：新規登録（Ctrl+Vで画像貼付・URL日時取得）、データ編集（表記ゆれ修正）、保存・読込</div>
           </div>
         </div>
       </div>
@@ -1261,25 +1261,25 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=92"></script>
-  <script src="./js/charts.js?v=92"></script>
-  <script src="./js/sample-data.js?v=92"></script>
-  <script src="./js/store.js?v=92"></script>
-  <script src="./js/parser.js?v=92"></script>
-  <script src="./js/core.js?v=92"></script>
-  <script src="./js/tabs/overview.js?v=92"></script>
-  <script src="./js/tabs/event.js?v=92"></script>
-  <script src="./js/tabs/music.js?v=92"></script>
-  <script src="./js/tabs/streaming.js?v=92"></script>
-  <script src="./js/tabs/singing.js?v=92"></script>
-  <script src="./js/tabs/release.js?v=92"></script>
-  <script src="./js/tabs/archive.js?v=92"></script>
-  <script src="./js/modals.js?v=92"></script>
-  <script src="./js/tabs/calendar.js?v=92"></script>
-  <script src="./js/tabs/explorer.js?v=92"></script>
-  <script src="./js/wrapped.js?v=92"></script>
-  <script src="./js/main.js?v=92"></script>
-  <script src="./js/create-entry.js?v=92"></script>
+  <script src="./js/config.js?v=93"></script>
+  <script src="./js/charts.js?v=93"></script>
+  <script src="./js/sample-data.js?v=93"></script>
+  <script src="./js/store.js?v=93"></script>
+  <script src="./js/parser.js?v=93"></script>
+  <script src="./js/core.js?v=93"></script>
+  <script src="./js/tabs/overview.js?v=93"></script>
+  <script src="./js/tabs/event.js?v=93"></script>
+  <script src="./js/tabs/music.js?v=93"></script>
+  <script src="./js/tabs/streaming.js?v=93"></script>
+  <script src="./js/tabs/singing.js?v=93"></script>
+  <script src="./js/tabs/release.js?v=93"></script>
+  <script src="./js/tabs/archive.js?v=93"></script>
+  <script src="./js/modals.js?v=93"></script>
+  <script src="./js/tabs/calendar.js?v=93"></script>
+  <script src="./js/tabs/explorer.js?v=93"></script>
+  <script src="./js/wrapped.js?v=93"></script>
+  <script src="./js/main.js?v=93"></script>
+  <script src="./js/create-entry.js?v=93"></script>
   <script>
     (function () {
       try {

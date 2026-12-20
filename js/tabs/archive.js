@@ -782,6 +782,18 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
   const isSingleYearB = poolB.length === 1;
   const yB = poolB[0];
 
+  const openArchiveCombinedVideos = (modalTitle, yearsArr, monthFilter = null) => {
+    const ySet = new Set(yearsArr);
+    const fList = (appData.fullVideos || []).filter(v => v && ySet.has(v.year) && (monthFilter === null || v.month === monthFilter));
+    const sList = (appData.shortVideos || []).filter(v => v && ySet.has(v.year) && (monthFilter === null || v.month === monthFilter));
+    const combined = [...fList, ...sList];
+    const groups = [
+      { label: 'Full動画', color: '#9333ea', items: fList },
+      { label: 'Short動画', color: '#ec4899', items: sList }
+    ].filter(g => g.items.length > 0);
+    showVideoDetailModal(modalTitle, combined, 'all', groups.length > 1 ? { groups } : {});
+  };
+
   // =======================================================================
   // モード1：ペース（厳選4項目・括弧説明なし・コンパクト表示）
   // =======================================================================
@@ -855,8 +867,8 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
         dispB: `月${stB.vidsPerMonth.toFixed(1)}本`,
         subB: stB.daysPerVid > 0 ? `${stB.daysPerVid.toFixed(1)}日に1本` : '0本',
         diff: fmtNumDiff(stA.vidsPerMonth - stB.vidsPerMonth, '本/月', 1),
-        actA: regAct(() => showVideoDetailModal(`${yA}年 Full動画一覧`, (appData.fullVideos || []).filter(v => v.year === yA), 'full')),
-        actB: regAct(() => showVideoDetailModal(`${labelB} Full動画一覧`, (appData.fullVideos || []).filter(v => poolB.includes(v.year)), 'full'))
+        actA: regAct(() => openArchiveCombinedVideos(`${yA}年 投稿動画一覧`, [yA])),
+        actB: regAct(() => openArchiveCombinedVideos(`${labelB} 投稿動画一覧`, poolB))
       },
       {
         title: '歌唱ペース',
@@ -1013,13 +1025,7 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
     const fmtIntOr1 = (v, u) => `${Number.isInteger(v) ? v : Number(v).toFixed(1)}${u}`;
 
     const openMonthVideos = (yr, mo) => {
-      const fList = (appData.fullVideos || []).filter(v => v.year === yr && v.month === mo);
-      const sList = (appData.shortVideos || []).filter(v => v.year === yr && v.month === mo);
-      if (fList.length >= sList.length && fList.length > 0) {
-        showVideoDetailModal(`${yr}年${mo}月 Full動画`, fList, 'full');
-      } else {
-        showVideoDetailModal(`${yr}年${mo}月 Short動画`, sList, 'short');
-      }
+      openArchiveCombinedVideos(`${yr}年${mo}月 投稿動画一覧`, [yr], mo);
     };
 
     const recRows = [

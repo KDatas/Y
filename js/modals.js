@@ -495,8 +495,20 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       : `${validStreamCnt}回（除外含む全${sorted.length}件）`;
     openDetailModal(title, `${streamCntLabel}${grpSuffix} ／ 合計 ${formatSecondsHMS(totalSec)} (${formatHours1Dec(totalSec)}h)`, html);
   } else if (kind === 'video') {
+    const isItemFull = (v) => {
+      if (v && v._videoMode) return v._videoMode === 'full';
+      if (mode === 'full') return true;
+      if (mode === 'short') return false;
+      const uidStr = String((v && v._uid) || '');
+      if (uidStr.startsWith('fv')) return true;
+      if (uidStr.startsWith('sv')) return false;
+      return (appData.fullVideos || []).includes(v);
+    };
+    const isItemExcluded = (v) => isItemFull(v) ? isFullVideoExcluded(v) : !!(v && v.isExcluded);
+
     const sorted = (list || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
-    const validCnt = sorted.filter(v => mode === 'full' ? !isFullVideoExcluded(v) : !v.isExcluded).length;
+    const validItems = sorted.filter(v => !isItemExcluded(v));
+    const validCnt = validItems.length;
 
     const renderRowsTable = (items) => {
       const rows = (items || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
@@ -507,18 +519,26 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${rows.map(v => {
-              const excluded = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
+              const itemFull = isItemFull(v);
+              const excluded = isItemExcluded(v);
               const vidUrl = String(v.url || '').trim();
               const cleanTitle = normalizeOneLineText(v.title);
               const titleInner = renderExcludedTitleHtml(cleanTitle, excluded, '回数除外');
               const titleHtml = vidUrl
                 ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" class="hover:underline block" title="${escapeHtml(cleanTitle)}"><div class="detail-title-clamp">${titleInner} <span class="text-[10px] text-purple-500">↗</span></div></a>`
                 : `<div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${titleInner}</div>`;
+              const badgeHtml = mode === 'all'
+                ? (itemFull
+                    ? renderColoredBadge(`Full · ${v.type || 'Solo'}`, getFullTypeColor(v.type))
+                    : renderColoredBadge(`Short · ${v.category || 'Shortのみ'}`, getShortCatColor(v.category)))
+                : (itemFull
+                    ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type))
+                    : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category)));
               return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
                 <td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell">${titleHtml}${v.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(v.note))}</div>` : ''}</td>
-                <td class="py-1.5 px-2 whitespace-nowrap">${mode === 'full' ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type)) : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category))}</td>
+                <td class="py-1.5 px-2 whitespace-nowrap">${badgeHtml}</td>
                 <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">${escapeHtml(normalizeOneLineText(v.composer || '-'))}</td>
               </tr>`;
             }).join('')}
@@ -535,7 +555,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
         opts.groups,
         renderRowsTable,
         g => {
-          const vc = (g.items || []).filter(v => mode === 'full' ? !isFullVideoExcluded(v) : !v.isExcluded).length;
+          const vc = (g.items || []).filter(v => !isItemExcluded(v)).length;
           return vc === g.items.length ? `${g.items.length}本` : `${vc}本 (全${g.items.length}件)`;
         },
         sortOrder,
@@ -560,9 +580,17 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
     } else {
       html = (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + renderRowsTable(sorted);
     }
-    const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
-    const grpSuffix = activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : '';
-    const countText = (validCnt === sorted.length ? `${sorted.length}本` : `${validCnt}本（除外含む全${sorted.length}件）`) + grpSuffix;
+    let countText = '';
+    if (mode === 'all') {
+      const validFullCnt = validItems.filter(v => isItemFull(v)).length;
+      const validShortCnt = validCnt - validFullCnt;
+      const exclNote = validCnt !== sorted.length ? ` · 除外含む全${sorted.length}件` : '';
+      countText = `${validCnt}本（Full ${validFullCnt} / Short ${validShortCnt}${exclNote}）`;
+    } else {
+      const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
+      const grpSuffix = activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : '';
+      countText = (validCnt === sorted.length ? `${sorted.length}本` : `${validCnt}本（除外含む全${sorted.length}件）`) + grpSuffix;
+    }
     openDetailModal(title, countText, html);
   } else if (kind === 'event') {
     const sorted = (list || []).slice().sort((a, b) => compareSortKeyByOrder(a.sortKey, b.sortKey, sortOrder));
