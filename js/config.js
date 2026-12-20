@@ -328,6 +328,73 @@ function cleanSingleLineField(val) {
   return String(val).replace(/[\r\n\u2028\u2029]+/g, ' ').trim();
 }
 
+function normalizeVideoTimeHHMM(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  const hh = Number(m[1]);
+  const mn = Number(m[2]);
+  if (!Number.isFinite(hh) || !Number.isFinite(mn) || hh < 0 || hh > 23 || mn < 0 || mn > 59) return '';
+  return `${String(hh).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+}
+
+function extractVideoTimePart(v) {
+  if (!v || typeof v !== 'object') return '';
+  const direct = normalizeVideoTimeHHMM(v.time);
+  if (direct) return direct;
+  const ds = String(v.dateStr || '').trim();
+  if (ds.includes(' ')) {
+    const part = normalizeVideoTimeHHMM(ds.split(/\s+/)[1]);
+    if (part) return part;
+  }
+  const sk = String(v.sortKey || '').trim();
+  if (/^\d{12}$/.test(sk)) {
+    return normalizeVideoTimeHHMM(`${sk.slice(8, 10)}:${sk.slice(10, 12)}`);
+  }
+  return '';
+}
+
+function syncVideoDateTimeFields(v) {
+  if (!v || typeof v !== 'object' || !v.year || !v.month || !v.day) return;
+  const mm = String(v.month).padStart(2, '0');
+  const dd = String(v.day).padStart(2, '0');
+  const t = extractVideoTimePart(v);
+  if (t) {
+    v.time = t;
+    v.dateStr = `${v.year}/${mm}/${dd} ${t}`;
+    v.sortKey = `${v.year}${mm}${dd}${t.replace(':', '')}`;
+  } else {
+    delete v.time;
+    v.dateStr = `${v.year}/${mm}/${dd}`;
+    v.sortKey = `${v.year}${mm}${dd}`;
+  }
+}
+
+function convertIsoTimestampToJstParts(isoStr) {
+  const s = String(isoStr || '').trim();
+  if (!s || !/T\d{2}:\d{2}/.test(s)) return null;
+  const dt = new Date(s);
+  if (isNaN(dt.getTime())) return null;
+  const jstMs = dt.getTime() + 9 * 3600 * 1000;
+  const jst = new Date(jstMs);
+  const y = jst.getUTCFullYear();
+  const m = jst.getUTCMonth() + 1;
+  const d = jst.getUTCDate();
+  const hh = String(jst.getUTCHours()).padStart(2, '0');
+  const mn = String(jst.getUTCMinutes()).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  const dd = String(d).padStart(2, '0');
+  return {
+    year: y,
+    month: m,
+    day: d,
+    dateKey: `${y}-${mm}-${dd}`,
+    dateSlash: `${y}/${mm}/${dd}`,
+    timeStr: `${hh}:${mn}`
+  };
+}
+
 function sanitizeLoadedDataCollections(dataObj) {
   if (!dataObj || typeof dataObj !== 'object') return dataObj;
   const seenUids = new Set();
@@ -372,16 +439,18 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.fullVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'fv');
-      cleanFields(v, ['title', 'dateStr', 'sortKey', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url', 'note']);
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url', 'note']);
       if (!v.note) delete v.note;
+      syncVideoDateTimeFields(v);
     });
   }
   if (Array.isArray(dataObj.shortVideos)) {
     dataObj.shortVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'sv');
-      cleanFields(v, ['title', 'dateStr', 'sortKey', 'category', 'composer', 'vocal', 'collab', 'platform', 'url', 'note']);
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'category', 'composer', 'vocal', 'collab', 'platform', 'url', 'note']);
       if (!v.note) delete v.note;
+      syncVideoDateTimeFields(v);
     });
   }
   if (Array.isArray(dataObj.setlist)) {
@@ -594,6 +663,13 @@ function extractNicoVideoNum(rawUrl) {
   if (!s) return '';
   const m = s.match(/(?:nico\.ms\/|nicovideo\.jp\/watch\/)(?:sm|nm|so)?(\d+)/i);
   return m ? m[1] : '';
+}
+
+function extractNicoVideoIdWithPrefix(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  const m = s.match(/(?:nico\.ms\/|nicovideo\.jp\/watch\/)((?:sm|nm|so)?\d+)/i);
+  return m ? m[1].toLowerCase() : '';
 }
 
 function getVideoThumbnailInfo(rawUrl, customThumbUrl = '') {

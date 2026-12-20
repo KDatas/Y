@@ -202,6 +202,10 @@
                 <input id="finderNoThumbOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>サムネ未設定</span>
               </label>
+              <label id="finderNoVideoTimeWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="投稿時刻（HH:MM）が未設定の動画のみ表示">
+                <input id="finderNoVideoTimeOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+                <span>時刻未設定</span>
+              </label>
               <label id="finderNoOrderWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="曲順が入っていない曲を含むセットリスト枠のみ表示">
                 <input id="finderNoOrderOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>曲順未入力</span>
@@ -288,7 +292,10 @@
                 <input id="editFieldDate" type="date" onchange="onEditDateChanged()" class="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" />
               </div>
               <div id="editTimeCol" class="sm:col-span-3 hidden">
-                <label class="block font-bold text-slate-600 mb-1">開始時刻</label>
+                <div class="flex items-center justify-between gap-1 mb-1">
+                  <label id="editFieldTimeLabel" class="block font-bold text-slate-600">開始時刻</label>
+                  <button type="button" id="editClearTimeBtn" onclick="clearEditVideoTime()" class="hidden text-[10px] font-bold text-slate-400 hover:text-rose-600 cursor-pointer">クリア</button>
+                </div>
                 <input id="editFieldTime" type="time" step="60" value="21:00" class="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" />
               </div>
               <div id="editDurationCol" class="sm:col-span-4 hidden">
@@ -374,9 +381,25 @@
 
             <!-- Full / Short 専用：URL・媒体・クレジット -->
             <div id="editVideoFieldsWrap" class="hidden space-y-2.5 pt-2 border-t border-slate-100">
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">動画URL（YouTube / ニコニコはサムネ自動取得）</label>
-                <input id="editFieldUrl" type="url" oninput="refreshVideoUrlAutoPreview()" placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="block font-bold text-slate-600">動画URL（YouTube / ニコニコはサムネ・投稿日時を自動取得）</label>
+                  <button type="button" onclick="toggleYtApiKeyPanel()" id="ytApiKeyToggleBtn" class="text-[10px] font-bold text-purple-600 hover:underline cursor-pointer whitespace-nowrap">YouTube APIキー設定</button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="editFieldUrl" type="url" oninput="onEditVideoUrlInput()" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
+                  <button type="button" id="editFetchUrlTimeBtn" onclick="manualFetchVideoDateTimeFromUrl()" class="px-2.5 py-1.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0" title="URLから投稿日・投稿時刻（日本時間）を取得して反映します">日時取得</button>
+                </div>
+                <div id="editUrlFetchStatus" class="hidden text-[10.5px] font-semibold"></div>
+                <div id="ytApiKeyConfigPanel" class="hidden p-2.5 rounded-[3px] bg-slate-50 border border-purple-200/80 space-y-1.5 text-[11px]">
+                  <div class="font-bold text-slate-700">YouTube Data API v3 キー（任意・このブラウザ内のみに保存）</div>
+                  <div class="text-[10px] text-slate-500 leading-relaxed">未設定でも「動画投稿時刻を自動取得.bat」や「更新して公開.bat」実行時にキー不要で一括取得できます。ブラウザ画面上で即座に取得したい場合のみ設定してください（公開JSONには保存されません）。</div>
+                  <div class="flex items-center gap-1.5">
+                    <input id="ytApiKeyInput" type="password" autocomplete="off" placeholder="AIzaSy..." class="flex-1 min-w-0 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                    <button type="button" onclick="saveYtApiKeyFromPanel()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">保存</button>
+                    <button type="button" onclick="clearYtApiKeyFromPanel()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">消去</button>
+                  </div>
+                </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -820,6 +843,7 @@
     setHidden('finderYearSelect', isVariantMode);
     setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
     setHidden('finderNoOrderWrap', kind !== 'setlist');
+    setHidden('finderNoVideoTimeWrap', !(kind === 'full' || kind === 'short'));
     setHidden('collabMergeSortSelect', !isVariantMode);
     setHidden('collabMergePanel', !isVariantMode);
     syncFinderStreamLinkModeUI();
@@ -1381,16 +1405,13 @@
     html += '<div class="flex flex-wrap items-center gap-1.5">';
     if (hasActive) {
       html += `<span class="text-[10.5px] font-bold text-amber-700 shrink-0">表記ゆれ候補：</span>`;
-      html += variantGroups.slice(0, 30).map((grp, gIdx) => {
+      html += variantGroups.map((grp, gIdx) => {
         const label = grp.label || grp.names.join(' / ');
         return `<span class="variant-chip-group">
           <button type="button" onclick="selectCollabVariantGroup(${gIdx})" class="variant-chip-main" title="クリックで選択し「${escapeHtml(grp.canonical)}」を統一後にセット">${escapeHtml(label)}</button>
           <button type="button" onclick="ignoreVariantGroupByIdx(${gIdx}, event)" class="variant-chip-dismiss" title="別アレンジ等のため表記ゆれ候補から除く">×</button>
         </span>`;
       }).join('');
-      if (variantGroups.length > 30) {
-        html += `<span class="text-[10px] text-slate-400">ほか${variantGroups.length - 30}組</span>`;
-      }
     } else {
       html += `<span class="text-[10.5px] font-semibold text-slate-400">未処理の表記ゆれ候補はありません</span>`;
     }
@@ -1934,8 +1955,7 @@
         }
 
         const currentTargetVal = (el('collabMergeTargetInput')?.value || '').trim();
-        const shownSongs = filtered.slice(0, 200);
-        listEl.innerHTML = shownSongs.map((entry, idx) => {
+        listEl.innerHTML = filtered.map((entry, idx) => {
           const checked = songMergeSelectedSet.has(entry.name);
           const isTarget = currentTargetVal !== '' && currentTargetVal === entry.name;
           const rowBg = checked ? 'bg-purple-50/70' : 'hover:bg-purple-50/40';
@@ -1970,7 +1990,7 @@
               <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲名を「統一後の曲名」欄にセット">基準にする</button>
             </div>
           </div>`;
-        }).join('') + (filtered.length > 200 ? `<div class="py-2.5 text-center text-[11px] text-slate-400">上位200曲を表示中（検索で絞り込めます）</div>` : '');
+        }).join('');
         return;
       }
 
@@ -2093,9 +2113,8 @@
         return;
       }
 
-      const shown = sessions.slice(0, 150);
-      finderSetlistSessionsList = shown;
-      listEl.innerHTML = shown.map((s, sIdx) => {
+      finderSetlistSessionsList = sessions;
+      listEl.innerHTML = sessions.map((s, sIdx) => {
         const sortedRows = sortSessionSetlistRows(s.rows);
         const ordCnt = sortedRows.filter(hasValidTrackOrder).length;
         const allHaveOrd = sortedRows.length > 0 && ordCnt === sortedRows.length;
@@ -2120,7 +2139,7 @@
           </div>
           <span class="text-purple-700 font-bold text-[11px] shrink-0">編集 ›</span>
         </button>`;
-      }).join('') + (sessions.length > 150 ? '<div class="py-2.5 text-center text-[11px] text-slate-400">上位150件を表示中（検索で絞り込めます）</div>' : '');
+      }).join('');
       return;
     }
 
@@ -2129,11 +2148,13 @@
     const yVal = el('finderYearSelect')?.value || 'all';
     const q = (el('finderSearchInput')?.value || '').trim().toLowerCase();
     const noThumbOnly = finderKind !== 'setlist' && !!el('finderNoThumbOnly')?.checked;
+    const noVideoTimeOnly = (finderKind === 'full' || finderKind === 'short') && !!el('finderNoVideoTimeOnly')?.checked;
 
     const filtered = rawArr.filter(item => {
       if (!item) return false;
       if (yVal !== 'all' && Number(item.year) !== Number(yVal)) return false;
       if (noThumbOnly && hasRecordThumb(finderKind, item)) return false;
+      if (noVideoTimeOnly && extractVideoTimePart(item) !== '') return false;
       if (q) {
         const hay = [
           item.title, item.dateStr, item.streamTitle, item.type, item.category,
@@ -2153,8 +2174,7 @@
       return;
     }
 
-    const shown = filtered.slice(0, 150);
-    listEl.innerHTML = shown.map(item => {
+    listEl.innerHTML = filtered.map(item => {
       const uid = escapeJsAttr(item._uid);
       const title = escapeHtml(String(item.title || '(無題)').replace(/\r?\n+/g, ' ').trim());
       const dateStr = escapeHtml(item.dateStr || '');
@@ -2240,7 +2260,7 @@
           <span class="text-purple-700 font-bold text-[11px]">編集 ›</span>
         </div>
       </button>`;
-    }).join('') + (filtered.length > 150 ? `<div class="py-2.5 text-center text-[11px] text-slate-400">上位150件を表示中（検索で絞り込めます）</div>` : '');
+    }).join('');
   };
 
   window.returnToEditFinder = function () {
@@ -2254,7 +2274,7 @@
     const fill = (dlId, values) => {
       const node = el(dlId);
       if (!node) return;
-      const uniq = Array.from(new Set(values.filter(Boolean))).slice(0, 120);
+      const uniq = Array.from(new Set(values.filter(Boolean)));
       node.innerHTML = uniq.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
     };
 
@@ -3031,6 +3051,242 @@
     }
   };
 
+  const YT_API_KEY_STORAGE = 'yukimi_yt_data_api_key_v1';
+  let _urlAutoFetchTimer = null;
+  let _urlAutoFetchSeq = 0;
+
+  function getSavedYtApiKey() {
+    try { return String(localStorage.getItem(YT_API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
+  }
+
+  function syncYtApiKeyBtnLabel() {
+    const btn = el('ytApiKeyToggleBtn');
+    if (!btn) return;
+    const hasKey = !!getSavedYtApiKey();
+    btn.textContent = hasKey ? 'YouTube APIキー設定済 ✓' : 'YouTube APIキー設定';
+  }
+
+  window.toggleYtApiKeyPanel = function () {
+    const p = el('ytApiKeyConfigPanel');
+    if (!p) return;
+    const willOpen = p.classList.contains('hidden');
+    p.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+      const inp = el('ytApiKeyInput');
+      if (inp) {
+        inp.value = getSavedYtApiKey();
+        inp.focus();
+      }
+    }
+  };
+
+  window.saveYtApiKeyFromPanel = function () {
+    const val = String(el('ytApiKeyInput')?.value || '').trim();
+    try {
+      if (val) localStorage.setItem(YT_API_KEY_STORAGE, val);
+      else localStorage.removeItem(YT_API_KEY_STORAGE);
+    } catch (e) {}
+    syncYtApiKeyBtnLabel();
+    setHidden('ytApiKeyConfigPanel', true);
+    showToast(val ? 'YouTube APIキーをブラウザに保存しました' : 'YouTube APIキーをクリアしました');
+    if (val && (el('editFieldUrl')?.value || '').trim()) {
+      manualFetchVideoDateTimeFromUrl();
+    }
+  };
+
+  window.clearYtApiKeyFromPanel = function () {
+    try { localStorage.removeItem(YT_API_KEY_STORAGE); } catch (e) {}
+    if (el('ytApiKeyInput')) el('ytApiKeyInput').value = '';
+    syncYtApiKeyBtnLabel();
+    setHidden('ytApiKeyConfigPanel', true);
+    showToast('YouTube APIキーを消去しました');
+  };
+
+  window.clearEditVideoTime = function () {
+    if (el('editFieldTime')) el('editFieldTime').value = '';
+    setUrlFetchStatusUI('', '');
+  };
+
+  function setUrlFetchStatusUI(msg, tone = 'info') {
+    const st = el('editUrlFetchStatus');
+    if (!st) return;
+    if (!msg) {
+      st.textContent = '';
+      st.classList.add('hidden');
+      return;
+    }
+    const clsMap = {
+      ok: 'text-[10.5px] font-semibold text-emerald-600',
+      loading: 'text-[10.5px] font-semibold text-purple-600',
+      warn: 'text-[10.5px] font-semibold text-amber-600',
+      info: 'text-[10.5px] font-semibold text-slate-500'
+    };
+    st.className = clsMap[tone] || clsMap.info;
+    st.textContent = msg;
+    st.classList.remove('hidden');
+  }
+
+  async function fetchTextViaCorsProxies(targetUrl, timeoutMs = 5500) {
+    const proxies = [
+      u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+      u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+    ];
+    for (const buildUrl of proxies) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(buildUrl(targetUrl), ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' });
+        if (timer) clearTimeout(timer);
+        if (res.ok) {
+          const text = await res.text();
+          if (text && text.length > 40) return text;
+        }
+      } catch (e) {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    return '';
+  }
+
+  function extractIsoFromYouTubeHtml(htmlText) {
+    if (!htmlText) return null;
+    const patterns = [
+      /"startTimestamp"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
+      /"publishDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
+      /"uploadDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
+      /itemprop="(?:datePublished|uploadDate)"\s+content="(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/i
+    ];
+    for (const re of patterns) {
+      const m = htmlText.match(re);
+      if (m && m[1]) {
+        const parts = convertIsoTimestampToJstParts(m[1]);
+        if (parts) {
+          const tm = htmlText.match(/<meta\s+name="title"\s+content="([^"]+)"/i);
+          return { ...parts, title: tm ? tm[1] : '', source: 'YouTube' };
+        }
+      }
+    }
+    return null;
+  }
+
+  async function fetchVideoPublishInfoFromUrl(rawUrl) {
+    const url = String(rawUrl || '').trim();
+    if (!url) return null;
+
+    const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(url) : '';
+    if (ytId) {
+      const apiKey = getSavedYtApiKey();
+      if (apiKey) {
+        try {
+          const apiUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=${encodeURIComponent(ytId)}&key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(apiUrl, { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            const item = data && Array.isArray(data.items) && data.items[0];
+            if (item) {
+              const live = item.liveStreamingDetails || {};
+              const snip = item.snippet || {};
+              const iso = live.actualStartTime || live.scheduledStartTime || snip.publishedAt || '';
+              const parts = convertIsoTimestampToJstParts(iso);
+              if (parts) {
+                return { ...parts, title: snip.title || '', source: 'YouTube API' };
+              }
+            }
+          }
+        } catch (e) {}
+      }
+      const watchHtml = await fetchTextViaCorsProxies(`https://www.youtube.com/watch?v=${ytId}`);
+      const parsedYt = extractIsoFromYouTubeHtml(watchHtml);
+      if (parsedYt) return parsedYt;
+      return null;
+    }
+
+    const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(url) : '';
+    if (nicoId) {
+      const xmlText = await fetchTextViaCorsProxies(`https://ext.nicovideo.jp/api/getthumbinfo/${nicoId}`);
+      if (xmlText) {
+        const m = xmlText.match(/<first_retrieve>([^<]+)<\/first_retrieve>/i);
+        if (m && m[1]) {
+          const parts = convertIsoTimestampToJstParts(m[1].trim());
+          if (parts) {
+            const tm = xmlText.match(/<title>([^<]+)<\/title>/i);
+            return { ...parts, title: tm ? tm[1].trim() : '', source: 'ニコニコ動画' };
+          }
+        }
+      }
+      return null;
+    }
+
+    return null;
+  }
+
+  async function runVideoUrlDateTimeFetch(isManualClick = false) {
+    if (currentModalKind !== 'full' && currentModalKind !== 'short') return;
+    const rawUrl = (el('editFieldUrl')?.value || '').trim();
+    if (!rawUrl) {
+      if (isManualClick) showToast('先に動画URLを入力してください');
+      return;
+    }
+    const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(rawUrl) : '';
+    const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(rawUrl) : '';
+    if (!ytId && !nicoId) {
+      if (isManualClick) {
+        setUrlFetchStatusUI('自動日時取得は YouTube / ニコニコ動画 のURLに対応しています（他サイトは上の時刻欄に手入力できます）', 'warn');
+      }
+      return;
+    }
+
+    // 自動発火時：既存データ編集中で既に投稿時刻が入っている場合は上書きしない
+    const curTimeVal = (el('editFieldTime')?.value || '').trim();
+    if (!isManualClick && modalMode === 'edit' && curTimeVal !== '') return;
+
+    const mySeq = ++_urlAutoFetchSeq;
+    const btn = el('editFetchUrlTimeBtn');
+    if (btn) btn.disabled = true;
+    setUrlFetchStatusUI('URLから投稿日時を取得中...', 'loading');
+
+    const info = await fetchVideoPublishInfoFromUrl(rawUrl);
+    if (btn) btn.disabled = false;
+    if (mySeq !== _urlAutoFetchSeq) return;
+
+    if (info && info.timeStr) {
+      if (el('editFieldTime')) el('editFieldTime').value = info.timeStr;
+      // 新規登録時または手動取得ボタン押下時は投稿日も反映
+      if (el('editFieldDate') && (modalMode === 'create' || isManualClick)) {
+        el('editFieldDate').value = info.dateKey;
+      }
+      setUrlFetchStatusUI(`✓ 投稿日時を自動反映しました：${info.dateSlash} ${info.timeStr} (JST / ${info.source})`, 'ok');
+      if (isManualClick) showToast(`投稿日時（${info.dateSlash} ${info.timeStr}）を反映しました`);
+    } else {
+      setUrlFetchStatusUI(
+        'ブラウザ経由での自動取得が制限されました。時刻を手入力するか、保存後に「動画投稿時刻を自動取得.bat」（または更新して公開.bat）を実行すると自動で補完されます。',
+        'warn'
+      );
+    }
+  }
+
+  window.onEditVideoUrlInput = function () {
+    refreshVideoUrlAutoPreview();
+    clearTimeout(_urlAutoFetchTimer);
+    const rawUrl = (el('editFieldUrl')?.value || '').trim();
+    if (!rawUrl) {
+      setUrlFetchStatusUI('', '');
+      return;
+    }
+    const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(rawUrl) : '';
+    const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(rawUrl) : '';
+    if (ytId || nicoId) {
+      _urlAutoFetchTimer = setTimeout(() => runVideoUrlDateTimeFetch(false), 380);
+    } else {
+      setUrlFetchStatusUI('', '');
+    }
+  };
+
+  window.manualFetchVideoDateTimeFromUrl = function () {
+    clearTimeout(_urlAutoFetchTimer);
+    runVideoUrlDateTimeFetch(true);
+  };
+
   window.onModalPreloadFiles = async function (input) {
     if (!input || !input.files || !input.files.length) return;
     await handleFilesSelected(input.files);
@@ -3064,9 +3320,16 @@
     el('editSaveOnlyBtn').textContent = '反映のみ';
     el('editSaveExportBtn').textContent = 'JSON出力';
 
-    setHidden('editTimeCol', kind !== 'stream');
+    const showTimeCol = kind === 'stream' || kind === 'full' || kind === 'short';
+    setHidden('editTimeCol', !showTimeCol);
     setHidden('editDurationCol', kind !== 'stream');
+    setHidden('editClearTimeBtn', !(kind === 'full' || kind === 'short'));
+    if (el('editFieldTimeLabel')) {
+      el('editFieldTimeLabel').textContent = kind === 'stream' ? '開始時刻' : '投稿時刻（任意）';
+    }
+    el('editTimeCol').className = kind === 'stream' ? 'sm:col-span-3' : (showTimeCol ? 'sm:col-span-4' : 'sm:col-span-3 hidden');
     el('editDateCol').className = kind === 'stream' ? 'sm:col-span-5' : 'sm:col-span-6';
+    syncYtApiKeyBtnLabel();
     el('editFieldDateLabel').textContent =
       kind === 'stream' ? '配信日' : (kind === 'event' ? '開催日' : (kind === 'release' ? 'リリース日' : (kind === 'setlist' ? '日付' : '投稿日')));
 
@@ -3648,7 +3911,9 @@
     const kind = defaultKind || inferDefaultKindFromTab();
 
     el('editFieldDate').value = prefill.dateKey || getDefaultDateStr();
-    el('editFieldTime').value = prefill.time || '21:00';
+    el('editFieldTime').value = prefill.time || (kind === 'stream' ? '21:00' : '');
+    setUrlFetchStatusUI('', '');
+    setHidden('ytApiKeyConfigPanel', true);
     el('editDurH').value = '';
     el('editDurM').value = '';
     el('editDurS').value = '';
@@ -3704,6 +3969,12 @@
     if ((kind === 'full' || kind === 'short') && !el('editFieldPlatform').value.trim()) {
       el('editFieldPlatform').value = 'YouTube';
     }
+    if (kind === 'stream' && !el('editFieldTime').value) {
+      el('editFieldTime').value = '21:00';
+    } else if ((kind === 'full' || kind === 'short') && el('editFieldTime').value === '21:00') {
+      el('editFieldTime').value = '';
+    }
+    setUrlFetchStatusUI('', '');
     configureModalFieldsForKind(kind);
     if ((kind === 'setlist' || kind === 'release') && (!slBuilderRows.length || slBuilderRows.every(r => !r.title))) {
       resetSlBuilder(kind === 'release' ? 2 : 3);
@@ -3742,6 +4013,8 @@
     const d = String(item.day || 1).padStart(2, '0');
     el('editFieldDate').value = `${y}-${m}-${d}`;
 
+    setUrlFetchStatusUI('', '');
+    setHidden('ytApiKeyConfigPanel', true);
     if (kind === 'stream') {
       const timePart = (item.dateStr && item.dateStr.includes(' '))
         ? item.dateStr.split(' ')[1]
@@ -3751,6 +4024,8 @@
       el('editDurH').value = String(Math.floor(sec / 3600));
       el('editDurM').value = String(Math.floor((sec % 3600) / 60));
       el('editDurS').value = String(sec % 60);
+    } else if (kind === 'full' || kind === 'short') {
+      el('editFieldTime').value = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(item) : '';
     }
 
     el('editFieldTitle').value = item.title || '';
@@ -3998,10 +4273,11 @@
       }
       appData.loadedFlags.streaming = true;
     } else if (kind === 'full') {
+      const vidTime = typeof normalizeVideoTimeHHMM === 'function' ? normalizeVideoTimeHHMM(el('editFieldTime')?.value || '') : '';
       const fields = {
         year, month, day,
-        dateStr: `${year}/${mm}/${dd}`,
-        sortKey: `${year}${mm}${dd}`,
+        dateStr: vidTime ? `${year}/${mm}/${dd} ${vidTime}` : `${year}/${mm}/${dd}`,
+        sortKey: vidTime ? `${year}${mm}${dd}${vidTime.replace(':', '')}` : `${year}${mm}${dd}`,
         title: titleVal,
         url: (el('editFieldUrl')?.value || '').trim(),
         illustrator: (el('editFieldIllustrator')?.value || '').trim(),
@@ -4013,6 +4289,7 @@
         type: tagsVal || 'Solo',
         isExcluded: flagVal
       };
+      if (vidTime) fields.time = vidTime;
       if (noteVal) fields.note = noteVal;
       if (isCreate) {
         const rec = { _uid: makeUid('fv'), ...fields };
@@ -4022,17 +4299,19 @@
         const item = appData.fullVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!vidTime) delete item.time;
           if (!noteVal) delete item.note;
           applyThumbField(item, 'thumbUrl');
         }
       }
       appData.loadedFlags.song = true;
     } else if (kind === 'short') {
+      const vidTime = typeof normalizeVideoTimeHHMM === 'function' ? normalizeVideoTimeHHMM(el('editFieldTime')?.value || '') : '';
       const shortCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
       const fields = {
         year, month, day,
-        dateStr: `${year}/${mm}/${dd}`,
-        sortKey: `${year}${mm}${dd}`,
+        dateStr: vidTime ? `${year}/${mm}/${dd} ${vidTime}` : `${year}/${mm}/${dd}`,
+        sortKey: vidTime ? `${year}${mm}${dd}${vidTime.replace(':', '')}` : `${year}${mm}${dd}`,
         title: titleVal,
         url: (el('editFieldUrl')?.value || '').trim(),
         composer: (el('editFieldComposer')?.value || '').trim(),
@@ -4040,6 +4319,7 @@
         category: tagsVal === 'Full関連' ? 'Full関連' : 'Shortのみ',
         isExcluded: flagVal
       };
+      if (vidTime) fields.time = vidTime;
       if (shortCollabVal) fields.collab = shortCollabVal;
       if (noteVal) fields.note = noteVal;
       if (isCreate) {
@@ -4050,6 +4330,7 @@
         const item = appData.shortVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!vidTime) delete item.time;
           if (!shortCollabVal) delete item.collab;
           if (!noteVal) delete item.note;
           applyThumbField(item, 'thumbUrl');
@@ -4228,6 +4509,8 @@
       if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
       renderCollabQuickPills();
       el('editFieldUrl').value = '';
+      setUrlFetchStatusUI('', '');
+      if (kind === 'full' || kind === 'short') el('editFieldTime').value = '';
       if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
       if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
       if (el('editFieldNote')) el('editFieldNote').value = '';

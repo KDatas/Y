@@ -1171,8 +1171,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
     if (!list.length) {
       dirEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">条件に一致する楽曲がありません</div>`;
     } else {
-      const shown = list.slice(0, 250);
-      dirEl.innerHTML = shown.map((g, idx) => {
+      dirEl.innerHTML = list.map((g, idx) => {
         const active = g.key === explorerSelectedSongKey;
         const tags = [];
         if (g.liveCount > 0) tags.push(`<span class="text-rose-600 font-bold">LIVE ${g.liveCount}</span>`);
@@ -1201,7 +1200,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
             <span class="font-mono text-slate-400 shrink-0">${escapeHtml(dispDate)}</span>
           </div>
         </button>`;
-      }).join('') + (list.length > 250 ? `<div class="py-2 text-center text-[10.5px] text-slate-400">上位250曲を表示中（上の検索欄で絞り込めます）</div>` : '');
+      }).join('');
     }
   } else if (explorerMode === 'collab') {
     let list = _expCollabCatalogCache.filter(c => {
@@ -1308,8 +1307,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
     if (!list.length) {
       dirEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">条件に一致するクリエイターがいません</div>`;
     } else {
-      const shown = list.slice(0, 250);
-      dirEl.innerHTML = shown.map((cr, idx) => {
+      dirEl.innerHTML = list.map((cr, idx) => {
         const active = cr.name === explorerSelectedCreatorName;
         const parts = [];
         if (cr.roleCounts.music > 0) parts.push(`<span class="text-purple-700 font-semibold">Music ${cr.roleCounts.music}</span>`);
@@ -1328,7 +1326,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
             <span class="font-mono text-slate-400 shrink-0">${escapeHtml(cr.latestDateStr || '')}</span>
           </div>
         </button>`;
-      }).join('') + (list.length > 250 ? `<div class="py-2 text-center text-[10.5px] text-slate-400">上位250名を表示中（検索欄で絞り込めます）</div>` : '');
+      }).join('');
     }
   }
 

@@ -52,26 +52,28 @@ function getCellDisplayText(ws, rIdx, cIdx, fallbackVal) {
 function parseFlexibleDate(val) {
   if (val == null || val === '') return null;
   if (val instanceof Date && !isNaN(val.getTime())) {
-    return { year: val.getFullYear(), month: val.getMonth() + 1, day: val.getDate(), hour: val.getHours(), minute: val.getMinutes() };
+    const h = val.getHours(), mn = val.getMinutes();
+    return { year: val.getFullYear(), month: val.getMonth() + 1, day: val.getDate(), hour: h, minute: mn, hasTime: (h !== 0 || mn !== 0) };
   }
   if (typeof val === 'number' && val > 20000 && val < 90000) {
+    const hasFrac = Math.abs(val - Math.round(val)) > 1e-6;
     const d = new Date(Math.round((val - 25569) * 86400 * 1000));
     if (!isNaN(d.getTime())) {
-      return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes() };
+      return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(), hasTime: hasFrac };
     }
   }
   const s = String(val).trim();
   let m = s.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*(\d{1,2})\s*[:：時]\s*(\d{1,2}))?/);
   if (m) {
-    return { year: +m[1], month: +m[2], day: +m[3], hour: m[4] != null ? +m[4] : 12, minute: m[5] != null ? +m[5] : 0 };
+    return { year: +m[1], month: +m[2], day: +m[3], hour: m[4] != null ? +m[4] : 12, minute: m[5] != null ? +m[5] : 0, hasTime: m[4] != null };
   }
   m = s.match(/(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2}))?/);
   if (m) {
-    return { year: +m[1], month: +m[2], day: +m[3], hour: m[4] != null ? +m[4] : 12, minute: m[5] != null ? +m[5] : 0 };
+    return { year: +m[1], month: +m[2], day: +m[3], hour: m[4] != null ? +m[4] : 12, minute: m[5] != null ? +m[5] : 0, hasTime: m[4] != null };
   }
   const dt = new Date(s);
   if (!isNaN(dt.getTime()) && dt.getFullYear() >= 2000) {
-    return { year: dt.getFullYear(), month: dt.getMonth() + 1, day: dt.getDate(), hour: dt.getHours(), minute: dt.getMinutes() };
+    return { year: dt.getFullYear(), month: dt.getMonth() + 1, day: dt.getDate(), hour: dt.getHours(), minute: dt.getMinutes(), hasTime: /\d{1,2}:\d{2}/.test(s) };
   }
   return null;
 }
@@ -145,36 +147,46 @@ function inheritStreamThumbs(newList, prevList) {
 function inheritVideoThumbUrls(newList, prevList) {
   if (!Array.isArray(prevList) || !prevList.length) return 0;
   const byUrl = new Map();
-  const byDateTitle = new Map();
+  const byDayTitle = new Map();
 
   prevList.forEach(v => {
-    const tUrl = String((v && v.thumbUrl) || '').trim();
-    if (!tUrl) return;
-    const rec = { thumbUrl: tUrl, thumbPos: String((v && v.thumbPos) || '').trim() };
+    if (!v) return;
+    const tUrl = String(v.thumbUrl || '').trim();
+    const vTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : String(v.time || '').trim();
+    const note = String(v.note || '').trim();
+    const collab = String(v.collab || '').trim();
+    if (!tUrl && !vTime && !note && !collab) return;
+    const rec = { thumbUrl: tUrl, thumbPos: String(v.thumbPos || '').trim(), time: vTime, note, collab };
     const url = String(v.url || '').trim();
-    const sk = String(v.sortKey || '');
+    const dayKey = String(v.sortKey || '').slice(0, 8);
     const nt = normalizeThumbMatchTitle(v.title);
     if (url) byUrl.set(url, rec);
-    if (sk && nt) byDateTitle.set(`${sk}__${nt}`, rec);
+    if (dayKey && nt) byDayTitle.set(`${dayKey}__${nt}`, rec);
   });
 
-  if (!byUrl.size && !byDateTitle.size) return 0;
+  if (!byUrl.size && !byDayTitle.size) return 0;
 
   let inherited = 0;
   newList.forEach(v => {
-    if (v.thumbUrl) return;
     const url = String(v.url || '').trim();
-    const sk = String(v.sortKey || '');
+    const dayKey = String(v.sortKey || '').slice(0, 8);
     const nt = normalizeThumbMatchTitle(v.title);
     const hit =
       (url && byUrl.get(url)) ||
-      (sk && nt && byDateTitle.get(`${sk}__${nt}`)) ||
+      (dayKey && nt && byDayTitle.get(`${dayKey}__${nt}`)) ||
       null;
-    if (hit && hit.thumbUrl) {
+    if (!hit) return;
+    if (!v.thumbUrl && hit.thumbUrl) {
       v.thumbUrl = hit.thumbUrl;
       if (hit.thumbPos) v.thumbPos = hit.thumbPos;
       inherited += 1;
     }
+    if (!v.time && hit.time) {
+      v.time = hit.time;
+      if (typeof syncVideoDateTimeFields === 'function') syncVideoDateTimeFields(v);
+    }
+    if (!v.note && hit.note) v.note = hit.note;
+    if (!v.collab && hit.collab) v.collab = hit.collab;
   });
   return inherited;
 }
@@ -390,11 +402,13 @@ function parseSongRows(rows, ws) {
     const isNoComposer = composer === '' || composer === '-' || composer === '－';
     const mm = String(dt.month).padStart(2, '0');
     const dd = String(dt.day).padStart(2, '0');
+    const tStr = dt.hasTime ? `${String(dt.hour).padStart(2, '0')}:${String(dt.minute).padStart(2, '0')}` : '';
     list.push({
       _uid: makeUid('fv'),
       year: dt.year, month: dt.month, day: dt.day,
-      dateStr: `${dt.year}/${mm}/${dd}`,
-      sortKey: `${dt.year}${mm}${dd}`,
+      ...(tStr ? { time: tStr } : {}),
+      dateStr: tStr ? `${dt.year}/${mm}/${dd} ${tStr}` : `${dt.year}/${mm}/${dd}`,
+      sortKey: tStr ? `${dt.year}${mm}${dd}${tStr.replace(':', '')}` : `${dt.year}${mm}${dd}`,
       title,
       url: String(r[5] || '').trim(),
       illustrator: String(r[6] || '').trim(),
@@ -425,11 +439,13 @@ function parseShortRows(rows, ws) {
     const hasFullRel = String(r[10] || '').trim() !== '';
     const mm = String(dt.month).padStart(2, '0');
     const dd = String(dt.day).padStart(2, '0');
+    const tStr = dt.hasTime ? `${String(dt.hour).padStart(2, '0')}:${String(dt.minute).padStart(2, '0')}` : '';
     list.push({
       _uid: makeUid('sv'),
       year: dt.year, month: dt.month, day: dt.day,
-      dateStr: `${dt.year}/${mm}/${dd}`,
-      sortKey: `${dt.year}${mm}${dd}`,
+      ...(tStr ? { time: tStr } : {}),
+      dateStr: tStr ? `${dt.year}/${mm}/${dd} ${tStr}` : `${dt.year}/${mm}/${dd}`,
+      sortKey: tStr ? `${dt.year}${mm}${dd}${tStr.replace(':', '')}` : `${dt.year}${mm}${dd}`,
       title,
       url: String(r[2] || '').trim(),
       composer: String(r[3] || '').trim(),

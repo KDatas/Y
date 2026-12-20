@@ -684,6 +684,7 @@ function getAutoCalYearRawItems(year) {
     const dd = String(v.day).padStart(2, '0');
     const vidCollabs = getVideoCollabPartners(v);
     const vType = String(v.type || 'Solo').trim() || 'Solo';
+    const vTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : '';
     const baseMeta = AUTO_CAL_BASE_CAT_MAP.full;
     registerItem({
       uid: v._uid,
@@ -694,11 +695,11 @@ function getAutoCalYearRawItems(year) {
       isExcluded: isFullVideoExcluded(v),
       dateKey: `${year}-${mm}-${dd}`,
       year: v.year, month: v.month, day: v.day,
-      sortKey: `${year}${mm}${dd}0001`,
+      sortKey: vTime ? `${year}${mm}${dd}${vTime.replace(':', '')}` : `${year}${mm}${dd}0001`,
       title: v.title,
-      typeSub: vType,
+      typeSub: [vTime, vType].filter(Boolean).join(' · '),
       collabRaw: vidCollabs.join(', '),
-      sub: [vType, vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
+      sub: [vTime, vType, vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       color: baseMeta.color,
       raw: v,
@@ -713,6 +714,7 @@ function getAutoCalYearRawItems(year) {
     const dd = String(v.day).padStart(2, '0');
     const vidCollabs = getVideoCollabPartners(v);
     const vCat = v.category === 'Full関連' ? 'Full関連' : 'Shortのみ';
+    const vTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : '';
     const baseMeta = AUTO_CAL_BASE_CAT_MAP.short;
     registerItem({
       uid: v._uid,
@@ -723,11 +725,11 @@ function getAutoCalYearRawItems(year) {
       isExcluded: !!v.isExcluded,
       dateKey: `${year}-${mm}-${dd}`,
       year: v.year, month: v.month, day: v.day,
-      sortKey: `${year}${mm}${dd}0002`,
+      sortKey: vTime ? `${year}${mm}${dd}${vTime.replace(':', '')}` : `${year}${mm}${dd}0002`,
       title: v.title,
-      typeSub: vCat,
+      typeSub: [vTime, vCat].filter(Boolean).join(' · '),
       collabRaw: vidCollabs.join(', '),
-      sub: [vCat, vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
+      sub: [vTime, vCat, vidCollabs.length ? `コラボ:${vidCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       color: baseMeta.color,
       raw: v,
