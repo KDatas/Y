@@ -783,7 +783,7 @@ function getAutoCalYearRawItems(year) {
       isExcluded: !!rel.isExcluded,
       dateKey: `${year}-${mm}-${dd}`,
       year: rel.year, month: rel.month, day: rel.day,
-      sortKey: `${year}${mm}${dd}0003`,
+      sortKey: `${year}${mm}${dd}0000`,
       title: rel.title,
       typeSub: typeSubText,
       collabRaw: relCollabs.join(', '),
@@ -871,7 +871,8 @@ function filterAutoCalItems(rawItems) {
       if (it.fineReleaseKey && autoCalHiddenReleaseTypes.has(it.fineReleaseKey)) return false;
     }
     if (qTokens.length > 0) {
-      const hay = normalizeCalSearchText(`${it.badgeLabel || ''} ${it.title} ${it.sub} ${(it.tags || []).join(' ')} ${it.searchCollab || ''} ${it.tracksSearch || ''}`);
+      const noteStr = (it.raw && it.raw.note) ? it.raw.note : '';
+      const hay = normalizeCalSearchText(`${it.badgeLabel || ''} ${it.title} ${it.sub} ${(it.tags || []).join(' ')} ${it.searchCollab || ''} ${it.tracksSearch || ''} ${noteStr}`);
       if (!qTokens.every(tok => hay.includes(tok))) return false;
     }
     return true;
@@ -1166,7 +1167,13 @@ function renderAutoCalBody() {
     window._autoCalItemsByDate[it.dateKey].push(it);
   });
   Object.values(window._autoCalItemsByDate).forEach(arr => {
-    arr.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    arr.sort((a, b) => {
+      // リリースは 0:00 解禁が基本のため同日セルの最上段に表示
+      const relA = a.source === 'release' ? 0 : 1;
+      const relB = b.source === 'release' ? 0 : 1;
+      if (relA !== relB) return relA - relB;
+      return a.sortKey.localeCompare(b.sortKey);
+    });
   });
 
   container.innerHTML = autoCalViewMode === 'month'

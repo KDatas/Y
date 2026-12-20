@@ -329,7 +329,7 @@ function renderEventTable() {
   const q = (document.getElementById('eventSearchInput')?.value || '').trim().toLowerCase();
   const events = yearEvents
     .filter(e => eventLogTypeFilter === 'all' || (e.type || 'その他') === eventLogTypeFilter)
-    .filter(e => !q || `${e.title} ${e.type} ${e.dateStr}`.toLowerCase().includes(q))
+    .filter(e => !q || `${e.title} ${e.type} ${e.dateStr} ${e.collab || ''} ${e.note || ''}`.toLowerCase().includes(q))
     .sort((a, b) => sortOrders.event === 'desc' ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey));
   const tbody = document.getElementById('eventTableBody');
   if (!tbody) return;
@@ -348,7 +348,7 @@ function renderEventTable() {
     const cleanT = String(e.title || '').replace(/\r?\n+/g, ' ').trim();
     return `<tr onclick="openSingleEventModal('${escapeJsAttr(e._uid)}')" class="hover:bg-purple-50/40 cursor-pointer">
       <td class="py-2 px-3 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr)}</td>
-      <td class="py-2 px-3 font-bold text-slate-800 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(cleanT)}">${escapeHtml(cleanT)}</div></td>
+      <td class="py-2 px-3 font-bold text-slate-800 log-title-cell"><div class="log-title-clamp" title="${escapeHtml(cleanT)}">${escapeHtml(cleanT)}</div>${e.note ? `<div class="text-[10px] font-normal text-slate-400 mt-0.5 truncate">${escapeHtml(e.note)}</div>` : ''}</td>
       <td class="py-2 px-3">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
       <td class="py-2 px-3 whitespace-nowrap" onclick="event.stopPropagation()">${setlistCellHtml}</td>
       <td class="py-2 px-3 text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(ch)}</td>

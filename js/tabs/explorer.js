@@ -487,9 +487,9 @@ function buildExplorerSongCatalog() {
       grp.hasShort ? 'short shorts' : '',
       grp.hasRelease ? 'release album single ep リリース 収録' : '',
       ...grp.releaseEntries.map(e => `${e.release.title || ''} ${e.release.type || ''} ${e.release.dateStr || ''}`),
-      ...grp.fullVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.type || ''} ${v.platform || ''}`),
-      ...grp.shortVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.category || ''} ${v.platform || ''}`),
-      ...grp.setlistRows.map(r => `${r.streamTitle || ''} ${r.dateStr || ''} ${r.trackOrder || ''}`)
+      ...grp.fullVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.type || ''} ${v.platform || ''} ${v.note || ''}`),
+      ...grp.shortVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.category || ''} ${v.platform || ''} ${v.note || ''}`),
+      ...grp.setlistRows.map(r => `${r.streamTitle || ''} ${r.dateStr || ''} ${r.trackOrder || ''} ${r.note || ''}`)
     ];
     grp.searchHay = searchParts.join(' ').normalize('NFKC').toLowerCase();
     return grp;

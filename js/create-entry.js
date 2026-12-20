@@ -427,7 +427,7 @@
               </div>
             </div>
 
-            <!-- Release 専用：特設/配信URL・ジャケットIllustration・メモ -->
+            <!-- Release 専用：特設/配信URL・ジャケットIllustration -->
             <div id="editReleaseFieldsWrap" class="hidden space-y-2.5 pt-2 border-t border-slate-100">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
@@ -441,10 +441,12 @@
                   </div>
                 </div>
               </div>
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">メモ・仕様（任意）</label>
-                <input id="editFieldRelNote" type="text" placeholder="例：初回限定盤 / 全8曲 / BOOTH通販・各種サブスク配信" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-              </div>
+            </div>
+
+            <!-- 全データ種別共通：メモ欄（Streaming / Full / Short / Event / Setlist / Release 共通） -->
+            <div id="editNoteWrap">
+              <label id="editFieldNoteLabel" class="block font-bold text-slate-600 mb-1">メモ（任意）</label>
+              <input id="editFieldNote" type="text" placeholder="例：記念枠・企画内容・特記事項など" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
             </div>
 
             <!-- 単一Setlist曲編集時のワンコーラスフラグ -->
@@ -2081,7 +2083,7 @@
       const noOrderOnly = !!el('finderNoOrderOnly')?.checked;
       const sessions = Object.values(sessMap)
         .filter(s => !noOrderOnly || !s.rows.every(hasValidTrackOrder))
-        .filter(s => !q || `${s.dateStr} ${s.streamTitle} ${s.type} ${s.rows.map(x => `${x.title} ${x.collab || ''}`).join(' ')}`.toLowerCase().includes(q))
+        .filter(s => !q || `${s.dateStr} ${s.streamTitle} ${s.type} ${s.rows.map(x => `${x.title} ${x.collab || ''} ${x.note || ''}`).join(' ')}`.toLowerCase().includes(q))
         .sort((a, b) => b.sortKey.localeCompare(a.sortKey) || a.streamTitle.localeCompare(b.streamTitle, 'ja'));
 
       if (cntBadge) cntBadge.textContent = `${sessions.length}件`;
@@ -2227,6 +2229,7 @@
             ${excl ? `<span class="font-sans font-bold text-rose-500">(除外)</span>` : ''}
           </div>
           <div class="font-bold text-slate-800 truncate mt-0.5 ${excl ? 'line-through opacity-60' : ''}">${title}</div>
+          ${item.note ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">メモ: ${escapeHtml(item.note)}</div>` : ''}
         </div>
         <div class="flex items-center gap-2 shrink-0">
           ${finderKind !== 'setlist' ? (thumbOk
@@ -3074,9 +3077,7 @@
 
     const builderHeading = el('slBuilderListHeading');
     if (builderHeading) {
-      builderHeading.textContent = kind === 'release'
-        ? '収録曲リスト（楽曲名でインデックスと自動連携・Singleは空欄でもタイトルで自動紐づけ）'
-        : '歌唱曲リスト';
+      builderHeading.textContent = kind === 'release' ? '収録曲' : '歌唱曲リスト';
     }
     setHidden('slBuilderCopyTitleBtn', kind !== 'release');
 
@@ -3120,6 +3121,23 @@
     setHidden('editVideoFieldsWrap', !(kind === 'full' || kind === 'short'));
     setHidden('editFullCreditsWrap', kind !== 'full');
     setHidden('editReleaseFieldsWrap', kind !== 'release');
+    setHidden('editNoteWrap', false);
+    const noteLabelEl = el('editFieldNoteLabel');
+    const noteInpEl = el('editFieldNote');
+    if (noteLabelEl) {
+      noteLabelEl.textContent = kind === 'release' ? 'メモ・仕様（任意）' : 'メモ（任意）';
+    }
+    if (noteInpEl) {
+      const notePlaceholders = {
+        stream:  '例：記念枠・企画内容・振り返りメモなど',
+        full:    '例：周年オリジナル曲・制作メモ・特記事項など',
+        short:   '例：切り抜き元・ダンス・投稿メモなど',
+        event:   '例：会場名・昼夜2部制・出演メモなど',
+        setlist: '例：アカペラ・キー変更・枠メモなど',
+        release: '例：初回限定盤 / 全8曲 / BOOTH通販・各種サブスク配信'
+      };
+      noteInpEl.placeholder = notePlaceholders[kind] || 'メモを入力（任意）';
+    }
     setHidden('editFieldFlagWrap', kind === 'event');
     setHidden('editStreamLinkWrap', kind !== 'stream');
     if (kind === 'stream') renderEditStreamLinkSection();
@@ -3552,17 +3570,20 @@
     });
 
     const cleanStreamTitle = cleanSingleLineField(sess.streamTitle) || '(無題)';
+    const sessNote = sess.rows.map(r => cleanSingleLineField(r && r.note)).find(Boolean) || '';
     editingSetlistSession = {
       origUids: new Set(sess.rows.map(r => r._uid).filter(Boolean)),
       origRowRefs: new Set(sess.rows),
       origKey: sess.key,
       origDateStr: sess.dateStr,
       origStreamTitle: cleanStreamTitle,
-      origType: sess.type
+      origType: sess.type,
+      origNote: sessNote
     };
 
     const firstRow = sess.rows[0];
     openEditModal('setlist', firstRow._uid, true);
+    if (el('editFieldNote')) el('editFieldNote').value = sessNote;
 
     const badgeEl = el('editingTargetKindBadge');
     if (badgeEl) badgeEl.textContent = `Setlist（${sess.dateStr} · ${sess.rows.length}曲）を編集中`;
@@ -3579,6 +3600,7 @@
       order: hasValidTrackOrder(r) ? String(r.trackOrder) : '',
       title: cleanSingleLineField(r.title),
       collab: cleanSingleLineField(r.collab),
+      note: cleanSingleLineField(r.note),
       isOneChorus: !!r.isOneChorus
     }));
     renderSlBuilderRows();
@@ -3620,7 +3642,7 @@
     el('editFieldMix').value = '';
     if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
     if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
-    if (el('editFieldRelNote')) el('editFieldRelNote').value = '';
+    if (el('editFieldNote')) el('editFieldNote').value = prefill.note || '';
     if (el('editFieldCollab')) el('editFieldCollab').value = '';
     if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
     el('editFieldFlag').checked = false;
@@ -3721,7 +3743,7 @@
     el('editFieldMix').value = item.mix || '';
     if (el('editFieldRelUrl')) el('editFieldRelUrl').value = item.url || '';
     if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = item.illustrator || '';
-    if (el('editFieldRelNote')) el('editFieldRelNote').value = item.note || '';
+    if (el('editFieldNote')) el('editFieldNote').value = item.note || '';
     if (el('editFieldCollab')) el('editFieldCollab').value = item.collab || '';
     if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = !!item.isOneChorus;
 
@@ -3806,6 +3828,7 @@
           title: String(r.title || '').replace(/[\r\n]+/g, ' ').trim(),
           order: parseTrackOrderInput(r.order) ?? (kind === 'release' ? (rIdx + 1) : null),
           composer: cleanSingleLineField(r.composer || ''),
+          note: cleanSingleLineField(r.note || ''),
           collab: Array.from(new Set(splitPersonNames(String(r.collab || '').trim() || (kind === 'setlist' ? sessionCollabDefault : '')).filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', '),
           isOneChorus: !!r.isOneChorus
         })).filter(r => r.title !== '')
@@ -3866,6 +3889,7 @@
 
     const tagsVal = (el('editFieldTags')?.value || '').trim();
     const flagVal = !!el('editFieldFlag')?.checked;
+    const noteVal = cleanSingleLineField(el('editFieldNote')?.value || '');
     const posStr = typeof getCurrentEditThumbPosStr === 'function' ? getCurrentEditThumbPosStr() : '50% 50%';
     let changedCount = 1;
 
@@ -3908,6 +3932,7 @@
         isError: flagVal
       };
       if (streamCollabVal) fields.collab = streamCollabVal;
+      if (noteVal) fields.note = noteVal;
 
       let savedStreamRec = null;
       const prevLinkedPartners = (!isCreate && currentEditTarget)
@@ -3924,6 +3949,7 @@
         if (item) {
           Object.assign(item, fields);
           if (!streamCollabVal) delete item.collab;
+          if (!noteVal) delete item.note;
           applyThumbField(item, 'thumb');
           savedStreamRec = item;
         }
@@ -3964,6 +3990,7 @@
         type: tagsVal || 'Solo',
         isExcluded: flagVal
       };
+      if (noteVal) fields.note = noteVal;
       if (isCreate) {
         const rec = { _uid: makeUid('fv'), ...fields };
         applyThumbField(rec, 'thumbUrl');
@@ -3972,6 +3999,7 @@
         const item = appData.fullVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!noteVal) delete item.note;
           applyThumbField(item, 'thumbUrl');
         }
       }
@@ -3990,6 +4018,7 @@
         isExcluded: flagVal
       };
       if (shortCollabVal) fields.collab = shortCollabVal;
+      if (noteVal) fields.note = noteVal;
       if (isCreate) {
         const rec = { _uid: makeUid('sv'), ...fields };
         applyThumbField(rec, 'thumbUrl');
@@ -3999,6 +4028,7 @@
         if (item) {
           Object.assign(item, fields);
           if (!shortCollabVal) delete item.collab;
+          if (!noteVal) delete item.note;
           applyThumbField(item, 'thumbUrl');
         }
       }
@@ -4012,6 +4042,7 @@
         type: tagsVal || 'ライブ',
         channel: currentEditEventChannel === 'オンライン' ? 'オンライン' : 'リアル'
       };
+      if (noteVal) fields.note = noteVal;
       if (isCreate) {
         const rec = { _uid: makeUid('ev'), ...fields };
         applyThumbField(rec, 'thumb');
@@ -4020,6 +4051,7 @@
         const item = appData.events.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!noteVal) delete item.note;
           applyThumbField(item, 'thumb');
         }
       }
@@ -4043,6 +4075,7 @@
           if (r.order !== null) rec.trackOrder = r.order;
           if (r.collab) rec.collab = r.collab;
           if (r.isOneChorus) rec.isOneChorus = true;
+          if (noteVal) rec.note = noteVal;
           appData.setlist.push(rec);
         });
         changedCount = validSlBuilderRows.length;
@@ -4070,6 +4103,9 @@
           if (r.order !== null) rec.trackOrder = r.order;
           if (r.collab) rec.collab = r.collab;
           if (r.isOneChorus) rec.isOneChorus = true;
+          const noteChanged = noteVal !== (editingSetlistSession.origNote || '');
+          const rowNote = noteChanged ? noteVal : (r.note || noteVal);
+          if (rowNote) rec.note = rowNote;
           return rec;
         });
 
@@ -4096,6 +4132,8 @@
           else delete item.collab;
           if (singleOneChorus) item.isOneChorus = true;
           else delete item.isOneChorus;
+          if (noteVal) item.note = noteVal;
+          else delete item.note;
         }
       }
       appData.loadedFlags.setlist = true;
@@ -4119,7 +4157,7 @@
         type: tagsVal || 'Album',
         url: (el('editFieldRelUrl')?.value || '').trim(),
         illustrator: cleanSingleLineField(el('editFieldRelIllustrator')?.value || ''),
-        note: cleanSingleLineField(el('editFieldRelNote')?.value || ''),
+        note: noteVal,
         isExcluded: flagVal,
         tracks: relTracks
       };
@@ -4168,7 +4206,7 @@
       el('editFieldUrl').value = '';
       if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
       if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
-      if (el('editFieldRelNote')) el('editFieldRelNote').value = '';
+      if (el('editFieldNote')) el('editFieldNote').value = '';
       el('editDurH').value = '';
       el('editDurM').value = '';
       el('editDurS').value = '';

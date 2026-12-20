@@ -81,6 +81,8 @@ function buildLightboxCreditsHtml(found) {
     if (illust) credits.push(['Illustration', illust]);
     if (movie) credits.push(['Movie', movie]);
     if (mix) credits.push(['MIX', mix]);
+    const note = cleanVal(item.note);
+    if (note) credits.push(['メモ', note]);
     if (typeof getLinkedReleasesForSongTitle === 'function') {
       const linkedRels = getLinkedReleasesForSongTitle(item.title);
       if (linkedRels.length > 0) {
@@ -106,6 +108,8 @@ function buildLightboxCreditsHtml(found) {
     if (illust) credits.push(['Illustration', illust]);
     if (movie) credits.push(['Movie', movie]);
     if (mix) credits.push(['MIX', mix]);
+    const note = cleanVal(item.note);
+    if (note) credits.push(['メモ', note]);
     if (typeof getLinkedReleasesForSongTitle === 'function') {
       const linkedRels = getLinkedReleasesForSongTitle(item.title);
       if (linkedRels.length > 0) {
@@ -123,6 +127,8 @@ function buildLightboxCreditsHtml(found) {
     if (item.isError) subParts.push('回数除外');
     const collabs = getStreamCollabPartners(item);
     if (collabs.length) credits.push(['コラボ', collabs.join(', ')]);
+    const stNote = cleanVal(item.note);
+    if (stNote) credits.push(['メモ', stNote]);
 
     const grp = typeof getLinkedStreamGroup === 'function' ? getLinkedStreamGroup(item) : [item];
     if (grp.length >= 2) {
@@ -153,6 +159,8 @@ function buildLightboxCreditsHtml(found) {
     subParts = [item.dateStr, item.type || 'イベント', ch].filter(Boolean);
     const evCollabs = splitPersonNames(item.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
     if (evCollabs.length) credits.push(['共演', evCollabs.join(', ')]);
+    const evNote = cleanVal(item.note);
+    if (evNote) credits.push(['メモ', evNote]);
 
     const linkedSongs = typeof getEventLinkedSetlistByDate === 'function'
       ? getEventLinkedSetlistByDate(item.dateStr, item)
@@ -183,7 +191,7 @@ function buildLightboxCreditsHtml(found) {
       ).join('');
       extraHtml = `<div class="pt-2 border-t border-white/10 space-y-2 text-[11px]">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-slate-300 font-bold">収録曲（計${tracks.length}曲 · クリックで楽曲カルテへ）</span>
+          <span class="text-slate-300 font-bold">収録曲</span>
           <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openSingleReleaseModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">収録曲一覧を開く ›</button>
         </div>
         <div class="flex flex-wrap gap-1.5">${previewList}${tracks.length > 6 ? `<span class="text-[10px] text-slate-400 self-center">ほか${tracks.length - 6}曲</span>` : ''}</div>
@@ -421,7 +429,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               return `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
-                <td class="py-1.5 px-2 detail-title-cell"><div class="flex items-center gap-1.5 flex-wrap"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>${renderCollabPartnerBadge(s.collab)}${renderStreamLinkBadge(s, false)}</div></td>
+                <td class="py-1.5 px-2 detail-title-cell"><div class="flex items-center gap-1.5 flex-wrap"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>${renderCollabPartnerBadge(s.collab)}${renderStreamLinkBadge(s, false)}</div>${s.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(s.note))}</div>` : ''}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
                 ${hasAnySetlist ? `<td class="py-1.5 px-2 whitespace-nowrap">${slBtnHtml}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${formatSecondsHMS(getStreamSeconds(s))}</td>
@@ -494,7 +502,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
                 <td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
-                <td class="py-1.5 px-2 detail-title-cell">${titleHtml}</td>
+                <td class="py-1.5 px-2 detail-title-cell">${titleHtml}${v.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(v.note))}</div>` : ''}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${mode === 'full' ? renderColoredBadge(v.type || 'Solo', getFullTypeColor(v.type)) : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category))}</td>
                 <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">${escapeHtml(normalizeOneLineText(v.composer || '-'))}</td>
               </tr>`;
@@ -573,7 +581,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               return `<tr class="hover:bg-purple-50/40">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle, e.thumbPos, e._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap"><div>${escapeHtml(e.dateStr)} (${dows[dow]})</div>${holHtml}</td>
-                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
+                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div>${e.note ? `<div class="text-[10px] font-normal text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(e.note))}</div>` : ''}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(ch, chColor)}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${slBtn}</td>
@@ -651,7 +659,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
         </div>
         ${tracks.length ? `
           <div>
-            <div class="text-[11px] font-bold text-slate-500 mb-1.5">収録曲リスト（曲名クリックでインデックスの楽曲カルテへ移動）</div>
+            <div class="text-[11px] font-bold text-slate-500 mb-1.5">収録曲</div>
             <div class="divide-y divide-slate-100 sec-table-wrap">
               ${tracks.map((tr, idx) => {
                 const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
@@ -726,7 +734,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <div class="detail-title-clamp" title="${escapeHtml(cleanSong)}">${renderExcludedTitleHtml(cleanSong, excluded, '回数除外')}</div>
                     ${renderOneChorusBadge(r.isOneChorus)}
-                  </div>
+                  </div>${r.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(r.note))}</div>` : ''}
                 </td>
                 ${showCollabCol ? `<td class="py-1.5 px-2 whitespace-nowrap">${r.collab ? `<span class="text-slate-600">${escapeHtml(normalizeOneLineText(r.collab))}</span>` : '<span class="text-slate-300">-</span>'}</td>` : ''}
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}</td>

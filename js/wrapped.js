@@ -25,7 +25,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#fef3c7',
     songBadgeText: '#b45309',
     avgLine: '#d97706',
-    kpiColors: ['#7c5cc4', '#6366f1', '#e11d48', '#c026d3', '#db2777', '#d97706']
+    kpiColors: ['#7c5cc4', '#6366f1', '#d97706', '#e11d48', '#c026d3', '#db2777']
   },
   dark: {
     isDark: true,
@@ -44,7 +44,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#332512',
     songBadgeText: '#fcd34d',
     avgLine: '#fbbf24',
-    kpiColors: ['#a855f7', '#818cf8', '#fb7185', '#e879f9', '#f472b6', '#fbbf24']
+    kpiColors: ['#a855f7', '#818cf8', '#fbbf24', '#fb7185', '#e879f9', '#f472b6']
   }
 };
 
@@ -700,28 +700,28 @@ function renderWrappedCanvas() {
       sub2: `日換算 丸${m.daysEquiv.toFixed(1)}日分（${m.spanLabel}の${m.yearSharePct.toFixed(1)}%）`
     },
     {
-      label: 'イベント', color: th.kpiColors[2], val: m.eventCount.toLocaleString(), unit: '回',
+      label: '歌枠回数', color: th.kpiColors[2],
+      val: m.singingCount.toLocaleString(), unit: '回',
+      badge: `計${m.songsTotalCount}曲`, badgeBg: th.songBadgeBg, badgeFg: th.songBadgeText,
+      sub1: `月平均 ${m.singingMonthlyAvg.toFixed(1)}回${m.singingPaceText ? ` / ${m.singingPaceText}` : ''}`,
+      sub2: singingBreakStr
+    },
+    {
+      label: 'イベント', color: th.kpiColors[3], val: m.eventCount.toLocaleString(), unit: '回',
       sub1: `月平均 ${m.eventMonthlyAvg.toFixed(1)}回`,
       sub2: evBreakStr
     },
     {
-      label: 'Full動画', color: th.kpiColors[3],
+      label: 'Full動画', color: th.kpiColors[4],
       val: m.fullCount.toLocaleString(), unit: '本',
       sub1: `月平均 ${m.fullMonthlyAvg.toFixed(1)}本${m.fullPaceText ? ` / ${m.fullPaceText}` : ''}`,
       sub2: fullBreakStr
     },
     {
-      label: 'Short動画', color: th.kpiColors[4],
+      label: 'Short動画', color: th.kpiColors[5],
       val: m.shortCount.toLocaleString(), unit: '本',
       sub1: `月平均 ${m.shortMonthlyAvg.toFixed(1)}本${m.shortPaceText ? ` / ${m.shortPaceText}` : ''}`,
       sub2: shortBreakStr
-    },
-    {
-      label: '歌枠回数', color: th.kpiColors[5],
-      val: m.singingCount.toLocaleString(), unit: '回',
-      badge: `計${m.songsTotalCount}曲`, badgeBg: th.songBadgeBg, badgeFg: th.songBadgeText,
-      sub1: `月平均 ${m.singingMonthlyAvg.toFixed(1)}回${m.singingPaceText ? ` / ${m.singingPaceText}` : ''}`,
-      sub2: singingBreakStr
     }
   ];
 
@@ -785,7 +785,7 @@ function renderWrappedCanvas() {
   const gridAvailH = footDivY - gridTop - (isLandscape ? 12 : 10);
 
   if (isLandscape) {
-    // 16:9 横：3列 × 2段（上段：配信回数・配信時間・歌枠数 ／ 下段：Full・Short・イベント）
+    // 16:9 横：3列 × 2段（上段：配信回数・配信時間・歌枠数 ／ 下段：イベント・Full・Short — KPI順と完全対応）
     const colPad = 20;
     const rowPad = 18;
     const chartW = (contentW - colPad * 4) / 3;
@@ -797,7 +797,7 @@ function renderWrappedCanvas() {
 
     const colXs = [pad, divX1 + colPad, divX2 + colPad];
     const topRowCharts = [chartStreamCount, chartStreamHours, chartSinging];
-    const botRowCharts = [chartFull, chartShort, chartEvent];
+    const botRowCharts = [chartEvent, chartFull, chartShort];
 
     topRowCharts.forEach((ch, ci) => drawFlatSectionChart(ctx, colXs[ci], gridTop, chartW, chartH, ch, th, false));
     botRowCharts.forEach((ch, ci) => drawFlatSectionChart(ctx, colXs[ci], midY + rowPad, chartW, chartH, ch, th, false));
@@ -817,7 +817,7 @@ function renderWrappedCanvas() {
     ctx.lineTo(W - pad, footDivY);
     ctx.stroke();
   } else {
-    // 4:5 縦：2列 × 3段（1段目：配信回数・配信時間 ／ 2段目：Full・Short ／ 3段目：イベント・歌枠数）
+    // 4:5 縦：2列 × 3段（1段目：配信回数・配信時間 ／ 2段目：歌枠数・イベント ／ 3段目：Full・Short — 年間推移＆KPI順と完全対応）
     const colPad = 18;
     const rowPad = 14;
     const chartW = (contentW - colPad * 2) / 2;
@@ -830,8 +830,8 @@ function renderWrappedCanvas() {
     const rowYs = [gridTop, divY1 + rowPad, divY2 + rowPad];
     const rowsCharts = [
       [chartStreamCount, chartStreamHours],
-      [chartFull, chartShort],
-      [chartEvent, chartSinging]
+      [chartSinging, chartEvent],
+      [chartFull, chartShort]
     ];
 
     rowsCharts.forEach((pair, ri) => {

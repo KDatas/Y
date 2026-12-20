@@ -133,10 +133,10 @@ function renderOverviewSection() {
   const configs = [
     { chartKey: 'ov_streams', key: 'streams', canvas: 'chartOvStreams', badge: 'ovStreamsBadge', color: '#9333ea', unit: '回', fixed1: false, title: '配信回数' },
     { chartKey: 'ov_hours',   key: 'hours',   canvas: 'chartOvHours',   badge: 'ovHoursBadge',   color: '#6366f1', unit: 'h',  fixed1: true,  title: '配信時間' },
-    { chartKey: 'ov_full',    key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    color: '#d946ef', unit: '本', fixed1: false, title: 'Full動画' },
-    { chartKey: 'ov_short',   key: 'short',   canvas: 'chartOvShort',   badge: 'ovShortBadge',   color: '#ec4899', unit: '本', fixed1: false, title: 'Short動画' },
+    { chartKey: 'ov_singing', key: 'singing', canvas: 'chartOvSinging', badge: 'ovSingingBadge', color: '#f59e0b', unit: '回', fixed1: false, title: '歌枠数' },
     { chartKey: 'ov_events',  key: 'events',  canvas: 'chartOvEvents',  badge: 'ovEventsBadge',  color: '#e11d48', unit: '回', fixed1: false, title: 'イベント' },
-    { chartKey: 'ov_singing', key: 'singing', canvas: 'chartOvSinging', badge: 'ovSingingBadge', color: '#f59e0b', unit: '回', fixed1: false, title: '歌枠数' }
+    { chartKey: 'ov_full',    key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    color: '#d946ef', unit: '本', fixed1: false, title: 'Full動画' },
+    { chartKey: 'ov_short',   key: 'short',   canvas: 'chartOvShort',   badge: 'ovShortBadge',   color: '#ec4899', unit: '本', fixed1: false, title: 'Short動画' }
   ];
 
   configs.forEach(cfg => {

@@ -354,7 +354,8 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.streams.forEach(s => {
       if (!s || typeof s !== 'object') return;
       ensureUniqueUid(s, 'st');
-      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab', 'linkId']);
+      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab', 'linkId', 'note']);
+      if (!s.note) delete s.note;
       if (!s.linkId) delete s.linkId;
       if (Array.isArray(s.tags)) {
         s.tags = s.tags.map(cleanSingleLineField).filter(Boolean);
@@ -371,21 +372,24 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.fullVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'fv');
-      cleanFields(v, ['title', 'dateStr', 'sortKey', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url']);
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url', 'note']);
+      if (!v.note) delete v.note;
     });
   }
   if (Array.isArray(dataObj.shortVideos)) {
     dataObj.shortVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'sv');
-      cleanFields(v, ['title', 'dateStr', 'sortKey', 'category', 'composer', 'vocal', 'collab', 'platform', 'url']);
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'category', 'composer', 'vocal', 'collab', 'platform', 'url', 'note']);
+      if (!v.note) delete v.note;
     });
   }
   if (Array.isArray(dataObj.setlist)) {
     dataObj.setlist.forEach(r => {
       if (!r || typeof r !== 'object') return;
       ensureUniqueUid(r, 'sl');
-      cleanFields(r, ['title', 'streamTitle', 'dateStr', 'sortKey', 'collab', 'url']);
+      cleanFields(r, ['title', 'streamTitle', 'dateStr', 'sortKey', 'collab', 'url', 'note']);
+      if (!r.note) delete r.note;
       r.type = normalizeSetlistType(cleanSingleLineField(r.type || '歌枠'));
       if (!r.streamTitle) r.streamTitle = '(無題)';
     });
@@ -394,7 +398,8 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.events.forEach(e => {
       if (!e || typeof e !== 'object') return;
       ensureUniqueUid(e, 'ev');
-      cleanFields(e, ['title', 'dateStr', 'sortKey', 'type', 'channel', 'collab']);
+      cleanFields(e, ['title', 'dateStr', 'sortKey', 'type', 'channel', 'collab', 'note']);
+      if (!e.note) delete e.note;
     });
   }
   if (!Array.isArray(dataObj.releases)) {

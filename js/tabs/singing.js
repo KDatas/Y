@@ -520,7 +520,7 @@ function filterSetlistDisplay() {
   }
 
   const filteredYearAll = filterBySelectedYear(allScopedByType)
-    .filter(r => !q || `${r.title} ${r.streamTitle} ${r.type} ${r.collab || ''} ${r.isOneChorus ? 'ワンコーラス' : ''}`.toLowerCase().includes(q));
+    .filter(r => !q || `${r.title} ${r.streamTitle} ${r.type} ${r.collab || ''} ${r.note || ''} ${r.isOneChorus ? 'ワンコーラス' : ''}`.toLowerCase().includes(q));
   const filteredValid = filteredYearAll.filter(r => !isSetlistRowExcluded(r));
 
   if (setlistDisplayMode === 'unique') {

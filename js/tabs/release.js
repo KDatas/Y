@@ -246,7 +246,7 @@ function renderReleaseBodyOnly() {
 
         const trackRowsHtml = tracks.length
           ? `<div class="mt-2.5 pt-2 border-t border-slate-100">
-              <div class="text-[10.5px] font-bold text-slate-400 mb-1">収録曲（${tracks.length}曲 · 曲名クリックでインデックスの楽曲カルテへ移動）</div>
+              <div class="text-[10.5px] font-bold text-slate-400 mb-1">収録曲</div>
               <div class="grid grid-cols-1 ${tracks.length >= 4 ? 'md:grid-cols-2 md:gap-x-6' : ''} divide-y divide-slate-100/80">
                 ${tracks.map((tr, idx) => {
                   const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1).replace(/^Tr\./, '');

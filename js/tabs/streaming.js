@@ -526,7 +526,7 @@ function renderStreamLogsGallery(list) {
     const linkedSl = getStreamLinkedSetlist(s);
     const setlistTxt = linkedSl.length ? `Setlist (${linkedSl.length})` : '';
     const baseSubParts = [timeOnly, tags.join(' · ')].filter(Boolean).join(' · ');
-    const subParts = [baseSubParts, setlistTxt, s.collab ? `コラボ: ${s.collab}` : '', linkInfoTxt].filter(Boolean).join(' · ');
+    const subParts = [baseSubParts, setlistTxt, s.collab ? `コラボ: ${s.collab}` : '', linkInfoTxt, s.note || ''].filter(Boolean).join(' · ');
 
     const subHtmlSegments = [];
     if (baseSubParts) subHtmlSegments.push(`<span>${escapeHtml(baseSubParts)}</span>`);
@@ -535,6 +535,7 @@ function renderStreamLogsGallery(list) {
     }
     if (s.collab) subHtmlSegments.push(`<span class="cal-collab-sub">コラボ: ${escapeHtml(s.collab)}</span>`);
     if (linkInfoTxt) subHtmlSegments.push(`<span class="text-purple-600 font-bold">${escapeHtml(linkInfoTxt)}</span>`);
+    if (s.note) subHtmlSegments.push(`<span>${escapeHtml(s.note)}</span>`);
 
     const subLineHtml = subHtmlSegments.length
       ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subParts)}">${subHtmlSegments.join(' · ')}</div>`
@@ -777,7 +778,7 @@ function renderStreamLogsTable() {
           <div class="log-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>
           ${renderCollabPartnerBadge(s.collab)}
           ${renderStreamLinkBadge(s, true)}
-        </div>
+        </div>${s.note ? `<div class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(s.note)}</div>` : ''}
       </td>
       <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
       <td class="py-1.5 px-2 whitespace-nowrap" onclick="event.stopPropagation()">${setlistCellHtml}</td>
