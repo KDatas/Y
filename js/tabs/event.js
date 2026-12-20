@@ -2,7 +2,10 @@
 // 10. TAB 2: イベント
 // =========================================================================
 function renderEventSection() {
-  if (typeof autoCalFetchHolidays === "function") autoCalFetchHolidays(selectedYear !== "all" ? Number(selectedYear) : null);
+  if (typeof autoCalFetchHolidays === "function") {
+    if (isAllYearsSelected()) autoCalFetchHolidays(null);
+    else getSelectedYearsList().forEach(y => autoCalFetchHolidays(y));
+  }
   const events = filterBySelectedYear(appData.events);
   const realEvs = events.filter(e => (e.channel || classifyEventChannel(e.title, e.type)) === 'リアル');
   const netEvs = events.filter(e => (e.channel || classifyEventChannel(e.title, e.type)) !== 'リアル');
@@ -233,28 +236,32 @@ function renderEventTrendSummary(events) {
   let activeMonthsCnt = 0;
   let zeroMonthLabels = [];
   let totalTargetMonths = 12;
-  if (selectedYear !== 'all') {
-    const y = Number(selectedYear);
+  if (isSingleYearSelected()) {
     const activeMSet = new Set(events.map(e => e.month));
-    const maxM = Math.max(12, ...Array.from(activeMSet));
     totalTargetMonths = 12;
     for (let m = 1; m <= 12; m++) {
       if (activeMSet.has(m)) activeMonthsCnt += 1;
       else zeroMonthLabels.push(`${m}月`);
     }
   } else {
-    const yearsSet = new Set(events.map(e => e.year));
-    const minY = Math.min(...yearsSet);
-    const maxY = Math.max(...yearsSet);
+    const targetYears = isAllYearsSelected()
+      ? (() => {
+          const ys = Array.from(new Set(events.map(e => e.year))).sort((a, b) => a - b);
+          if (!ys.length) return [];
+          const res = [];
+          for (let y = ys[0]; y <= ys[ys.length - 1]; y++) res.push(y);
+          return res;
+        })()
+      : getSelectedYearsList();
     const activeYmSet = new Set(events.map(e => `${e.year}-${e.month}`));
     totalTargetMonths = 0;
-    for (let y = minY; y <= maxY; y++) {
+    targetYears.forEach(y => {
       for (let m = 1; m <= 12; m++) {
         totalTargetMonths += 1;
         if (activeYmSet.has(`${y}-${m}`)) activeMonthsCnt += 1;
         else zeroMonthLabels.push(`${y}/${m}月`);
       }
-    }
+    });
   }
   const zeroMonthsCnt = totalTargetMonths - activeMonthsCnt;
   const activeMonthPct = totalTargetMonths > 0 ? Math.round((activeMonthsCnt / totalTargetMonths) * 100) : 0;

@@ -1,5 +1,5 @@
 // =========================================================================
-// 6. 年度一覧取得・セレクタ更新・フィルタリング
+// 6. 年度一覧取得・複数年セレクタ更新・フィルタリング
 // =========================================================================
 function getAvailableYears() {
   const ySet = new Set();
@@ -17,20 +17,174 @@ function getAvailableYears() {
   return Array.from(ySet).sort((a, b) => b - a);
 }
 
-function refreshYearSelectors() {
-  const years = getAvailableYears();
-  const sel = document.getElementById('yearFilterSelect');
-  if (sel) {
-    const prev = selectedYear;
-    sel.innerHTML = years.map(y => `<option value="${y}" class="text-slate-800">対象：${y}年</option>`).join('') +
-      `<option value="all" class="text-slate-800">対象：全期間（全年度）</option>`;
-    if (prev === 'all' || years.includes(Number(prev))) {
-      sel.value = prev;
-    } else {
-      selectedYear = String(years[0]);
-      sel.value = selectedYear;
+function parseYearSpecList(spec) {
+  if (!spec || spec === 'all') return [];
+  if (Array.isArray(spec)) {
+    return Array.from(new Set(spec.map(Number).filter(y => Number.isFinite(y) && y >= MIN_VISUAL_YEAR))).sort((a, b) => a - b);
+  }
+  return Array.from(new Set(
+    String(spec)
+      .split(',')
+      .map(s => Number(s.trim()))
+      .filter(y => Number.isFinite(y) && y >= MIN_VISUAL_YEAR)
+  )).sort((a, b) => a - b);
+}
+
+function isAllYearsSelected() {
+  return selectedYear === 'all';
+}
+
+function getSelectedYearsList() {
+  const availDesc = getAvailableYears();
+  const availAsc = availDesc.slice().sort((a, b) => a - b);
+  if (selectedYear === 'all') return availAsc;
+  const availSet = new Set(availAsc);
+  const parsed = parseYearSpecList(selectedYear).filter(y => availSet.has(y));
+  return parsed.length ? parsed : [availDesc[0] || 2026];
+}
+
+function isSingleYearSelected() {
+  return !isAllYearsSelected() && getSelectedYearsList().length === 1;
+}
+
+function isMultiYearsSelected() {
+  return !isAllYearsSelected() && getSelectedYearsList().length > 1;
+}
+
+function formatYearSpecLabel(spec, short = false) {
+  if (!spec || spec === 'all') return '全期間';
+  const ys = parseYearSpecList(spec);
+  if (!ys.length) return '全期間';
+  if (ys.length === 1) return `${ys[0]}年`;
+  if (ys.length >= 3 && (ys[ys.length - 1] - ys[0] === ys.length - 1)) {
+    return `${ys[0]}〜${ys[ys.length - 1]}年`;
+  }
+  if (short && ys.length >= 4) {
+    return `${ys[0]}・${ys[1]}ほか計${ys.length}年`;
+  }
+  return `${ys.join('・')}年`;
+}
+
+function formatSelectedYearsLabel(short = false) {
+  return isAllYearsSelected() ? '全期間' : formatYearSpecLabel(getSelectedYearsList(), short);
+}
+
+function renderYearFilterDropdownUI() {
+  const yearsDesc = getAvailableYears();
+  const btnTextEl = document.getElementById('yearFilterBtnText');
+  const listEl = document.getElementById('yearFilterMenuList');
+  const isAll = isAllYearsSelected();
+  const selList = getSelectedYearsList();
+  const selSet = new Set(selList);
+
+  if (btnTextEl) {
+    btnTextEl.textContent = isAll ? '対象：全期間' : `対象：${formatSelectedYearsLabel(true)}`;
+  }
+  if (!listEl) return;
+
+  const yearRowsHtml = yearsDesc.map(y => {
+    const checked = isAll || selSet.has(y);
+    const isOnlyThis = !isAll && selSet.size === 1 && selSet.has(y);
+    return `<div class="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg ${checked ? 'bg-purple-50/70' : 'hover:bg-purple-50/40'} transition">
+      <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer select-none py-0.5">
+        <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleTargetYearOption(${y})" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+        <span class="font-bold ${checked ? 'text-purple-900' : 'text-slate-600'}">${y}年</span>
+      </label>
+      <button type="button" onclick="selectSingleTargetYear(${y}, event)" class="px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold ${isOnlyThis ? 'bg-purple-700 text-white' : 'border border-purple-200 bg-white text-purple-700 hover:bg-purple-100'} cursor-pointer shrink-0" title="${y}年のみを選択">のみ</button>
+    </div>`;
+  }).join('');
+
+  const allRowHtml = `<div class="pt-1 mt-1 border-t border-slate-100">
+    <button type="button" onclick="selectTargetYearAll(true)" class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-left font-bold ${isAll ? 'bg-purple-700 text-white' : 'text-slate-700 hover:bg-purple-50'} transition cursor-pointer">
+      <span>全期間（全年度）</span>
+      ${isAll ? '<span class="text-[10px]">選択中</span>' : `<span class="text-[10px] font-mono opacity-65">${yearsDesc.length}年間</span>`}
+    </button>
+  </div>`;
+
+  listEl.innerHTML = yearRowsHtml + allRowHtml;
+}
+
+function toggleYearFilterMenu(evt) {
+  if (evt) evt.stopPropagation();
+  const menu = document.getElementById('yearFilterMenu');
+  if (!menu) return;
+  const willOpen = menu.classList.contains('hidden');
+  if (willOpen) renderYearFilterDropdownUI();
+  menu.classList.toggle('hidden', !willOpen);
+}
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('yearFilterWrap');
+  const menu = document.getElementById('yearFilterMenu');
+  if (wrap && menu && !wrap.contains(e.target)) {
+    menu.classList.add('hidden');
+  }
+});
+
+function applySelectedYearSpec(nextSpec, closeMenu = false) {
+  selectedYear = nextSpec;
+  const selList = getSelectedYearsList();
+  const latestSel = selList[selList.length - 1];
+  if (!isAllYearsSelected() && latestSel) {
+    autoCalYear = latestSel;
+    const selA = document.getElementById('cmpYearA');
+    if (selA && isSingleYearSelected() && Array.from(selA.options).some(o => Number(o.value) === latestSel)) {
+      selA.value = String(latestSel);
     }
   }
+  renderYearFilterDropdownUI();
+  if (closeMenu) {
+    const menu = document.getElementById('yearFilterMenu');
+    if (menu) menu.classList.add('hidden');
+  }
+  renderAll();
+}
+
+function toggleTargetYearOption(yearNum) {
+  const y = Number(yearNum);
+  const availAsc = getAvailableYears().slice().sort((a, b) => a - b);
+  let curSet;
+  if (isAllYearsSelected()) {
+    curSet = new Set(availAsc);
+    curSet.delete(y);
+  } else {
+    curSet = new Set(getSelectedYearsList());
+    if (curSet.has(y)) {
+      if (curSet.size <= 1) {
+        renderYearFilterDropdownUI();
+        if (typeof showToast === 'function') showToast('少なくとも1つの年を選択してください');
+        return;
+      }
+      curSet.delete(y);
+    } else {
+      curSet.add(y);
+    }
+  }
+  const nextList = Array.from(curSet).sort((a, b) => a - b);
+  applySelectedYearSpec(nextList.join(','), false);
+}
+
+function selectSingleTargetYear(yearNum, evt) {
+  if (evt) evt.stopPropagation();
+  applySelectedYearSpec(String(Number(yearNum)), true);
+}
+
+function selectTargetYearAll(closeMenu = false) {
+  applySelectedYearSpec('all', !!closeMenu);
+}
+
+function selectLatestTargetYearOnly() {
+  const years = getAvailableYears();
+  applySelectedYearSpec(String(years[0] || 2026), true);
+}
+
+function refreshYearSelectors() {
+  const years = getAvailableYears();
+  if (selectedYear !== 'all') {
+    const valid = parseYearSpecList(selectedYear).filter(y => years.includes(y));
+    selectedYear = valid.length ? valid.join(',') : String(years[0]);
+  }
+  renderYearFilterDropdownUI();
 
   const selA = document.getElementById('cmpYearA');
   const selB = document.getElementById('cmpYearB');
@@ -41,7 +195,10 @@ function refreshYearSelectors() {
     selB.innerHTML = years.map(y => `<option value="${y}">${y}年</option>`).join('') +
       `<option value="avg_all">過去全年平均 (2020年〜)</option>` +
       `<option value="avg_3y">直近3年平均</option>`;
-    selA.value = (selectedYear !== 'all' && years.includes(Number(selectedYear))) ? selectedYear : (years.includes(Number(prevA)) ? prevA : String(years[0]));
+    const primarySelY = isSingleYearSelected() ? String(getSelectedYearsList()[0]) : '';
+    selA.value = (primarySelY && years.includes(Number(primarySelY)))
+      ? primarySelY
+      : (years.includes(Number(prevA)) ? prevA : String(years[0]));
     if (prevB && (prevB === 'avg_all' || prevB === 'avg_3y' || years.includes(Number(prevB)))) {
       selB.value = prevB;
     } else {
@@ -50,26 +207,35 @@ function refreshYearSelectors() {
   }
 }
 
-function onYearFilterChange() {
-  selectedYear = document.getElementById('yearFilterSelect').value;
-  if (selectedYear !== 'all') {
-    autoCalYear = Number(selectedYear) || autoCalYear;
-    const selA = document.getElementById('cmpYearA');
-    if (selA && Array.from(selA.options).some(o => o.value === selectedYear)) {
-      selA.value = selectedYear;
-    }
-  }
-  renderAll();
-}
-
 function filterBySelectedYear(arr) {
-  if (selectedYear === 'all') return arr.slice();
-  const y = Number(selectedYear);
-  return arr.filter(item => item.year === y);
+  if (!Array.isArray(arr)) return [];
+  if (isAllYearsSelected()) return arr.slice();
+  const ySet = new Set(getSelectedYearsList());
+  return arr.filter(item => item && ySet.has(item.year));
 }
 
 function isLeapYear(y) {
   return (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+}
+
+function getSingleYearMonthDivisor(y, allItems, todayYear, todayUtc) {
+  if (!y || isNaN(y)) return 12;
+  if (y < todayYear) return 12;
+  const yearStartUtc = Date.UTC(y, 0, 1);
+  const yearTotalDays = isLeapYear(y) ? 366 : 365;
+  let latestUtc = -Infinity;
+  allItems.forEach(x => {
+    if (!x || x.year !== y || !x.month) return;
+    const d = x.day || 1;
+    const t = Date.UTC(y, x.month - 1, d);
+    if (y === todayYear && t > todayUtc) return;
+    if (t > latestUtc) latestUtc = t;
+  });
+  if (latestUtc === -Infinity) {
+    latestUtc = y === todayYear ? todayUtc : Date.UTC(y, 11, 31);
+  }
+  const elapsedDays = Math.min(yearTotalDays, Math.max(1, Math.floor((latestUtc - yearStartUtc) / 86400000) + 1));
+  return 12 * (elapsedDays / yearTotalDays);
 }
 
 function getActiveMonthDivisor(streams, fulls, shorts, setlists, events) {
@@ -86,7 +252,7 @@ function getActiveMonthDivisor(streams, fulls, shorts, setlists, events) {
   ];
 
   // 全期間：最古データ日〜最新データ日（今日以前）の総日数を平均1か月日数(365.2425/12)で換算
-  if (selectedYear === 'all') {
+  if (isAllYearsSelected()) {
     let minUtc = Infinity;
     let maxUtc = -Infinity;
     allItems.forEach(x => {
@@ -109,33 +275,9 @@ function getActiveMonthDivisor(streams, fulls, shorts, setlists, events) {
     return totalDays / (365.2425 / 12);
   }
 
-  const y = Number(selectedYear);
-  if (!y || isNaN(y)) return 12;
-
-  // 完了済みの過去年は丸1年（12.0か月）として計算
-  if (y < todayYear) {
-    return 12;
-  }
-
-  // 進行中の年：対象年内の全データから最新日（現在年は未来予定を除外するため今日以前）を取得し、年間日数比で月数換算
-  const yearStartUtc = Date.UTC(y, 0, 1);
-  const yearTotalDays = isLeapYear(y) ? 366 : 365;
-  let latestUtc = -Infinity;
-
-  allItems.forEach(x => {
-    if (!x || x.year !== y || !x.month) return;
-    const d = x.day || 1;
-    const t = Date.UTC(y, x.month - 1, d);
-    if (y === todayYear && t > todayUtc) return;
-    if (t > latestUtc) latestUtc = t;
-  });
-
-  if (latestUtc === -Infinity) {
-    latestUtc = y === todayYear ? todayUtc : Date.UTC(y, 11, 31);
-  }
-
-  const elapsedDays = Math.min(yearTotalDays, Math.max(1, Math.floor((latestUtc - yearStartUtc) / 86400000) + 1));
-  return 12 * (elapsedDays / yearTotalDays);
+  const selYears = getSelectedYearsList();
+  const totalMonths = selYears.reduce((sum, y) => sum + getSingleYearMonthDivisor(y, allItems, todayYear, todayUtc), 0);
+  return Math.max(0.1, totalMonths);
 }
 
 // =========================================================================
@@ -163,7 +305,8 @@ function switchTab(tabId) {
 function renderAll() {
   const titleEl = document.getElementById('reportTitle');
   if (titleEl) {
-    titleEl.textContent = selectedYear === 'all' ? '全期間 Report' : `${selectedYear}年 Report`;
+    titleEl.textContent = isAllYearsSelected() ? '全期間 Report' : `${formatSelectedYearsLabel(false)} Report`;
+    renderYearFilterDropdownUI();
   }
   const sb = document.getElementById('sampleDataNotice');
   if (sb) sb.classList.toggle('hidden', !(appData && appData.isSample));
@@ -200,7 +343,7 @@ function renderTopKPIs() {
   const events = filterBySelectedYear(appData.events);
 
   const mDiv = getActiveMonthDivisor(streams, fulls, shorts, setlists, events);
-  const isSingleYear = selectedYear !== 'all';
+  const isSingleYear = isSingleYearSelected();
   const showForecast = isSingleYear && mDiv < 11.98;
 
   document.getElementById('kpiStreams').textContent = validStreams.length.toLocaleString();

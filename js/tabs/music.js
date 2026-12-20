@@ -218,6 +218,10 @@ function renderMusicSection() {
   const mBtnGal = document.getElementById('musicViewBtn-gallery');
   if (mBtnList) mBtnList.className = musicViewMode === 'list' ? 'seg-btn-on' : 'seg-btn-off';
   if (mBtnGal) mBtnGal.className = musicViewMode === 'gallery' ? 'seg-btn-on' : 'seg-btn-off';
+  [4, 5, 6].forEach(n => {
+    const cb = document.getElementById(`mvGalColBtn-${n}`);
+    if (cb) cb.className = n === musicGalleryCols ? 'seg-sm-on' : 'seg-sm-off';
+  });
 
   renderMusicTablesOnly();
   renderMusicGallery();
@@ -475,7 +479,7 @@ function renderMusicCollabRanking(allYearFulls) {
   const modeMeta = {
     collab:      { title: 'コラボランキング',        field: 'vocal',       barCol: '#3b82f6', unit: '曲', excludeSelf: true  },
     composer:    { title: 'Musicランキング',         field: 'composer',    barCol: '#9333ea', unit: '曲', excludeSelf: false },
-    illustrator: { title: 'Illustrationランキング', field: 'illustrator', barCol: '#ec4899', unit: '作', excludeSelf: false },
+    illustrator: { title: 'Illustランキング',       field: 'illustrator', barCol: '#ec4899', unit: '作', excludeSelf: false },
     movie:       { title: 'Movieランキング',         field: 'movie',       barCol: '#06b6d4', unit: '作', excludeSelf: false },
     mix:         { title: 'MIXランキング',           field: 'mix',         barCol: '#10b981', unit: '作', excludeSelf: false }
   }[musicRankingMode] || { title: 'コラボランキング', field: 'vocal', barCol: '#3b82f6', unit: '曲', excludeSelf: true };
@@ -593,7 +597,7 @@ function setMusicGalleryScope(scope) {
 
 function setMusicGalleryCols(cols) {
   musicGalleryCols = cols;
-  [3, 4, 5].forEach(n => {
+  [4, 5, 6].forEach(n => {
     const b = document.getElementById(`mvGalColBtn-${n}`);
     if (b) b.className = n === cols ? 'seg-sm-on' : 'seg-sm-off';
   });
@@ -628,7 +632,7 @@ function renderMusicGallery() {
       title: String(v.title || '').replace(/\r?\n+/g, ' ').trim(),
       badgeLabel: v.type || 'Solo',
       badgeColor: getFullTypeColor(v.type),
-      subLine: [extractVideoTimePart(v), v.composer ? `Music:${v.composer}` : (v.movie ? `Movie:${v.movie}` : (v.illustrator ? `Illustration:${v.illustrator}` : '')), getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : '', v.note || ''].filter(Boolean).join(' · '),
+      subLine: [extractVideoTimePart(v), v.composer ? `Music:${v.composer}` : (v.movie ? `Movie:${v.movie}` : (v.illustrator ? `Illust:${v.illustrator}` : '')), getVideoCollabPartners(v).length ? `コラボ:${getVideoCollabPartners(v).join(', ')}` : '', v.note || ''].filter(Boolean).join(' · '),
       url: v.url || '',
       thumbUrl: v.thumbUrl || '',
       thumbPos: v.thumbPos || '',
@@ -678,11 +682,11 @@ function renderMusicGallery() {
     return;
   }
 
-  const gridColsCls = musicGalleryCols === 3
-    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-    : (musicGalleryCols === 5
-      ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
-      : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4');
+  const gridColsCls = musicGalleryCols === 4
+    ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+    : (musicGalleryCols === 6
+      ? 'grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6'
+      : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5');
 
   const renderCard = (it) => {
     const info = getVideoThumbnailInfo(it.url, it.thumbUrl);

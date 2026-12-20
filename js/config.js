@@ -800,8 +800,11 @@ function renderCollabPartnerBadge(collabStr) {
 // 配信サマリーとResult画像で100%同一の期間日数（現時点までの全暦日数）を算出
 function computeUnifiedPeriodSpan(yearVal, endMonthVal = 12) {
   const isAll = yearVal === 'all';
-  const targetYear = isAll ? null : Number(yearVal);
-  const endM = isAll ? 12 : Math.max(1, Math.min(12, Number(endMonthVal) || 12));
+  const parsedYears = (!isAll && typeof parseYearSpecList === 'function')
+    ? parseYearSpecList(yearVal)
+    : (!isAll && Number(yearVal) ? [Number(yearVal)] : []);
+  const isMulti = !isAll && parsedYears.length > 1;
+  const endM = (isAll || isMulti) ? 12 : Math.max(1, Math.min(12, Number(endMonthVal) || 12));
 
   const now = new Date();
   const todayYear = now.getFullYear();
@@ -813,42 +816,70 @@ function computeUnifiedPeriodSpan(yearVal, endMonthVal = 12) {
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
   };
 
-  let startUtc = todayUtc;
-  let endUtc = todayUtc;
-  let spanLabel = '1年間';
-  let activeMonthsDiv = 12;
-  let barDiv = 12;
-
-  if (!isAll && targetYear) {
-    spanLabel = endM === 12 ? `${targetYear}年` : `1〜${endM}月`;
-    startUtc = Date.UTC(targetYear, 0, 1);
-    const periodEndUtc = Date.UTC(targetYear, endM, 0);
+  const computeSingleYearSeg = (targetYear, mLimit) => {
+    const sUtc = Date.UTC(targetYear, 0, 1);
+    const periodEndUtc = Date.UTC(targetYear, mLimit, 0);
     const yearTotalDays = ((targetYear % 4 === 0 && targetYear % 100 !== 0) || targetYear % 400 === 0) ? 366 : 365;
-
-    if (targetYear < todayYear || (targetYear === todayYear && endM < todayMonth)) {
-      endUtc = periodEndUtc;
-      const spanDays = Math.max(1, Math.floor((endUtc - startUtc) / 86400000) + 1);
-      return { startUtc, endUtc, rangeStart: fmtKey(startUtc), rangeEnd: fmtKey(endUtc), spanDays, activeMonthsDiv: endM, barDiv: endM, spanLabel };
+    if (targetYear < todayYear || (targetYear === todayYear && mLimit < todayMonth)) {
+      const eUtc = periodEndUtc;
+      const days = Math.max(1, Math.floor((eUtc - sUtc) / 86400000) + 1);
+      return { startUtc: sUtc, endUtc: eUtc, spanDays: days, activeMonthsDiv: mLimit, barDiv: mLimit };
     }
-
+    let eUtc;
     if (targetYear === todayYear) {
-      endUtc = Math.min(todayUtc, periodEndUtc);
+      eUtc = Math.min(todayUtc, periodEndUtc);
     } else {
-      // 未来年のデータがある場合はその年の最新データ日または1月1日
-      let maxFutureUtc = startUtc;
+      let maxFutureUtc = sUtc;
       [...(appData.streams || []), ...(appData.fullVideos || []), ...(appData.shortVideos || []), ...(appData.setlist || []), ...(appData.events || [])].forEach(x => {
-        if (x && x.year === targetYear && x.month && x.month <= endM) {
+        if (x && x.year === targetYear && x.month && x.month <= mLimit) {
           const t = Date.UTC(targetYear, x.month - 1, x.day || 1);
           if (t > maxFutureUtc) maxFutureUtc = t;
         }
       });
-      endUtc = Math.min(maxFutureUtc, periodEndUtc);
+      eUtc = Math.min(maxFutureUtc, periodEndUtc);
     }
-    if (endUtc < startUtc) endUtc = startUtc;
-    const spanDays = Math.max(1, Math.floor((endUtc - startUtc) / 86400000) + 1);
-    activeMonthsDiv = Math.max(0.1, 12 * (spanDays / yearTotalDays));
-    barDiv = targetYear === todayYear ? Math.max(1, Math.min(endM, todayMonth)) : endM;
-    return { startUtc, endUtc, rangeStart: fmtKey(startUtc), rangeEnd: fmtKey(endUtc), spanDays, activeMonthsDiv, barDiv, spanLabel };
+    if (eUtc < sUtc) eUtc = sUtc;
+    const days = Math.max(1, Math.floor((eUtc - sUtc) / 86400000) + 1);
+    const mDiv = Math.max(0.1, 12 * (days / yearTotalDays));
+    const bDiv = targetYear === todayYear ? Math.max(1, Math.min(mLimit, todayMonth)) : mLimit;
+    return { startUtc: sUtc, endUtc: eUtc, spanDays: days, activeMonthsDiv: mDiv, barDiv: bDiv };
+  };
+
+  if (!isAll && parsedYears.length === 1) {
+    const targetYear = parsedYears[0];
+    const seg = computeSingleYearSeg(targetYear, endM);
+    const spanLabel = endM === 12 ? `${targetYear}年` : `1〜${endM}月`;
+    return {
+      startUtc: seg.startUtc,
+      endUtc: seg.endUtc,
+      segments: [{ startUtc: seg.startUtc, endUtc: seg.endUtc }],
+      rangeStart: fmtKey(seg.startUtc),
+      rangeEnd: fmtKey(seg.endUtc),
+      spanDays: seg.spanDays,
+      activeMonthsDiv: seg.activeMonthsDiv,
+      barDiv: seg.barDiv,
+      spanLabel
+    };
+  }
+
+  if (isMulti) {
+    const segs = parsedYears.map(y => computeSingleYearSeg(y, 12));
+    const totalDays = segs.reduce((a, s) => a + s.spanDays, 0);
+    const totalMonths = segs.reduce((a, s) => a + s.activeMonthsDiv, 0);
+    const firstStart = segs[0].startUtc;
+    const lastEnd = segs[segs.length - 1].endUtc;
+    const spanLabel = typeof formatYearSpecLabel === 'function' ? formatYearSpecLabel(parsedYears, true) : `${parsedYears.join('・')}年`;
+    return {
+      startUtc: firstStart,
+      endUtc: lastEnd,
+      segments: segs.map(s => ({ startUtc: s.startUtc, endUtc: s.endUtc })),
+      rangeStart: fmtKey(firstStart),
+      rangeEnd: fmtKey(lastEnd),
+      spanDays: Math.max(1, totalDays),
+      activeMonthsDiv: Math.max(0.1, totalMonths),
+      barDiv: 12,
+      spanLabel
+    };
   }
 
   // 全期間（all）：最古データ日 〜 今日（現時点）までの全暦日数
@@ -867,14 +898,23 @@ function computeUnifiedPeriodSpan(yearVal, endMonthVal = 12) {
     const t = Date.UTC(x.year, x.month - 1, x.day || 1);
     if (t <= todayUtc && t < minUtc) minUtc = t;
   });
-  startUtc = minUtc !== Infinity ? minUtc : todayUtc;
-  endUtc = todayUtc;
-  if (endUtc < startUtc) endUtc = startUtc;
+  const startUtc = minUtc !== Infinity ? minUtc : todayUtc;
+  const endUtc = Math.max(startUtc, todayUtc);
   const yrCnt = Math.max(1, ySet.size);
-  spanLabel = `全${yrCnt}年間`;
+  const spanLabel = `全${yrCnt}年間`;
   const spanDays = Math.max(1, Math.floor((endUtc - startUtc) / 86400000) + 1);
-  activeMonthsDiv = Math.max(1, spanDays / (365.2425 / 12));
-  return { startUtc, endUtc, rangeStart: fmtKey(startUtc), rangeEnd: fmtKey(endUtc), spanDays, activeMonthsDiv, barDiv: 12, spanLabel };
+  const activeMonthsDiv = Math.max(1, spanDays / (365.2425 / 12));
+  return {
+    startUtc,
+    endUtc,
+    segments: [{ startUtc, endUtc }],
+    rangeStart: fmtKey(startUtc),
+    rangeEnd: fmtKey(endUtc),
+    spanDays,
+    activeMonthsDiv,
+    barDiv: 12,
+    spanLabel
+  };
 }
 
 function getStreamCollabPartners(s) {

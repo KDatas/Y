@@ -78,7 +78,7 @@ function buildLightboxCreditsHtml(found) {
     const mix = cleanVal(item.mix);
     if (comp) credits.push(['Music', comp]);
     credits.push(['Vocal', vocals.join(', ')]);
-    if (illust) credits.push(['Illustration', illust]);
+    if (illust) credits.push(['Illust', illust]);
     if (movie) credits.push(['Movie', movie]);
     if (mix) credits.push(['MIX', mix]);
     const note = cleanVal(item.note);
@@ -107,7 +107,7 @@ function buildLightboxCreditsHtml(found) {
     const mix = cleanVal(item.mix);
     if (comp) credits.push(['Music', comp]);
     credits.push(['Vocal', vocals.join(', ')]);
-    if (illust) credits.push(['Illustration', illust]);
+    if (illust) credits.push(['Illust', illust]);
     if (movie) credits.push(['Movie', movie]);
     if (mix) credits.push(['MIX', mix]);
     const note = cleanVal(item.note);
@@ -190,7 +190,7 @@ function buildLightboxCreditsHtml(found) {
     const relCollabs = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
     const note = cleanVal(item.note);
     if (trComp) credits.push(['Music', trComp]);
-    if (illust) credits.push(['Illustration', illust]);
+    if (illust) credits.push(['Illust', illust]);
     if (relCollabs.length) credits.push(['参加・コラボ', relCollabs.join(', ')]);
     if (note) credits.push(['メモ', note]);
 
@@ -680,7 +680,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
               ${composers.length ? `<span><span class="text-slate-400">Music:</span> ${composers.map(c => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCreator('${escapeJsAttr(c)}', 'music')" class="font-bold text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`).join(', ')}</span>` : ''}
-              ${illusts.length ? `<span><span class="text-slate-400">Illustration:</span> ${illusts.map(c => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCreator('${escapeJsAttr(c)}', 'illustration')" class="font-bold text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`).join(', ')}</span>` : ''}
+              ${illusts.length ? `<span><span class="text-slate-400">Illust:</span> ${illusts.map(c => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCreator('${escapeJsAttr(c)}', 'illustration')" class="font-bold text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`).join(', ')}</span>` : ''}
               ${mergedCollabs.length ? `<span><span class="text-slate-400">参加:</span> ${mergedCollabs.map(p => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="font-bold text-sky-700 hover:underline cursor-pointer">${escapeHtml(p)}</button>`).join(', ')}</span>` : ''}
               ${rel.note ? `<span class="text-slate-500">${escapeHtml(rel.note)}</span>` : ''}
             </div>

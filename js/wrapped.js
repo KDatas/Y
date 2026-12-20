@@ -54,10 +54,15 @@ function openWrappedModal() {
   wrappedTheme = isDarkMode() ? 'dark' : 'light';
   const sel = document.getElementById('wrappedYearSelect');
   const years = getAvailableYears();
+  const isMultiGlobal = typeof isMultiYearsSelected === 'function' && isMultiYearsSelected();
+  const multiOptHtml = isMultiGlobal
+    ? `<option value="${escapeHtml(String(selectedYear))}">${escapeHtml(formatSelectedYearsLabel(false))}（選択中）</option>`
+    : '';
   if (sel) {
-    sel.innerHTML = years.map(y => `<option value="${y}">${y}年</option>`).join('') +
+    sel.innerHTML = multiOptHtml +
+      years.map(y => `<option value="${y}">${y}年</option>`).join('') +
       `<option value="all">全期間</option>`;
-    wrappedYearValue = (selectedYear === 'all' || years.includes(Number(selectedYear)))
+    wrappedYearValue = (selectedYear === 'all' || isMultiGlobal || (isSingleYearSelected() && years.includes(getSelectedYearsList()[0])))
       ? String(selectedYear)
       : String(years[0]);
     sel.value = wrappedYearValue;
@@ -67,7 +72,8 @@ function openWrappedModal() {
   const mSel = document.getElementById('wrappedEndMonthSelect');
   if (mSel) {
     mSel.value = String(wrappedEndMonth || 12);
-    mSel.classList.toggle('hidden', wrappedYearValue === 'all');
+    const hideEndM = wrappedYearValue === 'all' || parseYearSpecList(wrappedYearValue).length > 1;
+    mSel.classList.toggle('hidden', hideEndM);
   }
   updateWrappedControlButtons();
   modal.classList.remove('hidden');
@@ -83,7 +89,7 @@ function onWrappedYearChange() {
   const sel = document.getElementById('wrappedYearSelect');
   if (sel) wrappedYearValue = sel.value;
   const mSel = document.getElementById('wrappedEndMonthSelect');
-  if (mSel) mSel.classList.toggle('hidden', wrappedYearValue === 'all');
+  if (mSel) mSel.classList.toggle('hidden', wrappedYearValue === 'all' || parseYearSpecList(wrappedYearValue).length > 1);
   renderWrappedCanvas();
 }
 
@@ -267,12 +273,14 @@ function getWrappedSingingStreamColor(tp) {
 
 function collectWrappedMetrics(yearVal, endMonthVal = 12) {
   const isAll = yearVal === 'all';
-  const targetYear = isAll ? null : Number(yearVal);
-  const endM = isAll ? 12 : Math.max(1, Math.min(12, Number(endMonthVal) || 12));
+  const parsedYears = (!isAll && typeof parseYearSpecList === 'function') ? parseYearSpecList(yearVal) : (!isAll && Number(yearVal) ? [Number(yearVal)] : []);
+  const isMulti = !isAll && parsedYears.length > 1;
+  const targetYearSet = new Set(parsedYears);
+  const endM = (isAll || isMulti) ? 12 : Math.max(1, Math.min(12, Number(endMonthVal) || 12));
   const filterFn = arr => (arr || []).filter(x => {
     if (!x) return false;
     if (isAll) return true;
-    return x.year === targetYear && x.month >= 1 && x.month <= endM;
+    return targetYearSet.has(x.year) && x.month >= 1 && x.month <= endM;
   });
 
   const streams = filterFn(appData.streams);
@@ -333,7 +341,7 @@ function collectWrappedMetrics(yearVal, endMonthVal = 12) {
   );
 
   const calcChartAvg = (monthlyTotals, totalVal) => {
-    if (isAll) {
+    if (isAll || isMulti) {
       const activeBars = monthlyTotals.filter(v => v > 0).length;
       return activeBars > 0 ? monthlyTotals.reduce((a, b) => a + b, 0) / activeBars : 0;
     }
@@ -358,6 +366,7 @@ function collectWrappedMetrics(yearVal, endMonthVal = 12) {
 
   return {
     isAll,
+    isMulti,
     endM,
     activeEndMonth: isAll ? 12 : endM,
     spanDays,
@@ -659,7 +668,7 @@ function renderWrappedCanvas() {
 
   const pad = isLandscape ? 44 : 34;
   const hdrH = isLandscape ? 60 : 52;
-  const reportHeading = m.isAll ? '全期間 Report' : (m.endM < 12 ? `${yVal}年 1〜${m.endM}月 Report` : `${yVal}年 Report`);
+  const reportHeading = m.isAll ? '全期間 Report' : (m.isMulti ? `${formatYearSpecLabel(yVal, false)} Report` : (m.endM < 12 ? `${yVal}年 1〜${m.endM}月 Report` : `${yVal}年 Report`));
 
   ctx.fillStyle = th.headerTitle;
   ctx.font = `700 ${isLandscape ? 25 : 21}px ${fontFam}`;
@@ -870,8 +879,10 @@ function downloadWrappedPng() {
   try {
     const url = canvas.toDataURL('image/png');
     const a = document.createElement('a');
-    const yLbl = wrappedYearValue === 'all' ? 'all' : (wrappedYearValue || selectedYear);
-    const mSuffix = (wrappedYearValue !== 'all' && wrappedEndMonth < 12) ? `_1-${wrappedEndMonth}m` : '';
+    const rawYLbl = wrappedYearValue === 'all' ? 'all' : String(wrappedYearValue || selectedYear).replace(/,/g, '-');
+    const isMultiWrap = wrappedYearValue !== 'all' && parseYearSpecList(wrappedYearValue || selectedYear).length > 1;
+    const yLbl = rawYLbl;
+    const mSuffix = (wrappedYearValue !== 'all' && !isMultiWrap && wrappedEndMonth < 12) ? `_1-${wrappedEndMonth}m` : '';
     a.href = url;
     a.download = `yukimi_wrapped_${yLbl}${mSuffix}_${wrappedLayout}.png`;
     document.body.appendChild(a);

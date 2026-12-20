@@ -195,6 +195,10 @@ function renderStreamingSection() {
   const sBtnGal = document.getElementById('streamLogViewBtn-gallery');
   if (sBtnList) sBtnList.className = streamLogViewMode === 'list' ? 'seg-btn-on' : 'seg-btn-off';
   if (sBtnGal) sBtnGal.className = streamLogViewMode === 'gallery' ? 'seg-btn-on' : 'seg-btn-off';
+  [4, 5, 6].forEach(n => {
+    const cb = document.getElementById(`stGalColBtn-${n}`);
+    if (cb) cb.className = n === streamGalleryCols ? 'seg-sm-on' : 'seg-sm-off';
+  });
 
   renderStreamLogFilterDropdowns(streams, catEntries);
   renderStreamLogsTable();
@@ -469,7 +473,7 @@ function setStreamLogViewMode(mode) {
 
 function setStreamGalleryCols(cols) {
   streamGalleryCols = cols;
-  [3, 4, 5].forEach(n => {
+  [4, 5, 6].forEach(n => {
     const b = document.getElementById(`stGalColBtn-${n}`);
     if (b) b.className = n === cols ? 'seg-sm-on' : 'seg-sm-off';
   });
@@ -500,11 +504,11 @@ function renderStreamLogsGallery(list) {
     return;
   }
 
-  const gridColsCls = streamGalleryCols === 3
-    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-    : (streamGalleryCols === 5
-      ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
-      : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4');
+  const gridColsCls = streamGalleryCols === 4
+    ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+    : (streamGalleryCols === 6
+      ? 'grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6'
+      : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5');
 
   wrap.innerHTML = `<div class="grid ${gridColsCls} gap-3">${items.map(s => {
     const cleanTitle = String(s.title || '').replace(/\r?\n+/g, ' ').trim();
@@ -901,7 +905,8 @@ function getStreamActiveDateKeys(s, includeCross) {
   while (curDayUTC < endDayUTC) {
     curDayUTC += 86400000;
     const nextKey = formatDateKeyUTC(curDayUTC);
-    if (selectedYear === 'all' || nextKey.startsWith(`${selectedYear}-`)) {
+    const nextYear = Number(nextKey.slice(0, 4));
+    if (isAllYearsSelected() || getSelectedYearsList().includes(nextYear)) {
       keys.push(nextKey);
     }
   }
@@ -1007,16 +1012,20 @@ function renderStreamSummaryCards(allStreams, validStreams) {
   const spanInfo = computeUnifiedPeriodSpan(selectedYear, 12);
   const rangeStart = spanInfo.rangeStart;
   const rangeEnd = spanInfo.rangeEnd;
-  let curT = spanInfo.startUtc;
-  const endT = spanInfo.endUtc;
   const offDays = [];
   let totalSpanDays = 0;
-  while (curT <= endT) {
-    totalSpanDays += 1;
-    const dk = formatDateKeyUTC(curT);
-    if (!activeDayMap[dk]) offDays.push(dk);
-    curT += 86400000;
-  }
+  const spanSegs = Array.isArray(spanInfo.segments) && spanInfo.segments.length
+    ? spanInfo.segments
+    : [{ startUtc: spanInfo.startUtc, endUtc: spanInfo.endUtc }];
+  spanSegs.forEach(seg => {
+    let curT = seg.startUtc;
+    while (curT <= seg.endUtc) {
+      totalSpanDays += 1;
+      const dk = formatDateKeyUTC(curT);
+      if (!activeDayMap[dk]) offDays.push(dk);
+      curT += 86400000;
+    }
+  });
   const activeDaysCount = Math.max(0, totalSpanDays - offDays.length);
   const activeRate = totalSpanDays > 0 ? Math.round((activeDaysCount / totalSpanDays) * 100) : 0;
   const offRate = Math.max(0, 100 - activeRate);

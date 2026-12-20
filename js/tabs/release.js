@@ -19,7 +19,7 @@ function setReleaseViewMode(mode) {
 
 function setReleaseJacketCols(cols) {
   releaseJacketCols = cols;
-  [3, 4, 5].forEach(n => {
+  [4, 5, 6].forEach(n => {
     const b = document.getElementById(`relJkColBtn-${n}`);
     if (b) b.className = n === cols ? 'seg-sm-on' : 'seg-sm-off';
   });
@@ -33,9 +33,9 @@ function setReleaseTypeFilter(tp) {
 
 function getScopedReleases() {
   const all = Array.isArray(appData.releases) ? appData.releases : [];
-  if (releasePeriodScope === 'year' && selectedYear !== 'all') {
-    const y = Number(selectedYear);
-    return all.filter(r => r && r.year === y);
+  if (releasePeriodScope === 'year' && !isAllYearsSelected()) {
+    const ySet = new Set(getSelectedYearsList());
+    return all.filter(r => r && ySet.has(r.year));
   }
   return all.slice();
 }
@@ -98,11 +98,11 @@ function openSingleReleaseModal(uid) {
 function renderReleaseSection() {
   const bYear = document.getElementById('relScopeBtn-year');
   const bAll = document.getElementById('relScopeBtn-all');
-  const effectiveAll = selectedYear === 'all' || releasePeriodScope === 'all';
+  const effectiveAll = isAllYearsSelected() || releasePeriodScope === 'all';
   if (bYear) {
-    bYear.textContent = selectedYear === 'all' ? '対象年のみ' : `${selectedYear}年のみ`;
+    bYear.textContent = isAllYearsSelected() ? '対象年のみ' : `${formatSelectedYearsLabel(true)}のみ`;
     bYear.className = !effectiveAll ? 'seg-sm-on' : 'seg-sm-off';
-    bYear.classList.toggle('hidden', selectedYear === 'all');
+    bYear.classList.toggle('hidden', isAllYearsSelected());
   }
   if (bAll) {
     bAll.className = effectiveAll ? 'seg-sm-on' : 'seg-sm-off';
@@ -112,7 +112,7 @@ function renderReleaseSection() {
     const b = document.getElementById(`relViewBtn-${m}`);
     if (b) b.className = m === releaseViewMode ? 'seg-btn-on' : 'seg-btn-off';
   });
-  [3, 4, 5].forEach(n => {
+  [4, 5, 6].forEach(n => {
     const b = document.getElementById(`relJkColBtn-${n}`);
     if (b) b.className = n === releaseJacketCols ? 'seg-sm-on' : 'seg-sm-off';
   });
@@ -199,9 +199,9 @@ function renderReleaseBodyOnly() {
           <button type="button" onclick="openCreateModal('release')" class="px-3.5 py-1.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer">＋ リリースを新規登録（正方形ジャケット対応）</button>
         </div>
       </div>`;
-    } else if (releasePeriodScope === 'year' && selectedYear !== 'all' && scoped.length === 0) {
+    } else if (releasePeriodScope === 'year' && !isAllYearsSelected() && scoped.length === 0) {
       container.innerHTML = `<div class="py-12 text-center space-y-2 sec-table-wrap">
-        <div class="text-xs text-slate-400">${escapeHtml(String(selectedYear))}年のリリースデータはありません（他年度に計${allCount}作登録済）</div>
+        <div class="text-xs text-slate-400">${escapeHtml(formatSelectedYearsLabel(true))}のリリースデータはありません（他年度に計${allCount}作登録済）</div>
         <div>
           <button type="button" onclick="setReleasePeriodScope('all')" class="px-3 py-1 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold cursor-pointer">全期間のリリース (${allCount}作) を表示</button>
         </div>
@@ -256,7 +256,7 @@ function renderReleaseBodyOnly() {
             ).join('<span>, </span>')}</span>`);
           }
           if (illusts.length) {
-            singleMetaParts.push(`<span class="inline-flex items-center gap-1 text-[11px] text-slate-500"><span>Illustration:</span>${illusts.map(c =>
+            singleMetaParts.push(`<span class="inline-flex items-center gap-1 text-[11px] text-slate-500"><span>Illust:</span>${illusts.map(c =>
               `<button type="button" onclick="jumpExplorerToCreator('${escapeJsAttr(c)}', 'illustration')" class="font-bold text-slate-700 hover:text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`
             ).join('<span>, </span>')}</span>`);
           }
@@ -301,7 +301,7 @@ function renderReleaseBodyOnly() {
 
         const creditsParts = [];
         if (illusts.length) {
-          creditsParts.push(`<span class="inline-flex items-center gap-1 text-[11px] text-slate-500"><span>Illustration:</span>${illusts.map(c =>
+          creditsParts.push(`<span class="inline-flex items-center gap-1 text-[11px] text-slate-500"><span>Illust:</span>${illusts.map(c =>
             `<button type="button" onclick="jumpExplorerToCreator('${escapeJsAttr(c)}', 'illustration')" class="font-bold text-slate-700 hover:text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`
           ).join('<span>, </span>')}</span>`);
         }
@@ -374,11 +374,11 @@ function renderReleaseBodyOnly() {
   // モード2：ジャケットグリッド表示（1:1 正方形ジャケット一覧）
   // -----------------------------------------------------------------------
   if (releaseViewMode === 'jacket') {
-    const gridColsCls = releaseJacketCols === 3
-      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-3'
-      : (releaseJacketCols === 5
-          ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
-          : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4');
+    const gridColsCls = releaseJacketCols === 4
+      ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
+      : (releaseJacketCols === 6
+          ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6'
+          : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5');
 
     container.innerHTML = `<div class="grid ${gridColsCls} gap-4 pt-1">
       ${filtered.map(rel => {

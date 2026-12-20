@@ -219,9 +219,9 @@ function getTrackOrderSortRank(r) {
 
 function filterExplorerArrayByScope(arr) {
   const list = Array.isArray(arr) ? arr : [];
-  if (explorerPeriodScope === 'year' && selectedYear !== 'all') {
-    const y = Number(selectedYear);
-    return list.filter(x => x && x.year === y);
+  if (explorerPeriodScope === 'year' && !isAllYearsSelected()) {
+    const ySet = new Set(getSelectedYearsList());
+    return list.filter(x => x && ySet.has(x.year));
   }
   return list.slice();
 }
@@ -667,7 +667,7 @@ function buildExplorerCollabCatalog() {
 // =========================================================================
 const EXPLORER_CREDIT_ROLE_META = {
   music:        { key: 'music',        label: 'Music',        color: '#9333ea' },
-  illustration: { key: 'illustration', label: 'Illustration', color: '#ec4899' },
+  illustration: { key: 'illustration', label: 'Illust',       color: '#ec4899' },
   movie:        { key: 'movie',        label: 'Movie',        color: '#06b6d4' },
   mix:          { key: 'mix',          label: 'MIX',          color: '#10b981' }
 };
@@ -788,6 +788,7 @@ function buildExplorerCreditCatalog() {
     rec.searchHay = [
       rec.name,
       ...roleLabels,
+      rec.roleCounts.illustration > 0 ? 'illustration illust' : '',
       ...rec.works.map(w => `${w.item.title || ''} ${w.item.dateStr || ''}`)
     ].join(' ').normalize('NFKC').toLowerCase();
     return rec;
@@ -814,7 +815,7 @@ function syncExplorerTopControlsUI() {
   if (bAll) bAll.className = explorerPeriodScope === 'all' ? 'seg-sm-on' : 'seg-sm-off';
   if (bYear) {
     bYear.className = explorerPeriodScope === 'year' ? 'seg-sm-on' : 'seg-sm-off';
-    bYear.textContent = selectedYear === 'all' ? '対象年のみ' : `${selectedYear}年のみ`;
+    bYear.textContent = isAllYearsSelected() ? '対象年のみ' : `${formatSelectedYearsLabel(true)}のみ`;
   }
 
   const sInp = document.getElementById('expSearchInput');

@@ -58,9 +58,10 @@
     const ty = now.getFullYear();
     const tm = now.getMonth() + 1;
     const td = now.getDate();
-    if (typeof selectedYear !== 'undefined' && selectedYear !== 'all') {
-      const sy = Number(selectedYear);
-      if (sy && sy !== ty) {
+    if (typeof isAllYearsSelected === 'function' && !isAllYearsSelected()) {
+      const selYs = getSelectedYearsList();
+      if (selYs.length && !selYs.includes(ty)) {
+        const sy = selYs[selYs.length - 1];
         const maxD = new Date(sy, tm, 0).getDate();
         return `${sy}-${String(tm).padStart(2, '0')}-${String(Math.min(td, maxD)).padStart(2, '0')}`;
       }
@@ -429,9 +430,9 @@
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
-                    <label class="block font-bold text-slate-600 mb-1">Illustration</label>
+                    <label class="block font-bold text-slate-600 mb-1">Illust</label>
                     <div class="relative">
-                      <input id="editFieldIllustrator" type="text" autocomplete="off" placeholder="Illustration担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                      <input id="editFieldIllustrator" type="text" autocomplete="off" placeholder="Illust担当" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                     </div>
                   </div>
                   <div>
@@ -458,9 +459,9 @@
                   <input id="editFieldRelUrl" type="url" placeholder="https://..." class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">Illustration（ジャケット絵師・任意）</label>
+                  <label class="block font-bold text-slate-600 mb-1">Illust（ジャケット絵師・任意）</label>
                   <div class="relative">
-                    <input id="editFieldRelIllustrator" type="text" autocomplete="off" placeholder="Illustration担当（複数はカンマ区切り）" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                    <input id="editFieldRelIllustrator" type="text" autocomplete="off" placeholder="Illust担当（複数はカンマ区切り）" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   </div>
                 </div>
               </div>
@@ -642,8 +643,8 @@
       years.map(y => `<option value="${y}">${y}年</option>`).join('');
     if (prev && (prev === 'all' || years.includes(Number(prev)))) {
       sel.value = prev;
-    } else if (typeof selectedYear !== 'undefined' && (selectedYear === 'all' || years.includes(Number(selectedYear)))) {
-      sel.value = String(selectedYear);
+    } else if (typeof isSingleYearSelected === 'function' && isSingleYearSelected() && years.includes(getSelectedYearsList()[0])) {
+      sel.value = String(getSelectedYearsList()[0]);
     } else {
       sel.value = 'all';
     }
@@ -4481,8 +4482,13 @@
       appData.loadedFlags.release = true;
     }
 
-    if (typeof selectedYear !== 'undefined' && selectedYear !== 'all' && Number(selectedYear) !== year && year >= MIN_VISUAL_YEAR) {
-      selectedYear = String(year);
+    if (typeof isAllYearsSelected === 'function' && !isAllYearsSelected() && year >= MIN_VISUAL_YEAR) {
+      const curYs = getSelectedYearsList();
+      if (!curYs.includes(year)) {
+        selectedYear = curYs.length > 1
+          ? [...curYs, year].sort((a, b) => a - b).join(',')
+          : String(year);
+      }
     }
     if (typeof autoCalYear !== 'undefined') {
       autoCalYear = year;

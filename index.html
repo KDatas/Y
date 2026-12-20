@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=89" />
+  <link rel="stylesheet" href="./css/style.css?v=91" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -37,9 +37,22 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <select id="yearFilterSelect" onchange="onYearFilterChange()" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-md px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
-          <option value="2026" class="text-slate-800">対象：2026年</option>
-        </select>
+        <div id="yearFilterWrap" class="relative">
+          <button type="button" id="yearFilterBtn" onclick="toggleYearFilterMenu(event)" class="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-md px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-300 transition cursor-pointer whitespace-nowrap" title="対象年を選択（複数年の同時選択可）">
+            <span id="yearFilterBtnText">対象：2026年</span>
+            <svg class="w-3.5 h-3.5 opacity-85 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+          </button>
+          <div id="yearFilterMenu" class="hidden absolute left-0 md:left-auto md:right-0 mt-1.5 w-60 bg-white text-slate-800 border border-purple-200 rounded-xl shadow-2xl z-50 p-2" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-100 text-[10.5px]">
+              <span class="font-bold text-slate-400">複数年を選択可</span>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="selectTargetYearAll()" class="font-bold text-purple-700 hover:underline cursor-pointer">全期間</button>
+                <button type="button" onclick="selectLatestTargetYearOnly()" class="font-bold text-slate-500 hover:text-purple-700 cursor-pointer">最新年のみ</button>
+              </div>
+            </div>
+            <div id="yearFilterMenuList" class="max-h-64 overflow-y-auto custom-scroll space-y-0.5 text-xs"></div>
+          </div>
+        </div>
 
         <button type="button" id="wrappedOpenBtn" onclick="openWrappedModal()" class="inline-flex items-center bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer" title="年間まとめ画像を出力">
           <span>Result</span>
@@ -346,11 +359,11 @@
         </div>
 
         <div class="pb-5 border-b sm:pb-0 sm:border-b-0 lg:pr-5 lg:border-r sec-divider-r flex flex-col">
-          <div class="flex flex-wrap items-center justify-between gap-1 min-h-[26px] mb-2">
-            <h3 class="text-xs font-bold text-slate-800">クレジット別</h3>
-            <div class="seg-wrap-sm">
+          <div class="flex items-center justify-between gap-1 min-h-[26px] mb-2">
+            <h3 class="text-xs font-bold text-slate-800 whitespace-nowrap shrink-0">クレジット別</h3>
+            <div class="seg-wrap-sm seg-wrap-nowrap seg-wrap-tight">
               <button type="button" id="crBtn-composer" onclick="switchCreditRanking('composer')" class="seg-sm-on">Music</button>
-              <button type="button" id="crBtn-illustrator" onclick="switchCreditRanking('illustrator')" class="seg-sm-off">Illustration</button>
+              <button type="button" id="crBtn-illustrator" onclick="switchCreditRanking('illustrator')" class="seg-sm-off">Illust</button>
               <button type="button" id="crBtn-movie" onclick="switchCreditRanking('movie')" class="seg-sm-off">Movie</button>
               <button type="button" id="crBtn-mix" onclick="switchCreditRanking('mix')" class="seg-sm-off">MIX</button>
             </div>
@@ -392,10 +405,10 @@
               <h3 id="musicRankingTitle" class="text-sm font-bold text-slate-800">コラボランキング</h3>
               <span id="musicCollabCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">0人</span>
             </div>
-            <div class="seg-wrap-sm">
+            <div class="seg-wrap-sm seg-wrap-nowrap">
               <button type="button" id="mRankBtn-collab" onclick="setMusicRankingMode('collab')" class="seg-sm-on">コラボ</button>
               <button type="button" id="mRankBtn-composer" onclick="setMusicRankingMode('composer')" class="seg-sm-off">Music</button>
-              <button type="button" id="mRankBtn-illustrator" onclick="setMusicRankingMode('illustrator')" class="seg-sm-off">Illustration</button>
+              <button type="button" id="mRankBtn-illustrator" onclick="setMusicRankingMode('illustrator')" class="seg-sm-off">Illust</button>
               <button type="button" id="mRankBtn-movie" onclick="setMusicRankingMode('movie')" class="seg-sm-off">Movie</button>
               <button type="button" id="mRankBtn-mix" onclick="setMusicRankingMode('mix')" class="seg-sm-off">MIX</button>
             </div>
@@ -422,9 +435,9 @@
               <button type="button" id="mvGalScopeBtn-all" onclick="setMusicGalleryScope('all')" class="seg-sm-on">All</button>
             </div>
             <div class="seg-wrap-sm" title="カード表示サイズ">
-              <button type="button" id="mvGalColBtn-3" onclick="setMusicGalleryCols(3)" class="seg-sm-off">大</button>
-              <button type="button" id="mvGalColBtn-4" onclick="setMusicGalleryCols(4)" class="seg-sm-off">中</button>
-              <button type="button" id="mvGalColBtn-5" onclick="setMusicGalleryCols(5)" class="seg-sm-on">小</button>
+              <button type="button" id="mvGalColBtn-4" onclick="setMusicGalleryCols(4)" class="seg-sm-off">大</button>
+              <button type="button" id="mvGalColBtn-5" onclick="setMusicGalleryCols(5)" class="seg-sm-on">中</button>
+              <button type="button" id="mvGalColBtn-6" onclick="setMusicGalleryCols(6)" class="seg-sm-off">小</button>
             </div>
             <span id="mvGalCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold whitespace-nowrap">0本</span>
             <input id="mvGalSearchInput" type="text" oninput="renderMusicGallery()" placeholder="曲名・Music検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
@@ -607,9 +620,9 @@
           </div>
           <div id="streamGalleryControls" class="flex flex-wrap items-center gap-1.5">
             <div class="seg-wrap-sm" title="カード表示サイズ">
-              <button type="button" id="stGalColBtn-3" onclick="setStreamGalleryCols(3)" class="seg-sm-off">大</button>
-              <button type="button" id="stGalColBtn-4" onclick="setStreamGalleryCols(4)" class="seg-sm-off">中</button>
-              <button type="button" id="stGalColBtn-5" onclick="setStreamGalleryCols(5)" class="seg-sm-on">小</button>
+              <button type="button" id="stGalColBtn-4" onclick="setStreamGalleryCols(4)" class="seg-sm-off">大</button>
+              <button type="button" id="stGalColBtn-5" onclick="setStreamGalleryCols(5)" class="seg-sm-on">中</button>
+              <button type="button" id="stGalColBtn-6" onclick="setStreamGalleryCols(6)" class="seg-sm-off">小</button>
             </div>
             <button type="button" id="stGalThumbOnlyBtn" onclick="toggleStreamGalleryThumbOnly()" class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[10.5px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">サムネありのみ</button>
           </div>
@@ -830,9 +843,9 @@
           </div>
 
           <div id="releaseJacketControls" class="hidden seg-wrap-sm" title="ジャケットサイズ">
-            <button type="button" id="relJkColBtn-3" onclick="setReleaseJacketCols(3)" class="seg-sm-off">大</button>
-            <button type="button" id="relJkColBtn-4" onclick="setReleaseJacketCols(4)" class="seg-sm-on">中</button>
-            <button type="button" id="relJkColBtn-5" onclick="setReleaseJacketCols(5)" class="seg-sm-off">小</button>
+            <button type="button" id="relJkColBtn-4" onclick="setReleaseJacketCols(4)" class="seg-sm-off">大</button>
+            <button type="button" id="relJkColBtn-5" onclick="setReleaseJacketCols(5)" class="seg-sm-on">中</button>
+            <button type="button" id="relJkColBtn-6" onclick="setReleaseJacketCols(6)" class="seg-sm-off">小</button>
           </div>
 
           <input id="releaseSearchInput" type="text" oninput="renderReleaseBodyOnly()" placeholder="タイトル・収録曲・クレジット検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-44 sm:w-56" />
@@ -893,14 +906,21 @@
         </div>
       </div>
 
-      <!-- 2か年主要レコード ＆ スタイル比較（線で区分） -->
+      <!-- 比較インサイト（ペース・最高記録・楽曲＆共演） ＆ スタイル比較（線で区分） -->
       <div class="pt-5 sec-divider-t grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-        <div class="md:col-span-5 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r space-y-2">
+        <div class="md:col-span-5 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <h3 class="text-sm font-bold text-slate-800">2か年主要レコード</h3>
-            <span id="recordDuelBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px]"></span>
+            <div class="flex items-center gap-1.5">
+              <h3 class="text-sm font-bold text-slate-800 whitespace-nowrap">比較インサイト</h3>
+              <span id="recordDuelBadge" class="hidden sm:inline-block text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px]"></span>
+            </div>
+            <div class="seg-wrap-sm seg-wrap-nowrap">
+              <button type="button" id="arcInsightBtn-pace" onclick="setArchiveInsightMode('pace')" class="seg-sm-on">ペース</button>
+              <button type="button" id="arcInsightBtn-records" onclick="setArchiveInsightMode('records')" class="seg-sm-off">最高記録</button>
+              <button type="button" id="arcInsightBtn-repertoire" onclick="setArchiveInsightMode('repertoire')" class="seg-sm-off">楽曲・共演</button>
+            </div>
           </div>
-          <div id="archiveRecordDuelWrap" class="grid grid-cols-2"></div>
+          <div id="archiveRecordDuelWrap"></div>
         </div>
 
         <div class="md:col-span-7 space-y-2">
@@ -1095,7 +1115,7 @@
             <button type="button" id="expModeBtn-song" onclick="setExplorerMode('song')" class="seg-btn-on">楽曲から探す</button>
             <button type="button" id="expModeBtn-collab" onclick="setExplorerMode('collab')" class="seg-btn-off">コラボから探す</button>
           </div>
-          <button type="button" id="expModeBtn-credit" onclick="setExplorerMode('credit')" class="px-2.5 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[11px] font-semibold text-slate-500 hover:text-purple-700 transition cursor-pointer" title="Music / Illustration / Movie / MIX 担当から作品を検索">制作クレジット</button>
+          <button type="button" id="expModeBtn-credit" onclick="setExplorerMode('credit')" class="px-2.5 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[11px] font-semibold text-slate-500 hover:text-purple-700 transition cursor-pointer" title="Music / Illust / Movie / MIX 担当から作品を検索">制作クレジット</button>
           <span id="expTotalCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[11px] font-bold font-mono">全 0曲</span>
         </div>
 
@@ -1244,25 +1264,25 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=89"></script>
-  <script src="./js/charts.js?v=89"></script>
-  <script src="./js/sample-data.js?v=89"></script>
-  <script src="./js/store.js?v=89"></script>
-  <script src="./js/parser.js?v=89"></script>
-  <script src="./js/core.js?v=89"></script>
-  <script src="./js/tabs/overview.js?v=89"></script>
-  <script src="./js/tabs/event.js?v=89"></script>
-  <script src="./js/tabs/music.js?v=89"></script>
-  <script src="./js/tabs/streaming.js?v=89"></script>
-  <script src="./js/tabs/singing.js?v=89"></script>
-  <script src="./js/tabs/release.js?v=89"></script>
-  <script src="./js/tabs/archive.js?v=89"></script>
-  <script src="./js/modals.js?v=89"></script>
-  <script src="./js/tabs/calendar.js?v=89"></script>
-  <script src="./js/tabs/explorer.js?v=89"></script>
-  <script src="./js/wrapped.js?v=89"></script>
-  <script src="./js/main.js?v=89"></script>
-  <script src="./js/create-entry.js?v=89"></script>
+  <script src="./js/config.js?v=91"></script>
+  <script src="./js/charts.js?v=91"></script>
+  <script src="./js/sample-data.js?v=91"></script>
+  <script src="./js/store.js?v=91"></script>
+  <script src="./js/parser.js?v=91"></script>
+  <script src="./js/core.js?v=91"></script>
+  <script src="./js/tabs/overview.js?v=91"></script>
+  <script src="./js/tabs/event.js?v=91"></script>
+  <script src="./js/tabs/music.js?v=91"></script>
+  <script src="./js/tabs/streaming.js?v=91"></script>
+  <script src="./js/tabs/singing.js?v=91"></script>
+  <script src="./js/tabs/release.js?v=91"></script>
+  <script src="./js/tabs/archive.js?v=91"></script>
+  <script src="./js/modals.js?v=91"></script>
+  <script src="./js/tabs/calendar.js?v=91"></script>
+  <script src="./js/tabs/explorer.js?v=91"></script>
+  <script src="./js/wrapped.js?v=91"></script>
+  <script src="./js/main.js?v=91"></script>
+  <script src="./js/create-entry.js?v=91"></script>
   <script>
     (function () {
       try {

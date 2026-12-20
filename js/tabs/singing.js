@@ -187,7 +187,9 @@ function renderSetlistSummaryAndTop10() {
   const scoped = rawScoped.filter(r => !isSetlistRowExcluded(r));
 
   const unsungBtn = document.getElementById('slModeBtn-unsung');
-  if (unsungBtn) unsungBtn.textContent = selectedYear === 'all' ? '未歌唱（過去曲）' : `${selectedYear}年未歌唱`;
+  const selLabel = formatSelectedYearsLabel(true);
+  const isAllSel = isAllYearsSelected();
+  if (unsungBtn) unsungBtn.textContent = isAllSel ? '未歌唱（過去曲）' : `${selLabel}未歌唱`;
 
   const chorusSuffix = setlistChorusFilter === 'one' ? ' · ワンコーラス' : (setlistChorusFilter === 'full' ? ' · フルのみ' : '');
   const sumHeading = document.getElementById('setlistSummaryHeading');
@@ -219,22 +221,25 @@ function renderSetlistSummaryAndTop10() {
   let unsungRowsFlat = [];
   let unsungSongCnt = 0;
 
-  if (selectedYear !== 'all') {
-    const y = Number(selectedYear);
-    debutLabel = `${y}年初披露`;
-    const pastRows = allValidScoped.filter(r => r.year < y);
+  if (!isAllSel) {
+    const selYs = getSelectedYearsList();
+    const selSet = new Set(selYs);
+    const minSelY = Math.min(...selYs);
+    const maxSelY = Math.max(...selYs);
+    debutLabel = `${selLabel}初披露`;
+    const beforeMinRows = allValidScoped.filter(r => r.year < minSelY);
+    const beforeMinSet = new Set(beforeMinRows.map(r => String(r.title || '').trim()).filter(Boolean));
+    debutSongs = uniqueSongs.filter(k => !beforeMinSet.has(k));
+
     const pastMap = {};
-    pastRows.forEach(r => {
+    allValidScoped.filter(r => r.year < maxSelY && !selSet.has(r.year)).forEach(r => {
       const k = String(r.title || '').trim();
       if (!k) return;
       if (!pastMap[k]) pastMap[k] = [];
       pastMap[k].push(r);
     });
-    const pastSongSet = new Set(Object.keys(pastMap));
-    debutSongs = uniqueSongs.filter(k => !pastSongSet.has(k));
-
-    const sungThisYearSet = new Set(uniqueSongs);
-    const unsungTitles = Object.keys(pastMap).filter(k => !sungThisYearSet.has(k));
+    const sungInSelSet = new Set(uniqueSongs);
+    const unsungTitles = Object.keys(pastMap).filter(k => !sungInSelSet.has(k));
     unsungSongCnt = unsungTitles.length;
     unsungRowsFlat = unsungTitles.flatMap(k => pastMap[k]);
   } else {
@@ -280,10 +285,10 @@ function renderSetlistSummaryAndTop10() {
     if (!rawScoped.length && !unsungSongCnt) {
       wrap.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">データなし</div>`;
     } else {
-      const topGridCols = selectedYear !== 'all' ? 'grid-cols-3' : 'grid-cols-2';
-      const unsungColHtml = selectedYear !== 'all'
-        ? `<div onclick="showUniqueSongsDetailModal('${escapeJsAttr(String(selectedYear))}年未歌唱の過去曲（${escapeJsAttr(meta.short)}）', window._slSummaryCache.unsungRows)" class="pl-3 hover:opacity-80 cursor-pointer" title="過去に歌唱履歴があり、${escapeHtml(String(selectedYear))}年にまだ1回も歌っていない曲">
-            <div class="text-[11px] font-bold text-amber-600">${escapeHtml(String(selectedYear))}年未歌唱</div>
+      const topGridCols = !isAllSel ? 'grid-cols-3' : 'grid-cols-2';
+      const unsungColHtml = !isAllSel
+        ? `<div onclick="showUniqueSongsDetailModal('${escapeJsAttr(selLabel)}未歌唱の過去曲（${escapeJsAttr(meta.short)}）', window._slSummaryCache.unsungRows)" class="pl-3 hover:opacity-80 cursor-pointer" title="過去に歌唱履歴があり、${escapeHtml(selLabel)}にまだ1回も歌っていない曲">
+            <div class="text-[11px] font-bold text-amber-600 truncate">${escapeHtml(selLabel)}未歌唱</div>
             <div class="mt-1 flex items-baseline justify-between gap-1">
               <div><span class="text-2xl font-bold text-slate-900">${unsungSongCnt}</span><span class="text-xs font-bold text-slate-500 ml-0.5">曲</span></div>
               <span class="text-[10px] font-bold text-amber-600">一覧 ›</span>
@@ -300,7 +305,7 @@ function renderSetlistSummaryAndTop10() {
               <span class="text-[10px] font-semibold text-slate-400">延べ${totalSongs}曲</span>
             </div>
           </div>
-          <div onclick="showUniqueSongsDetailModal('${escapeJsAttr(debutLabel)} 一覧', window._slSummaryCache.debutRows)" class="${selectedYear !== 'all' ? 'px-3' : 'pl-3'} hover:opacity-80 cursor-pointer">
+          <div onclick="showUniqueSongsDetailModal('${escapeJsAttr(debutLabel)} 一覧', window._slSummaryCache.debutRows)" class="${!isAllSel ? 'px-3' : 'pl-3'} hover:opacity-80 cursor-pointer">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[11px] font-bold text-emerald-700 truncate">${escapeHtml(debutLabel)}</span>
               <span class="text-[10px] font-mono font-bold text-emerald-700">${debutPct}%</span>
@@ -399,7 +404,7 @@ function renderSetlistTypeFilterBar(setlists) {
   const pool = (appData.setlist || [])
     .filter(r => !isSetlistRowExcluded(r) && matchesSetlistScope(r, setlistAnalyticsScope) && matchesSetlistChorusFilter(r));
   const counts = {};
-  (selectedYear === 'all' ? pool : setlists).forEach(r => {
+  (isAllYearsSelected() ? pool : setlists).forEach(r => {
     const tp = normalizeSetlistType(r.type);
     counts[tp] = (counts[tp] || 0) + 1;
   });
@@ -475,15 +480,18 @@ function filterSetlistDisplay() {
   };
 
   if (setlistDisplayMode === 'unsung') {
-    if (selectedYear === 'all') {
+    if (isAllYearsSelected()) {
       if (badge) badge.textContent = '0曲';
-      grid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-slate-400">右上の年度選択で特定の年（2026年など）を選ぶと、過去に歌った曲のうちその年に未歌唱の曲を表示します</div>';
+      grid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-slate-400">右上の対象年選択で年を選ぶと、過去に歌った曲のうち選択年に未歌唱の曲を表示します</div>';
       return;
     }
-    const y = Number(selectedYear);
-    const sungInYear = new Set(allValidScopedByType.filter(r => r.year === y).map(r => String(r.title || '').trim()));
+    const selYs = getSelectedYearsList();
+    const selSet = new Set(selYs);
+    const maxSelY = Math.max(...selYs);
+    const selLbl = formatSelectedYearsLabel(true);
+    const sungInYear = new Set(allValidScopedByType.filter(r => selSet.has(r.year)).map(r => String(r.title || '').trim()));
     const pastMap = {};
-    allValidScopedByType.filter(r => r.year < y).forEach(r => {
+    allValidScopedByType.filter(r => r.year < maxSelY && !selSet.has(r.year)).forEach(r => {
       const k = String(r.title || '').trim();
       if (!k || sungInYear.has(k)) return;
       if (!pastMap[k]) pastMap[k] = [];
@@ -515,7 +523,7 @@ function filterSetlistDisplay() {
           <span class="font-mono text-slate-400 shrink-0">${escapeHtml(latest.dateStr)}</span>
         </div>
       </div>`;
-    }).join('') : `<div class="col-span-full py-8 text-center text-xs text-slate-400">${y}年に未歌唱の過去曲はありません</div>`;
+    }).join('') : `<div class="col-span-full py-8 text-center text-xs text-slate-400">${escapeHtml(selLbl)}に未歌唱の過去曲はありません</div>`;
     return;
   }
 

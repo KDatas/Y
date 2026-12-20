@@ -113,7 +113,10 @@ function renderOverviewSection() {
   updateOverviewAllYearsBtn();
   const years = getAvailableYears();
   const matrix = buildMonthlyMatrix(years);
-  const targetYear = selectedYear === 'all' ? years[0] : Number(selectedYear);
+  const isAllSel = isAllYearsSelected();
+  const selYearsAsc = isAllSel ? years.slice().sort((a, b) => a - b) : getSelectedYearsList();
+  const isMultiOrAll = isAllSel || selYearsAsc.length > 1;
+  const targetYear = selYearsAsc[selYearsAsc.length - 1] || years[0];
   const yearsAsc = years.slice().sort((a, b) => a - b);
   const pastYearsAsc = yearsAsc.filter(y => y !== targetYear);
   const monthsLabel = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
@@ -140,8 +143,8 @@ function renderOverviewSection() {
   ];
 
   configs.forEach(cfg => {
-    const curArr = (selectedYear === 'all')
-      ? Array.from({ length: 12 }, (_, mi) => Math.round(years.reduce((s, y) => s + matrix[y][cfg.key][mi], 0) * 10) / 10)
+    const curArr = isMultiOrAll
+      ? Array.from({ length: 12 }, (_, mi) => Math.round(selYearsAsc.reduce((s, y) => s + ((matrix[y] && matrix[y][cfg.key][mi]) || 0), 0) * 10) / 10)
       : matrix[targetYear][cfg.key].slice();
 
     const sumCur = curArr.reduce((a, b) => a + b, 0);
@@ -160,10 +163,12 @@ function renderOverviewSection() {
     }
 
     const datasets = [];
+    const multiLabel = isAllSel ? '全期間' : formatSelectedYearsLabel(true);
+    const selYearSet = new Set(selYearsAsc);
     if (overviewChartMode === 'compare') {
       datasets.push({
         type: 'bar',
-        label: selectedYear === 'all' ? '全期間合計' : `${targetYear}年`,
+        label: isAllSel ? '全期間合計' : (isMultiOrAll ? `${multiLabel} 合計` : `${targetYear}年`),
         data: curArr,
         backgroundColor: cfg.color,
         borderRadius: 0,
@@ -171,14 +176,16 @@ function renderOverviewSection() {
         order: 2
       });
 
-      const lineYears = selectedYear === 'all'
+      const lineYears = isMultiOrAll
         ? yearsAsc.filter(y => hasYearData(y, cfg.key))
         : pastYearsAsc.filter(y => hasYearData(y, cfg.key));
       const defaultVisibleYear = lineYears.length ? lineYears[lineYears.length - 1] : null;
 
       lineYears.forEach((y, idx) => {
         const lc = getYearLineColor(y);
-        const isDefaultVisible = y === defaultVisibleYear;
+        const isDefaultVisible = (!isAllSel && isMultiOrAll)
+          ? selYearSet.has(y)
+          : (y === defaultVisibleYear);
         const isLineVisible = overviewAllYearsState === 'all'
           ? true
           : (overviewAllYearsState === 'none' ? false : isDefaultVisible);
@@ -202,10 +209,10 @@ function renderOverviewSection() {
       });
     } else {
       const toCum = arr => { let acc = 0; return arr.map(v => { acc += v; return Math.round(acc * 10) / 10; }); };
-      if (selectedYear === 'all') {
+      if (isMultiOrAll) {
         datasets.push({
           type: 'line',
-          label: '全期間累計',
+          label: isAllSel ? '全期間累計' : `${multiLabel} 累計`,
           data: toCum(curArr),
           borderColor: cfg.color,
           backgroundColor: `${cfg.color}20`,
@@ -219,6 +226,7 @@ function renderOverviewSection() {
         const latestAllYear = activeAllYears.length ? activeAllYears[activeAllYears.length - 1] : null;
         activeAllYears.forEach(y => {
           const lc = getYearLineColor(y);
+          const defVis = !isAllSel ? selYearSet.has(y) : (y === latestAllYear);
           datasets.push({
             type: 'line',
             label: `${y}年 累計`,
@@ -230,7 +238,7 @@ function renderOverviewSection() {
             pointRadius: 2,
             tension: 0,
             fill: false,
-            hidden: overviewAllYearsState === 'all' ? false : (overviewAllYearsState === 'none' ? true : y !== latestAllYear),
+            hidden: overviewAllYearsState === 'all' ? false : (overviewAllYearsState === 'none' ? true : !defVis),
             order: 1
           });
         });
@@ -275,8 +283,8 @@ function renderOverviewSection() {
           const ds = datasets[elems[0].datasetIndex];
           const ymMatch = ds && ds.label ? ds.label.match(/^(\d{4})年/) : null;
           const clickedYear = ymMatch ? Number(ymMatch[1]) : null;
-          const targetYears = clickedYear ? [clickedYear] : (selectedYear === 'all' ? years : [targetYear]);
-          const lbl = clickedYear ? `${clickedYear}年${m}月` : (selectedYear === 'all' ? `全期間 ${m}月` : `${targetYear}年${m}月`);
+          const targetYears = clickedYear ? [clickedYear] : selYearsAsc;
+          const lbl = clickedYear ? `${clickedYear}年${m}月` : `${multiLabel} ${m}月`;
           if (cfg.key === 'full') {
             showVideoDetailModal(`${lbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year) && v.month === m), 'full');
           } else if (cfg.key === 'short') {

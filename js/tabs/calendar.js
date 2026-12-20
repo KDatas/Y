@@ -496,6 +496,22 @@ function renderAutoCalCompactChipHtml(it) {
   </button>`;
 }
 
+function buildAutoCalChipTopMetaText(it, badgeText) {
+  if (!it) return '';
+  if (it.source === 'stream') {
+    const ds = String((it.raw && it.raw.dateStr) || '');
+    const timePart = ds.includes(' ') ? ds.split(' ')[1] : '';
+    const extraTags = (it.tags || []).filter(t => t && t !== badgeText);
+    return [timePart, extraTags.join('/')].filter(Boolean).join(' · ');
+  }
+  const rawTypeSub = String(it.typeSub || it.sub || '').trim();
+  if (rawTypeSub === badgeText) {
+    if (it.source === 'event' && it.raw && it.raw.channel) return String(it.raw.channel).trim();
+    return '';
+  }
+  return rawTypeSub;
+}
+
 function renderAutoCalChipHtml(it, isYearView = false) {
   if (autoCalCompactMode) {
     return renderAutoCalCompactChipHtml(it);
@@ -506,9 +522,14 @@ function renderAutoCalChipHtml(it, isYearView = false) {
   const cleanTitle = cleanSingleLineField(it.title || '(無題)');
   const safeTitle = escapeHtml(cleanTitle);
   const safeSub = escapeHtml(it.sub || '');
-  const safeTypeSub = escapeHtml(it.typeSub || it.sub || '');
+  const topMetaText = buildAutoCalChipTopMetaText(it, meta.badge);
+  const safeTopMeta = escapeHtml(topMetaText);
+  const collabSep = safeTopMeta ? '<span class="text-slate-400 mx-0.5">·</span>' : '';
   const collabInlineHtml = it.collabRaw
-    ? `<span class="text-slate-400 mx-0.5">·</span><span class="cal-collab-sub">コラボ:${escapeHtml(it.collabRaw)}</span>`
+    ? `${collabSep}<span class="cal-collab-sub">コラボ:${escapeHtml(it.collabRaw)}</span>`
+    : '';
+  const exclInlineHtml = isExcl
+    ? `${(safeTopMeta || it.collabRaw) ? '<span class="opacity-70 mx-0.5">·</span>' : ''}<span class="opacity-85">除外</span>`
     : '';
   const tipSuffix = isExcl ? ' · 回数除外' : '';
   const bgCol = isDarkMode() ? meta.darkBg : meta.lightBg;
@@ -517,8 +538,17 @@ function renderAutoCalChipHtml(it, isYearView = false) {
   const badgeStyle = isExcl
     ? 'background-color:#94a3b8; color:#ffffff;'
     : `background-color:${meta.color}; color:#ffffff;`;
-  const badgeHtml = `<span class="cal-compact-badge mt-0.5" style="${badgeStyle}">${escapeHtml(meta.badge)}</span>`;
+  const badgeHtml = `<span class="cal-compact-badge shrink-0" style="${badgeStyle}">${escapeHtml(meta.badge)}</span>`;
   const titleCls = isExcl ? 'line-through text-slate-400 font-semibold' : 'font-bold text-slate-800';
+  const topRowHtml = `<div class="flex items-center gap-1 min-w-0 mb-0.5">
+    ${badgeHtml}
+    ${(safeTopMeta || collabInlineHtml || exclInlineHtml)
+      ? `<div class="text-[9.5px] leading-none truncate min-w-0 flex-1 font-medium" style="${isExcl ? '' : `color:${subTxtColor};`}"><span class="opacity-95">${safeTopMeta}</span>${collabInlineHtml}${exclInlineHtml}</div>`
+      : ''}
+  </div>`;
+  const titleBlockCls = isYearView
+    ? `cal-title-ellipsis ${titleCls} w-full`
+    : `${titleCls} leading-snug line-clamp-2 w-full`;
 
   if (thumbSrc) {
     const safeSrc = escapeHtml(thumbSrc);
@@ -526,40 +556,17 @@ function renderAutoCalChipHtml(it, isYearView = false) {
       ? `object-position:${normalizeThumbPos(it.raw.thumbPos)};`
       : '';
     const boxRatioCls = it.source === 'release' ? 'cal-thumb-box cal-thumb-square' : 'cal-thumb-box';
-    if (isYearView) {
-      return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip-thumb w-full" style="${style}" title="[${escapeHtml(meta.badge)}] ${safeTitle}${safeSub ? ` (${safeSub})` : ''}">
-        <div class="${boxRatioCls}"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>
-        <div class="flex items-start gap-1 min-w-0">
-          ${badgeHtml}
-          <span class="cal-title-ellipsis font-bold text-slate-800 flex-1 min-w-0">${safeTitle}</span>
-        </div>
-      </button>`;
-    }
     return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip-thumb w-full" style="${style}" title="[${escapeHtml(meta.badge)}] ${safeTitle}${safeSub ? ` (${safeSub})` : ''}">
       <div class="${boxRatioCls}"><img src="${safeSrc}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" style="${thumbPos}" onerror="this.parentElement.style.display='none'" /></div>
-      <div class="flex items-start gap-1 min-w-0">
-        ${badgeHtml}
-        <div class="min-w-0 flex-1">
-          <div class="font-bold text-slate-800 leading-snug line-clamp-2">${safeTitle}</div>
-          <div class="text-[9px] truncate mt-0.5" style="color:${subTxtColor};"><span class="opacity-90">${safeTypeSub}</span>${collabInlineHtml}</div>
-        </div>
-      </div>
+      ${topRowHtml}
+      <div class="${titleBlockCls}">${safeTitle}</div>
     </button>`;
   }
 
   const exclChipCls = isExcl ? ' cal-item-excluded' : '';
-  if (isYearView) {
-    return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="[${escapeHtml(meta.badge)}] ${safeTitle}${safeSub ? ` (${safeSub}${tipSuffix})` : tipSuffix}">
-      ${badgeHtml}
-      <span class="cal-title-ellipsis ${titleCls} flex-1 min-w-0">${safeTitle}</span>
-    </button>`;
-  }
   return `<button type="button" onclick="event.stopPropagation(); openAutoCalItemDetail('${escapeJsAttr(it.uid)}')" class="cal-item-chip w-full${exclChipCls}" style="${style}" title="[${escapeHtml(meta.badge)}] ${safeTitle}${safeSub ? ` (${safeSub}${tipSuffix})` : tipSuffix}">
-    ${badgeHtml}
-    <div class="min-w-0 flex-1">
-      <div class="${titleCls} leading-snug line-clamp-2">${safeTitle}</div>
-      <div class="text-[9px] truncate mt-0.5" style="${isExcl ? '' : `color:${subTxtColor};`}"><span class="opacity-90">${safeTypeSub}</span>${collabInlineHtml}${isExcl ? '<span class="opacity-80"> · 除外</span>' : ''}</div>
-    </div>
+    ${topRowHtml}
+    <div class="${titleBlockCls}">${safeTitle}</div>
   </button>`;
 }
 
