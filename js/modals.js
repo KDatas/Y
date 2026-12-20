@@ -180,9 +180,8 @@ function buildLightboxCreditsHtml(found) {
   } else if (kind === 'release') {
     const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(item) : [];
     const isSingleTrack = tracks.length === 1;
-    const lbCdCnt = tracks.filter(t => t.isCdOnly).length;
     const lbTrackSummary = tracks.length >= 2
-      ? `全${tracks.length}曲${lbCdCnt > 0 ? (lbCdCnt === tracks.length ? ' (CD限定)' : ` (デジタル${tracks.length - lbCdCnt} / CD限定${lbCdCnt})`) : ''}`
+      ? `全${tracks.length}曲`
       : (isSingleTrack && tracks[0].isCdOnly ? 'CD限定' : '');
     subParts = [item.dateStr, item.type || 'Release', lbTrackSummary].filter(Boolean);
     if (item.isExcluded) subParts.push('回数除外');
@@ -203,7 +202,7 @@ function buildLightboxCreditsHtml(found) {
     } else if (tracks.length >= 2) {
       const safeUid = escapeJsAttr(item._uid);
       const previewList = tracks.slice(0, 6).map((t, idx) =>
-        `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); jumpExplorerToSong('${escapeJsAttr(t.title)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-white/10 hover:bg-purple-600/80 text-slate-200 hover:text-white text-[10.5px] font-semibold cursor-pointer transition" title="クリックで楽曲カルテを開く"><span class="font-mono text-[9.5px] opacity-70">${idx + 1}.</span><span>${escapeHtml(t.title)}</span>${t.isCdOnly ? '<span class="px-1 py-0 rounded-[2px] bg-amber-500/30 text-amber-200 text-[9px] font-bold">CD限定</span>' : ''}</button>`
+        `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); jumpExplorerToSong('${escapeJsAttr(t.title)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-white/10 hover:bg-purple-600/80 text-slate-200 hover:text-white text-[10.5px] font-semibold cursor-pointer transition" title="クリックで楽曲カルテを開く"><span class="font-mono text-[9.5px] opacity-70">${idx + 1}.</span><span>${escapeHtml(t.title)}</span>${t.isCdOnly ? '<span class="px-1 py-0 rounded-[2px] bg-teal-500/30 text-teal-200 border border-teal-400/40 rounded-full px-1.5 text-[9px] font-bold">CD限定</span>' : ''}</button>`
       ).join('');
       extraHtml = `<div class="pt-2 border-t border-white/10 space-y-2 text-[11px]">
         <div class="flex items-center justify-between gap-2">
@@ -662,25 +661,22 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
 
       html = `<div class="space-y-4">
         <div class="flex flex-col sm:flex-row items-start gap-4 ${tracks.length >= 2 ? 'pb-3 sec-divider-b' : ''}">
-          ${renderReleaseThumbHtml(rel.thumb, singleSongTitle, rel.thumbPos, rel._uid, 'w-28 h-28 sm:w-36 sm:h-36', urlStr)}
-          <div class="min-w-0 flex-1 space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-xs font-bold text-slate-500">${escapeHtml(rel.dateStr || '')}</span>
-              ${renderColoredBadge(tp, tpCol)}
-              ${isSingleTrack
-                ? renderReleaseTrackEditionBadge(tracks[0].isCdOnly, false)
-                : (() => {
-                    if (!tracks.length) return '';
-                    const cdCnt = tracks.filter(t => t.isCdOnly).length;
-                    const digCnt = tracks.length - cdCnt;
-                    const brk = cdCnt > 0 ? (digCnt > 0 ? `（デジタル${digCnt}・CD限定${cdCnt}）` : '（CD限定）') : '';
-                    return `<span class="text-xs font-mono font-bold text-slate-400">全${tracks.length}曲${brk}</span>`;
-                  })()}
-            </div>
-            <div class="text-sm sm:text-base font-bold text-slate-900 break-words">
-              ${isSingleTrack
-                ? `<button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(singleSongTitle)}')" class="hover:text-purple-700 hover:underline text-left cursor-pointer">${renderExcludedTitleHtml(singleSongTitle, !!rel.isExcluded, '回数除外')}</button>`
-                : renderExcludedTitleHtml(cleanTitle, !!rel.isExcluded, '回数除外')}
+          ${renderReleaseThumbHtml(rel.thumb, singleSongTitle, rel.thumbPos, rel._uid, 'w-28 h-28 sm:w-32 sm:h-32', urlStr)}
+          <div class="min-w-0 flex-1 space-y-1.5 w-full">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <div class="text-sm sm:text-base font-bold text-slate-900 break-words">
+                  ${isSingleTrack
+                    ? `<button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(singleSongTitle)}')" class="hover:text-purple-700 hover:underline text-left cursor-pointer">${renderExcludedTitleHtml(singleSongTitle, !!rel.isExcluded, '回数除外')}</button>`
+                    : renderExcludedTitleHtml(cleanTitle, !!rel.isExcluded, '回数除外')}
+                </div>
+                ${isSingleTrack ? renderReleaseTrackEditionBadge(tracks[0].isCdOnly, false) : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
+                <span class="font-mono text-xs font-bold text-slate-500">${escapeHtml(rel.dateStr || '')}</span>
+                ${renderColoredBadge(tp, tpCol)}
+                ${(!isSingleTrack && tracks.length) ? `<span class="text-xs font-mono font-bold text-slate-400">全${tracks.length}曲</span>` : ''}
+              </div>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
               ${composers.length ? `<span><span class="text-slate-400">Music:</span> ${composers.map(c => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCreator('${escapeJsAttr(c)}', 'music')" class="font-bold text-purple-700 hover:underline cursor-pointer">${escapeHtml(c)}</button>`).join(', ')}</span>` : ''}

@@ -1391,19 +1391,21 @@ html.dark .rel-jacket-box {
    リリース収録曲ごと デジタル / CD限定 バッジ ＆ 切替スイッチ
    ========================================================================= */
 .rel-cdonly-tag {
-  background-color: #fffbeb;
-  color: #b45309;
-  border: 1px solid #fcd34d;
+  background-color: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid #99f6e4;
+  border-radius: 9999px;
 }
 html.dark .rel-cdonly-tag {
-  background-color: #362611 !important;
-  color: #fde68a !important;
-  border-color: #785118 !important;
+  background-color: rgba(20, 184, 166, 0.13) !important;
+  color: #5eead4 !important;
+  border-color: rgba(45, 212, 191, 0.34) !important;
 }
 .rel-digital-tag {
   background-color: #f0f9ff;
   color: #0369a1;
   border: 1px solid #bae6fd;
+  border-radius: 9999px;
 }
 html.dark .rel-digital-tag {
   background-color: #12293d !important;
@@ -1441,12 +1443,12 @@ html.dark .tr-ed-dig-on {
   color: #ffffff !important;
 }
 .tr-ed-cd-on {
-  background-color: #d97706 !important;
+  background-color: #0d9488 !important;
   color: #ffffff !important;
 }
 html.dark .tr-ed-cd-on {
-  background-color: #b45309 !important;
-  color: #fef3c7 !important;
+  background-color: #0f766e !important;
+  color: #ccfbf1 !important;
 }
 .tr-ed-off {
   background-color: transparent !important;
@@ -1460,4 +1462,20 @@ html.dark .tr-ed-off {
 }
 html.dark .tr-ed-off:hover {
   color: #e9d5ff !important;
+}
+
+/* リリース収録曲2列グリッド：divide-y による右列1行目上の不自然な段差ラインを防止し行罫線を整列 */
+.rel-track-row {
+  border-bottom: 1px solid #f1f5f9;
+}
+html.dark .rel-track-row {
+  border-bottom-color: #221c38;
+}
+.rel-track-grid > .rel-track-row:last-child {
+  border-bottom: none;
+}
+@media (min-width: 768px) {
+  .rel-track-grid.rel-track-grid-2col.is-even > .rel-track-row:nth-last-child(2) {
+    border-bottom: none;
+  }
 }

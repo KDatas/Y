@@ -123,7 +123,6 @@ function renderReleaseSection() {
   const validScoped = scoped.filter(r => !r.isExcluded);
 
   let totalTracks = 0;
-  let cdOnlyTracks = 0;
   const uniqSongKeys = new Set();
   const typeMap = {};
   validScoped.forEach(r => {
@@ -132,7 +131,6 @@ function renderReleaseSection() {
     const tracks = getReleaseEffectiveTracks(r);
     totalTracks += tracks.length;
     tracks.forEach(t => {
-      if (t.isCdOnly) cdOnlyTracks += 1;
       const k = normalizeSongCrossKey(t.title);
       if (k) uniqSongKeys.add(k);
     });
@@ -144,10 +142,9 @@ function renderReleaseSection() {
   if (kpiSongsEl) kpiSongsEl.textContent = totalTracks.toLocaleString();
   const kpiUniqEl = document.getElementById('relKpiUniqueSongs');
   if (kpiUniqEl) {
-    const subMeta = [];
-    if (totalTracks !== uniqSongKeys.size && uniqSongKeys.size > 0) subMeta.push(`ユニーク ${uniqSongKeys.size}曲`);
-    if (cdOnlyTracks > 0) subMeta.push(`デジタル ${totalTracks - cdOnlyTracks} / CD限定 ${cdOnlyTracks}`);
-    kpiUniqEl.textContent = subMeta.length ? `曲（${subMeta.join(' · ')}）` : '曲';
+    kpiUniqEl.textContent = (totalTracks !== uniqSongKeys.size && uniqSongKeys.size > 0)
+      ? `曲（ユニーク ${uniqSongKeys.size}曲）`
+      : '曲';
   }
 
   const typeEntries = Object.entries(typeMap).sort((a, b) => b[1] - a[1]);
@@ -221,6 +218,7 @@ function renderReleaseBodyOnly() {
   // モード1：カード表示（1:1正方形ジャケット ＋ クレジット ＋ 収録曲リスト）
   // -----------------------------------------------------------------------
   if (releaseViewMode === 'card') {
+    const unifiedJacketSizeCls = 'w-28 h-28 sm:w-32 sm:h-32';
     container.innerHTML = `<div class="divide-y divide-purple-200/55 sec-table-wrap">
       ${filtered.map(rel => {
         const isExcl = !!rel.isExcluded;
@@ -242,7 +240,7 @@ function renderReleaseBodyOnly() {
           return b.join('');
         };
 
-        // 1曲のみのリリース（Single・1曲参加Compilation等）は情報が重複しないようシンプルに収録曲情報のみを表示
+        // 1曲のみのリリース（Single・1曲参加Compilation等）：左上＝曲名タイトル、右上＝日付・種別、下段＝クレジット＆活動バッジ
         if (tracks.length === 1) {
           const tr = tracks[0];
           const songTitle = tr.title || cleanTitle;
@@ -272,31 +270,31 @@ function renderReleaseBodyOnly() {
           }
           const singleBadgesHtml = buildSongActivityBadges(songTitle);
 
-          return `<div class="py-4 px-2 flex flex-col sm:flex-row items-start sm:items-center gap-4 ${isExcl ? 'opacity-70' : ''}">
+          return `<div class="py-3 px-2 flex flex-col sm:flex-row items-start gap-3.5 ${isExcl ? 'opacity-70' : ''}">
             <div class="shrink-0">
-              ${renderReleaseThumbHtml(rel.thumb, songTitle, rel.thumbPos, rel._uid, 'w-28 h-28 sm:w-32 sm:h-32', urlStr)}
+              ${renderReleaseThumbHtml(rel.thumb, songTitle, rel.thumbPos, rel._uid, unifiedJacketSizeCls, urlStr)}
             </div>
             <div class="min-w-0 flex-1 w-full">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-mono text-xs font-bold text-slate-500">${escapeHtml(rel.dateStr || '')}</span>
-                  ${renderColoredBadge(tp, tpCol)}
+              <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                  <button type="button" onclick="jumpExplorerToSong('${escapeJsAttr(songTitle)}')" class="text-sm sm:text-base font-bold text-slate-900 hover:text-purple-700 hover:underline text-left leading-snug break-words cursor-pointer" title="「${escapeHtml(songTitle)}」の楽曲カルテを開く">
+                    ${renderExcludedTitleHtml(songTitle, isExcl, '回数除外')}
+                  </button>
                   ${renderReleaseTrackEditionBadge(tr.isCdOnly, false)}
                 </div>
-                <div class="flex items-center gap-1.5">
-                  ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-[3px] bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-[10.5px] font-bold whitespace-nowrap">特設・配信リンク ↗</a>` : ''}
-                  <button type="button" onclick="openEditModal('release', '${escapeJsAttr(rel._uid)}')" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-500 hover:text-purple-700 cursor-pointer whitespace-nowrap">編集</button>
+                <div class="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
+                  <span class="font-mono text-xs font-bold text-slate-500">${escapeHtml(rel.dateStr || '')}</span>
+                  ${renderColoredBadge(tp, tpCol)}
+                  ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-[10px] font-bold whitespace-nowrap">配信リンク ↗</a>` : ''}
                 </div>
               </div>
 
-              <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                <button type="button" onclick="jumpExplorerToSong('${escapeJsAttr(songTitle)}')" class="text-sm sm:text-base font-bold text-slate-900 hover:text-purple-700 hover:underline text-left break-words cursor-pointer" title="「${escapeHtml(songTitle)}」の楽曲カルテを開く">
-                  ${renderExcludedTitleHtml(songTitle, isExcl, '回数除外')}
-                </button>
-                ${singleBadgesHtml ? `<div class="flex items-center gap-1 shrink-0">${singleBadgesHtml}</div>` : ''}
-              </div>
-
-              ${singleMetaParts.length ? `<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">${singleMetaParts.join('')}</div>` : ''}
+              ${(singleMetaParts.length || singleBadgesHtml) ? `
+                <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">${singleMetaParts.join('')}</div>
+                  ${singleBadgesHtml ? `<div class="flex items-center gap-1 shrink-0 ml-auto">${singleBadgesHtml}</div>` : ''}
+                </div>
+              ` : ''}
             </div>
           </div>`;
         }
@@ -316,57 +314,54 @@ function renderReleaseBodyOnly() {
           creditsParts.push(`<span class="text-[11px] text-slate-500">${escapeHtml(rel.note)}</span>`);
         }
 
+        const useTwoCols = tracks.length >= 4;
+        const gridParityCls = useTwoCols
+          ? `md:grid-cols-2 md:gap-x-6 rel-track-grid-2col ${tracks.length % 2 === 0 ? 'is-even' : 'is-odd'}`
+          : '';
+
         const trackRowsHtml = tracks.length
-          ? `<div class="mt-2.5 pt-2 border-t border-slate-100">
-              <div class="text-[10.5px] font-bold text-slate-400 mb-1">収録曲</div>
-              <div class="grid grid-cols-1 ${tracks.length >= 4 ? 'md:grid-cols-2 md:gap-x-6' : ''} divide-y divide-slate-100/80">
+          ? `<div class="mt-1.5 pt-1.5 sec-divider-t">
+              <div class="text-[10px] font-bold text-slate-400 mb-0.5">収録曲</div>
+              <div class="grid grid-cols-1 rel-track-grid ${gridParityCls}">
                 ${tracks.map((tr, idx) => {
                   const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1).replace(/^Tr\./, '');
                   const trCollabs = splitPersonNames(tr.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
                   const badgesHtml = buildSongActivityBadges(tr.title);
-                  return `<div class="py-1.5 px-1 flex items-center justify-between gap-2 hover:bg-purple-50/40 transition">
-                    <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-                      <span class="w-6 font-mono text-[10.5px] font-bold text-slate-400 text-right shrink-0">${escapeHtml(ordLbl)}</span>
-                      <button type="button" onclick="jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="font-bold text-xs text-slate-800 hover:text-purple-700 hover:underline text-left truncate cursor-pointer" title="「${escapeHtml(tr.title)}」の楽曲カルテを開く">${escapeHtml(tr.title)}</button>
+                  const hasExtraInline = !!(tr.composer || trCollabs.length);
+                  const titleWidthCls = hasExtraInline ? 'shrink-0 max-w-[68%] truncate' : 'min-w-0 truncate';
+                  return `<div class="rel-track-row py-1.5 px-1 flex items-center justify-between gap-2 hover:bg-purple-50/40 transition min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+                      <span class="w-5 font-mono text-[10.5px] font-bold text-slate-400 text-right shrink-0">${escapeHtml(ordLbl)}</span>
+                      <button type="button" onclick="jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="font-bold text-xs text-slate-800 hover:text-purple-700 hover:underline text-left cursor-pointer ${titleWidthCls}" title="「${escapeHtml(tr.title)}」の楽曲カルテを開く">${escapeHtml(tr.title)}</button>
                       ${renderReleaseTrackEditionBadge(tr.isCdOnly, false)}
-                      ${tr.composer ? `<span class="text-[10px] text-slate-400">Music: ${escapeHtml(tr.composer)}</span>` : ''}
-                      ${trCollabs.map(p => `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)}</button>`).join('')}
+                      ${tr.composer ? `<span class="text-[10px] text-slate-400 truncate min-w-0" title="Music: ${escapeHtml(tr.composer)}">Music: ${escapeHtml(tr.composer)}</span>` : ''}
+                      ${trCollabs.map(p => `<button type="button" onclick="jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer shrink-0">${escapeHtml(p)}</button>`).join('')}
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">${badgesHtml}</div>
+                    ${badgesHtml ? `<div class="flex items-center gap-1 shrink-0">${badgesHtml}</div>` : ''}
                   </div>`;
                 }).join('')}
               </div>
             </div>`
           : '';
 
-        return `<div class="py-4 px-2 flex flex-col sm:flex-row items-start gap-4 ${isExcl ? 'opacity-70' : ''}">
+        return `<div class="py-3 px-2 flex flex-col sm:flex-row items-start gap-3.5 ${isExcl ? 'opacity-70' : ''}">
           <div class="shrink-0">
-            ${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, 'w-28 h-28 sm:w-36 sm:h-36', urlStr)}
+            ${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, unifiedJacketSizeCls, urlStr)}
           </div>
           <div class="min-w-0 flex-1 w-full">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug break-words min-w-0">
+                ${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}
+              </h3>
+              <div class="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
                 <span class="font-mono text-xs font-bold text-slate-500">${escapeHtml(rel.dateStr || '')}</span>
                 ${renderColoredBadge(tp, tpCol)}
-                ${(() => {
-                  if (!tracks.length) return '';
-                  const cdCnt = tracks.filter(t => t.isCdOnly).length;
-                  const digCnt = tracks.length - cdCnt;
-                  const brk = cdCnt > 0 ? (digCnt > 0 ? `（デジタル${digCnt}・CD限定${cdCnt}）` : '（CD限定）') : '';
-                  return `<span class="text-[11px] font-mono font-bold text-slate-400">全${tracks.length}曲${brk}</span>`;
-                })()}
-              </div>
-              <div class="flex items-center gap-1.5">
-                ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-[3px] bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-[10.5px] font-bold whitespace-nowrap">特設・配信リンク ↗</a>` : ''}
-                <button type="button" onclick="openEditModal('release', '${escapeJsAttr(rel._uid)}')" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-500 hover:text-purple-700 cursor-pointer whitespace-nowrap">編集</button>
+                ${tracks.length > 0 ? `<span class="text-[11px] font-mono font-bold text-slate-400">全${tracks.length}曲</span>` : ''}
+                ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-[10px] font-bold whitespace-nowrap">特設・配信 ↗</a>` : ''}
               </div>
             </div>
 
-            <h3 class="mt-1 text-sm sm:text-base font-bold text-slate-900 break-words">
-              ${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}
-            </h3>
-
-            ${creditsParts.length ? `<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">${creditsParts.join('')}</div>` : ''}
+            ${creditsParts.length ? `<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">${creditsParts.join('')}</div>` : ''}
             ${trackRowsHtml}
           </div>
         </div>`;
@@ -478,9 +473,7 @@ function renderReleaseBodyOnly() {
                   if (isSingleTrack) {
                     return `<div class="flex items-center gap-1 font-mono text-[11px] text-slate-500"><span>1曲</span>${renderReleaseTrackEditionBadge(tracks[0].isCdOnly, false)}</div>`;
                   }
-                  const cdCnt = tracks.filter(t => t.isCdOnly).length;
-                  const cdNote = cdCnt > 0 ? ` <span class="text-[10px] font-sans text-amber-600">(CD限定${cdCnt})</span>` : '';
-                  return `<div class="font-bold text-purple-700 font-mono text-[11px]">${tracks.length}曲${cdNote}</div><div class="text-[10px] text-slate-400 truncate max-w-[16rem]" title="${escapeHtml(tracks.map(t => t.title + (t.isCdOnly ? ' [CD限定]' : '')).join(' / '))}">${escapeHtml(trackPreview)}</div>`;
+                  return `<div class="font-bold text-purple-700 font-mono text-[11px]">${tracks.length}曲</div><div class="text-[10px] text-slate-400 truncate max-w-[16rem]" title="${escapeHtml(tracks.map(t => t.title + (t.isCdOnly ? ' [CD限定]' : '')).join(' / '))}">${escapeHtml(trackPreview)}</div>`;
                 })()}
               </td>
               <td class="py-1.5 px-3 whitespace-nowrap text-[11px] text-slate-500">

@@ -1288,10 +1288,10 @@ function getReleaseEffectiveTracks(rel) {
 
 function renderReleaseTrackEditionBadge(isCdOnly, showDigitalBadge = false) {
   if (isCdOnly) {
-    return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold rel-cdonly-tag whitespace-nowrap shrink-0" title="CD限定収録（デジタル未配信）">CD限定</span>`;
+    return `<span class="inline-flex items-center gap-1 pl-1.5 pr-2 py-0.5 text-[9px] leading-tight font-bold rel-cdonly-tag whitespace-nowrap shrink-0" title="CD限定収録（デジタル未配信）"><svg class="w-2.5 h-2.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/></svg><span>CD限定</span></span>`;
   }
   if (showDigitalBadge) {
-    return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold rel-digital-tag whitespace-nowrap shrink-0" title="デジタル配信あり">デジタル</span>`;
+    return `<span class="inline-flex items-center px-2 py-0.5 text-[9px] leading-tight font-bold rel-digital-tag whitespace-nowrap shrink-0" title="デジタル配信あり">デジタル</span>`;
   }
   return '';
 }

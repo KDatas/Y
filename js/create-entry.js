@@ -2199,8 +2199,7 @@
         if (item.collab) collabBadgeHtml = renderCollabPartnerBadge(item.collab);
       } else if (finderKind === 'release') {
         const trs = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(item) : [];
-        const cdCnt = trs.filter(t => t.isCdOnly).length;
-        subBadge = escapeHtml(`${item.type || 'Album'}${trs.length ? ` · ${trs.length}曲${cdCnt > 0 ? ` (うちCD限定${cdCnt})` : ''}` : ''}`);
+        subBadge = escapeHtml(`${item.type || 'Album'}${trs.length ? ` · ${trs.length}曲` : ''}`);
         const rCols = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
         if (rCols.length) collabBadgeHtml = renderCollabPartnerBadge(rCols.join(', '));
       }
