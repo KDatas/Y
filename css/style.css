@@ -1682,3 +1682,40 @@ html.dark .wl-custom-unit-select {
   border-color: #4c3a75 !important;
   color: #e9d5ff !important;
 }
+
+.wl-cat-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px;
+  border-radius: 4px;
+  background-color: #f3e8ff;
+  border: 1px solid #d8b4fe;
+}
+html.dark .wl-cat-toggle {
+  background-color: #17122b !important;
+  border-color: #3f3166 !important;
+}
+.wl-cat-btn {
+  font-size: 9.5px !important;
+  line-height: 1.2 !important;
+  font-weight: 700 !important;
+  padding: 2px 5px !important;
+  border-radius: 3px !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wl-cat-act-on {
+  background-color: #7c3aed !important;
+  color: #ffffff !important;
+}
+.wl-cat-priv-on {
+  background-color: #0f766e !important;
+  color: #ffffff !important;
+}
+.wl-cat-off {
+  background-color: transparent !important;
+  color: #64748b !important;
+}
+html.dark .wl-cat-off {
+  color: #94a3b8 !important;
+}
