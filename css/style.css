@@ -1637,3 +1637,48 @@ html.dark .wl-song-chip {
   border-color: #4c3a75 !important;
   color: #f1f5f9 !important;
 }
+
+.wl-song-popover {
+  background-color: #ffffff;
+  border: 1px solid #d8b4fe;
+  box-shadow: 0 18px 38px -10px rgba(15, 23, 42, 0.32);
+}
+html.dark .wl-song-popover {
+  background-color: #1b1530 !important;
+  border-color: #583c87 !important;
+  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.78) !important;
+}
+.wl-custom-name-input {
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid #d8b4fe;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.wl-custom-name-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.28);
+}
+html.dark .wl-custom-name-input {
+  background-color: #161226 !important;
+  border-color: #4c3a75 !important;
+  color: #f1f5f9 !important;
+}
+.wl-custom-unit-select {
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid #d8b4fe;
+  background-color: #faf5ff;
+  color: #581c87;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+html.dark .wl-custom-unit-select {
+  background-color: #261c42 !important;
+  border-color: #4c3a75 !important;
+  color: #e9d5ff !important;
+}
