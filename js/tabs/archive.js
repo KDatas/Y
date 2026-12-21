@@ -1,63 +1,19 @@
 // =========================================================================
-// 14. TAB 6: 比較（月別比較＋6軸レーダー＋活動スタイル変化）
+// 14. TAB 6: 比較（セクション別独立更新：関係するグラフ・表のみを再描画）
 // =========================================================================
 function renderArchiveSection() {
   renderArchiveComparison();
 }
 
-function setArchiveCompareMode(mode) {
-  archiveCompareMode = mode;
-  const bM = document.getElementById('cmpModeBtn-monthly');
-  const bC = document.getElementById('cmpModeBtn-cumulative');
-  if (bM) bM.className = mode === 'monthly' ? 'seg-sm-on' : 'seg-sm-off';
-  if (bC) bC.className = mode === 'cumulative' ? 'seg-sm-on' : 'seg-sm-off';
-  const titleEl = document.getElementById('cmpMetricChartTitle');
-  if (titleEl) titleEl.textContent = mode === 'cumulative' ? '累計比較' : '月別比較';
-  renderArchiveComparison();
-}
-
-function setStyleShiftUnitMode(mode) {
-  styleShiftUnitMode = mode;
-  ['styleUnitBtn-count', 'styleUnitBtnTrend-count'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.className = mode === 'count' ? 'seg-sm-on' : 'seg-sm-off';
-  });
-  ['styleUnitBtn-percent', 'styleUnitBtnTrend-percent'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.className = mode === 'percent' ? 'seg-sm-on' : 'seg-sm-off';
-  });
-  const hEl = document.getElementById('styleShiftHeading');
-  if (hEl) hEl.textContent = mode === 'percent' ? 'スタイル比較（割合）' : 'スタイル比較';
-  const subEl = document.getElementById('styleTrendSubTitle');
-  if (subEl) subEl.textContent = mode === 'percent' ? '年別構成比（2020年〜）' : '年別スタイル推移（）';
-  renderArchiveComparison();
-}
-
-function setRadarScaleMode(mode) {
-  radarScaleMode = mode;
-  document.getElementById('radarScaleBtn-all').className = mode === 'all' ? 'seg-sm-on' : 'seg-sm-off';
-  document.getElementById('radarScaleBtn-pair').className = mode === 'pair' ? 'seg-sm-on' : 'seg-sm-off';
-  renderArchiveComparison();
-}
-
-function setStyleShiftMode(mode) {
-  styleShiftMode = mode;
-  const s1 = document.getElementById('styleModeSelectPair');
-  const s2 = document.getElementById('styleModeSelectTrend');
-  if (s1) s1.value = mode;
-  if (s2) s2.value = mode;
-  renderArchiveComparison();
-}
-
-function renderArchiveComparison() {
+function getArchiveContextState() {
   const years = getAvailableYears();
-  if (!years.length) return;
+  if (!years.length) return null;
   const matrix = buildMonthlyMatrix(years);
 
   const selA = document.getElementById('cmpYearA');
   const selB = document.getElementById('cmpYearB');
   const selMetric = document.getElementById('cmpMetric');
-  if (!selA || !selB || !selMetric) return;
+  if (!selA || !selB || !selMetric) return null;
 
   const yA = Number(selA.value) || years[0];
   const valB = selB.value || (years.length > 1 ? String(years[1]) : String(years[0]));
@@ -79,6 +35,14 @@ function renderArchiveComparison() {
     poolB = [years.includes(yBNum) ? yBNum : years[0]];
     labelB = `${poolB[0]}年`;
   }
+
+  return { years, matrix, yA, poolB, labelB, metric };
+}
+
+function renderArchiveMonthlyCompareSection(ctxState) {
+  const st = ctxState || getArchiveContextState();
+  if (!st) return;
+  const { matrix, yA, poolB, labelB, metric } = st;
 
   const metricMeta = {
     hours:   { label: '配信時間',     unit: 'h',  fixed1: true  },
@@ -230,14 +194,20 @@ function renderArchiveComparison() {
       }
     }
   });
+}
+
+function renderArchiveRadarSection(ctxState) {
+  const st = ctxState || getArchiveContextState();
+  if (!st) return;
+  const { years, matrix, yA, poolB, labelB } = st;
 
   const radarAxes = [
-    { key: 'hours',       label: '配信時間',              unit: 'h',  fixed1: true  },
-    { key: 'streams',     label: '配信回数',              unit: '回', fixed1: false },
-    { key: 'full',        label: 'Full動画',              unit: '本', fixed1: false },
-    { key: 'short',       label: 'Short動画',             unit: '本', fixed1: false },
-    { key: 'songs',       label: '歌枠・歌唱曲数',         unit: '曲', fixed1: false },
-    { key: 'radarEvents', label: 'イベント', unit: '回', fixed1: false }
+    { key: 'hours',       label: '配信時間',      unit: 'h',  fixed1: true  },
+    { key: 'streams',     label: '配信回数',      unit: '回', fixed1: false },
+    { key: 'full',        label: 'Full動画',      unit: '本', fixed1: false },
+    { key: 'short',       label: 'Short動画',     unit: '本', fixed1: false },
+    { key: 'songs',       label: '歌枠・歌唱曲数', unit: '曲', fixed1: false },
+    { key: 'radarEvents', label: 'イベント',      unit: '回', fixed1: false }
   ];
 
   const getYearTotal = (y, k) => {
@@ -332,13 +302,86 @@ function renderArchiveComparison() {
       }
     }
   });
-
-  renderStyleShiftCharts(years, yA, poolB, labelB);
-  renderArchiveRecordDuel(yA, poolB, labelB, matrix);
-  renderArchiveYearlySummaryTable(years, matrix);
 }
 
-function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
+function setArchiveCompareMode(mode) {
+  archiveCompareMode = mode;
+  const bM = document.getElementById('cmpModeBtn-monthly');
+  const bC = document.getElementById('cmpModeBtn-cumulative');
+  if (bM) bM.className = mode === 'monthly' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bC) bC.className = mode === 'cumulative' ? 'seg-sm-on' : 'seg-sm-off';
+  const titleEl = document.getElementById('cmpMetricChartTitle');
+  if (titleEl) titleEl.textContent = mode === 'cumulative' ? '累計比較' : '月別比較';
+  // 月別比較グラフのみ更新
+  renderArchiveMonthlyCompareSection();
+}
+
+function onArchiveMetricChange() {
+  // 月別比較の指標プルダウン変更時は月別比較グラフのみ更新
+  renderArchiveMonthlyCompareSection();
+}
+
+function setRadarScaleMode(mode) {
+  radarScaleMode = mode;
+  const bAll = document.getElementById('radarScaleBtn-all');
+  const bPair = document.getElementById('radarScaleBtn-pair');
+  if (bAll) bAll.className = mode === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bPair) bPair.className = mode === 'pair' ? 'seg-sm-on' : 'seg-sm-off';
+  // 活動バランス（レーダー）のみ更新
+  renderArchiveRadarSection();
+}
+
+function setStyleShiftUnitMode(mode) {
+  styleShiftUnitMode = mode;
+  ['styleUnitBtn-count', 'styleUnitBtnTrend-count'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = mode === 'count' ? 'seg-sm-on' : 'seg-sm-off';
+  });
+  ['styleUnitBtn-percent', 'styleUnitBtnTrend-percent'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = mode === 'percent' ? 'seg-sm-on' : 'seg-sm-off';
+  });
+  const hEl = document.getElementById('styleShiftHeading');
+  if (hEl) hEl.textContent = mode === 'percent' ? 'スタイル比較（割合）' : 'スタイル比較';
+  const subEl = document.getElementById('styleTrendSubTitle');
+  if (subEl) subEl.textContent = mode === 'percent' ? '年別構成比（2020年〜）' : '年別スタイル推移';
+  // 対応するスタイル比較＆年別スタイル推移の2グラフのみ更新
+  const st = getArchiveContextState();
+  if (st) renderStyleShiftCharts(st.years, st.yA, st.poolB, st.labelB, 'both');
+}
+
+function setStyleShiftMode(mode) {
+  styleShiftMode = mode;
+  const s1 = document.getElementById('styleModeSelectPair');
+  const s2 = document.getElementById('styleModeSelectTrend');
+  if (s1) s1.value = mode;
+  if (s2) s2.value = mode;
+  // 対応するスタイル比較＆年別スタイル推移の2グラフのみ更新
+  const st = getArchiveContextState();
+  if (st) renderStyleShiftCharts(st.years, st.yA, st.poolB, st.labelB, 'both');
+}
+
+function onArchiveYearPairChange() {
+  const st = getArchiveContextState();
+  if (!st) return;
+  // 2年度比較に関係する4セクションのみ更新（年別スタイル推移・年度別サマリー表は再描画しない）
+  renderArchiveMonthlyCompareSection(st);
+  renderArchiveRadarSection(st);
+  renderStyleShiftCharts(st.years, st.yA, st.poolB, st.labelB, 'pairOnly');
+  renderArchiveRecordDuel(st.yA, st.poolB, st.labelB, st.matrix);
+}
+
+function renderArchiveComparison() {
+  const st = getArchiveContextState();
+  if (!st) return;
+  renderArchiveMonthlyCompareSection(st);
+  renderArchiveRadarSection(st);
+  renderStyleShiftCharts(st.years, st.yA, st.poolB, st.labelB, 'both');
+  renderArchiveRecordDuel(st.yA, st.poolB, st.labelB, st.matrix);
+  renderArchiveYearlySummaryTable(st.years, st.matrix);
+}
+
+function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'both') {
   const yearsAsc = yearsDesc.slice().sort((a, b) => a - b);
   const badgeEl = document.getElementById('stylePairBadge');
   if (badgeEl) badgeEl.textContent = `${yA}年 vs ${labelB}`;
@@ -495,7 +538,7 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     }
   };
 
-  createChart('styleComparePair', 'chartStyleComparePair', {
+  if (targetScope !== 'trendOnly') createChart('styleComparePair', 'chartStyleComparePair', {
     type: 'bar',
     data: {
       labels: pairCategories.map(c => c.label),
@@ -573,7 +616,7 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB) {
     maxBarThickness: 32
   }));
 
-  createChart('styleYearlyTrend', 'chartStyleYearlyTrend', {
+  if (targetScope !== 'pairOnly') createChart('styleYearlyTrend', 'chartStyleYearlyTrend', {
     type: 'bar',
     data: { labels: yearsAsc.map(y => `${y}年`), datasets: trendDatasets },
     options: {
@@ -635,7 +678,9 @@ function setArchiveInsightMode(mode) {
     const b = document.getElementById(`arcInsightBtn-${m}`);
     if (b) b.className = m === archiveInsightMode ? 'seg-sm-on' : 'seg-sm-off';
   });
-  renderArchiveComparison();
+  // 比較インサイトのみ更新（他のグラフは一切再描画しない）
+  const st = getArchiveContextState();
+  if (st) renderArchiveRecordDuel(st.yA, st.poolB, st.labelB, st.matrix);
 }
 
 function triggerArchiveInsightAction(actionKey) {

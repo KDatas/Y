@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=102" />
+  <link rel="stylesheet" href="./css/style.css?v=103" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -858,9 +858,9 @@
       <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-slate-800">年度比較</h3>
         <div class="flex flex-nowrap items-center gap-1.5 text-xs w-full sm:w-auto">
-          <select id="cmpYearA" onchange="renderArchiveComparison()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-purple-200 font-bold text-purple-900 bg-purple-50 focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
+          <select id="cmpYearA" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-purple-200 font-bold text-purple-900 bg-purple-50 focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
           <span class="font-bold text-slate-400 px-0.5 shrink-0">vs</span>
-          <select id="cmpYearB" onchange="renderArchiveComparison()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-sky-200 font-bold text-sky-900 bg-sky-50 focus:outline-none focus:ring-2 focus:ring-sky-300 cursor-pointer"></select>
+          <select id="cmpYearB" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-sky-200 font-bold text-sky-900 bg-sky-50 focus:outline-none focus:ring-2 focus:ring-sky-300 cursor-pointer"></select>
         </div>
       </div>
 
@@ -874,7 +874,7 @@
                 <button type="button" id="cmpModeBtn-monthly" onclick="setArchiveCompareMode('monthly')" class="seg-sm-on">月別</button>
                 <button type="button" id="cmpModeBtn-cumulative" onclick="setArchiveCompareMode('cumulative')" class="seg-sm-off">累計</button>
               </div>
-              <select id="cmpMetric" onchange="renderArchiveComparison()" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
+              <select id="cmpMetric" onchange="onArchiveMetricChange()" class="px-2 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
                 <option value="hours">配信時間 (h)</option>
                 <option value="streams">配信回数</option>
                 <option value="full">Full動画</option>
@@ -901,25 +901,13 @@
         </div>
       </div>
 
-      <!-- 比較インサイト（ペース・最高記録・楽曲＆共演） ＆ スタイル比較（線で区分） -->
+      <!-- スタイル比較（左） ＆ 比較インサイト（右） — 下段の年別スタイル推移と縦に連動配置 -->
       <div class="pt-5 sec-divider-t grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         <div class="md:col-span-5 min-w-0 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <h3 class="text-sm font-bold text-slate-800 whitespace-nowrap">比較インサイト</h3>
-            <div class="seg-wrap-sm seg-wrap-nowrap">
-              <button type="button" id="arcInsightBtn-pace" onclick="setArchiveInsightMode('pace')" class="seg-sm-on">ペース</button>
-              <button type="button" id="arcInsightBtn-records" onclick="setArchiveInsightMode('records')" class="seg-sm-off">最高記録</button>
-              <button type="button" id="arcInsightBtn-repertoire" onclick="setArchiveInsightMode('repertoire')" class="seg-sm-off">楽曲・共演</button>
-            </div>
-          </div>
-          <div id="archiveRecordDuelWrap"></div>
-        </div>
-
-        <div class="md:col-span-7 space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex items-center gap-1.5">
-              <h3 id="styleShiftHeading" class="text-sm font-bold text-slate-800">スタイル比較</h3>
-              <span id="stylePairBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px]"></span>
+              <h3 id="styleShiftHeading" class="text-sm font-bold text-slate-800 whitespace-nowrap">スタイル比較</h3>
+              <span id="stylePairBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px] whitespace-nowrap"></span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <select id="styleModeSelectPair" onchange="setStyleShiftMode(this.value)" class="px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10.5px] font-bold text-purple-900 cursor-pointer focus:outline-none">
@@ -939,13 +927,25 @@
             <div id="styleComparePairWrap" class="h-56"><canvas id="chartStyleComparePair"></canvas></div>
           </div>
         </div>
+
+        <div class="md:col-span-7 min-w-0 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <h3 class="text-sm font-bold text-slate-800 whitespace-nowrap">比較インサイト</h3>
+            <div class="seg-wrap-sm seg-wrap-nowrap">
+              <button type="button" id="arcInsightBtn-pace" onclick="setArchiveInsightMode('pace')" class="seg-sm-on">ペース</button>
+              <button type="button" id="arcInsightBtn-records" onclick="setArchiveInsightMode('records')" class="seg-sm-off">最高記録</button>
+              <button type="button" id="arcInsightBtn-repertoire" onclick="setArchiveInsightMode('repertoire')" class="seg-sm-off">楽曲・共演</button>
+            </div>
+          </div>
+          <div id="archiveRecordDuelWrap"></div>
+        </div>
       </div>
 
-      <!-- 年別スタイル推移 ＆ 年度別サマリー表（線で区分） -->
-      <div class="pt-5 sec-divider-t grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-5 pb-5 border-b lg:pb-0 lg:border-b-0 lg:pr-6 lg:border-r sec-divider-r space-y-2">
+      <!-- 年別スタイル推移（左・スタイル比較の真下） ＆ 年度別サマリー表（右） -->
+      <div class="pt-5 sec-divider-t grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <div class="md:col-span-5 min-w-0 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <h3 id="styleTrendSubTitle" class="text-sm font-bold text-slate-800">年別スタイル推移</h3>
+            <h3 id="styleTrendSubTitle" class="text-sm font-bold text-slate-800 whitespace-nowrap">年別スタイル推移</h3>
             <div class="flex items-center gap-1.5">
               <select id="styleModeSelectTrend" onchange="setStyleShiftMode(this.value)" class="px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 text-[10.5px] font-bold text-purple-900 cursor-pointer focus:outline-none">
                 <option value="time">時間帯</option>
@@ -963,7 +963,7 @@
           <div class="h-64"><canvas id="chartStyleYearlyTrend"></canvas></div>
         </div>
 
-        <div class="lg:col-span-7 space-y-2.5">
+        <div class="md:col-span-7 min-w-0 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
             <h3 class="text-sm font-bold text-slate-800">年度別サマリー</h3>
             <span class="text-[10px] text-slate-400">👑＝歴代1位 ／ イベントは特典会を除く</span>
@@ -1204,7 +1204,7 @@
 
   <!-- Result 画像出力モーダル -->
   <div id="wrappedModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeWrappedModal()">
-    <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
+    <div class="bg-white rounded-2xl max-w-6xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-purple-50/70">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm sm:text-base font-bold text-slate-900">Result 画像出力</h3>
@@ -1276,26 +1276,26 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=102"></script>
-  <script src="./js/charts.js?v=102"></script>
-  <script src="./js/sample-data.js?v=102"></script>
-  <script src="./js/store.js?v=102"></script>
-  <script src="./js/parser.js?v=102"></script>
-  <script src="./js/core.js?v=102"></script>
-  <script src="./js/tabs/overview.js?v=102"></script>
-  <script src="./js/tabs/event.js?v=102"></script>
-  <script src="./js/tabs/music.js?v=102"></script>
-  <script src="./js/tabs/streaming.js?v=102"></script>
-  <script src="./js/tabs/singing.js?v=102"></script>
-  <script src="./js/tabs/release.js?v=102"></script>
-  <script src="./js/tabs/archive.js?v=102"></script>
-  <script src="./js/modals.js?v=102"></script>
-  <script src="./js/tabs/calendar.js?v=102"></script>
-  <script src="./js/tabs/explorer.js?v=102"></script>
-  <script src="./js/wrapped.js?v=102"></script>
-  <script src="./js/wrapped-workload.js?v=102"></script>
-  <script src="./js/main.js?v=102"></script>
-  <script src="./js/create-entry.js?v=102"></script>
+  <script src="./js/config.js?v=103"></script>
+  <script src="./js/charts.js?v=103"></script>
+  <script src="./js/sample-data.js?v=103"></script>
+  <script src="./js/store.js?v=103"></script>
+  <script src="./js/parser.js?v=103"></script>
+  <script src="./js/core.js?v=103"></script>
+  <script src="./js/tabs/overview.js?v=103"></script>
+  <script src="./js/tabs/event.js?v=103"></script>
+  <script src="./js/tabs/music.js?v=103"></script>
+  <script src="./js/tabs/streaming.js?v=103"></script>
+  <script src="./js/tabs/singing.js?v=103"></script>
+  <script src="./js/tabs/release.js?v=103"></script>
+  <script src="./js/tabs/archive.js?v=103"></script>
+  <script src="./js/modals.js?v=103"></script>
+  <script src="./js/tabs/calendar.js?v=103"></script>
+  <script src="./js/tabs/explorer.js?v=103"></script>
+  <script src="./js/wrapped.js?v=103"></script>
+  <script src="./js/wrapped-workload.js?v=103"></script>
+  <script src="./js/main.js?v=103"></script>
+  <script src="./js/create-entry.js?v=103"></script>
   <script>
     (function () {
       try {

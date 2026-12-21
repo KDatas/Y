@@ -1,11 +1,18 @@
 // =========================================================================
-// 18.5 Result 追加ページ：作業量・時間換算（案①大分類24hバー ＋ フル幅活動内訳ランキング ＋ バーなし年換算・1日換算表）
+// 18.5 Result 追加ページ：作業量・時間換算（大分類2層24hバー＋内訳対応表示＋フル幅活動ランキング＋年換算表）
 // =========================================================================
 const WORKLOAD_STORAGE_KEY = 'yukimi_workload_sim_params_v2';
 
 const WORKLOAD_CUSTOM_COLORS = {
   activity: ['#0e7490', '#6d28d9'],
   private: ['#0f766e', '#be185d']
+};
+
+const WORKLOAD_GROUP_META = {
+  stream:     { key: 'stream',     label: '配信',           shortTag: '配信',           headerColor: '#7c3aed' },
+  production: { key: 'production', label: '楽曲・動画制作', shortTag: '楽曲・動画',     headerColor: '#1e40af' },
+  event:      { key: 'event',      label: 'Live・イベント', shortTag: 'Live・イベント', headerColor: '#991b1b' },
+  other_act:  { key: 'other_act',  label: 'レッスン・他',   shortTag: 'レッスン・他',   headerColor: '#3f6212' }
 };
 
 const WORKLOAD_DEFAULT_PARAMS = {
@@ -21,8 +28,8 @@ const WORKLOAD_DEFAULT_PARAMS = {
   lessonPerSession: 5,
   dayBasis: 'full_year', // 'full_year' (通年365/366日基準) | 'elapsed' (実経過日数基準)
   customSlots: [
-    { name: '', hours: '', unit: 'day', category: 'private' },
-    { name: '', hours: '', unit: 'day', category: 'private' }
+    { name: '', unit: 'week', count: '', hours: '', category: 'private' },
+    { name: '', unit: 'day',  count: '', hours: '', category: 'private' }
   ]
 };
 
@@ -32,9 +39,16 @@ let workloadShowSongDetail = false;
 
 function cloneDefaultCustomSlots() {
   return [
-    { name: '', hours: '', unit: 'day', category: 'private' },
-    { name: '', hours: '', unit: 'day', category: 'private' }
+    { name: '', unit: 'week', count: '', hours: '', category: 'private' },
+    { name: '', unit: 'day',  count: '', hours: '', category: 'private' }
   ];
+}
+
+function sanitizePositiveInputStr(val, maxVal = 9999) {
+  if (val === '' || val === null || val === undefined) return '';
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0) return '';
+  return String(Math.min(maxVal, n));
 }
 
 function sanitizeCustomSlots(rawList) {
@@ -44,14 +58,24 @@ function sanitizeCustomSlots(rawList) {
     const it = rawList[idx];
     if (!it || typeof it !== 'object') return def[idx];
     const name = String(it.name || '').replace(/[\r\n]+/g, ' ').slice(0, 24);
-    const unit = (it.unit === 'total' || it.unit === 'month' || it.unit === 'day') ? it.unit : 'day';
     const category = it.category === 'activity' ? 'activity' : 'private';
+    let unit = (it.unit === 'month' || it.unit === 'week' || it.unit === 'day') ? it.unit : def[idx].unit;
+    let count = '';
     let hours = '';
-    if (it.hours !== '' && it.hours !== null && it.hours !== undefined) {
-      const n = Number(it.hours);
-      if (Number.isFinite(n) && n >= 0) hours = String(Math.min(9999, n));
+
+    if (it.count !== undefined) {
+      count = sanitizePositiveInputStr(it.count, 999);
+      hours = sanitizePositiveInputStr(it.hours, 999);
+    } else if (it.hours !== '' && it.hours !== null && it.hours !== undefined) {
+      // 旧形式（回数欄なし）からの自動移行
+      const oldH = Number(it.hours);
+      if (Number.isFinite(oldH) && oldH > 0 && (it.unit === 'month' || it.unit === 'week' || it.unit === 'day')) {
+        unit = it.unit;
+        count = '1';
+        hours = sanitizePositiveInputStr(oldH, 999);
+      }
     }
-    return { name, hours, unit, category };
+    return { name, unit, count, hours, category };
   });
 }
 
@@ -189,11 +213,9 @@ function classifyWorkloadEventBucket(ev, guestLiveDateSet) {
   return 'live';
 }
 
-// Full動画とリリース収録曲を「オリジナル曲」と「カバー曲」の2枠に統合（重複計上を自動防止）
 function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, isAll, parsedYears) {
   const minSelectedYear = (!isAll && parsedYears.length) ? Math.min(...parsedYears) : 0;
 
-  // 全期間のFull動画キー（リリース収録曲がFull動画投稿済かどうかの照合用）
   const allFullKeySet = new Set();
   const allOrigKeySet = new Set();
   (appData.fullVideos || []).forEach(v => {
@@ -206,7 +228,6 @@ function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, is
     }
   });
 
-  // 全期間のRelease収録曲からオリジナル判定キー＆過去年発表済キーを収集
   const priorReleaseKeySet = new Set();
   (appData.releases || []).forEach(rel => {
     if (!rel || rel.isExcluded) return;
@@ -220,7 +241,6 @@ function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, is
     });
   });
 
-  // 対象期間内のリリース収録曲をユニーク化
   const periodRelTrackMap = new Map();
   const sortedRels = (releasesInPeriod || []).slice().sort((a, b) =>
     String(a.sortKey || '').localeCompare(String(b.sortKey || ''))
@@ -252,7 +272,6 @@ function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, is
     });
   });
 
-  // 1. 対象期間内のFull動画を「オリジナル曲」と「カバー曲」に振り分け
   const origFromFull = [];
   const coverFromFull = [];
   const periodFullKeySet = new Set();
@@ -272,7 +291,6 @@ function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, is
     else coverFromFull.push(rec);
   });
 
-  // 2. 対象期間内のリリース収録曲のうち、Full動画未投稿（かつ過去リリース未収録）の新録曲を加算
   const origFromRelOnly = [];
   const coverFromRelOnly = [];
   const mergedOrPriorExcluded = [];
@@ -301,14 +319,11 @@ function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, is
     else coverFromRelOnly.push(rec);
   });
 
-  const origList = [...origFromFull, ...origFromRelOnly];
-  const coverList = [...coverFromFull, ...coverFromRelOnly];
-
   return {
-    origList,
+    origList: [...origFromFull, ...origFromRelOnly],
     origFullCount: origFromFull.length,
     origRelOnlyCount: origFromRelOnly.length,
-    coverList,
+    coverList: [...coverFromFull, ...coverFromRelOnly],
     coverFullCount: coverFromFull.length,
     coverRelOnlyCount: coverFromRelOnly.length,
     mergedOrPriorExcluded
@@ -336,13 +351,18 @@ function formatParamNum(n) {
   return Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
 }
 
+// （月・週・日）何回 × 1回あたりの時間（h）から期間合計時間を算出
 function computeSingleCustomSlotHours(slot, spanDays, monthsCount) {
-  if (!slot || slot.hours === '' || slot.hours === null || slot.hours === undefined) return 0;
-  const raw = parseFloat(slot.hours);
-  if (!Number.isFinite(raw) || raw <= 0) return 0;
-  if (slot.unit === 'day') return raw * spanDays;
-  if (slot.unit === 'month') return raw * monthsCount;
-  return raw;
+  if (!slot) return 0;
+  if (slot.count === '' || slot.count === null || slot.count === undefined) return 0;
+  if (slot.hours === '' || slot.hours === null || slot.hours === undefined) return 0;
+  const cnt = parseFloat(slot.count);
+  const dur = parseFloat(slot.hours);
+  if (!Number.isFinite(cnt) || cnt <= 0 || !Number.isFinite(dur) || dur <= 0) return 0;
+  const perPeriodHours = cnt * dur;
+  if (slot.unit === 'day') return perPeriodHours * spanDays;
+  if (slot.unit === 'week') return perPeriodHours * (spanDays / 7);
+  return perPeriodHours * monthsCount; // 'month'
 }
 
 function collectWrappedWorkloadData(yearVal, endMonthVal) {
@@ -403,7 +423,6 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
     ? String(Math.round(monthsCount))
     : monthsCount.toFixed(1);
 
-  // 全バー内ラベルを白色（#ffffff）に統一できるようコントラスト比4.1以上を保証した配色
   const activityItems = [
     { key: 'stream',     groupKey: 'stream',     label: '配信',           shortLabel: '配信',         color: '#7c3aed', hours: streamHours },
     { key: 'orig',       groupKey: 'production', label: 'オリジナル曲',   shortLabel: 'オリジナル曲', color: '#c026d3', hours: origHours },
@@ -416,7 +435,6 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
     { key: 'lesson',     groupKey: 'other_act',  label: 'レッスン',       shortLabel: 'レッスン',     color: '#4d7c0f', hours: lessonHours }
   ];
 
-  // その他①・②：空白または0hは計算・グラフ・表に一切反映しない。[活動 | 私生活] に応じて振り分け
   const privateCustomItems = [];
   const customComputedHours = [0, 0];
 
@@ -474,8 +492,6 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
   const awakeHoursTotal = Math.max(0, periodTotalHours - sleepHours);
   const awakePerDay = Math.max(0, 24 - p.sleepPerDay);
   const awakeActivityPct = awakeHoursTotal > 0 ? (activityTotalHours / awakeHoursTotal) * 100 : 0;
-  const awakePrivatePct = awakeHoursTotal > 0 ? (privateCustomTotalHours / awakeHoursTotal) * 100 : 0;
-  const awakeRemainPct = awakeHoursTotal > 0 ? (remainHours / awakeHoursTotal) * 100 : 0;
 
   const sleepItem = {
     key: 'sleep',
@@ -502,30 +518,49 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
     dailyShortHM: formatDailyMinutesJa(remainHours, spanDays, false)
   };
 
-  // 左上（案①）：1日（24時間）生活タイムスケジュール用の大分類セグメント構築
-  const prodHours = origHours + coverHours + shortHours;
-  const eventHours = liveHours + liveGuestHours + relEventHours + tokutenHours;
-  const otherActHours = activityItems.filter(it => it.groupKey === 'other_act').reduce((a, it) => a + it.hours, 0);
-  const otherActNames = activityItems.filter(it => it.groupKey === 'other_act' && it.hours > 0).map(it => it.shortLabel);
-  const otherActLabel = otherActNames.length === 1 ? otherActNames[0] : 'レッスン・他';
+  // 左上：1日（24時間）タイムスケジュール用の大分類ブロック（下段グラフの個別項目リスト subItems を保持）
+  const makeActGroupBlock = (gKey) => {
+    const gm = WORKLOAD_GROUP_META[gKey];
+    const subs = activityItems
+      .filter(it => it.groupKey === gKey && it.hours > 0)
+      .slice()
+      .sort((a, b) => b.hours - a.hours);
+    const sumH = subs.reduce((a, s) => a + s.hours, 0);
+    if (sumH <= 0) return null;
+    const isSingleSame = gKey === 'other_act' && subs.length === 1;
+    const dispLbl = isSingleSame ? subs[0].shortLabel : gm.label;
+    return {
+      key: `g_${gKey}`,
+      groupKey: gKey,
+      isCompositeGroup: gKey !== 'stream' && (subs.length >= 2 || gKey === 'production' || gKey === 'event'),
+      label: dispLbl,
+      shortLabel: dispLbl,
+      color: isSingleSame ? subs[0].color : gm.headerColor,
+      hours: sumH,
+      subItems: subs
+    };
+  };
 
   const scheduleGroups = [
-    { key: 'g_stream', label: '配信',           shortLabel: '配信',           color: '#7c3aed', hours: streamHours },
-    { key: 'g_prod',   label: '楽曲・動画制作', shortLabel: '楽曲・動画制作', color: '#2563eb', hours: prodHours },
-    { key: 'g_event',  label: 'Live・イベント', shortLabel: 'Live・イベント', color: '#dc2626', hours: eventHours },
-    { key: 'g_other',  label: otherActLabel,    shortLabel: otherActLabel,    color: '#4d7c0f', hours: otherActHours },
+    makeActGroupBlock('stream'),
+    makeActGroupBlock('production'),
+    makeActGroupBlock('event'),
+    makeActGroupBlock('other_act'),
     ...privateCustomItems.map(pi => ({
       key: `g_${pi.key}`,
+      groupKey: 'private',
+      isCompositeGroup: false,
       label: pi.label,
       shortLabel: pi.shortLabel,
       color: pi.color,
-      hours: pi.hours
+      hours: pi.hours,
+      subItems: [pi]
     }))
-  ].filter(g => g.hours > 0);
+  ].filter(Boolean);
 
   scheduleGroups.forEach(decorateMetrics);
-  if (sleepItem.hours > 0) scheduleGroups.push(sleepItem);
-  if (!isOverflow && remainItem.hours > 0) scheduleGroups.push(remainItem);
+  if (sleepItem.hours > 0) scheduleGroups.push({ ...sleepItem, isCompositeGroup: false, subItems: [] });
+  if (!isOverflow && remainItem.hours > 0) scheduleGroups.push({ ...remainItem, isCompositeGroup: false, subItems: [] });
 
   return {
     params: p,
@@ -565,8 +600,6 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
     awakeHoursTotal,
     awakePerDay,
     awakeActivityPct,
-    awakePrivatePct,
-    awakeRemainPct,
     usedTotalHours,
     usedPct,
     usedDailyHM: formatDailyMinutesJa(usedTotalHours, spanDays, true),
@@ -581,7 +614,7 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
 }
 
 // =========================================================================
-// シミュレーション設定パネル（6列×2段＝計12枠ピッタリ配置）
+// シミュレーション設定パネル（重なりゼロ・その他1/2は[月・週・日]×回数×1回時間h）
 // =========================================================================
 function toggleWorkloadSimCollapse() {
   workloadSimCollapsed = !workloadSimCollapsed;
@@ -647,15 +680,13 @@ function onWorkloadCustomSlotInput(idx, field, rawVal) {
   if (field === 'name') {
     slot.name = String(rawVal || '').replace(/[\r\n]+/g, ' ').slice(0, 24);
   } else if (field === 'unit') {
-    slot.unit = (rawVal === 'total' || rawVal === 'month' || rawVal === 'day') ? rawVal : 'day';
+    slot.unit = (rawVal === 'month' || rawVal === 'week' || rawVal === 'day') ? rawVal : 'week';
+  } else if (field === 'count') {
+    const s = String(rawVal == null ? '' : rawVal).trim();
+    slot.count = s === '' ? '' : sanitizePositiveInputStr(s, 999);
   } else if (field === 'hours') {
     const s = String(rawVal == null ? '' : rawVal).trim();
-    if (s === '') {
-      slot.hours = '';
-    } else {
-      const n = parseFloat(s);
-      slot.hours = (!Number.isFinite(n) || n < 0) ? '' : String(Math.min(9999, n));
-    }
+    slot.hours = s === '' ? '' : sanitizePositiveInputStr(s, 999);
   }
   saveWorkloadSimParams();
 
@@ -679,6 +710,7 @@ function clearWorkloadCustomSlot(idx) {
   workloadSimParams.customSlots = sanitizeCustomSlots(workloadSimParams.customSlots);
   if (!workloadSimParams.customSlots[idx]) return;
   workloadSimParams.customSlots[idx].name = '';
+  workloadSimParams.customSlots[idx].count = '';
   workloadSimParams.customSlots[idx].hours = '';
   saveWorkloadSimParams();
   renderWrappedCanvas();
@@ -692,12 +724,12 @@ function updateWorkloadSimDynamicBadges(d) {
   setTxt('wlSimHdrSummary', d.isOverflow
     ? `活動 ${formatWorkloadHoursVal(d.activityTotalHours)}h (${d.activityPct.toFixed(1)}%) ／ ⚡ 1日 +${d.overDailyHM} オーバー！`
     : `活動 ${formatWorkloadHoursVal(d.activityTotalHours)}h (${d.activityPct.toFixed(1)}%) ／ 残り自由 1日 ${d.remainItem.dailyHM}`);
-  setTxt('wlSimRes-sleep', `計 ${formatWorkloadHoursVal(d.sleepItem.hours)}h (${d.sleepItem.pct.toFixed(1)}%)`);
+  setTxt('wlSimRes-sleep', `${formatWorkloadHoursVal(d.sleepItem.hours)}h (${d.sleepItem.pct.toFixed(1)}%)`);
   const byKey = {};
   d.activityItems.forEach(it => { byKey[it.key] = it; });
   ['live', 'live_guest', 'relevent', 'tokuten', 'orig', 'cover', 'short', 'lesson'].forEach(k => {
     if (byKey[k]) {
-      setTxt(`wlSimRes-${k}`, `計 ${formatWorkloadHoursVal(byKey[k].hours)}h (${byKey[k].pct.toFixed(1)}%)`);
+      setTxt(`wlSimRes-${k}`, `${formatWorkloadHoursVal(byKey[k].hours)}h (${byKey[k].pct.toFixed(1)}%)`);
     }
   });
   [0, 1].forEach(idx => {
@@ -760,7 +792,7 @@ function renderWorkloadSimBarUI(d) {
 
   const simDot = col => `<span class="inline-block w-2.5 h-2.5 rounded-[2px] shrink-0" style="background-color:${col};"></span>`;
 
-  const customPlaceholderNames = ['例: 食事', '例: ジム'];
+  const customPlaceholderNames = ['例: ジム', '例: 食事'];
   const customCardsHtml = [0, 1].map(idx => {
     const slot = p.customSlots[idx];
     const isAct = slot.category === 'activity';
@@ -768,32 +800,31 @@ function renderWorkloadSimBarUI(d) {
     const ch = d.customComputedHours[idx] || 0;
     const pct = d.periodTotalHours > 0 ? (ch / d.periodTotalHours) * 100 : 0;
     const resTxt = ch > 0 ? `${formatWorkloadHoursVal(ch)}h (${pct.toFixed(1)}%)` : '未入力';
-    const hasVal = !!(slot.name || slot.hours);
+    const hasVal = !!(slot.name || slot.count || slot.hours);
     return `
       <div class="wl-sim-card">
         <div class="flex items-center justify-between gap-1">
-          <div class="flex items-center gap-1 min-w-0">
-            ${simDot(col)}
-            <span class="font-bold text-slate-800 text-[10.5px] whitespace-nowrap">その他${idx + 1}</span>
-            <div class="wl-cat-toggle shrink-0" title="活動・制作に含めるか、私生活（プライベート）として計上するかを選択">
-              <button type="button" onclick="setWorkloadCustomSlotCategory(${idx}, 'activity')" class="wl-cat-btn ${isAct ? 'wl-cat-act-on' : 'wl-cat-off'}">活動</button>
-              <button type="button" onclick="setWorkloadCustomSlotCategory(${idx}, 'private')" class="wl-cat-btn ${!isAct ? 'wl-cat-priv-on' : 'wl-cat-off'}">私生活</button>
-            </div>
-          </div>
-          <div class="flex items-center gap-0.5 shrink-0">
-            <span id="wlSimRes-custom-${idx}" class="font-mono text-[9.5px] font-bold text-slate-500">${escapeHtml(resTxt)}</span>
-            ${hasVal ? `<button type="button" onclick="clearWorkloadCustomSlot(${idx})" class="px-1 py-0 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 font-bold text-[10px] cursor-pointer" title="空欄にクリア">×</button>` : ''}
+          <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot(col)}<span>その他${idx + 1}</span></span>
+          <div class="flex items-center gap-1 shrink-0">
+            <span id="wlSimRes-custom-${idx}" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${escapeHtml(resTxt)}</span>
+            ${hasVal ? `<button type="button" onclick="clearWorkloadCustomSlot(${idx})" class="px-1 py-0 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 font-bold text-[10px] leading-none cursor-pointer" title="空欄にクリア">×</button>` : ''}
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <input type="text" value="${escapeHtml(slot.name || '')}" placeholder="${customPlaceholderNames[idx]}" oninput="onWorkloadCustomSlotInput(${idx}, 'name', this.value)" class="wl-custom-name-input flex-1" />
-          <select onchange="onWorkloadCustomSlotInput(${idx}, 'unit', this.value)" class="wl-custom-unit-select shrink-0" title="時間の単位">
-            <option value="day" ${slot.unit === 'day' ? 'selected' : ''}>日</option>
+          <input type="text" value="${escapeHtml(slot.name || '')}" placeholder="${customPlaceholderNames[idx]}" oninput="onWorkloadCustomSlotInput(${idx}, 'name', this.value)" class="wl-custom-name-input flex-1 min-w-0" />
+          <div class="wl-cat-toggle shrink-0" title="活動・制作に含めるか、私生活（プライベート）として計上するかを選択">
+            <button type="button" onclick="setWorkloadCustomSlotCategory(${idx}, 'activity')" class="wl-cat-btn ${isAct ? 'wl-cat-act-on' : 'wl-cat-off'}">活動</button>
+            <button type="button" onclick="setWorkloadCustomSlotCategory(${idx}, 'private')" class="wl-cat-btn ${!isAct ? 'wl-cat-priv-on' : 'wl-cat-off'}">私生活</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-0.5">
+          <select onchange="onWorkloadCustomSlotInput(${idx}, 'unit', this.value)" class="wl-custom-unit-select shrink-0" title="頻度の単位（月・週・日）">
             <option value="month" ${slot.unit === 'month' ? 'selected' : ''}>月</option>
-            <option value="total" ${slot.unit === 'total' ? 'selected' : ''}>計</option>
+            <option value="week" ${slot.unit === 'week' ? 'selected' : ''}>週</option>
+            <option value="day" ${slot.unit === 'day' ? 'selected' : ''}>日</option>
           </select>
-          <input type="number" step="0.5" min="0" max="9999" value="${escapeHtml(String(slot.hours == null ? '' : slot.hours))}" placeholder="-" oninput="onWorkloadCustomSlotInput(${idx}, 'hours', this.value)" class="wl-sim-input" style="width:44px;" />
-          <span class="text-[10px] font-bold text-slate-600">h</span>
+          <label class="inline-flex items-center gap-0.5"><input type="number" step="0.5" min="0" max="999" value="${escapeHtml(String(slot.count == null ? '' : slot.count))}" placeholder="-" oninput="onWorkloadCustomSlotInput(${idx}, 'count', this.value)" class="wl-sim-input" style="width:36px; padding:2px 3px;" /><span class="text-[9.5px] text-slate-500 whitespace-nowrap">回×</span></label>
+          <label class="inline-flex items-center gap-0.5"><input type="number" step="0.5" min="0" max="999" value="${escapeHtml(String(slot.hours == null ? '' : slot.hours))}" placeholder="-" oninput="onWorkloadCustomSlotInput(${idx}, 'hours', this.value)" class="wl-sim-input" style="width:38px; padding:2px 3px;" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
         </div>
       </div>
     `;
@@ -831,74 +862,74 @@ function renderWorkloadSimBarUI(d) {
       <div class="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#7c3aed')}<span>配信（実測）</span></span>
-            <span class="font-mono text-[10px] text-slate-400">${d.streamCount.toLocaleString()}回</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#7c3aed')}<span>配信（実測）</span></span>
+            <span class="font-mono text-[9.5px] text-slate-400 whitespace-nowrap">${d.streamCount.toLocaleString()}回</span>
           </div>
           <div class="flex items-center justify-between gap-1 pt-0.5">
-            <span class="text-[10px] text-slate-500">実測時間</span>
-            <span class="font-mono font-bold text-[11px] text-slate-800">${d.streamHours.toFixed(1)}h (${byKey.stream.pct.toFixed(1)}%)</span>
+            <span class="text-[10px] text-slate-500 whitespace-nowrap">実測時間</span>
+            <span class="font-mono font-bold text-[10.5px] text-slate-800 whitespace-nowrap">${d.streamHours.toFixed(1)}h (${byKey.stream.pct.toFixed(1)}%)</span>
           </div>
         </div>
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#dc2626')}<span>Live</span></span>
-            <span id="wlSimRes-live" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.live.hours)}h (${byKey.live.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#dc2626')}<span>Live</span></span>
+            <span id="wlSimRes-live" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.live.hours)}h (${byKey.live.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] text-slate-500">${d.liveCount}回 × 1回</span>
+            <span class="text-[10px] text-slate-500 whitespace-nowrap">${d.liveCount}回 × 1回</span>
             <label class="inline-flex items-center gap-1"><input type="number" step="5" min="0" max="999" value="${formatParamNum(p.livePerEvent)}" oninput="onWorkloadParamInput('livePerEvent', this.value)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#c2410c')}<span>Live (Guest)</span></span>
-            <span id="wlSimRes-live_guest" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.live_guest.hours)}h (${byKey.live_guest.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#c2410c')}<span>Live(Guest)</span></span>
+            <span id="wlSimRes-live_guest" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.live_guest.hours)}h (${byKey.live_guest.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] text-slate-500">${d.liveGuestCount}回 × 1回</span>
+            <span class="text-[10px] text-slate-500 whitespace-nowrap">${d.liveGuestCount}回 × 1回</span>
             <label class="inline-flex items-center gap-1"><input type="number" step="5" min="0" max="999" value="${formatParamNum(p.liveGuestPerEvent)}" oninput="onWorkloadParamInput('liveGuestPerEvent', this.value)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#a16207')}<span>リリイベ</span></span>
-            <span id="wlSimRes-relevent" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.relevent.hours)}h (${byKey.relevent.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#a16207')}<span>リリイベ</span></span>
+            <span id="wlSimRes-relevent" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.relevent.hours)}h (${byKey.relevent.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] text-slate-500">${d.relEventCount}回 × 1回</span>
+            <span class="text-[10px] text-slate-500 whitespace-nowrap">${d.relEventCount}回 × 1回</span>
             <label class="inline-flex items-center gap-1"><input type="number" step="2" min="0" max="999" value="${formatParamNum(p.relEventPerEvent)}" oninput="onWorkloadParamInput('relEventPerEvent', this.value)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#0284c7')}<span>特典会</span></span>
-            <span id="wlSimRes-tokuten" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.tokuten.hours)}h (${byKey.tokuten.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#0284c7')}<span>特典会</span></span>
+            <span id="wlSimRes-tokuten" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.tokuten.hours)}h (${byKey.tokuten.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] text-slate-500">${d.tokutenCount}回 × 1回</span>
+            <span class="text-[10px] text-slate-500 whitespace-nowrap">${d.tokutenCount}回 × 1回</span>
             <label class="inline-flex items-center gap-1"><input type="number" step="1" min="0" max="999" value="${formatParamNum(p.tokutenPerEvent)}" oninput="onWorkloadParamInput('tokutenPerEvent', this.value)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#3730a3')}<span>睡眠</span></span>
-            <span id="wlSimRes-sleep" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(d.sleepItem.hours)}h (${d.sleepItem.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#3730a3')}<span>睡眠</span></span>
+            <span id="wlSimRes-sleep" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(d.sleepItem.hours)}h (${d.sleepItem.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] text-slate-500">${d.spanDays}日 × 1日</span>
+            <span class="text-[10px] text-slate-500 whitespace-nowrap">${d.spanDays}日 × 1日</span>
             <label class="inline-flex items-center gap-1"><input type="number" step="0.5" min="0" max="24" value="${formatParamNum(p.sleepPerDay)}" oninput="onWorkloadParamInput('sleepPerDay', this.value)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#c026d3')}<span>オリジナル曲</span></span>
-            <span id="wlSimRes-orig" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.orig.hours)}h (${byKey.orig.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#c026d3')}<span>オリジナル曲</span></span>
+            <span id="wlSimRes-orig" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.orig.hours)}h (${byKey.orig.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
             <span class="text-[10px] text-slate-500 truncate" title="Full動画のOriginal曲＋リリース収録オリジナル曲（重複統合済）">${escapeHtml(origSubLabel)}</span>
@@ -908,8 +939,8 @@ function renderWorkloadSimBarUI(d) {
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#2563eb')}<span>カバー曲</span></span>
-            <span id="wlSimRes-cover" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.cover.hours)}h (${byKey.cover.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#2563eb')}<span>カバー曲</span></span>
+            <span id="wlSimRes-cover" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.cover.hours)}h (${byKey.cover.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
             <span class="text-[10px] text-slate-500 truncate" title="Fullカバー動画（Solo/Collab等）＋リリース収録の新録カバー曲（重複統合済）">${escapeHtml(coverSubLabel)}</span>
@@ -919,22 +950,22 @@ function renderWorkloadSimBarUI(d) {
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#047857')}<span>Short動画</span></span>
-            <span id="wlSimRes-short" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.short.hours)}h (${byKey.short.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#047857')}<span>Short動画</span></span>
+            <span id="wlSimRes-short" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.short.hours)}h (${byKey.short.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] text-slate-500">${d.shortCount}本 × 1本</span>
+            <span class="text-[10px] text-slate-500 whitespace-nowrap">${d.shortCount}本 × 1本</span>
             <label class="inline-flex items-center gap-1"><input type="number" step="0.5" min="0" max="999" value="${formatParamNum(p.shortPerVideo)}" oninput="onWorkloadParamInput('shortPerVideo', this.value)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
 
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[11px]">${simDot('#4d7c0f')}<span>レッスン</span></span>
-            <span id="wlSimRes-lesson" class="font-mono text-[10px] font-bold text-slate-500">計 ${formatWorkloadHoursVal(byKey.lesson.hours)}h (${byKey.lesson.pct.toFixed(1)}%)</span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot('#4d7c0f')}<span>レッスン</span></span>
+            <span id="wlSimRes-lesson" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.lesson.hours)}h (${byKey.lesson.pct.toFixed(1)}%)</span>
           </div>
-          <div class="flex items-center justify-between gap-1">
-            <label class="inline-flex items-center gap-0.5"><span class="text-[9.5px] text-slate-500">月</span><input type="number" step="0.5" min="0" max="99" value="${formatParamNum(p.lessonPerMonth)}" oninput="onWorkloadParamInput('lessonPerMonth', this.value)" class="wl-sim-input" style="width:40px;" /><span class="text-[9.5px] text-slate-500">回×</span></label>
+          <div class="flex items-center justify-between gap-1 pt-0.5">
+            <label class="inline-flex items-center gap-0.5"><span class="text-[9.5px] text-slate-500">月</span><input type="number" step="0.5" min="0" max="99" value="${formatParamNum(p.lessonPerMonth)}" oninput="onWorkloadParamInput('lessonPerMonth', this.value)" class="wl-sim-input" style="width:40px;" /><span class="text-[9.5px] text-slate-500 whitespace-nowrap">回×</span></label>
             <label class="inline-flex items-center gap-0.5"><input type="number" step="0.5" min="0" max="99" value="${formatParamNum(p.lessonPerSession)}" oninput="onWorkloadParamInput('lessonPerSession', this.value)" class="wl-sim-input" style="width:40px;" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
@@ -946,7 +977,7 @@ function renderWorkloadSimBarUI(d) {
 }
 
 // =========================================================================
-// Canvas インフォグラフィック描画（案①大分類24hバー ＋ フル幅活動内訳ランキング ＋ バーなし年換算表）
+// Canvas インフォグラフィック描画
 // =========================================================================
 function buildWorkloadCanvasTheme(baseTh) {
   if (baseTh.isDark) {
@@ -959,7 +990,8 @@ function buildWorkloadCanvasTheme(baseTh) {
       gridLine: '#2d2648',
       divider: '#382e5c',
       calloutBg: '#1a1530',
-      rowTrackBg: '#1c1733'
+      rowTrackBg: '#1c1733',
+      breakdownBoxBg: '#161229'
     };
   }
   return {
@@ -971,7 +1003,8 @@ function buildWorkloadCanvasTheme(baseTh) {
     gridLine: '#e2e8f0',
     divider: '#cbd5e1',
     calloutBg: '#ffffff',
-    rowTrackBg: '#f1f5f9'
+    rowTrackBg: '#f1f5f9',
+    breakdownBoxBg: '#f8fafc'
   };
 }
 
@@ -988,7 +1021,7 @@ function drawUnifiedWhiteBarLabel(ctx, text, cx, cy, fontPx, fontFam) {
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
   ctx.shadowBlur = 3;
   ctx.shadowOffsetY = 1;
   ctx.fillText(text, cx, cy);
@@ -1040,7 +1073,9 @@ function drawWorkloadSectionTitle(ctx, x, y, w, title, badgeText, th, compact) {
 }
 
 // -------------------------------------------------------------------------
-// セクション①（左上・案①）：1日（24時間）の生活タイムスケジュール（大分類まとめ ＋ 起床時間の内訳サブバー）
+// セクション①（左上）：1日（24時間）の生活タイムスケジュール
+//   - 大分類バー下端に下段グラフと完全同色の内訳カラー帯を統合描画
+//   - 起床時間の配分サブバーを廃止し、大分類➔下段個別項目の内訳対応リストを表示
 // -------------------------------------------------------------------------
 function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
@@ -1054,7 +1089,8 @@ function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
   const segments = d.scheduleGroups;
   const denomHours = d.isOverflow ? Math.max(d.periodTotalHours, d.usedTotalHours) : d.periodTotalHours;
 
-  const minInsideW = compact ? 74 : 88;
+  // 大分類名＋時間が途切れず両方入る幅（これ未満は引き出し線でフル表示）
+  const minInsideW = compact ? 98 : 118;
   let curCalcX = x;
   const segGeoms = segments.map((seg, idx) => {
     const segW = idx === segments.length - 1
@@ -1079,30 +1115,35 @@ function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
     else lowerCallouts.push(g);
   });
 
-  const pillFontPx = compact ? 10.8 : 12;
-  const pillH = compact ? 21 : 24;
+  const pillFontPx = compact ? 10.5 : 11.8;
+  const pillH = compact ? 20 : 23;
   ctx.font = `700 ${pillFontPx}px ${fontFam}`;
 
-  const prepareSingleRowCallouts = (list) => {
+  const prepareCalloutTiers = (list, maxTiers = 2) => {
     if (!list.length) return [];
-    const boxes = list.map(g => {
+    const actualTiers = (list.length >= 3 && maxTiers >= 2) ? 2 : 1;
+    const tiers = Array.from({ length: actualTiers }, () => []);
+    list.forEach((g, idx) => {
       const txt = `${g.seg.shortLabel} ${g.seg.dailyShortHM} (${g.seg.pct.toFixed(1)}%)`;
-      const boxW = Math.min(w * 0.48, 20 + ctx.measureText(txt).width + 12);
-      return { ...g, text: txt, w: boxW, h: pillH, x: g.anchorX - boxW / 2 };
+      const boxW = Math.min(w * 0.48, 19 + ctx.measureText(txt).width + 12);
+      tiers[idx % actualTiers].push({ ...g, text: txt, w: boxW, h: pillH, x: g.anchorX - boxW / 2 });
     });
-    relaxHorizontalBoxes(boxes, x, x + w, 8);
-    return boxes;
+    const nonEmpty = tiers.filter(t => t.length > 0);
+    nonEmpty.forEach(tb => relaxHorizontalBoxes(tb, x, x + w, 7));
+    return nonEmpty;
   };
 
-  const upperBoxes = prepareSingleRowCallouts(upperCallouts);
-  const lowerBoxes = prepareSingleRowCallouts(lowerCallouts);
+  const upperTiers = prepareCalloutTiers(upperCallouts, 2);
+  const lowerTiers = prepareCalloutTiers(lowerCallouts, 1);
 
-  const titleBottomY = y + (compact ? 25 : 30);
-  const barH = compact ? 50 : 66;
-  const topSpace = upperBoxes.length > 0 ? (pillH + (compact ? 11 : 14)) : (compact ? 8 : 12);
+  const titleBottomY = y + (compact ? 24 : 30);
+  const tierStep = pillH + (compact ? 4 : 5);
+  const topSpace = upperTiers.length > 0 ? (upperTiers.length * tierStep + (compact ? 6 : 8)) : (compact ? 8 : 12);
+  const barH = compact ? 52 : 68;
+  const subStripH = compact ? 11 : 14;
   const barY = titleBottomY + topSpace;
 
-  // 1. 24時間メインバー描画（大分類でスッキリ大きく表示）
+  // 1. 24時間メインバー（複合グループは下端に個別項目の色比率リボンを描画し、下段ランキングと視覚連動）
   ctx.save();
   drawRoundedRectPath(ctx, x, barY, w, barH, 6);
   ctx.fillStyle = th.rowTrackBg;
@@ -1111,8 +1152,33 @@ function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
 
   segGeoms.forEach((g, idx) => {
     const col = getWorkloadItemDrawColor(g.seg, th);
+    const hasSubRibbon = g.seg.isCompositeGroup && Array.isArray(g.seg.subItems) && g.seg.subItems.length > 0;
+    const mainBandH = hasSubRibbon ? (barH - subStripH) : barH;
+
     ctx.fillStyle = col;
-    ctx.fillRect(g.sx, barY, g.segW, barH);
+    ctx.fillRect(g.sx, barY, g.segW, mainBandH);
+
+    // 下端の内訳カラー帯（下のランキングと全く同じ色・比率で分割）
+    if (hasSubRibbon) {
+      const subY = barY + mainBandH;
+      let subX = g.sx;
+      const subSum = Math.max(0.001, g.seg.subItems.reduce((a, s) => a + s.hours, 0));
+      g.seg.subItems.forEach((subIt, sIdx) => {
+        const sw = sIdx === g.seg.subItems.length - 1
+          ? Math.max(0, g.sx + g.segW - subX)
+          : Math.max(0, (subIt.hours / subSum) * g.segW);
+        ctx.fillStyle = subIt.color;
+        ctx.fillRect(subX, subY, sw, subStripH);
+        if (sIdx > 0 && sw > 1.5) {
+          ctx.fillStyle = th.pageBg;
+          ctx.fillRect(subX, subY, 1.2, subStripH);
+        }
+        subX += sw;
+      });
+      // 上部グループヘッダーと内訳カラー帯の境界ライン
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fillRect(g.sx, subY - 0.8, g.segW, 1.2);
+    }
 
     if (idx > 0) {
       ctx.fillStyle = th.pageBg;
@@ -1120,15 +1186,24 @@ function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
     }
 
     if (g.showInside) {
-      const inFont = compact ? 11.5 : 13.5;
-      ctx.font = `700 ${inFont}px ${fontFam}`;
-      if (g.segW >= (compact ? 124 : 148)) {
-        drawUnifiedWhiteBarLabel(ctx, fitCanvasText(ctx, g.seg.shortLabel, g.segW - 10), g.sx + g.segW / 2, barY + barH * 0.36, inFont, fontFam);
-        drawUnifiedWhiteBarLabel(ctx, `${g.seg.dailyShortHM} (${g.seg.pct.toFixed(1)}%)`, g.sx + g.segW / 2, barY + barH * 0.71, compact ? 10.2 : 12, fontFam);
-      } else {
-        const oneLine = fitCanvasText(ctx, `${g.seg.shortLabel} ${g.seg.dailyShortHM}`, g.segW - 8);
-        drawUnifiedWhiteBarLabel(ctx, oneLine, g.sx + g.segW / 2, barY + barH / 2 + 0.5, inFont, fontFam);
-      }
+      const inFont = compact ? 11.2 : 13.2;
+      const subFont = compact ? 9.8 : 11.5;
+      drawUnifiedWhiteBarLabel(
+        ctx,
+        fitCanvasText(ctx, g.seg.shortLabel, g.segW - 10),
+        g.sx + g.segW / 2,
+        barY + mainBandH * 0.35,
+        inFont,
+        fontFam
+      );
+      drawUnifiedWhiteBarLabel(
+        ctx,
+        fitCanvasText(ctx, `${g.seg.dailyShortHM} (${g.seg.pct.toFixed(1)}%)`, g.segW - 8),
+        g.sx + g.segW / 2,
+        barY + mainBandH * 0.72,
+        subFont,
+        fontFam
+      );
     }
   });
   ctx.restore();
@@ -1167,13 +1242,13 @@ function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
     ctx.fillText(`⚡ 並行作業込み 計 ${maxDailyH}h / 日（24時間を +${d.overDailyHM} オーバー！）`, x + w, axisY);
   }
 
-  // 3. 狭いセグメントのみ引き出し線コールアウト描画
+  // 3. 狭いセグメントの引き出し線コールアウト
   const drawCallout = (box, pillY, isUpper) => {
     const col = getWorkloadItemDrawColor(box.seg, th);
-    const anchorY = isUpper ? (barY + 4) : (barY + barH - 4);
-    const stemY = isUpper ? (barY - 6) : (axisY + (compact ? 15 : 18));
+    const anchorY = isUpper ? (barY + 4) : (barY + barH - 3);
+    const stemY = isUpper ? (barY - 5) : (axisY + (compact ? 14 : 17));
     const pillEdgeY = isUpper ? (pillY + box.h) : pillY;
-    const targetX = Math.max(box.x + 12, Math.min(box.x + box.w - 12, box.anchorX));
+    const targetX = Math.max(box.x + 11, Math.min(box.x + box.w - 11, box.anchorX));
 
     ctx.save();
     ctx.strokeStyle = col;
@@ -1202,82 +1277,74 @@ function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
     ctx.restore();
   };
 
-  upperBoxes.forEach(box => drawCallout(box, barY - pillH - (compact ? 8 : 10), true));
-  const lowerPillY = axisY + (compact ? 18 : 21);
-  lowerBoxes.forEach(box => drawCallout(box, lowerPillY, false));
+  upperTiers.forEach((tb, tIdx) => {
+    const pillY = barY - (tIdx + 1) * tierStep - (compact ? 3 : 5);
+    tb.forEach(box => drawCallout(box, pillY, true));
+  });
 
-  // 4. 下段サブバー：睡眠を除いた「起きている時間（起床活動枠）」に対する割合バー
-  if (d.awakePerDay > 0) {
-    const afterMainY = lowerBoxes.length > 0 ? (lowerPillY + pillH + (compact ? 10 : 14)) : (axisY + (compact ? 22 : 28));
-    if (afterMainY + (compact ? 38 : 48) <= y + h + 4) {
-      ctx.fillStyle = th.ink2;
-      ctx.font = `700 ${compact ? 10.8 : 12.2}px ${fontFam}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(`睡眠を除いた「起きている時間（1日 ${formatParamNum(d.awakePerDay)}時間）」の配分`, x, afterMainY);
+  let afterCalloutsY = axisY + (compact ? 18 : 22);
+  lowerTiers.forEach((tb, tIdx) => {
+    const pillY = axisY + (compact ? 17 : 20) + tIdx * tierStep;
+    tb.forEach(box => drawCallout(box, pillY, false));
+    afterCalloutsY = pillY + pillH + (compact ? 7 : 10);
+  });
 
-      ctx.fillStyle = th.isDark ? '#c084fc' : '#7c3aed';
-      ctx.textAlign = 'right';
-      ctx.fillText(
-        d.isOverflow
-          ? `活動が起床枠の ${d.awakeActivityPct.toFixed(1)}%（+${d.overDailyHM} 超過）`
-          : `活動 ${d.awakeActivityPct.toFixed(1)}% ／ 私生活・自由 ${(100 - d.awakeActivityPct).toFixed(1)}%`,
-        x + w,
-        afterMainY
-      );
+  // 4. 大分類 ➔ 下段グラフ項目の内訳対応リスト（どの項目が合算されているか一目で分かるガイド）
+  const compositeGroups = segments.filter(g => g.isCompositeGroup && Array.isArray(g.subItems) && g.subItems.length > 0);
+  if (compositeGroups.length > 0) {
+    const rowH = compact ? 19 : 23;
+    const boxPadY = compact ? 5 : 7;
+    const boxH = compositeGroups.length * rowH + boxPadY * 2;
+    if (afterCalloutsY + boxH <= y + h + 6) {
+      fillStrokeCard(ctx, x, afterCalloutsY, w, boxH, 5, th.breakdownBoxBg, th.gridLine, 1);
 
-      const subBarY = afterMainY + (compact ? 16 : 20);
-      const subBarH = compact ? 22 : 28;
-      const awakeDenom = Math.max(1, d.activityTotalHours + d.privateCustomTotalHours + d.remainHours);
-      const awakeSegs = [
-        { label: `活動・制作 ${d.activityDailyHM} (${d.awakeActivityPct.toFixed(1)}%)`, short: `活動 ${d.awakeActivityPct.toFixed(1)}%`, color: '#7c3aed', hours: d.activityTotalHours },
-        ...(d.privateCustomTotalHours > 0 ? [{
-          label: `私生活 ${d.privateCustomShortHM} (${d.awakePrivatePct.toFixed(1)}%)`,
-          short: `私生活 ${d.awakePrivatePct.toFixed(1)}%`,
-          color: '#0f766e',
-          hours: d.privateCustomTotalHours
-        }] : []),
-        ...(!d.isOverflow && d.remainHours > 0 ? [{
-          label: `残り自由 ${d.remainItem.dailyShortHM} (${d.awakeRemainPct.toFixed(1)}%)`,
-          short: `残り ${d.awakeRemainPct.toFixed(1)}%`,
-          color: getWorkloadItemDrawColor(d.remainItem, th),
-          hours: d.remainHours
-        }] : [])
-      ].filter(s => s.hours > 0);
+      compositeGroups.forEach((grp, gIdx) => {
+        const ry = afterCalloutsY + boxPadY + gIdx * rowH + rowH / 2;
+        let curLx = x + (compact ? 8 : 11);
 
-      ctx.save();
-      drawRoundedRectPath(ctx, x, subBarY, w, subBarH, 5);
-      ctx.fillStyle = th.rowTrackBg;
-      ctx.fill();
-      ctx.clip();
+        // 左：大分類ピルバッジ
+        const grpHdrTxt = `${grp.shortLabel} ${grp.dailyShortHM}`;
+        ctx.font = `700 ${compact ? 9.8 : 11}px ${fontFam}`;
+        const gBadgeW = ctx.measureText(grpHdrTxt).width + (compact ? 14 : 16);
+        const gBadgeH = compact ? 15 : 18;
+        fillStrokeCard(ctx, curLx, ry - gBadgeH / 2, gBadgeW, gBadgeH, 3.5, grp.color, null, 0);
+        drawUnifiedWhiteBarLabel(ctx, grpHdrTxt, curLx + gBadgeW / 2, ry + 0.5, compact ? 9.6 : 10.8, fontFam);
+        curLx += gBadgeW + (compact ? 6 : 8);
 
-      let sx = x;
-      awakeSegs.forEach((s, idx) => {
-        const sw = idx === awakeSegs.length - 1
-          ? Math.max(0, x + w - sx)
-          : Math.max(0, (s.hours / awakeDenom) * w);
-        if (sw <= 0.2) return;
-        ctx.fillStyle = s.color;
-        ctx.fillRect(sx, subBarY, sw, subBarH);
-        if (idx > 0) {
-          ctx.fillStyle = th.pageBg;
-          ctx.fillRect(sx, subBarY, 1.5, subBarH);
-        }
-        if (sw >= (compact ? 70 : 84)) {
-          const sf = compact ? 10 : 11.5;
-          ctx.font = `700 ${sf}px ${fontFam}`;
-          const lbl = sw >= (compact ? 175 : 210) ? s.label : s.short;
-          drawUnifiedWhiteBarLabel(ctx, fitCanvasText(ctx, lbl, sw - 8), sx + sw / 2, subBarY + subBarH / 2 + 0.5, sf, fontFam);
-        }
-        sx += sw;
+        // 矢印「＝」
+        ctx.fillStyle = th.mutedInk;
+        ctx.font = `700 ${compact ? 10 : 11}px ${fontFam}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('内訳：', curLx, ry + 0.5);
+        curLx += ctx.measureText('内訳：').width + (compact ? 3 : 5);
+
+        // 右：下段グラフと同色の個別項目ドット＋名前＋1日換算時間
+        grp.subItems.forEach((sub, sIdx) => {
+          if (sIdx > 0) {
+            ctx.fillStyle = th.mutedInk;
+            ctx.font = `600 ${compact ? 9.5 : 10.8}px ${fontFam}`;
+            ctx.fillText('＋', curLx, ry + 0.5);
+            curLx += ctx.measureText('＋').width + (compact ? 4 : 6);
+          }
+          const subTxt = `${sub.shortLabel} ${sub.dailyShortHM}`;
+          ctx.font = `700 ${compact ? 10 : 11.4}px ${fontFam}`;
+          const needW = 11 + ctx.measureText(subTxt).width;
+          if (curLx + needW > x + w - 8) return;
+
+          const dSz = compact ? 8 : 9.5;
+          fillStrokeCard(ctx, curLx, ry - dSz / 2, dSz, dSz, 2, sub.color, null, 0);
+          ctx.fillStyle = th.ink1;
+          ctx.fillText(subTxt, curLx + dSz + 4, ry + 0.5);
+          curLx += needW + (compact ? 5 : 7);
+        });
       });
-      ctx.restore();
     }
   }
 }
 
 // -------------------------------------------------------------------------
-// セクション②（左下）：フル幅・活動・制作時間の内訳ランキング（円グラフを廃止し横幅100%で比較）
+// セクション②（左下）：活動・制作時間の内訳ランキング（上段の大分類タグ付きで親子関係を明示）
 // -------------------------------------------------------------------------
 function drawWorkloadActivityRankingSection(ctx, x, y, w, h, d, th, compact) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
@@ -1289,7 +1356,7 @@ function drawWorkloadActivityRankingSection(ctx, x, y, w, h, d, th, compact) {
     .slice()
     .sort((a, b) => b.hours - a.hours);
 
-  const bodyTop = y + (compact ? 27 : 35);
+  const bodyTop = y + (compact ? 26 : 34);
   const bodyH = h - (bodyTop - y);
 
   if (!rankedActs.length) {
@@ -1301,14 +1368,17 @@ function drawWorkloadActivityRankingSection(ctx, x, y, w, h, d, th, compact) {
     return;
   }
 
+  // レッスン・他グループに2項目以上あるかを判定（1項目のみならタグ省略でスッキリ）
+  const otherActActiveCnt = rankedActs.filter(it => it.groupKey === 'other_act').length;
+
   const nItems = rankedActs.length;
   const rowStep = Math.min(compact ? 31 : 46, bodyH / Math.max(1, nItems));
   const barThick = Math.max(compact ? 16 : 22, Math.min(compact ? 22 : 30, Math.floor(rowStep * 0.70)));
 
-  const nameColW = compact ? 128 : 154;
-  const valColW = compact ? 205 : 244;
+  const nameColW = compact ? 174 : 212;
+  const valColW = compact ? 202 : 242;
   const trackX = x + nameColW;
-  const trackW = Math.max(120, w - nameColW - valColW - 10);
+  const trackW = Math.max(110, w - nameColW - valColW - 10);
   const maxActH = Math.max(1, rankedActs[0].hours);
 
   rankedActs.forEach((it, idx) => {
@@ -1324,13 +1394,37 @@ function drawWorkloadActivityRankingSection(ctx, x, y, w, h, d, th, compact) {
     ctx.fillText(`${idx + 1}.`, x + (compact ? 16 : 19), midY + 0.5);
 
     const dotSz = compact ? 10 : 12;
-    const dotX = x + (compact ? 22 : 26);
+    const dotX = x + (compact ? 21 : 25);
     fillStrokeCard(ctx, dotX, midY - dotSz / 2, dotSz, dotSz, 3, col, null, 0);
 
+    // 上段24hバーの大分類と対応する小グループタグ（楽曲・動画 / Live・イベント / レッスン・他）
+    const showGroupTag = it.groupKey === 'production' || it.groupKey === 'event' || (it.groupKey === 'other_act' && otherActActiveCnt >= 2);
+    let tagReserveW = 0;
+    let gm = null;
+    if (showGroupTag) {
+      gm = WORKLOAD_GROUP_META[it.groupKey];
+      ctx.font = `700 ${compact ? 8.5 : 9.5}px ${fontFam}`;
+      tagReserveW = ctx.measureText(gm.shortTag).width + (compact ? 10 : 12) + 6;
+    }
+
+    const nameX = dotX + dotSz + 6;
+    const maxNameW = Math.max(54, (trackX - 6 - tagReserveW) - nameX);
     ctx.fillStyle = th.ink1;
-    ctx.font = `700 ${compact ? 12 : 14}px ${fontFam}`;
+    ctx.font = `700 ${compact ? 11.8 : 13.8}px ${fontFam}`;
     ctx.textAlign = 'left';
-    ctx.fillText(fitCanvasText(ctx, it.label, nameColW - (dotX - x) - dotSz - 8), dotX + dotSz + 6, midY + 0.5);
+    const drawnName = fitCanvasText(ctx, it.label, maxNameW);
+    ctx.fillText(drawnName, nameX, midY + 0.5);
+
+    if (showGroupTag && gm) {
+      const tagFont = compact ? 8.5 : 9.5;
+      ctx.font = `700 ${tagFont}px ${fontFam}`;
+      const tw = ctx.measureText(gm.shortTag).width + (compact ? 9 : 11);
+      const thTag = compact ? 14 : 16;
+      const tx = trackX - tw - 7;
+      const ty = midY - thTag / 2;
+      fillStrokeCard(ctx, tx, ty, tw, thTag, 3, gm.headerColor, null, 0);
+      drawUnifiedWhiteBarLabel(ctx, gm.shortTag, tx + tw / 2, midY + 0.5, tagFont, fontFam);
+    }
 
     // 横バー本体（統一白ラベルで活動内シェア%を表示）
     fillStrokeCard(ctx, trackX, ry, trackW, barThick, 5, th.rowTrackBg, null, 0);
@@ -1338,7 +1432,7 @@ function drawWorkloadActivityRankingSection(ctx, x, y, w, h, d, th, compact) {
     fillStrokeCard(ctx, trackX, ry, fillW, barThick, 5, col, null, 0);
 
     const pctTxt = `${it.shareOfActivityPct.toFixed(1)}%`;
-    if (fillW >= (compact ? 50 : 58)) {
+    if (fillW >= (compact ? 48 : 56)) {
       drawUnifiedWhiteBarLabel(ctx, pctTxt, trackX + fillW / 2, midY + 0.5, compact ? 10.5 : 12, fontFam);
     } else {
       ctx.fillStyle = th.ink2;
@@ -1362,7 +1456,7 @@ function drawWorkloadActivityRankingSection(ctx, x, y, w, h, d, th, compact) {
 }
 
 // -------------------------------------------------------------------------
-// セクション③（右）：年間・1日換算 サマリー表（ミニバー廃止・活動／生活2ブロック整理・大文字）
+// セクション③（右）：年間・1日換算 サマリー表（ミニバーなし・活動／生活2ブロック整理・大文字）
 // -------------------------------------------------------------------------
 function drawWorkloadSummaryTableSection(ctx, x, y, w, h, d, th, compact) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
@@ -1372,7 +1466,7 @@ function drawWorkloadSummaryTableSection(ctx, x, y, w, h, d, th, compact) {
   const tblTop = y + (compact ? 25 : 32);
   const hdrRowH = compact ? 24 : 30;
   const noteAreaH = compact ? 22 : 30;
-  const lifeRowsCount = 1 + d.privateCustomItems.length + 1; // 睡眠 + 私生活その他(0〜2) + 残り/超過
+  const lifeRowsCount = 1 + d.privateCustomItems.length + 1;
   const totalRowsCount = d.activityItems.length + 1 + lifeRowsCount;
   const availRowsH = h - (tblTop - y) - hdrRowH - noteAreaH;
   const rowH = Math.max(compact ? 24 : 38, Math.floor(availRowsH / totalRowsCount));
@@ -1444,7 +1538,6 @@ function drawWorkloadSummaryTableSection(ctx, x, y, w, h, d, th, compact) {
     curY += rowH;
   };
 
-  // 1. 【活動・制作】ブロック
   d.activityItems.forEach(it => {
     drawRow({
       dotColor: getWorkloadItemDrawColor(it, th),
@@ -1456,7 +1549,6 @@ function drawWorkloadSummaryTableSection(ctx, x, y, w, h, d, th, compact) {
     });
   });
 
-  // 2. 活動・制作 合計（境界ハイライト行）
   const actSubBg = th.isDark ? 'rgba(168, 85, 247, 0.22)' : '#f3e8ff';
   const actSubCol = th.isDark ? '#f3e8ff' : '#581c87';
   drawRow({
@@ -1469,7 +1561,6 @@ function drawWorkloadSummaryTableSection(ctx, x, y, w, h, d, th, compact) {
     textColor: actSubCol
   }, actSubBg, true);
 
-  // 3. 【生活・プライベート】ブロック：睡眠 ＋ 私生活その他（食事・ジム等） ＋ 残り自由時間
   drawRow({
     dotColor: getWorkloadItemDrawColor(d.sleepItem, th),
     label: d.sleepItem.label,
@@ -1678,7 +1769,7 @@ function drawWrappedWorkloadCanvas(canvas, d) {
     const rightX = divX + colPad;
     const rightW = W - pad - rightX;
 
-    const topLeftH = 318;
+    const topLeftH = 294;
     const rowPad = 16;
     const midLeftY = Math.round(gridTop + topLeftH + rowPad) + 0.5;
     const botLeftY = midLeftY + rowPad;
@@ -1699,11 +1790,11 @@ function drawWrappedWorkloadCanvas(canvas, d) {
     ctx.lineTo(W - pad, footDivY);
     ctx.stroke();
   } else {
-    const sec1H = 236;
+    const sec1H = 228;
     const padY = 10;
     const divY1 = Math.round(gridTop + sec1H + padY) + 0.5;
     const sec2Y = divY1 + padY;
-    const sec2H = 312;
+    const sec2H = 320;
     const divY2 = Math.round(sec2Y + sec2H + padY) + 0.5;
     const sec3Y = divY2 + padY;
     const sec3H = footDivY - 8 - sec3Y;
