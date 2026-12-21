@@ -1,4 +1,11 @@
-let archiveSelectedMetric = 'hours';
+const ARCHIVE_YEAR_A_COLOR = '#f43f5e';
+const ARCHIVE_YEAR_A_FILL_LINE = 'rgba(244, 63, 94, 0.16)';
+const ARCHIVE_YEAR_A_FILL_RADAR = 'rgba(244, 63, 94, 0.22)';
+const ARCHIVE_YEAR_B_COLOR = '#0ea5e9';
+const ARCHIVE_YEAR_B_FILL_LINE = 'rgba(14, 165, 233, 0.08)';
+const ARCHIVE_YEAR_B_FILL_RADAR = 'rgba(14, 165, 233, 0.16)';
+
+let archiveSelectedMetric = 'hours'; // 'hours' | 'full' | 'short' | 'events' | 'collab' | 'songs'
 let archiveLastStreamStyleMode = 'time';
 let archiveLastEventStyleMode = 'eventChannel';
 let archiveLastSongStyleMode = 'setlistType';
@@ -7,21 +14,23 @@ const ARCHIVE_CATEGORY_STYLE_OPTIONS = {
   hours:  [{ mode: 'time', label: '時間帯' }, { mode: 'duration', label: '枠の長さ' }, { mode: 'streamCat', label: 'カテゴリ' }],
   full:   [{ mode: 'fullType', label: 'Full種別' }],
   short:  [{ mode: 'shortCat', label: 'Short分類' }],
-  songs:  [{ mode: 'setlistType', label: '歌唱種別' }, { mode: 'setlistChorus', label: 'フル/ワンコーラス' }],
-  events: [{ mode: 'eventChannel', label: 'イベント種別' }, { mode: 'eventFormat', label: '開催形式' }]
+  events: [{ mode: 'eventChannel', label: 'イベント種別' }, { mode: 'eventFormat', label: '開催形式' }],
+  collab: [{ mode: 'collabSource', label: 'コラボ区分' }],
+  songs:  [{ mode: 'setlistType', label: '歌唱種別' }, { mode: 'setlistChorus', label: 'フル/ワンコーラス' }]
 };
 
 function resolveStyleModeForArchiveCategory(catKey) {
   if (catKey === 'hours') return archiveLastStreamStyleMode || 'time';
   if (catKey === 'full') return 'fullType';
   if (catKey === 'short') return 'shortCat';
-  if (catKey === 'songs') return archiveLastSongStyleMode || 'setlistType';
   if (catKey === 'events') return archiveLastEventStyleMode || 'eventChannel';
+  if (catKey === 'collab') return 'collabSource';
+  if (catKey === 'songs') return archiveLastSongStyleMode || 'setlistType';
   return 'time';
 }
 
 function syncArchiveMetricButtonsUI() {
-  ['hours', 'full', 'short', 'songs', 'events'].forEach(k => {
+  ['hours', 'full', 'short', 'events', 'collab', 'songs'].forEach(k => {
     const btn = document.getElementById(`cmpMetricBtn-${k}`);
     if (btn) btn.className = k === archiveSelectedMetric ? 'seg-sm-on' : 'seg-sm-off';
   });
@@ -33,7 +42,105 @@ function syncArchiveStyleSubModeButtonsUI() {
   const html = opts.length === 1
     ? `<span class="px-2 py-0.5 rounded-[3px] bg-purple-100 text-purple-800 border border-purple-200 text-[10.5px] font-bold whitespace-nowrap">${escapeHtml(opts[0].label)}</span>`
     : `<div class="seg-wrap-sm seg-wrap-nowrap">${opts.map(o => `<button type="button" onclick="setStyleShiftMode('${o.mode}')" class="${o.mode === styleShiftMode ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(o.label)}</button>`).join('')}</div>`;
-  ['styleSubModeBtnsPair', 'styleSubModeBtnsTrend'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = html; });
+  ['styleSubModeBtnsPair', 'styleSubModeBtnsTrend'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  });
+}
+
+function openArchiveCollabActivityModal(modalTitle, targetYears, monthFilter = null, sourceKeyFilter = null) {
+  const ySet = new Set(targetYears);
+  const matchMonth = x => monthFilter === null || x.month === monthFilter;
+  const rows = [];
+
+  if (!sourceKeyFilter || sourceKeyFilter === 'stream') {
+    (appData.streams || []).forEach(s => {
+      if (!s || s.isError || !ySet.has(s.year) || !matchMonth(s)) return;
+      const ps = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(s) : [];
+      if (!ps.length) return;
+      rows.push({
+        sortKey: String(s.sortKey || ''),
+        dateStr: s.dateStr || '',
+        kindLabel: '配信コラボ',
+        kindColor: '#9333ea',
+        title: cleanSingleLineField(s.title || '(無題)'),
+        partnersStr: ps.join(', '),
+        onclickJs: `closeDetailModal(); openDirectRecordDetail('stream', appData.streams.find(x => x._uid === '${escapeJsAttr(s._uid)}'))`
+      });
+    });
+  }
+
+  if (!sourceKeyFilter || sourceKeyFilter === 'full') {
+    (appData.fullVideos || []).forEach(v => {
+      if (!v || isFullVideoExcluded(v) || !ySet.has(v.year) || !matchMonth(v)) return;
+      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : [];
+      if (!ps.length) return;
+      rows.push({
+        sortKey: String(v.sortKey || ''),
+        dateStr: v.dateStr || '',
+        kindLabel: 'Fullコラボ',
+        kindColor: '#7c3aed',
+        title: cleanSingleLineField(v.title || '(無題)'),
+        partnersStr: ps.join(', '),
+        onclickJs: `closeDetailModal(); openSingleVideoModal('full', '${escapeJsAttr(v._uid)}')`
+      });
+    });
+  }
+
+  if (!sourceKeyFilter || sourceKeyFilter === 'short') {
+    (appData.shortVideos || []).forEach(v => {
+      if (!v || v.isExcluded || !ySet.has(v.year) || !matchMonth(v)) return;
+      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : [];
+      if (!ps.length) return;
+      rows.push({
+        sortKey: String(v.sortKey || ''),
+        dateStr: v.dateStr || '',
+        kindLabel: 'Shortコラボ',
+        kindColor: '#2563eb',
+        title: cleanSingleLineField(v.title || '(無題)'),
+        partnersStr: ps.join(', '),
+        onclickJs: `closeDetailModal(); openSingleVideoModal('short', '${escapeJsAttr(v._uid)}')`
+      });
+    });
+  }
+
+  if (!sourceKeyFilter || sourceKeyFilter === 'singing') {
+    const streamCollabDates = new Set(
+      (appData.streams || [])
+        .filter(s => s && !s.isError && typeof getStreamCollabPartners === 'function' && getStreamCollabPartners(s).length > 0)
+        .map(s => String(s.dateStr || '').split(' ')[0])
+    );
+    const sessMap = new Map();
+    (appData.setlist || []).forEach(r => {
+      if (!r || isSetlistRowExcluded(r) || !ySet.has(r.year) || !matchMonth(r) || !r.collab) return;
+      const ps = splitPersonNames(r.collab).map(n => cleanSingleLineField(n)).filter(c => c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c));
+      if (!ps.length) return;
+      const dPart = String(r.dateStr || '').split(' ')[0];
+      if (!sourceKeyFilter && dPart && streamCollabDates.has(dPart)) return;
+      const sKey = `${dPart}__${cleanSingleLineField(r.streamTitle) || ''}__${normalizeSetlistType(r.type)}`;
+      if (!sessMap.has(sKey)) {
+        sessMap.set(sKey, { r, partners: new Set() });
+      }
+      ps.forEach(p => sessMap.get(sKey).partners.add(p));
+    });
+    sessMap.forEach(({ r, partners }) => {
+      rows.push({
+        sortKey: String(r.sortKey || ''),
+        dateStr: r.dateStr || '',
+        kindLabel: normalizeSetlistType(r.type || '歌枠'),
+        kindColor: getSetlistTypeColor(r.type),
+        title: cleanSingleLineField(r.streamTitle || r.title || '(無題)'),
+        partnersStr: Array.from(partners).join(', '),
+        onclickJs: `closeDetailModal(); switchTab('singing')`
+      });
+    });
+  }
+
+  rows.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  const bodyHtml = rows.length
+    ? `<div class="sec-table-wrap overflow-x-auto custom-scroll"><table class="detail-modal-table w-full text-left text-xs"><thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap"><tr><th class="py-1.5 px-2.5">日付</th><th class="py-1.5 px-2.5">区分</th><th class="py-1.5 px-2.5">タイトル</th><th class="py-1.5 px-2.5">コラボ相手</th></tr></thead><tbody class="divide-y divide-slate-100">${rows.map(it => `<tr onclick="${it.onclickJs}" class="hover:bg-purple-50/40 cursor-pointer"><td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(it.dateStr)}</td><td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(it.kindLabel, it.kindColor)}</td><td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(it.title)}</td><td class="py-1.5 px-2.5 whitespace-nowrap">${renderCollabPartnerBadge(it.partnersStr)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="py-8 text-center text-slate-400">該当するコラボデータがありません</div>';
+  openDetailModal(modalTitle, `${rows.length}件`, bodyHtml);
 }
 
 function renderArchiveSection() { renderArchiveComparison(); }
@@ -48,9 +155,20 @@ function getArchiveContextState() {
   const valB = selB.value || (years.length > 1 ? String(years[1]) : String(years[0]));
   const metric = archiveSelectedMetric || 'hours';
   let poolB = [], labelB = '';
-  if (valB === 'avg_all') { poolB = years.filter(y => y !== yA); if (!poolB.length) poolB = [yA]; labelB = '過去全年平均'; }
-  else if (valB === 'avg_3y') { const prevs = years.filter(y => y < yA).slice(0, 3); poolB = prevs.length ? prevs : years.filter(y => y !== yA).slice(0, 3); if (!poolB.length) poolB = [yA]; labelB = `直近${poolB.length}年平均`; }
-  else { const yBNum = Number(valB); poolB = [years.includes(yBNum) ? yBNum : years[0]]; labelB = `${poolB[0]}年`; }
+  if (valB === 'avg_all') {
+    poolB = years.filter(y => y !== yA);
+    if (!poolB.length) poolB = [yA];
+    labelB = '過去全年平均';
+  } else if (valB === 'avg_3y') {
+    const prevs = years.filter(y => y < yA).slice(0, 3);
+    poolB = prevs.length ? prevs : years.filter(y => y !== yA).slice(0, 3);
+    if (!poolB.length) poolB = [yA];
+    labelB = `直近${poolB.length}年平均`;
+  } else {
+    const yBNum = Number(valB);
+    poolB = [years.includes(yBNum) ? yBNum : years[0]];
+    labelB = `${poolB[0]}年`;
+  }
   return { years, matrix, yA, poolB, labelB, metric };
 }
 
@@ -59,47 +177,121 @@ function renderArchiveMonthlyCompareSection(ctxState) {
   if (!st) return;
   const { matrix, yA, poolB, labelB, metric } = st;
   syncArchiveMetricButtonsUI();
-  const metricMeta = { hours: { label: '配信時間', unit: 'h', fixed1: true }, full: { label: 'Full動画', unit: '本', fixed1: false }, short: { label: 'Short動画', unit: '本', fixed1: false }, songs: { label: '歌唱曲数', unit: '曲', fixed1: false }, events: { label: 'イベント回数', unit: '回', fixed1: false } }[metric] || { label: '配信時間', unit: 'h', fixed1: true };
+
+  const metricMeta = {
+    hours:  { label: '配信時間',     unit: 'h',  fixed1: true  },
+    full:   { label: 'Full動画',     unit: '本', fixed1: false },
+    short:  { label: 'Short動画',    unit: '本', fixed1: false },
+    events: { label: 'イベント回数', unit: '回', fixed1: false },
+    collab: { label: 'コラボ件数',   unit: '件', fixed1: false },
+    songs:  { label: '歌唱曲数',     unit: '曲', fixed1: false }
+  }[metric] || { label: '配信時間', unit: 'h', fixed1: true };
+
   const titleEl = document.getElementById('cmpMetricChartTitle');
   if (titleEl) titleEl.textContent = `${archiveCompareMode === 'cumulative' ? '累計比較' : '月別比較'}（${metricMeta.label}）`;
+
   const arrA = (matrix[yA] && matrix[yA][metric]) ? matrix[yA][metric].slice() : Array(12).fill(0);
-  const arrB = Array.from({ length: 12 }, (_, mi) => Math.round((poolB.reduce((acc, y) => acc + ((matrix[y] && matrix[y][metric] && matrix[y][metric][mi]) || 0), 0) / Math.max(1, poolB.length)) * 10) / 10);
+  const arrB = Array.from({ length: 12 }, (_, mi) =>
+    Math.round((poolB.reduce((acc, y) => acc + ((matrix[y] && matrix[y][metric] && matrix[y][metric][mi]) || 0), 0) / Math.max(1, poolB.length)) * 10) / 10
+  );
+
   let lastActiveM = 0;
-  for (let i = 11; i >= 0; i--) { if ((matrix[yA]?.hoursSec[i] || 0) > 0 || (matrix[yA]?.streams[i] || 0) > 0 || (matrix[yA]?.full[i] || 0) > 0 || (matrix[yA]?.events[i] || 0) > 0) { lastActiveM = i + 1; break; } }
+  for (let i = 11; i >= 0; i--) {
+    if ((matrix[yA]?.hoursSec[i] || 0) > 0 || (matrix[yA]?.streams[i] || 0) > 0 || (matrix[yA]?.full[i] || 0) > 0 || (matrix[yA]?.events[i] || 0) > 0) {
+      lastActiveM = i + 1;
+      break;
+    }
+  }
   const cmpMonths = lastActiveM || 12;
-  const sumA = arrA.slice(0, cmpMonths).reduce((a, b) => a + b, 0), sumBSame = arrB.slice(0, cmpMonths).reduce((a, b) => a + b, 0), sumBAll = arrB.reduce((a, b) => a + b, 0);
+  const sumA = arrA.slice(0, cmpMonths).reduce((a, b) => a + b, 0);
+  const sumBSame = arrB.slice(0, cmpMonths).reduce((a, b) => a + b, 0);
+  const sumBAll = arrB.reduce((a, b) => a + b, 0);
   const fmtVal = v => metricMeta.fixed1 ? v.toFixed(1) : (Number.isInteger(v) ? String(v) : v.toFixed(1));
-  let pctText = '-', pctColor = 'text-slate-500';
-  if (sumBSame > 0) { const pct = ((sumA - sumBSame) / sumBSame) * 100; pctText = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`; pctColor = pct >= 0 ? 'text-emerald-600' : 'text-rose-500'; }
-  else if (sumA > 0) { pctText = '+100%↑'; pctColor = 'text-emerald-600'; }
+
+  let pctText = '-';
+  let pctColor = 'text-slate-500';
+  if (sumBSame > 0) {
+    const pct = ((sumA - sumBSame) / sumBSame) * 100;
+    pctText = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+    pctColor = pct >= 0 ? 'text-emerald-600' : 'text-rose-500';
+  } else if (sumA > 0) {
+    pctText = '+100%↑';
+    pctColor = 'text-emerald-600';
+  }
+
   const statsBar = document.getElementById('cmpStatsBar');
-  if (statsBar) statsBar.innerHTML = `<div><div class="text-[10px] text-slate-400 font-bold">${yA}年</div><div class="text-sm font-black text-purple-700">${fmtVal(sumA)}${metricMeta.unit}</div></div><div><div class="text-[10px] text-slate-400 font-bold">${escapeHtml(labelB)}</div><div class="text-sm font-black text-sky-600">${fmtVal(sumBAll)}${metricMeta.unit}</div></div><div><div class="text-[10px] text-slate-400 font-bold">同期間 比</div><div class="text-sm font-black ${pctColor}">${pctText}</div></div>`;
+  if (statsBar) {
+    statsBar.innerHTML = `
+      <div>
+        <div class="text-[10px] text-slate-400 font-bold">${yA}年</div>
+        <div class="text-sm font-black text-rose-600">${fmtVal(sumA)}${metricMeta.unit}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-slate-400 font-bold">${escapeHtml(labelB)}</div>
+        <div class="text-sm font-black text-sky-600">${fmtVal(sumBAll)}${metricMeta.unit}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-slate-400 font-bold">同期間 比</div>
+        <div class="text-sm font-black ${pctColor}">${pctText}</div>
+      </div>`;
+  }
+
   const monthsLabel = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
   const toCumArr = arr => { let acc = 0; return arr.map(v => { acc += v; return Math.round(acc * 10) / 10; }); };
   const isCumCmp = archiveCompareMode === 'cumulative';
   const cmpDatasets = isCumCmp
-    ? [{ label: `${yA}年 累計`, data: toCumArr(arrA), borderColor: '#9333ea', backgroundColor: 'rgba(147,51,234,0.16)', borderWidth: 2.5, pointRadius: 3, tension: 0, fill: true }, { label: `${labelB} 累計`, data: toCumArr(arrB), borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,0.08)', borderWidth: 2.2, borderDash: [4, 3], pointRadius: 2.5, tension: 0, fill: false }]
-    : [{ label: `${yA}年`, data: arrA, backgroundColor: '#9333ea', borderRadius: 0, maxBarThickness: 18 }, { label: labelB, data: arrB, backgroundColor: '#0ea5e9', borderRadius: 0, maxBarThickness: 18 }];
+    ? [
+        { label: `${yA}年 累計`, data: toCumArr(arrA), borderColor: ARCHIVE_YEAR_A_COLOR, backgroundColor: ARCHIVE_YEAR_A_FILL_LINE, borderWidth: 2.5, pointRadius: 3, tension: 0, fill: true },
+        { label: `${labelB} 累計`, data: toCumArr(arrB), borderColor: ARCHIVE_YEAR_B_COLOR, backgroundColor: ARCHIVE_YEAR_B_FILL_LINE, borderWidth: 2.2, borderDash: [4, 3], pointRadius: 2.5, tension: 0, fill: false }
+      ]
+    : [
+        { label: `${yA}年`, data: arrA, backgroundColor: ARCHIVE_YEAR_A_COLOR, borderRadius: 0, maxBarThickness: 18 },
+        { label: labelB, data: arrB, backgroundColor: ARCHIVE_YEAR_B_COLOR, borderRadius: 0, maxBarThickness: 18 }
+      ];
+
   createChart('archiveCompare', 'chartArchiveCompare', {
-    type: isCumCmp ? 'line' : 'bar', data: { labels: monthsLabel, datasets: cmpDatasets },
+    type: isCumCmp ? 'line' : 'bar',
+    data: { labels: monthsLabel, datasets: cmpDatasets },
     options: {
-      responsive: true, maintainAspectRatio: false,
+      responsive: true,
+      maintainAspectRatio: false,
       onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const m = elems[0].index + 1;
-        const pairs = [{ idx: 0, label: `${yA}年`, color: '#9333ea', years: [yA] }, { idx: 1, label: labelB, color: '#0ea5e9', years: poolB }].filter(p => !chart || chart.isDatasetVisible(p.idx));
-        const getItems = yrs => metric === 'full' ? appData.fullVideos.filter(v => yrs.includes(v.year) && v.month === m) : metric === 'short' ? appData.shortVideos.filter(v => yrs.includes(v.year) && v.month === m) : metric === 'songs' ? appData.setlist.filter(r => !isSetlistRowExcluded(r) && yrs.includes(r.year) && r.month === m) : metric === 'events' ? appData.events.filter(e => yrs.includes(e.year) && e.month === m) : appData.streams.filter(s => yrs.includes(s.year) && s.month === m);
+        const pairs = [
+          { idx: 0, label: `${yA}年`, color: ARCHIVE_YEAR_A_COLOR, years: [yA] },
+          { idx: 1, label: labelB, color: ARCHIVE_YEAR_B_COLOR, years: poolB }
+        ].filter(p => !chart || chart.isDatasetVisible(p.idx));
+        const clickedPair = pairs.find(p => p.idx === elems[0].datasetIndex) || pairs[0];
+        if (metric === 'collab') {
+          const targetYrs = clickedPair ? clickedPair.years : [yA, ...poolB];
+          const lbl = clickedPair ? clickedPair.label : `${yA}年・${labelB}`;
+          openArchiveCollabActivityModal(`${lbl} ${m}月 コラボ活動一覧`, targetYrs, m, null);
+          return;
+        }
+        const getItems = yrs =>
+          metric === 'full' ? appData.fullVideos.filter(v => yrs.includes(v.year) && v.month === m)
+          : metric === 'short' ? appData.shortVideos.filter(v => yrs.includes(v.year) && v.month === m)
+          : metric === 'songs' ? appData.setlist.filter(r => !isSetlistRowExcluded(r) && yrs.includes(r.year) && r.month === m)
+          : metric === 'events' ? appData.events.filter(e => yrs.includes(e.year) && e.month === m)
+          : appData.streams.filter(s => yrs.includes(s.year) && s.month === m);
         const groups = pairs.map(p => ({ label: p.label, color: p.color, items: getItems(p.years) })).filter(g => g.items.length > 0);
         const allItems = Array.from(new Set(groups.flatMap(g => g.items)));
-        const focusLabel = (pairs.find(p => p.idx === elems[0].datasetIndex) || {}).label || '';
+        const focusLabel = (clickedPair && clickedPair.label) || '';
         if (metric === 'full') showVideoDetailModal(`${m}月 Full動画比較一覧`, allItems, 'full', { groups, focusLabel });
         else if (metric === 'short') showVideoDetailModal(`${m}月 Short動画比較一覧`, allItems, 'short', { groups, focusLabel });
         else if (metric === 'songs') showSetlistDetailModal(`${m}月 歌唱曲比較一覧`, allItems, { groups, focusLabel });
         else if (metric === 'events') showEventDetailModal(`${m}月 イベント比較一覧`, allItems, { groups, focusLabel });
         else showStreamDetailModal(`${m}月 配信比較一覧`, allItems, { groups, focusLabel });
       },
-      plugins: { legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtVal(Number(ctx.parsed.y) || 0)}${metricMeta.unit}` } } },
-      scales: { x: { grid: { display: false }, ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } } }
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } },
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtVal(Number(ctx.parsed.y) || 0)}${metricMeta.unit}` } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: '#f1f5f9' } }
+      }
     }
   });
 }
@@ -107,25 +299,52 @@ function renderArchiveMonthlyCompareSection(ctxState) {
 const archiveRadarAxisPillPlugin = {
   id: 'archiveRadarAxisPills',
   afterDraw(chart) {
-    const rScale = chart.scales && chart.scales.r, axes = chart._archiveRadarAxes;
+    const rScale = chart.scales && chart.scales.r;
+    const axes = chart._archiveRadarAxes;
     if (!rScale || !Array.isArray(axes) || !axes.length) return;
     const items = rScale._pointLabelItems;
     if (!Array.isArray(items) || items.length !== axes.length) return;
-    const ctx = chart.ctx, dark = isDarkMode(), fontFam = '"Inter", "Noto Sans JP", sans-serif', rects = [];
+    const ctx = chart.ctx;
+    const dark = isDarkMode();
+    const fontFam = '"Inter", "Noto Sans JP", sans-serif';
+    const rects = [];
+
     ctx.save();
     items.forEach((pt, idx) => {
-      const ax = axes[idx]; if (!pt || !ax) return;
+      const ax = axes[idx];
+      if (!pt || !ax) return;
       const isSelected = ax.metricKey === archiveSelectedMetric;
-      const cx = (pt.left + pt.right) / 2, cy = (pt.top + pt.bottom) / 2;
-      ctx.font = `700 10.5px ${fontFam}`;
-      const pw = Math.max(ctx.measureText(ax.label).width + 16, (pt.right - pt.left) + 12), ph = Math.max(21, (pt.bottom - pt.top) + 6);
-      const px = cx - pw / 2, py = cy - ph / 2;
+      const cx = (pt.left + pt.right) / 2;
+      const cy = (pt.top + pt.bottom) / 2;
+      ctx.font = `700 11px ${fontFam}`;
+      const pw = Math.max(ctx.measureText(ax.label).width + 16, (pt.right - pt.left) + 12);
+      const ph = Math.max(22, (pt.bottom - pt.top) + 6);
+      const px = cx - pw / 2;
+      const py = cy - ph / 2;
       rects.push({ metricKey: ax.metricKey, idx, x: px, y: py, w: pw, h: ph });
+
       ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(px, py, pw, ph, 5); else ctx.rect(px, py, pw, ph);
-      if (isSelected) { ctx.fillStyle = dark ? '#9333ea' : '#7c3aed'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = dark ? '#d8b4fe' : '#6d28d9'; ctx.stroke(); ctx.fillStyle = '#ffffff'; }
-      else { ctx.fillStyle = dark ? '#1f1936' : '#faf5ff'; ctx.fill(); ctx.lineWidth = 1.1; ctx.strokeStyle = dark ? '#4c3a75' : '#d8b4fe'; ctx.stroke(); ctx.fillStyle = dark ? '#e9d5ff' : '#581c87'; }
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ax.label, cx, cy + 0.5);
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(px, py, pw, ph, 5);
+      else ctx.rect(px, py, pw, ph);
+
+      if (isSelected) {
+        ctx.fillStyle = dark ? '#9333ea' : '#7c3aed';
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = dark ? '#d8b4fe' : '#6d28d9';
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+      } else {
+        ctx.fillStyle = dark ? '#1f1936' : '#faf5ff';
+        ctx.fill();
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = dark ? '#4c3a75' : '#d8b4fe';
+        ctx.stroke();
+        ctx.fillStyle = dark ? '#e9d5ff' : '#581c87';
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ax.label, cx, cy + 0.5);
     });
     ctx.restore();
     chart._archiveAxisPillRects = rects;
@@ -134,7 +353,10 @@ const archiveRadarAxisPillPlugin = {
 
 function findHitRadarAxisPill(chart, x, y, pad = 6) {
   const rects = (chart && chart._archiveAxisPillRects) || [];
-  for (let i = 0; i < rects.length; i++) { const r = rects[i]; if (x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad) return r; }
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    if (x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad) return r;
+  }
   return null;
 }
 
@@ -142,13 +364,17 @@ function renderArchiveRadarSection(ctxState) {
   const st = ctxState || getArchiveContextState();
   if (!st) return;
   const { years, matrix, yA, poolB, labelB } = st;
+
+  // 正六角形でバランス良く大きく広がる6項目（配信時間・Full動画・Short動画・イベント・コラボ・歌唱曲数）
   const radarAxes = [
-    { key: 'hours', metricKey: 'hours', label: '配信時間', unit: 'h', fixed1: true },
-    { key: 'full', metricKey: 'full', label: 'Full動画', unit: '本', fixed1: false },
-    { key: 'short', metricKey: 'short', label: 'Short動画', unit: '本', fixed1: false },
-    { key: 'songs', metricKey: 'songs', label: '歌唱曲数', unit: '曲', fixed1: false },
-    { key: 'radarEvents', metricKey: 'events', label: 'イベント', unit: '回', fixed1: false }
+    { key: 'hours',       metricKey: 'hours',  label: '配信時間',  unit: 'h',  fixed1: true  },
+    { key: 'full',        metricKey: 'full',   label: 'Full動画',  unit: '本', fixed1: false },
+    { key: 'short',       metricKey: 'short',  label: 'Short動画', unit: '本', fixed1: false },
+    { key: 'radarEvents', metricKey: 'events', label: 'イベント',  unit: '回', fixed1: false },
+    { key: 'collab',      metricKey: 'collab', label: 'コラボ',    unit: '件', fixed1: false },
+    { key: 'songs',       metricKey: 'songs',  label: '歌唱曲数',  unit: '曲', fixed1: false }
   ];
+
   const getYearTotal = (y, k) => (!matrix[y] || !matrix[y][k]) ? 0 : Math.round(matrix[y][k].reduce((a, b) => a + b, 0) * 10) / 10;
   const rawA = radarAxes.map(ax => getYearTotal(yA, ax.key));
   const rawB = radarAxes.map(ax => Math.round(poolB.reduce((acc, y) => acc + getYearTotal(y, ax.key), 0) / Math.max(1, poolB.length) * 10) / 10);
@@ -159,33 +385,97 @@ function renderArchiveRadarSection(ctxState) {
   const scoreB = rawB.map((v, i) => Math.min(100, Math.round((v / baseMax[i]) * 100)));
 
   createChart('archiveRadar', 'chartArchiveRadar', {
-    type: 'radar', plugins: [archiveRadarAxisPillPlugin],
-    data: { labels: radarAxes.map(a => a.label), datasets: [{ label: `${yA}年`, data: scoreA, borderColor: '#9333ea', backgroundColor: 'rgba(147,51,234,0.22)', borderWidth: 2, pointBackgroundColor: '#9333ea', pointRadius: 3.5 }, { label: labelB, data: scoreB, borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,0.16)', borderWidth: 2, borderDash: [4, 3], pointBackgroundColor: '#0ea5e9', pointRadius: 3.5 }] },
+    type: 'radar',
+    plugins: [archiveRadarAxisPillPlugin],
+    data: {
+      labels: radarAxes.map(a => a.label),
+      datasets: [
+        {
+          label: `${yA}年`,
+          data: scoreA,
+          borderColor: ARCHIVE_YEAR_A_COLOR,
+          backgroundColor: ARCHIVE_YEAR_A_FILL_RADAR,
+          borderWidth: 2.3,
+          pointBackgroundColor: ARCHIVE_YEAR_A_COLOR,
+          pointRadius: 3.8
+        },
+        {
+          label: labelB,
+          data: scoreB,
+          borderColor: ARCHIVE_YEAR_B_COLOR,
+          backgroundColor: ARCHIVE_YEAR_B_FILL_RADAR,
+          borderWidth: 2.1,
+          borderDash: [4, 3],
+          pointBackgroundColor: ARCHIVE_YEAR_B_COLOR,
+          pointRadius: 3.5
+        }
+      ]
+    },
     options: {
-      responsive: true, maintainAspectRatio: false, layout: { padding: { top: 6, bottom: 4, left: 12, right: 12 } },
-      onHover: (evt, elems, chart) => { const t = evt && evt.native && evt.native.target; if (!t) return; const hit = (evt.x != null && evt.y != null) ? findHitRadarAxisPill(chart, evt.x, evt.y, 6) : null; t.style.cursor = (hit || (elems && elems.length)) ? 'pointer' : 'default'; },
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 4, bottom: 4, left: 10, right: 10 } },
+      onHover: (evt, elems, chart) => {
+        const t = evt && evt.native && evt.native.target;
+        if (!t) return;
+        const hit = (evt.x != null && evt.y != null) ? findHitRadarAxisPill(chart, evt.x, evt.y, 6) : null;
+        t.style.cursor = (hit || (elems && elems.length)) ? 'pointer' : 'default';
+      },
       onClick: (evt, elems, chart) => {
         const hit = (evt && evt.x != null && evt.y != null) ? findHitRadarAxisPill(chart, evt.x, evt.y, 8) : null;
         if (hit) { selectArchiveCategory(hit.metricKey); return; }
         if (!elems || !elems.length) return;
-        const ax = radarAxes[elems[0].index]; if (!ax) return;
+        const ax = radarAxes[elems[0].index];
+        if (!ax) return;
         if (ax.metricKey !== archiveSelectedMetric) { selectArchiveCategory(ax.metricKey); return; }
-        const dsIdx = elems[0].datasetIndex, targetYears = dsIdx === 0 ? [yA] : poolB, targetLbl = dsIdx === 0 ? `${yA}年` : labelB;
+        const dsIdx = elems[0].datasetIndex;
+        const targetYears = dsIdx === 0 ? [yA] : poolB;
+        const targetLbl = dsIdx === 0 ? `${yA}年` : labelB;
         if (ax.key === 'full') showVideoDetailModal(`${targetLbl} Full動画一覧`, appData.fullVideos.filter(v => targetYears.includes(v.year)), 'full');
         else if (ax.key === 'short') showVideoDetailModal(`${targetLbl} Short動画一覧`, appData.shortVideos.filter(v => targetYears.includes(v.year)), 'short');
         else if (ax.key === 'songs') showSetlistDetailModal(`${targetLbl} 歌唱曲一覧`, appData.setlist.filter(r => !isSetlistRowExcluded(r) && targetYears.includes(r.year)));
         else if (ax.key === 'radarEvents') showEventDetailModal(`${targetLbl} イベント一覧`, appData.events.filter(e => targetYears.includes(e.year) && isRadarTargetEvent(e)));
+        else if (ax.key === 'collab') openArchiveCollabActivityModal(`${targetLbl} コラボ活動一覧`, targetYears, null, null);
         else showStreamDetailModal(`${targetLbl} 配信一覧`, appData.streams.filter(s => targetYears.includes(s.year)));
       },
-      plugins: { legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } }, tooltip: { callbacks: { label: ctx => { const ax = radarAxes[ctx.dataIndex]; const val = ctx.datasetIndex === 0 ? rawA[ctx.dataIndex] : rawB[ctx.dataIndex]; return `${ctx.dataset.label}: ${ctx.parsed.r}%（${ax.fixed1 ? val.toFixed(1) : (Number.isInteger(val) ? val : val.toFixed(1))}${ax.unit}）`; } } } },
-      scales: { r: { beginAtZero: true, min: 0, max: 100, ticks: { stepSize: 25, font: { size: 9 }, backdropColor: 'transparent' }, pointLabels: { font: { size: 10.5, weight: 'bold' }, padding: 10, color: '#334155' }, grid: { color: '#e2e8f0' }, angleLines: { color: '#e2e8f0' } } }
+      plugins: {
+        legend: {
+          position: 'top',
+          align: 'end',
+          labels: { font: { size: 10.5, weight: 'bold' }, boxWidth: 10, padding: 6 }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const ax = radarAxes[ctx.dataIndex];
+              const val = ctx.datasetIndex === 0 ? rawA[ctx.dataIndex] : rawB[ctx.dataIndex];
+              return `${ctx.dataset.label}: ${ctx.parsed.r}%（${ax.fixed1 ? val.toFixed(1) : (Number.isInteger(val) ? val : val.toFixed(1))}${ax.unit}）`;
+            }
+          }
+        }
+      },
+      scales: {
+        r: {
+          beginAtZero: true,
+          min: 0,
+          max: 100,
+          ticks: { stepSize: 25, font: { size: 9 }, backdropColor: 'transparent' },
+          pointLabels: { font: { size: 11, weight: 'bold' }, padding: 7, color: '#334155' },
+          grid: { color: '#e2e8f0' },
+          angleLines: { color: '#e2e8f0' }
+        }
+      }
     }
   });
-  if (chartInstances && chartInstances.archiveRadar) { chartInstances.archiveRadar._archiveRadarAxes = radarAxes; chartInstances.archiveRadar.draw(); }
+
+  if (chartInstances && chartInstances.archiveRadar) {
+    chartInstances.archiveRadar._archiveRadarAxes = radarAxes;
+    chartInstances.archiveRadar.draw();
+  }
 }
 
 function selectArchiveCategory(catKey) {
-  if (!['hours', 'full', 'short', 'songs', 'events'].includes(catKey)) return;
+  if (!['hours', 'full', 'short', 'events', 'collab', 'songs'].includes(catKey)) return;
   archiveSelectedMetric = catKey;
   styleShiftMode = resolveStyleModeForArchiveCategory(catKey);
   syncArchiveMetricButtonsUI();
@@ -197,13 +487,32 @@ function selectArchiveCategory(catKey) {
   renderStyleShiftCharts(st.years, st.yA, st.poolB, st.labelB, 'both');
 }
 
-function setArchiveCompareMode(mode) { archiveCompareMode = mode; const bM = document.getElementById('cmpModeBtn-monthly'), bC = document.getElementById('cmpModeBtn-cumulative'); if (bM) bM.className = mode === 'monthly' ? 'seg-sm-on' : 'seg-sm-off'; if (bC) bC.className = mode === 'cumulative' ? 'seg-sm-on' : 'seg-sm-off'; renderArchiveMonthlyCompareSection(); }
-function setRadarScaleMode(mode) { radarScaleMode = mode; const bAll = document.getElementById('radarScaleBtn-all'), bPair = document.getElementById('radarScaleBtn-pair'); if (bAll) bAll.className = mode === 'all' ? 'seg-sm-on' : 'seg-sm-off'; if (bPair) bPair.className = mode === 'pair' ? 'seg-sm-on' : 'seg-sm-off'; renderArchiveRadarSection(); }
+function setArchiveCompareMode(mode) {
+  archiveCompareMode = mode;
+  const bM = document.getElementById('cmpModeBtn-monthly'), bC = document.getElementById('cmpModeBtn-cumulative');
+  if (bM) bM.className = mode === 'monthly' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bC) bC.className = mode === 'cumulative' ? 'seg-sm-on' : 'seg-sm-off';
+  renderArchiveMonthlyCompareSection();
+}
+
+function setRadarScaleMode(mode) {
+  radarScaleMode = mode;
+  const bAll = document.getElementById('radarScaleBtn-all'), bPair = document.getElementById('radarScaleBtn-pair');
+  if (bAll) bAll.className = mode === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+  if (bPair) bPair.className = mode === 'pair' ? 'seg-sm-on' : 'seg-sm-off';
+  renderArchiveRadarSection();
+}
 
 function setStyleShiftUnitMode(mode) {
   styleShiftUnitMode = mode;
-  ['styleUnitBtn-count', 'styleUnitBtnTrend-count'].forEach(id => { const el = document.getElementById(id); if (el) el.className = mode === 'count' ? 'seg-sm-on' : 'seg-sm-off'; });
-  ['styleUnitBtn-percent', 'styleUnitBtnTrend-percent'].forEach(id => { const el = document.getElementById(id); if (el) el.className = mode === 'percent' ? 'seg-sm-on' : 'seg-sm-off'; });
+  ['styleUnitBtn-count', 'styleUnitBtnTrend-count'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = mode === 'count' ? 'seg-sm-on' : 'seg-sm-off';
+  });
+  ['styleUnitBtn-percent', 'styleUnitBtnTrend-percent'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.className = mode === 'percent' ? 'seg-sm-on' : 'seg-sm-off';
+  });
   const hEl = document.getElementById('styleShiftHeading'), subEl = document.getElementById('styleTrendSubTitle');
   if (hEl) hEl.textContent = mode === 'percent' ? 'スタイル比較（割合）' : 'スタイル比較';
   if (subEl) subEl.textContent = mode === 'percent' ? '年別構成比（2020年〜）' : '年別スタイル推移';
@@ -288,6 +597,48 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
     unit = '本';
     categories = ['Full関連', 'Shortのみ'].map(c => ({ key: c, label: c, color: getShortCatColor(c) }));
     appData.shortVideos.forEach(v => { if (!v.isExcluded && countByYearCat[v.year]) { const c = v.category === 'Full関連' ? 'Full関連' : 'Shortのみ'; countByYearCat[v.year][c] = (countByYearCat[v.year][c] || 0) + 1; } });
+  } else if (styleShiftMode === 'collabSource') {
+    unit = '件';
+    categories = [
+      { key: 'stream',  label: '配信コラボ',       color: '#9333ea' },
+      { key: 'full',    label: 'Full動画コラボ',   color: '#7c3aed' },
+      { key: 'short',   label: 'Short動画コラボ',  color: '#2563eb' },
+      { key: 'singing', label: '歌枠・LIVEコラボ', color: '#f59e0b' }
+    ];
+    const streamCollabDates = new Set();
+    (appData.streams || []).forEach(s => {
+      if (!s || s.isError || !countByYearCat[s.year]) return;
+      if (typeof getStreamCollabPartners === 'function' && getStreamCollabPartners(s).length > 0) {
+        countByYearCat[s.year].stream = (countByYearCat[s.year].stream || 0) + 1;
+        const dPart = String(s.dateStr || '').split(' ')[0];
+        if (dPart) streamCollabDates.add(dPart);
+      }
+    });
+    (appData.fullVideos || []).forEach(v => {
+      if (!v || isFullVideoExcluded(v) || !countByYearCat[v.year]) return;
+      if (typeof getVideoCollabPartners === 'function' && getVideoCollabPartners(v).length > 0) {
+        countByYearCat[v.year].full = (countByYearCat[v.year].full || 0) + 1;
+      }
+    });
+    (appData.shortVideos || []).forEach(v => {
+      if (!v || v.isExcluded || !countByYearCat[v.year]) return;
+      if (typeof getVideoCollabPartners === 'function' && getVideoCollabPartners(v).length > 0) {
+        countByYearCat[v.year].short = (countByYearCat[v.year].short || 0) + 1;
+      }
+    });
+    const seenSl = new Set();
+    (appData.setlist || []).forEach(r => {
+      if (!r || isSetlistRowExcluded(r) || !countByYearCat[r.year] || !r.collab) return;
+      const ps = splitPersonNames(r.collab).filter(n => { const c = cleanSingleLineField(n); return c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c); });
+      if (!ps.length) return;
+      const dPart = String(r.dateStr || '').split(' ')[0];
+      const sKey = `${dPart}__${cleanSingleLineField(r.streamTitle) || ''}__${normalizeSetlistType(r.type)}`;
+      if (seenSl.has(sKey)) return;
+      seenSl.add(sKey);
+      if (!dPart || !streamCollabDates.has(dPart)) {
+        countByYearCat[r.year].singing = (countByYearCat[r.year].singing || 0) + 1;
+      }
+    });
   } else if (styleShiftMode === 'setlistType') {
     unit = '曲';
     const gMap = {};
@@ -303,7 +654,12 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
   const calcPoolStats = yrList => {
     const rawCounts = categories.map(cat => yrList.reduce((sum, y) => sum + ((countByYearCat[y] && countByYearCat[y][cat.key]) || 0), 0));
     const total = rawCounts.reduce((a, b) => a + b, 0);
-    return { pcts: rawCounts.map(c => total > 0 ? Math.round((c / total) * 1000) / 10 : 0), rawCounts, avgCounts: rawCounts.map(c => Math.round((c / Math.max(1, yrList.length)) * 10) / 10), total };
+    return {
+      pcts: rawCounts.map(c => total > 0 ? Math.round((c / total) * 1000) / 10 : 0),
+      rawCounts,
+      avgCounts: rawCounts.map(c => Math.round((c / Math.max(1, yrList.length)) * 10) / 10),
+      total
+    };
   };
   const statsA = calcPoolStats([yA]), statsB = calcPoolStats(poolB);
   const isPctMode = styleShiftUnitMode === 'percent', dispUnit = isPctMode ? '%' : unit;
@@ -340,40 +696,126 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
   };
 
   if (targetScope !== 'trendOnly') createChart('styleComparePair', 'chartStyleComparePair', {
-    type: 'bar', data: { labels: pairCategories.map(c => c.label), datasets: [{ label: `${yA}年`, data: pairValsA, backgroundColor: '#9333ea', borderRadius: 0, maxBarThickness: 14 }, { label: labelB, data: pairValsB, backgroundColor: '#0ea5e9', borderRadius: 0, maxBarThickness: 14 }] },
+    type: 'bar',
+    data: {
+      labels: pairCategories.map(c => c.label),
+      datasets: [
+        { label: `${yA}年`, data: pairValsA, backgroundColor: ARCHIVE_YEAR_A_COLOR, borderRadius: 0, maxBarThickness: 14 },
+        { label: labelB, data: pairValsB, backgroundColor: ARCHIVE_YEAR_B_COLOR, borderRadius: 0, maxBarThickness: 14 }
+      ]
+    },
     options: {
-      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
       onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const catObj = pairCategories[elems[0].index];
-        const pairs = [{ idx: 0, label: `${yA}年`, color: '#9333ea', years: [yA] }, { idx: 1, label: labelB, color: '#0ea5e9', years: poolB }].filter(p => !chart || chart.isDatasetVisible(p.idx));
+        const pairs = [
+          { idx: 0, label: `${yA}年`, color: ARCHIVE_YEAR_A_COLOR, years: [yA] },
+          { idx: 1, label: labelB, color: ARCHIVE_YEAR_B_COLOR, years: poolB }
+        ].filter(p => !chart || chart.isDatasetVisible(p.idx));
+        const clickedPair = pairs.find(p => p.idx === elems[0].datasetIndex) || pairs[0];
+        if (styleShiftMode === 'collabSource') {
+          const targetYrs = clickedPair ? clickedPair.years : [yA, ...poolB];
+          const lbl = clickedPair ? clickedPair.label : `${yA}年・${labelB}`;
+          openArchiveCollabActivityModal(`${lbl} 「${catObj.label}」一覧`, targetYrs, null, catObj.key);
+          return;
+        }
         const groups = pairs.map(p => ({ label: p.label, color: p.color, items: getStyleItems(p.years, catObj) }));
-        showStyleGroupedModal(`「${catObj.label}」比較一覧`, groups, (pairs.find(p => p.idx === elems[0].datasetIndex) || {}).label || '');
+        showStyleGroupedModal(`「${catObj.label}」比較一覧`, groups, (clickedPair && clickedPair.label) || '');
       },
-      plugins: { legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } }, tooltip: { callbacks: { label: ctx => { const idx = pairIdxMap[ctx.dataIndex], val = Number(ctx.parsed.x) || 0; if (isPctMode) { const diff = Math.round((valsA[idx] - valsB[idx]) * 10) / 10, rawVal = ctx.datasetIndex === 0 ? statsA.rawCounts[idx] : (poolB.length > 1 ? statsB.avgCounts[idx] : statsB.rawCounts[idx]); return ctx.datasetIndex === 0 ? `${ctx.dataset.label}: ${val}%（差 ${diff >= 0 ? '+' : ''}${diff}pt / ${rawVal}${unit}）` : `${ctx.dataset.label}: ${val}%（${rawVal}${unit}）`; } if (ctx.datasetIndex === 0) { const diff = Math.round((valsA[idx] - valsB[idx]) * 10) / 10; return `${ctx.dataset.label}: ${val}${unit}（差 ${diff >= 0 ? '+' : ''}${diff}${unit} / 割合 ${statsA.pcts[idx]}%）`; } return `${ctx.dataset.label}: ${poolB.length > 1 ? '年平均 ' : ''}${val}${unit}（割合 ${statsB.pcts[idx]}%）`; } } } },
-      scales: { x: { beginAtZero: true, max: isPctMode ? 100 : undefined, ticks: { font: { size: 10 }, callback: v => `${v}${dispUnit}` }, grid: { color: '#e2e8f0' } }, y: { grid: { display: false }, ticks: { font: { size: 10, weight: 'bold' }, color: '#334155', autoSkip: false } } }
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 10 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const idx = pairIdxMap[ctx.dataIndex], val = Number(ctx.parsed.x) || 0;
+              if (isPctMode) {
+                const diff = Math.round((valsA[idx] - valsB[idx]) * 10) / 10;
+                const rawVal = ctx.datasetIndex === 0 ? statsA.rawCounts[idx] : (poolB.length > 1 ? statsB.avgCounts[idx] : statsB.rawCounts[idx]);
+                return ctx.datasetIndex === 0
+                  ? `${ctx.dataset.label}: ${val}%（差 ${diff >= 0 ? '+' : ''}${diff}pt / ${rawVal}${unit}）`
+                  : `${ctx.dataset.label}: ${val}%（${rawVal}${unit}）`;
+              }
+              if (ctx.datasetIndex === 0) {
+                const diff = Math.round((valsA[idx] - valsB[idx]) * 10) / 10;
+                return `${ctx.dataset.label}: ${val}${unit}（差 ${diff >= 0 ? '+' : ''}${diff}${unit} / 割合 ${statsA.pcts[idx]}%）`;
+              }
+              return `${ctx.dataset.label}: ${poolB.length > 1 ? '年平均 ' : ''}${val}${unit}（割合 ${statsB.pcts[idx]}%）`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { beginAtZero: true, max: isPctMode ? 100 : undefined, ticks: { font: { size: 10 }, callback: v => `${v}${dispUnit}` }, grid: { color: '#e2e8f0' } },
+        y: { grid: { display: false }, ticks: { font: { size: 10, weight: 'bold' }, color: '#334155', autoSkip: false } }
+      }
     }
   });
 
   const yearlyTotals = yearsAsc.map(y => categories.reduce((sum, cat) => sum + ((countByYearCat[y] && countByYearCat[y][cat.key]) || 0), 0));
   const trendCategories = styleShiftMode === 'time' ? categories.slice().reverse() : categories;
-  const trendDatasets = trendCategories.map(cat => ({ label: cat.label, data: yearsAsc.map((y, yi) => { const raw = (countByYearCat[y] && countByYearCat[y][cat.key]) || 0; if (!isPctMode) return raw; const tot = yearlyTotals[yi]; return tot > 0 ? Math.round((raw / tot) * 1000) / 10 : 0; }), backgroundColor: cat.color, borderRadius: 0, maxBarThickness: 32 }));
+  const trendDatasets = trendCategories.map(cat => ({
+    label: cat.label,
+    data: yearsAsc.map((y, yi) => {
+      const raw = (countByYearCat[y] && countByYearCat[y][cat.key]) || 0;
+      if (!isPctMode) return raw;
+      const tot = yearlyTotals[yi];
+      return tot > 0 ? Math.round((raw / tot) * 1000) / 10 : 0;
+    }),
+    backgroundColor: cat.color,
+    borderRadius: 0,
+    maxBarThickness: 32
+  }));
 
   if (targetScope !== 'pairOnly') createChart('styleYearlyTrend', 'chartStyleYearlyTrend', {
-    type: 'bar', data: { labels: yearsAsc.map(y => `${y}年`), datasets: trendDatasets },
+    type: 'bar',
+    data: { labels: yearsAsc.map(y => `${y}年`), datasets: trendDatasets },
     options: {
-      responsive: true, maintainAspectRatio: false,
+      responsive: true,
+      maintainAspectRatio: false,
       onClick: (evt, elems, chart) => {
         if (!elems.length) return;
         const y = yearsAsc[elems[0].index];
+        const clickedCat = trendCategories[elems[0].datasetIndex];
+        if (styleShiftMode === 'collabSource') {
+          openArchiveCollabActivityModal(`${y}年 「${clickedCat ? clickedCat.label : 'コラボ'}」一覧`, [y], null, clickedCat ? clickedCat.key : null);
+          return;
+        }
         const visibleTrend = trendCategories.map((catObj, idx) => ({ catObj, idx })).filter(({ idx }) => !chart || chart.isDatasetVisible(idx));
         if (styleShiftMode === 'time') visibleTrend.reverse();
         const groups = visibleTrend.map(({ catObj }) => ({ label: catObj.label, color: catObj.color, items: getStyleItems([y], catObj) }));
-        const modeTitleMap = { time: '時間帯別 配信一覧', duration: '枠の長さ別 配信一覧', streamCat: 'カテゴリ別 配信一覧', eventChannel: 'イベント種別 一覧', eventFormat: '開催形式別 イベント一覧', fullType: '動画種別 Full一覧', shortCat: '分類別 Short一覧', setlistType: '種別別 歌唱曲一覧', setlistChorus: 'サイズ別 歌唱曲一覧' };
-        showStyleGroupedModal(`${y}年 ${modeTitleMap[styleShiftMode] || '詳細一覧'}`, groups, (trendCategories[elems[0].datasetIndex] || {}).label || '');
+        const modeTitleMap = {
+          time: '時間帯別 配信一覧',
+          duration: '枠の長さ別 配信一覧',
+          streamCat: 'カテゴリ別 配信一覧',
+          eventChannel: 'イベント種別 一覧',
+          eventFormat: '開催形式別 イベント一覧',
+          fullType: '動画種別 Full一覧',
+          shortCat: '分類別 Short一覧',
+          setlistType: '種別別 歌唱曲一覧',
+          setlistChorus: 'サイズ別 歌唱曲一覧'
+        };
+        showStyleGroupedModal(`${y}年 ${modeTitleMap[styleShiftMode] || '詳細一覧'}`, groups, (clickedCat && clickedCat.label) || '');
       },
-      plugins: { legend: { position: 'bottom', reverse: styleShiftMode === 'time', labels: { font: { size: 10 }, boxWidth: 10 } }, tooltip: { callbacks: { label: ctx => { const yi = ctx.dataIndex, y = yearsAsc[yi], catObj = trendCategories[ctx.datasetIndex], raw = (countByYearCat[y] && catObj && countByYearCat[y][catObj.key]) || 0, tot = yearlyTotals[yi], pct = tot > 0 ? Math.round((raw / tot) * 1000) / 10 : 0; return isPctMode ? `${ctx.dataset.label}: ${pct}%（${raw}${unit}）` : `${ctx.dataset.label}: ${raw}${unit}（${pct}%）`; } } } },
-      scales: { x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } }, y: { stacked: true, beginAtZero: true, max: isPctMode ? 100 : undefined, ticks: { font: { size: 10 }, callback: v => `${v}${dispUnit}` }, grid: { color: '#e2e8f0' } } }
+      plugins: {
+        legend: { position: 'bottom', reverse: styleShiftMode === 'time', labels: { font: { size: 10 }, boxWidth: 10 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const yi = ctx.dataIndex, y = yearsAsc[yi], catObj = trendCategories[ctx.datasetIndex];
+              const raw = (countByYearCat[y] && catObj && countByYearCat[y][catObj.key]) || 0;
+              const tot = yearlyTotals[yi], pct = tot > 0 ? Math.round((raw / tot) * 1000) / 10 : 0;
+              return isPctMode ? `${ctx.dataset.label}: ${pct}%（${raw}${unit}）` : `${ctx.dataset.label}: ${raw}${unit}（${pct}%）`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: { stacked: true, beginAtZero: true, max: isPctMode ? 100 : undefined, ticks: { font: { size: 10 }, callback: v => `${v}${dispUnit}` }, grid: { color: '#e2e8f0' } }
+      }
     }
   });
 }
@@ -649,11 +1091,11 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
       <div class="divide-y divide-purple-200/40 text-xs">
         <div class="grid grid-cols-12 pb-1 text-[10.5px] font-bold text-slate-400 items-center">
           <div class="col-span-5">指標</div>
-          <div class="col-span-3 text-right text-purple-700">${yA}年</div>
+          <div class="col-span-3 text-right text-rose-600">${yA}年</div>
           <div class="col-span-4 text-right text-sky-600 truncate pl-2">${escapeHtml(labelB)}</div>
         </div>
         ${paceRows.map(r => {
-          const clickA = r.actA ? `onclick="triggerArchiveInsightAction('${r.actA}')" class="col-span-3 text-right hover:bg-purple-50/50 rounded px-1 -mx-1 cursor-pointer transition"` : 'class="col-span-3 text-right"';
+          const clickA = r.actA ? `onclick="triggerArchiveInsightAction('${r.actA}')" class="col-span-3 text-right hover:bg-rose-50/50 rounded px-1 -mx-1 cursor-pointer transition"` : 'class="col-span-3 text-right"';
           const clickB = r.actB ? `onclick="triggerArchiveInsightAction('${r.actB}')" class="col-span-4 text-right pl-2 hover:bg-sky-50/50 rounded px-1 -mx-1 cursor-pointer transition"` : 'class="col-span-4 text-right pl-2"';
           return `<div class="py-1.5">
             <div class="grid grid-cols-12 items-baseline">
@@ -828,19 +1270,19 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
       <div class="divide-y divide-purple-200/40 text-xs">
         <div class="grid grid-cols-12 pb-1 text-[10.5px] font-bold text-slate-400 items-center">
           <div class="col-span-4">項目</div>
-          <div class="col-span-4 text-right text-purple-700">${yA}年</div>
+          <div class="col-span-4 text-right text-rose-600">${yA}年</div>
           <div class="col-span-4 text-right text-sky-600 truncate pl-2">${escapeHtml(labelB)}</div>
         </div>
         ${recRows.map(r => {
           const winA = r.valA > r.valB;
           const winB = r.valB > r.valA;
-          const clickA = r.actA ? `onclick="triggerArchiveInsightAction('${r.actA}')" class="col-span-4 text-right pl-1 hover:bg-purple-50/50 rounded px-1 -mx-1 cursor-pointer transition"` : 'class="col-span-4 text-right pl-1"';
+          const clickA = r.actA ? `onclick="triggerArchiveInsightAction('${r.actA}')" class="col-span-4 text-right pl-1 hover:bg-rose-50/50 rounded px-1 -mx-1 cursor-pointer transition"` : 'class="col-span-4 text-right pl-1"';
           const clickB = r.actB ? `onclick="triggerArchiveInsightAction('${r.actB}')" class="col-span-4 text-right pl-2 hover:bg-sky-50/50 rounded px-1 -mx-1 cursor-pointer transition"` : 'class="col-span-4 text-right pl-2"';
           return `<div class="py-1.5">
             <div class="grid grid-cols-12 items-baseline">
               <div class="col-span-4 font-bold text-slate-700 truncate pr-1" title="${escapeHtml(r.title)}">${escapeHtml(r.title)}</div>
               <div ${clickA}>
-                <div class="font-bold font-mono ${winA ? 'text-purple-700' : 'text-slate-800'}">${escapeHtml(r.dispA)}</div>
+                <div class="font-bold font-mono ${winA ? 'text-rose-600' : 'text-slate-800'}">${escapeHtml(r.dispA)}</div>
                 <div class="text-[9.5px] text-slate-400 truncate" title="${escapeHtml(r.subA)}">${escapeHtml(r.subA)}</div>
               </div>
               <div ${clickB}>
@@ -942,8 +1384,8 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
           <span class="font-mono text-slate-400">計${allSongKeys.size}曲</span>
         </div>
         <div class="grid grid-cols-3 gap-1.5 text-center">
-          <button type="button" ${actOnlyA ? `onclick="triggerArchiveInsightAction('${actOnlyA}')"` : ''} class="py-1.5 px-1 rounded-[3px] border border-purple-200/80 hover:bg-purple-50/50 transition ${actOnlyA ? 'cursor-pointer' : 'opacity-60'}">
-            <div class="text-[9.5px] font-bold text-purple-700 truncate">${yA}年のみ</div>
+          <button type="button" ${actOnlyA ? `onclick="triggerArchiveInsightAction('${actOnlyA}')"` : ''} class="py-1.5 px-1 rounded-[3px] border border-rose-200/80 hover:bg-rose-50/50 transition ${actOnlyA ? 'cursor-pointer' : 'opacity-60'}">
+            <div class="text-[9.5px] font-bold text-rose-600 truncate">${yA}年のみ</div>
             <div class="font-mono font-bold text-sm text-slate-900">${onlyASongs.length}<span class="text-[10px] font-normal text-slate-500 ml-0.5">曲</span></div>
           </button>
           <button type="button" ${actShared ? `onclick="triggerArchiveInsightAction('${actShared}')"` : ''} class="py-1.5 px-1 rounded-[3px] border border-indigo-200/80 hover:bg-indigo-50/50 transition ${actShared ? 'cursor-pointer' : 'opacity-60'}">
@@ -960,7 +1402,7 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2 text-[10.5px] font-bold text-slate-500">
           <span>コラボ相手</span>
-          <span class="font-mono"><span class="text-purple-700">${yA}年 ${namesA.length}名</span><span class="text-slate-300 mx-1">/</span><span class="text-sky-600">${escapeHtml(labelB)} ${namesB.length}名</span></span>
+          <span class="font-mono"><span class="text-rose-600">${yA}年 ${namesA.length}名</span><span class="text-slate-300 mx-1">/</span><span class="text-sky-600">${escapeHtml(labelB)} ${namesB.length}名</span></span>
         </div>
         <div class="max-h-52 overflow-y-auto custom-scroll pr-0.5 space-y-2">
           <div class="space-y-1">
@@ -973,7 +1415,7 @@ function renderArchiveRecordDuel(yA, poolB, labelB, matrix) {
 
           <div class="pt-1.5 border-t border-slate-100 space-y-1">
             <div class="flex items-center justify-between text-[10px]">
-              <span class="font-bold text-purple-700">${yA}年のみ</span>
+              <span class="font-bold text-rose-600">${yA}年のみ</span>
               <span class="font-mono font-bold text-slate-500">${onlyACollabs.length}名</span>
             </div>
             <div class="flex flex-wrap gap-1">${renderPartnerTags(onlyACollabs, 'onlyA')}</div>

@@ -1725,3 +1725,36 @@ html.dark #tab-archive .bg-purple-100 {
   color: #e9d5ff !important;
   border-color: #583c87 !important;
 }
+
+html.dark .text-rose-900,
+html.dark .text-rose-800 {
+  color: #fecdd3 !important;
+}
+html.dark .border-rose-200\/80 {
+  border-color: #692338 !important;
+}
+html.dark .hover\:bg-rose-50\/50:hover {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+.ov-year-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  user-select: none;
+}
+.ov-line-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+}

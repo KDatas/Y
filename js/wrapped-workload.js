@@ -1415,6 +1415,118 @@ function drawWorkloadSummaryTableSection(ctx, x, y, w, h, d, th, compact) {
   ctx.fillText(fitCanvasText(ctx, '※配信は実測時間、他は設定時間に基づく試算値。オリジナル曲・カバー曲はFull動画とリリース収録曲を重複統合して算出。', w), x, curY + 7);
 }
 
+function formatCustomSlotAssumptionText(slot) {
+  if (!slot) return '';
+  const unitJa = slot.unit === 'day' ? '日' : (slot.unit === 'week' ? '週' : '月');
+  return `${unitJa}${formatParamNum(slot.count)}回×${formatParamNum(slot.hours)}h`;
+}
+
+function buildWorkloadHighlightAssumptionChips(d, th) {
+  const p = d.params;
+  const chips = [
+    { label: '配信：実測', color: th.isDark ? '#a855f7' : '#9333ea' }
+  ];
+  if (d.origCount > 0 || p.origPerSong > 0) {
+    chips.push({ label: `オリ曲：${formatParamNum(p.origPerSong)}h/曲`, color: '#d946ef' });
+  }
+  if (d.coverCount > 0 || p.coverPerSong > 0) {
+    chips.push({ label: `カバー曲：${formatParamNum(p.coverPerSong)}h/曲`, color: '#3b82f6' });
+  }
+  if (d.shortCount > 0 || p.shortPerVideo > 0) {
+    chips.push({ label: `Short：${formatParamNum(p.shortPerVideo)}h/本`, color: th.isDark ? '#0891b2' : '#06b6d4' });
+  }
+  if (d.liveCount > 0 || p.livePerEvent > 0) {
+    chips.push({ label: `Live：${formatParamNum(p.livePerEvent)}h/回`, color: th.isDark ? '#e11d48' : '#f43f5e' });
+  }
+  if (d.liveGuestCount > 0) {
+    chips.push({ label: `Guest：${formatParamNum(p.liveGuestPerEvent)}h/回`, color: th.isDark ? '#ea580c' : '#f97316' });
+  }
+  if (d.relEventCount > 0) {
+    chips.push({ label: `リリイベ：${formatParamNum(p.relEventPerEvent)}h/回`, color: th.isDark ? '#d97706' : '#f59e0b' });
+  }
+  if (d.tokutenCount > 0) {
+    chips.push({ label: `特典会：${formatParamNum(p.tokutenPerEvent)}h/回`, color: th.isDark ? '#0284c7' : '#0ea5e9' });
+  }
+  if (p.lessonPerMonth > 0 && p.lessonPerSession > 0) {
+    chips.push({ label: `レッスン：月${formatParamNum(p.lessonPerMonth)}回×${formatParamNum(p.lessonPerSession)}h`, color: th.isDark ? '#059669' : '#10b981' });
+  }
+  p.customSlots.forEach((slot, idx) => {
+    const ch = d.customComputedHours[idx] || 0;
+    if (ch <= 0) return;
+    const isAct = slot.category === 'activity';
+    const pairList = isAct ? WORKLOAD_CUSTOM_COLORS.activity : WORKLOAD_CUSTOM_COLORS.private;
+    const pair = pairList[idx % pairList.length];
+    const name = String(slot.name || '').trim() || (isAct ? `その他活動${idx + 1}` : `私生活${idx + 1}`);
+    chips.push({
+      label: `${name}：${formatCustomSlotAssumptionText(slot)}`,
+      color: th.isDark ? pair.dark : pair.light
+    });
+  });
+  chips.push({ label: `睡眠：1日${formatParamNum(p.sleepPerDay)}h`, color: '#6366f1' });
+  return chips;
+}
+
+function drawWorkloadHighlightAssumptionsStrip(ctx, x, y, w, d, th, compact) {
+  const fontFam = '"Inter", "Noto Sans JP", sans-serif';
+  const chips = buildWorkloadHighlightAssumptionChips(d, th);
+  const tagLabel = '計算の想定数値';
+  const fontPx = compact ? 10.2 : 11.4;
+  const lineH = compact ? 18 : 20;
+  const padX = compact ? 9 : 12;
+  const padY = compact ? 5 : 6;
+
+  ctx.font = `700 ${compact ? 9.8 : 10.8}px ${fontFam}`;
+  const hdrBadgeW = ctx.measureText(tagLabel).width + 14;
+  const firstLineStartX = x + padX + hdrBadgeW + 10;
+  const nextLineStartX = x + padX;
+  const maxRightX = x + w - padX;
+
+  ctx.font = `700 ${fontPx}px ${fontFam}`;
+  const placed = [];
+  let curX = firstLineStartX;
+  let lineIdx = 0;
+
+  chips.forEach(ch => {
+    const itemW = 11 + ctx.measureText(ch.label).width + (compact ? 10 : 14);
+    if (curX + itemW > maxRightX && curX > (lineIdx === 0 ? firstLineStartX : nextLineStartX)) {
+      lineIdx += 1;
+      curX = nextLineStartX;
+    }
+    placed.push({ ...ch, px: curX, lineIdx });
+    curX += itemW;
+  });
+
+  const totalLines = lineIdx + 1;
+  const boxH = padY * 2 + totalLines * lineH;
+  fillStrokeCard(ctx, x, y, w, boxH, 5, th.breakdownBoxBg, th.gridLine, 1);
+
+  // 左端「計算の想定数値」ラベルピル
+  const hdrBadgeH = compact ? 16 : 18;
+  const hdrBadgeY = y + padY + (lineH - hdrBadgeH) / 2;
+  fillStrokeCard(ctx, x + padX, hdrBadgeY, hdrBadgeW, hdrBadgeH, 3.5, th.badgeBg, null, 0);
+  ctx.fillStyle = th.badgeText;
+  ctx.font = `700 ${compact ? 9.8 : 10.8}px ${fontFam}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tagLabel, x + padX + hdrBadgeW / 2, hdrBadgeY + hdrBadgeH / 2 + 0.5);
+
+  // 各項目の想定数値チップ
+  ctx.font = `700 ${fontPx}px ${fontFam}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  placed.forEach(item => {
+    const cy = y + padY + item.lineIdx * lineH + lineH / 2;
+    const dotCol = (!th.isDark && typeof softenColorForLightMode === 'function')
+      ? softenColorForLightMode(item.color)
+      : item.color;
+    fillStrokeCard(ctx, item.px, cy - 4, 8, 8, 2, dotCol, null, 0);
+    ctx.fillStyle = th.ink1;
+    ctx.fillText(item.label, item.px + 11, cy + 0.5);
+  });
+
+  return y + boxH;
+}
+
 function drawWrappedWorkloadCanvas(canvas, d) {
   const th = buildWorkloadCanvasTheme(FLAT_RESULT_THEMES[wrappedTheme === 'dark' ? 'dark' : 'light']);
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
@@ -1484,7 +1596,7 @@ function drawWrappedWorkloadCanvas(canvas, d) {
       sub1: isAnnualUnit
         ? `1日あたり ${d.sleepItem.dailyHM}（丸${d.sleepItem.daysEquiv.toFixed(1)}日分）`
         : `${periodPrefix} ${formatWorkloadHoursVal(d.sleepItem.hours)}h（丸${d.sleepItem.daysEquiv.toFixed(1)}日分）`,
-      sub2: `設定：1日 ${formatParamNum(d.params.sleepPerDay)}h × ${d.spanDays.toLocaleString()}日`
+      sub2: `想定：1日 ${formatParamNum(d.params.sleepPerDay)}h × ${d.spanDays.toLocaleString()}日`
     },
     ...(hasPriv ? [{
       label: `私生活（${privNamesStr}）`,
@@ -1497,7 +1609,7 @@ function drawWrappedWorkloadCanvas(canvas, d) {
       sub1: isAnnualUnit
         ? `1日あたり ${d.privateCustomDailyHM}（丸${d.privateCustomDaysEquiv.toFixed(1)}日分）`
         : `${periodPrefix} ${formatWorkloadHoursVal(d.privateCustomTotalHours)}h（丸${d.privateCustomDaysEquiv.toFixed(1)}日分）`,
-      sub2: d.privateCustomItems.map(pi => `${pi.shortLabel} ${formatWorkloadHoursVal(pi.hours)}h`).join(' ／ ')
+      sub2: `想定：${d.params.customSlots.map((sl, si) => (d.customComputedHours[si] > 0 && sl.category === 'private') ? `${(String(sl.name || '').trim() || `私生活${si + 1}`)} ${formatCustomSlotAssumptionText(sl)}` : '').filter(Boolean).join(' ／ ')}`
     }] : []),
     d.isOverflow
       ? {
@@ -1560,7 +1672,17 @@ function drawWrappedWorkloadCanvas(canvas, d) {
     });
   }
 
-  const gridTop = Math.round(kpiBottomY + (isLandscape ? 18 : 14));
+  const assumeStripBottomY = drawWorkloadHighlightAssumptionsStrip(
+    ctx,
+    pad,
+    Math.round(kpiBottomY + (isLandscape ? 9 : 8)),
+    contentW,
+    d,
+    th,
+    !isLandscape
+  );
+
+  const gridTop = Math.round(assumeStripBottomY + (isLandscape ? 14 : 11));
   const footDivY = H - (isLandscape ? 32 : 30) + 0.5;
   const availH = footDivY - gridTop - (isLandscape ? 10 : 8);
 
@@ -1571,7 +1693,7 @@ function drawWrappedWorkloadCanvas(canvas, d) {
     const rightX = divX + colPad;
     const rightW = W - pad - rightX;
 
-    const topLeftH = 304;
+    const topLeftH = 292;
     const rowPad = 16;
     const midLeftY = Math.round(gridTop + topLeftH + rowPad) + 0.5;
     const botLeftY = midLeftY + rowPad;
@@ -1591,11 +1713,11 @@ function drawWrappedWorkloadCanvas(canvas, d) {
     ctx.lineTo(W - pad, footDivY);
     ctx.stroke();
   } else {
-    const sec1H = 228;
-    const padY = 10;
+    const sec1H = 220;
+    const padY = 9;
     const divY1 = Math.round(gridTop + sec1H + padY) + 0.5;
     const sec2Y = divY1 + padY;
-    const sec2H = 316;
+    const sec2H = 298;
     const divY2 = Math.round(sec2Y + sec2H + padY) + 0.5;
     const sec3Y = divY2 + padY;
 
