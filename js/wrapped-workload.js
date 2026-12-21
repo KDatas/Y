@@ -245,7 +245,7 @@ function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, is
     const k = normalizeSongCrossKey(v.title);
     if (!k) return;
     allFullKeySet.add(k);
-    if (/original|オリジナル/i.test(String(v.type || '')) || hasYukimiComposerName(v.composer)) {
+    if (hasYukimiComposerName(v.composer)) {
       allOrigKeySet.add(k);
     }
   });
@@ -302,7 +302,7 @@ function collectUnifiedOriginalAndCoverSongs(releasesInPeriod, fullsInPeriod, is
     const cleanT = cleanSingleLineField(v.title || '(無題)');
     const k = normalizeSongCrossKey(cleanT);
     if (k) periodFullKeySet.add(k);
-    const isOrig = /original|オリジナル/i.test(String(v.type || '')) || hasYukimiComposerName(v.composer) || (k && allOrigKeySet.has(k));
+    const isOrig = hasYukimiComposerName(v.composer) || (k && allOrigKeySet.has(k));
     const alsoInPeriodRel = k && periodRelTrackMap.has(k);
     const rec = {
       title: cleanT,
@@ -782,11 +782,11 @@ function renderWorkloadSimBarUI(d) {
         <button type="button" onclick="closeWorkloadSongDetail(event)" class="w-6 h-6 rounded-full hover:bg-purple-100 text-slate-400 hover:text-purple-700 font-bold text-sm flex items-center justify-center cursor-pointer" title="閉じる">×</button>
       </div>
       <div class="space-y-1">
-        <div class="font-bold text-fuchsia-600">● オリジナル曲 計 ${ss.origList.length}曲（Full動画 ${ss.origFullCount} ＋ リリース新録 ${ss.origRelOnlyCount}）:</div>
+        <div class="font-bold text-fuchsia-600">● オリジナル曲（Music: 雪見） 計 ${ss.origList.length}曲（Full ${ss.origFullCount} ＋ 新録 ${ss.origRelOnlyCount}）:</div>
         <div class="flex flex-wrap gap-1">${renderSongChips(ss.origList, '該当なし')}</div>
       </div>
       <div class="space-y-1 pt-1.5 border-t border-slate-200/60">
-        <div class="font-bold text-blue-600">● カバー曲 計 ${ss.coverList.length}曲（Full動画 ${ss.coverFullCount} ＋ リリース新録 ${ss.coverRelOnlyCount}）:</div>
+        <div class="font-bold text-blue-600">● カバー曲（他者作曲含む） 計 ${ss.coverList.length}曲（Full ${ss.coverFullCount} ＋ 新録 ${ss.coverRelOnlyCount}）:</div>
         <div class="flex flex-wrap gap-1">${renderSongChips(ss.coverList, '該当なし')}</div>
       </div>
       ${ss.mergedOrPriorExcluded.length > 0 ? `
@@ -861,7 +861,7 @@ function renderWorkloadSimBarUI(d) {
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="toggleWorkloadSimCollapse()" class="inline-flex items-center gap-1 font-bold text-slate-800 hover:text-purple-700 cursor-pointer">
           <span class="text-[10px] text-purple-700">${workloadSimCollapsed ? '▶' : '▼'}</span>
-          <span>想定作業時間の設定（黄色枠は自由に変更可・PNG画像には写りません）</span>
+          <span>想定作業時間の設定</span>
         </button>
         <span id="wlSimHdrSummary" class="wl-sim-summary-pill px-2 py-0.5 rounded-[3px] font-mono font-bold text-[10.5px]">${escapeHtml(summaryHdrTxt)}</span>
       </div>
@@ -884,8 +884,8 @@ function renderWorkloadSimBarUI(d) {
         ${simCardHtml(colOf('#f59e0b', '#d97706'), 'リリイベ', 'wlSimRes-relevent', `${formatWorkloadHoursVal(byKey.relevent.hours)}h (${byKey.relevent.pct.toFixed(1)}%)`, numInp('relEventPerEvent', 2, p.relEventPerEvent, `${d.relEventCount}回 × 1回`))}
         ${simCardHtml(colOf('#0ea5e9', '#0284c7'), '特典会', 'wlSimRes-tokuten', `${formatWorkloadHoursVal(byKey.tokuten.hours)}h (${byKey.tokuten.pct.toFixed(1)}%)`, numInp('tokutenPerEvent', 1, p.tokutenPerEvent, `${d.tokutenCount}回 × 1回`))}
         ${simCardHtml(colOf('#6366f1', '#6366f1'), '睡眠', 'wlSimRes-sleep', `${formatWorkloadHoursVal(d.sleepItem.hours)}h (${d.sleepItem.pct.toFixed(1)}%)`, numInp('sleepPerDay', 0.5, p.sleepPerDay, `${d.spanDays}日 × 1日`))}
-        ${simCardHtml(colOf('#d946ef', '#d946ef'), 'オリジナル曲', 'wlSimRes-orig', `${formatWorkloadHoursVal(byKey.orig.hours)}h (${byKey.orig.pct.toFixed(1)}%)`, numInp('origPerSong', 5, p.origPerSong, origSubLabel, 'Full動画のOriginal曲＋リリース収録オリジナル曲（重複統合済）'))}
-        ${simCardHtml(colOf('#3b82f6', '#3b82f6'), 'カバー曲', 'wlSimRes-cover', `${formatWorkloadHoursVal(byKey.cover.hours)}h (${byKey.cover.pct.toFixed(1)}%)`, numInp('coverPerSong', 2, p.coverPerSong, coverSubLabel, 'Fullカバー動画＋リリース収録の新録カバー曲（重複統合済）'))}
+        ${simCardHtml(colOf('#d946ef', '#d946ef'), 'オリジナル曲', 'wlSimRes-orig', `${formatWorkloadHoursVal(byKey.orig.hours)}h (${byKey.orig.pct.toFixed(1)}%)`, numInp('origPerSong', 5, p.origPerSong, origSubLabel, 'Musicが雪見の楽曲（Full動画＋リリース統合）'))}
+        ${simCardHtml(colOf('#3b82f6', '#3b82f6'), 'カバー曲', 'wlSimRes-cover', `${formatWorkloadHoursVal(byKey.cover.hours)}h (${byKey.cover.pct.toFixed(1)}%)`, numInp('coverPerSong', 2, p.coverPerSong, coverSubLabel, 'カバー曲および他者作曲の楽曲（Full動画＋リリース統合）'))}
         ${simCardHtml(colOf('#06b6d4', '#0891b2'), 'Short動画', 'wlSimRes-short', `${formatWorkloadHoursVal(byKey.short.hours)}h (${byKey.short.pct.toFixed(1)}%)`, numInp('shortPerVideo', 0.5, p.shortPerVideo, `${d.shortCount}本 × 1本`))}
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
@@ -1214,7 +1214,7 @@ function drawWorkload24hGroupedSection(ctx, x, y, w, h, d, th, compact) {
 
 function drawWorkloadActivityRankingSection(ctx, x, y, w, h, d, th, compact) {
   const fontFam = '"Inter", "Noto Sans JP", sans-serif';
-  drawWorkloadSectionTitle(ctx, x, y, w, '活動・制作時間の内訳ランキング（睡眠・私生活を除く活動比率）', `活動合計 ${formatWorkloadHoursVal(d.activityTotalHours)}h（丸${d.activityDaysEquiv.toFixed(1)}日分）＝ 100%`, th, compact);
+  drawWorkloadSectionTitle(ctx, x, y, w, '活動・制作時間の内訳ランキング', `活動合計 ${formatWorkloadHoursVal(d.activityTotalHours)}h（丸${d.activityDaysEquiv.toFixed(1)}日分）＝ 100%`, th, compact);
   const ranked = d.activityItems.filter(it => it.hours > 0).slice().sort((a, b) => b.hours - a.hours);
   const bodyTop = y + (compact ? 26 : 34);
   const bodyH = h - (bodyTop - y);
@@ -1412,7 +1412,7 @@ function drawWorkloadSummaryTableSection(ctx, x, y, w, h, d, th, compact) {
   ctx.font = `600 ${compact ? 9.5 : 10.4}px ${fontFam}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(fitCanvasText(ctx, '※配信は実測時間、他は設定時間に基づく試算値。オリジナル曲・カバー曲はFull動画とリリース収録曲を重複統合して算出。', w), x, curY + 7);
+  ctx.fillText(fitCanvasText(ctx, '※配信は実測時間、他は想定時間による試算値。', w), x, curY + 7);
 }
 
 function formatCustomSlotAssumptionText(slot) {

@@ -1447,3 +1447,14 @@ function renderCalModalReleaseThumbHtml(thumbPath, title = '', thumbPos = '', re
     </span>
   </button>`;
 }
+
+function renderModalTwoLineDateTimeHtml(rawDateStr) {
+  const str = String(rawDateStr || '').trim();
+  if (!str) return '-';
+  const spIdx = str.indexOf(' ');
+  if (spIdx === -1) return escapeHtml(str);
+  const datePart = str.slice(0, spIdx).trim();
+  const timePart = str.slice(spIdx + 1).trim();
+  if (!timePart) return escapeHtml(datePart);
+  return `<div class="leading-tight">${escapeHtml(datePart)}</div><div class="text-[10.5px] text-slate-400 leading-tight mt-0.5">${escapeHtml(timePart)}</div>`;
+}

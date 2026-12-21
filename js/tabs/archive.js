@@ -48,22 +48,49 @@ function syncArchiveStyleSubModeButtonsUI() {
   });
 }
 
+let _archiveCollabModalCtx = null;
+
+function toggleArchiveCollabModalSort() {
+  if (!_archiveCollabModalCtx) return;
+  _archiveCollabModalCtx.sortDir = _archiveCollabModalCtx.sortDir === 'asc' ? 'desc' : 'asc';
+  renderArchiveCollabActivityModalBody();
+}
+
 function openArchiveCollabActivityModal(modalTitle, targetYears, monthFilter = null, sourceKeyFilter = null) {
+  _archiveCollabModalCtx = {
+    modalTitle,
+    targetYears: Array.isArray(targetYears) ? targetYears.slice() : [],
+    monthFilter,
+    sourceKeyFilter,
+    sortDir: 'desc'
+  };
+  renderArchiveCollabActivityModalBody();
+}
+
+function renderArchiveCollabActivityModalBody() {
+  if (!_archiveCollabModalCtx) return;
+  const { modalTitle, targetYears, monthFilter, sourceKeyFilter, sortDir } = _archiveCollabModalCtx;
   const ySet = new Set(targetYears);
   const matchMonth = x => monthFilter === null || x.month === monthFilter;
   const rows = [];
+  const catCounts = { stream: 0, full: 0, short: 0, release: 0, singing: 0 };
 
   if (!sourceKeyFilter || sourceKeyFilter === 'stream') {
     (appData.streams || []).forEach(s => {
       if (!s || s.isError || !ySet.has(s.year) || !matchMonth(s)) return;
       const ps = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(s) : [];
       if (!ps.length) return;
+      catCounts.stream += 1;
+      const subTags = (s.tags || []).filter(t => t && t !== 'コラボ');
+      const tagBadges = [
+        renderColoredBadge('配信', '#9333ea'),
+        ...subTags.map(t => renderColoredBadge(t, getStreamCatColor(t)))
+      ].join('');
       rows.push({
         sortKey: String(s.sortKey || ''),
         dateStr: s.dateStr || '',
-        kindLabel: '配信コラボ',
-        kindColor: '#9333ea',
-        title: cleanSingleLineField(s.title || '(無題)'),
+        typeBadgesHtml: `<div class="flex flex-wrap items-center gap-1">${tagBadges}</div>`,
+        titleHtml: `<div class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(cleanSingleLineField(s.title || '(無題)'))}</div>`,
         partnersStr: ps.join(', '),
         onclickJs: `closeDetailModal(); openDirectRecordDetail('stream', appData.streams.find(x => x._uid === '${escapeJsAttr(s._uid)}'))`
       });
@@ -75,12 +102,13 @@ function openArchiveCollabActivityModal(modalTitle, targetYears, monthFilter = n
       if (!v || isFullVideoExcluded(v) || !ySet.has(v.year) || !matchMonth(v)) return;
       const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : [];
       if (!ps.length) return;
+      catCounts.full += 1;
+      const tp = String(v.type || 'Collab').trim() || 'Collab';
       rows.push({
         sortKey: String(v.sortKey || ''),
         dateStr: v.dateStr || '',
-        kindLabel: 'Fullコラボ',
-        kindColor: '#7c3aed',
-        title: cleanSingleLineField(v.title || '(無題)'),
+        typeBadgesHtml: renderColoredBadge(`Full · ${tp}`, getFullTypeColor(tp)),
+        titleHtml: `<div class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(cleanSingleLineField(v.title || '(無題)'))}</div>`,
         partnersStr: ps.join(', '),
         onclickJs: `closeDetailModal(); openSingleVideoModal('full', '${escapeJsAttr(v._uid)}')`
       });
@@ -92,14 +120,49 @@ function openArchiveCollabActivityModal(modalTitle, targetYears, monthFilter = n
       if (!v || v.isExcluded || !ySet.has(v.year) || !matchMonth(v)) return;
       const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : [];
       if (!ps.length) return;
+      catCounts.short += 1;
+      const cat = String(v.category || 'Shortのみ').trim() || 'Shortのみ';
       rows.push({
         sortKey: String(v.sortKey || ''),
         dateStr: v.dateStr || '',
-        kindLabel: 'Shortコラボ',
-        kindColor: '#2563eb',
-        title: cleanSingleLineField(v.title || '(無題)'),
+        typeBadgesHtml: renderColoredBadge(`Short · ${cat}`, getShortCatColor(cat)),
+        titleHtml: `<div class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(cleanSingleLineField(v.title || '(無題)'))}</div>`,
         partnersStr: ps.join(', '),
         onclickJs: `closeDetailModal(); openSingleVideoModal('short', '${escapeJsAttr(v._uid)}')`
+      });
+    });
+  }
+
+  if (!sourceKeyFilter || sourceKeyFilter === 'release') {
+    (appData.releases || []).forEach(rel => {
+      if (!rel || rel.isExcluded || !ySet.has(rel.year) || !matchMonth(rel)) return;
+      const tp = String(rel.type || 'Album').trim() || 'Album';
+      const cleanRelTitle = cleanSingleLineField(rel.title || '(無題)');
+      const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+      tracks.forEach((tr, idx) => {
+        const ps = splitPersonNames(tr.collab || '')
+          .map(n => cleanSingleLineField(n))
+          .filter(c => c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c));
+        if (!ps.length) return;
+        catCounts.release += 1;
+        const ordLbl = typeof formatReleaseTrackOrderLabel === 'function' ? formatReleaseTrackOrderLabel(tr.order, idx + 1) : '';
+        const isSameSingle = tracks.length === 1 && normalizeSongCrossKey(tr.title) === normalizeSongCrossKey(cleanRelTitle);
+        const typeBadges = [
+          renderColoredBadge(`Release · ${tp}`, getReleaseTypeColor(tp)),
+          (!isSameSingle && ordLbl) ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/80 font-mono text-[10px] font-bold">${escapeHtml(ordLbl)}</span>` : '',
+          typeof renderReleaseTrackEditionBadge === 'function' ? renderReleaseTrackEditionBadge(!!tr.isCdOnly, false) : ''
+        ].filter(Boolean).join('');
+        const titleBlock = isSameSingle
+          ? `<div class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(tr.title)}</div>`
+          : `<div class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(tr.title)}</div><div class="text-[10px] text-slate-400 truncate max-w-[18rem]">収録：${escapeHtml(cleanRelTitle)}</div>`;
+        rows.push({
+          sortKey: `${String(rel.sortKey || '')}_${String(idx + 1).padStart(2, '0')}`,
+          dateStr: rel.dateStr || '',
+          typeBadgesHtml: `<div class="flex flex-wrap items-center gap-1">${typeBadges}</div>`,
+          titleHtml: titleBlock,
+          partnersStr: ps.join(', '),
+          onclickJs: `closeDetailModal(); openSingleReleaseModal('${escapeJsAttr(rel._uid)}')`
+        });
       });
     });
   }
@@ -113,7 +176,9 @@ function openArchiveCollabActivityModal(modalTitle, targetYears, monthFilter = n
     const sessMap = new Map();
     (appData.setlist || []).forEach(r => {
       if (!r || isSetlistRowExcluded(r) || !ySet.has(r.year) || !matchMonth(r) || !r.collab) return;
-      const ps = splitPersonNames(r.collab).map(n => cleanSingleLineField(n)).filter(c => c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c));
+      const ps = splitPersonNames(r.collab)
+        .map(n => cleanSingleLineField(n))
+        .filter(c => c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c));
       if (!ps.length) return;
       const dPart = String(r.dateStr || '').split(' ')[0];
       if (!sourceKeyFilter && dPart && streamCollabDates.has(dPart)) return;
@@ -124,23 +189,58 @@ function openArchiveCollabActivityModal(modalTitle, targetYears, monthFilter = n
       ps.forEach(p => sessMap.get(sKey).partners.add(p));
     });
     sessMap.forEach(({ r, partners }) => {
+      catCounts.singing += 1;
+      const normTp = normalizeSetlistType(r.type || '歌枠');
       rows.push({
         sortKey: String(r.sortKey || ''),
         dateStr: r.dateStr || '',
-        kindLabel: normalizeSetlistType(r.type || '歌枠'),
-        kindColor: getSetlistTypeColor(r.type),
-        title: cleanSingleLineField(r.streamTitle || r.title || '(無題)'),
+        typeBadgesHtml: renderColoredBadge(`Setlist · ${normTp}`, getSetlistTypeColor(normTp)),
+        titleHtml: `<div class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(cleanSingleLineField(r.streamTitle || r.title || '(無題)'))}</div>`,
         partnersStr: Array.from(partners).join(', '),
         onclickJs: `closeDetailModal(); switchTab('singing')`
       });
     });
   }
 
-  rows.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+  rows.sort((a, b) => sortDir === 'asc'
+    ? a.sortKey.localeCompare(b.sortKey)
+    : b.sortKey.localeCompare(a.sortKey));
+
+  const dateArrow = sortDir === 'asc' ? ' ↑' : ' ↓';
+  const summaryParts = [
+    catCounts.stream > 0 ? `配信 ${catCounts.stream}` : '',
+    catCounts.full > 0 ? `Full ${catCounts.full}` : '',
+    catCounts.short > 0 ? `Short ${catCounts.short}` : '',
+    catCounts.release > 0 ? `Release ${catCounts.release}` : '',
+    catCounts.singing > 0 ? `Setlist ${catCounts.singing}` : ''
+  ].filter(Boolean);
+  const countHeaderStr = (!sourceKeyFilter && summaryParts.length > 1)
+    ? `${rows.length}件（${summaryParts.join(' / ')}）`
+    : `${rows.length}件`;
+
   const bodyHtml = rows.length
-    ? `<div class="sec-table-wrap overflow-x-auto custom-scroll"><table class="detail-modal-table w-full text-left text-xs"><thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap"><tr><th class="py-1.5 px-2.5">日付</th><th class="py-1.5 px-2.5">区分</th><th class="py-1.5 px-2.5">タイトル</th><th class="py-1.5 px-2.5">コラボ相手</th></tr></thead><tbody class="divide-y divide-slate-100">${rows.map(it => `<tr onclick="${it.onclickJs}" class="hover:bg-purple-50/40 cursor-pointer"><td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(it.dateStr)}</td><td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(it.kindLabel, it.kindColor)}</td><td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(it.title)}</td><td class="py-1.5 px-2.5 whitespace-nowrap">${renderCollabPartnerBadge(it.partnersStr)}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+        <table class="detail-modal-table w-full text-left text-xs">
+          <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2.5 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleArchiveCollabModalSort()">日時${dateArrow}</th>
+              <th class="py-1.5 px-2.5">種別</th>
+              <th class="py-1.5 px-2.5">タイトル</th>
+              <th class="py-1.5 px-2.5">コラボ相手</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(it => `<tr onclick="${it.onclickJs}" class="hover:bg-purple-50/40 cursor-pointer">
+              <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(it.dateStr)}</td>
+              <td class="py-1.5 px-2.5 whitespace-nowrap">${it.typeBadgesHtml}</td>
+              <td class="py-1.5 px-2.5 detail-title-cell">${it.titleHtml}</td>
+              <td class="py-1.5 px-2.5 whitespace-nowrap">${renderCollabPartnerBadge(it.partnersStr)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`
     : '<div class="py-8 text-center text-slate-400">該当するコラボデータがありません</div>';
-  openDetailModal(modalTitle, `${rows.length}件`, bodyHtml);
+  openDetailModal(modalTitle, countHeaderStr, bodyHtml);
 }
 
 function renderArchiveSection() { renderArchiveComparison(); }
@@ -603,6 +703,7 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
       { key: 'stream',  label: '配信コラボ',       color: '#9333ea' },
       { key: 'full',    label: 'Full動画コラボ',   color: '#7c3aed' },
       { key: 'short',   label: 'Short動画コラボ',  color: '#2563eb' },
+      { key: 'release', label: 'リリース曲コラボ', color: '#c026d3' },
       { key: 'singing', label: '歌枠・LIVEコラボ', color: '#f59e0b' }
     ];
     const streamCollabDates = new Set();
@@ -625,6 +726,19 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
       if (typeof getVideoCollabPartners === 'function' && getVideoCollabPartners(v).length > 0) {
         countByYearCat[v.year].short = (countByYearCat[v.year].short || 0) + 1;
       }
+    });
+    (appData.releases || []).forEach(rel => {
+      if (!rel || rel.isExcluded || !countByYearCat[rel.year]) return;
+      const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+      tracks.forEach(tr => {
+        const ps = splitPersonNames(tr.collab || '').filter(n => {
+          const c = cleanSingleLineField(n);
+          return c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c);
+        });
+        if (ps.length > 0) {
+          countByYearCat[rel.year].release = (countByYearCat[rel.year].release || 0) + 1;
+        }
+      });
     });
     const seenSl = new Set();
     (appData.setlist || []).forEach(r => {
@@ -949,8 +1063,11 @@ function collectArchiveYearCollabCounts(yearsList) {
   });
 
   (appData.releases || []).forEach(rel => {
-    if (!rel || rel.isExcluded || !ySet.has(rel.year) || typeof getReleaseCollabPartners !== 'function') return;
-    getReleaseCollabPartners(rel).forEach(n => addPartner(n, 1));
+    if (!rel || rel.isExcluded || !ySet.has(rel.year)) return;
+    const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+    tracks.forEach(tr => {
+      splitPersonNames(tr.collab || '').forEach(n => addPartner(n, 1));
+    });
   });
 
   return counts;

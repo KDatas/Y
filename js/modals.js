@@ -443,7 +443,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                 : '<span class="text-slate-300">-</span>';
               return `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(s.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell"><div class="flex items-center gap-1.5 flex-wrap"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>${renderCollabPartnerBadge(s.collab)}${renderStreamLinkBadge(s, false)}</div>${s.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(s.note))}</div>` : ''}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
                 ${hasAnySetlist ? `<td class="py-1.5 px-2 whitespace-nowrap">${slBtnHtml}</td>` : ''}
@@ -536,7 +536,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                     : renderColoredBadge(v.category || 'Shortのみ', getShortCatColor(v.category)));
               return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
                 <td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(v.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell">${titleHtml}${v.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(v.note))}</div>` : ''}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${badgeHtml}</td>
                 <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">${escapeHtml(normalizeOneLineText(v.composer || '-'))}</td>
@@ -792,7 +792,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const cleanStream = normalizeOneLineText(r.streamTitle);
               const ordTxt = hasValidTrackOrder(r) ? formatTrackOrderBadge(r) : '-';
               return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(r.dateStr)}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(r.dateStr)}</td>
                 ${showOrderCol ? `<td class="py-1.5 px-2 font-mono text-center text-[11px] font-bold ${hasValidTrackOrder(r) ? 'text-purple-700' : 'text-slate-300'}">${escapeHtml(ordTxt)}</td>` : ''}
                 <td class="py-1.5 px-2 detail-title-cell">
                   <div class="flex items-center gap-1.5 flex-wrap">
@@ -841,7 +841,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const cleanTitle = normalizeOneLineText(s.streamTitle);
               const colTxt = (s.collabs && s.collabs.length) ? s.collabs.join(', ') : '';
               return `<tr class="hover:bg-purple-50/40">
-                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
+                <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(s.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div></td>
                 ${showCollabCol ? `<td class="py-1.5 px-2 whitespace-nowrap">${colTxt ? `<span class="text-slate-600">${escapeHtml(colTxt)}</span>` : '<span class="text-slate-300">-</span>'}</td>` : ''}
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(s.type, getSetlistTypeColor(s.type))}</td>

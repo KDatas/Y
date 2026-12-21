@@ -263,6 +263,21 @@ function buildMonthlyMatrix(years) {
     if (!isTokutenkaiEvent(e)) matrix[e.year].summaryEvents[mi] += 1;
   });
 
+  (appData.releases || []).forEach(rel => {
+    if (!rel || rel.isExcluded || !matrix[rel.year] || rel.month < 1 || rel.month > 12) return;
+    const mi = rel.month - 1;
+    const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+    tracks.forEach(tr => {
+      const ps = splitPersonNames(tr.collab || '').filter(n => {
+        const c = cleanSingleLineField(n);
+        return c && !/^(-|－)$/.test(c) && !/^(雪見|yukimi|ゆきみ)$/i.test(c);
+      });
+      if (ps.length > 0) {
+        matrix[rel.year].collab[mi] += 1;
+      }
+    });
+  });
+
   return matrix;
 }
 
@@ -285,7 +300,7 @@ function renderOverviewChartLineSummaryUI(cfg, matrix, mDivByYear, chartInstance
 
   visibleYears.sort((a, b) => b - a);
   const dark = isDarkMode();
-  const compactMode = visibleYears.length >= 3;
+  const compactMode = visibleYears.length >= 2;
 
   wrap.innerHTML = visibleYears.map(y => {
     const arr = (matrix[y] && matrix[y][cfg.key]) || [];

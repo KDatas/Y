@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=106" />
+  <link rel="stylesheet" href="./css/style.css?v=107" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -180,27 +180,21 @@
          TAB 1: 年間推移（浮きボックスを廃止し、すべて線で区分）
          =================================================================== -->
     <section id="tab-overview" class="space-y-5">
-      <div class="pb-3 sec-divider-b flex flex-col gap-2.5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-bold text-slate-800">月別推移</h2>
-            <span class="text-[10.5px] text-slate-400 font-semibold">折れ線（比較年）を一括で全グラフに表示・切替できます</span>
+      <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-slate-800">月別推移</h2>
+        <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
+          <div id="ovYearBatchBar" class="flex flex-wrap items-center gap-1">
+            <div id="ovYearBatchPills" class="flex flex-wrap items-center gap-1"></div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <div class="seg-wrap" title="過去年ラインの一括プリセット切替">
-              <button type="button" id="ovYearPresetBtn-default" onclick="setOverviewAllYearsState('default')" class="seg-btn-on">前年のみ</button>
-              <button type="button" id="ovYearPresetBtn-all" onclick="setOverviewAllYearsState('all')" class="seg-btn-off">全年</button>
-              <button type="button" id="ovYearPresetBtn-none" onclick="setOverviewAllYearsState('none')" class="seg-btn-off">OFF</button>
-            </div>
-            <div class="seg-wrap">
-              <button type="button" id="ovModeBtn-compare" onclick="setOverviewChartMode('compare')" class="seg-btn-on">月別</button>
-              <button type="button" id="ovModeBtn-cumulative" onclick="setOverviewChartMode('cumulative')" class="seg-btn-off">累計</button>
-            </div>
+          <div class="seg-wrap" title="比較年ラインの一括切替">
+            <button type="button" id="ovYearPresetBtn-default" onclick="setOverviewAllYearsState('default')" class="seg-btn-on">前年のみ</button>
+            <button type="button" id="ovYearPresetBtn-all" onclick="setOverviewAllYearsState('all')" class="seg-btn-off">全年</button>
+            <button type="button" id="ovYearPresetBtn-none" onclick="setOverviewAllYearsState('none')" class="seg-btn-off">OFF</button>
           </div>
-        </div>
-        <div id="ovYearBatchBar" class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[10.5px] font-bold text-slate-500 mr-0.5">比較年を一括表示：</span>
-          <div id="ovYearBatchPills" class="flex flex-wrap items-center gap-1.5"></div>
+          <div class="seg-wrap">
+            <button type="button" id="ovModeBtn-compare" onclick="setOverviewChartMode('compare')" class="seg-btn-on">月別</button>
+            <button type="button" id="ovModeBtn-cumulative" onclick="setOverviewChartMode('cumulative')" class="seg-btn-off">累計</button>
+          </div>
         </div>
       </div>
 
@@ -211,7 +205,7 @@
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 配信回数</h3>
             <span id="ovStreamsBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700"></span>
           </div>
-          <div id="ovStreamsLineStats" class="flex flex-wrap items-center gap-1.5 mb-2 empty:hidden"></div>
+          <div id="ovStreamsLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
           <div class="h-56"><canvas id="chartOvStreams"></canvas></div>
         </div>
 
@@ -220,7 +214,7 @@
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 配信時間 (h)</h3>
             <span id="ovHoursBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700"></span>
           </div>
-          <div id="ovHoursLineStats" class="flex flex-wrap items-center gap-1.5 mb-2 empty:hidden"></div>
+          <div id="ovHoursLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
           <div class="h-56"><canvas id="chartOvHours"></canvas></div>
         </div>
       </div>
@@ -232,7 +226,7 @@
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 歌枠数</h3>
             <span id="ovSingingBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-amber-50 text-amber-700"></span>
           </div>
-          <div id="ovSingingLineStats" class="flex flex-wrap items-center gap-1.5 mb-2 empty:hidden"></div>
+          <div id="ovSingingLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
           <div class="h-56"><canvas id="chartOvSinging"></canvas></div>
         </div>
 
@@ -241,7 +235,7 @@
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 イベント推移</h3>
             <span id="ovEventsBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-rose-50 text-rose-700"></span>
           </div>
-          <div id="ovEventsLineStats" class="flex flex-wrap items-center gap-1.5 mb-2 empty:hidden"></div>
+          <div id="ovEventsLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
           <div class="h-56"><canvas id="chartOvEvents"></canvas></div>
         </div>
       </div>
@@ -253,7 +247,7 @@
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Full投稿数</h3>
             <span id="ovFullBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-violet-50 text-violet-700"></span>
           </div>
-          <div id="ovFullLineStats" class="flex flex-wrap items-center gap-1.5 mb-2 empty:hidden"></div>
+          <div id="ovFullLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
           <div class="h-56"><canvas id="chartOvFull"></canvas></div>
         </div>
 
@@ -262,7 +256,7 @@
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Short投稿数</h3>
             <span id="ovShortBadge" class="text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-blue-50 text-blue-700"></span>
           </div>
-          <div id="ovShortLineStats" class="flex flex-wrap items-center gap-1.5 mb-2 empty:hidden"></div>
+          <div id="ovShortLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
           <div class="h-56"><canvas id="chartOvShort"></canvas></div>
         </div>
       </div>
@@ -885,7 +879,6 @@
           <div class="flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex items-center gap-2">
               <h3 class="text-xs sm:text-sm font-bold text-slate-800">活動バランス</h3>
-              <span class="text-[10px] font-semibold text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded-[3px]">項目クリックで右グラフ切替</span>
             </div>
             <div class="seg-wrap-sm">
               <button type="button" id="radarScaleBtn-all" onclick="setRadarScaleMode('all')" class="seg-sm-off">過去最大</button>
@@ -1282,26 +1275,26 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=106"></script>
-  <script src="./js/charts.js?v=106"></script>
-  <script src="./js/sample-data.js?v=106"></script>
-  <script src="./js/store.js?v=106"></script>
-  <script src="./js/parser.js?v=106"></script>
-  <script src="./js/core.js?v=106"></script>
-  <script src="./js/tabs/overview.js?v=106"></script>
-  <script src="./js/tabs/event.js?v=106"></script>
-  <script src="./js/tabs/music.js?v=106"></script>
-  <script src="./js/tabs/streaming.js?v=106"></script>
-  <script src="./js/tabs/singing.js?v=106"></script>
-  <script src="./js/tabs/release.js?v=106"></script>
-  <script src="./js/tabs/archive.js?v=106"></script>
-  <script src="./js/modals.js?v=106"></script>
-  <script src="./js/tabs/calendar.js?v=106"></script>
-  <script src="./js/tabs/explorer.js?v=106"></script>
-  <script src="./js/wrapped.js?v=106"></script>
-  <script src="./js/wrapped-workload.js?v=106"></script>
-  <script src="./js/main.js?v=106"></script>
-  <script src="./js/create-entry.js?v=106"></script>
+  <script src="./js/config.js?v=107"></script>
+  <script src="./js/charts.js?v=107"></script>
+  <script src="./js/sample-data.js?v=107"></script>
+  <script src="./js/store.js?v=107"></script>
+  <script src="./js/parser.js?v=107"></script>
+  <script src="./js/core.js?v=107"></script>
+  <script src="./js/tabs/overview.js?v=107"></script>
+  <script src="./js/tabs/event.js?v=107"></script>
+  <script src="./js/tabs/music.js?v=107"></script>
+  <script src="./js/tabs/streaming.js?v=107"></script>
+  <script src="./js/tabs/singing.js?v=107"></script>
+  <script src="./js/tabs/release.js?v=107"></script>
+  <script src="./js/tabs/archive.js?v=107"></script>
+  <script src="./js/modals.js?v=107"></script>
+  <script src="./js/tabs/calendar.js?v=107"></script>
+  <script src="./js/tabs/explorer.js?v=107"></script>
+  <script src="./js/wrapped.js?v=107"></script>
+  <script src="./js/wrapped-workload.js?v=107"></script>
+  <script src="./js/main.js?v=107"></script>
+  <script src="./js/create-entry.js?v=107"></script>
   <script>
     (function () {
       try {
