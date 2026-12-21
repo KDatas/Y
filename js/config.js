@@ -95,6 +95,9 @@ const FIXED_STREAM_CAT_COLORS = {
 const FIXED_EVENT_TYPE_COLORS = {
   'ライブ': '#ec4899',
   'LIVE': '#ec4899',
+  'LIVE (Guest)': '#ea580c',
+  'Live (Guest)': '#ea580c',
+  'ゲストライブ': '#ea580c',
   'ワンマン': '#be185d',
   'リリイベ': '#f59e0b',
   'ファンミ': '#10b981',

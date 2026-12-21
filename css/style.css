@@ -1608,3 +1608,32 @@ html.dark .wl-sim-input {
   border-color: #b45309 !important;
   color: #fde68a !important;
 }
+
+.wl-sim-summary-pill {
+  background-color: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #d8b4fe;
+}
+html.dark .wl-sim-summary-pill {
+  background-color: #2b1f4a !important;
+  color: #f3e8ff !important;
+  border-color: #583c87 !important;
+}
+.wl-song-drawer {
+  background-color: #ffffff;
+  border: 1px solid #e9d5ff;
+}
+html.dark .wl-song-drawer {
+  background-color: #1e1833 !important;
+  border-color: #3b2d63 !important;
+}
+.wl-song-chip {
+  background-color: #faf5ff;
+  border: 1px solid #d8b4fe;
+  color: #1e293b;
+}
+html.dark .wl-song-chip {
+  background-color: #2a2244 !important;
+  border-color: #4c3a75 !important;
+  color: #f1f5f9 !important;
+}

@@ -3683,7 +3683,7 @@
     }
     if (kind === 'short') return ['Shortのみ', 'Full関連'];
     if (kind === 'event') {
-      const base = ['ライブ', 'ワンマン', '対バン', 'リリイベ', 'ファンミ', '特典会', 'オンラインライブ'];
+      const base = ['ライブ', 'LIVE (Guest)', 'ワンマン', '対バン', 'リリイベ', 'ファンミ', '特典会', 'オンラインライブ'];
       const extra = [];
       (appData.events || []).forEach(e => { if (e.type && !base.includes(e.type)) extra.push(e.type); });
       return [...base, ...Array.from(new Set(extra))];
