@@ -955,21 +955,19 @@ function triggerArchiveInsightAction(actionKey) {
 function getArchiveYearElapsedSpan(yearNum) {
   const isLeap = (yearNum % 4 === 0 && yearNum % 100 !== 0) || (yearNum % 400 === 0);
   const fullDays = isLeap ? 366 : 365;
-  const maxYearInData = Math.max(
-    yearNum,
-    ...(appData.streams || []).map(x => x.year || 0),
-    ...(appData.fullVideos || []).map(x => x.year || 0),
-    ...(appData.shortVideos || []).map(x => x.year || 0),
-    ...(appData.setlist || []).map(x => x.year || 0),
-    ...(appData.events || []).map(x => x.year || 0)
-  );
-  if (yearNum < maxYearInData) {
+  const now = new Date();
+  const todayYear = now.getFullYear();
+  if (yearNum < todayYear) {
     return { spanDays: fullDays, monthDiv: 12 };
   }
-  let latestMonth = 1, latestDay = 1;
+  let latestMonth = yearNum === todayYear ? (now.getMonth() + 1) : 1;
+  let latestDay = yearNum === todayYear ? now.getDate() : 1;
+  const todayUtc = Date.UTC(todayYear, now.getMonth(), now.getDate());
   const scan = arr => {
     (arr || []).forEach(it => {
       if (it && it.year === yearNum && it.month && it.day) {
+        const t = Date.UTC(yearNum, it.month - 1, it.day);
+        if (yearNum === todayYear && t > todayUtc) return;
         if (it.month > latestMonth || (it.month === latestMonth && it.day > latestDay)) {
           latestMonth = it.month;
           latestDay = it.day;

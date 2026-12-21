@@ -9,6 +9,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   } else {
     loadStateFromLocal();
   }
+  if (typeof resolveStartupDefaultYear === 'function') {
+    const initY = resolveStartupDefaultYear();
+    selectedYear = String(initY);
+    if (typeof autoCalYear !== 'undefined') autoCalYear = initY;
+  }
   setupDragAndDrop();
   refreshYearSelectors();
   updateLoadedStatusUI();

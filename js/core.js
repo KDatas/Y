@@ -10,11 +10,29 @@ function getAvailableYears() {
       }
     });
   });
-  const maxY = ySet.size ? Math.max(...ySet) : 2026;
+  const realYear = Math.max(MIN_VISUAL_YEAR, new Date().getFullYear());
+  const maxDataY = ySet.size ? Math.max(...ySet) : realYear;
+  const maxY = Math.max(maxDataY, realYear);
   for (let y = MIN_VISUAL_YEAR; y <= maxY; y++) {
     ySet.add(y);
   }
   return Array.from(ySet).sort((a, b) => b - a);
+}
+
+function resolveStartupDefaultYear() {
+  const realY = Math.max(MIN_VISUAL_YEAR, new Date().getFullYear());
+  const dataYears = new Set();
+  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases].forEach(arr => {
+    (arr || []).forEach(item => {
+      if (item && typeof item.year === 'number' && item.year >= MIN_VISUAL_YEAR) {
+        dataYears.add(item.year);
+      }
+    });
+  });
+  if (!dataYears.size) return realY;
+  if (dataYears.has(realY)) return realY;
+  const pastOrCur = Array.from(dataYears).filter(y => y <= realY);
+  return pastOrCur.length ? Math.max(...pastOrCur) : Math.max(...dataYears);
 }
 
 function parseYearSpecList(spec) {
@@ -40,7 +58,7 @@ function getSelectedYearsList() {
   if (selectedYear === 'all') return availAsc;
   const availSet = new Set(availAsc);
   const parsed = parseYearSpecList(selectedYear).filter(y => availSet.has(y));
-  return parsed.length ? parsed : [availDesc[0] || 2026];
+  return parsed.length ? parsed : [availDesc[0] || new Date().getFullYear()];
 }
 
 function isSingleYearSelected() {
@@ -175,7 +193,7 @@ function selectTargetYearAll(closeMenu = false) {
 
 function selectLatestTargetYearOnly() {
   const years = getAvailableYears();
-  applySelectedYearSpec(String(years[0] || 2026), true);
+  applySelectedYearSpec(String(years[0] || new Date().getFullYear()), true);
 }
 
 function refreshYearSelectors() {

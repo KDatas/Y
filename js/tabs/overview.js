@@ -40,7 +40,11 @@ const OVERVIEW_YEAR_LINE_COLORS = {
   2023: '#ef4444',
   2024: '#3b82f6',
   2025: '#0ea5e9',
-  2026: '#f43f5e'
+  2026: '#f43f5e',
+  2027: '#a855f7',
+  2028: '#14b8a6',
+  2029: '#f97316',
+  2030: '#6366f1'
 };
 
 function getOverviewYearLineColor(y) {

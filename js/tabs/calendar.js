@@ -9,7 +9,7 @@ function isAutoCalMobileViewport() {
 let autoCalViewMode = 'month'; // 'month' | 'year'
 let autoCalCompactMode = isAutoCalMobileViewport(); // true: 1行コンパクト表示, false: 通常表示(サムネ切替可)
 let autoCalCompactModeManual = false;
-let autoCalYear = 2026;
+let autoCalYear = new Date().getFullYear();
 let autoCalMonth = new Date().getMonth() + 1;
 let autoCalFilterOpen = false;
 let autoCalFineFilterOpen = false;
@@ -96,7 +96,9 @@ async function autoCalFetchHolidays(targetYear = null) {
       autoCalHolidaysLoaded = true;
       const res = await fetch('https://holidays-jp.github.io/api/v1/date.json');
       if (res.ok) Object.assign(autoCalHolidays, await res.json());
-      const yearsToFetch = [2020, 2021, 2022, 2023, 2024, 2025];
+      const curHolMaxY = new Date().getFullYear() + 1;
+      const yearsToFetch = [];
+      for (let y = MIN_VISUAL_YEAR; y <= curHolMaxY; y++) yearsToFetch.push(y);
       for (const y of yearsToFetch) {
         try {
           const ry = await fetch(`https://holidays-jp.github.io/api/v1/${y}/date.json`);
