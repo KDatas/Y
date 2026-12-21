@@ -31,7 +31,21 @@ function onHeatmapAxisChange(changedSide) {
   renderStreamHeatmap(validStreams, catEntries);
 }
 
-let streamMonthlyMode = 'time'; // 'time' (時間帯) | 'duration' (枠の長さ) | 'category' (カテゴリ)
+let streamMonthlyMode = 'time';   // 'time' (時間帯) | 'duration' (枠の長さ) | 'category' (カテゴリ)
+let streamDonutMode = 'category'; // 初期表示は画像と同じ「配信カテゴリ構成比」、ボタン切替時に連動
+
+function buildStreamCatEntries(validStreams) {
+  const catMap = {};
+  (validStreams || []).forEach(s => {
+    (s.tags && s.tags.length ? s.tags : ['その他']).forEach(t => {
+      catMap[t] = (catMap[t] || 0) + 1;
+    });
+  });
+  return {
+    catMap,
+    catEntries: Object.entries(catMap).sort((a, b) => b[1] - a[1])
+  };
+}
 
 function syncStreamMonthlyModeButtonsUI() {
   ['time', 'duration', 'category'].forEach(m => {
@@ -42,10 +56,30 @@ function syncStreamMonthlyModeButtonsUI() {
 
 function setStreamMonthlyMode(mode) {
   const next = (mode === 'duration' || mode === 'category') ? mode : 'time';
-  if (streamMonthlyMode === next) return;
+  if (streamMonthlyMode === next && streamDonutMode === next && streamHeatmapRowAxis === next) {
+    return;
+  }
   streamMonthlyMode = next;
+  streamDonutMode = next;
+
+  // ヒートマップの行軸も連動切替（列軸が同じ軸だった場合は「曜日」へ自動退避）
+  streamHeatmapRowAxis = next;
+  if (streamHeatmapColAxis === next) {
+    streamHeatmapColAxis = 'dow';
+  }
+  hiddenHeatmapRowKeys.clear();
+  hiddenHeatmapColKeys.clear();
+
   syncStreamMonthlyModeButtonsUI();
-  renderStreamMonthlyChartsOnly();
+
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  const mDiv = getActiveMonthDivisor(streams, [], [], [], []);
+  const { catEntries } = buildStreamCatEntries(validStreams);
+
+  renderStreamMonthlyChartsOnly(streams, validStreams, mDiv);
+  renderStreamDonutChart(validStreams, catEntries);
+  renderStreamHeatmap(validStreams, catEntries);
 }
 
 function getStreamPrimaryCategoryTag(s) {
@@ -55,6 +89,109 @@ function getStreamPrimaryCategoryTag(s) {
   if (!rawTags.length) return '雑談';
   const nonMeta = rawTags.filter(t => !/^(別枠|削除済)$/i.test(t));
   return (nonMeta.length ? nonMeta[0] : rawTags[0]) || '雑談';
+}
+
+function renderStreamDonutChart(validStreams, catEntries) {
+  const catTitleEl = document.getElementById('streamCatTitle');
+  let titleText = '配信カテゴリ構成比';
+  let centerLabel = '延べ';
+  let centerUnit = '件';
+  let entries = []; // { key, label, count, color, filterFn, modalTitle }
+
+  if (streamDonutMode === 'time') {
+    titleText = '配信時間帯構成比';
+    centerLabel = '合計';
+    centerUnit = '回';
+    const orderedBands = TIME_BANDS.slice().reverse();
+    orderedBands.forEach(tb => {
+      const cnt = validStreams.filter(s => getTimeBandKey(s.hour) === tb.key).length;
+      if (cnt > 0) {
+        entries.push({
+          key: tb.key,
+          label: tb.label,
+          count: cnt,
+          color: tb.color,
+          modalTitle: `配信時間帯「${tb.label}」一覧`,
+          filterFn: s => getTimeBandKey(s.hour) === tb.key
+        });
+      }
+    });
+  } else if (streamDonutMode === 'duration') {
+    titleText = '配信枠の長さ構成比';
+    centerLabel = '合計';
+    centerUnit = '回';
+    DURATION_BANDS.forEach(db => {
+      const cnt = validStreams.filter(s => getDurationBandKey(getStreamSeconds(s)) === db.key).length;
+      if (cnt > 0) {
+        entries.push({
+          key: db.key,
+          label: db.label,
+          count: cnt,
+          color: db.color,
+          modalTitle: `枠の長さ「${db.label}」一覧`,
+          filterFn: s => getDurationBandKey(getStreamSeconds(s)) === db.key
+        });
+      }
+    });
+  } else {
+    titleText = '配信カテゴリ構成比';
+    centerLabel = '延べ';
+    centerUnit = '件';
+    (catEntries || []).forEach(([tag, cnt]) => {
+      if (cnt > 0) {
+        entries.push({
+          key: tag,
+          label: tag,
+          count: cnt,
+          color: getStreamCatColor(tag),
+          modalTitle: `配信カテゴリ「${tag}」一覧`,
+          filterFn: s => (s.tags && s.tags.length ? s.tags : ['その他']).includes(tag)
+        });
+      }
+    });
+  }
+
+  if (catTitleEl) catTitleEl.textContent = titleText;
+
+  const hasData = entries.length > 0;
+  const donutLabels = hasData ? entries.map(e => e.label) : ['データなし'];
+  const donutVals = hasData ? entries.map(e => e.count) : [1];
+  const donutCols = hasData ? entries.map(e => e.color) : ['#e2e8f0'];
+  const totalCount = hasData ? entries.reduce((sum, e) => sum + e.count, 0) : 0;
+
+  createChart('streamCat', 'chartStreamCat', {
+    type: 'doughnut',
+    data: {
+      labels: donutLabels,
+      datasets: [{ data: donutVals, backgroundColor: donutCols, borderWidth: 1 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '58%',
+      onClick: (evt, elems) => {
+        if (!elems.length || !hasData) return;
+        const picked = entries[elems[0].index];
+        if (!picked) return;
+        showStreamDetailModal(picked.modalTitle, validStreams.filter(picked.filterFn));
+      },
+      plugins: {
+        centerText: { label: centerLabel, unit: centerUnit },
+        legend: { display: false },
+        tooltip: {
+          enabled: hasData,
+          callbacks: {
+            label: ctx => {
+              const v = Number(ctx.parsed) || 0;
+              const pct = totalCount > 0 ? ((v / totalCount) * 100).toFixed(1) : '0.0';
+              return `${ctx.label}: ${v}${centerUnit} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+  renderCustomLegend('legendStreamCat', 'streamCat', donutLabels, donutVals, donutCols);
 }
 
 function renderStreamMonthlyChartsOnly(preStreams = null, preValidStreams = null, preMDiv = null) {
@@ -212,42 +349,13 @@ function renderStreamingSection() {
   const streams = filterBySelectedYear(appData.streams);
   const validStreams = streams.filter(s => !s.isError);
   const mDiv = getActiveMonthDivisor(streams, [], [], [], []);
+  const { catMap, catEntries } = buildStreamCatEntries(validStreams);
 
-  // タグ集計（ドーナツ構成比 ＆ ログフィルター用）
-  const catMap = {};
-  validStreams.forEach(s => {
-    (s.tags && s.tags.length ? s.tags : ['その他']).forEach(t => { catMap[t] = (catMap[t] || 0) + 1; });
-  });
-  const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
-
-  // -----------------------------------------------------------------------
-  // 1段目：左＝月別 配信回数 ／ 右＝月別 配信時間 (h)（時間帯 / 枠の長さ / カテゴリ 切替）
-  // -----------------------------------------------------------------------
+  // 1段目：左＝月別 配信回数 ／ 右＝月別 配信時間 (h)
   renderStreamMonthlyChartsOnly(streams, validStreams, mDiv);
 
-  // -----------------------------------------------------------------------
-  // 2段目左：配信カテゴリ構成比ドーナツチャート
-  // -----------------------------------------------------------------------
-  const catTitleEl = document.getElementById('streamCatTitle');
-  if (catTitleEl) catTitleEl.textContent = '配信カテゴリ構成比';
-  const donutLabels = catEntries.length ? catEntries.map(x => x[0]) : ['データなし'];
-  const donutVals = catEntries.length ? catEntries.map(x => x[1]) : [1];
-  const donutCols = catEntries.length ? donutLabels.map(getStreamCatColor) : ['#e2e8f0'];
-
-  createChart('streamCat', 'chartStreamCat', {
-    type: 'doughnut',
-    data: { labels: donutLabels, datasets: [{ data: donutVals, backgroundColor: donutCols, borderWidth: 1 }] },
-    options: {
-      responsive: true, maintainAspectRatio: false, cutout: '58%',
-      onClick: (evt, elems) => {
-        if (!elems.length || !catEntries.length) return;
-        const tag = donutLabels[elems[0].index];
-        showStreamDetailModal(`配信カテゴリ「${tag}」一覧`, validStreams.filter(s => (s.tags || []).includes(tag)));
-      },
-      plugins: { centerText: { label: '延べ', unit: '件' }, legend: { display: false } }
-    }
-  });
-  renderCustomLegend('legendStreamCat', 'streamCat', donutLabels, donutVals, donutCols);
+  // 2段目左：構成比ドーナツチャート（初期表示＝カテゴリ、以降はボタン切替に連動）
+  renderStreamDonutChart(validStreams, catEntries);
 
   // 配信サマリーカード（ミニ記録4枚）＆配信時間 TOP10
   renderStreamSummaryCards(streams, validStreams);
