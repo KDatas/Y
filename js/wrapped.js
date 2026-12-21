@@ -152,9 +152,10 @@ function updateWrappedControlButtons() {
   }
 
   const simBar = document.getElementById('wrappedWorkloadSimBar');
-  if (simBar) {
-    simBar.classList.toggle('hidden', !isWorkload);
-  }
+  if (simBar) simBar.classList.toggle('hidden', !isWorkload);
+  const unitWrap = document.getElementById('wrWlKpiUnitWrap');
+  if (unitWrap) unitWrap.classList.toggle('hidden', !isWorkload);
+  if (isWorkload && typeof syncWorkloadHighlightUnitButtons === 'function') syncWorkloadHighlightUnitButtons();
 }
 
 function formatSecondsJaFull(totalSec) {

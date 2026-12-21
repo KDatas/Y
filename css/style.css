@@ -1719,3 +1719,9 @@ html.dark .wl-cat-toggle {
 html.dark .wl-cat-off {
   color: #94a3b8 !important;
 }
+
+html.dark #tab-archive .bg-purple-100 {
+  background-color: #2f234f !important;
+  color: #e9d5ff !important;
+  border-color: #583c87 !important;
+}
