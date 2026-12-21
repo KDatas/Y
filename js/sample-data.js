@@ -234,7 +234,7 @@ function buildSampleData() {
         const rec = {
           order: i + 1,
           title: t,
-          composer: sampleComposers[(sr.month + i) % sampleComposers.length],
+          composer: (sr.year === 2026 && i === 0) ? '雪見' : sampleComposers[(sr.month + i) % sampleComposers.length],
           collab: (sr.collab && i === 3) ? sr.collab : ''
         };
         if (sr.type === 'Album' && i === sr.tracks.length - 1) rec.isCdOnly = true;

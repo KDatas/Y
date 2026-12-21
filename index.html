@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=98" />
+  <link rel="stylesheet" href="./css/style.css?v=99" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1204,10 +1204,14 @@
 
   <!-- Result 画像出力モーダル -->
   <div id="wrappedModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeWrappedModal()">
-    <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
+    <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-purple-50/70">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm sm:text-base font-bold text-slate-900">Result 画像出力</h3>
+          <div class="seg-wrap">
+            <button type="button" id="wrPageBtn-summary" onclick="setWrappedPage('summary')" class="seg-btn-on">活動サマリー</button>
+            <button type="button" id="wrPageBtn-workload" onclick="setWrappedPage('workload')" class="seg-btn-off">作業量・時間換算</button>
+          </div>
           <select id="wrappedYearSelect" onchange="onWrappedYearChange()" class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-xs font-bold text-purple-900 cursor-pointer focus:outline-none"></select>
           <select id="wrappedEndMonthSelect" onchange="onWrappedEndMonthChange()" class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-xs font-bold text-purple-900 cursor-pointer focus:outline-none">
             <option value="12">〜12月（年間）</option>
@@ -1243,6 +1247,9 @@
         <button type="button" onclick="downloadWrappedPng()" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap">PNG画像として保存</button>
       </div>
 
+      <!-- 作業量・時間換算ページ専用：想定時間シミュレーション設定パネル（PNG画像には含まれません） -->
+      <div id="wrappedWorkloadSimBar" class="hidden border-b border-purple-100 bg-amber-50/35 px-4 py-2.5 text-xs shrink-0"></div>
+
       <div class="p-4 overflow-auto custom-scroll flex-1 flex items-center justify-center bg-slate-900/5">
         <canvas id="wrappedCanvas"></canvas>
       </div>
@@ -1269,25 +1276,26 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=98"></script>
-  <script src="./js/charts.js?v=98"></script>
-  <script src="./js/sample-data.js?v=98"></script>
-  <script src="./js/store.js?v=98"></script>
-  <script src="./js/parser.js?v=98"></script>
-  <script src="./js/core.js?v=98"></script>
-  <script src="./js/tabs/overview.js?v=98"></script>
-  <script src="./js/tabs/event.js?v=98"></script>
-  <script src="./js/tabs/music.js?v=98"></script>
-  <script src="./js/tabs/streaming.js?v=98"></script>
-  <script src="./js/tabs/singing.js?v=98"></script>
-  <script src="./js/tabs/release.js?v=98"></script>
-  <script src="./js/tabs/archive.js?v=98"></script>
-  <script src="./js/modals.js?v=98"></script>
-  <script src="./js/tabs/calendar.js?v=98"></script>
-  <script src="./js/tabs/explorer.js?v=98"></script>
-  <script src="./js/wrapped.js?v=98"></script>
-  <script src="./js/main.js?v=98"></script>
-  <script src="./js/create-entry.js?v=98"></script>
+  <script src="./js/config.js?v=99"></script>
+  <script src="./js/charts.js?v=99"></script>
+  <script src="./js/sample-data.js?v=99"></script>
+  <script src="./js/store.js?v=99"></script>
+  <script src="./js/parser.js?v=99"></script>
+  <script src="./js/core.js?v=99"></script>
+  <script src="./js/tabs/overview.js?v=99"></script>
+  <script src="./js/tabs/event.js?v=99"></script>
+  <script src="./js/tabs/music.js?v=99"></script>
+  <script src="./js/tabs/streaming.js?v=99"></script>
+  <script src="./js/tabs/singing.js?v=99"></script>
+  <script src="./js/tabs/release.js?v=99"></script>
+  <script src="./js/tabs/archive.js?v=99"></script>
+  <script src="./js/modals.js?v=99"></script>
+  <script src="./js/tabs/calendar.js?v=99"></script>
+  <script src="./js/tabs/explorer.js?v=99"></script>
+  <script src="./js/wrapped.js?v=99"></script>
+  <script src="./js/wrapped-workload.js?v=99"></script>
+  <script src="./js/main.js?v=99"></script>
+  <script src="./js/create-entry.js?v=99"></script>
   <script>
     (function () {
       try {

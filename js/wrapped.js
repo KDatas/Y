@@ -1,6 +1,7 @@
 // =========================================================================
 // 18. Result 画像出力（HTMLと統一したフラット＆線区分Canvas描画）
 // =========================================================================
+let wrappedPage = 'summary';     // 'summary' (活動サマリー) | 'workload' (作業量・時間換算)
 let wrappedLayout = 'landscape'; // 'landscape' (16:9) | 'portrait' (4:5)
 let wrappedTheme = 'light';      // 'light' | 'dark'
 let wrappedShowAvgLine = true;
@@ -99,6 +100,12 @@ function onWrappedEndMonthChange() {
   renderWrappedCanvas();
 }
 
+function setWrappedPage(page) {
+  wrappedPage = page === 'workload' ? 'workload' : 'summary';
+  updateWrappedControlButtons();
+  renderWrappedCanvas();
+}
+
 function setWrappedLayout(layout) {
   wrappedLayout = layout === 'portrait' ? 'portrait' : 'landscape';
   updateWrappedControlButtons();
@@ -118,6 +125,12 @@ function toggleWrappedAvgLine() {
 }
 
 function updateWrappedControlButtons() {
+  const isWorkload = wrappedPage === 'workload';
+  const bSum = document.getElementById('wrPageBtn-summary');
+  const bWl = document.getElementById('wrPageBtn-workload');
+  if (bSum) bSum.className = !isWorkload ? 'seg-btn-on' : 'seg-btn-off';
+  if (bWl) bWl.className = isWorkload ? 'seg-btn-on' : 'seg-btn-off';
+
   const bL = document.getElementById('wrLayoutBtn-landscape');
   const bP = document.getElementById('wrLayoutBtn-portrait');
   if (bL) bL.className = wrappedLayout === 'landscape' ? 'seg-btn-on' : 'seg-btn-off';
@@ -131,10 +144,16 @@ function updateWrappedControlButtons() {
 
   const bAvg = document.getElementById('wrAvgToggleBtn');
   if (bAvg) {
-    bAvg.className = wrappedShowAvgLine
+    const baseCls = wrappedShowAvgLine
       ? 'px-2.5 py-1 rounded-[3px] text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300 cursor-pointer whitespace-nowrap'
       : 'px-2.5 py-1 rounded-[3px] text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200 cursor-pointer whitespace-nowrap';
+    bAvg.className = isWorkload ? `${baseCls} hidden` : baseCls;
     bAvg.textContent = wrappedShowAvgLine ? '平均線：ON' : '平均線：OFF';
+  }
+
+  const simBar = document.getElementById('wrappedWorkloadSimBar');
+  if (simBar) {
+    simBar.classList.toggle('hidden', !isWorkload);
   }
 }
 
@@ -657,6 +676,10 @@ function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
 function renderWrappedCanvas() {
   const canvas = document.getElementById('wrappedCanvas');
   if (!canvas) return;
+  if (wrappedPage === 'workload' && typeof renderWrappedWorkloadPage === 'function') {
+    renderWrappedWorkloadPage(canvas);
+    return;
+  }
   const yVal = wrappedYearValue || selectedYear;
   const m = collectWrappedMetrics(yVal, wrappedEndMonth);
   const thKey = wrappedTheme === 'dark' ? 'dark' : 'light';
@@ -891,7 +914,8 @@ function downloadWrappedPng() {
     const yLbl = rawYLbl;
     const mSuffix = (wrappedYearValue !== 'all' && !isMultiWrap && wrappedEndMonth < 12) ? `_1-${wrappedEndMonth}m` : '';
     a.href = url;
-    a.download = `yukimi_wrapped_${yLbl}${mSuffix}_${wrappedLayout}.png`;
+    const filePrefix = wrappedPage === 'workload' ? 'yukimi_workload' : 'yukimi_wrapped';
+    a.download = `${filePrefix}_${yLbl}${mSuffix}_${wrappedLayout}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();

@@ -1567,3 +1567,44 @@ html.dark .cmp-diff-even {
     gap: 4px;
   }
 }
+
+/* Result 作業量・時間換算 シミュレーション設定バー */
+html.dark #wrappedWorkloadSimBar {
+  background-color: #17132a !important;
+  border-bottom-color: #2d254c !important;
+}
+.wl-sim-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background-color: #ffffff;
+  border: 1px solid #e9d5ff;
+}
+html.dark .wl-sim-card {
+  background-color: #211c36;
+  border-color: #352c57;
+}
+.wl-sim-input {
+  width: 54px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid #f59e0b;
+  background-color: #fffbeb;
+  color: #92400e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: right;
+}
+.wl-sim-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+html.dark .wl-sim-input {
+  background-color: #332512 !important;
+  border-color: #b45309 !important;
+  color: #fde68a !important;
+}
