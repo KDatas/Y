@@ -77,18 +77,20 @@ const SHORT_CAT_COLORS = {
 };
 
 const FIXED_STREAM_CAT_COLORS = {
-  '雑談': '#10b981',
+  '雑談': '#22c55e',
   '企画': '#ec4899',
-  'ゲーム': '#06b6d4',
+  'ゲーム': '#0ea5e9',
   '歌枠': '#f59e0b',
-  'コラボ': '#3b82f6',
-  'カメラ': '#6366f1',
-  '別枠': '#ef4444',
+  'コラボ': '#6366f1',
+  'カメラ': '#8b5cf6',
+  '別枠': '#64748b',
   '告知': '#f97316',
-  '飲酒': '#d946ef',
-  'スペース': '#0ea5e9',
-  '参加型企画': '#14b8a6',
-  'YouTubeLive': '#e11d48',
+  '飲酒': '#c026d3',
+  'スペース': '#14b8a6',
+  '参加型企画': '#0d9488',
+  'YouTubeLive': '#ef4444',
+  'YoutubeLive': '#ef4444',
+  'マシュマロ': '#d946ef',
   '凸待ち': '#84cc16'
 };
 
@@ -136,7 +138,14 @@ function hashColor(str) {
 
 function getStreamCatColor(tag) {
   const k = String(tag || 'その他').trim();
-  return FIXED_STREAM_CAT_COLORS[k] || hashColor(k);
+  if (FIXED_STREAM_CAT_COLORS[k]) return FIXED_STREAM_CAT_COLORS[k];
+  const norm = k.toLowerCase().replace(/[\s_-]+/g, '');
+  if (norm === 'youtubelive' || norm === 'ytlive') return '#ef4444';
+  if (norm === 'space') return '#14b8a6';
+  for (const [key, val] of Object.entries(FIXED_STREAM_CAT_COLORS)) {
+    if (key.toLowerCase().replace(/[\s_-]+/g, '') === norm) return val;
+  }
+  return hashColor(k);
 }
 
 function getFullTypeColor(type) {

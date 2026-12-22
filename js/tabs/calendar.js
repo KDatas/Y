@@ -21,8 +21,8 @@ let autoCalHolidaysLoaded = false;
 
 // 通常・コンパクト共通の7基本分類（雑談＝エメラルド、ゲーム＝シアン、歌枠＝アンバー、企画＝ピンク、Full＝パープル、Short＝ブルー、イベント＝ローズ）
 const AUTO_CAL_BASE_CATS = [
-  { key: 'chat',    label: '雑談',     badge: '雑談',    color: '#10b981', lightBg: '#ecfdf5', darkBg: 'rgba(16, 185, 129, 0.18)' },
-  { key: 'game',    label: 'ゲーム',   badge: 'ゲーム',  color: '#06b6d4', lightBg: '#ecfeff', darkBg: 'rgba(6, 182, 212, 0.18)' },
+  { key: 'chat',    label: '雑談',     badge: '雑談',    color: '#22c55e', lightBg: '#f0fdf4', darkBg: 'rgba(34, 197, 94, 0.18)' },
+  { key: 'game',    label: 'ゲーム',   badge: 'ゲーム',  color: '#0ea5e9', lightBg: '#f0f9ff', darkBg: 'rgba(14, 165, 233, 0.18)' },
   { key: 'singing', label: '歌枠',     badge: '歌枠',    color: '#f59e0b', lightBg: '#fffbeb', darkBg: 'rgba(245, 158, 11, 0.18)' },
   { key: 'project', label: '企画',     badge: '企画',    color: '#ec4899', lightBg: '#fdf2f8', darkBg: 'rgba(236, 72, 153, 0.18)' },
   { key: 'full',    label: 'Full',     badge: 'Full',    color: '#7c3aed', lightBg: '#f4f0ff', darkBg: 'rgba(139, 92, 246, 0.20)' },

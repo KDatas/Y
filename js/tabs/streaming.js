@@ -29,6 +29,7 @@ function onHeatmapAxisChange(changedSide) {
   });
   const catEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
   renderStreamHeatmap(validStreams, catEntries);
+  syncStreamMonthlyModeButtonsUI();
 }
 
 let streamMonthlyMode = 'time';   // 'time' (時間帯) | 'duration' (枠の長さ) | 'category' (カテゴリ)
@@ -47,11 +48,58 @@ function buildStreamCatEntries(validStreams) {
   };
 }
 
+function isStreamingChartsAtInitialDefault() {
+  return (
+    streamMonthlyMode === 'time' &&
+    streamDonutMode === 'category' &&
+    streamHeatmapRowAxis === 'time' &&
+    streamHeatmapColAxis === 'dow' &&
+    streamHeatmapMetric === 'count' &&
+    hiddenHeatmapRowKeys.size === 0 &&
+    hiddenHeatmapColKeys.size === 0
+  );
+}
+
 function syncStreamMonthlyModeButtonsUI() {
   ['time', 'duration', 'category'].forEach(m => {
     const btn = document.getElementById(`stMonthlyModeBtn-${m}`);
     if (btn) btn.className = m === streamMonthlyMode ? 'seg-btn-on' : 'seg-btn-off';
   });
+  const resetBtn = document.getElementById('stResetDefaultBtn');
+  if (resetBtn) {
+    const atDefault = isStreamingChartsAtInitialDefault();
+    resetBtn.disabled = atDefault;
+    resetBtn.className = atDefault
+      ? 'px-2.5 py-1 rounded-[3px] border border-slate-200 bg-white text-[11px] font-bold text-slate-400 opacity-55 cursor-default whitespace-nowrap transition'
+      : 'px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap transition';
+  }
+}
+
+function resetStreamingChartsToDefault() {
+  streamMonthlyMode = 'time';
+  streamDonutMode = 'category';
+  streamHeatmapRowAxis = 'time';
+  streamHeatmapColAxis = 'dow';
+  streamHeatmapMetric = 'count';
+  hiddenHeatmapRowKeys.clear();
+  hiddenHeatmapColKeys.clear();
+
+  const bCnt = document.getElementById('hmMetricBtn-count');
+  const bHrs = document.getElementById('hmMetricBtn-hours');
+  if (bCnt) bCnt.className = 'seg-sm-on';
+  if (bHrs) bHrs.className = 'seg-sm-off';
+
+  syncStreamMonthlyModeButtonsUI();
+
+  const streams = filterBySelectedYear(appData.streams);
+  const validStreams = streams.filter(s => !s.isError);
+  const mDiv = getActiveMonthDivisor(streams, [], [], [], []);
+  const { catEntries } = buildStreamCatEntries(validStreams);
+
+  renderStreamMonthlyChartsOnly(streams, validStreams, mDiv);
+  renderStreamDonutChart(validStreams, catEntries);
+  renderStreamHeatmap(validStreams, catEntries);
+  syncStreamMonthlyModeButtonsUI();
 }
 
 function setStreamMonthlyMode(mode) {
@@ -621,6 +669,7 @@ function renderStreamHeatmap(validStreams, catEntries) {
   });
   html += `</tbody></table>`;
   container.innerHTML = html;
+  syncStreamMonthlyModeButtonsUI();
 }
 
 function openHeatmapCell(rowKey, colKey, rowLabel, colLabel) {

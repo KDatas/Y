@@ -132,7 +132,7 @@ function buildExplorerSessionMetaMap() {
   return map;
 }
 
-const EXPLORER_TRACK_POS_ORDER = ['first', 'early', 'mid', 'late', 'last', 'en'];
+const EXPLORER_TRACK_POS_ORDER = ['first', 'early', 'mid', 'late', 'last', 'en', 'unentered'];
 const EXPLORER_TRACK_POS_META = {
   first: {
     key: 'first', label: '1番目', desc: 'セットリスト1曲目',
@@ -169,13 +169,19 @@ const EXPLORER_TRACK_POS_META = {
     chipIdle: 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100',
     chipActive: 'bg-rose-600 text-white border-rose-600 shadow-xs',
     cellCls: 'text-rose-600 font-bold'
+  },
+  unentered: {
+    key: 'unentered', label: '未入力', desc: '曲順未入力',
+    chipIdle: 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200',
+    chipActive: 'bg-slate-600 text-white border-slate-600 shadow-xs',
+    cellCls: 'text-slate-300'
   }
 };
 
-// セットリスト全体の曲順割合から 1番目 / 前半 / 中盤 / 終盤 / ラスト / EN を判定
+// セットリスト全体の曲順割合から 1番目 / 前半 / 中盤 / 終盤 / ラスト / EN / 未入力 を判定
 function getRowPositionFlags(r) {
   if (!r || !hasValidTrackOrder(r)) {
-    return { posKey: '', posLabel: '', mainSetTotal: null };
+    return { posKey: 'unentered', posLabel: '未入力', mainSetTotal: null };
   }
   if (isEncoreTrackOrder(r.trackOrder)) {
     return { posKey: 'en', posLabel: 'EN', mainSetTotal: null };
@@ -295,7 +301,7 @@ function buildExplorerSongCatalog() {
         liveCount: 0,
         streamSingCount: 0,
         karaokeCount: 0,
-        posCounts: { first: 0, early: 0, mid: 0, late: 0, last: 0, en: 0 },
+        posCounts: { first: 0, early: 0, mid: 0, late: 0, last: 0, en: 0, unentered: 0 },
         posClassifiedTotal: 0,
         yearCounts: {},
         // LIVE・歌枠での初披露・最終歌唱
@@ -355,7 +361,9 @@ function buildExplorerSongCatalog() {
       const pos = getRowPositionFlags(r);
       if (pos.posKey && grp.posCounts[pos.posKey] !== undefined) {
         grp.posCounts[pos.posKey] += 1;
-        grp.posClassifiedTotal += 1;
+        if (pos.posKey !== 'unentered') {
+          grp.posClassifiedTotal += 1;
+        }
       }
 
       const sk = String(r.sortKey || '').slice(0, 8);
@@ -1438,10 +1446,18 @@ function buildExplorerSongDetailHtml(song) {
     .map(pk => {
       const cnt = posCounts[pk];
       const meta = EXPLORER_TRACK_POS_META[pk];
-      const pct = posTotal > 0 ? Math.round((cnt / posTotal) * 100) : 0;
       const isSelected = explorerSongHistPosFilter === pk;
       const cls = isSelected ? meta.chipActive : meta.chipIdle;
-      return `<button type="button" onclick="setExplorerSongHistPosFilter('${pk}')" class="px-2 py-0.5 rounded-[2px] border text-[10px] font-bold transition cursor-pointer ${cls}" title="${escapeHtml(meta.desc)}：${cnt}回（曲順記録${posTotal}回中 ${pct}%・クリックで履歴を絞り込み）">${escapeHtml(meta.label)} ${cnt}回</button>`;
+      let tip = '';
+      if (pk === 'unentered') {
+        const allValid = Math.max(1, song.validSetlistCount || cnt);
+        const pctAll = Math.round((cnt / allValid) * 100);
+        tip = `${meta.desc}：${cnt}回（全${song.validSetlistCount || cnt}回中 ${pctAll}%・クリックで履歴を絞り込み）`;
+      } else {
+        const pct = posTotal > 0 ? Math.round((cnt / posTotal) * 100) : 0;
+        tip = `${meta.desc}：${cnt}回（曲順記録${posTotal}回中 ${pct}%・クリックで履歴を絞り込み）`;
+      }
+      return `<button type="button" onclick="setExplorerSongHistPosFilter('${pk}')" class="px-2 py-0.5 rounded-[2px] border text-[10px] font-bold transition cursor-pointer ${cls}" title="${escapeHtml(tip)}">${escapeHtml(meta.label)} ${cnt}回</button>`;
     });
 
   const metaTagsRowParts = [];
