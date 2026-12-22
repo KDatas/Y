@@ -34,17 +34,17 @@ let overviewAllYearsState = 'default'; // 'default' | 'all' | 'none' | 'custom'
 let overviewCustomYears = new Set();
 
 const OVERVIEW_YEAR_LINE_COLORS = {
-  2020: '#469da3',
-  2021: '#4f9d76',
-  2022: '#cfb046',
-  2023: '#cf8546',
-  2024: '#5b78c7',
-  2025: '#4b98c9',
-  2026: '#c45b67',
-  2027: '#946bc0',
-  2028: '#3e8a7d',
-  2029: '#b89448',
-  2030: '#6868bd'
+  2020: '#1ba3a8',
+  2021: '#2f9e74',
+  2022: '#de9e2b',
+  2023: '#de7935',
+  2024: '#4f65c7',
+  2025: '#2f84cf',
+  2026: '#cf4a55',
+  2027: '#9b5de5',
+  2028: '#2b877c',
+  2029: '#b05ca6',
+  2030: '#5aa3cf'
 };
 
 function getOverviewYearLineColor(y) {
@@ -145,7 +145,7 @@ function renderOverviewBatchYearPills(ctx, activeYearSet) {
   const dark = isDarkMode();
   wrap.innerHTML = ctx.candidateYearsDesc.map(y => {
     const rawCol = getOverviewYearLineColor(y);
-    const col = typeof adaptColorForTheme === 'function' ? adaptColorForTheme(rawCol, dark) : rawCol;
+    const col = rawCol;
     const isOn = activeYearSet.has(y);
     const styleStr = isOn
       ? (dark
@@ -307,7 +307,7 @@ function renderOverviewChartLineSummaryUI(cfg, matrix, mDivByYear, chartInstance
     const sumStr = cfg.fixed1 ? sumY.toFixed(1) : String(Math.round(sumY * 10) / 10);
     const avgStr = (sumY / mDivY).toFixed(1);
     const rawCol = getOverviewYearLineColor(y);
-    const col = typeof adaptColorForTheme === 'function' ? adaptColorForTheme(rawCol, dark) : rawCol;
+    const col = rawCol;
     const chipStyle = dark
       ? `background-color:${rawCol}22; border:1px solid ${rawCol}88; color:#e2e8f0;`
       : `background-color:${rawCol}12; border:1px solid ${col}99; color:#334155;`;
@@ -349,12 +349,12 @@ function renderOverviewSection() {
   });
 
   const configs = [
-    { chartKey: 'ov_streams', key: 'streams', canvas: 'chartOvStreams', badge: 'ovStreamsBadge', lineStatsId: 'ovStreamsLineStats', color: '#8665bf', unit: '回', fixed1: false, title: '配信回数' },
-    { chartKey: 'ov_hours',   key: 'hours',   canvas: 'chartOvHours',   badge: 'ovHoursBadge',   lineStatsId: 'ovHoursLineStats',   color: '#5e72bf', unit: 'h',  fixed1: true,  title: '配信時間' },
-    { chartKey: 'ov_singing', key: 'singing', canvas: 'chartOvSinging', badge: 'ovSingingBadge', lineStatsId: 'ovSingingLineStats', color: '#cfb046', unit: '回', fixed1: false, title: '歌枠数' },
-    { chartKey: 'ov_events',  key: 'events',  canvas: 'chartOvEvents',  badge: 'ovEventsBadge',  lineStatsId: 'ovEventsLineStats',  color: '#bf575f', unit: '回', fixed1: false, title: 'イベント' },
-    { chartKey: 'ov_full',    key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    lineStatsId: 'ovFullLineStats',    color: '#7466bd', unit: '本', fixed1: false, title: 'Full動画' },
-    { chartKey: 'ov_short',   key: 'short',   canvas: 'chartOvShort',   badge: 'ovShortBadge',   lineStatsId: 'ovShortLineStats',   color: '#4b85c2', unit: '本', fixed1: false, title: 'Short動画' }
+    { chartKey: 'ov_streams', key: 'streams', canvas: 'chartOvStreams', badge: 'ovStreamsBadge', lineStatsId: 'ovStreamsLineStats', color: '#7c5cc4', unit: '回', fixed1: false, title: '配信回数' },
+    { chartKey: 'ov_hours',   key: 'hours',   canvas: 'chartOvHours',   badge: 'ovHoursBadge',   lineStatsId: 'ovHoursLineStats',   color: '#4f65c7', unit: 'h',  fixed1: true,  title: '配信時間' },
+    { chartKey: 'ov_singing', key: 'singing', canvas: 'chartOvSinging', badge: 'ovSingingBadge', lineStatsId: 'ovSingingLineStats', color: '#de9e2b', unit: '回', fixed1: false, title: '歌枠数' },
+    { chartKey: 'ov_events',  key: 'events',  canvas: 'chartOvEvents',  badge: 'ovEventsBadge',  lineStatsId: 'ovEventsLineStats',  color: '#cf4a55', unit: '回', fixed1: false, title: 'イベント' },
+    { chartKey: 'ov_full',    key: 'full',    canvas: 'chartOvFull',    badge: 'ovFullBadge',    lineStatsId: 'ovFullLineStats',    color: '#6c5ce7', unit: '本', fixed1: false, title: 'Full動画' },
+    { chartKey: 'ov_short',   key: 'short',   canvas: 'chartOvShort',   badge: 'ovShortBadge',   lineStatsId: 'ovShortLineStats',   color: '#2f84cf', unit: '本', fixed1: false, title: 'Short動画' }
   ];
 
   const multiLabel = isAllSel ? '全期間' : formatSelectedYearsLabel(true);

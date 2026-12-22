@@ -313,8 +313,7 @@ function normalizeOneLineText(str) {
 }
 
 function getModalDisplayColor(hex) {
-  const base = hex || '#8665bf';
-  return typeof adaptColorForTheme === 'function' ? adaptColorForTheme(base) : base;
+  return hex || '#7c5cc4';
 }
 
 let detailModalState = null;
@@ -605,7 +604,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
           <tbody class="divide-y divide-slate-100">
             ${rows.map(e => {
               const ch = e.channel || classifyEventChannel(e.title, e.type);
-              const chColor = ch === 'リアル' ? '#bf575f' : '#4b85c2';
+              const chColor = ch === 'リアル' ? '#cf4a55' : '#2f84cf';
               const linked = (typeof getEventLinkedSetlistByDate === 'function') ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
               const cleanTitle = normalizeOneLineText(e.title);
               const safeDate = escapeJsAttr(e.dateStr);

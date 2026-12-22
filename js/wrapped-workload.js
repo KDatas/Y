@@ -5,20 +5,20 @@ const WORKLOAD_STORAGE_KEY = 'yukimi_workload_sim_params_v2';
 
 const WORKLOAD_CUSTOM_COLORS = {
   activity: [
-    { light: '#469da3', dark: '#469da3' },
-    { light: '#7b68b5', dark: '#7b68b5' }
+    { light: '#1ba3a8', dark: '#1ba3a8' },
+    { light: '#6c5ce7', dark: '#6c5ce7' }
   ],
   private: [
-    { light: '#3e8a7d', dark: '#3e8a7d' },
-    { light: '#a86b9c', dark: '#a86b9c' }
+    { light: '#2b877c', dark: '#2b877c' },
+    { light: '#b05ca6', dark: '#b05ca6' }
   ]
 };
 
 const WORKLOAD_GROUP_META = {
-  stream:     { key: 'stream',     label: '配信',           shortTag: '配信',           light: '#8665bf', dark: '#8665bf' },
-  production: { key: 'production', label: '楽曲・動画制作', shortTag: '楽曲・動画',     light: '#4b85c2', dark: '#4b85c2' },
-  event:      { key: 'event',      label: 'Live・イベント', shortTag: 'Live・イベント', light: '#bf575f', dark: '#bf575f' },
-  other_act:  { key: 'other_act',  label: 'レッスン・他',   shortTag: 'レッスン・他',   light: '#4f9d76', dark: '#4f9d76' }
+  stream:     { key: 'stream',     label: '配信',           shortTag: '配信',           light: '#7c5cc4', dark: '#7c5cc4' },
+  production: { key: 'production', label: '楽曲・動画制作', shortTag: '楽曲・動画',     light: '#2f84cf', dark: '#2f84cf' },
+  event:      { key: 'event',      label: 'Live・イベント', shortTag: 'Live・イベント', light: '#cf4a55', dark: '#cf4a55' },
+  other_act:  { key: 'other_act',  label: 'レッスン・他',   shortTag: 'レッスン・他',   light: '#2f9e74', dark: '#2f9e74' }
 };
 
 const WORKLOAD_DEFAULT_PARAMS = {
@@ -439,15 +439,15 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
 
   // 渋い茶・えんじ・濃オリーブを廃し、Result 活動サマリーや各タブと統一した明るい鮮やかカラーパレット
   const activityItems = [
-    { key: 'stream',     groupKey: 'stream',     label: '配信',         shortLabel: '配信',         light: '#8665bf', dark: '#8665bf', hours: streamHours },
-    { key: 'orig',       groupKey: 'production', label: 'オリジナル曲', shortLabel: 'オリジナル曲', light: '#a864a8', dark: '#a864a8', hours: origHours },
-    { key: 'cover',      groupKey: 'production', label: 'カバー曲',     shortLabel: 'カバー曲',     light: '#4b85c2', dark: '#4b85c2', hours: coverHours },
-    { key: 'short',      groupKey: 'production', label: 'Short動画',    shortLabel: 'Short動画',    light: '#469da3', dark: '#469da3', hours: shortHours },
-    { key: 'live',       groupKey: 'event',      label: 'Live',         shortLabel: 'Live',         light: '#bf575f', dark: '#bf575f', hours: liveHours },
-    { key: 'live_guest', groupKey: 'event',      label: 'Live (Guest)', shortLabel: 'Live(Guest)',  light: '#cf8546', dark: '#cf8546', hours: liveGuestHours },
-    { key: 'relevent',   groupKey: 'event',      label: 'リリイベ',     shortLabel: 'リリイベ',     light: '#cfb046', dark: '#cfb046', hours: relEventHours },
-    { key: 'tokuten',    groupKey: 'event',      label: '特典会',       shortLabel: '特典会',       light: '#6da4c4', dark: '#6da4c4', hours: tokutenHours },
-    { key: 'lesson',     groupKey: 'other_act',  label: 'レッスン',     shortLabel: 'レッスン',     light: '#4f9d76', dark: '#4f9d76', hours: lessonHours }
+    { key: 'stream',     groupKey: 'stream',     label: '配信',         shortLabel: '配信',         light: '#7c5cc4', dark: '#7c5cc4', hours: streamHours },
+    { key: 'orig',       groupKey: 'production', label: 'オリジナル曲', shortLabel: 'オリジナル曲', light: '#b05ca6', dark: '#b05ca6', hours: origHours },
+    { key: 'cover',      groupKey: 'production', label: 'カバー曲',     shortLabel: 'カバー曲',     light: '#2f84cf', dark: '#2f84cf', hours: coverHours },
+    { key: 'short',      groupKey: 'production', label: 'Short動画',    shortLabel: 'Short動画',    light: '#1ba3a8', dark: '#1ba3a8', hours: shortHours },
+    { key: 'live',       groupKey: 'event',      label: 'Live',         shortLabel: 'Live',         light: '#cf4a55', dark: '#cf4a55', hours: liveHours },
+    { key: 'live_guest', groupKey: 'event',      label: 'Live (Guest)', shortLabel: 'Live(Guest)',  light: '#de7935', dark: '#de7935', hours: liveGuestHours },
+    { key: 'relevent',   groupKey: 'event',      label: 'リリイベ',     shortLabel: 'リリイベ',     light: '#de9e2b', dark: '#de9e2b', hours: relEventHours },
+    { key: 'tokuten',    groupKey: 'event',      label: '特典会',       shortLabel: '特典会',       light: '#5aa3cf', dark: '#5aa3cf', hours: tokutenHours },
+    { key: 'lesson',     groupKey: 'other_act',  label: 'レッスン',     shortLabel: 'レッスン',     light: '#2f9e74', dark: '#2f9e74', hours: lessonHours }
   ];
 
   const privateCustomItems = [];
@@ -520,7 +520,7 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
     key: 'remain',
     label: '残り（自由時間）',
     shortLabel: '残り自由',
-    light: '#dcd5f2',
+    light: '#758194',
     dark: '#2b2447',
     hours: remainHours
   };
@@ -878,18 +878,18 @@ function renderWorkloadSimBarUI(d) {
     </div>
     ${workloadSimCollapsed ? '' : `
       <div class="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
-        ${simCardHtml(colOf('#9333ea', '#8b5cf6'), '配信（実測）', '', `${d.streamCount.toLocaleString()}回`, `<span class="text-[10px] text-slate-500">実測時間</span><span class="font-mono font-bold text-[10.5px] text-slate-800">${d.streamHours.toFixed(1)}h (${byKey.stream.pct.toFixed(1)}%)</span>`)}
-        ${simCardHtml(colOf('#f43f5e', '#e11d48'), 'Live', 'wlSimRes-live', `${formatWorkloadHoursVal(byKey.live.hours)}h (${byKey.live.pct.toFixed(1)}%)`, numInp('livePerEvent', 5, p.livePerEvent, `${d.liveCount}回 × 1回`))}
-        ${simCardHtml(colOf('#f97316', '#ea580c'), 'Live(Guest)', 'wlSimRes-live_guest', `${formatWorkloadHoursVal(byKey.live_guest.hours)}h (${byKey.live_guest.pct.toFixed(1)}%)`, numInp('liveGuestPerEvent', 5, p.liveGuestPerEvent, `${d.liveGuestCount}回 × 1回`))}
-        ${simCardHtml(colOf('#f59e0b', '#d97706'), 'リリイベ', 'wlSimRes-relevent', `${formatWorkloadHoursVal(byKey.relevent.hours)}h (${byKey.relevent.pct.toFixed(1)}%)`, numInp('relEventPerEvent', 2, p.relEventPerEvent, `${d.relEventCount}回 × 1回`))}
-        ${simCardHtml(colOf('#0ea5e9', '#0284c7'), '特典会', 'wlSimRes-tokuten', `${formatWorkloadHoursVal(byKey.tokuten.hours)}h (${byKey.tokuten.pct.toFixed(1)}%)`, numInp('tokutenPerEvent', 1, p.tokutenPerEvent, `${d.tokutenCount}回 × 1回`))}
-        ${simCardHtml(colOf('#6366f1', '#6366f1'), '睡眠', 'wlSimRes-sleep', `${formatWorkloadHoursVal(d.sleepItem.hours)}h (${d.sleepItem.pct.toFixed(1)}%)`, numInp('sleepPerDay', 0.5, p.sleepPerDay, `${d.spanDays}日 × 1日`))}
-        ${simCardHtml(colOf('#d946ef', '#d946ef'), 'オリジナル曲', 'wlSimRes-orig', `${formatWorkloadHoursVal(byKey.orig.hours)}h (${byKey.orig.pct.toFixed(1)}%)`, numInp('origPerSong', 5, p.origPerSong, origSubLabel, 'Musicが雪見の楽曲（Full動画＋リリース統合）'))}
-        ${simCardHtml(colOf('#3b82f6', '#3b82f6'), 'カバー曲', 'wlSimRes-cover', `${formatWorkloadHoursVal(byKey.cover.hours)}h (${byKey.cover.pct.toFixed(1)}%)`, numInp('coverPerSong', 2, p.coverPerSong, coverSubLabel, 'カバー曲および他者作曲の楽曲（Full動画＋リリース統合）'))}
-        ${simCardHtml(colOf('#06b6d4', '#0891b2'), 'Short動画', 'wlSimRes-short', `${formatWorkloadHoursVal(byKey.short.hours)}h (${byKey.short.pct.toFixed(1)}%)`, numInp('shortPerVideo', 0.5, p.shortPerVideo, `${d.shortCount}本 × 1本`))}
+        ${simCardHtml(colOf(byKey.stream.light, byKey.stream.dark), '配信（実測）', '', `${d.streamCount.toLocaleString()}回`, `<span class="text-[10px] text-slate-500">実測時間</span><span class="font-mono font-bold text-[10.5px] text-slate-800">${d.streamHours.toFixed(1)}h (${byKey.stream.pct.toFixed(1)}%)</span>`)}
+        ${simCardHtml(colOf(byKey.live.light, byKey.live.dark), 'Live', 'wlSimRes-live', `${formatWorkloadHoursVal(byKey.live.hours)}h (${byKey.live.pct.toFixed(1)}%)`, numInp('livePerEvent', 5, p.livePerEvent, `${d.liveCount}回 × 1回`))}
+        ${simCardHtml(colOf(byKey.live_guest.light, byKey.live_guest.dark), 'Live(Guest)', 'wlSimRes-live_guest', `${formatWorkloadHoursVal(byKey.live_guest.hours)}h (${byKey.live_guest.pct.toFixed(1)}%)`, numInp('liveGuestPerEvent', 5, p.liveGuestPerEvent, `${d.liveGuestCount}回 × 1回`))}
+        ${simCardHtml(colOf(byKey.relevent.light, byKey.relevent.dark), 'リリイベ', 'wlSimRes-relevent', `${formatWorkloadHoursVal(byKey.relevent.hours)}h (${byKey.relevent.pct.toFixed(1)}%)`, numInp('relEventPerEvent', 2, p.relEventPerEvent, `${d.relEventCount}回 × 1回`))}
+        ${simCardHtml(colOf(byKey.tokuten.light, byKey.tokuten.dark), '特典会', 'wlSimRes-tokuten', `${formatWorkloadHoursVal(byKey.tokuten.hours)}h (${byKey.tokuten.pct.toFixed(1)}%)`, numInp('tokutenPerEvent', 1, p.tokutenPerEvent, `${d.tokutenCount}回 × 1回`))}
+        ${simCardHtml(colOf(d.sleepItem.light, d.sleepItem.dark), '睡眠', 'wlSimRes-sleep', `${formatWorkloadHoursVal(d.sleepItem.hours)}h (${d.sleepItem.pct.toFixed(1)}%)`, numInp('sleepPerDay', 0.5, p.sleepPerDay, `${d.spanDays}日 × 1日`))}
+        ${simCardHtml(colOf(byKey.orig.light, byKey.orig.dark), 'オリジナル曲', 'wlSimRes-orig', `${formatWorkloadHoursVal(byKey.orig.hours)}h (${byKey.orig.pct.toFixed(1)}%)`, numInp('origPerSong', 5, p.origPerSong, origSubLabel, 'Musicが雪見の楽曲（Full動画＋リリース統合）'))}
+        ${simCardHtml(colOf(byKey.cover.light, byKey.cover.dark), 'カバー曲', 'wlSimRes-cover', `${formatWorkloadHoursVal(byKey.cover.hours)}h (${byKey.cover.pct.toFixed(1)}%)`, numInp('coverPerSong', 2, p.coverPerSong, coverSubLabel, 'カバー曲および他者作曲の楽曲（Full動画＋リリース統合）'))}
+        ${simCardHtml(colOf(byKey.short.light, byKey.short.dark), 'Short動画', 'wlSimRes-short', `${formatWorkloadHoursVal(byKey.short.hours)}h (${byKey.short.pct.toFixed(1)}%)`, numInp('shortPerVideo', 0.5, p.shortPerVideo, `${d.shortCount}本 × 1本`))}
         <div class="wl-sim-card">
           <div class="flex items-center justify-between gap-1">
-            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot(colOf('#10b981', '#059669'))}<span>レッスン</span></span>
+            <span class="inline-flex items-center gap-1 font-bold text-slate-800 text-[10.5px] whitespace-nowrap">${simDot(colOf(byKey.lesson.light, byKey.lesson.dark))}<span>レッスン</span></span>
             <span id="wlSimRes-lesson" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.lesson.hours)}h (${byKey.lesson.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1 pt-0.5">
@@ -934,15 +934,13 @@ function buildWorkloadCanvasTheme(baseTh) {
     calloutBg: '#ffffff',
     rowTrackBg: '#f4f0fc',
     breakdownBoxBg: '#faf8ff',
-    barText: '#1e1b2e',
-    barShadow: 'rgba(255, 255, 255, 0.72)'
+    barText: '#ffffff',
+    barShadow: 'rgba(0, 0, 0, 0.36)'
   };
 }
 
 function getWorkloadItemColor(item, th) {
-  const raw = th.isDark ? item.dark : item.light;
-  if (item.key === 'remain') return raw;
-  return typeof adaptColorForTheme === 'function' ? adaptColorForTheme(raw, th.isDark) : raw;
+  return th.isDark ? item.dark : item.light;
 }
 
 function drawUnifiedBarText(ctx, text, cx, cy, fontPx, fontFam, th) {
@@ -1421,32 +1419,36 @@ function formatCustomSlotAssumptionText(slot) {
 
 function buildWorkloadHighlightAssumptionChips(d, th) {
   const p = d.params;
+  const byKey = {};
+  d.activityItems.forEach(it => { byKey[it.key] = it; });
+  const cOf = (it, fallback) => it ? getWorkloadItemColor(it, th) : fallback;
+
   const chips = [
-    { label: '配信：実測', color: th.isDark ? '#a855f7' : '#9333ea' }
+    { label: '配信：実測', color: cOf(byKey.stream, '#7c5cc4') }
   ];
   if (d.origCount > 0 || p.origPerSong > 0) {
-    chips.push({ label: `オリ曲：${formatParamNum(p.origPerSong)}h/曲`, color: '#d946ef' });
+    chips.push({ label: `オリ曲：${formatParamNum(p.origPerSong)}h/曲`, color: cOf(byKey.orig, '#b05ca6') });
   }
   if (d.coverCount > 0 || p.coverPerSong > 0) {
-    chips.push({ label: `カバー曲：${formatParamNum(p.coverPerSong)}h/曲`, color: '#3b82f6' });
+    chips.push({ label: `カバー曲：${formatParamNum(p.coverPerSong)}h/曲`, color: cOf(byKey.cover, '#2f84cf') });
   }
   if (d.shortCount > 0 || p.shortPerVideo > 0) {
-    chips.push({ label: `Short：${formatParamNum(p.shortPerVideo)}h/本`, color: th.isDark ? '#0891b2' : '#06b6d4' });
+    chips.push({ label: `Short：${formatParamNum(p.shortPerVideo)}h/本`, color: cOf(byKey.short, '#1ba3a8') });
   }
   if (d.liveCount > 0 || p.livePerEvent > 0) {
-    chips.push({ label: `Live：${formatParamNum(p.livePerEvent)}h/回`, color: th.isDark ? '#e11d48' : '#f43f5e' });
+    chips.push({ label: `Live：${formatParamNum(p.livePerEvent)}h/回`, color: cOf(byKey.live, '#cf4a55') });
   }
   if (d.liveGuestCount > 0) {
-    chips.push({ label: `Guest：${formatParamNum(p.liveGuestPerEvent)}h/回`, color: th.isDark ? '#ea580c' : '#f97316' });
+    chips.push({ label: `Guest：${formatParamNum(p.liveGuestPerEvent)}h/回`, color: cOf(byKey.live_guest, '#de7935') });
   }
   if (d.relEventCount > 0) {
-    chips.push({ label: `リリイベ：${formatParamNum(p.relEventPerEvent)}h/回`, color: th.isDark ? '#d97706' : '#f59e0b' });
+    chips.push({ label: `リリイベ：${formatParamNum(p.relEventPerEvent)}h/回`, color: cOf(byKey.relevent, '#de9e2b') });
   }
   if (d.tokutenCount > 0) {
-    chips.push({ label: `特典会：${formatParamNum(p.tokutenPerEvent)}h/回`, color: th.isDark ? '#0284c7' : '#0ea5e9' });
+    chips.push({ label: `特典会：${formatParamNum(p.tokutenPerEvent)}h/回`, color: cOf(byKey.tokuten, '#5aa3cf') });
   }
   if (p.lessonPerMonth > 0 && p.lessonPerSession > 0) {
-    chips.push({ label: `レッスン：月${formatParamNum(p.lessonPerMonth)}回×${formatParamNum(p.lessonPerSession)}h`, color: th.isDark ? '#059669' : '#10b981' });
+    chips.push({ label: `レッスン：月${formatParamNum(p.lessonPerMonth)}回×${formatParamNum(p.lessonPerSession)}h`, color: cOf(byKey.lesson, '#2f9e74') });
   }
   p.customSlots.forEach((slot, idx) => {
     const ch = d.customComputedHours[idx] || 0;
@@ -1460,7 +1462,7 @@ function buildWorkloadHighlightAssumptionChips(d, th) {
       color: th.isDark ? pair.dark : pair.light
     });
   });
-  chips.push({ label: `睡眠：1日${formatParamNum(p.sleepPerDay)}h`, color: '#6366f1' });
+  chips.push({ label: `睡眠：1日${formatParamNum(p.sleepPerDay)}h`, color: getWorkloadItemColor(d.sleepItem, th) });
   return chips;
 }
 
@@ -1514,10 +1516,7 @@ function drawWorkloadHighlightAssumptionsStrip(ctx, x, y, w, d, th, compact) {
   ctx.textBaseline = 'middle';
   placed.forEach(item => {
     const cy = y + padY + item.lineIdx * lineH + lineH / 2;
-    const dotCol = (!th.isDark && typeof softenColorForLightMode === 'function')
-      ? softenColorForLightMode(item.color)
-      : item.color;
-    fillStrokeCard(ctx, item.px, cy - 4, 8, 8, 2, dotCol, null, 0);
+    fillStrokeCard(ctx, item.px, cy - 4, 8, 8, 2, item.color, null, 0);
     ctx.fillStyle = th.ink1;
     ctx.fillText(item.label, item.px + 11, cy + 0.5);
   });

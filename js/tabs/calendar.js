@@ -21,14 +21,14 @@ let autoCalHolidaysLoaded = false;
 
 // 通常・コンパクト共通の7基本分類（雑談＝エメラルド、ゲーム＝シアン、歌枠＝アンバー、企画＝ピンク、Full＝パープル、Short＝ブルー、イベント＝ローズ）
 const AUTO_CAL_BASE_CATS = [
-  { key: 'chat',    label: '雑談',     badge: '雑談',    color: '#4f9d76', lightBg: '#f1f9f5', darkBg: 'rgba(79, 157, 118, 0.19)' },
-  { key: 'game',    label: 'ゲーム',   badge: 'ゲーム',  color: '#4b85c2', lightBg: '#f0f6fc', darkBg: 'rgba(75, 133, 194, 0.19)' },
-  { key: 'singing', label: '歌枠',     badge: '歌枠',    color: '#cfb046', lightBg: '#fcf9ec', darkBg: 'rgba(207, 176, 70, 0.18)' },
-  { key: 'project', label: '企画',     badge: '企画',    color: '#946bc0', lightBg: '#f6f2fb', darkBg: 'rgba(148, 107, 192, 0.20)' },
-  { key: 'full',    label: 'Full',     badge: 'Full',    color: '#6868bd', lightBg: '#f2f2fb', darkBg: 'rgba(104, 104, 189, 0.20)' },
-  { key: 'short',   label: 'Short',    badge: 'Short',   color: '#469da3', lightBg: '#eff8f9', darkBg: 'rgba(70, 157, 163, 0.20)' },
-  { key: 'event',   label: 'イベント', badge: 'Live',    color: '#bf575f', lightBg: '#fbf1f2', darkBg: 'rgba(191, 87, 95, 0.20)' },
-  { key: 'release', label: 'Release',  badge: 'Release', color: '#a864a2', lightBg: '#faf2f9', darkBg: 'rgba(168, 100, 162, 0.20)' }
+  { key: 'chat',    label: '雑談',     badge: '雑談',    color: '#10b981', lightBg: '#ecfdf5', darkBg: 'rgba(16, 185, 129, 0.18)' },
+  { key: 'game',    label: 'ゲーム',   badge: 'ゲーム',  color: '#06b6d4', lightBg: '#ecfeff', darkBg: 'rgba(6, 182, 212, 0.18)' },
+  { key: 'singing', label: '歌枠',     badge: '歌枠',    color: '#f59e0b', lightBg: '#fffbeb', darkBg: 'rgba(245, 158, 11, 0.18)' },
+  { key: 'project', label: '企画',     badge: '企画',    color: '#ec4899', lightBg: '#fdf2f8', darkBg: 'rgba(236, 72, 153, 0.18)' },
+  { key: 'full',    label: 'Full',     badge: 'Full',    color: '#7c3aed', lightBg: '#f4f0ff', darkBg: 'rgba(139, 92, 246, 0.20)' },
+  { key: 'short',   label: 'Short',    badge: 'Short',   color: '#2563eb', lightBg: '#ecf3ff', darkBg: 'rgba(59, 130, 246, 0.20)' },
+  { key: 'event',   label: 'イベント', badge: 'Live',    color: '#e11d48', lightBg: '#fff0f3', darkBg: 'rgba(244, 63, 94, 0.20)' },
+  { key: 'release', label: 'Release',  badge: 'Release', color: '#c026d3', lightBg: '#fdf4ff', darkBg: 'rgba(192, 38, 211, 0.20)' }
 ];
 
 const AUTO_CAL_BASE_CAT_MAP = {};

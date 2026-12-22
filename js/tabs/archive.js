@@ -1,9 +1,9 @@
-const ARCHIVE_YEAR_A_COLOR = '#c45b67';
-const ARCHIVE_YEAR_A_FILL_LINE = 'rgba(196, 91, 103, 0.16)';
-const ARCHIVE_YEAR_A_FILL_RADAR = 'rgba(196, 91, 103, 0.22)';
-const ARCHIVE_YEAR_B_COLOR = '#4b98c9';
-const ARCHIVE_YEAR_B_FILL_LINE = 'rgba(75, 152, 201, 0.09)';
-const ARCHIVE_YEAR_B_FILL_RADAR = 'rgba(75, 152, 201, 0.17)';
+const ARCHIVE_YEAR_A_COLOR = '#cf4a55';
+const ARCHIVE_YEAR_A_FILL_LINE = 'rgba(207, 74, 85, 0.16)';
+const ARCHIVE_YEAR_A_FILL_RADAR = 'rgba(207, 74, 85, 0.22)';
+const ARCHIVE_YEAR_B_COLOR = '#2f84cf';
+const ARCHIVE_YEAR_B_FILL_LINE = 'rgba(47, 132, 207, 0.09)';
+const ARCHIVE_YEAR_B_FILL_RADAR = 'rgba(47, 132, 207, 0.17)';
 
 let archiveSelectedMetric = 'hours'; // 'hours' | 'full' | 'short' | 'events' | 'collab' | 'songs'
 let archiveLastStreamStyleMode = 'time';
@@ -685,7 +685,7 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
     categories = (tps.length ? tps : ['ライブ', 'リリイベ', 'ファンミ', '特典会']).map(tp => ({ key: tp, label: tp, color: getEventTypeColor(tp) }));
   } else if (styleShiftMode === 'eventFormat') {
     unit = '回';
-    categories = [{ key: 'リアル', label: 'リアル', color: '#bf575f' }, { key: 'オンライン', label: 'オンライン', color: '#4b85c2' }];
+    categories = [{ key: 'リアル', label: 'リアル', color: '#cf4a55' }, { key: 'オンライン', label: 'オンライン', color: '#2f84cf' }];
     appData.events.forEach(e => { if (!e.isExcluded && countByYearCat[e.year]) { const ch = (e.channel || classifyEventChannel(e.title, e.type)) === 'リアル' ? 'リアル' : 'オンライン'; countByYearCat[e.year][ch] = (countByYearCat[e.year][ch] || 0) + 1; } });
   } else if (styleShiftMode === 'fullType') {
     unit = '本';
@@ -700,11 +700,11 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
   } else if (styleShiftMode === 'collabSource') {
     unit = '件';
     categories = [
-      { key: 'stream',  label: '配信コラボ',       color: '#4f9d76' },
-      { key: 'full',    label: 'Full動画コラボ',   color: '#6868bd' },
-      { key: 'short',   label: 'Short動画コラボ',  color: '#4b85c2' },
-      { key: 'release', label: 'リリース曲コラボ', color: '#a864a2' },
-      { key: 'singing', label: '歌枠・LIVEコラボ', color: '#cfb046' }
+      { key: 'stream',  label: '配信コラボ',       color: '#7c5cc4' },
+      { key: 'full',    label: 'Full動画コラボ',   color: '#4f65c7' },
+      { key: 'short',   label: 'Short動画コラボ',  color: '#2f84cf' },
+      { key: 'release', label: 'リリース曲コラボ', color: '#b05ca6' },
+      { key: 'singing', label: '歌枠・LIVEコラボ', color: '#de9e2b' }
     ];
     const streamCollabDates = new Set();
     (appData.streams || []).forEach(s => {
@@ -761,7 +761,7 @@ function renderStyleShiftCharts(yearsDesc, yA, poolB, labelB, targetScope = 'bot
     categories = (tps.length ? tps : ['歌枠', 'カラオケ', 'LIVE (solo)', 'LIVE (Comp)', 'LIVE (Guest)']).map(tp => ({ key: tp, label: tp, color: getSetlistTypeColor(tp) }));
   } else if (styleShiftMode === 'setlistChorus') {
     unit = '曲';
-    categories = [{ key: 'full', label: 'フル歌唱', color: '#8665bf' }, { key: 'oneChorus', label: 'ワンコーラス', color: '#cfb046' }];
+    categories = [{ key: 'full', label: 'フル歌唱', color: '#7c5cc4' }, { key: 'oneChorus', label: 'ワンコーラス', color: '#de9e2b' }];
     appData.setlist.forEach(r => { if (!isSetlistRowExcluded(r) && countByYearCat[r.year]) { const ck = r.isOneChorus ? 'oneChorus' : 'full'; countByYearCat[r.year][ck] = (countByYearCat[r.year][ck] || 0) + 1; } });
   }
 

@@ -562,11 +562,11 @@ function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
   const legY = y + (compact ? 23 : 27);
   const stackSeries = (cfg.series || []).map(s => ({
     ...s,
-    drawColor: typeof adaptColorForTheme === 'function' ? adaptColorForTheme(s.color, th.isDark) : s.color
+    drawColor: s.color
   }));
   const legendList = (cfg.legendSeries || cfg.series || []).map(s => ({
     ...s,
-    drawColor: typeof adaptColorForTheme === 'function' ? adaptColorForTheme(s.color, th.isDark) : s.color
+    drawColor: s.color
   }));
 
   if (legendList.length > 0) {
