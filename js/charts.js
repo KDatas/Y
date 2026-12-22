@@ -228,9 +228,52 @@ function softenColorForLightMode(col) {
   return `#${toHex(hue2rgb(p, q, h + 1 / 3))}${toHex(hue2rgb(p, q, h))}${toHex(hue2rgb(p, q, h - 1 / 3))}${alphaHex}`;
 }
 
-function applyLightSoftColors(val) {
-  if (Array.isArray(val)) return val.map(softenColorForLightMode);
-  if (typeof val === 'string') return softenColorForLightMode(val);
+function softenColorForDarkMode(col) {
+  if (typeof col !== 'string') return col;
+  const m = col.trim().match(/^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/);
+  if (!m) return col;
+  const hex = m[1];
+  const alphaHex = m[2] || '';
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  if (s < 0.16) return col;
+  // ネオン発光を抑え、暗い背景でも目に優しく判別しやすい彩度・明度へ落ち着かせる
+  const newS = Math.min(s * 0.78, 0.58);
+  const newL = Math.max(0.46, Math.min(0.64, l * 0.85 + 0.08));
+  const hue2rgb = (p, q, t) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  const q = newL < 0.5 ? newL * (1 + newS) : newL + newS - newL * newS;
+  const p = 2 * newL - q;
+  const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+  return `#${toHex(hue2rgb(p, q, h + 1 / 3))}${toHex(hue2rgb(p, q, h))}${toHex(hue2rgb(p, q, h - 1 / 3))}${alphaHex}`;
+}
+
+function adaptColorForTheme(col, forceDark = null) {
+  const dark = typeof forceDark === 'boolean' ? forceDark : isDarkMode();
+  return dark ? softenColorForDarkMode(col) : softenColorForLightMode(col);
+}
+
+function applyThemeChartColors(val, forceDark = null) {
+  if (Array.isArray(val)) return val.map(c => adaptColorForTheme(c, forceDark));
+  if (typeof val === 'string') return adaptColorForTheme(val, forceDark);
   return val;
 }
 
@@ -255,23 +298,23 @@ function createChart(key, canvasId, config) {
       });
     }
 
-    if (!isDarkMode() && config) {
-      if (config.data && Array.isArray(config.data.datasets)) {
-        config.data.datasets.forEach(ds => {
-          if (ds.backgroundColor) ds.backgroundColor = applyLightSoftColors(ds.backgroundColor);
-          if (ds.borderColor) ds.borderColor = applyLightSoftColors(ds.borderColor);
-          if (ds.pointBackgroundColor) ds.pointBackgroundColor = applyLightSoftColors(ds.pointBackgroundColor);
-          if (config.type === 'doughnut') ds.borderColor = '#ffffff';
-        });
-      }
-      if (config.options && config.options.scales) {
-        Object.values(config.options.scales).forEach(sc => {
-          if (sc && sc.grid && sc.grid.display !== false) sc.grid.color = '#efeaf9';
-        });
-      }
+    const dark = isDarkMode();
+    if (config && config.data && Array.isArray(config.data.datasets)) {
+      config.data.datasets.forEach(ds => {
+        if (ds.backgroundColor) ds.backgroundColor = applyThemeChartColors(ds.backgroundColor, dark);
+        if (ds.borderColor) ds.borderColor = applyThemeChartColors(ds.borderColor, dark);
+        if (ds.pointBackgroundColor) ds.pointBackgroundColor = applyThemeChartColors(ds.pointBackgroundColor, dark);
+        if (config.type === 'doughnut') ds.borderColor = dark ? '#0e0c18' : '#ffffff';
+      });
     }
 
-    if (isDarkMode() && config) {
+    if (!dark && config && config.options && config.options.scales) {
+      Object.values(config.options.scales).forEach(sc => {
+        if (sc && sc.grid && sc.grid.display !== false) sc.grid.color = '#efeaf9';
+      });
+    }
+
+    if (dark && config) {
       const tickColor = '#cbd5e1';
       const gridColor = '#241e3a';
       if (config.options && config.options.scales) {
@@ -285,11 +328,6 @@ function createChart(key, canvasId, config) {
       }
       if (config.options && config.options.plugins && config.options.plugins.legend && config.options.plugins.legend.labels) {
         config.options.plugins.legend.labels.color = '#cbd5e1';
-      }
-      if (config.type === 'doughnut' && config.data && Array.isArray(config.data.datasets)) {
-        config.data.datasets.forEach(ds => {
-          ds.borderColor = '#0e0c18';
-        });
       }
     }
 

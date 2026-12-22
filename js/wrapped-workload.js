@@ -5,20 +5,20 @@ const WORKLOAD_STORAGE_KEY = 'yukimi_workload_sim_params_v2';
 
 const WORKLOAD_CUSTOM_COLORS = {
   activity: [
-    { light: '#06b6d4', dark: '#0891b2' },
-    { light: '#8b5cf6', dark: '#7c3aed' }
+    { light: '#469da3', dark: '#469da3' },
+    { light: '#7b68b5', dark: '#7b68b5' }
   ],
   private: [
-    { light: '#14b8a6', dark: '#0d9488' },
-    { light: '#ec4899', dark: '#db2777' }
+    { light: '#3e8a7d', dark: '#3e8a7d' },
+    { light: '#a86b9c', dark: '#a86b9c' }
   ]
 };
 
 const WORKLOAD_GROUP_META = {
-  stream:     { key: 'stream',     label: '配信',           shortTag: '配信',           light: '#9333ea', dark: '#8b5cf6' },
-  production: { key: 'production', label: '楽曲・動画制作', shortTag: '楽曲・動画',     light: '#3b82f6', dark: '#2563eb' },
-  event:      { key: 'event',      label: 'Live・イベント', shortTag: 'Live・イベント', light: '#f43f5e', dark: '#e11d48' },
-  other_act:  { key: 'other_act',  label: 'レッスン・他',   shortTag: 'レッスン・他',   light: '#10b981', dark: '#059669' }
+  stream:     { key: 'stream',     label: '配信',           shortTag: '配信',           light: '#8665bf', dark: '#8665bf' },
+  production: { key: 'production', label: '楽曲・動画制作', shortTag: '楽曲・動画',     light: '#4b85c2', dark: '#4b85c2' },
+  event:      { key: 'event',      label: 'Live・イベント', shortTag: 'Live・イベント', light: '#bf575f', dark: '#bf575f' },
+  other_act:  { key: 'other_act',  label: 'レッスン・他',   shortTag: 'レッスン・他',   light: '#4f9d76', dark: '#4f9d76' }
 };
 
 const WORKLOAD_DEFAULT_PARAMS = {
@@ -439,15 +439,15 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
 
   // 渋い茶・えんじ・濃オリーブを廃し、Result 活動サマリーや各タブと統一した明るい鮮やかカラーパレット
   const activityItems = [
-    { key: 'stream',     groupKey: 'stream',     label: '配信',         shortLabel: '配信',         light: '#9333ea', dark: '#8b5cf6', hours: streamHours },
-    { key: 'orig',       groupKey: 'production', label: 'オリジナル曲', shortLabel: 'オリジナル曲', light: '#d946ef', dark: '#d946ef', hours: origHours },
-    { key: 'cover',      groupKey: 'production', label: 'カバー曲',     shortLabel: 'カバー曲',     light: '#3b82f6', dark: '#3b82f6', hours: coverHours },
-    { key: 'short',      groupKey: 'production', label: 'Short動画',    shortLabel: 'Short動画',    light: '#06b6d4', dark: '#0891b2', hours: shortHours },
-    { key: 'live',       groupKey: 'event',      label: 'Live',         shortLabel: 'Live',         light: '#f43f5e', dark: '#e11d48', hours: liveHours },
-    { key: 'live_guest', groupKey: 'event',      label: 'Live (Guest)', shortLabel: 'Live(Guest)',  light: '#f97316', dark: '#ea580c', hours: liveGuestHours },
-    { key: 'relevent',   groupKey: 'event',      label: 'リリイベ',     shortLabel: 'リリイベ',     light: '#f59e0b', dark: '#d97706', hours: relEventHours },
-    { key: 'tokuten',    groupKey: 'event',      label: '特典会',       shortLabel: '特典会',       light: '#0ea5e9', dark: '#0284c7', hours: tokutenHours },
-    { key: 'lesson',     groupKey: 'other_act',  label: 'レッスン',     shortLabel: 'レッスン',     light: '#10b981', dark: '#059669', hours: lessonHours }
+    { key: 'stream',     groupKey: 'stream',     label: '配信',         shortLabel: '配信',         light: '#8665bf', dark: '#8665bf', hours: streamHours },
+    { key: 'orig',       groupKey: 'production', label: 'オリジナル曲', shortLabel: 'オリジナル曲', light: '#a864a8', dark: '#a864a8', hours: origHours },
+    { key: 'cover',      groupKey: 'production', label: 'カバー曲',     shortLabel: 'カバー曲',     light: '#4b85c2', dark: '#4b85c2', hours: coverHours },
+    { key: 'short',      groupKey: 'production', label: 'Short動画',    shortLabel: 'Short動画',    light: '#469da3', dark: '#469da3', hours: shortHours },
+    { key: 'live',       groupKey: 'event',      label: 'Live',         shortLabel: 'Live',         light: '#bf575f', dark: '#bf575f', hours: liveHours },
+    { key: 'live_guest', groupKey: 'event',      label: 'Live (Guest)', shortLabel: 'Live(Guest)',  light: '#cf8546', dark: '#cf8546', hours: liveGuestHours },
+    { key: 'relevent',   groupKey: 'event',      label: 'リリイベ',     shortLabel: 'リリイベ',     light: '#cfb046', dark: '#cfb046', hours: relEventHours },
+    { key: 'tokuten',    groupKey: 'event',      label: '特典会',       shortLabel: '特典会',       light: '#6da4c4', dark: '#6da4c4', hours: tokutenHours },
+    { key: 'lesson',     groupKey: 'other_act',  label: 'レッスン',     shortLabel: 'レッスン',     light: '#4f9d76', dark: '#4f9d76', hours: lessonHours }
   ];
 
   const privateCustomItems = [];
@@ -942,9 +942,7 @@ function buildWorkloadCanvasTheme(baseTh) {
 function getWorkloadItemColor(item, th) {
   const raw = th.isDark ? item.dark : item.light;
   if (item.key === 'remain') return raw;
-  return (!th.isDark && typeof softenColorForLightMode === 'function')
-    ? softenColorForLightMode(raw)
-    : raw;
+  return typeof adaptColorForTheme === 'function' ? adaptColorForTheme(raw, th.isDark) : raw;
 }
 
 function drawUnifiedBarText(ctx, text, cx, cy, fontPx, fontFam, th) {

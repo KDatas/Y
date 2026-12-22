@@ -26,7 +26,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#fef3c7',
     songBadgeText: '#b45309',
     avgLine: '#d97706',
-    kpiColors: ['#9333ea', '#6366f1', '#d97706', '#e11d48', '#7c3aed', '#2563eb']
+    kpiColors: ['#8665bf', '#5e72bf', '#c79a3b', '#bf575f', '#6868bd', '#4b85c2']
   },
   dark: {
     isDark: true,
@@ -45,7 +45,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#332512',
     songBadgeText: '#fcd34d',
     avgLine: '#fbbf24',
-    kpiColors: ['#a855f7', '#818cf8', '#fbbf24', '#fb7185', '#c084fc', '#60a5fa']
+    kpiColors: ['#9d7fd1', '#7d8fd6', '#dbb65c', '#d1737a', '#8c86cf', '#6ba0d4']
   }
 };
 
@@ -562,11 +562,11 @@ function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
   const legY = y + (compact ? 23 : 27);
   const stackSeries = (cfg.series || []).map(s => ({
     ...s,
-    drawColor: (!th.isDark && typeof softenColorForLightMode === 'function') ? softenColorForLightMode(s.color) : s.color
+    drawColor: typeof adaptColorForTheme === 'function' ? adaptColorForTheme(s.color, th.isDark) : s.color
   }));
   const legendList = (cfg.legendSeries || cfg.series || []).map(s => ({
     ...s,
-    drawColor: (!th.isDark && typeof softenColorForLightMode === 'function') ? softenColorForLightMode(s.color) : s.color
+    drawColor: typeof adaptColorForTheme === 'function' ? adaptColorForTheme(s.color, th.isDark) : s.color
   }));
 
   if (legendList.length > 0) {

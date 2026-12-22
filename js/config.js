@@ -57,77 +57,79 @@ function toggleThemeMode() {
 }
 
 const PALETTE = [
-  '#9333ea', '#ec4899', '#06b6d4', '#f59e0b', '#10b981',
-  '#6366f1', '#ef4444', '#14b8a6', '#f97316', '#8b5cf6',
-  '#3b82f6', '#84cc16', '#d946ef', '#0ea5e9', '#eab308'
+  '#8665bf', '#4b85c2', '#469da3', '#cfb046', '#4f9d76',
+  '#5e72bf', '#bf575f', '#cf8546', '#83a352', '#a86b9c',
+  '#6da4c4', '#c7a577', '#3e8a7d', '#7b68b5', '#b89448'
 ];
 
 const FULL_TYPE_COLORS = {
-  'Solo': '#9333ea',
-  'Original': '#ef4444',
-  'Collab': '#3b82f6',
-  'Live action': '#10b981',
-  'MV': '#ec4899',
-  'Cover': '#8b5cf6'
+  'Solo': '#8665bf',
+  'Original': '#bf575f',
+  'Collab': '#4b85c2',
+  'Live action': '#4f9d76',
+  'MV': '#cf8546',
+  'Cover': '#5e72bf'
 };
 
 const SHORT_CAT_COLORS = {
-  'Full関連': '#2563eb',
-  'Shortのみ': '#d946ef'
+  'Full関連': '#4b85c2',
+  'Shortのみ': '#9c68bd'
 };
 
 const FIXED_STREAM_CAT_COLORS = {
-  '雑談': '#22c55e',
-  '企画': '#ec4899',
-  'ゲーム': '#0ea5e9',
-  '歌枠': '#f59e0b',
-  'コラボ': '#6366f1',
-  'カメラ': '#8b5cf6',
-  '別枠': '#64748b',
-  '告知': '#f97316',
-  '飲酒': '#c026d3',
-  'スペース': '#14b8a6',
-  '参加型企画': '#0d9488',
-  'YouTubeLive': '#ef4444',
-  'YoutubeLive': '#ef4444',
-  'マシュマロ': '#d946ef',
-  '凸待ち': '#84cc16'
+  '雑談': '#4f9d76',
+  'ゲーム': '#4b85c2',
+  'コラボ': '#469da3',
+  '歌枠': '#cfb046',
+  'カメラ': '#83a352',
+  '企画': '#946bc0',
+  'YouTubeLive': '#bf575f',
+  'スペース': '#6da4c4',
+  'マシュマロ': '#c7a577',
+  '告知': '#cf8546',
+  '凸待ち': '#5e72bf',
+  '別枠': '#758194',
+  '飲酒': '#a66899',
+  '参加型企画': '#3e8a7d'
 };
 
 const FIXED_EVENT_TYPE_COLORS = {
-  'ライブ': '#ec4899',
-  'LIVE': '#ec4899',
-  'LIVE (Guest)': '#ea580c',
-  'Live (Guest)': '#ea580c',
-  'ゲストライブ': '#ea580c',
-  'ワンマン': '#be185d',
-  'リリイベ': '#f59e0b',
-  'ファンミ': '#10b981',
-  '特典会': '#0ea5e9',
-  'オンラインライブ': '#6366f1',
-  'オンライン特典会': '#06b6d4',
-  '対バン': '#9333ea'
+  'ライブ': '#bf575f',
+  'LIVE': '#bf575f',
+  'LIVE (Guest)': '#cf8546',
+  'ゲストライブ': '#cf8546',
+  'ワンマン': '#9e4756',
+  'リリイベ': '#cfb046',
+  'ファンミ': '#4f9d76',
+  '特典会': '#4b9ab8',
+  'オンラインライブ': '#5e72bf',
+  'オンライン特典会': '#469da3',
+  '対バン': '#8665bf'
 };
 
 const FIXED_SETLIST_TYPE_COLORS = {
-  '歌枠': '#9333ea',
-  'LIVE': '#ec4899',
-  'LIVE (solo)': '#ec4899',
-  'LIVE (Comp)': '#06b6d4',
-  'LIVE (Guest)': '#3b82f6',
-  'ライブ': '#ec4899',
-  'カラオケ': '#f59e0b',
-  '弾き語り': '#10b981',
-  'コラボ歌枠': '#6366f1'
+  '歌枠': '#8665bf',
+  'LIVE': '#bf575f',
+  'LIVE (solo)': '#bf575f',
+  'LIVE (Comp)': '#469da3',
+  'LIVE (Guest)': '#4b85c2',
+  'ライブ': '#bf575f',
+  'カラオケ': '#cfb046',
+  '弾き語り': '#4f9d76',
+  'コラボ歌枠': '#5e72bf'
 };
 
 const TIME_BANDS = [
-  { key: 'midnight', label: '深夜 (0-4時)', short: '深夜', color: '#3b82f6' },
-  { key: 'night',    label: '夜 (19-23時)', short: '夜',   color: '#c084fc' },
-  { key: 'evening',  label: '夕方 (16-18時)', short: '夕方', color: '#ef4444' },
-  { key: 'day',      label: '昼 (10-15時)', short: '昼',   color: '#f97316' },
-  { key: 'morning',  label: '朝 (5-9時)',   short: '朝',   color: '#e5c158' }
+  { key: 'midnight', label: '深夜 (0-4時)', short: '深夜', color: '#4b85c2' },
+  { key: 'night',    label: '夜 (19-23時)', short: '夜',   color: '#9d76cc' },
+  { key: 'evening',  label: '夕方 (16-18時)', short: '夕方', color: '#bf575f' },
+  { key: 'day',      label: '昼 (10-15時)', short: '昼',   color: '#cf8546' },
+  { key: 'morning',  label: '朝 (5-9時)',   short: '朝',   color: '#d4b85a' }
 ];
+
+function normalizeColorLookupKey(str) {
+  return String(str || '').trim().toLowerCase().replace(/[\s_（）()\-]+/g, '');
+}
 
 function hashColor(str) {
   const s = String(str || 'その他');
@@ -139,19 +141,21 @@ function hashColor(str) {
 function getStreamCatColor(tag) {
   const k = String(tag || 'その他').trim();
   if (FIXED_STREAM_CAT_COLORS[k]) return FIXED_STREAM_CAT_COLORS[k];
-  const norm = k.toLowerCase().replace(/[\s_-]+/g, '');
-  if (norm === 'youtubelive' || norm === 'ytlive') return '#ef4444';
-  if (norm === 'space') return '#14b8a6';
+  const norm = normalizeColorLookupKey(k);
+  if (norm === 'youtubelive' || norm === 'ytlive') return '#bf575f';
+  if (norm === 'space') return '#6da4c4';
   for (const [key, val] of Object.entries(FIXED_STREAM_CAT_COLORS)) {
-    if (key.toLowerCase().replace(/[\s_-]+/g, '') === norm) return val;
+    if (normalizeColorLookupKey(key) === norm) return val;
   }
   return hashColor(k);
 }
 
 function getFullTypeColor(type) {
   const k = String(type || 'Solo').trim();
+  if (FULL_TYPE_COLORS[k]) return FULL_TYPE_COLORS[k];
+  const norm = normalizeColorLookupKey(k);
   for (const [key, val] of Object.entries(FULL_TYPE_COLORS)) {
-    if (key.toLowerCase() === k.toLowerCase()) return val;
+    if (normalizeColorLookupKey(key) === norm) return val;
   }
   return hashColor(k);
 }
@@ -163,8 +167,10 @@ function getShortCatColor(cat) {
 
 function getEventTypeColor(type) {
   const k = String(type || 'その他').trim();
+  if (FIXED_EVENT_TYPE_COLORS[k]) return FIXED_EVENT_TYPE_COLORS[k];
+  const norm = normalizeColorLookupKey(k);
   for (const [key, val] of Object.entries(FIXED_EVENT_TYPE_COLORS)) {
-    if (key.toLowerCase() === k.toLowerCase()) return val;
+    if (normalizeColorLookupKey(key) === norm) return val;
   }
   return hashColor(k);
 }
@@ -203,12 +209,13 @@ function getSetlistTypeColor(type) {
   const k = normalizeSetlistType(type);
   if (FIXED_SETLIST_TYPE_COLORS[k]) return FIXED_SETLIST_TYPE_COLORS[k];
   if (/live|ライブ/i.test(k)) {
-    if (/guest/i.test(k)) return '#3b82f6';
-    if (/comp/i.test(k)) return '#06b6d4';
-    return '#ec4899';
+    if (/guest/i.test(k)) return '#4b85c2';
+    if (/comp/i.test(k)) return '#469da3';
+    return '#bf575f';
   }
+  const norm = normalizeColorLookupKey(k);
   for (const [key, val] of Object.entries(FIXED_SETLIST_TYPE_COLORS)) {
-    if (key.toLowerCase() === k.toLowerCase()) return val;
+    if (normalizeColorLookupKey(key) === norm) return val;
   }
   return hashColor(k);
 }
@@ -254,25 +261,25 @@ function matchesSetlistScope(row, scope) {
 
 function getSetlistScopeMeta(scope) {
   const map = {
-    stream:    { label: '歌枠（カラオケ含む）', short: '歌枠・カラオケ', color: '#9333ea' },
-    live_all:  { label: 'LIVE（すべて）',       short: 'LIVE',          color: '#ec4899' },
-    live_solo: { label: 'LIVE (solo)',         short: 'LIVE (solo)',   color: '#ec4899' },
-    live_comp: { label: 'LIVE (Comp・Guest)',  short: 'LIVE (Comp・Guest)', color: '#06b6d4' },
-    all:       { label: '全種別',              short: '全種別',         color: '#6366f1' }
+    stream:    { label: '歌枠（カラオケ含む）', short: '歌枠・カラオケ', color: '#8665bf' },
+    live_all:  { label: 'LIVE（すべて）',       short: 'LIVE',          color: '#bf575f' },
+    live_solo: { label: 'LIVE (solo)',         short: 'LIVE (solo)',   color: '#bf575f' },
+    live_comp: { label: 'LIVE (Comp・Guest)',  short: 'LIVE (Comp・Guest)', color: '#469da3' },
+    all:       { label: '全種別',              short: '全種別',         color: '#5e72bf' }
   };
   return map[scope] || map.stream;
 }
 
 const DURATION_BANDS = [
-  { key: 'd_30m',  label: '〜30m',    maxSec: 30 * 60,       color: '#06b6d4' }, // シアン
-  { key: 'd_1h',   label: '30m〜',    maxSec: 60 * 60,       color: '#10b981' }, // エメラルド
-  { key: 'd_1_5h', label: '1h〜',     maxSec: 90 * 60,       color: '#3b82f6' }, // ブルー
-  { key: 'd_2h',   label: '1.5h〜',   maxSec: 120 * 60,      color: '#a855f7' }, // パープル
-  { key: 'd_3h',   label: '2h〜',     maxSec: 180 * 60,      color: '#f59e0b' }, // アンバー
-  { key: 'd_4h',   label: '3h〜',     maxSec: 240 * 60,      color: '#ec4899' }, // ピンク
-  { key: 'd_6h',   label: '4h〜',     maxSec: 360 * 60,      color: '#f97316' }, // オレンジ
-  { key: 'd_8h',   label: '6h〜',     maxSec: 480 * 60,      color: '#ef4444' }, // レッド
-  { key: 'd_over', label: '8h〜',     maxSec: Infinity,      color: '#991b1b' }  // ダークレッド
+  { key: 'd_30m',  label: '〜30m',  maxSec: 30 * 60,  color: '#469da3' },
+  { key: 'd_1h',   label: '30m〜',  maxSec: 60 * 60,  color: '#4f9d76' },
+  { key: 'd_1_5h', label: '1h〜',   maxSec: 90 * 60,  color: '#4b85c2' },
+  { key: 'd_2h',   label: '1.5h〜', maxSec: 120 * 60, color: '#8c6bbf' },
+  { key: 'd_3h',   label: '2h〜',   maxSec: 180 * 60, color: '#cfb046' },
+  { key: 'd_4h',   label: '3h〜',   maxSec: 240 * 60, color: '#a86b9c' },
+  { key: 'd_6h',   label: '4h〜',   maxSec: 360 * 60, color: '#cf8546' },
+  { key: 'd_8h',   label: '6h〜',   maxSec: 480 * 60, color: '#bf575f' },
+  { key: 'd_over', label: '8h〜',   maxSec: Infinity, color: '#8f3f47' }
 ];
 
 function getDurationBandKey(sec) {
@@ -542,10 +549,9 @@ function getReadableTagTextColor(hex) {
 }
 
 function renderColoredBadge(label, hexColor) {
-  const dotCol = (!isDarkMode() && typeof softenColorForLightMode === 'function')
-    ? softenColorForLightMode(hexColor || '#9333ea')
-    : (hexColor || '#9333ea');
-  const txtCol = getReadableTagTextColor(hexColor || '#9333ea');
+  const baseHex = hexColor || '#8665bf';
+  const dotCol = typeof adaptColorForTheme === 'function' ? adaptColorForTheme(baseHex) : baseHex;
+  const txtCol = getReadableTagTextColor(dotCol);
   return `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap" style="color:${txtCol};"><span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span><span>${escapeHtml(label)}</span></span>`;
 }
 
@@ -1268,29 +1274,30 @@ function openStreamSetlistModal(streamUid) {
 // リリース（正方形ジャケット描画 ＆ 収録曲⇔楽曲名クロスリンク用ヘルパー）
 // -------------------------------------------------------------------------
 const FIXED_RELEASE_TYPE_COLORS = {
-  'Album': '#c026d3',
-  'Full Album': '#c026d3',
-  'Mini Album': '#9333ea',
-  'EP': '#7c3aed',
-  'Single': '#2563eb',
-  'Digital': '#0ea5e9',
-  'Digital Single': '#0ea5e9',
-  'Compilation': '#ec4899',
-  'Blu-ray / DVD': '#0d9488',
-  'Other': '#64748b'
+  'Album': '#a463b5',
+  'Full Album': '#a463b5',
+  'Mini Album': '#8665bf',
+  'EP': '#6868bd',
+  'Single': '#4b85c2',
+  'Digital': '#469da3',
+  'Digital Single': '#469da3',
+  'Compilation': '#cf8546',
+  'Blu-ray / DVD': '#3e8a7d',
+  'Other': '#758194'
 };
 
 function getReleaseTypeColor(type) {
   const k = String(type || 'Album').trim();
-  if (!k) return '#c026d3';
+  if (!k) return '#a463b5';
+  const norm = normalizeColorLookupKey(k);
   for (const [key, val] of Object.entries(FIXED_RELEASE_TYPE_COLORS)) {
-    if (key.toLowerCase() === k.toLowerCase()) return val;
+    if (normalizeColorLookupKey(key) === norm) return val;
   }
-  if (/album|アルバム/i.test(k)) return '#c026d3';
-  if (/ep/i.test(k)) return '#7c3aed';
-  if (/single|シングル/i.test(k)) return '#2563eb';
-  if (/digital|配信/i.test(k)) return '#0ea5e9';
-  if (/comp|コンピ|参加/i.test(k)) return '#ec4899';
+  if (/album|アルバム/i.test(k)) return '#a463b5';
+  if (/ep/i.test(k)) return '#6868bd';
+  if (/single|シングル/i.test(k)) return '#4b85c2';
+  if (/digital|配信/i.test(k)) return '#469da3';
+  if (/comp|コンピ|参加/i.test(k)) return '#cf8546';
   return hashColor(k);
 }
 

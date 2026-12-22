@@ -20,7 +20,7 @@ function renderCustomLegend(containerId, chartKey, labels, counts, colors) {
   el.innerHTML = labels.map((lb, idx) => `
     <button onclick="toggleDoughnutSlice('${chartKey}', ${idx}, this)" class="w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded hover:bg-purple-50 text-left transition cursor-pointer">
       <span class="flex items-center gap-1.5 min-w-0">
-        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${(!isDarkMode() && typeof softenColorForLightMode === 'function') ? softenColorForLightMode(colors[idx]) : colors[idx]};"></span>
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${typeof adaptColorForTheme === 'function' ? adaptColorForTheme(colors[idx]) : colors[idx]};"></span>
         <span class="truncate text-slate-700 font-semibold">${escapeHtml(lb)}</span>
       </span>
       <span class="font-bold text-slate-500 shrink-0">${counts[idx]}</span>
@@ -477,12 +477,12 @@ function renderMusicCollabRanking(allYearFulls) {
   if (!wrap) return;
 
   const modeMeta = {
-    collab:      { title: 'コラボランキング',        field: 'vocal',       barCol: '#3b82f6', unit: '曲', excludeSelf: true  },
-    composer:    { title: 'Musicランキング',         field: 'composer',    barCol: '#9333ea', unit: '曲', excludeSelf: false },
-    illustrator: { title: 'Illustランキング',       field: 'illustrator', barCol: '#ec4899', unit: '作', excludeSelf: false },
-    movie:       { title: 'Movieランキング',         field: 'movie',       barCol: '#06b6d4', unit: '作', excludeSelf: false },
-    mix:         { title: 'MIXランキング',           field: 'mix',         barCol: '#10b981', unit: '作', excludeSelf: false }
-  }[musicRankingMode] || { title: 'コラボランキング', field: 'vocal', barCol: '#3b82f6', unit: '曲', excludeSelf: true };
+    collab:      { title: 'コラボランキング',        field: 'vocal',       barCol: '#4b85c2', unit: '曲', excludeSelf: true  },
+    composer:    { title: 'Musicランキング',         field: 'composer',    barCol: '#8665bf', unit: '曲', excludeSelf: false },
+    illustrator: { title: 'Illustランキング',       field: 'illustrator', barCol: '#a86b9c', unit: '作', excludeSelf: false },
+    movie:       { title: 'Movieランキング',         field: 'movie',       barCol: '#469da3', unit: '作', excludeSelf: false },
+    mix:         { title: 'MIXランキング',           field: 'mix',         barCol: '#4f9d76', unit: '作', excludeSelf: false }
+  }[musicRankingMode] || { title: 'コラボランキング', field: 'vocal', barCol: '#4b85c2', unit: '曲', excludeSelf: true };
 
   if (titleEl) titleEl.textContent = modeMeta.title;
 
