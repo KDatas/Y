@@ -20,7 +20,7 @@ function renderCustomLegend(containerId, chartKey, labels, counts, colors) {
   el.innerHTML = labels.map((lb, idx) => `
     <button onclick="toggleDoughnutSlice('${chartKey}', ${idx}, this)" class="w-full flex items-center justify-between gap-1 px-1.5 py-0.5 rounded hover:bg-purple-50 text-left transition cursor-pointer">
       <span class="flex items-center gap-1.5 min-w-0">
-        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${colors[idx]};"></span>
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(colors[idx]) : colors[idx]};"></span>
         <span class="truncate text-slate-700 font-semibold">${escapeHtml(lb)}</span>
       </span>
       <span class="font-bold text-slate-500 shrink-0">${counts[idx]}</span>
@@ -551,7 +551,7 @@ function renderMusicCollabRanking(allYearFulls) {
           <span class="font-black ${cntColorCls} shrink-0">${it.validCount}${modeMeta.unit}</span>
         </div>
         <div class="w-full h-1.5 bg-purple-100/70 rounded-full mt-0.5 overflow-hidden">
-          <div style="width:${pct}%; background-color:${modeMeta.barCol};" class="h-full rounded-full"></div>
+          <div style="width:${pct}%; background-color:${typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(modeMeta.barCol) : modeMeta.barCol};" class="h-full rounded-full"></div>
         </div>
       </div>
     </button>`;

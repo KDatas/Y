@@ -145,7 +145,7 @@ function renderOverviewBatchYearPills(ctx, activeYearSet) {
   const dark = isDarkMode();
   wrap.innerHTML = ctx.candidateYearsDesc.map(y => {
     const rawCol = getOverviewYearLineColor(y);
-    const col = rawCol;
+    const col = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(rawCol, dark) : rawCol;
     const isOn = activeYearSet.has(y);
     const styleStr = isOn
       ? (dark
@@ -307,7 +307,7 @@ function renderOverviewChartLineSummaryUI(cfg, matrix, mDivByYear, chartInstance
     const sumStr = cfg.fixed1 ? sumY.toFixed(1) : String(Math.round(sumY * 10) / 10);
     const avgStr = (sumY / mDivY).toFixed(1);
     const rawCol = getOverviewYearLineColor(y);
-    const col = rawCol;
+    const col = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(rawCol, dark) : rawCol;
     const chipStyle = dark
       ? `background-color:${rawCol}22; border:1px solid ${rawCol}88; color:#e2e8f0;`
       : `background-color:${rawCol}12; border:1px solid ${col}99; color:#334155;`;

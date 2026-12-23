@@ -183,6 +183,107 @@ const mixedLegendIconPlugin = {
 
 Chart.register(centerTextPlugin, barTotalPlugin, barCenterLabelPlugin, mixedLegendIconPlugin);
 
+function softenRgbToLightPastel(r255, g255, b255) {
+  const r = r255 / 255;
+  const g = g255 / 255;
+  const b = b255 / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+
+  let newS, newL;
+  if (s < 0.22) {
+    // 無彩色・スレートグレー系は濁りや青みを足さず明るいパステルスレートへ引き上げる
+    if (l >= 0.66) return [r255, g255, b255];
+    newS = s * 0.9;
+    newL = 0.68;
+  } else {
+    const deg = h * 360;
+    // 白背景の上で濁らず澄んで見える元のパステル調（高明度・クリアなパステル彩度）へ変換
+    newS = Math.min(0.76, Math.max(0.66, s * 0.45 + 0.43));
+    newL = Math.max(0.66, minLightCap(l));
+    if (deg >= 22 && deg <= 75) {
+      if (s < 0.52) {
+        newS = 0.54;
+        newL = 0.74;
+      } else {
+        newS = Math.min(0.80, Math.max(0.73, s * 0.40 + 0.48));
+        newL = 0.66;
+      }
+    } else if (deg >= 110 && deg <= 185) {
+      newS = minCap(0.66, Math.max(0.58, s * 0.40 + 0.38));
+      newL = 0.63;
+    }
+  }
+
+  const hue2rgb = (p, q, t) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  const q = newL < 0.5 ? newL * (1 + newS) : newL + newS - newL * newS;
+  const p = 2 * newL - q;
+  return [
+    Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+    Math.round(hue2rgb(p, q, h) * 255),
+    Math.round(hue2rgb(p, q, h - 1 / 3) * 255)
+  ];
+}
+
+function minLightCap(l) {
+  return Math.min(0.71, l * 0.25 + 0.55);
+}
+
+function minCap(a, b) {
+  return Math.min(a, b);
+}
+
+function softenColorForLightMode(col) {
+  if (typeof col !== 'string') return col;
+  const trimmed = col.trim();
+  const mHex = trimmed.match(/^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/);
+  if (mHex) {
+    const hex = mHex[1];
+    const alphaHex = mHex[2] || '';
+    const [nr, ng, nb] = softenRgbToLightPastel(
+      parseInt(hex.slice(0, 2), 16),
+      parseInt(hex.slice(2, 4), 16),
+      parseInt(hex.slice(4, 6), 16)
+    );
+    const toHex = x => x.toString(16).padStart(2, '0');
+    return `#${toHex(nr)}${toHex(ng)}${toHex(nb)}${alphaHex}`;
+  }
+  const mRgba = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)$/i);
+  if (mRgba) {
+    const [nr, ng, nb] = softenRgbToLightPastel(Number(mRgba[1]), Number(mRgba[2]), Number(mRgba[3]));
+    return mRgba[4] !== undefined ? `rgba(${nr}, ${ng}, ${nb}, ${mRgba[4]})` : `rgb(${nr}, ${ng}, ${nb})`;
+  }
+  return col;
+}
+
+function applyLightSoftColors(val) {
+  if (Array.isArray(val)) return val.map(softenColorForLightMode);
+  if (typeof val === 'string') return softenColorForLightMode(val);
+  return val;
+}
+
+function getThemeDisplayColor(col, forceDark = null) {
+  if (!col) return col;
+  const dark = typeof forceDark === 'boolean' ? forceDark : isDarkMode();
+  return dark ? col : softenColorForLightMode(col);
+}
+
 const chartInstances = {};
 function createChart(key, canvasId, config) {
   try {
@@ -205,15 +306,25 @@ function createChart(key, canvasId, config) {
     }
 
     const dark = isDarkMode();
-    if (config && config.type === 'doughnut' && config.data && Array.isArray(config.data.datasets)) {
-      config.data.datasets.forEach(ds => {
-        ds.borderColor = dark ? '#0e0c18' : '#ffffff';
-      });
+    if (!dark && config) {
+      if (config.data && Array.isArray(config.data.datasets)) {
+        config.data.datasets.forEach(ds => {
+          if (ds.backgroundColor) ds.backgroundColor = applyLightSoftColors(ds.backgroundColor);
+          if (ds.borderColor) ds.borderColor = applyLightSoftColors(ds.borderColor);
+          if (ds.pointBackgroundColor) ds.pointBackgroundColor = applyLightSoftColors(ds.pointBackgroundColor);
+          if (config.type === 'doughnut') ds.borderColor = '#ffffff';
+        });
+      }
+      if (config.options && config.options.scales) {
+        Object.values(config.options.scales).forEach(sc => {
+          if (sc && sc.grid && sc.grid.display !== false) sc.grid.color = '#efeaf9';
+        });
+      }
     }
 
-    if (!dark && config && config.options && config.options.scales) {
-      Object.values(config.options.scales).forEach(sc => {
-        if (sc && sc.grid && sc.grid.display !== false) sc.grid.color = '#efeaf9';
+    if (dark && config && config.type === 'doughnut' && config.data && Array.isArray(config.data.datasets)) {
+      config.data.datasets.forEach(ds => {
+        ds.borderColor = '#0e0c18';
       });
     }
 

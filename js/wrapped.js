@@ -26,7 +26,7 @@ const FLAT_RESULT_THEMES = {
     songBadgeBg: '#fef3c7',
     songBadgeText: '#b45309',
     avgLine: '#d97706',
-    kpiColors: ['#8665bf', '#5e72bf', '#c79a3b', '#bf575f', '#6868bd', '#4b85c2']
+    kpiColors: ['#9333ea', '#6366f1', '#d97706', '#e11d48', '#7c3aed', '#2563eb']
   },
   dark: {
     isDark: true,
@@ -562,11 +562,11 @@ function drawFlatSectionChart(ctx, x, y, w, h, cfg, th, compact) {
   const legY = y + (compact ? 23 : 27);
   const stackSeries = (cfg.series || []).map(s => ({
     ...s,
-    drawColor: s.color
+    drawColor: (!th.isDark && typeof softenColorForLightMode === 'function') ? softenColorForLightMode(s.color) : s.color
   }));
   const legendList = (cfg.legendSeries || cfg.series || []).map(s => ({
     ...s,
-    drawColor: s.color
+    drawColor: (!th.isDark && typeof softenColorForLightMode === 'function') ? softenColorForLightMode(s.color) : s.color
   }));
 
   if (legendList.length > 0) {

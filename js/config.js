@@ -549,8 +549,9 @@ function getReadableTagTextColor(hex) {
 }
 
 function renderColoredBadge(label, hexColor) {
-  const dotCol = hexColor || '#7c5cc4';
-  const txtCol = getReadableTagTextColor(dotCol);
+  const baseHex = hexColor || '#7c5cc4';
+  const dotCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(baseHex) : baseHex;
+  const txtCol = getReadableTagTextColor(baseHex);
   return `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap" style="color:${txtCol};"><span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span><span>${escapeHtml(label)}</span></span>`;
 }
 

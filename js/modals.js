@@ -313,7 +313,8 @@ function normalizeOneLineText(str) {
 }
 
 function getModalDisplayColor(hex) {
-  return hex || '#7c5cc4';
+  const base = hex || '#7c5cc4';
+  return typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(base) : base;
 }
 
 let detailModalState = null;

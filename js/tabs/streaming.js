@@ -853,7 +853,7 @@ function renderStreamLogFilterDropdowns(yearStreams, catEntries) {
           return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-purple-50 cursor-pointer select-none">
             <span class="flex items-center gap-1.5 min-w-0">
               <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleStreamLogTagOption('${safeTagJs}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
-              <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${col};"></span>
+              <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(col) : col};"></span>
               <span class="truncate font-bold text-slate-700">${escapeHtml(tag)}</span>
             </span>
             <span class="text-[10px] font-mono text-slate-400 shrink-0">${cnt}</span>
@@ -876,7 +876,7 @@ function renderStreamLogFilterDropdowns(yearStreams, catEntries) {
       return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-purple-50 cursor-pointer select-none">
         <span class="flex items-center gap-1.5 min-w-0">
           <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleStreamLogTimeOption('${tb.key}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
-          <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${tb.color};"></span>
+          <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(tb.color) : tb.color};"></span>
           <span class="truncate font-bold text-slate-700">${escapeHtml(tb.label)}</span>
         </span>
         <span class="text-[10px] font-mono text-slate-400 shrink-0">${cnt}</span>
@@ -1650,7 +1650,7 @@ function renderStreamTopDuration(allStreams, validStreams) {
         </div>
         <div class="flex items-center justify-between gap-2 mt-0.5">
           <div class="flex-1 h-1.5 bg-purple-100/70 rounded-full overflow-hidden">
-            <div style="width:${r.pct}%; background-color:${barColor};" class="h-full rounded-full"></div>
+            <div style="width:${r.pct}%; background-color:${typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(barColor) : barColor};" class="h-full rounded-full"></div>
           </div>
           <span class="text-[10px] text-slate-400 truncate max-w-[165px]">${escapeHtml(r.sub)}</span>
         </div>

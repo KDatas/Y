@@ -520,7 +520,7 @@ function collectWrappedWorkloadData(yearVal, endMonthVal) {
     key: 'remain',
     label: '残り（自由時間）',
     shortLabel: '残り自由',
-    light: '#758194',
+    light: '#dcd5f2',
     dark: '#2b2447',
     hours: remainHours
   };
@@ -753,7 +753,7 @@ function renderWorkloadSimBarUI(d) {
   d.activityItems.forEach(it => { byKey[it.key] = it; });
 
   const dark = isDarkMode();
-  const colOf = (l, dk) => dark ? dk : l;
+  const colOf = (l, dk) => dark ? dk : (typeof softenColorForLightMode === 'function' ? softenColorForLightMode(l) : l);
   const simDot = col => `<span class="inline-block w-2.5 h-2.5 rounded-[2px] shrink-0" style="background-color:${col};"></span>`;
 
   const summaryHdrTxt = d.isOverflow
@@ -934,13 +934,17 @@ function buildWorkloadCanvasTheme(baseTh) {
     calloutBg: '#ffffff',
     rowTrackBg: '#f4f0fc',
     breakdownBoxBg: '#faf8ff',
-    barText: '#ffffff',
-    barShadow: 'rgba(0, 0, 0, 0.36)'
+    barText: '#1e1b2e',
+    barShadow: 'rgba(255, 255, 255, 0.72)'
   };
 }
 
 function getWorkloadItemColor(item, th) {
-  return th.isDark ? item.dark : item.light;
+  const raw = th.isDark ? item.dark : item.light;
+  if (item.key === 'remain') return raw;
+  return (!th.isDark && typeof softenColorForLightMode === 'function')
+    ? softenColorForLightMode(raw)
+    : raw;
 }
 
 function drawUnifiedBarText(ctx, text, cx, cy, fontPx, fontFam, th) {
@@ -1459,7 +1463,7 @@ function buildWorkloadHighlightAssumptionChips(d, th) {
     const name = String(slot.name || '').trim() || (isAct ? `その他活動${idx + 1}` : `私生活${idx + 1}`);
     chips.push({
       label: `${name}：${formatCustomSlotAssumptionText(slot)}`,
-      color: th.isDark ? pair.dark : pair.light
+      color: th.isDark ? pair.dark : (typeof softenColorForLightMode === 'function' ? softenColorForLightMode(pair.light) : pair.light)
     });
   });
   chips.push({ label: `睡眠：1日${formatParamNum(p.sleepPerDay)}h`, color: getWorkloadItemColor(d.sleepItem, th) });

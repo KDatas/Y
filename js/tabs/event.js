@@ -130,8 +130,9 @@ function renderEventLogTypePills(yearEvents) {
   entries.forEach(([tp, cnt]) => {
     const active = eventLogTypeFilter === tp;
     const c = getEventTypeColor(tp);
+    const dc = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(c) : c;
     const safeTp = escapeJsAttr(tp);
-    const bdr = active ? `border-bottom:2px solid ${c};` : 'border-bottom:2px solid transparent; opacity:0.75;';
+    const bdr = active ? `border-bottom:2px solid ${dc};` : 'border-bottom:2px solid transparent; opacity:0.75;';
     html += `<button type="button" onclick="setEventLogTypeFilter('${safeTp}')" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold hover:opacity-100 cursor-pointer" style="${bdr}">${renderColoredBadge(tp, c)}<span class="font-mono text-slate-500">(${cnt})</span></button>`;
   });
   wrap.innerHTML = html;
@@ -294,7 +295,7 @@ function renderEventTrendSummary(events) {
             <div class="text-[10px] font-bold ${lblCls}">${dows[i]}</div>
             <div class="text-sm font-bold text-slate-800 mt-0.5">${cnt}</div>
             <div class="w-full h-1 bg-purple-100/70 rounded-full mt-1.5 overflow-hidden">
-              <div style="width:${cnt > 0 ? Math.max(15, pct) : 0}%; background-color:${barCol};" class="h-full rounded-full"></div>
+              <div style="width:${cnt > 0 ? Math.max(15, pct) : 0}%; background-color:${typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(barCol) : barCol};" class="h-full rounded-full"></div>
             </div>
           </button>`;
         }).join('')}

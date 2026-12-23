@@ -385,7 +385,7 @@ function renderSetlistSummaryAndTop10() {
               <span class="font-bold ${isZero ? 'text-slate-500' : 'text-slate-800'} truncate">${escapeHtml(item.title)}</span>
               <span class="font-bold ${isZero ? 'text-slate-400' : 'text-purple-700'} shrink-0">${item.validCount}回</span>
             </div>
-            <div class="w-full h-1.5 bg-purple-100/70 rounded-full mt-0.5 overflow-hidden"><div style="width:${pct}%; background-color:${meta.color};" class="h-full rounded-full"></div></div>
+            <div class="w-full h-1.5 bg-purple-100/70 rounded-full mt-0.5 overflow-hidden"><div style="width:${pct}%; background-color:${typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(meta.color) : meta.color};" class="h-full rounded-full"></div></div>
           </div>
         </button>`;
       }).join('')}</div>`;
@@ -418,7 +418,8 @@ function renderSetlistTypeFilterBar(setlists) {
   bar.innerHTML = types.map(tp => {
     const active = selectedSetlistTypes.has(tp);
     const c = getSetlistTypeColor(tp);
-    const bdr = active ? `border-bottom:2px solid ${c};` : 'border-bottom:2px solid transparent; opacity:0.5;';
+    const dc = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(c) : c;
+    const bdr = active ? `border-bottom:2px solid ${dc};` : 'border-bottom:2px solid transparent; opacity:0.5;';
     return `<button type="button" onclick="toggleSetlistTypeFilter('${escapeJsAttr(tp)}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold cursor-pointer hover:opacity-100" style="${bdr}">${renderColoredBadge(tp, c)}<span class="font-mono text-slate-500">(${counts[tp]})</span></button>`;
   }).join('');
 }
