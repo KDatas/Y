@@ -526,6 +526,63 @@ function sanitizeLoadedDataCollections(dataObj) {
       }
     });
   }
+  if (!Array.isArray(dataObj.records)) {
+    dataObj.records = [];
+  } else {
+    dataObj.records.forEach(rec => {
+      if (!rec || typeof rec !== 'object') return;
+      ensureUniqueUid(rec, 'rec');
+      cleanFields(rec, ['title', 'dateStr', 'sortKey', 'time', 'endDateStr', 'endTime', 'type', 'url', 'note']);
+      if (!rec.type) rec.type = 'Record';
+      if (!rec.note) delete rec.note;
+      if (!rec.url) delete rec.url;
+      if (!rec.time) delete rec.time;
+      if (!rec.endTime) delete rec.endTime;
+      if (!rec.year || !rec.month || !rec.day) {
+        const m = String(rec.dateStr || '').match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (m) {
+          rec.year = Number(m[1]);
+          rec.month = Number(m[2]);
+          rec.day = Number(m[3]);
+        }
+      }
+      if (rec.year && rec.month && rec.day) {
+        const mm = String(rec.month).padStart(2, '0');
+        const dd = String(rec.day).padStart(2, '0');
+        const tm = (rec.time && /^\d{1,2}:\d{2}$/.test(rec.time))
+          ? rec.time.split(':').map(x => x.padStart(2, '0')).join(':')
+          : '';
+        if (tm) rec.time = tm;
+        rec.dateStr = tm ? `${rec.year}/${mm}/${dd} ${tm}` : `${rec.year}/${mm}/${dd}`;
+        rec.sortKey = tm ? `${rec.year}${mm}${dd}${tm.replace(':', '')}` : `${rec.year}${mm}${dd}`;
+      }
+      if (rec.endDateStr) {
+        const em = String(rec.endDateStr).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (em) {
+          rec.endYear = Number(em[1]);
+          rec.endMonth = Number(em[2]);
+          rec.endDay = Number(em[3]);
+          const emm = String(rec.endMonth).padStart(2, '0');
+          const edd = String(rec.endDay).padStart(2, '0');
+          const etm = (rec.endTime && /^\d{1,2}:\d{2}$/.test(rec.endTime))
+            ? rec.endTime.split(':').map(x => x.padStart(2, '0')).join(':')
+            : '';
+          if (etm) rec.endTime = etm;
+          rec.endDateStr = `${rec.endYear}/${emm}/${edd}`;
+        } else {
+          delete rec.endDateStr;
+          delete rec.endYear;
+          delete rec.endMonth;
+          delete rec.endDay;
+          delete rec.endTime;
+        }
+      } else {
+        delete rec.endYear;
+        delete rec.endMonth;
+        delete rec.endDay;
+      }
+    });
+  }
   return dataObj;
 }
 
@@ -1473,4 +1530,67 @@ function renderModalTwoLineDateTimeHtml(rawDateStr) {
   const timePart = str.slice(spIdx + 1).trim();
   if (!timePart) return escapeHtml(datePart);
   return `<div class="leading-tight">${escapeHtml(datePart)}</div><div class="text-[10.5px] text-slate-400 leading-tight mt-0.5">${escapeHtml(timePart)}</div>`;
+}
+
+function getContrastBadgeFgColor(hex) {
+  const m = String(hex || '').trim().match(/^#?([0-9a-fA-F]{6})/);
+  if (!m) return '#ffffff';
+  const raw = m[1];
+  const toLin = c => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const r = toLin(parseInt(raw.slice(0, 2), 16));
+  const g = toLin(parseInt(raw.slice(2, 4), 16));
+  const b = toLin(parseInt(raw.slice(4, 6), 16));
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.42 ? '#0f172a' : '#ffffff';
+}
+
+function getRecordMonotoneBaseColor() {
+  return isDarkMode() ? '#e2e8f0' : '#1e293b';
+}
+
+const FIXED_RECORD_TYPE_COLORS = {
+  '記念・達成': '#d97706',
+  '誕生日・周年': '#e11d48',
+  'グッズ・企画': '#7c3aed',
+  'お知らせ': '#0284c7',
+  'schedule': '#475569'
+};
+
+function getRecordTypeColor(type) {
+  const k = String(type || 'Record').trim();
+  const mono = getRecordMonotoneBaseColor();
+  if (!k || /^record$/i.test(k)) return mono;
+  if (k === '開始・開設') return isDarkMode() ? '#cbd5e1' : '#334155';
+  if (FIXED_RECORD_TYPE_COLORS[k]) return FIXED_RECORD_TYPE_COLORS[k];
+  const norm = normalizeColorLookupKey(k);
+  for (const [key, val] of Object.entries(FIXED_RECORD_TYPE_COLORS)) {
+    if (normalizeColorLookupKey(key) === norm) return val;
+  }
+  if (/記念|達成|万人|再生/.test(k)) return '#d97706';
+  if (/開始|開設|初/.test(k)) return isDarkMode() ? '#cbd5e1' : '#334155';
+  if (/誕生|周年/.test(k)) return '#e11d48';
+  if (/グッズ|スタンプ|発売/.test(k)) return '#7c3aed';
+  if (/メンテ|お知らせ|schedule/i.test(k)) return '#0284c7';
+  return mono;
+}
+
+function formatRecordDateRangeDisplay(rec) {
+  if (!rec) return '';
+  const startBase = String(rec.dateStr || '').trim();
+  const hasEndDay = !!(rec.endYear && rec.endMonth && rec.endDay);
+  const endDayStr = hasEndDay
+    ? `${rec.endYear}/${String(rec.endMonth).padStart(2, '0')}/${String(rec.endDay).padStart(2, '0')}`
+    : '';
+  const startDayOnly = startBase.split(' ')[0];
+  const endTime = String(rec.endTime || '').trim();
+  if (endDayStr && endDayStr !== startDayOnly) {
+    return `${startBase} → ${endDayStr}${endTime ? ` ${endTime}` : ''}`;
+  }
+  if (endTime) {
+    return `${startBase} → ${endTime}`;
+  }
+  return startBase;
 }

@@ -6,13 +6,14 @@ const sampleDefault = buildSampleData();
 
 let appData = {
   isSample: true,
-  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false, release: false },
+  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false },
   streams: sampleDefault.streams,
   fullVideos: sampleDefault.fullVideos,
   shortVideos: sampleDefault.shortVideos,
   setlist: sampleDefault.setlist,
   events: sampleDefault.events,
   releases: sampleDefault.releases || [],
+  records: sampleDefault.records || [],
   ignoredVariants: { song: [], collab: [], credit: [] }
 };
 
@@ -88,6 +89,7 @@ function loadStateFromLocal() {
         setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
         events: parsed.events || [],
         releases: parsed.releases || [],
+        records: parsed.records || [],
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
@@ -130,7 +132,8 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       (parsed.shortVideos || []).length +
       (parsed.setlist || []).length +
       (parsed.events || []).length +
-      (parsed.releases || []).length;
+      (parsed.releases || []).length +
+      (parsed.records || []).length;
 
     if (totalCount === 0) return false;
 
@@ -142,7 +145,8 @@ async function loadHostedDefaultData(forceOverwrite = false) {
         short: (parsed.shortVideos || []).length > 0,
         setlist: (parsed.setlist || []).length > 0,
         event: (parsed.events || []).length > 0,
-        release: (parsed.releases || []).length > 0
+        release: (parsed.releases || []).length > 0,
+        record: (parsed.records || []).length > 0
       },
       streams: parsed.streams || [],
       fullVideos: (parsed.fullVideos || []).map(v => ({
@@ -153,6 +157,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
       events: parsed.events || [],
       releases: parsed.releases || [],
+      records: parsed.records || [],
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);
@@ -184,7 +189,7 @@ let cachedProjectDirHandle = null;
 
 function countEmbeddedThumbsInData(dataObj) {
   let cnt = 0;
-  ['streams', 'events', 'releases', 'fullVideos', 'shortVideos'].forEach(key => {
+  ['streams', 'events', 'releases', 'records', 'fullVideos', 'shortVideos'].forEach(key => {
     (dataObj && Array.isArray(dataObj[key]) ? dataObj[key] : []).forEach(item => {
       if (!item || typeof item !== 'object') return;
       ['thumb', 'thumbUrl'].forEach(field => {
@@ -262,6 +267,7 @@ function buildSeparatedExportPlan(sourceData) {
   processAnyField(cloned.fullVideos, 'fv');
   processAnyField(cloned.shortVideos, 'sv');
   processAnyField(cloned.releases, 'rel');
+  processAnyField(cloned.records, 'rec');
 
   const jsonStr = JSON.stringify(cloned);
   const jsonBytes = new TextEncoder().encode(jsonStr);

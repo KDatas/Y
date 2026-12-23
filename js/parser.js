@@ -78,6 +78,32 @@ function parseFlexibleDate(val) {
   return null;
 }
 
+function parseFlexibleDateRange(val) {
+  if (val == null || val === '') return null;
+  if (val instanceof Date || typeof val === 'number') {
+    const single = parseFlexibleDate(val);
+    return single ? { start: single, end: null } : null;
+  }
+  const s = String(val).trim();
+  const arrowParts = s.split(/\s*(?:→|->|⇒)\s*/);
+  if (arrowParts.length >= 2) {
+    const st = parseFlexibleDate(arrowParts[0]);
+    if (!st) return null;
+    const ed = parseFlexibleDate(arrowParts[1]);
+    if (ed) return { start: st, end: ed };
+    const tmOnly = arrowParts[1].match(/^(\d{1,2})\s*[:：時]\s*(\d{1,2})/);
+    if (tmOnly) {
+      return {
+        start: st,
+        end: { year: st.year, month: st.month, day: st.day, hour: +tmOnly[1], minute: +tmOnly[2], hasTime: true }
+      };
+    }
+    return { start: st, end: null };
+  }
+  const single = parseFlexibleDate(s);
+  return single ? { start: single, end: null } : null;
+}
+
 function parseDurationSeconds(val) {
   if (val == null || val === '') return 0;
   if (typeof val === 'number') {
@@ -242,6 +268,7 @@ async function handleFilesSelected(fileList) {
       appData.setlist = [];
       appData.events = [];
       appData.releases = [];
+      appData.records = [];
       appData.isSample = false;
     }
   }
@@ -265,6 +292,7 @@ async function handleFilesSelected(fileList) {
             setlist: (parsed.setlist || []).map(r => ({ ...r, type: normalizeSetlistType(r.type) })),
             events: parsed.events || [],
             releases: parsed.releases || [],
+            records: parsed.records || [],
             ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
           };
           sanitizeLoadedDataCollections(appData);
@@ -307,13 +335,33 @@ async function handleFilesSelected(fileList) {
         appData.loadedFlags.setlist = true;
         anyLoaded = true;
         debugLines.push(`✅ Set list: ${parsed.length}曲 (${file.name})`);
+      } else if (/record|milestone|history/i.test(fname)) {
+        const parsed = parseRecordRows(rows, ws, false);
+        const kept = inheritEventThumbs(parsed, appData.records);
+        appData.records = parsed;
+        appData.loadedFlags.record = true;
+        anyLoaded = true;
+        debugLines.push(`✅ Record: ${parsed.length}件${kept ? `（画像引継: ${kept}件）` : ''} (${file.name})`);
       } else if (/ivent|event/i.test(fname)) {
         const parsed = parseEventRows(rows, ws);
         const kept = inheritEventThumbs(parsed, appData.events);
         appData.events = parsed;
         appData.loadedFlags.event = true;
+        const recFromSheet = parseRecordRows(rows, ws, true);
+        if (recFromSheet.length > 0) {
+          inheritEventThumbs(recFromSheet, appData.records);
+          const mergedMap = new Map();
+          (appData.records || []).forEach(r => {
+            if (r) mergedMap.set(`${String(r.sortKey || '').slice(0, 8)}__${normalizeThumbMatchTitle(r.title)}`, r);
+          });
+          recFromSheet.forEach(r => {
+            mergedMap.set(`${String(r.sortKey || '').slice(0, 8)}__${normalizeThumbMatchTitle(r.title)}`, r);
+          });
+          appData.records = Array.from(mergedMap.values());
+          appData.loadedFlags.record = true;
+        }
         anyLoaded = true;
-        debugLines.push(`✅ Ivent: ${parsed.length}件${kept ? `（サムネ引継: ${kept}件）` : ''} (${file.name})`);
+        debugLines.push(`✅ Ivent: ${parsed.length}件${recFromSheet.length ? ` ＋ Record抽出: ${recFromSheet.length}件` : ''}${kept ? `（サムネ引継: ${kept}件）` : ''} (${file.name})`);
       } else if (/release|discography|album/i.test(fname)) {
         const parsed = parseReleaseRows(rows, ws);
         const kept = inheritEventThumbs(parsed, appData.releases);
@@ -487,15 +535,22 @@ function parseSetlistRows(rows, ws) {
   return list;
 }
 
+function hasRecordMultiSelectToken(rawTypeStr) {
+  return splitMultiValues(rawTypeStr || '').some(t => /^record$/i.test(String(t || '').trim()));
+}
+
 function parseEventRows(rows, ws) {
   const list = [];
+  const hdr = (rows[0] || []).map(x => String(x || '').trim().toLowerCase());
+  const isNotionDateCol1 = hdr[1] === 'date' || (!hdr[3] && rows[1] && parseFlexibleDate(rows[1][1]) && !parseFlexibleDate(rows[1][3]));
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || !r[0]) continue;
     const title = getCellDisplayText(ws, i, 0, r[0]);
-    const type = String(r[1] || 'その他').trim();
-    if (/^(record|release)$/i.test(type)) continue;
-    const dt = parseFlexibleDate(r[3]);
+    const rawType = isNotionDateCol1 ? String(r[2] || 'その他').trim() : String(r[1] || 'その他').trim();
+    if (/^(record|release)$/i.test(rawType) || hasRecordMultiSelectToken(rawType)) continue;
+    const rawDateCell = isNotionDateCol1 ? (getCellDisplayText(ws, i, 1, r[1]) || r[1]) : r[3];
+    const dt = parseFlexibleDate(rawDateCell);
     if (!dt) continue;
     const mm = String(dt.month).padStart(2, '0');
     const dd = String(dt.day).padStart(2, '0');
@@ -505,9 +560,110 @@ function parseEventRows(rows, ws) {
       dateStr: `${dt.year}/${mm}/${dd}`,
       sortKey: `${dt.year}${mm}${dd}`,
       title,
-      type,
-      channel: classifyEventChannel(title, type)
+      type: rawType || 'その他',
+      channel: classifyEventChannel(title, rawType || 'その他')
     });
+  }
+  return list;
+}
+
+function parseRecordRows(rows, ws, onlyRecordTagged = false) {
+  const list = [];
+  const hdr = (rows[0] || []).map(x => String(x || '').trim().toLowerCase());
+  let dateCol = hdr.findIndex(h => /^(date|日付|日時|開始日)$/.test(h));
+  let typeCol = hdr.findIndex(h => /^(multi-select|tags?|type|種別|分類|カテゴリ)$/.test(h));
+  let noteCol = hdr.findIndex(h => /^(note|memo|メモ|備考|time)$/.test(h));
+  let urlCol = hdr.findIndex(h => /^(url|link|リンク)$/.test(h));
+
+  if (dateCol < 0) {
+    // 列ヘッダーがない/異なる場合はデータ行から日付列を自動推定（Notion: col1=Date, col2=Multi-select / Ivent型: col1=Type, col3=Date）
+    for (let probe = 1; probe < Math.min(rows.length, 10); probe++) {
+      const pr = rows[probe];
+      if (!pr) continue;
+      if (parseFlexibleDate(getCellDisplayText(ws, probe, 1, pr[1]) || pr[1])) {
+        dateCol = 1;
+        if (typeCol < 0) typeCol = 2;
+        if (noteCol < 0) noteCol = 3;
+        break;
+      }
+      if (parseFlexibleDate(getCellDisplayText(ws, probe, 3, pr[3]) || pr[3])) {
+        dateCol = 3;
+        if (typeCol < 0) typeCol = 1;
+        if (noteCol < 0) noteCol = 4;
+        break;
+      }
+      if (parseFlexibleDate(getCellDisplayText(ws, probe, 2, pr[2]) || pr[2])) {
+        dateCol = 2;
+        if (typeCol < 0) typeCol = 1;
+        if (noteCol < 0) noteCol = 3;
+        break;
+      }
+    }
+  }
+  if (dateCol < 0) dateCol = 1;
+  if (typeCol < 0) typeCol = dateCol === 1 ? 2 : 1;
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || (!r[0] && !r[dateCol])) continue;
+    const title = cleanSingleLineField(getCellDisplayText(ws, i, 0, r[0]));
+    if (!title) continue;
+    const rawTypeCell = typeCol >= 0 ? String(getCellDisplayText(ws, i, typeCol, r[typeCol]) || '').trim() : '';
+    const tokens = splitMultiValues(rawTypeCell);
+    const isRecTagged = hasRecordMultiSelectToken(rawTypeCell);
+    if (onlyRecordTagged && !isRecTagged) continue;
+    if (!onlyRecordTagged && /^(release)$/i.test(rawTypeCell)) continue;
+
+    const rawDateText = getCellDisplayText(ws, i, dateCol, r[dateCol]) || r[dateCol];
+    const range = parseFlexibleDateRange(rawDateText);
+    if (!range || !range.start) continue;
+
+    const dt = range.start;
+    const mm = String(dt.month).padStart(2, '0');
+    const dd = String(dt.day).padStart(2, '0');
+    const tStr = dt.hasTime ? `${String(dt.hour).padStart(2, '0')}:${String(dt.minute).padStart(2, '0')}` : '';
+
+    // Multi-select が "record" のみなら "Record"、"schedule, record" 等なら非record側のラベルも保持
+    const nonRecTokens = tokens.filter(t => !/^record$/i.test(t));
+    const resolvedType = nonRecTokens.length ? nonRecTokens[0] : (rawTypeCell && !/^record$/i.test(rawTypeCell) ? rawTypeCell : 'Record');
+
+    const rec = {
+      _uid: makeUid('rec'),
+      year: dt.year,
+      month: dt.month,
+      day: dt.day,
+      ...(tStr ? { time: tStr } : {}),
+      dateStr: tStr ? `${dt.year}/${mm}/${dd} ${tStr}` : `${dt.year}/${mm}/${dd}`,
+      sortKey: tStr ? `${dt.year}${mm}${dd}${tStr.replace(':', '')}` : `${dt.year}${mm}${dd}`,
+      title,
+      type: resolvedType || 'Record',
+      isExcluded: false
+    };
+
+    if (range.end) {
+      const ed = range.end;
+      const emm = String(ed.month).padStart(2, '0');
+      const edd = String(ed.day).padStart(2, '0');
+      const etStr = ed.hasTime ? `${String(ed.hour).padStart(2, '0')}:${String(ed.minute).padStart(2, '0')}` : '';
+      const sameDay = ed.year === dt.year && ed.month === dt.month && ed.day === dt.day;
+      if (!sameDay) {
+        rec.endYear = ed.year;
+        rec.endMonth = ed.month;
+        rec.endDay = ed.day;
+        rec.endDateStr = `${ed.year}/${emm}/${edd}`;
+      }
+      if (etStr) rec.endTime = etStr;
+    }
+
+    if (noteCol >= 0 && noteCol !== dateCol && noteCol !== typeCol) {
+      const noteVal = cleanSingleLineField(getCellDisplayText(ws, i, noteCol, r[noteCol]));
+      if (noteVal) rec.note = noteVal;
+    }
+    if (urlCol >= 0) {
+      const uVal = String(getCellDisplayText(ws, i, urlCol, r[urlCol]) || '').trim();
+      if (uVal) rec.url = uVal;
+    }
+    list.push(rec);
   }
   return list;
 }
@@ -555,7 +711,8 @@ function updateLoadedStatusUI() {
       ['Short', appData.loadedFlags.short, appData.shortVideos.length],
       ['Setlist', appData.loadedFlags.setlist, appData.setlist.length],
       ['Event', appData.loadedFlags.event, appData.events.length],
-      ['Release', !!(appData.loadedFlags.release || (appData.releases && appData.releases.length && !appData.isSample)), (appData.releases || []).length]
+      ['Release', !!(appData.loadedFlags.release || (appData.releases && appData.releases.length && !appData.isSample)), (appData.releases || []).length],
+      ['Record', !!(appData.loadedFlags.record || (appData.records && appData.records.length && !appData.isSample)), (appData.records || []).length]
     ];
     statusEl.innerHTML = items.map(([name, ok, cnt]) => {
       const cls = ok ? 'loaded-chip-ok font-bold' : 'loaded-chip-idle font-semibold';

@@ -3,7 +3,7 @@
 // =========================================================================
 function getAvailableYears() {
   const ySet = new Set();
-  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases].forEach(arr => {
+  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases, appData.records].forEach(arr => {
     (arr || []).forEach(item => {
       if (item && typeof item.year === 'number' && item.year >= MIN_VISUAL_YEAR) {
         ySet.add(item.year);
@@ -22,7 +22,7 @@ function getAvailableYears() {
 function resolveStartupDefaultYear() {
   const realY = Math.max(MIN_VISUAL_YEAR, new Date().getFullYear());
   const dataYears = new Set();
-  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases].forEach(arr => {
+  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases, appData.records].forEach(arr => {
     (arr || []).forEach(item => {
       if (item && typeof item.year === 'number' && item.year >= MIN_VISUAL_YEAR) {
         dataYears.add(item.year);

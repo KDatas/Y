@@ -33,7 +33,8 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
       ['short', appData.shortVideos || []],
       ['stream', appData.streams || []],
       ['event', appData.events || []],
-      ['release', appData.releases || []]
+      ['release', appData.releases || []],
+      ['record', appData.records || []]
     ];
     for (const [kind, arr] of pools) {
       const hit = arr.find(x => x && x._uid === recordUid);
@@ -53,6 +54,8 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
     if (ev) return { kind: 'event', item: ev };
     const rel = (appData.releases || []).find(x => x && String(x.thumb || '').trim() === src);
     if (rel) return { kind: 'release', item: rel };
+    const rec = (appData.records || []).find(x => x && String(x.thumb || '').trim() === src);
+    if (rec) return { kind: 'record', item: rec };
   }
   return null;
 }
@@ -212,6 +215,18 @@ function buildLightboxCreditsHtml(found) {
         <div class="flex flex-wrap gap-1.5">${previewList}${tracks.length > 6 ? `<span class="text-[10px] text-slate-400 self-center">ほか${tracks.length - 6}曲</span>` : ''}</div>
       </div>`;
     }
+  } else if (kind === 'record') {
+    const rangeDisp = typeof formatRecordDateRangeDisplay === 'function' ? formatRecordDateRangeDisplay(item) : (item.dateStr || '');
+    const rType = cleanVal(item.type) || 'Record';
+    subParts = [rangeDisp, rType].filter(Boolean);
+    if (item.isExcluded) subParts.push('非表示');
+    const note = cleanVal(item.note);
+    if (note) credits.push(['メモ', note]);
+    if (typeof openEditModal === 'function' && item._uid) {
+      extraHtml = `<div class="pt-2 border-t border-white/10 flex items-center justify-end gap-2 text-[11px]">
+        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEditModal('record', '${escapeJsAttr(item._uid)}', false)" class="px-2.5 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">✎ このRecordを編集</button>
+      </div>`;
+    }
   }
 
   const creditsHtml = credits.length
@@ -282,7 +297,7 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
   if (linkEl) {
     if (linkUrl) {
       linkEl.href = linkUrl;
-      linkEl.textContent = (found && found.kind === 'release') ? '特設・配信を開く ↗' : '動画を開く ↗';
+      linkEl.textContent = (found && found.kind === 'release') ? '特設・配信を開く ↗' : ((found && found.kind === 'record') ? '関連リンクを開く ↗' : '動画を開く ↗');
       linkEl.classList.remove('hidden');
     } else {
       linkEl.classList.add('hidden');
@@ -301,7 +316,7 @@ function openDirectRecordDetail(sourceKind, rawItem) {
     const src = String(info.largeThumbUrl || info.thumbUrl || '').trim();
     const linkUrl = String(info.linkUrl || rawItem.url || '').trim();
     openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
-  } else if (sourceKind === 'stream' || sourceKind === 'event' || sourceKind === 'release') {
+  } else if (sourceKind === 'stream' || sourceKind === 'event' || sourceKind === 'release' || sourceKind === 'record') {
     const src = String(rawItem.thumb || '').trim();
     const linkUrl = String(rawItem.url || '').trim();
     openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
