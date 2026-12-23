@@ -217,16 +217,21 @@ function buildLightboxCreditsHtml(found) {
     }
   } else if (kind === 'record') {
     const rangeDisp = typeof formatRecordDateRangeDisplay === 'function' ? formatRecordDateRangeDisplay(item) : (item.dateStr || '');
-    const rType = cleanVal(item.type) || 'Record';
-    subParts = [rangeDisp, rType].filter(Boolean);
-    if (item.isExcluded) subParts.push('非表示');
+    subParts = ['Record', rangeDisp].filter(Boolean);
+    if (item.isExcluded) subParts.push('除外');
     const note = cleanVal(item.note);
-    if (note) credits.push(['メモ', note]);
-    if (typeof openEditModal === 'function' && item._uid) {
-      extraHtml = `<div class="pt-2 border-t border-white/10 flex items-center justify-end gap-2 text-[11px]">
-        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEditModal('record', '${escapeJsAttr(item._uid)}', false)" class="px-2.5 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">✎ このRecordを編集</button>
-      </div>`;
-    }
+    const memoHtml = note
+      ? `<div class="pt-2 border-t border-white/10 space-y-1 text-xs">
+          <div class="text-[10.5px] font-mono font-bold text-amber-300">Memo</div>
+          <div class="text-slate-100 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(note)}</div>
+        </div>`
+      : '';
+    const editBtnHtml = (typeof openEditModal === 'function' && item._uid)
+      ? `<div class="pt-2 border-t border-white/10 flex items-center justify-end gap-2 text-[11px]">
+          <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEditModal('record', '${escapeJsAttr(item._uid)}', false)" class="px-2.5 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">✎ このRecordを編集</button>
+        </div>`
+      : '';
+    extraHtml = memoHtml + editBtnHtml;
   }
 
   const creditsHtml = credits.length

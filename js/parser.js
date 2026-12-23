@@ -623,9 +623,8 @@ function parseRecordRows(rows, ws, onlyRecordTagged = false) {
     const dd = String(dt.day).padStart(2, '0');
     const tStr = dt.hasTime ? `${String(dt.hour).padStart(2, '0')}:${String(dt.minute).padStart(2, '0')}` : '';
 
-    // Multi-select が "record" のみなら "Record"、"schedule, record" 等なら非record側のラベルも保持
     const nonRecTokens = tokens.filter(t => !/^record$/i.test(t));
-    const resolvedType = nonRecTokens.length ? nonRecTokens[0] : (rawTypeCell && !/^record$/i.test(rawTypeCell) ? rawTypeCell : 'Record');
+    const extraTagMemo = nonRecTokens.join(', ');
 
     const rec = {
       _uid: makeUid('rec'),
@@ -636,7 +635,7 @@ function parseRecordRows(rows, ws, onlyRecordTagged = false) {
       dateStr: tStr ? `${dt.year}/${mm}/${dd} ${tStr}` : `${dt.year}/${mm}/${dd}`,
       sortKey: tStr ? `${dt.year}${mm}${dd}${tStr.replace(':', '')}` : `${dt.year}${mm}${dd}`,
       title,
-      type: resolvedType || 'Record',
+      type: 'Record',
       isExcluded: false
     };
 
@@ -655,10 +654,11 @@ function parseRecordRows(rows, ws, onlyRecordTagged = false) {
       if (etStr) rec.endTime = etStr;
     }
 
-    if (noteCol >= 0 && noteCol !== dateCol && noteCol !== typeCol) {
-      const noteVal = cleanSingleLineField(getCellDisplayText(ws, i, noteCol, r[noteCol]));
-      if (noteVal) rec.note = noteVal;
-    }
+    const colNoteVal = (noteCol >= 0 && noteCol !== dateCol && noteCol !== typeCol)
+      ? cleanSingleLineField(getCellDisplayText(ws, i, noteCol, r[noteCol]))
+      : '';
+    const mergedMemo = [extraTagMemo, colNoteVal].filter(Boolean).join(' · ');
+    if (mergedMemo) rec.note = mergedMemo;
     if (urlCol >= 0) {
       const uVal = String(getCellDisplayText(ws, i, urlCol, r[urlCol]) || '').trim();
       if (uVal) rec.url = uVal;

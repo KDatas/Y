@@ -375,8 +375,8 @@
               </div>
             </div>
 
-            <!-- 種別 / タグ ＋ クイック選択ピル -->
-            <div>
+            <!-- 種別 / タグ ＋ クイック選択ピル（Recordは種別分け不要のため非表示） -->
+            <div id="editTagSectionWrap">
               <label id="editFieldTagLabel" class="block font-bold text-slate-600 mb-1">種別 / タグ</label>
               <input id="editFieldTags" type="text" oninput="onEditTagsManualInput()" class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
               <div id="editQuickTagPills" class="flex flex-wrap gap-1 mt-1.5"></div>
@@ -514,10 +514,11 @@
               </div>
             </div>
 
-            <!-- 全データ種別共通：メモ欄（Streaming / Full / Short / Event / Setlist / Release 共通） -->
+            <!-- 全データ種別共通：メモ欄（Record時は Memo として詳細モーダルに表示 ＋ クイック入力ボタン対応） -->
             <div id="editNoteWrap">
               <label id="editFieldNoteLabel" class="block font-bold text-slate-600 mb-1">メモ（任意）</label>
-              <input id="editFieldNote" type="text" placeholder="例：記念枠・企画内容・特記事項など" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+              <input id="editFieldNote" type="text" oninput="onEditNoteManualInput()" placeholder="例：記念枠・企画内容・特記事項など" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+              <div id="editRecordMemoQuickPills" class="hidden flex flex-wrap gap-1 mt-1.5"></div>
             </div>
 
             <!-- 単一Setlist曲編集時のワンコーラスフラグ -->
@@ -3004,7 +3005,8 @@
         const rangeTxt = (item.endDateStr && item.endDateStr !== String(item.dateStr || '').split(' ')[0])
           ? `→ ${item.endDateStr}${item.endTime ? ` ${item.endTime}` : ''}`
           : (item.endTime ? `→ ${item.endTime}` : '');
-        subBadge = escapeHtml([item.type || 'Record', rangeTxt].filter(Boolean).join(' · '));
+        const memoPreview = item.note ? `Memo: ${item.note}` : '';
+        subBadge = escapeHtml([rangeTxt, memoPreview].filter(Boolean).join(' · '));
       }
 
       const thumbOk = finderKind !== 'setlist' && hasRecordThumb(finderKind, item);
@@ -3730,12 +3732,7 @@
       (appData.releases || []).forEach(r => { if (r && r.type && !base.includes(r.type)) extra.push(r.type); });
       return [...base, ...Array.from(new Set(extra))];
     }
-    if (kind === 'record') {
-      const base = ['Record', '記念・達成', '開始・開設', '誕生日・周年', 'グッズ・企画', 'お知らせ'];
-      const extra = [];
-      (appData.records || []).forEach(r => { if (r && r.type && !base.includes(r.type)) extra.push(r.type); });
-      return [...base, ...Array.from(new Set(extra))];
-    }
+    if (kind === 'record') return [];
     return ['歌枠', 'カラオケ', 'LIVE (solo)', 'LIVE (Comp)', 'LIVE (Guest)'];
   }
 
@@ -3745,7 +3742,6 @@
     if (kind === 'short') return getShortCatColor(label);
     if (kind === 'event') return getEventTypeColor(label);
     if (kind === 'release') return getReleaseTypeColor(label);
-    if (kind === 'record') return getRecordTypeColor(label);
     return getSetlistTypeColor(label);
   }
 
@@ -3787,6 +3783,55 @@
       }
     }
     renderQuickTagPills();
+  };
+
+  const RECORD_MEMO_QUICK_PRESETS = ['記念・達成', '開始・開設', '誕生日・周年', 'グッズ・企画', 'お知らせ'];
+
+  function renderRecordMemoQuickPills() {
+    const wrap = el('editRecordMemoQuickPills');
+    const inp = el('editFieldNote');
+    if (!wrap || !inp) return;
+    if (currentModalKind !== 'record') {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('hidden');
+    const curVal = inp.value.trim();
+    const dark = typeof isDarkMode === 'function' && isDarkMode();
+    const activeBg = dark ? '#facc15' : '#ca8a04';
+    const activeFg = dark ? '#1e1b2e' : '#ffffff';
+    const idleStyle = dark
+      ? 'background-color:rgba(250,204,21,0.12); color:#fef08a; border:1px solid rgba(250,204,21,0.38);'
+      : 'background-color:#fefce8; color:#854d0e; border:1px solid #fde047;';
+
+    wrap.innerHTML = RECORD_MEMO_QUICK_PRESETS.map(word => {
+      const isHit = curVal === word || curVal.startsWith(`${word} · `) || curVal.endsWith(` · ${word}`) || curVal.includes(` · ${word} · `);
+      const style = isHit
+        ? `background-color:${activeBg}; color:${activeFg}; border:1px solid ${activeBg};`
+        : idleStyle;
+      return `<button type="button" onclick="onRecordMemoQuickPillClick('${escapeJsAttr(word)}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer hover:opacity-85" style="${style}">${escapeHtml(word)}</button>`;
+    }).join('');
+  }
+
+  window.onRecordMemoQuickPillClick = function (word) {
+    const inp = el('editFieldNote');
+    if (!inp) return;
+    const parts = inp.value.split(/\s*·\s*/).map(s => s.trim()).filter(Boolean);
+    const idx = parts.indexOf(word);
+    if (idx >= 0) {
+      parts.splice(idx, 1);
+    } else {
+      parts.unshift(word);
+    }
+    inp.value = parts.join(' · ');
+    renderRecordMemoQuickPills();
+  };
+
+  window.onEditNoteManualInput = function () {
+    if (currentModalKind === 'record') {
+      renderRecordMemoQuickPills();
+    }
   };
 
   window.onEditTagsManualInput = function () {
@@ -4183,7 +4228,8 @@
       release: 'リリース種別（Album / Mini Album / EP / Single / Compilation 等）',
       record:  '分類（Record / 記念・達成 / 開始・開設 / 誕生日・周年 / グッズ・企画 / お知らせ 等）'
     };
-    el('editFieldTagLabel').textContent = tagLabels[kind];
+    setHidden('editTagSectionWrap', kind === 'record');
+    if (tagLabels[kind]) el('editFieldTagLabel').textContent = tagLabels[kind];
 
     const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short';
     setHidden('editCollabPartnerWrap', !showCollabWrap);
@@ -4207,7 +4253,7 @@
     const noteLabelEl = el('editFieldNoteLabel');
     const noteInpEl = el('editFieldNote');
     if (noteLabelEl) {
-      noteLabelEl.textContent = kind === 'release' ? 'メモ・仕様（任意）' : 'メモ（任意）';
+      noteLabelEl.textContent = kind === 'release' ? 'メモ・仕様（任意）' : (kind === 'record' ? 'Memo（任意・詳細モーダルに表示）' : 'メモ（任意）');
     }
     if (noteInpEl) {
       const notePlaceholders = {
@@ -4258,6 +4304,7 @@
     if (flagLabels[kind]) el('editFieldFlagLabel').textContent = flagLabels[kind];
 
     renderQuickTagPills();
+    renderRecordMemoQuickPills();
     renderCollabQuickPills();
     if (kind === 'full' || kind === 'short') renderPlatformPills();
   }
@@ -5367,7 +5414,7 @@
         dateStr: tStr ? `${year}/${mm}/${dd} ${tStr}` : `${year}/${mm}/${dd}`,
         sortKey: tStr ? `${year}${mm}${dd}${tStr.replace(':', '')}` : `${year}${mm}${dd}`,
         title: titleVal,
-        type: tagsVal || 'Record',
+        type: 'Record',
         isExcluded: flagVal
       };
       if (tStr) fields.time = tStr;
@@ -5439,6 +5486,7 @@
       if (el('editFieldRecUrl')) el('editFieldRecUrl').value = '';
       if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
       if (el('editFieldNote')) el('editFieldNote').value = '';
+      if (kind === 'record') renderRecordMemoQuickPills();
       el('editDurH').value = '';
       el('editDurM').value = '';
       el('editDurS').value = '';

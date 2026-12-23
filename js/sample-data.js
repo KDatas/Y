@@ -244,10 +244,10 @@ function buildSampleData() {
   });
 
   const records = [
-    { _uid: makeUid('rec'), year: 2025, month: 8, day: 17, dateStr: '2025/08/17', sortKey: '20250817', title: 'bilibili動画開設', type: '開始・開設', note: '公式チャンネル開設', isExcluded: false },
-    { _uid: makeUid('rec'), year: 2026, month: 1, day: 2, dateStr: '2026/01/02', sortKey: '20260102', title: 'サブチャンネル開始', type: '開始・開設', note: '', isExcluded: false },
-    { _uid: makeUid('rec'), year: 2026, month: 2, day: 6, dateStr: '2026/02/06', sortKey: '20260206', title: '誕生日', type: '誕生日・周年', note: '', isExcluded: false },
-    { _uid: makeUid('rec'), year: 2026, month: 3, day: 23, dateStr: '2026/03/23', sortKey: '20260323', title: 'チャンネル登録9万人', type: '記念・達成', note: 'YouTubeチャンネル登録者数90,000人達成', isExcluded: false }
+    { _uid: makeUid('rec'), year: 2025, month: 8, day: 17, dateStr: '2025/08/17', sortKey: '20250817', title: 'bilibili動画開設', type: 'Record', note: '公式チャンネル開設', isExcluded: false },
+    { _uid: makeUid('rec'), year: 2026, month: 1, day: 2, dateStr: '2026/01/02', sortKey: '20260102', title: 'サブチャンネル開始', type: 'Record', note: 'サブチャンネル開設・投稿開始', isExcluded: false },
+    { _uid: makeUid('rec'), year: 2026, month: 2, day: 6, dateStr: '2026/02/06', sortKey: '20260206', title: '誕生日', type: 'Record', note: '', isExcluded: false },
+    { _uid: makeUid('rec'), year: 2026, month: 3, day: 23, dateStr: '2026/03/23', sortKey: '20260323', title: 'チャンネル登録9万人', type: 'Record', note: 'YouTubeチャンネル登録者数90,000人達成', isExcluded: false }
   ];
 
   return { streams, fullVideos, shortVideos, setlist, events, releases, records };

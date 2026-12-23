@@ -533,7 +533,14 @@ function sanitizeLoadedDataCollections(dataObj) {
       if (!rec || typeof rec !== 'object') return;
       ensureUniqueUid(rec, 'rec');
       cleanFields(rec, ['title', 'dateStr', 'sortKey', 'time', 'endDateStr', 'endTime', 'type', 'url', 'note']);
-      if (!rec.type) rec.type = 'Record';
+      if (rec.type && !/^record$/i.test(rec.type)) {
+        if (!rec.note) {
+          rec.note = rec.type;
+        } else if (!rec.note.includes(rec.type)) {
+          rec.note = `${rec.type} · ${rec.note}`;
+        }
+      }
+      rec.type = 'Record';
       if (!rec.note) delete rec.note;
       if (!rec.url) delete rec.url;
       if (!rec.time) delete rec.time;
@@ -1544,37 +1551,7 @@ function getContrastBadgeFgColor(hex) {
   const g = toLin(parseInt(raw.slice(2, 4), 16));
   const b = toLin(parseInt(raw.slice(4, 6), 16));
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.42 ? '#0f172a' : '#ffffff';
-}
-
-function getRecordMonotoneBaseColor() {
-  return isDarkMode() ? '#e2e8f0' : '#1e293b';
-}
-
-const FIXED_RECORD_TYPE_COLORS = {
-  '記念・達成': '#d97706',
-  '誕生日・周年': '#e11d48',
-  'グッズ・企画': '#7c3aed',
-  'お知らせ': '#0284c7',
-  'schedule': '#475569'
-};
-
-function getRecordTypeColor(type) {
-  const k = String(type || 'Record').trim();
-  const mono = getRecordMonotoneBaseColor();
-  if (!k || /^record$/i.test(k)) return mono;
-  if (k === '開始・開設') return isDarkMode() ? '#cbd5e1' : '#334155';
-  if (FIXED_RECORD_TYPE_COLORS[k]) return FIXED_RECORD_TYPE_COLORS[k];
-  const norm = normalizeColorLookupKey(k);
-  for (const [key, val] of Object.entries(FIXED_RECORD_TYPE_COLORS)) {
-    if (normalizeColorLookupKey(key) === norm) return val;
-  }
-  if (/記念|達成|万人|再生/.test(k)) return '#d97706';
-  if (/開始|開設|初/.test(k)) return isDarkMode() ? '#cbd5e1' : '#334155';
-  if (/誕生|周年/.test(k)) return '#e11d48';
-  if (/グッズ|スタンプ|発売/.test(k)) return '#7c3aed';
-  if (/メンテ|お知らせ|schedule/i.test(k)) return '#0284c7';
-  return mono;
+  return lum > 0.58 ? '#1e1b2e' : '#ffffff';
 }
 
 function formatRecordDateRangeDisplay(rec) {

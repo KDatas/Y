@@ -29,7 +29,7 @@ const AUTO_CAL_BASE_CATS = [
   { key: 'short',   label: 'Short',    badge: 'Short',   color: '#2563eb', lightBg: '#ecf3ff', darkBg: 'rgba(59, 130, 246, 0.20)' },
   { key: 'event',   label: 'イベント', badge: 'Live',    color: '#e11d48', lightBg: '#fff0f3', darkBg: 'rgba(244, 63, 94, 0.20)' },
   { key: 'release', label: 'Release',  badge: 'Release', color: '#c026d3', lightBg: '#fdf4ff', darkBg: 'rgba(192, 38, 211, 0.20)' },
-  { key: 'record',  label: 'Record',   badge: 'Record',  color: '#1e293b', darkColor: '#e2e8f0', badgeFgLight: '#ffffff', badgeFgDark: '#0f172a', metaColorLight: '#334155', metaColorDark: '#e2e8f0', lightBg: '#f1f5f9', darkBg: 'rgba(226, 232, 240, 0.15)' }
+  { key: 'record',  label: 'Record',   badge: 'Record',  color: '#ca8a04', darkColor: '#facc15', badgeFgLight: '#ffffff', badgeFgDark: '#1e1b2e', metaColorLight: '#854d0e', metaColorDark: '#fef08a', lightBg: '#fefce8', darkBg: 'rgba(250, 204, 21, 0.16)' }
 ];
 
 const AUTO_CAL_BASE_CAT_MAP = {};
@@ -41,7 +41,6 @@ const autoCalHiddenStreamTags = new Set(); // 個別配信タグ
 const autoCalHiddenEventTypes = new Set(); // 個別イベント種別（Live / リリイベ / 特典会 / オンライン 等）
 const autoCalHiddenVideoTypes = new Set(); // 個別動画区分（Full: Solo / Short: Full関連 等）
 const autoCalHiddenReleaseTypes = new Set(); // 個別リリース種別（Album / Single / EP 等）
-const autoCalHiddenRecordTypes = new Set();  // 個別Record分類（Record / 記念・達成 / 開始・開設 等）
 
 // サムネイル表示状態（初期設定：雑談・歌枠はサムネOFF、ゲーム・企画・Full・Short・イベントはサムネON）
 const AUTO_CAL_DEFAULT_THUMB_HIDDEN_CATS = ['chat', 'singing'];
@@ -50,7 +49,6 @@ const autoCalThumbHiddenStreamTags = new Set();
 const autoCalThumbHiddenEventTypes = new Set();
 const autoCalThumbHiddenVideoTypes = new Set();
 const autoCalThumbHiddenReleaseTypes = new Set();
-const autoCalThumbHiddenRecordTypes = new Set();
 
 function getCalEventBadgeLabel(ev) {
   if (!ev) return 'Event';
@@ -94,8 +92,8 @@ function getCalItemUnifiedMeta(it) {
   const dark = isDarkMode();
   const activeColor = (dark && base.darkColor) ? base.darkColor : base.color;
   const badgeFg = dark
-    ? (base.badgeFgDark || (typeof getContrastBadgeFgColor === 'function' ? getContrastBadgeFgColor(activeColor) : '#ffffff'))
-    : (base.badgeFgLight || (typeof getContrastBadgeFgColor === 'function' ? getContrastBadgeFgColor(activeColor) : '#ffffff'));
+    ? (base.badgeFgDark || '#ffffff')
+    : (base.badgeFgLight || '#ffffff');
   const metaTextColor = dark
     ? (base.metaColorDark || getReadableTagTextColor(activeColor))
     : (base.metaColorLight || getReadableTagTextColor(activeColor));
@@ -221,8 +219,6 @@ function shouldShowAutoCalItemThumb(it) {
     if (it.fineVideoKey && autoCalThumbHiddenVideoTypes.has(it.fineVideoKey)) return false;
   } else if (it.source === 'release') {
     if (it.fineReleaseKey && autoCalThumbHiddenReleaseTypes.has(it.fineReleaseKey)) return false;
-  } else if (it.source === 'record') {
-    if (it.fineRecordKey && autoCalThumbHiddenRecordTypes.has(it.fineRecordKey)) return false;
   }
   return true;
 }
@@ -232,7 +228,6 @@ function autoCalToggleThumbBaseCat(catKey) {
     autoCalThumbHiddenBaseCats.delete(catKey);
     if (catKey === 'event') autoCalThumbHiddenEventTypes.clear();
     else if (catKey === 'release') autoCalThumbHiddenReleaseTypes.clear();
-    else if (catKey === 'record') autoCalThumbHiddenRecordTypes.clear();
     else if (catKey === 'full' || catKey === 'short') {
       const prefix = catKey === 'full' ? 'Full: ' : 'Short: ';
       Array.from(autoCalThumbHiddenVideoTypes).forEach(k => {
@@ -322,31 +317,12 @@ function autoCalToggleThumbReleaseType(relKey) {
   renderAutoCalBody();
 }
 
-function autoCalToggleThumbRecordType(recKey) {
-  const rawItems = getAutoCalYearRawItems(autoCalYear);
-  const allRecKeys = Array.from(new Set(rawItems.filter(it => it.source === 'record').map(it => it.fineRecordKey).filter(Boolean)));
-  if (autoCalThumbHiddenBaseCats.has('record')) {
-    autoCalThumbHiddenBaseCats.delete('record');
-    allRecKeys.forEach(k => {
-      if (k !== recKey) autoCalThumbHiddenRecordTypes.add(k);
-      else autoCalThumbHiddenRecordTypes.delete(k);
-    });
-  } else if (autoCalThumbHiddenRecordTypes.has(recKey)) {
-    autoCalThumbHiddenRecordTypes.delete(recKey);
-  } else {
-    autoCalThumbHiddenRecordTypes.add(recKey);
-  }
-  renderAutoCalThumbFilters();
-  renderAutoCalBody();
-}
-
 function autoCalApplyThumbPreset(preset) {
   autoCalThumbHiddenBaseCats.clear();
   autoCalThumbHiddenStreamTags.clear();
   autoCalThumbHiddenEventTypes.clear();
   autoCalThumbHiddenVideoTypes.clear();
   autoCalThumbHiddenReleaseTypes.clear();
-  autoCalThumbHiddenRecordTypes.clear();
   if (preset === 'none') {
     AUTO_CAL_BASE_CATS.forEach(c => autoCalThumbHiddenBaseCats.add(c.key));
   } else if (preset === 'default' || preset === 'no_chat') {
@@ -395,7 +371,7 @@ function renderAutoCalThumbFilters() {
   const fineWrap = document.getElementById('autoCalThumbFineWrap');
   if (fineWrap) fineWrap.classList.toggle('hidden', !autoCalThumbFineOpen);
   const fineBtn = document.getElementById('autoCalThumbFineToggleBtn');
-  const fineOffCount = autoCalThumbHiddenStreamTags.size + autoCalThumbHiddenEventTypes.size + autoCalThumbHiddenVideoTypes.size + autoCalThumbHiddenReleaseTypes.size + autoCalThumbHiddenRecordTypes.size;
+  const fineOffCount = autoCalThumbHiddenStreamTags.size + autoCalThumbHiddenEventTypes.size + autoCalThumbHiddenVideoTypes.size + autoCalThumbHiddenReleaseTypes.size;
   if (fineBtn) {
     fineBtn.textContent = `＋ 細かい分類${fineOffCount > 0 ? ` (${fineOffCount}件OFF)` : ''} ${autoCalThumbFineOpen ? '▴' : '▾'}`;
   }
@@ -486,26 +462,6 @@ function renderAutoCalThumbFilters() {
           const relCol = getReleaseTypeColor(k);
           const active = !autoCalThumbHiddenBaseCats.has('release') && !autoCalThumbHiddenReleaseTypes.has(k);
           return `<button type="button" onclick="autoCalToggleThumbReleaseType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(relCol, active)}">${escapeHtml(k)} (${relThumbCounts[k] || 0})</button>`;
-        }).join('')
-      : '<span class="text-[10px] text-slate-400">データなし</span>';
-  }
-
-  const recWrap = document.getElementById('autoCalThumbRecordTypeFilters');
-  if (recWrap) {
-    const recCounts = {};
-    const recThumbCounts = {};
-    rawItems.filter(it => it.source === 'record').forEach(it => {
-      const k = it.fineRecordKey;
-      if (!k) return;
-      recCounts[k] = (recCounts[k] || 0) + 1;
-      if (!it.isExcluded && getAutoCalItemThumbUrl(it) !== '') recThumbCounts[k] = (recThumbCounts[k] || 0) + 1;
-    });
-    const recEntries = Object.entries(recCounts).sort((a, b) => b[1] - a[1]);
-    recWrap.innerHTML = recEntries.length
-      ? recEntries.map(([k]) => {
-          const recCol = getRecordTypeColor(k);
-          const active = !autoCalThumbHiddenBaseCats.has('record') && !autoCalThumbHiddenRecordTypes.has(k);
-          return `<button type="button" onclick="autoCalToggleThumbRecordType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(recCol, active)}">${escapeHtml(k)} (${recThumbCounts[k] || 0})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">データなし</span>';
   }
@@ -871,11 +827,10 @@ function getAutoCalYearRawItems(year) {
     });
   });
 
-  // 4.8 節目・活動記録（Record）：単日および複数日期間（開始日→終了日）に対応
+  // 4.8 節目・活動記録（Record）：種別分けは行わず、詳細はモーダル内の Memo として表示
   (appData.records || []).forEach(rec => {
     if (!rec || !rec.year || !rec.month || !rec.day) return;
     const baseMeta = AUTO_CAL_BASE_CAT_MAP.record;
-    const rType = String(rec.type || 'Record').trim() || 'Record';
     const startUtc = Date.UTC(rec.year, rec.month - 1, rec.day);
     const hasEnd = !!(rec.endYear && rec.endMonth && rec.endDay);
     const rawEndUtc = hasEnd ? Date.UTC(rec.endYear, rec.endMonth - 1, rec.endDay) : startUtc;
@@ -894,7 +849,7 @@ function getAutoCalYearRawItems(year) {
     const timeLabel = rec.time
       ? (rec.endTime && !isMultiDay ? `${rec.time}〜${rec.endTime}` : `${rec.time}${isMultiDay ? '〜' : ''}`)
       : '';
-    const customTypeLabel = /^record$/i.test(rType) ? '' : rType;
+    const memoStr = String(rec.note || '').trim();
 
     for (let curUtc = clampStart, spanIdx = 0; curUtc <= clampEnd; curUtc += 86400000, spanIdx++) {
       const dtObj = new Date(curUtc);
@@ -905,22 +860,22 @@ function getAutoCalYearRawItems(year) {
       const dd = String(cd).padStart(2, '0');
       const isFirstDay = curUtc === startUtc;
       const dayTimePart = isFirstDay ? timeLabel : (curUtc === endUtc && rec.endTime ? `〜${rec.endTime}` : '');
-      const metaParts = [dayTimePart, rangeShort, customTypeLabel].filter(Boolean);
-      const subParts = [...metaParts, rec.note || ''].filter(Boolean);
+      const metaParts = [dayTimePart, rangeShort].filter(Boolean);
+      const subParts = [...metaParts, memoStr ? `Memo: ${memoStr}` : ''].filter(Boolean);
       registerItem({
         uid: spanIdx === 0 ? rec._uid : `${rec._uid}__d${spanIdx}`,
         source: 'record',
         baseCat: 'record',
         badgeLabel: 'Record',
-        fineRecordKey: rType,
         isExcluded: !!rec.isExcluded,
         dateKey: `${cy}-${mm}-${dd}`,
         year: cy, month: cm, day: cd,
         sortKey: (isFirstDay && rec.time) ? `${cy}${mm}${dd}${rec.time.replace(':', '')}` : `${cy}${mm}${dd}0000`,
         title: rec.title,
-        typeSub: metaParts.join(' · ') || 'Record',
+        typeSub: metaParts.join(' · '),
+        recordMemo: memoStr,
         collabRaw: '',
-        sub: subParts.join(' · ') || 'Record',
+        sub: subParts.join(' · '),
         tags: [],
         color: baseMeta.color,
         raw: rec,
@@ -1002,8 +957,6 @@ function filterAutoCalItems(rawItems) {
       if (it.fineVideoKey && autoCalHiddenVideoTypes.has(it.fineVideoKey)) return false;
     } else if (it.source === 'release') {
       if (it.fineReleaseKey && autoCalHiddenReleaseTypes.has(it.fineReleaseKey)) return false;
-    } else if (it.source === 'record') {
-      if (it.fineRecordKey && autoCalHiddenRecordTypes.has(it.fineRecordKey)) return false;
     }
     if (qTokens.length > 0) {
       const noteStr = (it.raw && it.raw.note) ? it.raw.note : '';
@@ -1019,7 +972,6 @@ function autoCalToggleBaseCat(catKey) {
     autoCalHiddenBaseCats.delete(catKey);
     if (catKey === 'event') autoCalHiddenEventTypes.clear();
     else if (catKey === 'release') autoCalHiddenReleaseTypes.clear();
-    else if (catKey === 'record') autoCalHiddenRecordTypes.clear();
     else if (catKey === 'full' || catKey === 'short') {
       const prefix = catKey === 'full' ? 'Full: ' : 'Short: ';
       Array.from(autoCalHiddenVideoTypes).forEach(k => {
@@ -1109,31 +1061,12 @@ function autoCalToggleReleaseType(relKey) {
   renderAutoCalBody();
 }
 
-function autoCalToggleRecordType(recKey) {
-  const rawItems = getAutoCalYearRawItems(autoCalYear);
-  const allRecKeys = Array.from(new Set(rawItems.filter(it => it.source === 'record').map(it => it.fineRecordKey).filter(Boolean)));
-  if (autoCalHiddenBaseCats.has('record')) {
-    autoCalHiddenBaseCats.delete('record');
-    allRecKeys.forEach(k => {
-      if (k !== recKey) autoCalHiddenRecordTypes.add(k);
-      else autoCalHiddenRecordTypes.delete(k);
-    });
-  } else if (autoCalHiddenRecordTypes.has(recKey)) {
-    autoCalHiddenRecordTypes.delete(recKey);
-  } else {
-    autoCalHiddenRecordTypes.add(recKey);
-  }
-  renderAutoCalFilters();
-  renderAutoCalBody();
-}
-
 function autoCalApplyPreset(preset) {
   autoCalHiddenBaseCats.clear();
   autoCalHiddenStreamTags.clear();
   autoCalHiddenEventTypes.clear();
   autoCalHiddenVideoTypes.clear();
   autoCalHiddenReleaseTypes.clear();
-  autoCalHiddenRecordTypes.clear();
   if (preset === 'none') {
     AUTO_CAL_BASE_CATS.forEach(c => autoCalHiddenBaseCats.add(c.key));
   } else if (preset === 'no_chat') {
@@ -1218,7 +1151,7 @@ function renderAutoCalFilters() {
 
   const fineWrap = document.getElementById('autoCalFineWrap');
   if (fineWrap) fineWrap.classList.toggle('hidden', !autoCalFineFilterOpen);
-  const fineOffCount = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size + autoCalHiddenRecordTypes.size;
+  const fineOffCount = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size;
   const fineBtn = document.getElementById('autoCalFineToggleBtn');
   if (fineBtn) {
     fineBtn.textContent = `＋ 細かい分類${fineOffCount > 0 ? ` (${fineOffCount}件OFF)` : ''} ${autoCalFineFilterOpen ? '▴' : '▾'}`;
@@ -1297,23 +1230,6 @@ function renderAutoCalFilters() {
           const relCol = getReleaseTypeColor(k);
           const active = !autoCalHiddenBaseCats.has('release') && !autoCalHiddenReleaseTypes.has(k);
           return `<button type="button" onclick="autoCalToggleReleaseType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(relCol, active)}">${escapeHtml(k)} (${cnt})</button>`;
-        }).join('')
-      : '<span class="text-[10px] text-slate-400">データなし</span>';
-  }
-
-  const recWrap = document.getElementById('autoCalRecordTypeFilters');
-  if (recWrap) {
-    const recCounts = {};
-    rawItems.filter(it => it.source === 'record').forEach(it => {
-      const k = it.fineRecordKey;
-      if (k) recCounts[k] = (recCounts[k] || 0) + 1;
-    });
-    const recEntries = Object.entries(recCounts).sort((a, b) => b[1] - a[1]);
-    recWrap.innerHTML = recEntries.length
-      ? recEntries.map(([k, cnt]) => {
-          const recCol = getRecordTypeColor(k);
-          const active = !autoCalHiddenBaseCats.has('record') && !autoCalHiddenRecordTypes.has(k);
-          return `<button type="button" onclick="autoCalToggleRecordType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(recCol, active)}">${escapeHtml(k)} (${cnt})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">データなし</span>';
   }
@@ -1503,9 +1419,11 @@ function openAutoCalDayModal(dateKey) {
                 <span class="cal-compact-badge mt-0.5" style="${badgeStyle}">${escapeHtml(meta.badge)}</span>
                 <div class="detail-title-clamp font-bold text-slate-800" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}</div>
               </div>
-              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+              ${it.source === 'record'
+                ? `${it.typeSub ? `<div class="mt-0.5 text-[10.5px] font-mono font-semibold text-slate-500">${escapeHtml(it.typeSub)}</div>` : ''}${it.recordMemo ? `<div class="mt-1 flex items-baseline gap-1.5 text-[11px] text-slate-600 leading-relaxed"><span class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 text-slate-600 font-mono font-bold text-[9.5px] shrink-0">Memo</span><span class="break-words">${escapeHtml(it.recordMemo)}</span></div>` : ''}`
+                : `<div class="mt-1 flex flex-wrap items-center gap-1.5">
                 ${renderColoredBadge(it.typeSub || it.sub, meta.color)}
-                ${it.collabRaw ? renderCollabPartnerBadge(it.collabRaw) : ''}
+                ${it.collabRaw ? renderCollabPartnerBadge(it.collabRaw) : ''}`}
                 ${(() => {
                   if (it.source === 'stream' && it.raw && typeof getStreamLinkedSetlist === 'function') {
                     const sl = getStreamLinkedSetlist(it.raw);
@@ -1525,7 +1443,7 @@ function openAutoCalDayModal(dateKey) {
                   }
                   return '';
                 })()}
-              </div>
+              ${it.source === 'record' ? '' : '</div>'}
             </div>
             <span class="text-xs font-bold text-purple-600 shrink-0">詳細 ›</span>
           </div>`;
