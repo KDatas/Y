@@ -459,8 +459,9 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.fullVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'fv');
-      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url', 'note']);
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url', 'origUrl', 'note']);
       if (!v.note) delete v.note;
+      if (!v.origUrl) delete v.origUrl;
       syncVideoDateTimeFields(v);
     });
   }
@@ -468,8 +469,9 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.shortVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'sv');
-      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'category', 'composer', 'illustrator', 'movie', 'mix', 'vocal', 'collab', 'platform', 'url', 'note']);
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'category', 'composer', 'illustrator', 'movie', 'mix', 'vocal', 'collab', 'platform', 'url', 'origUrl', 'note']);
       if (!v.note) delete v.note;
+      if (!v.origUrl) delete v.origUrl;
       syncVideoDateTimeFields(v);
     });
   }
@@ -489,6 +491,7 @@ function sanitizeLoadedDataCollections(dataObj) {
       ensureUniqueUid(e, 'ev');
       cleanFields(e, ['title', 'dateStr', 'sortKey', 'type', 'channel', 'collab', 'note']);
       if (!e.note) delete e.note;
+      if (!e.collab) delete e.collab;
     });
   }
   if (!Array.isArray(dataObj.releases)) {
@@ -590,6 +593,29 @@ function sanitizeLoadedDataCollections(dataObj) {
       }
     });
   }
+  if (!dataObj.songMeta || typeof dataObj.songMeta !== 'object' || Array.isArray(dataObj.songMeta)) {
+    dataObj.songMeta = {};
+  } else {
+    const cleanedMeta = {};
+    Object.entries(dataObj.songMeta).forEach(([rawKey, val]) => {
+      const k = normalizeSongCrossKey(rawKey);
+      if (!k) return;
+      const origUrl = typeof val === 'string'
+        ? val.trim()
+        : (val && typeof val === 'object' ? String(val.origUrl || '').trim() : '');
+      if (!origUrl) return;
+      const titleHint = (val && typeof val === 'object' && val.title) ? cleanSingleLineField(val.title) : '';
+      cleanedMeta[k] = titleHint ? { origUrl, title: titleHint } : { origUrl };
+    });
+    dataObj.songMeta = cleanedMeta;
+  }
+  [...(dataObj.fullVideos || []), ...(dataObj.shortVideos || [])].forEach(v => {
+    if (!v || !v.origUrl || !v.title) return;
+    const k = normalizeSongCrossKey(v.title);
+    if (k && !dataObj.songMeta[k]) {
+      dataObj.songMeta[k] = { origUrl: String(v.origUrl).trim(), title: cleanSingleLineField(v.title) };
+    }
+  });
   return dataObj;
 }
 
@@ -1570,4 +1596,63 @@ function formatRecordDateRangeDisplay(rec) {
     return `${startBase} → ${endTime}`;
   }
   return startBase;
+}
+
+function getEventCollabPartners(ev) {
+  if (!ev || !ev.collab) return [];
+  return Array.from(new Set(
+    splitPersonNames(ev.collab)
+      .map(n => cleanSingleLineField(n))
+      .filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n))
+  ));
+}
+
+function getSongOrigUrl(rawTitleOrKey) {
+  if (typeof appData === 'undefined' || !appData) return '';
+  const k = normalizeSongCrossKey(rawTitleOrKey);
+  if (!k) return '';
+  const sm = appData.songMeta;
+  if (sm && typeof sm === 'object' && sm[k]) {
+    const u = typeof sm[k] === 'string' ? sm[k].trim() : String(sm[k].origUrl || '').trim();
+    if (u) return u;
+  }
+  const fHit = (appData.fullVideos || []).find(v => v && v.origUrl && normalizeSongCrossKey(v.title) === k);
+  if (fHit && fHit.origUrl) return String(fHit.origUrl).trim();
+  const sHit = (appData.shortVideos || []).find(v => v && v.origUrl && normalizeSongCrossKey(v.title) === k);
+  if (sHit && sHit.origUrl) return String(sHit.origUrl).trim();
+  return '';
+}
+
+function setSongOrigUrl(rawTitle, rawUrl) {
+  if (typeof appData === 'undefined' || !appData) return false;
+  const k = normalizeSongCrossKey(rawTitle);
+  if (!k) return false;
+  if (!appData.songMeta || typeof appData.songMeta !== 'object' || Array.isArray(appData.songMeta)) {
+    appData.songMeta = {};
+  }
+  const cleanU = String(rawUrl || '').trim();
+  const cleanT = cleanSingleLineField(rawTitle);
+  const prevU = getSongOrigUrl(k);
+  if (!cleanU) {
+    delete appData.songMeta[k];
+    (appData.fullVideos || []).forEach(v => { if (v && normalizeSongCrossKey(v.title) === k) delete v.origUrl; });
+    (appData.shortVideos || []).forEach(v => { if (v && normalizeSongCrossKey(v.title) === k) delete v.origUrl; });
+    return prevU !== '';
+  }
+  appData.songMeta[k] = cleanT ? { origUrl: cleanU, title: cleanT } : { origUrl: cleanU };
+  return prevU !== cleanU;
+}
+
+function migrateSongMetaKey(oldTitle, newTitle) {
+  if (typeof appData === 'undefined' || !appData || !appData.songMeta) return;
+  const oldK = normalizeSongCrossKey(oldTitle);
+  const newK = normalizeSongCrossKey(newTitle);
+  if (!oldK || !newK || oldK === newK) return;
+  if (appData.songMeta[oldK]) {
+    if (!appData.songMeta[newK]) {
+      const u = typeof appData.songMeta[oldK] === 'string' ? appData.songMeta[oldK] : (appData.songMeta[oldK].origUrl || '');
+      if (u) appData.songMeta[newK] = { origUrl: u, title: cleanSingleLineField(newTitle) };
+    }
+    delete appData.songMeta[oldK];
+  }
 }

@@ -642,7 +642,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               return `<tr class="hover:bg-purple-50/40">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(e.thumb, cleanTitle, e.thumbPos, e._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap"><div>${escapeHtml(e.dateStr)} (${dows[dow]})</div>${holHtml}</td>
-                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div>${e.note ? `<div class="text-[10px] font-normal text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(e.note))}</div>` : ''}</td>
+                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="flex items-center gap-1.5 flex-wrap"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div>${renderCollabPartnerBadge(e.collab)}</div>${e.note ? `<div class="text-[10px] font-normal text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(e.note))}</div>` : ''}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(ch, chColor)}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(e.type || 'その他', getEventTypeColor(e.type))}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${slBtn}</td>

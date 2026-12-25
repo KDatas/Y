@@ -253,12 +253,25 @@ function buildMonthlyMatrix(years) {
     }
   });
 
+  const collabLiveSetlistDates = new Set();
+  seenCollabSlSessions.forEach(sk => {
+    const dPart = sk.split('__')[0];
+    if (dPart) collabLiveSetlistDates.add(dPart);
+  });
+
   (appData.events || []).forEach(e => {
     if (!e || e.isExcluded || !matrix[e.year] || e.month < 1 || e.month > 12) return;
     const mi = e.month - 1;
     matrix[e.year].events[mi] += 1;
     if (isRadarTargetEvent(e)) matrix[e.year].radarEvents[mi] += 1;
     if (!isTokutenkaiEvent(e)) matrix[e.year].summaryEvents[mi] += 1;
+    const evPartners = typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : [];
+    if (evPartners.length > 0) {
+      const dPart = String(e.dateStr || '').split(' ')[0];
+      if (!dPart || !collabLiveSetlistDates.has(dPart)) {
+        matrix[e.year].collab[mi] += 1;
+      }
+    }
   });
 
   (appData.releases || []).forEach(rel => {

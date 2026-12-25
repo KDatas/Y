@@ -14,6 +14,7 @@ let appData = {
   events: sampleDefault.events,
   releases: sampleDefault.releases || [],
   records: sampleDefault.records || [],
+  songMeta: {},
   ignoredVariants: { song: [], collab: [], credit: [] }
 };
 
@@ -90,6 +91,7 @@ function loadStateFromLocal() {
         events: parsed.events || [],
         releases: parsed.releases || [],
         records: parsed.records || [],
+        songMeta: parsed.songMeta || {},
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
@@ -158,6 +160,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       events: parsed.events || [],
       releases: parsed.releases || [],
       records: parsed.records || [],
+      songMeta: parsed.songMeta || {},
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);

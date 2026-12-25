@@ -223,9 +223,12 @@ function inheritEventThumbs(newList, prevList) {
   const byDate = new Map();
 
   prevList.forEach(e => {
-    const thumb = String((e && e.thumb) || '').trim();
-    if (!thumb) return;
-    const rec = { thumb, thumbPos: String((e && e.thumbPos) || '').trim() };
+    if (!e) return;
+    const thumb = String(e.thumb || '').trim();
+    const collab = String(e.collab || '').trim();
+    const note = String(e.note || '').trim();
+    if (!thumb && !collab && !note) return;
+    const rec = { thumb, thumbPos: String(e.thumbPos || '').trim(), collab, note };
     const sk = String(e.sortKey || '');
     const nt = normalizeThumbMatchTitle(e.title);
     if (sk && nt) byDateTitle.set(`${sk}__${nt}`, rec);
@@ -236,18 +239,20 @@ function inheritEventThumbs(newList, prevList) {
 
   let inherited = 0;
   newList.forEach(e => {
-    if (e.thumb) return;
     const sk = String(e.sortKey || '');
     const nt = normalizeThumbMatchTitle(e.title);
     const hit =
       (sk && nt && byDateTitle.get(`${sk}__${nt}`)) ||
       (sk && byDate.get(sk)) ||
       null;
-    if (hit && hit.thumb) {
+    if (!hit) return;
+    if (!e.thumb && hit.thumb) {
       e.thumb = hit.thumb;
       if (hit.thumbPos) e.thumbPos = hit.thumbPos;
       inherited += 1;
     }
+    if (!e.collab && hit.collab) e.collab = hit.collab;
+    if (!e.note && hit.note) e.note = hit.note;
   });
   return inherited;
 }
@@ -269,6 +274,7 @@ async function handleFilesSelected(fileList) {
       appData.events = [];
       appData.releases = [];
       appData.records = [];
+      appData.songMeta = {};
       appData.isSample = false;
     }
   }
@@ -293,6 +299,7 @@ async function handleFilesSelected(fileList) {
             events: parsed.events || [],
             releases: parsed.releases || [],
             records: parsed.records || [],
+            songMeta: parsed.songMeta || {},
             ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
           };
           sanitizeLoadedDataCollections(appData);
@@ -543,6 +550,7 @@ function parseEventRows(rows, ws) {
   const list = [];
   const hdr = (rows[0] || []).map(x => String(x || '').trim().toLowerCase());
   const isNotionDateCol1 = hdr[1] === 'date' || (!hdr[3] && rows[1] && parseFlexibleDate(rows[1][1]) && !parseFlexibleDate(rows[1][3]));
+  const collabCol = hdr.findIndex(h => /^(collab|collaborator|コラボ|共演|出演)$/.test(h));
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || !r[0]) continue;
@@ -554,7 +562,7 @@ function parseEventRows(rows, ws) {
     if (!dt) continue;
     const mm = String(dt.month).padStart(2, '0');
     const dd = String(dt.day).padStart(2, '0');
-    list.push({
+    const evObj = {
       _uid: makeUid('ev'),
       year: dt.year, month: dt.month, day: dt.day,
       dateStr: `${dt.year}/${mm}/${dd}`,
@@ -562,7 +570,12 @@ function parseEventRows(rows, ws) {
       title,
       type: rawType || 'その他',
       channel: classifyEventChannel(title, rawType || 'その他')
-    });
+    };
+    if (collabCol >= 0) {
+      const colVal = cleanSingleLineField(getCellDisplayText(ws, i, collabCol, r[collabCol]));
+      if (colVal && !/^(-|－)$/.test(colVal)) evObj.collab = colVal;
+    }
+    list.push(evObj);
   }
   return list;
 }

@@ -14,6 +14,7 @@ let explorerCreditFilter = 'all';        // 'all' | 'music' | 'illustration' | '
 let explorerCreditSort = 'count_desc';   // 'count_desc' | 'latest_desc' | 'first_asc' | 'name_asc'
 
 let explorerSelectedSongKey = '';
+let explorerEditingOrigUrlSongKey = '';
 let explorerSelectedPartnerName = '';
 let explorerSelectedCreatorName = '';
 
@@ -492,6 +493,9 @@ function buildExplorerSongCatalog() {
     grp.movies = vc ? Array.from(vc.movies) : [];
     grp.mixers = vc ? Array.from(vc.mixers) : [];
     grp.collabs = Array.from(grp.collabsSet);
+    grp.origUrl = typeof getSongOrigUrl === 'function'
+      ? (getSongOrigUrl(grp.displayTitle) || getSongOrigUrl(grp.key))
+      : '';
 
     const searchParts = [
       grp.displayTitle,
@@ -525,6 +529,7 @@ function buildExplorerCollabCatalog() {
   const fulls = filterExplorerArrayByScope(appData.fullVideos);
   const shorts = filterExplorerArrayByScope(appData.shortVideos);
   const setlists = filterExplorerArrayByScope(appData.setlist);
+  const events = filterExplorerArrayByScope(appData.events);
   const releases = filterExplorerArrayByScope(appData.releases);
 
   const map = {};
@@ -539,6 +544,7 @@ function buildExplorerCollabCatalog() {
         fullVideos: [],
         shortVideos: [],
         setlistRows: [],
+        events: [],
         releases: [],
         setlistSessionKeys: new Set(),
         yearCounts: {},
@@ -631,6 +637,20 @@ function buildExplorerCollabCatalog() {
     });
   });
 
+  events.forEach(ev => {
+    if (!ev) return;
+    const partners = typeof getEventCollabPartners === 'function' ? getEventCollabPartners(ev) : [];
+    partners.forEach(p => {
+      const rec = ensurePartner(p);
+      if (!rec) return;
+      if (!rec.events.includes(ev)) rec.events.push(ev);
+      if (!ev.isExcluded) {
+        const hasSameDaySetlist = rec.setlistRows.some(r => String(r.dateStr || '').split(' ')[0] === String(ev.dateStr || '').split(' ')[0]);
+        recordBoundsAndYear(rec, ev.year, ev.dateStr, ev.sortKey, ev.type || 'Event', getEventTypeColor(ev.type), !hasSameDaySetlist);
+      }
+    });
+  });
+
   releases.forEach(rel => {
     if (!rel) return;
     const partners = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
@@ -645,7 +665,7 @@ function buildExplorerCollabCatalog() {
 
   return Object.values(map).map(rec => {
     if (!rec.latestSortKey) {
-      [...rec.streams, ...rec.fullVideos, ...rec.shortVideos, ...rec.setlistRows, ...rec.releases].forEach(it => {
+      [...rec.streams, ...rec.fullVideos, ...rec.shortVideos, ...rec.setlistRows, ...rec.events, ...rec.releases].forEach(it => {
         recordBoundsAndYear(rec, it.year, it.dateStr, it.sortKey);
       });
     }
@@ -653,15 +673,17 @@ function buildExplorerCollabCatalog() {
     rec.videoCount = rec.fullVideos.length + rec.shortVideos.length;
     rec.setlistSessionCount = rec.setlistSessionKeys.size;
     rec.setlistSongCount = rec.setlistRows.filter(r => !isSetlistRowExcluded(r)).length;
+    rec.eventCount = Array.isArray(rec.events) ? rec.events.length : 0;
 
     const streamDates = new Set(rec.streams.map(s => String(s.dateStr || '').split(' ')[0]));
+    const eventDates = new Set(rec.events.map(ev => String(ev.dateStr || '').split(' ')[0]));
     let extraSingSessions = 0;
     rec.setlistSessionKeys.forEach(sk => {
       const dPart = sk.split('__')[0];
-      if (!streamDates.has(dPart)) extraSingSessions += 1;
+      if (!streamDates.has(dPart) && !eventDates.has(dPart)) extraSingSessions += 1;
     });
     rec.releaseCount = Array.isArray(rec.releases) ? rec.releases.length : 0;
-    rec.totalActivityCount = rec.videoCount + rec.streams.length + extraSingSessions + rec.releaseCount;
+    rec.totalActivityCount = rec.videoCount + rec.streams.length + rec.eventCount + extraSingSessions + rec.releaseCount;
 
     const searchParts = [
       rec.name,
@@ -669,6 +691,7 @@ function buildExplorerCollabCatalog() {
       ...rec.shortVideos.map(v => `${v.title || ''} ${v.composer || ''}`),
       ...rec.streams.map(s => `${s.title || ''} ${(s.tags || []).join(' ')}`),
       ...rec.setlistRows.map(r => `${r.title || ''} ${r.streamTitle || ''}`),
+      ...rec.events.map(ev => `${ev.title || ''} ${ev.type || ''}`),
       ...rec.releases.map(rel => `${rel.title || ''} ${rel.type || ''}`)
     ];
     rec.searchHay = searchParts.join(' ').normalize('NFKC').toLowerCase();
@@ -883,6 +906,7 @@ function syncExplorerTopControlsUI() {
         { key: 'video',   label: '動画あり' },
         { key: 'stream',  label: '配信あり' },
         { key: 'singing', label: '歌唱あり' },
+        { key: 'event',   label: 'Event' },
         { key: 'release', label: 'Release' }
       ];
     } else {
@@ -1257,6 +1281,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
       if (explorerCollabFilter === 'video' && c.videoCount === 0) return false;
       if (explorerCollabFilter === 'stream' && c.streams.length === 0) return false;
       if (explorerCollabFilter === 'singing' && c.setlistRows.length === 0) return false;
+      if (explorerCollabFilter === 'event' && c.eventCount === 0) return false;
       if (explorerCollabFilter === 'release' && c.releaseCount === 0) return false;
       if (qTokens.length) {
         if (!qTokens.every(tok => c.searchHay.includes(tok))) return false;
@@ -1303,6 +1328,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
         if (c.shortVideos.length > 0) parts.push(`<span class="text-blue-600 font-semibold">Short ${c.shortVideos.length}</span>`);
         if (c.streams.length > 0) parts.push(`<span class="text-purple-700 font-semibold">配信 ${c.streams.length}</span>`);
         if (c.setlistSongCount > 0) parts.push(`<span class="text-amber-700 font-semibold">歌唱 ${c.setlistSongCount}曲</span>`);
+        if (c.eventCount > 0) parts.push(`<span class="text-rose-600 font-bold">Event ${c.eventCount}</span>`);
         if (c.releaseCount > 0) parts.push(`<span class="text-fuchsia-600 font-bold">Release ${c.releaseCount}</span>`);
 
         return `<button type="button" onclick="selectExplorerItemByIdx(${idx})" class="w-full py-2 px-2 text-left transition cursor-pointer ${active ? 'exp-dir-item-active' : 'hover:bg-purple-50/40'}">
@@ -1414,6 +1440,72 @@ function renderExplorerDetailPaneOnly() {
 // =========================================================================
 // 右ペイン①：楽曲カルテ HTML構築（LIVE・歌枠の歌唱日・曲順にフォーカス）
 // =========================================================================
+
+function openExplorerSongOrigUrlEditor(songKey) {
+  explorerEditingOrigUrlSongKey = String(songKey || '');
+  renderExplorerDetailPaneOnly();
+  requestAnimationFrame(() => {
+    const inp = document.getElementById('expSongOrigUrlInput');
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  });
+}
+
+function cancelExplorerSongOrigUrlEditor() {
+  explorerEditingOrigUrlSongKey = '';
+  renderExplorerDetailPaneOnly();
+}
+
+function saveExplorerSongOrigUrl(songKey) {
+  const song = _expSongCatalogCache.find(g => g.key === songKey);
+  if (!song) return;
+  const inp = document.getElementById('expSongOrigUrlInput');
+  const rawUrl = inp ? inp.value.trim() : '';
+  if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+    if (typeof showToast === 'function') showToast('⚠️ URLは http:// または https:// から入力してください');
+    if (inp) inp.focus();
+    return;
+  }
+  const changed = typeof setSongOrigUrl === 'function' ? setSongOrigUrl(song.displayTitle, rawUrl) : false;
+  explorerEditingOrigUrlSongKey = '';
+  if (changed) {
+    saveStateToLocal();
+    if (typeof window.markPendingChanges === 'function') window.markPendingChanges(1);
+    _expSongCatalogCache = buildExplorerSongCatalog();
+    if (typeof showToast === 'function') {
+      showToast(rawUrl ? '🔗 本家URLを登録しました（右下から保存できます）' : '本家URLを削除しました');
+    }
+  }
+  renderExplorerDetailPaneOnly();
+}
+
+function clearExplorerSongOrigUrl(songKey) {
+  const song = _expSongCatalogCache.find(g => g.key === songKey);
+  if (!song) return;
+  const changed = typeof setSongOrigUrl === 'function' ? setSongOrigUrl(song.displayTitle, '') : false;
+  explorerEditingOrigUrlSongKey = '';
+  if (changed) {
+    saveStateToLocal();
+    if (typeof window.markPendingChanges === 'function') window.markPendingChanges(1);
+    _expSongCatalogCache = buildExplorerSongCatalog();
+    if (typeof showToast === 'function') showToast('本家URLを削除しました');
+  }
+  renderExplorerDetailPaneOnly();
+}
+
+function onExplorerSongOrigUrlKeydown(evt, songKey) {
+  if (!evt) return;
+  if (evt.key === 'Enter') {
+    evt.preventDefault();
+    saveExplorerSongOrigUrl(songKey);
+  } else if (evt.key === 'Escape') {
+    evt.preventDefault();
+    cancelExplorerSongOrigUrlEditor();
+  }
+}
+
 function buildExplorerSongDetailHtml(song) {
   const aliasTitles = Array.from(song.allTitlesSet).filter(t => t !== song.displayTitle);
 
@@ -1428,7 +1520,7 @@ function buildExplorerSongDetailHtml(song) {
     .map(([yr, cnt]) => `<span class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 text-slate-600 font-mono text-[10px] font-semibold">${yr}: ${cnt}</span>`)
     .join('');
 
-  // Musicクレジット（クリックで制作クレジット検索へ移動可能）
+  // Musicクレジット ＆ 本家URLリンク（カルテ上からワンクリックで開閉・編集可能）
   const musicCreditHtml = song.composers.length
     ? `<span class="inline-flex flex-wrap items-center gap-1 text-xs text-slate-500 shrink-0">
         <span class="font-semibold">Music:</span>
@@ -1436,6 +1528,33 @@ function buildExplorerSongDetailHtml(song) {
           `<button type="button" onclick="jumpExplorerToCreator('${escapeJsAttr(c)}', 'music')" class="font-bold text-slate-700 hover:text-purple-700 hover:underline cursor-pointer" title="「${escapeHtml(c)}」の担当作品一覧を開く">${escapeHtml(c)}</button>`
         ).join('<span>, </span>')}
       </span>`
+    : '';
+
+  const origUrl = String(song.origUrl || '').trim();
+  const safeSongKeyJs = escapeJsAttr(song.key);
+  const isEditingOrigUrl = explorerEditingOrigUrlSongKey === song.key;
+  const origPlatformHint = /youtu\.be|youtube\.com/i.test(origUrl)
+    ? 'YouTube'
+    : (/nicovideo\.jp|nico\.ms/i.test(origUrl) ? 'ニコニコ' : '');
+  const origBtnLabel = origPlatformHint ? `本家 (${origPlatformHint}) ↗` : '本家URL ↗';
+
+  const origUrlActionHtml = origUrl
+    ? `<span class="inline-flex items-center gap-1 shrink-0">
+        <a href="${escapeHtml(origUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-700 transition whitespace-nowrap" title="本家動画・原曲を開く: ${escapeHtml(origUrl)}">${escapeHtml(origBtnLabel)}</a>
+        <button type="button" onclick="openExplorerSongOrigUrlEditor('${safeSongKeyJs}')" class="px-1.5 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-400 hover:text-purple-700 transition cursor-pointer" title="本家URLを編集・削除">✎</button>
+      </span>`
+    : `<button type="button" onclick="openExplorerSongOrigUrlEditor('${safeSongKeyJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-dashed border-slate-300 hover:border-purple-300 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-400 hover:text-purple-700 transition cursor-pointer whitespace-nowrap shrink-0" title="この曲の本家動画・原曲URLを登録">＋ 本家URL</button>`;
+
+  const origUrlEditorBarHtml = isEditingOrigUrl
+    ? `<div class="p-2.5 rounded-[4px] bg-purple-50/70 border border-purple-200 flex flex-wrap sm:flex-nowrap items-center gap-1.5 text-xs">
+        <span class="text-[11px] font-bold text-purple-800 whitespace-nowrap shrink-0">本家URL：</span>
+        <input id="expSongOrigUrlInput" type="url" value="${escapeHtml(origUrl)}" onkeydown="onExplorerSongOrigUrlKeydown(event, '${safeSongKeyJs}')" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="flex-1 min-w-[180px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+        <div class="flex items-center gap-1 ml-auto shrink-0">
+          <button type="button" onclick="saveExplorerSongOrigUrl('${safeSongKeyJs}')" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap">保存</button>
+          ${origUrl ? `<button type="button" onclick="clearExplorerSongOrigUrl('${safeSongKeyJs}')" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer whitespace-nowrap">削除</button>` : ''}
+          <button type="button" onclick="cancelExplorerSongOrigUrlEditor()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-bold cursor-pointer whitespace-nowrap">キャンセル</button>
+        </div>
+      </div>`
     : '';
 
   // セットリスト曲順割合に基づく曲順実績バッジ（1番目 / 前半 / 中盤 / 終盤 / ラスト / EN）＆ コラボ相手チップ
@@ -1714,13 +1833,17 @@ function buildExplorerSongDetailHtml(song) {
 
   return `
     <div class="pb-3.5 sec-divider-b space-y-2.5">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <h3 class="text-base sm:text-lg font-bold text-slate-900 break-words">${escapeHtml(song.displayTitle)}</h3>
           ${aliasTitles.length ? `<div class="text-[10.5px] text-slate-400 mt-0.5">関連表記：${escapeHtml(aliasTitles.join(' / '))}</div>` : ''}
         </div>
-        ${musicCreditHtml}
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0 ml-auto">
+          ${musicCreditHtml}
+          ${origUrlActionHtml}
+        </div>
       </div>
+      ${origUrlEditorBarHtml}
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
         <div class="pr-2 sm:border-r sec-divider-r">
@@ -1801,6 +1924,11 @@ function buildExplorerCollabDetailHtml(partner) {
   }).sort((a, b) => compareSetlistRowsByDateAndOrder(a, b, sortDir));
   _expCurrentCollabSetlistRows = filteredSetlists;
 
+  const filteredEvents = (partner.events || []).filter(ev => {
+    if (!innerQ) return true;
+    return `${ev.title || ''} ${ev.type || ''} ${ev.collab || ''} ${ev.note || ''} ${ev.dateStr || ''}`.normalize('NFKC').toLowerCase().includes(innerQ);
+  }).sort(cmpKey);
+
   const filteredReleases = (partner.releases || []).filter(rel => {
     if (!innerQ) return true;
     const trText = getReleaseEffectiveTracks(rel).map(t => `${t.title} ${t.collab || ''}`).join(' ');
@@ -1808,18 +1936,21 @@ function buildExplorerCollabDetailHtml(partner) {
   }).sort(cmpKey);
 
   const isAllCat = explorerCollabDetailCat === 'all';
+  const showEvents = (isAllCat || explorerCollabDetailCat === 'event') && filteredEvents.length > 0;
   const showReleases = (isAllCat || explorerCollabDetailCat === 'release') && filteredReleases.length > 0;
   const showVideos = (isAllCat || explorerCollabDetailCat === 'video') && allPartnerVideos.length > 0;
   const showStreams = (isAllCat || explorerCollabDetailCat === 'stream') && filteredStreams.length > 0;
   const showSingings = (isAllCat || explorerCollabDetailCat === 'singing') && filteredSetlists.length > 0;
 
-  const visibleSecCnt = (showReleases ? 1 : 0) + (showVideos ? 1 : 0) + (showStreams ? 1 : 0) + (showSingings ? 1 : 0);
+  const visibleSecCnt = (showEvents ? 1 : 0) + (showReleases ? 1 : 0) + (showVideos ? 1 : 0) + (showStreams ? 1 : 0) + (showSingings ? 1 : 0);
+  const eventCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('event');
   const releaseCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('release');
   const videoCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('video');
   const streamCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('stream');
   const singingCollapsed = isAllCat && visibleSecCnt > 1 && explorerCollabCollapsedSecs.has('singing');
 
   const openSecCnt =
+    (showEvents && !eventCollapsed ? 1 : 0) +
     (showReleases && !releaseCollapsed ? 1 : 0) +
     (showVideos && !videoCollapsed ? 1 : 0) +
     (showStreams && !streamCollapsed ? 1 : 0) +
@@ -2033,7 +2164,52 @@ function buildExplorerCollabDetailHtml(partner) {
       </div>`}
     </div>` : '';
 
-  const nothingShown = !showReleases && !showVideos && !showStreams && !showSingings;
+  const hasAnyEventThumb = filteredEvents.some(ev => ev && String(ev.thumb || '').trim() !== '');
+  const eventsBlockHtml = showEvents ? `
+    <div class="space-y-1.5 pb-3 sec-divider-b">
+      ${buildCollabSecHeader('event', `共演イベント（${filteredEvents.length}件）`, 'event')}
+      ${eventCollapsed ? '' : `
+      <div class="sec-table-wrap">
+        <div class="exp-table-scroll ${tableMaxHCls} custom-scroll">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+              <tr>
+                ${hasAnyEventThumb ? `<th class="py-1.5 px-2 ${thumbColWCls}"></th>` : ''}
+                <th class="py-1.5 px-2.5">開催日</th>
+                <th class="py-1.5 px-2.5">種別</th>
+                <th class="py-1.5 px-2.5">イベント名</th>
+                <th class="py-1.5 px-2.5">Setlist / 形式</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filteredEvents.map(ev => {
+                const cleanTitle = cleanSingleLineField(ev.title || '(無題)');
+                const ch = ev.channel || classifyEventChannel(ev.title, ev.type);
+                const coMembers = (typeof getEventCollabPartners === 'function' ? getEventCollabPartners(ev) : []).filter(p => p !== partner.name);
+                const linkedSl = typeof getEventLinkedSetlistByDate === 'function' ? getEventLinkedSetlistByDate(ev.dateStr, ev) : [];
+                return `<tr onclick="openSingleEventModal('${escapeJsAttr(ev._uid)}')" class="hover:bg-purple-50/40 cursor-pointer">
+                  ${hasAnyEventThumb ? `<td class="${rowPyCls} px-2 ${thumbColWCls} whitespace-nowrap">${renderStreamThumbHtml(ev.thumb, cleanTitle, ev.thumbPos, ev._uid)}</td>` : ''}
+                  <td class="${rowPyCls} px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(ev.dateStr || '')}</td>
+                  <td class="${rowPyCls} px-2.5 whitespace-nowrap">${renderColoredBadge(ev.type || 'ライブ', getEventTypeColor(ev.type))}</td>
+                  <td class="${rowPyCls} px-2.5 detail-title-cell">
+                    <div class="font-bold text-slate-800 detail-title-clamp" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</div>
+                    ${coMembers.length ? `<div class="text-[10px] text-slate-400 mt-0.5">他共演: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
+                  </td>
+                  <td class="${rowPyCls} px-2.5 whitespace-nowrap">
+                    <div class="flex items-center gap-1.5">
+                      ${linkedSl.length ? `<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${escapeJsAttr(ev.dateStr)}', '${escapeJsAttr(cleanTitle)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linkedSl.length}) ›</button>` : ''}
+                      <span class="text-[10.5px] text-slate-400">${escapeHtml(ch)}</span>
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`}
+    </div>` : '';
+
+  const nothingShown = !showEvents && !showReleases && !showVideos && !showStreams && !showSingings;
 
   return `
     <div class="pb-3 sec-divider-b space-y-2">
@@ -2091,6 +2267,7 @@ function buildExplorerCollabDetailHtml(partner) {
         <button type="button" onclick="setExplorerCollabDetailCat('video')" class="${explorerCollabDetailCat === 'video' ? 'seg-sm-on' : 'seg-sm-off'}">動画 (${partner.videoCount})</button>
         <button type="button" onclick="setExplorerCollabDetailCat('stream')" class="${explorerCollabDetailCat === 'stream' ? 'seg-sm-on' : 'seg-sm-off'}">配信 (${partner.streams.length})</button>
         <button type="button" onclick="setExplorerCollabDetailCat('singing')" class="${explorerCollabDetailCat === 'singing' ? 'seg-sm-on' : 'seg-sm-off'}">歌唱曲 (${partner.setlistRows.length})</button>
+        ${partner.eventCount > 0 ? `<button type="button" onclick="setExplorerCollabDetailCat('event')" class="${explorerCollabDetailCat === 'event' ? 'seg-sm-on' : 'seg-sm-off'}">Event (${partner.eventCount})</button>` : ''}
         ${partner.releaseCount > 0 ? `<button type="button" onclick="setExplorerCollabDetailCat('release')" class="${explorerCollabDetailCat === 'release' ? 'seg-sm-on' : 'seg-sm-off'}">Release (${partner.releaseCount})</button>` : ''}
       </div>
       <div class="flex items-center gap-1.5 ml-auto">
@@ -2101,6 +2278,7 @@ function buildExplorerCollabDetailHtml(partner) {
 
     ${nothingShown ? '<div class="py-12 text-center text-xs text-slate-400">該当するコラボデータがありません</div>' : ''}
     <div class="space-y-3">
+      ${eventsBlockHtml}
       ${releasesBlockHtml}
       ${videosBlockHtml}
       ${streamsBlockHtml}

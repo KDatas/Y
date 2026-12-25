@@ -443,6 +443,11 @@
                 </div>
               </div>
 
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">本家URL（任意・インデックスの楽曲カルテに表示）</label>
+                <input id="editFieldOrigUrl" type="url" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
+              </div>
+
               <div id="editFullCreditsWrap" class="hidden space-y-2.5">
                 <div>
                   <div class="flex items-center justify-between gap-2 mb-1">
@@ -984,6 +989,7 @@
           fullCount: 0,
           shortCount: 0,
           setlistCount: 0,
+          eventCount: 0,
           releaseCount: 0,
           setlistSessions: new Set(),
           totalRecords: 0,
@@ -1045,6 +1051,16 @@
       });
     });
 
+    (appData.events || []).forEach(ev => {
+      if (!ev || !ev.collab) return;
+      const uniq = Array.from(new Set(splitPersonNames(ev.collab).filter(n => !isExcludedSelfOrEmptyPerson(n))));
+      uniq.forEach(n => {
+        const rec = ensure(n);
+        rec.eventCount += 1;
+        rec.totalRecords += 1;
+      });
+    });
+
     (appData.releases || []).forEach(rel => {
       if (!rel) return;
       const names = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
@@ -1058,7 +1074,7 @@
     const entries = Object.values(map).map(e => ({
       ...e,
       setlistSessionCount: e.setlistSessions.size,
-      activityWeight: e.streamCount + e.fullCount + e.shortCount + e.setlistSessions.size + e.releaseCount
+      activityWeight: e.streamCount + e.fullCount + e.shortCount + e.setlistSessions.size + e.eventCount + e.releaseCount
     }));
 
     const byNorm = {};
@@ -1950,6 +1966,9 @@
       );
       if (!ok) return;
 
+      if (typeof migrateSongMetaKey === 'function') {
+        fromTitles.forEach(oldT => migrateSongMetaKey(oldT, targetTitle));
+      }
       (appData.setlist || []).forEach(r => {
         if (!r) return;
         const cur = String(r.title || '').trim();
@@ -2135,7 +2154,7 @@
       return;
     }
 
-    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntRelease = 0;
+    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0, cntRelease = 0;
     (appData.streams || []).forEach(s => {
       if (s && replacePersonNamesInField(s.collab, collabMergeSelectedSet, targetName).changed) cntStream += 1;
     });
@@ -2154,6 +2173,9 @@
     (appData.setlist || []).forEach(r => {
       if (r && replacePersonNamesInField(r.collab, collabMergeSelectedSet, targetName).changed) cntSetlist += 1;
     });
+    (appData.events || []).forEach(e => {
+      if (e && replacePersonNamesInField(e.collab, collabMergeSelectedSet, targetName).changed) cntEvent += 1;
+    });
     (appData.releases || []).forEach(rel => {
       if (!rel) return;
       let hit = replacePersonNamesInField(rel.collab, collabMergeSelectedSet, targetName).changed;
@@ -2163,7 +2185,7 @@
       if (hit) cntRelease += 1;
     });
 
-    const totalChanged = cntStream + cntFull + cntShort + cntSetlist + cntRelease;
+    const totalChanged = cntStream + cntFull + cntShort + cntSetlist + cntEvent + cntRelease;
     if (totalChanged === 0) {
       showToast('すでに統一後の名前と一致しているため変更対象がありません');
       return;
@@ -2176,6 +2198,7 @@
       cntFull ? `Full ${cntFull}件` : '',
       cntShort ? `Short ${cntShort}件` : '',
       cntSetlist ? `Setlist ${cntSetlist}曲` : '',
+      cntEvent ? `Event ${cntEvent}件` : '',
       cntRelease ? `Release ${cntRelease}作` : ''
     ].filter(Boolean).join(' / ');
 
@@ -2218,6 +2241,11 @@
       if (!r || !r.collab) return;
       const res = replacePersonNamesInField(r.collab, collabMergeSelectedSet, targetName);
       if (res.changed) r.collab = res.value;
+    });
+    (appData.events || []).forEach(e => {
+      if (!e || !e.collab) return;
+      const res = replacePersonNamesInField(e.collab, collabMergeSelectedSet, targetName);
+      if (res.changed) e.collab = res.value;
     });
     (appData.releases || []).forEach(rel => {
       if (!rel) return;
@@ -2854,6 +2882,7 @@
           entry.fullCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'full', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでFull動画を検索">Full ${entry.fullCount}</button>` : '',
           entry.shortCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'short', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでShort動画を検索">Short ${entry.shortCount}</button>` : '',
           entry.setlistCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでSetlistを検索">Setlist ${entry.setlistSessionCount}枠 (${entry.setlistCount}曲)</button>` : '',
+          entry.eventCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'event', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでEventを検索">Event ${entry.eventCount}</button>` : '',
           entry.releaseCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'release', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでReleaseを検索">Release ${entry.releaseCount}作</button>` : ''
         ].filter(Boolean).join('');
 
@@ -2993,6 +3022,8 @@
         if (sCols.length) collabBadgeHtml = renderCollabPartnerBadge(sCols.join(', '));
       } else if (finderKind === 'event') {
         subBadge = escapeHtml(item.type || 'イベント');
+        const evCols = typeof getEventCollabPartners === 'function' ? getEventCollabPartners(item) : splitPersonNames(item.collab || '');
+        if (evCols.length) collabBadgeHtml = renderCollabPartnerBadge(evCols.join(', '));
       } else if (finderKind === 'setlist') {
         subBadge = escapeHtml(`${normalizeSetlistType(item.type)} · ${item.streamTitle || ''}`);
         if (item.collab) collabBadgeHtml = renderCollabPartnerBadge(item.collab);
@@ -3108,6 +3139,7 @@
     (appData.streams || []).forEach(s => splitPersonNames(s && s.collab).forEach(x => collabPartners.push(x)));
     (appData.setlist || []).forEach(r => splitPersonNames(r && r.collab).forEach(x => collabPartners.push(x)));
     (appData.shortVideos || []).forEach(v => splitPersonNames(v && v.collab).forEach(x => collabPartners.push(x)));
+    (appData.events || []).forEach(e => splitPersonNames(e && e.collab).forEach(x => collabPartners.push(x)));
     (appData.fullVideos || []).forEach(v => {
       splitPersonNames(v && v.vocal).forEach(x => {
         if (x && !/^(雪見|yukimi|ゆきみ)$/i.test(x)) collabPartners.push(x);
@@ -3845,6 +3877,13 @@
     if (currentModalKind === 'event' && !isEventChannelManual) {
       setEditEventChannel(classifyEventChannel(el('editFieldTitle')?.value || '', el('editFieldTags')?.value || ''), false);
     }
+    if ((currentModalKind === 'full' || currentModalKind === 'short') && modalMode === 'create') {
+      const origInp = el('editFieldOrigUrl');
+      if (origInp && !origInp.value.trim() && typeof getSongOrigUrl === 'function') {
+        const existingOrig = getSongOrigUrl(el('editFieldTitle')?.value || '');
+        if (existingOrig) origInp.value = existingOrig;
+      }
+    }
   };
 
   window.setEditEventChannel = function (ch, manual = false) {
@@ -4231,14 +4270,14 @@
     setHidden('editTagSectionWrap', kind === 'record');
     if (tagLabels[kind]) el('editFieldTagLabel').textContent = tagLabels[kind];
 
-    const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short';
+    const showCollabWrap = kind === 'stream' || kind === 'setlist' || kind === 'short' || kind === 'event';
     setHidden('editCollabPartnerWrap', !showCollabWrap);
     if (showCollabWrap) {
       const colLbl = el('editFieldCollabLabel');
       if (colLbl) {
         colLbl.textContent = isSlSessionBuilder
           ? 'コラボ（枠全体で共通の場合に入力・曲ごとの個別入力も可）'
-          : 'コラボ（複数人はカンマ区切り・ソロ時は空欄）';
+          : (kind === 'event' ? 'コラボ・共演（複数人はカンマ区切り・ソロ時は空欄）' : 'コラボ（複数人はカンマ区切り・ソロ時は空欄）');
       }
       setHidden('editApplyCollabAllBtn', !isSlSessionBuilder);
     }
@@ -4819,6 +4858,7 @@
     el('editFieldTitle').value = '';
     el('editFieldStreamTitle').value = '';
     el('editFieldUrl').value = '';
+    if (el('editFieldOrigUrl')) el('editFieldOrigUrl').value = '';
     el('editFieldComposer').value = '';
     el('editFieldPlatform').value = 'YouTube';
     el('editFieldVocal').value = '雪見';
@@ -4936,6 +4976,9 @@
     el('editFieldTitle').value = item.title || '';
     el('editFieldStreamTitle').value = item.streamTitle || '';
     el('editFieldUrl').value = item.url || '';
+    if (el('editFieldOrigUrl')) {
+      el('editFieldOrigUrl').value = (item.origUrl || (typeof getSongOrigUrl === 'function' ? getSongOrigUrl(item.title || '') : '')) || '';
+    }
     el('editFieldComposer').value = item.composer || '';
     el('editFieldPlatform').value = item.platform || 'YouTube';
     el('editFieldVocal').value = ensureYukimiInVocalStr(item.vocal || item.collab || '雪見');
@@ -5099,6 +5142,7 @@
       appData.events = [];
       appData.releases = [];
       appData.records = [];
+      appData.songMeta = {};
       appData.loadedFlags = { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false };
       appData.isSample = false;
     }
@@ -5207,20 +5251,25 @@
         type: tagsVal || 'Solo',
         isExcluded: flagVal
       };
+      const origUrlVal = (el('editFieldOrigUrl')?.value || '').trim();
       if (vidTime) fields.time = vidTime;
+      if (origUrlVal) fields.origUrl = origUrlVal;
       if (noteVal) fields.note = noteVal;
       if (isCreate) {
         const rec = { _uid: makeUid('fv'), ...fields };
         applyThumbField(rec, 'thumbUrl');
         appData.fullVideos.push(rec);
+        if (origUrlVal && typeof setSongOrigUrl === 'function') setSongOrigUrl(titleVal, origUrlVal);
       } else {
         const item = appData.fullVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
           if (!vidTime) delete item.time;
+          if (!origUrlVal) delete item.origUrl;
           if (!noteVal) delete item.note;
           applyThumbField(item, 'thumbUrl');
         }
+        if (typeof setSongOrigUrl === 'function') setSongOrigUrl(titleVal, origUrlVal);
       }
       appData.loadedFlags.song = true;
     } else if (kind === 'short') {
@@ -5237,25 +5286,31 @@
         category: tagsVal === 'Full関連' ? 'Full関連' : 'Shortのみ',
         isExcluded: flagVal
       };
+      const origUrlVal = (el('editFieldOrigUrl')?.value || '').trim();
       if (vidTime) fields.time = vidTime;
+      if (origUrlVal) fields.origUrl = origUrlVal;
       if (shortCollabVal) fields.collab = shortCollabVal;
       if (noteVal) fields.note = noteVal;
       if (isCreate) {
         const rec = { _uid: makeUid('sv'), ...fields };
         applyThumbField(rec, 'thumbUrl');
         appData.shortVideos.push(rec);
+        if (origUrlVal && typeof setSongOrigUrl === 'function') setSongOrigUrl(titleVal, origUrlVal);
       } else {
         const item = appData.shortVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
           if (!vidTime) delete item.time;
+          if (!origUrlVal) delete item.origUrl;
           if (!shortCollabVal) delete item.collab;
           if (!noteVal) delete item.note;
           applyThumbField(item, 'thumbUrl');
         }
+        if (typeof setSongOrigUrl === 'function') setSongOrigUrl(titleVal, origUrlVal);
       }
       appData.loadedFlags.short = true;
     } else if (kind === 'event') {
+      const eventCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
       const fields = {
         year, month, day,
         dateStr: `${year}/${mm}/${dd}`,
@@ -5264,6 +5319,7 @@
         type: tagsVal || 'ライブ',
         channel: currentEditEventChannel === 'オンライン' ? 'オンライン' : 'リアル'
       };
+      if (eventCollabVal) fields.collab = eventCollabVal;
       if (noteVal) fields.note = noteVal;
       if (isCreate) {
         const rec = { _uid: makeUid('ev'), ...fields };
@@ -5273,6 +5329,7 @@
         const item = appData.events.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!eventCollabVal) delete item.collab;
           if (!noteVal) delete item.note;
           applyThumbField(item, 'thumb');
         }
@@ -5478,6 +5535,7 @@
       if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
       renderCollabQuickPills();
       el('editFieldUrl').value = '';
+      if (el('editFieldOrigUrl')) el('editFieldOrigUrl').value = '';
       setUrlFetchStatusUI('', '');
       if (kind === 'full' || kind === 'short' || kind === 'record') el('editFieldTime').value = '';
       if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';

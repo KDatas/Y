@@ -516,20 +516,22 @@ function renderAutoCalCompactChipHtml(it) {
   </button>`;
 }
 
-function buildAutoCalChipTopMetaText(it, badgeText) {
+function buildAutoCalChipTopMetaText(it) {
   if (!it) return '';
   if (it.source === 'stream') {
     const ds = String((it.raw && it.raw.dateStr) || '');
-    const timePart = ds.includes(' ') ? ds.split(' ')[1] : '';
-    const extraTags = (it.tags || []).filter(t => t && t !== badgeText);
-    return [timePart, extraTags.join('/')].filter(Boolean).join(' · ');
+    return ds.includes(' ') ? ds.split(' ')[1] : '';
   }
-  const rawTypeSub = String(it.typeSub || it.sub || '').trim();
-  if (rawTypeSub === badgeText) {
-    if (it.source === 'event' && it.raw && it.raw.channel) return String(it.raw.channel).trim();
-    return '';
+  if (it.source === 'full' || it.source === 'short') {
+    return (it.raw && typeof extractVideoTimePart === 'function')
+      ? extractVideoTimePart(it.raw)
+      : '';
   }
-  return rawTypeSub;
+  if (it.source === 'record') {
+    return String(it.typeSub || '').trim();
+  }
+  // event / release 等はバッジのみで判別できるためカレンダー枠上に種別・形式は表示しない
+  return '';
 }
 
 function renderAutoCalChipHtml(it, isYearView = false) {
@@ -542,7 +544,7 @@ function renderAutoCalChipHtml(it, isYearView = false) {
   const cleanTitle = cleanSingleLineField(it.title || '(無題)');
   const safeTitle = escapeHtml(cleanTitle);
   const safeSub = escapeHtml(it.sub || '');
-  const topMetaText = buildAutoCalChipTopMetaText(it, meta.badge);
+  const topMetaText = buildAutoCalChipTopMetaText(it);
   const safeTopMeta = escapeHtml(topMetaText);
   const collabSep = safeTopMeta ? '<span class="text-slate-400 mx-0.5">·</span>' : '';
   const collabInlineHtml = it.collabRaw
@@ -771,7 +773,9 @@ function getAutoCalYearRawItems(year) {
     if (e.year !== year) return;
     const mm = String(e.month).padStart(2, '0');
     const dd = String(e.day).padStart(2, '0');
-    const evCollabs = splitPersonNames(e.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+    const evCollabs = typeof getEventCollabPartners === 'function'
+      ? getEventCollabPartners(e)
+      : splitPersonNames(e.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
     const badgeLbl = getCalEventBadgeLabel(e);
     const baseMeta = AUTO_CAL_BASE_CAT_MAP.event;
     registerItem({
@@ -787,7 +791,7 @@ function getAutoCalYearRawItems(year) {
       title: e.title,
       typeSub: e.type || badgeLbl,
       collabRaw: evCollabs.join(', '),
-      sub: e.type || badgeLbl,
+      sub: [e.type || badgeLbl, evCollabs.length ? `コラボ:${evCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
       color: baseMeta.color,
       raw: e,
