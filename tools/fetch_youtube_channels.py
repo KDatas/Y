@@ -16,6 +16,7 @@
 import argparse
 import concurrent.futures
 import datetime
+import glob
 import html as html_lib
 import http.cookiejar
 import json
@@ -263,7 +264,7 @@ class YouTubeWebSession:
                     time.sleep(0.5 * (attempt + 1))
         raise last_err
 
-    def post_innertube(self, endpoint: str, payload: dict, referer: str = 'https://www.youtube.com/', timeout: float = 16.0, retries: int = 2) -> dict:
+    def post_innertube(self, endpoint: str, payload: dict, referer: str = 'https://www.youtube.com/', timeout: float = 16.0, retries: int = 3) -> dict:
         qs = 'prettyPrint=false'
         if self.innertube_key:
             qs = f'key={urllib.parse.quote(self.innertube_key)}&prettyPrint=false'
@@ -526,7 +527,7 @@ def paginate_continuations(session: YouTubeWebSession, pending_tokens: list, out
             print(f"    [WARN] ページ継続取得 ({kind_label} p.{page_guard + 1}) を中断: {e}")
             break
 
-def scrape_system_playlist(session: YouTubeWebSession, playlist_id: str, kind_label: str, quick_mode: bool = False) -> dict:
+def scrape_system_playlist(session: YouTubeWebSession, playlist_id: str, kind_label: str) -> dict:
     """UU... (全投稿) / UUSH... (Shorts) / UULV... (配信) 再生リストから100件単位で高速一括取得"""
     pl_vids = {}
     pending_tokens = []
@@ -549,7 +550,7 @@ def scrape_system_playlist(session: YouTubeWebSession, playlist_id: str, kind_la
         except Exception:
             pass
 
-    if not quick_mode and pending_tokens:
+    if pending_tokens:
         paginate_continuations(session, pending_tokens, pl_vids, kind_label, referer_url=pl_url, max_pages=150)
 
     return pl_vids
@@ -605,8 +606,8 @@ def fetch_single_video_meta_fast(session: YouTubeWebSession, vid: str):
             'player',
             {'videoId': vid, 'racyCheckOk': True, 'contentCheckOk': True},
             referer=f'https://www.youtube.com/watch?v={vid}',
-            timeout=12.0,
-            retries=1,
+            timeout=14.0,
+            retries=2,
         )
         vd = resp.get('videoDetails') or {}
         pmf = (resp.get('microformat') or {}).get('playerMicroformatRenderer') or {}
@@ -639,7 +640,7 @@ def fetch_single_video_meta_fast(session: YouTubeWebSession, vid: str):
     # フォールバック：/watch HTML から時刻付きISO文字列を探す
     watch_url = f'https://www.youtube.com/watch?v={urllib.parse.quote(vid)}&hl=ja'
     try:
-        html = session.get_text(watch_url, timeout=14.0, retries=1)
+        html = session.get_text(watch_url, timeout=15.0, retries=2)
         title_m = re.search(r'<meta\s+name="title"\s+content="([^"]+)"', html, re.I)
         raw_title = clean_title_str(title_m.group(1)) if title_m else (player_meta['title'] if player_meta else '')
         is_live = bool(re.search(r'"isLiveContent"\s*:\s*true', html)) or (player_meta['is_live'] if player_meta else False)
@@ -679,7 +680,7 @@ def fetch_single_video_meta_fast(session: YouTubeWebSession, vid: str):
 
     return vid, player_meta
 
-def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict, quick_mode: bool = False):
+def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict):
     discovered = {}  # videoId -> {videoId, title, kind}
     resolved_cid = ch_spec.get('channel_id') or ''
 
@@ -695,7 +696,7 @@ def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict, quick_
                 if tab_node is not None:
                     pending_tokens = []
                     collect_videos_and_continuations(tab_node, discovered, pending_tokens, '動画')
-                    if not quick_mode and pending_tokens:
+                    if pending_tokens:
                         paginate_continuations(
                             session, pending_tokens, discovered, '動画',
                             referer_url=f"{ch_spec['base_url'].rstrip('/')}/videos?hl=ja",
@@ -706,17 +707,10 @@ def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict, quick_
     # 2) channel_id が判明したら公式システム再生リスト (UUSH=Shorts, UULV=配信, UU=全投稿) を100件単位で全ページ走査
     if resolved_cid and resolved_cid.startswith('UC') and len(resolved_cid) == 24:
         suffix = resolved_cid[2:]
-        if not quick_mode:
-            for prefix, pl_kind in (('UUSH', 'Shorts'), ('UULV', '配信'), ('UU', '動画')):
-                pl_items = scrape_system_playlist(session, f'{prefix}{suffix}', pl_kind, quick_mode=False)
-                for vid, info in pl_items.items():
-                    upsert_discovered_video(discovered, vid, info.get('title', ''), info.get('kind', pl_kind))
-        else:
-            # Quickモードでも UU 再生リスト1ページ目(直近100件)＋UUSH1ページ目を取得
-            for prefix, pl_kind in (('UUSH', 'Shorts'), ('UU', '動画')):
-                pl_items = scrape_system_playlist(session, f'{prefix}{suffix}', pl_kind, quick_mode=True)
-                for vid, info in pl_items.items():
-                    upsert_discovered_video(discovered, vid, info.get('title', ''), info.get('kind', pl_kind))
+        for prefix, pl_kind in (('UUSH', 'Shorts'), ('UULV', '配信'), ('UU', '動画')):
+            pl_items = scrape_system_playlist(session, f'{prefix}{suffix}', pl_kind)
+            for vid, info in pl_items.items():
+                upsert_discovered_video(discovered, vid, info.get('title', ''), info.get('kind', pl_kind))
 
     # 3) チャンネル各タブ (/videos, /shorts, /streams) も走査して再生リスト非掲載の配信アーカイブ等も漏れなく補完
     #    channel_id 判明済みの場合は ASCII の /channel/UC... URL を使うことで日本語ハンドルのリダイレクト不具合を回避
@@ -754,7 +748,7 @@ def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict, quick_
         tab_vids = {}
         collect_videos_and_continuations(tab_node, tab_vids, pending_tokens, kind_label)
 
-        if not quick_mode and pending_tokens:
+        if pending_tokens:
             paginate_continuations(session, pending_tokens, tab_vids, kind_label, referer_url=tab_url)
 
         for vid, info in tab_vids.items():
@@ -775,26 +769,85 @@ def save_json_compact(json_path: str, data: dict):
     with open(json_path, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
 
+def pull_newer_downloads_preserving_youtube(json_path: str) -> bool:
+    """Downloads に新しい default_data*.json があれば既存の youtubeVideos を保護マージした上で取り込む"""
+    dl_dir = os.path.join(os.path.expanduser('~'), 'Downloads')
+    if not os.path.isdir(dl_dir):
+        return False
+    cands = glob.glob(os.path.join(dl_dir, 'default_data*.json'))
+    if not cands:
+        return False
+    latest_dl = max(cands, key=os.path.getmtime)
+    dl_mtime = os.path.getmtime(latest_dl)
+    target_mtime = os.path.getmtime(json_path) if os.path.isfile(json_path) else 0
+    if dl_mtime <= target_mtime + 1.0:
+        return False
+
+    try:
+        with open(latest_dl, 'r', encoding='utf-8-sig') as f:
+            dl_data = json.load(f)
+        if not isinstance(dl_data, dict) or 'streams' not in dl_data:
+            return False
+    except Exception:
+        return False
+
+    prev_yt = []
+    if os.path.isfile(json_path):
+        try:
+            with open(json_path, 'r', encoding='utf-8-sig') as f:
+                cur_obj = json.load(f)
+            if isinstance(cur_obj, dict) and isinstance(cur_obj.get('youtubeVideos'), list):
+                prev_yt = cur_obj['youtubeVideos']
+        except Exception:
+            prev_yt = []
+
+    dl_yt = dl_data.get('youtubeVideos')
+    if not isinstance(dl_yt, list):
+        dl_yt = []
+
+    if prev_yt and (len(dl_yt) == 0 or (len(prev_yt) - len(dl_yt) >= 5)):
+        seen = set()
+        for it in dl_yt:
+            if not isinstance(it, dict):
+                continue
+            vid = extract_yt_id(it.get('url') or '')
+            k = f'yt:{vid}' if vid else f"uid:{it.get('_uid') or ''}"
+            seen.add(k)
+        for pit in prev_yt:
+            if not isinstance(pit, dict):
+                continue
+            vid = extract_yt_id(pit.get('url') or '')
+            k = f'yt:{vid}' if vid else f"uid:{pit.get('_uid') or ''}"
+            if k not in seen:
+                dl_yt.append(pit)
+                seen.add(k)
+        dl_data['youtubeVideos'] = dl_yt
+
+    save_json_compact(json_path, dl_data)
+    print(f'[事前同期] Downloads の最新編集データを取り込みました: {os.path.basename(latest_dl)}')
+    return True
+
 def main():
-    ap = argparse.ArgumentParser(description='3チャンネルのYouTube動画を data/default_data.json に同期します')
+    ap = argparse.ArgumentParser(description='3チャンネルのYouTube全動画を data/default_data.json に一括取得・同期します')
     ap.add_argument('--json', default=os.path.join('data', 'default_data.json'), help='対象JSONファイルパス')
-    ap.add_argument('--quick', action='store_true', help='最新ページ＋RSSのみ高速同期（更新して公開.bat用）')
-    ap.add_argument('--workers', type=int, default=10, help='日時取得の並列数')
+    ap.add_argument('--workers', type=int, default=6, help='日時取得の並列数')
     args = ap.parse_args()
 
-    if not args.quick:
-        print('========================================================')
-        print('  YUKIMI REPORT : YouTube 3チャンネル全動画 一括取得')
-        print('  対象: 雪見サブ / モノパレ / モノパレサブ')
-        print('========================================================\n')
+    print('========================================================')
+    print('  YUKIMI REPORT : YouTube 3チャンネル全動画 一括取得')
+    print('  対象: 雪見サブ / モノパレ / モノパレサブ')
+    print('  ※このバッチは必要なときのみ手動実行する専用バッチです')
+    print('========================================================\n')
 
     json_path = args.json
-    if os.path.isfile(json_path):
-        with open(json_path, 'r', encoding='utf-8-sig') as f:
-            data = json.load(f)
-    else:
-        print(f'[INFO] {json_path} が見つからないためスキップしました。先に default_data.json を配置してください。')
+    if not os.path.isfile(json_path):
+        print(f'[INFO] {json_path} が見つかりません。先に default_data.json を配置してください。')
         return 0
+
+    pulled_dl = pull_newer_downloads_preserving_youtube(json_path)
+
+    with open(json_path, 'r', encoding='utf-8-sig') as f:
+        data = json.load(f)
 
     if not isinstance(data.get('youtubeVideos'), list):
         data['youtubeVideos'] = []
@@ -816,9 +869,8 @@ def main():
     total_updated = 0
 
     for ch in PRESET_CHANNELS:
-        mode_str = '新着高速確認' if args.quick else '全動画スキャン'
-        print(f"[{ch['key']}] {mode_str}中... ({ch['base_url']})")
-        cid, discovered, rss_map = scrape_channel_all_sources(session, ch, quick_mode=args.quick)
+        print(f"[{ch['key']}] 全動画スキャン中... ({ch['base_url']})")
+        cid, discovered, rss_map = scrape_channel_all_sources(session, ch)
 
         cnt_video = sum(1 for v in discovered.values() if v.get('kind') == '動画')
         cnt_shorts = sum(1 for v in discovered.values() if v.get('kind') == 'Shorts')
@@ -831,8 +883,6 @@ def main():
                 continue
             ex = existing_by_vid.get(vid)
             if ex and ex.get('year') and ex.get('time'):
-                continue
-            if ex and args.quick:
                 continue
             need_meta_fetch.append(vid)
 
@@ -856,6 +906,7 @@ def main():
 
         ch_added = 0
         ch_updated = 0
+        ch_skipped_no_meta = 0
 
         for vid, info in discovered.items():
             ex = existing_by_vid.get(vid)
@@ -863,7 +914,6 @@ def main():
             wmeta = fetched_meta_map.get(vid)
             meta = rmeta or wmeta
 
-            # 他チャンネルの動画が紛れ込んでいた場合は除外
             if cid and meta and meta.get('owner_cid') and meta['owner_cid'] != cid:
                 continue
 
@@ -909,6 +959,7 @@ def main():
                     total_updated += 1
             else:
                 if not meta:
+                    ch_skipped_no_meta += 1
                     continue
                 dt = meta['dt']
                 mm = f'{dt.month:02d}'
@@ -934,18 +985,36 @@ def main():
                 ch_added += 1
                 total_added += 1
 
+        if ch_skipped_no_meta > 0:
+            print(f"  [WARN] 一時的な通信制限で日時未取得の動画: {ch_skipped_no_meta}件（再実行すると続きから取得されます）")
         if ch_added > 0 or ch_updated > 0:
             save_json_compact(json_path, data)
             print(f"  -> [{ch['key']}] 保存完了: 新規 +{ch_added}件 / 更新 {ch_updated}件")
 
-    if total_added > 0 or total_updated > 0:
-        save_json_compact(json_path, data)
-        print(f'\n[完了] 新規追加: {total_added}件 / 更新: {total_updated}件 (登録合計: {len(data["youtubeVideos"])}件) -> {json_path}')
-    else:
-        print(f'\n[完了] 新規変更はありません (現在の登録数: {len(data["youtubeVideos"])}件)')
+    # 完了時はタイムスタンプ更新も含めて必ず保存し、チャンネル別の保存件数内訳を表示
+    save_json_compact(json_path, data)
 
-    if not args.quick:
-        print('ブラウザを開いている場合は「データ管理 → 再読込」またはスーパーリロード (Ctrl+Shift+R) で反映されます。')
+    by_ch = {'雪見サブ': 0, 'モノパレ': 0, 'モノパレサブ': 0, 'その他・出演': 0}
+    for rec in data['youtubeVideos']:
+        if not isinstance(rec, dict):
+            continue
+        c_name = str(rec.get('channel') or '')
+        if c_name in ('雪見サブ', 'モノパレ', 'モノパレサブ'):
+            by_ch[c_name] += 1
+        else:
+            by_ch['その他・出演'] += 1
+
+    print('\n--------------------------------------------------------')
+    print(f'[完了] 新規追加: {total_added}件 / 更新: {total_updated}件' + (' (Downloads編集分も統合済)' if pulled_dl else ''))
+    print(f"  ・雪見サブ    : {by_ch['雪見サブ']}件")
+    print(f"  ・モノパレ    : {by_ch['モノパレ']}件")
+    print(f"  ・モノパレサブ: {by_ch['モノパレサブ']}件")
+    if by_ch['その他・出演'] > 0:
+        print(f"  ・その他・出演: {by_ch['その他・出演']}件")
+    print(f'  => 合計 {len(data["youtubeVideos"])}件 を {json_path} に保存しました。')
+    print('--------------------------------------------------------')
+    print('・画面への反映: ブラウザをリロード (F5 / Ctrl+Shift+R) または「データ管理 → 再読込」')
+    print('・公開サイトへの反映: 続けて「更新して公開.bat」を実行してください。')
     return 0
 
 if __name__ == '__main__':

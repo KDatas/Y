@@ -469,7 +469,7 @@
                 <div id="editUrlFetchStatus" class="hidden text-[10.5px] font-semibold"></div>
                 <div id="ytApiKeyConfigPanel" class="hidden p-2.5 rounded-[3px] bg-slate-50 border border-purple-200/80 space-y-1.5 text-[11px]">
                   <div class="font-bold text-slate-700">YouTube Data API v3 キー（任意・このブラウザ内のみに保存）</div>
-                  <div class="text-[10px] text-slate-500 leading-relaxed">未設定でも「動画投稿時刻を自動取得.bat」や「更新して公開.bat」実行時にキー不要で一括取得できます。ブラウザ画面上で即座に取得したい場合のみ設定してください（公開JSONには保存されません）。</div>
+                  <div class="text-[10px] text-slate-500 leading-relaxed">未設定でも「動画投稿時刻を自動取得.bat」実行時にキー不要で一括取得できます。ブラウザ画面上で即座に取得したい場合のみ設定してください（公開JSONには保存されません）。</div>
                   <div class="flex items-center gap-1.5">
                     <input id="ytApiKeyInput" type="password" autocomplete="off" placeholder="AIzaSy..." class="flex-1 min-w-0 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
                     <button type="button" onclick="saveYtApiKeyFromPanel()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">保存</button>
@@ -4549,7 +4549,7 @@
       if (isManualClick) showToast(`投稿日時（${info.dateSlash} ${info.timeStr}）を反映しました`);
     } else {
       setUrlFetchStatusUI(
-        'ブラウザ経由での自動取得が制限されました。時刻を手入力するか、保存後に「動画投稿時刻を自動取得.bat」（または更新して公開.bat）を実行すると自動で補完されます。',
+        'ブラウザ経由での自動取得が制限されました。時刻を手入力するか、保存後に「動画投稿時刻を自動取得.bat」を実行すると自動で補完されます。',
         'warn'
       );
     }

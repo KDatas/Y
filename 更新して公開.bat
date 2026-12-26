@@ -10,46 +10,58 @@ echo   YUKIMI REPORT : Image Extract and GitHub Auto Publish
 echo ========================================================
 echo.
 
-set "PY_CMD="
-for %%C in ("py -3" "py" "python" "python3") do (
-  if "!PY_CMD!"=="" (
-    %%~C -c "import sys" >nul 2>&1
-    if not errorlevel 1 set "PY_CMD=%%~C"
-  )
+set "PY_EXE="
+set "PY_ARGS="
+py -3 -c "import sys" >nul 2>&1
+if not errorlevel 1 (
+  set "PY_EXE=py"
+  set "PY_ARGS=-3"
 )
-if "!PY_CMD!"=="" (
+if "!PY_EXE!"=="" (
+  py -c "import sys" >nul 2>&1
+  if not errorlevel 1 set "PY_EXE=py"
+)
+if "!PY_EXE!"=="" (
+  python -c "import sys" >nul 2>&1
+  if not errorlevel 1 set "PY_EXE=python"
+)
+if "!PY_EXE!"=="" (
+  python3 -c "import sys" >nul 2>&1
+  if not errorlevel 1 set "PY_EXE=python3"
+)
+if "!PY_EXE!"=="" (
   for /d %%D in ("%LocalAppData%\Programs\Python\Python3*" "C:\Python3*") do (
-    if "!PY_CMD!"=="" if exist "%%~D\python.exe" (
+    if "!PY_EXE!"=="" if exist "%%~D\python.exe" (
       "%%~D\python.exe" -c "import sys" >nul 2>&1
-      if not errorlevel 1 set "PY_CMD="%%~D\python.exe""
+      if not errorlevel 1 set "PY_EXE=%%~D\python.exe"
     )
   )
 )
 
-if "!PY_CMD!"=="" goto NO_PYTHON
+if "!PY_EXE!"=="" goto NO_PYTHON
 
-echo [1/6] Extracting embedded thumbs and compacting JSON... [!PY_CMD!]
-!PY_CMD! tools\extract_embedded_thumbs.py --json data\default_data.json --out images\thumbs --pull-downloads --no-bak
-if errorlevel 1 goto ERR_PY
+set "YT_BAK_FILE=%TEMP%\yukimi_report_yt_preserve.json"
 
-echo [2/6] Auto-fetching missing video publish times (YouTube / Niconico)...
-!PY_CMD! tools\fetch_video_times.py --json data\default_data.json
-if errorlevel 1 echo [WARN] Video publish time auto-fetch skipped.
-
-echo [3/6] Syncing latest uploads from YouTube channels...
-if exist "tools\fetch_youtube_channels.py" (
-  !PY_CMD! tools\fetch_youtube_channels.py --json data\default_data.json --quick
-  if errorlevel 1 echo [WARN] YouTube channel quick sync skipped.
+echo [1/4] Extracting embedded thumbs and compacting JSON...
+if exist "tools\preserve_youtube_data.py" (
+  "!PY_EXE!" !PY_ARGS! tools\preserve_youtube_data.py --mode snapshot --json data\default_data.json --backup "!YT_BAK_FILE!"
 )
+"!PY_EXE!" !PY_ARGS! tools\extract_embedded_thumbs.py --json data\default_data.json --out images\thumbs --pull-downloads --no-bak
+set "EXT_ERR=!ERRORLEVEL!"
+if exist "tools\preserve_youtube_data.py" (
+  "!PY_EXE!" !PY_ARGS! tools\preserve_youtube_data.py --mode restore --json data\default_data.json --backup "!YT_BAK_FILE!"
+)
+if not "!EXT_ERR!"=="0" goto ERR_PY
 goto STEP2
 
 :NO_PYTHON
-echo [WARN] Python was not found. Skipping image extraction and YouTube auto-fetch.
+echo [WARN] Python was not found. Skipping image extraction.
 
 :STEP2
 echo.
-echo [4/6] Staging updated files...
-git add -- index.html css/ js/ tools/ data/default_data.json images/ *.bat 2>nul
+echo [2/4] Staging updated files...
+git add -A -- index.html css js tools data/default_data.json *.bat 2>nul
+if exist "images" git add -A -- images 2>nul
 
 git diff --cached --quiet
 if not errorlevel 1 goto NO_CHANGES
@@ -59,7 +71,7 @@ echo.
 for /f "tokens=1-3 delims=/- " %%a in ("%date%") do set "DSTR=%%a-%%b-%%c"
 set "TSTR=%time:~0,5%"
 set "TSTR=%TSTR: =0%"
-echo [5/6] Committing changes...
+echo [3/4] Committing changes...
 git commit -m "update: %DSTR% %TSTR% data & thumbs"
 if errorlevel 1 goto ERR_COMMIT
 goto STEP4
@@ -69,7 +81,7 @@ echo [INFO] No new local changes to commit.
 
 :STEP4
 echo.
-echo [6/6] Syncing and pushing to GitHub...
+echo [4/4] Syncing and pushing to GitHub...
 git pull --rebase --autostash
 if errorlevel 1 goto ERR_PULL
 

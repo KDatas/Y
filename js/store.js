@@ -105,12 +105,70 @@ function loadStateFromLocal() {
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
+      syncYoutubeFromHostedJsonIfRicher();
       return true;
     }
   } catch (e) {
     console.warn('localStorage load failed:', e);
   }
   return false;
+}
+
+async function syncYoutubeFromHostedJsonIfRicher() {
+  try {
+    const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const hosted = await res.json();
+    const hostedYt = hosted && Array.isArray(hosted.youtubeVideos) ? hosted.youtubeVideos : [];
+    if (!hostedYt.length || !appData || appData.isSample) return;
+
+    const localYt = Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [];
+    const maxSortKey = arr => arr.reduce((mx, v) => {
+      const sk = String((v && v.sortKey) || '');
+      return sk > mx ? sk : mx;
+    }, '');
+
+    const shouldMerge =
+      localYt.length === 0 ||
+      (hostedYt.length - localYt.length >= 5) ||
+      (maxSortKey(hostedYt) > maxSortKey(localYt));
+
+    if (!shouldMerge) return;
+
+    const getIdentityKey = v => {
+      if (!v || typeof v !== 'object') return '';
+      const vid = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(v.url || '') : '';
+      if (vid) return `yt:${vid}`;
+      if (v._uid) return `uid:${v._uid}`;
+      return `${v.sortKey || ''}__${v.title || ''}`;
+    };
+
+    const byKey = new Map();
+    localYt.forEach(v => {
+      const k = getIdentityKey(v);
+      if (k) byKey.set(k, v);
+    });
+
+    let added = 0;
+    hostedYt.forEach(hv => {
+      const k = getIdentityKey(hv);
+      if (!k || byKey.has(k)) return;
+      localYt.push(hv);
+      byKey.set(k, hv);
+      added += 1;
+    });
+
+    if (added > 0) {
+      appData.youtubeVideos = localYt;
+      if (!appData.loadedFlags) appData.loadedFlags = {};
+      appData.loadedFlags.youtube = true;
+      sanitizeLoadedDataCollections(appData);
+      saveStateToLocal();
+      if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
+      if (typeof updateLoadedStatusUI === 'function') updateLoadedStatusUI();
+      if (typeof renderAll === 'function') renderAll();
+    }
+  } catch (e) {}
 }
 
 function exportStateJson() {
