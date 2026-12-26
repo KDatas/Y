@@ -181,6 +181,27 @@ async function syncYoutubeFromHostedJsonIfRicher() {
   } catch (e) {}
 }
 
+function exportStateJson() {
+  try {
+    const jsonStr = JSON.stringify(appData);
+    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'default_data.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast('💾 JSONバックアップを保存しました');
+    return true;
+  } catch (e) {
+    console.error('exportStateJson error:', e);
+    showToast('JSON出力に失敗しました');
+    return false;
+  }
+}
+
 async function loadHostedDefaultData(forceOverwrite = false) {
   try {
     const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
