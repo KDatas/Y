@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=118" />
+  <link rel="stylesheet" href="./css/style.css?v=119" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -158,6 +158,10 @@
         <button type="button" id="tabBtn-release" onclick="switchTab('release')" class="nav-tab-off">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/></svg>
           <span>リリース</span>
+        </button>
+        <button type="button" id="tabBtn-youtube" onclick="switchTab('youtube')" class="nav-tab-off" title="雪見サブ・モノパレ・モノパレサブ・外部出演YouTube動画">
+          <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="currentColor" stroke="none"/></svg>
+          <span>Youtube</span>
         </button>
         <button type="button" id="tabBtn-archive" onclick="switchTab('archive')" class="nav-tab-off">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
@@ -873,6 +877,99 @@
     </section>
 
     <!-- ===================================================================
+         TAB 5.8: Youtube（雪見サブ・モノパレ・モノパレサブ ＋ 外部出演動画・除外チェック）
+         =================================================================== -->
+    <section id="tab-youtube" class="hidden space-y-3.5">
+      <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-baseline gap-1.5 pr-3 sm:border-r sec-divider-r">
+            <span class="text-xs font-bold text-slate-500">動画数</span>
+            <span id="ytKpiTotal" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+            <span class="text-[11px] font-bold text-slate-400">本</span>
+            <span id="ytKpiExclNote" class="text-[10.5px] font-semibold text-slate-400"></span>
+          </div>
+          <div id="ytChannelSummaryBadges" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+          <div class="inline-flex items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+            <div class="seg-wrap-sm">
+              <button type="button" id="ytScopeBtn-year" onclick="setYoutubePeriodScope('year')" class="seg-sm-off">2026年のみ</button>
+              <button type="button" id="ytScopeBtn-all" onclick="setYoutubePeriodScope('all')" class="seg-sm-on">全期間</button>
+            </div>
+          </div>
+          <button type="button" id="ytExcludeModeBtn" onclick="toggleYoutubeExcludeCheckMode()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="カードをクリックして素早く除外チェックを切り替えられます">☑ 除外チェック</button>
+          <button type="button" id="ytSyncPanelToggleBtn" onclick="toggleYoutubeSyncPanel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="雪見サブ・モノパレ・モノパレサブの動画を取り込みます">チャンネル取得</button>
+        </div>
+      </div>
+
+      <!-- チャンネル動画一括取得パネル（開閉式） -->
+      <div id="ytChannelSyncPanel" class="hidden p-3 rounded-[4px] bg-purple-50/60 border border-purple-200 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-bold text-slate-800">3チャンネル動画の一括取り込み（雪見サブ ／ モノパレ ／ モノパレサブ）</div>
+          <span class="text-[10.5px] text-slate-500">※再取得しても除外チェック状態やメモ・外部出演登録は消えずに保持されます</span>
+        </div>
+        <div class="text-[11px] text-slate-600 leading-relaxed">
+          ・<span class="font-bold text-purple-800">APIキー不要で過去動画を全件取り込む場合</span>：フォルダ内の <span class="font-mono font-bold">YouTubeチャンネル動画を取得.bat</span> を実行してください（<span class="font-mono">更新して公開.bat</span> 実行時にも新着が自動同期されます）。<br />
+          ・<span class="font-bold text-purple-800">他チャンネルへのゲスト出演動画</span>：右下の「<button type="button" onclick="openCreateModal('youtube')" class="text-purple-700 font-bold underline cursor-pointer">＋ 新規登録</button>」でURLを貼り、チャンネル名を選択または自由入力して追加できます。
+        </div>
+        <div class="pt-1 border-t border-purple-200/60 flex flex-wrap items-center gap-1.5">
+          <input id="ytTabApiKeyInput" type="password" autocomplete="off" placeholder="YouTube Data APIキー（ブラウザ上で全過去動画を取得する場合のみ）" class="flex-1 min-w-[210px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
+          <button type="button" onclick="saveYoutubeTabApiKey()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">キー保存</button>
+          <button type="button" onclick="syncYoutubeChannelsInBrowser('api_all')" class="px-3 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap">3チャンネル全件同期 (API)</button>
+          <button type="button" onclick="syncYoutubeChannelsInBrowser('rss_latest')" class="px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-100/70 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap">新着のみ取得 (RSS)</button>
+        </div>
+        <div id="ytSyncStatusText" class="hidden"></div>
+      </div>
+
+      <!-- 除外チェックモード時のクイック一括操作バー -->
+      <div id="ytExcludeModeBanner" class="hidden py-2 px-3 rounded-[4px] bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="font-bold text-amber-900">☑ 除外チェックモード中：カードまたは行をクリックするとワンクリックで「除外 ⇄ 表示」を切り替えられます（除外した動画はカレンダーからも非表示になります）</div>
+        <div class="flex items-center gap-1.5 ml-auto">
+          <button type="button" onclick="bulkSetYoutubeVisibleExcluded(true)" class="px-2.5 py-1 rounded-[3px] border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">表示中を一括除外</button>
+          <button type="button" onclick="bulkSetYoutubeVisibleExcluded(false)" class="px-2.5 py-1 rounded-[3px] border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">表示中の除外を一括解除</button>
+          <button type="button" onclick="toggleYoutubeExcludeCheckMode()" class="px-2.5 py-1 rounded-[3px] bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">完了</button>
+        </div>
+      </div>
+
+      <!-- チャンネル切替・区分・表示コントロール -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div id="ytChannelFilterBar" class="seg-wrap"></div>
+          <div id="ytKindFilterBar" class="seg-wrap-sm"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+          <label class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-slate-200 bg-white text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="除外チェックを入れた動画も薄く表示して確認・解除できるようにします">
+            <input id="ytShowExcludedCheckbox" type="checkbox" onchange="toggleYoutubeShowExcluded(this.checked)" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+            <span id="ytShowExcludedLabel">除外済を表示 (0)</span>
+          </label>
+
+          <div class="seg-wrap">
+            <button type="button" id="ytViewBtn-gallery" onclick="setYoutubeViewMode('gallery')" class="seg-btn-on">ギャラリー</button>
+            <button type="button" id="ytViewBtn-list" onclick="setYoutubeViewMode('list')" class="seg-btn-off">リスト</button>
+          </div>
+
+          <div id="ytGallerySizeControls" class="seg-wrap-sm" title="カード表示サイズ">
+            <button type="button" id="ytGalColBtn-4" onclick="setYoutubeGalleryCols(4)" class="seg-sm-off">大</button>
+            <button type="button" id="ytGalColBtn-5" onclick="setYoutubeGalleryCols(5)" class="seg-sm-on">中</button>
+            <button type="button" id="ytGalColBtn-6" onclick="setYoutubeGalleryCols(6)" class="seg-sm-off">小</button>
+          </div>
+
+          <span id="ytFilteredCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold whitespace-nowrap">0本</span>
+          <input id="youtubeSearchInput" type="text" oninput="renderYoutubeBodyOnly()" placeholder="タイトル・チャンネル・共演検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-40 sm:w-52" />
+          <button type="button" id="sortBtn-youtube" onclick="toggleSortOrder('youtube')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
+        </div>
+      </div>
+
+      <div id="ytExternalSubPillsWrap" class="hidden flex flex-wrap items-center gap-1.5"></div>
+      <div id="ytMonthPillsWrap" class="hidden flex flex-wrap items-center gap-0.5 border-b border-purple-100/80"></div>
+
+      <div id="youtubeBodyContainer"></div>
+    </section>
+
+    <!-- ===================================================================
          TAB 6: 比較（浮きボックスを廃してすべて線で区分）
          =================================================================== -->
     <section id="tab-archive" class="hidden space-y-5">
@@ -1074,6 +1171,10 @@
                   <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">リリース種別：</span>
                   <div id="autoCalThumbReleaseTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
                 </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">YoutubeCh：</span>
+                  <div id="autoCalThumbYoutubeChannelFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
               </div>
             </div>
 
@@ -1107,6 +1208,10 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">リリース種別：</span>
                   <div id="autoCalReleaseTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">YoutubeCh：</span>
+                  <div id="autoCalYoutubeChannelFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
                 </div>
               </div>
             </div>
@@ -1182,7 +1287,7 @@
       <div id="dropZone" class="border border-dashed border-purple-200 rounded-[4px] p-3 text-center cursor-pointer hover:bg-purple-50/40" onclick="document.getElementById('fileInput').click()">
         <input id="fileInput" type="file" multiple accept=".xlsx,.xls,.csv,.json" class="hidden" onchange="handleFilesSelected(this.files)" />
         <div class="text-xs font-bold text-slate-700">Excel (.xlsx) / CSV / JSON をドラッグ＆ドロップ（複数可）</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">Streaming / Song / Short / Setlist / Event / Release / Record を自動判別して読み込みます</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Streaming / Song / Short / Setlist / Event / Release / Youtube / Record を自動判別して読み込みます</div>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
@@ -1299,26 +1404,27 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=118"></script>
+  <script src="./js/config.js?v=119"></script>
   <script src="./js/charts.js?v=115"></script>
-  <script src="./js/sample-data.js?v=116"></script>
-  <script src="./js/store.js?v=117"></script>
-  <script src="./js/parser.js?v=117"></script>
-  <script src="./js/core.js?v=114"></script>
+  <script src="./js/sample-data.js?v=119"></script>
+  <script src="./js/store.js?v=119"></script>
+  <script src="./js/parser.js?v=119"></script>
+  <script src="./js/core.js?v=119"></script>
   <script src="./js/tabs/overview.js?v=117"></script>
   <script src="./js/tabs/event.js?v=117"></script>
   <script src="./js/tabs/music.js?v=113"></script>
   <script src="./js/tabs/streaming.js?v=113"></script>
   <script src="./js/tabs/singing.js?v=113"></script>
   <script src="./js/tabs/release.js?v=108"></script>
+  <script src="./js/tabs/youtube.js?v=120"></script>
   <script src="./js/tabs/archive.js?v=117"></script>
-  <script src="./js/modals.js?v=117"></script>
-  <script src="./js/tabs/calendar.js?v=118"></script>
+  <script src="./js/modals.js?v=119"></script>
+  <script src="./js/tabs/calendar.js?v=119"></script>
   <script src="./js/tabs/explorer.js?v=117"></script>
   <script src="./js/wrapped.js?v=113"></script>
   <script src="./js/wrapped-workload.js?v=118"></script>
   <script src="./js/main.js?v=108"></script>
-  <script src="./js/create-entry.js?v=118"></script>
+  <script src="./js/create-entry.js?v=119"></script>
   <script>
     (function () {
       try {

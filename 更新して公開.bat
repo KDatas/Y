@@ -2,6 +2,8 @@
 chcp 65001 >nul
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 
 echo ========================================================
 echo   YUKIMI REPORT : Image Extract and GitHub Auto Publish
@@ -26,21 +28,27 @@ if "!PY_CMD!"=="" (
 
 if "!PY_CMD!"=="" goto NO_PYTHON
 
-echo [1/5] Extracting embedded thumbs and compacting JSON... [!PY_CMD!]
+echo [1/6] Extracting embedded thumbs and compacting JSON... [!PY_CMD!]
 !PY_CMD! tools\extract_embedded_thumbs.py --json data\default_data.json --out images\thumbs --pull-downloads --no-bak
 if errorlevel 1 goto ERR_PY
 
-echo [2/5] Auto-fetching missing video publish times (YouTube / Niconico)...
+echo [2/6] Auto-fetching missing video publish times (YouTube / Niconico)...
 !PY_CMD! tools\fetch_video_times.py --json data\default_data.json
 if errorlevel 1 echo [WARN] Video publish time auto-fetch skipped.
+
+echo [3/6] Syncing latest uploads from YouTube channels...
+if exist "tools\fetch_youtube_channels.py" (
+  !PY_CMD! tools\fetch_youtube_channels.py --json data\default_data.json --quick
+  if errorlevel 1 echo [WARN] YouTube channel quick sync skipped.
+)
 goto STEP2
 
 :NO_PYTHON
-echo [WARN] Python was not found. Skipping image extraction and video time fetch.
+echo [WARN] Python was not found. Skipping image extraction and YouTube auto-fetch.
 
 :STEP2
 echo.
-echo [3/5] Staging updated files...
+echo [4/6] Staging updated files...
 git add -- index.html css/ js/ tools/ data/default_data.json images/ *.bat 2>nul
 
 git diff --cached --quiet
@@ -51,7 +59,7 @@ echo.
 for /f "tokens=1-3 delims=/- " %%a in ("%date%") do set "DSTR=%%a-%%b-%%c"
 set "TSTR=%time:~0,5%"
 set "TSTR=%TSTR: =0%"
-echo [4/5] Committing changes...
+echo [5/6] Committing changes...
 git commit -m "update: %DSTR% %TSTR% data & thumbs"
 if errorlevel 1 goto ERR_COMMIT
 goto STEP4
@@ -61,7 +69,7 @@ echo [INFO] No new local changes to commit.
 
 :STEP4
 echo.
-echo [5/5] Syncing and pushing to GitHub...
+echo [6/6] Syncing and pushing to GitHub...
 git pull --rebase --autostash
 if errorlevel 1 goto ERR_PULL
 

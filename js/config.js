@@ -579,6 +579,30 @@ function sanitizeLoadedDataCollections(dataObj) {
       syncVideoDateTimeFields(v);
     });
   }
+  if (!Array.isArray(dataObj.youtubeVideos)) {
+    dataObj.youtubeVideos = [];
+  } else {
+    dataObj.youtubeVideos.forEach(v => {
+      if (!v || typeof v !== 'object') return;
+      ensureUniqueUid(v, 'yt');
+      cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'channel', 'channelId', 'kind', 'collab', 'url', 'note']);
+      v.channel = normalizeYoutubeChannelName(v.channel);
+      v.kind = normalizeYoutubeVideoKind(v.kind, v.url);
+      v.isExcluded = !!v.isExcluded;
+      if (!v.note) delete v.note;
+      if (!v.collab) delete v.collab;
+      if (!v.channelId) delete v.channelId;
+      if ((!v.year || !v.month || !v.day) && v.dateStr) {
+        const dm = String(v.dateStr).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (dm) {
+          v.year = Number(dm[1]);
+          v.month = Number(dm[2]);
+          v.day = Number(dm[3]);
+        }
+      }
+      syncVideoDateTimeFields(v);
+    });
+  }
   if (Array.isArray(dataObj.setlist)) {
     dataObj.setlist.forEach(r => {
       if (!r || typeof r !== 'object') return;
@@ -1759,4 +1783,81 @@ function migrateSongMetaKey(oldTitle, newTitle) {
     }
     delete appData.songMeta[oldK];
   }
+}
+
+// -------------------------------------------------------------------------
+// Youtube タブ（3チャンネル＋外部出演チャンネル共通定義＆カラー）
+// -------------------------------------------------------------------------
+const YOUTUBE_PRESET_CHANNELS = [
+  {
+    key: '雪見サブ',
+    label: '雪見サブ',
+    handle: '@yukimi_sub',
+    channelId: '',
+    url: 'https://www.youtube.com/@yukimi_sub',
+    color: '#7c5cc4'
+  },
+  {
+    key: 'モノパレ',
+    label: 'モノパレ',
+    handle: '',
+    channelId: 'UCqKNjHiBE4TBmZzn07XmzBQ',
+    url: 'https://www.youtube.com/channel/UCqKNjHiBE4TBmZzn07XmzBQ',
+    color: '#cf4a55'
+  },
+  {
+    key: 'モノパレサブ',
+    label: 'モノパレサブ',
+    handle: '@ものぱれのさぶ',
+    channelId: '',
+    url: 'https://www.youtube.com/@%E3%82%82%E3%81%AE%E3%81%B1%E3%82%8C%E3%81%AE%E3%81%95%E3%81%B6',
+    color: '#de7935'
+  }
+];
+
+const FIXED_YOUTUBE_CHANNEL_COLORS = {
+  '雪見サブ': '#7c5cc4',
+  'モノパレ': '#cf4a55',
+  'モノパレサブ': '#de7935',
+  '外部出演': '#2f84cf'
+};
+
+const FIXED_YOUTUBE_KIND_COLORS = {
+  '動画': '#4f65c7',
+  'Shorts': '#b05ca6',
+  '配信': '#1ba3a8'
+};
+
+function normalizeYoutubeChannelName(rawCh) {
+  const s = cleanSingleLineField(rawCh || '');
+  if (!s) return '雪見サブ';
+  const low = s.toLowerCase().replace(/\s+/g, '');
+  if (low === '@yukimi_sub' || low === 'yukimi_sub' || /雪見.*サブ/.test(s)) return '雪見サブ';
+  if (low === '@ものぱれのさぶ' || /ものぱれのさぶ|モノパレサブ|monopale.*sub/i.test(s)) return 'モノパレサブ';
+  if (low === 'monopalette.' || low === 'monopalette' || low === 'ものぱれ' || low === 'モノパレ') return 'モノパレ';
+  return s;
+}
+
+function isPresetYoutubeChannel(ch) {
+  const norm = normalizeYoutubeChannelName(ch);
+  return YOUTUBE_PRESET_CHANNELS.some(c => c.key === norm);
+}
+
+function getYoutubeChannelColor(ch) {
+  const norm = normalizeYoutubeChannelName(ch);
+  if (FIXED_YOUTUBE_CHANNEL_COLORS[norm]) return FIXED_YOUTUBE_CHANNEL_COLORS[norm];
+  return '#2f84cf';
+}
+
+function normalizeYoutubeVideoKind(rawKind, rawUrl = '') {
+  const k = String(rawKind || '').trim().toLowerCase();
+  const u = String(rawUrl || '').trim().toLowerCase();
+  if (k === 'shorts' || k === 'short' || u.includes('/shorts/')) return 'Shorts';
+  if (k === '配信' || k === 'live' || k === 'stream' || k === 'アーカイブ' || u.includes('/live/')) return '配信';
+  return '動画';
+}
+
+function getYoutubeKindColor(kind) {
+  const norm = normalizeYoutubeVideoKind(kind);
+  return FIXED_YOUTUBE_KIND_COLORS[norm] || '#4f65c7';
 }

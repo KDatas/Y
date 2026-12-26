@@ -30,6 +30,7 @@ const AUTO_CAL_BASE_CATS = [
   { key: 'short',   label: 'Short',    badge: 'Short',   color: '#2563eb', lightBg: '#ecf3ff', darkBg: 'rgba(59, 130, 246, 0.20)' },
   { key: 'event',   label: 'イベント', badge: 'Live',    color: '#e11d48', lightBg: '#fff0f3', darkBg: 'rgba(244, 63, 94, 0.20)' },
   { key: 'release', label: 'Release',  badge: 'Release', color: '#c026d3', lightBg: '#fdf4ff', darkBg: 'rgba(192, 38, 211, 0.20)' },
+  { key: 'youtube', label: 'Youtube',  badge: 'Youtube', color: '#ea580c', lightBg: '#fff7ed', darkBg: 'rgba(234, 88, 12, 0.20)' },
   { key: 'record',  label: 'Record',   badge: 'Record',  color: '#ca8a04', darkColor: '#facc15', badgeFgLight: '#ffffff', badgeFgDark: '#1e1b2e', metaColorLight: '#854d0e', metaColorDark: '#fef08a', lightBg: '#fefce8', darkBg: 'rgba(250, 204, 21, 0.16)' }
 ];
 
@@ -42,6 +43,7 @@ const autoCalHiddenStreamTags = new Set(); // 個別配信タグ
 const autoCalHiddenEventTypes = new Set(); // 個別イベント種別（Live / リリイベ / 特典会 / オンライン 等）
 const autoCalHiddenVideoTypes = new Set(); // 個別動画区分（Full: Solo / Short: Full関連 等）
 const autoCalHiddenReleaseTypes = new Set(); // 個別リリース種別（Album / Single / EP 等）
+const autoCalHiddenYoutubeChannels = new Set(); // 個別Youtubeチャンネル（雪見サブ / モノパレ 等）
 
 // サムネイル表示状態（初期設定：雑談・歌枠はサムネOFF、ゲーム・企画・Full・Short・イベントはサムネON）
 const AUTO_CAL_DEFAULT_THUMB_HIDDEN_CATS = ['chat', 'singing'];
@@ -50,6 +52,7 @@ const autoCalThumbHiddenStreamTags = new Set();
 const autoCalThumbHiddenEventTypes = new Set();
 const autoCalThumbHiddenVideoTypes = new Set();
 const autoCalThumbHiddenReleaseTypes = new Set();
+const autoCalThumbHiddenYoutubeChannels = new Set();
 
 function getCalEventBadgeLabel(ev) {
   if (!ev) return 'Event';
@@ -155,7 +158,7 @@ function updateAutoCalFsToolsBtnUI() {
   }
 
   const qVal = (document.getElementById('autoCalSearchInput')?.value || '').trim();
-  const fineOff = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size;
+  const fineOff = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size + autoCalHiddenYoutubeChannels.size;
   const filterOffCnt = autoCalHiddenBaseCats.size + fineOff;
   const activeIndicators = [];
   if (qVal) activeIndicators.push('検索中');
@@ -315,6 +318,8 @@ function shouldShowAutoCalItemThumb(it) {
     if (it.fineVideoKey && autoCalThumbHiddenVideoTypes.has(it.fineVideoKey)) return false;
   } else if (it.source === 'release') {
     if (it.fineReleaseKey && autoCalThumbHiddenReleaseTypes.has(it.fineReleaseKey)) return false;
+  } else if (it.source === 'youtube') {
+    if (it.fineYoutubeKey && autoCalThumbHiddenYoutubeChannels.has(it.fineYoutubeKey)) return false;
   }
   return true;
 }
@@ -324,6 +329,7 @@ function autoCalToggleThumbBaseCat(catKey) {
     autoCalThumbHiddenBaseCats.delete(catKey);
     if (catKey === 'event') autoCalThumbHiddenEventTypes.clear();
     else if (catKey === 'release') autoCalThumbHiddenReleaseTypes.clear();
+    else if (catKey === 'youtube') autoCalThumbHiddenYoutubeChannels.clear();
     else if (catKey === 'full' || catKey === 'short') {
       const prefix = catKey === 'full' ? 'Full: ' : 'Short: ';
       Array.from(autoCalThumbHiddenVideoTypes).forEach(k => {
@@ -413,12 +419,31 @@ function autoCalToggleThumbReleaseType(relKey) {
   renderAutoCalBody();
 }
 
+function autoCalToggleThumbYoutubeChannel(chKey) {
+  const rawItems = getAutoCalYearRawItems(autoCalYear);
+  const allYtKeys = Array.from(new Set(rawItems.filter(it => it.source === 'youtube').map(it => it.fineYoutubeKey).filter(Boolean)));
+  if (autoCalThumbHiddenBaseCats.has('youtube')) {
+    autoCalThumbHiddenBaseCats.delete('youtube');
+    allYtKeys.forEach(k => {
+      if (k !== chKey) autoCalThumbHiddenYoutubeChannels.add(k);
+      else autoCalThumbHiddenYoutubeChannels.delete(k);
+    });
+  } else if (autoCalThumbHiddenYoutubeChannels.has(chKey)) {
+    autoCalThumbHiddenYoutubeChannels.delete(chKey);
+  } else {
+    autoCalThumbHiddenYoutubeChannels.add(chKey);
+  }
+  renderAutoCalThumbFilters();
+  renderAutoCalBody();
+}
+
 function autoCalApplyThumbPreset(preset) {
   autoCalThumbHiddenBaseCats.clear();
   autoCalThumbHiddenStreamTags.clear();
   autoCalThumbHiddenEventTypes.clear();
   autoCalThumbHiddenVideoTypes.clear();
   autoCalThumbHiddenReleaseTypes.clear();
+  autoCalThumbHiddenYoutubeChannels.clear();
   if (preset === 'none') {
     AUTO_CAL_BASE_CATS.forEach(c => autoCalThumbHiddenBaseCats.add(c.key));
   } else if (preset === 'default' || preset === 'no_chat') {
@@ -435,7 +460,7 @@ function getAutoCalItemThumbUrl(it) {
   if (it.source === 'stream' || it.source === 'event' || it.source === 'release' || it.source === 'record') {
     return String(it.raw.thumb || '').trim();
   }
-  if (it.source === 'full' || it.source === 'short') {
+  if (it.source === 'full' || it.source === 'short' || it.source === 'youtube') {
     if (typeof getVideoThumbnailInfo === 'function') {
       const info = getVideoThumbnailInfo(it.raw.url, it.raw.thumbUrl);
       return String(info.thumbUrl || '').trim();
@@ -467,7 +492,7 @@ function renderAutoCalThumbFilters() {
   const fineWrap = document.getElementById('autoCalThumbFineWrap');
   if (fineWrap) fineWrap.classList.toggle('hidden', !autoCalThumbFineOpen);
   const fineBtn = document.getElementById('autoCalThumbFineToggleBtn');
-  const fineOffCount = autoCalThumbHiddenStreamTags.size + autoCalThumbHiddenEventTypes.size + autoCalThumbHiddenVideoTypes.size + autoCalThumbHiddenReleaseTypes.size;
+  const fineOffCount = autoCalThumbHiddenStreamTags.size + autoCalThumbHiddenEventTypes.size + autoCalThumbHiddenVideoTypes.size + autoCalThumbHiddenReleaseTypes.size + autoCalThumbHiddenYoutubeChannels.size;
   if (fineBtn) {
     fineBtn.textContent = `＋ 細かい分類${fineOffCount > 0 ? ` (${fineOffCount}件OFF)` : ''} ${autoCalThumbFineOpen ? '▴' : '▾'}`;
   }
@@ -562,6 +587,26 @@ function renderAutoCalThumbFilters() {
       : '<span class="text-[10px] text-slate-400">データなし</span>';
   }
 
+  const ytWrap = document.getElementById('autoCalThumbYoutubeChannelFilters');
+  if (ytWrap) {
+    const ytCounts = {};
+    const ytThumbCounts = {};
+    rawItems.filter(it => it.source === 'youtube').forEach(it => {
+      const k = it.fineYoutubeKey;
+      if (!k) return;
+      ytCounts[k] = (ytCounts[k] || 0) + 1;
+      if (!it.isExcluded && getAutoCalItemThumbUrl(it) !== '') ytThumbCounts[k] = (ytThumbCounts[k] || 0) + 1;
+    });
+    const ytEntries = Object.entries(ytCounts).sort((a, b) => b[1] - a[1]);
+    ytWrap.innerHTML = ytEntries.length
+      ? ytEntries.map(([k]) => {
+          const ytCol = getYoutubeChannelColor(k);
+          const active = !autoCalThumbHiddenBaseCats.has('youtube') && !autoCalThumbHiddenYoutubeChannels.has(k);
+          return `<button type="button" onclick="autoCalToggleThumbYoutubeChannel('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(ytCol, active)}">${escapeHtml(k)} (${ytThumbCounts[k] || 0})</button>`;
+        }).join('')
+      : '<span class="text-[10px] text-slate-400">データなし</span>';
+  }
+
   const btnText = document.getElementById('autoCalThumbBtnText');
   const toggleBtn = document.getElementById('autoCalThumbToggleBtn');
   if (btnText) {
@@ -618,7 +663,7 @@ function buildAutoCalChipTopMetaText(it) {
     const ds = String((it.raw && it.raw.dateStr) || '');
     return ds.includes(' ') ? ds.split(' ')[1] : '';
   }
-  if (it.source === 'full' || it.source === 'short') {
+  if (it.source === 'full' || it.source === 'short' || it.source === 'youtube') {
     return (it.raw && typeof extractVideoTimePart === 'function')
       ? extractVideoTimePart(it.raw)
       : '';
@@ -927,6 +972,38 @@ function getAutoCalYearRawItems(year) {
     });
   });
 
+  // 4.6 Youtubeチャンネル動画・出演動画（除外チェック済みはカレンダーに表示しない）
+  (appData.youtubeVideos || []).forEach(v => {
+    if (!v || v.isExcluded || v.year !== year) return;
+    const mm = String(v.month).padStart(2, '0');
+    const dd = String(v.day).padStart(2, '0');
+    const ch = normalizeYoutubeChannelName(v.channel);
+    const vKind = normalizeYoutubeVideoKind(v.kind, v.url);
+    const vTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : '';
+    const ytCollabs = splitPersonNames(v.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+    const baseMeta = AUTO_CAL_BASE_CAT_MAP.youtube;
+    const typeSubText = [vTime, ch, vKind !== '動画' ? vKind : ''].filter(Boolean).join(' · ');
+    registerItem({
+      uid: v._uid,
+      source: 'youtube',
+      baseCat: 'youtube',
+      badgeLabel: 'Youtube',
+      fineYoutubeKey: ch,
+      isExcluded: false,
+      dateKey: `${year}-${mm}-${dd}`,
+      year: v.year, month: v.month, day: v.day,
+      sortKey: vTime ? `${year}${mm}${dd}${vTime.replace(':', '')}` : `${year}${mm}${dd}0003`,
+      title: v.title,
+      typeSub: typeSubText,
+      collabRaw: ytCollabs.join(', '),
+      sub: [typeSubText, ytCollabs.length ? `共演:${ytCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
+      tags: [],
+      color: baseMeta.color,
+      raw: v,
+      _collabSet: new Set(ytCollabs)
+    });
+  });
+
   // 4.8 節目・活動記録（Record）：種別分けは行わず、詳細はモーダル内の Memo として表示
   (appData.records || []).forEach(rec => {
     if (!rec || !rec.year || !rec.month || !rec.day) return;
@@ -1057,6 +1134,8 @@ function filterAutoCalItems(rawItems) {
       if (it.fineVideoKey && autoCalHiddenVideoTypes.has(it.fineVideoKey)) return false;
     } else if (it.source === 'release') {
       if (it.fineReleaseKey && autoCalHiddenReleaseTypes.has(it.fineReleaseKey)) return false;
+    } else if (it.source === 'youtube') {
+      if (it.fineYoutubeKey && autoCalHiddenYoutubeChannels.has(it.fineYoutubeKey)) return false;
     }
     if (qTokens.length > 0) {
       const noteStr = (it.raw && it.raw.note) ? it.raw.note : '';
@@ -1072,6 +1151,7 @@ function autoCalToggleBaseCat(catKey) {
     autoCalHiddenBaseCats.delete(catKey);
     if (catKey === 'event') autoCalHiddenEventTypes.clear();
     else if (catKey === 'release') autoCalHiddenReleaseTypes.clear();
+    else if (catKey === 'youtube') autoCalHiddenYoutubeChannels.clear();
     else if (catKey === 'full' || catKey === 'short') {
       const prefix = catKey === 'full' ? 'Full: ' : 'Short: ';
       Array.from(autoCalHiddenVideoTypes).forEach(k => {
@@ -1161,12 +1241,31 @@ function autoCalToggleReleaseType(relKey) {
   renderAutoCalBody();
 }
 
+function autoCalToggleYoutubeChannel(chKey) {
+  const rawItems = getAutoCalYearRawItems(autoCalYear);
+  const allYtKeys = Array.from(new Set(rawItems.filter(it => it.source === 'youtube').map(it => it.fineYoutubeKey).filter(Boolean)));
+  if (autoCalHiddenBaseCats.has('youtube')) {
+    autoCalHiddenBaseCats.delete('youtube');
+    allYtKeys.forEach(k => {
+      if (k !== chKey) autoCalHiddenYoutubeChannels.add(k);
+      else autoCalHiddenYoutubeChannels.delete(k);
+    });
+  } else if (autoCalHiddenYoutubeChannels.has(chKey)) {
+    autoCalHiddenYoutubeChannels.delete(chKey);
+  } else {
+    autoCalHiddenYoutubeChannels.add(chKey);
+  }
+  renderAutoCalFilters();
+  renderAutoCalBody();
+}
+
 function autoCalApplyPreset(preset) {
   autoCalHiddenBaseCats.clear();
   autoCalHiddenStreamTags.clear();
   autoCalHiddenEventTypes.clear();
   autoCalHiddenVideoTypes.clear();
   autoCalHiddenReleaseTypes.clear();
+  autoCalHiddenYoutubeChannels.clear();
   if (preset === 'none') {
     AUTO_CAL_BASE_CATS.forEach(c => autoCalHiddenBaseCats.add(c.key));
   } else if (preset === 'no_chat') {
@@ -1174,7 +1273,7 @@ function autoCalApplyPreset(preset) {
   } else if (preset === 'works_events') {
     ['chat', 'game', 'singing', 'project'].forEach(k => autoCalHiddenBaseCats.add(k));
   } else if (preset === 'streams_only') {
-    ['full', 'short', 'event', 'release', 'record'].forEach(k => autoCalHiddenBaseCats.add(k));
+    ['full', 'short', 'event', 'release', 'youtube', 'record'].forEach(k => autoCalHiddenBaseCats.add(k));
   }
   renderAutoCalFilters();
   renderAutoCalBody();
@@ -1251,7 +1350,7 @@ function renderAutoCalFilters() {
 
   const fineWrap = document.getElementById('autoCalFineWrap');
   if (fineWrap) fineWrap.classList.toggle('hidden', !autoCalFineFilterOpen);
-  const fineOffCount = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size;
+  const fineOffCount = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size + autoCalHiddenYoutubeChannels.size;
   const fineBtn = document.getElementById('autoCalFineToggleBtn');
   if (fineBtn) {
     fineBtn.textContent = `＋ 細かい分類${fineOffCount > 0 ? ` (${fineOffCount}件OFF)` : ''} ${autoCalFineFilterOpen ? '▴' : '▾'}`;
@@ -1330,6 +1429,23 @@ function renderAutoCalFilters() {
           const relCol = getReleaseTypeColor(k);
           const active = !autoCalHiddenBaseCats.has('release') && !autoCalHiddenReleaseTypes.has(k);
           return `<button type="button" onclick="autoCalToggleReleaseType('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(relCol, active)}">${escapeHtml(k)} (${cnt})</button>`;
+        }).join('')
+      : '<span class="text-[10px] text-slate-400">データなし</span>';
+  }
+
+  const ytWrap = document.getElementById('autoCalYoutubeChannelFilters');
+  if (ytWrap) {
+    const ytCounts = {};
+    rawItems.filter(it => it.source === 'youtube').forEach(it => {
+      const k = it.fineYoutubeKey;
+      if (k) ytCounts[k] = (ytCounts[k] || 0) + 1;
+    });
+    const ytEntries = Object.entries(ytCounts).sort((a, b) => b[1] - a[1]);
+    ytWrap.innerHTML = ytEntries.length
+      ? ytEntries.map(([k, cnt]) => {
+          const ytCol = getYoutubeChannelColor(k);
+          const active = !autoCalHiddenBaseCats.has('youtube') && !autoCalHiddenYoutubeChannels.has(k);
+          return `<button type="button" onclick="autoCalToggleYoutubeChannel('${escapeJsAttr(k)}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer" style="${buildCalFilterPillStyle(ytCol, active)}">${escapeHtml(k)} (${cnt})</button>`;
         }).join('')
       : '<span class="text-[10px] text-slate-400">データなし</span>';
   }
@@ -1508,7 +1624,7 @@ function openAutoCalDayModal(dateKey) {
               thumbHtml = renderCalModalReleaseThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid, it.raw.url || '');
             } else if ((it.source === 'stream' || it.source === 'event' || it.source === 'record') && it.raw && String(it.raw.thumb || '').trim()) {
               thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid);
-            } else if ((it.source === 'full' || it.source === 'short') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {
+            } else if ((it.source === 'full' || it.source === 'short' || it.source === 'youtube') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {
               thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl, it.raw.thumbPos, it.raw._uid);
             }
           }

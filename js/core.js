@@ -3,7 +3,7 @@
 // =========================================================================
 function getAvailableYears() {
   const ySet = new Set();
-  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases, appData.records].forEach(arr => {
+  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases, appData.records, appData.youtubeVideos].forEach(arr => {
     (arr || []).forEach(item => {
       if (item && typeof item.year === 'number' && item.year >= MIN_VISUAL_YEAR) {
         ySet.add(item.year);
@@ -22,7 +22,7 @@ function getAvailableYears() {
 function resolveStartupDefaultYear() {
   const realY = Math.max(MIN_VISUAL_YEAR, new Date().getFullYear());
   const dataYears = new Set();
-  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases, appData.records].forEach(arr => {
+  [appData.streams, appData.fullVideos, appData.shortVideos, appData.setlist, appData.events, appData.releases, appData.records, appData.youtubeVideos].forEach(arr => {
     (arr || []).forEach(item => {
       if (item && typeof item.year === 'number' && item.year >= MIN_VISUAL_YEAR) {
         dataYears.add(item.year);
@@ -306,7 +306,7 @@ function switchTab(tabId) {
     setAutoCalFullscreen(false);
   }
   activeTab = tabId;
-  const tabs = ['overview', 'event', 'music', 'streaming', 'singing', 'release', 'archive', 'calendar', 'explorer'];
+  const tabs = ['overview', 'event', 'music', 'streaming', 'singing', 'release', 'youtube', 'archive', 'calendar', 'explorer'];
   tabs.forEach(t => {
     const sec = document.getElementById(`tab-${t}`);
     const btn = document.getElementById(`tabBtn-${t}`);
@@ -340,6 +340,7 @@ function renderActiveTab() {
     else if (activeTab === 'streaming') renderStreamingSection();
     else if (activeTab === 'singing') renderSingingSection();
     else if (activeTab === 'release') renderReleaseSection();
+    else if (activeTab === 'youtube' && typeof renderYoutubeSection === 'function') renderYoutubeSection();
     else if (activeTab === 'archive') renderArchiveSection();
     else if (activeTab === 'calendar') renderAutoCalendarSection();
     else if (activeTab === 'explorer') renderExplorerSection();

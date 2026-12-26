@@ -13,6 +13,7 @@ function toggleSortOrder(key) {
   else if (key === 'setlist') filterSetlistDisplay();
   else if (key === 'setlistLog') renderSetlistLogsTable();
   else if (key === 'release' && typeof renderReleaseBodyOnly === 'function') renderReleaseBodyOnly();
+  else if (key === 'youtube' && typeof renderYoutubeBodyOnly === 'function') renderYoutubeBodyOnly();
 }
 
 function openDetailModal(title, countText, bodyHtml) {
@@ -34,7 +35,8 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
       ['stream', appData.streams || []],
       ['event', appData.events || []],
       ['release', appData.releases || []],
-      ['record', appData.records || []]
+      ['record', appData.records || []],
+      ['youtube', appData.youtubeVideos || []]
     ];
     for (const [kind, arr] of pools) {
       const hit = arr.find(x => x && x._uid === recordUid);
@@ -46,6 +48,8 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
     if (fv) return { kind: 'full', item: fv };
     const sv = (appData.shortVideos || []).find(x => x && String(x.url || '').trim() === linkUrl);
     if (sv) return { kind: 'short', item: sv };
+    const yv = (appData.youtubeVideos || []).find(x => x && String(x.url || '').trim() === linkUrl);
+    if (yv) return { kind: 'youtube', item: yv };
   }
   if (src) {
     const st = (appData.streams || []).find(x => x && String(x.thumb || '').trim() === src);
@@ -232,6 +236,26 @@ function buildLightboxCreditsHtml(found) {
         </div>`
       : '';
     extraHtml = memoHtml + editBtnHtml;
+  } else if (kind === 'youtube') {
+    const ch = normalizeYoutubeChannelName(item.channel);
+    const vKind = normalizeYoutubeVideoKind(item.kind, item.url);
+    subParts = [item.dateStr, ch, vKind].filter(Boolean);
+    if (item.isExcluded) subParts.push('除外済');
+    const cols = splitPersonNames(item.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+    if (cols.length) credits.push(['共演・コラボ', cols.join(', ')]);
+    const note = cleanVal(item.note);
+    if (note) credits.push(['メモ', note]);
+    if (item._uid) {
+      const safeUid = escapeJsAttr(item._uid);
+      const exclBtnLbl = item.isExcluded ? '✓ 除外を解除する' : '☑ 一覧・カレンダーから除外';
+      const exclBtnCls = item.isExcluded
+        ? 'bg-emerald-600/85 hover:bg-emerald-500 text-white'
+        : 'bg-white/15 hover:bg-rose-500/80 text-slate-200 hover:text-white';
+      extraHtml = `<div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-end gap-2 text-[11px]">
+        <button type="button" onclick="toggleYoutubeItemExcluded('${safeUid}', true)" class="px-2.5 py-1 rounded-[3px] ${exclBtnCls} font-bold cursor-pointer transition">${exclBtnLbl}</button>
+        ${typeof openEditModal === 'function' ? `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEditModal('youtube', '${safeUid}', false)" class="px-2.5 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">✎ 編集</button>` : ''}
+      </div>`;
+    }
   }
 
   const creditsHtml = credits.length
@@ -314,7 +338,7 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
 function openDirectRecordDetail(sourceKind, rawItem) {
   if (!rawItem) return;
   const cleanTitle = normalizeOneLineText(rawItem.title || '(無題)');
-  if (sourceKind === 'full' || sourceKind === 'short') {
+  if (sourceKind === 'full' || sourceKind === 'short' || sourceKind === 'youtube') {
     const info = typeof getVideoThumbnailInfo === 'function'
       ? getVideoThumbnailInfo(rawItem.url, rawItem.thumbUrl)
       : { largeThumbUrl: rawItem.thumbUrl || '', thumbUrl: rawItem.thumbUrl || '', linkUrl: rawItem.url || '' };

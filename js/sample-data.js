@@ -250,5 +250,11 @@ function buildSampleData() {
     { _uid: makeUid('rec'), year: 2026, month: 3, day: 23, dateStr: '2026/03/23', sortKey: '20260323', title: 'チャンネル登録9万人', type: 'Record', note: 'YouTubeチャンネル登録者数90,000人達成', isExcluded: false }
   ];
 
-  return { streams, fullVideos, shortVideos, setlist, events, releases, records };
+  const youtubeVideos = [
+    { _uid: makeUid('yt'), year: 2026, month: 1, day: 10, time: '20:00', dateStr: '2026/01/10 20:00', sortKey: '202601102000', title: '【雪見サブ】サブチャンネル初投稿動画', channel: '雪見サブ', kind: '動画', url: '', note: '', isExcluded: false },
+    { _uid: makeUid('yt'), year: 2025, month: 11, day: 15, time: '19:00', dateStr: '2025/11/15 19:00', sortKey: '202511151900', title: '【mono palette.】グループ企画動画サンプル', channel: 'モノパレ', kind: '動画', url: '', note: '', isExcluded: false },
+    { _uid: makeUid('yt'), year: 2025, month: 9, day: 5, time: '18:00', dateStr: '2025/09/05 18:00', sortKey: '202509051800', title: '【ものぱれのさぶ】日常ショート動画サンプル', channel: 'モノパレサブ', kind: 'Shorts', url: '', note: '', isExcluded: false }
+  ];
+
+  return { streams, fullVideos, shortVideos, setlist, events, releases, records, youtubeVideos };
 }

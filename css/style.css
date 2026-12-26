@@ -569,15 +569,23 @@ html.dark .sec-divider-r {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5.5px;
-  font-size: 12.5px !important;
+  gap: 4.5px;
+  font-size: 12px !important;
   line-height: 1.4 !important;
   font-weight: 700 !important;
-  padding: 8px 13px 9px !important;
+  padding: 8px 10.5px 9px !important;
   border-bottom: 2.5px solid transparent;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+@media (min-width: 768px) and (max-width: 1120px) {
+  .nav-tab-on,
+  .nav-tab-off {
+    font-size: 11px !important;
+    padding: 7px 7.5px 8px !important;
+    gap: 3.5px;
+  }
 }
 .nav-tabs-bar > button:not(:last-child)::after {
   content: '';
@@ -738,10 +746,12 @@ html.dark .seg-sm-off:hover {
 #autoCalThumbEventTypeFilters > button,
 #autoCalThumbVideoTypeFilters > button,
 #autoCalThumbReleaseTypeFilters > button,
+#autoCalThumbYoutubeChannelFilters > button,
 #autoCalStreamTagFilters > button,
 #autoCalEventTypeFilters > button,
 #autoCalVideoTypeFilters > button,
-#autoCalReleaseTypeFilters > button {
+#autoCalReleaseTypeFilters > button,
+#autoCalYoutubeChannelFilters > button {
   font-size: 10.5px !important;
   line-height: 1.35 !important;
   font-weight: 700 !important;
@@ -749,6 +759,7 @@ html.dark .seg-sm-off:hover {
 }
 #streamLogMonthPills > button,
 #setlistLogMonthPills > button,
+#ytMonthPillsWrap > button,
 #autoCalMonthPills > button,
 #eventLogTypePills > button,
 #releaseLogTypePills > button,
@@ -883,6 +894,7 @@ main input[type="text"], main select, #tab-calendar input,
 #setlistLogMonthPills > button,
 #fullLogMonthPills > button,
 #shortLogMonthPills > button,
+#ytMonthPillsWrap > button,
 #eventLogTypePills > button,
 #setlistTypeFilterBar > button {
   border-radius: 0 !important;
@@ -1803,4 +1815,11 @@ html.dark .border-slate-300 {
 }
 html.dark .hover\:bg-slate-200:hover {
   background-color: #2e264d !important;
+}
+
+html.dark .text-amber-900 {
+  color: #fde68a !important;
+}
+html.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.5) !important;
 }

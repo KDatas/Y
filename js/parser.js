@@ -274,6 +274,7 @@ async function handleFilesSelected(fileList) {
       appData.events = [];
       appData.releases = [];
       appData.records = [];
+      appData.youtubeVideos = [];
       appData.songMeta = {};
       appData.isSample = false;
     }
@@ -299,6 +300,7 @@ async function handleFilesSelected(fileList) {
             events: parsed.events || [],
             releases: parsed.releases || [],
             records: parsed.records || [],
+            youtubeVideos: parsed.youtubeVideos || [],
             songMeta: parsed.songMeta || {},
             ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
           };
@@ -376,6 +378,13 @@ async function handleFilesSelected(fileList) {
         appData.loadedFlags.release = true;
         anyLoaded = true;
         debugLines.push(`✅ Release: ${parsed.length}作${kept ? `（ジャケット引継: ${kept}件）` : ''} (${file.name})`);
+      } else if (/youtube|yt_channel|channel_video/i.test(fname)) {
+        const parsed = parseYoutubeChannelRows(rows, ws);
+        const kept = inheritVideoThumbUrls(parsed, appData.youtubeVideos);
+        appData.youtubeVideos = parsed;
+        appData.loadedFlags.youtube = true;
+        anyLoaded = true;
+        debugLines.push(`✅ Youtube: ${parsed.length}件${kept ? `（サムネ引継: ${kept}件）` : ''} (${file.name})`);
       } else if (/song|full/i.test(fname)) {
         const parsed = parseSongRows(rows, ws);
         const kept = inheritVideoThumbUrls(parsed, appData.fullVideos);
@@ -715,6 +724,60 @@ function parseReleaseRows(rows, ws) {
   return list;
 }
 
+function parseYoutubeChannelRows(rows, ws) {
+  const list = [];
+  const hdr = (rows[0] || []).map(x => String(x || '').trim().toLowerCase());
+  const colTitle = Math.max(0, hdr.findIndex(h => /title|タイトル|動画名|name/.test(h)));
+  const colDate = hdr.findIndex(h => /date|日付|投稿日|公開日/.test(h));
+  const colCh = hdr.findIndex(h => /channel|チャンネル/.test(h));
+  const colKind = hdr.findIndex(h => /kind|type|区分|種別/.test(h));
+  const colUrl = hdr.findIndex(h => /url|link|リンク/.test(h));
+  const colCollab = hdr.findIndex(h => /collab|コラボ|共演/.test(h));
+  const colNote = hdr.findIndex(h => /note|memo|メモ|備考/.test(h));
+  const colExcl = hdr.findIndex(h => /excl|除外/.test(h));
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r) continue;
+    const title = cleanSingleLineField(getCellDisplayText(ws, i, colTitle, r[colTitle]));
+    if (!title) continue;
+    const dIdx = colDate >= 0 ? colDate : 1;
+    const dt = parseFlexibleDate(getCellDisplayText(ws, i, dIdx, r[dIdx]) || r[dIdx]);
+    if (!dt) continue;
+    const mm = String(dt.month).padStart(2, '0');
+    const dd = String(dt.day).padStart(2, '0');
+    const tStr = dt.hasTime ? `${String(dt.hour).padStart(2, '0')}:${String(dt.minute).padStart(2, '0')}` : '';
+    const urlVal = colUrl >= 0 ? String(getCellDisplayText(ws, i, colUrl, r[colUrl]) || '').trim() : '';
+    const chVal = colCh >= 0 ? normalizeYoutubeChannelName(getCellDisplayText(ws, i, colCh, r[colCh])) : '雪見サブ';
+    const kindVal = normalizeYoutubeVideoKind(colKind >= 0 ? getCellDisplayText(ws, i, colKind, r[colKind]) : '', urlVal);
+    const exclRaw = colExcl >= 0 ? String(r[colExcl] || '').trim().toLowerCase() : '';
+    const rec = {
+      _uid: makeUid('yt'),
+      year: dt.year,
+      month: dt.month,
+      day: dt.day,
+      ...(tStr ? { time: tStr } : {}),
+      dateStr: tStr ? `${dt.year}/${mm}/${dd} ${tStr}` : `${dt.year}/${mm}/${dd}`,
+      sortKey: tStr ? `${dt.year}${mm}${dd}${tStr.replace(':', '')}` : `${dt.year}${mm}${dd}`,
+      title,
+      channel: chVal,
+      kind: kindVal,
+      url: urlVal,
+      isExcluded: /^(1|true|yes|除外|✓|✔)$/i.test(exclRaw)
+    };
+    if (colCollab >= 0) {
+      const cVal = cleanSingleLineField(getCellDisplayText(ws, i, colCollab, r[colCollab]));
+      if (cVal && !/^(-|－)$/.test(cVal)) rec.collab = cVal;
+    }
+    if (colNote >= 0) {
+      const nVal = cleanSingleLineField(getCellDisplayText(ws, i, colNote, r[colNote]));
+      if (nVal) rec.note = nVal;
+    }
+    list.push(rec);
+  }
+  return list;
+}
+
 function updateLoadedStatusUI() {
   const statusEl = document.getElementById('loadedFilesStatus');
   if (statusEl) {
@@ -725,7 +788,8 @@ function updateLoadedStatusUI() {
       ['Setlist', appData.loadedFlags.setlist, appData.setlist.length],
       ['Event', appData.loadedFlags.event, appData.events.length],
       ['Release', !!(appData.loadedFlags.release || (appData.releases && appData.releases.length && !appData.isSample)), (appData.releases || []).length],
-      ['Record', !!(appData.loadedFlags.record || (appData.records && appData.records.length && !appData.isSample)), (appData.records || []).length]
+      ['Record', !!(appData.loadedFlags.record || (appData.records && appData.records.length && !appData.isSample)), (appData.records || []).length],
+      ['Youtube', !!(appData.loadedFlags.youtube || (appData.youtubeVideos && appData.youtubeVideos.length && !appData.isSample)), (appData.youtubeVideos || []).length]
     ];
     statusEl.innerHTML = items.map(([name, ok, cnt]) => {
       const cls = ok ? 'loaded-chip-ok font-bold' : 'loaded-chip-idle font-semibold';

@@ -6,7 +6,7 @@ const sampleDefault = buildSampleData();
 
 let appData = {
   isSample: true,
-  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false },
+  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false, youtube: false },
   streams: sampleDefault.streams,
   fullVideos: sampleDefault.fullVideos,
   shortVideos: sampleDefault.shortVideos,
@@ -14,6 +14,7 @@ let appData = {
   events: sampleDefault.events,
   releases: sampleDefault.releases || [],
   records: sampleDefault.records || [],
+  youtubeVideos: sampleDefault.youtubeVideos || [],
   songMeta: {},
   ignoredVariants: { song: [], collab: [], credit: [] }
 };
@@ -57,8 +58,17 @@ let releasePeriodScope = 'year';     // 'year' (上部の対象年と連動) | '
 let releaseViewMode = 'card';        // 'card' | 'jacket' | 'list'
 let releaseJacketCols = 5;           // 4 (大) | 5 (中・デフォ) | 6 (小)
 let releaseTypeFilter = 'all';
+let ytPeriodScope = 'all';           // 'year' (対象年連動) | 'all' (全期間・過去動画も一覧しやすいよう初期値は全期間)
+let ytChannelFilter = 'all';         // 'all' | '雪見サブ' | 'モノパレ' | 'モノパレサブ' | 'other' | 個別外部チャンネル名
+let ytKindFilter = 'all';            // 'all' | '動画' | 'Shorts' | '配信'
+let ytMonthFilter = 'all';
+let ytViewMode = 'gallery';          // 'gallery' | 'list'
+let ytGalleryCols = 5;               // 4 (大) | 5 (中) | 6 (小)
+let ytShowExcluded = false;          // 除外チェック済み動画も表示するか
+let ytExcludeCheckMode = false;      // ワンクリック除外チェックモード
+let ytSyncPanelOpen = false;         // チャンネル取得パネル開閉
 let archiveInsightMode = 'pace';     // 'pace' | 'records' | 'repertoire'
-let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc' };
+let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc', youtube: 'desc' };
 let currentEditTarget = null;
 
 function saveStateToLocal() {
@@ -91,6 +101,7 @@ function loadStateFromLocal() {
         events: parsed.events || [],
         releases: parsed.releases || [],
         records: parsed.records || [],
+        youtubeVideos: parsed.youtubeVideos || [],
         songMeta: parsed.songMeta || {},
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
@@ -135,7 +146,8 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       (parsed.setlist || []).length +
       (parsed.events || []).length +
       (parsed.releases || []).length +
-      (parsed.records || []).length;
+      (parsed.records || []).length +
+      (parsed.youtubeVideos || []).length;
 
     if (totalCount === 0) return false;
 
@@ -148,7 +160,8 @@ async function loadHostedDefaultData(forceOverwrite = false) {
         setlist: (parsed.setlist || []).length > 0,
         event: (parsed.events || []).length > 0,
         release: (parsed.releases || []).length > 0,
-        record: (parsed.records || []).length > 0
+        record: (parsed.records || []).length > 0,
+        youtube: (parsed.youtubeVideos || []).length > 0
       },
       streams: parsed.streams || [],
       fullVideos: (parsed.fullVideos || []).map(v => ({
@@ -160,6 +173,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       events: parsed.events || [],
       releases: parsed.releases || [],
       records: parsed.records || [],
+      youtubeVideos: parsed.youtubeVideos || [],
       songMeta: parsed.songMeta || {},
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
@@ -192,7 +206,7 @@ let cachedProjectDirHandle = null;
 
 function countEmbeddedThumbsInData(dataObj) {
   let cnt = 0;
-  ['streams', 'events', 'releases', 'records', 'fullVideos', 'shortVideos'].forEach(key => {
+  ['streams', 'events', 'releases', 'records', 'youtubeVideos', 'fullVideos', 'shortVideos'].forEach(key => {
     (dataObj && Array.isArray(dataObj[key]) ? dataObj[key] : []).forEach(item => {
       if (!item || typeof item !== 'object') return;
       ['thumb', 'thumbUrl'].forEach(field => {
@@ -271,6 +285,7 @@ function buildSeparatedExportPlan(sourceData) {
   processAnyField(cloned.shortVideos, 'sv');
   processAnyField(cloned.releases, 'rel');
   processAnyField(cloned.records, 'rec');
+  processAnyField(cloned.youtubeVideos, 'yt');
 
   const jsonStr = JSON.stringify(cloned);
   const jsonBytes = new TextEncoder().encode(jsonStr);
