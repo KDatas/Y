@@ -221,7 +221,7 @@ def do_restore(json_path: str, backup_path: str) -> int:
                 if not cur_item.get('manualCategory') and b_item.get('category') and not cur_item.get('category'):
                     cur_item['category'] = b_item['category']
                     cur_item['kind'] = b_item.get('kind') or cur_item.get('kind') or '動画'
-                    if not cur_item.get('manualExclude') and b_item.get('category') in ('オリジナル', '歌ってみた', 'ライブ映像', '配信', '重複'):
+                    if not cur_item.get('manualExclude') and b_item.get('category') in ('オリジナル', '歌ってみた'):
                         cur_item['isExcluded'] = True
                     cat_synced_cnt += 1
 

@@ -105,10 +105,9 @@ function loadStateFromLocal() {
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
-      if (appData._repairedSingleTitlesCount) {
+      if (appData._repairedSingleTitlesCount || appData._restoredYoutubeAutoExclCount) {
         delete appData._repairedSingleTitlesCount;
-        saveStateToLocal();
-      } else {
+        delete appData._restoredYoutubeAutoExclCount;
         saveStateToLocal();
       }
       syncYoutubeFromHostedJsonIfRicher();
@@ -202,10 +201,11 @@ async function syncYoutubeFromHostedJsonIfRicher() {
             changed += 1;
           }
           if (!loc.manualCategory) {
-            const hCat = hv.category || '';
+            const hCat = (hv.category && hv.category !== '重複') ? hv.category : '';
             const lCat = loc.category || '';
-            if (hCat && hCat !== lCat) {
-              loc.category = hCat;
+            if (hCat !== lCat) {
+              if (hCat) loc.category = hCat;
+              else delete loc.category;
               changed += 1;
             }
             if (hv.kind && hv.kind !== loc.kind) {
@@ -213,9 +213,15 @@ async function syncYoutubeFromHostedJsonIfRicher() {
               changed += 1;
             }
           }
-          if (!loc.manualExclude && isYoutubeMusicTabCategory(loc.category) && !loc.isExcluded) {
-            loc.isExcluded = true;
-            changed += 1;
+          if (!loc.manualExclude) {
+            if (hv.manualExclude) {
+              loc.isExcluded = !!hv.isExcluded;
+              loc.manualExclude = true;
+              changed += 1;
+            } else if (!hv.isExcluded && loc.isExcluded && !isYoutubeMusicTabCategory(loc.category)) {
+              loc.isExcluded = false;
+              changed += 1;
+            }
           }
         }
       });
@@ -226,6 +232,8 @@ async function syncYoutubeFromHostedJsonIfRicher() {
 
     if (changed > 0) {
       sanitizeLoadedDataCollections(appData);
+      delete appData._repairedSingleTitlesCount;
+      delete appData._restoredYoutubeAutoExclCount;
       saveStateToLocal();
       if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
       if (typeof updateLoadedStatusUI === 'function') updateLoadedStatusUI();
@@ -302,6 +310,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
     };
     sanitizeLoadedDataCollections(appData);
     delete appData._repairedSingleTitlesCount;
+    delete appData._restoredYoutubeAutoExclCount;
     return true;
   } catch (e) {
     // ローカル file:// 直接起動時などは静かにスキップ

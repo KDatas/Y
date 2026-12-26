@@ -7,12 +7,11 @@ let ytSubExternalChannelFilter = 'all';
 let _ytBrowserSyncRunning = false;
 
 function getYoutubeScopedBaseList() {
-  const allList = (Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [])
-    .filter(v => v && !isYoutubeHiddenMusicItem(v));
+  const allList = (Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : []).filter(Boolean);
   if (ytPeriodScope === 'year' && !isAllYearsSelected()) {
     return filterBySelectedYear(allList);
   }
-  return allList;
+  return allList.slice();
 }
 
 function setYoutubePeriodScope(scope) {

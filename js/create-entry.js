@@ -251,14 +251,14 @@
               </select>
               <select id="finderYtCategorySelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer" title="主要な分類で絞り込み">
                 <option value="all">全分類</option>
-                <option value="kind:動画">動画（表示対象）</option>
+                <option value="kind:動画">動画（すべて）</option>
                 <option value="cat:実写動画">├ 実写動画</option>
+                <option value="cat:ライブ映像">├ ライブ映像</option>
+                <option value="cat:配信">├ 配信</option>
                 <option value="kind:Teaser">Teaser</option>
                 <option value="kind:Short">Short</option>
-                <option value="cat:オリジナル">オリジナル（自動除外）</option>
-                <option value="cat:歌ってみた">歌ってみた（自動除外）</option>
-                <option value="cat:ライブ映像">ライブ映像（自動除外）</option>
-                <option value="cat:配信">配信・生放送（自動除外）</option>
+                <option value="cat:オリジナル">オリジナル</option>
+                <option value="cat:歌ってみた">歌ってみた</option>
               </select>
               <select id="finderYtExclSelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
                 <option value="all">すべて表示</option>
@@ -3211,7 +3211,6 @@
         }
         if (ytCatVal.startsWith('kind:')) {
           const wantK = ytCatVal.slice(5);
-          if (isYoutubeMusicTabCategory(item.category)) return false;
           if (normalizeYoutubeVideoKind(item.kind, item.url, item.title, item.category) !== wantK) return false;
         } else if (ytCatVal.startsWith('cat:')) {
           const wantC = ytCatVal.slice(4);
