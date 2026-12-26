@@ -105,6 +105,12 @@ function loadStateFromLocal() {
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
+      if (appData._repairedSingleTitlesCount) {
+        delete appData._repairedSingleTitlesCount;
+        saveStateToLocal();
+      } else {
+        saveStateToLocal();
+      }
       syncYoutubeFromHostedJsonIfRicher();
       return true;
     }
@@ -295,6 +301,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);
+    delete appData._repairedSingleTitlesCount;
     return true;
   } catch (e) {
     // ローカル file:// 直接起動時などは静かにスキップ

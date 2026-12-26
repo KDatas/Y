@@ -110,28 +110,47 @@ TEASER_TITLE_RE = re.compile(
     r'|告知pv|告知映像|情報解禁|(?:tv|15秒|30秒|アルバム|シングル)cm|cm映像|spot映像)',
     re.I,
 )
+VARIETY_STRONG_RE = re.compile(
+    r'(?:【[^】]*(?:実写|企画|ドッキリ|検証|罰ゲーム|密着|裏側|メイキング|オフショット|vlog|質問|雑談|料理|旅行|ゲーム)[^】]*】'
+    r'|実写動画|実写企画|オフショット|メイキング|\bvlog\b|ルーティン|カバンの中身|抜き打ち|選手権|王決定戦'
+    r'|目隠しして|歌ってみた結果|やってみた結果|踊ってみたら|歌ってみたら|大事故|質問コーナー|ドッキリ|罰ゲーム|耐久|縛り)',
+    re.I,
+)
+NON_SONG_TOPIC_RE = re.compile(
+    r'(?:重大発表|お知らせ|告知|発表|報告|謝罪|挨拶|自己紹介|質問|雑談|企画|実写|旅行|沖縄|北海道|温泉|料理'
+    r'|食べてみた|作ってみた|やってみた|行ってみた|買ってみた|開封|紹介|ルーティン|密着|裏側|メイキング|オフショット'
+    r'|ドッキリ|検証|選手権|決定戦|ゲーム|実況|切り抜き|まとめ|傑作選|名場面|総集編|毎日|ヘアセット|メイク'
+    r'|歌枠|生放送|生配信|ラジオ|カラオケ|同時視聴|解説)',
+    re.I,
+)
 LIVE_ACTION_TITLE_RE = re.compile(
     r'(?:【[^】]*実写[^】]*】|実写動画|実写企画|オフショット|メイキング|\bvlog\b)',
     re.I,
 )
 LIVE_MOVIE_TITLE_RE = re.compile(
-    r'(?:【[^】]*(?:live|ライブ)映像[^】]*】|(?:live|ライブ)映像|\blive\s*movie\b)',
-    re.I,
-)
-NON_SONG_VARIETY_GUARD_RE = re.compile(
-    r'(?:歌枠|生放送|生配信|ラジオ|実写|ドッキリ|罰ゲーム|縛り|耐久|カラオケ|ゲーム|質問|雑談|切り抜き|同時視聴|解説|メイキング)',
+    r'(?:【[^】]*(?:live|ライブ)\s*(?:映像|movie|video|ver\.?|version)?[^】]*】'
+    r'|(?:live|ライブ)映像|\blive\s*(?:movie|video|ver\.?|version)\b'
+    r'|[（(\[@＠]\s*(?:zepp|中野サンプラザ|豊洲pit|幕張|武道館|hall|ホール|tour|ワンマン|oneman|live\s*20\d{2})[^）)\]]*[）)\]]?)',
     re.I,
 )
 COVER_SONG_TITLE_RE = re.compile(
-    r'(?:歌ってみた|歌わせていただきました|(?:\b|[【(\[／/\s])cover(?:\b|[】)\]\s.・!！])|【\s*カバー\s*】|カバー曲|【\s*合唱\s*】)',
+    r'(?:歌ってみた|歌わせていただき|歌わせて頂いた'
+    r'|(?:\b|[【(\[／/\-－\s])cover(?:\s*ver\.?|\s*by)?(?:\b|[】)\]\s.・!！/／])'
+    r'|covered\s+by|【\s*カバー\s*】|カバー曲|【\s*合唱\s*】'
+    r'|『[^』]+』\s*踊ってみた|「[^」]+」\s*踊ってみた|踊ってみた\s*[／/])',
     re.I,
 )
 ORIG_MV_TITLE_RE = re.compile(
-    r'(?:【\s*mv\s*】|\[mv\]|\(mv\)|\bmusic\s*video\b|【\s*オリジナル(?:曲|楽曲)?\s*】|\boriginal\s*song\b)',
+    r'(?:【\s*mv\s*】|\[mv\]|\(mv\)|\bmusic\s*video\b|\bofficial\s*mv\b|\bofficial\s*video\b'
+    r'|【\s*オリジナル(?:曲|楽曲)?\s*】|\[オリジナル(?:曲|楽曲)?\]|\boriginal\s*song\b)',
+    re.I,
+)
+SLASH_UTAITE_SONG_RE = re.compile(
+    r'[／/]\s*(?:mono\s*palette\.?|モノパレ|ものぱれ|(?:雪見|あげいん|Rim|3部|３部)(?:\s*[×x✕&＆・,、]\s*(?:雪見|あげいん|Rim|3部|３部|[A-Za-z0-9\u3040-\u30ff\u4e00-\u9faf]+))*)\s*(?:[（(\[【][^）)\]】]*[）)\]】])?\s*$',
     re.I,
 )
 STREAM_TITLE_RE = re.compile(
-    r'(?:生放送|生配信|配信アーカイブ|公式ラジオ)',
+    r'(?:生放送|生配信|配信アーカイブ|記念配信|突破配信|公式ラジオ|カウントダウン配信|歌枠|作業枠|雑談配信|同時視聴配信|【[^】]*(?:配信|生放送|ラジオ)[^】]*】)',
     re.I,
 )
 
@@ -184,47 +203,51 @@ def resolve_video_classification(
     url: str,
     raw_tab_kind: str,
     pl_cats: set,
-    song_tab_cat: str = '',
+    other_tab_cat: str = '',
 ):
     """
     再生リスト主要分類 ＋ タブ由来情報 ＋ タイトル規則から (kind, category, auto_exclude) を決定する。
-    kind: '動画' | 'Teaser' | 'Short'
-    category: '実写動画' | 'ライブ映像' | '配信' | 'Teaser' | 'Short' | 'オリジナル' | '歌ってみた' | ''
+    歌ってみた・オリジナルMV・ライブ映像・生配信・他タブ登録済み動画は auto_exclude=True とする。
     """
     u_low = str(url or '').lower()
     t = clean_title_str(title)
     cats = set(pl_cats or ())
 
+    # 0. Full / Short / 配信 / イベント側に登録済みの同一動画は二重表示防止のため優先除外
+    if other_tab_cat:
+        dup_kind = 'Short' if ('/shorts/' in u_low or raw_tab_kind in ('Short', 'Shorts')) else '動画'
+        return dup_kind, other_tab_cat, True
+
     # 1. Short
     if raw_tab_kind in ('Short', 'Shorts') or '/shorts/' in u_low or 'Short' in cats or re.search(r'#shorts?\b', t, re.I):
         return 'Short', 'Short', False
 
-    # 2. Teaser（MV Teaser や Album XFD もオリジナル曲ではなく Teaser として表示）
+    # 2. Teaser
     if 'Teaser' in cats or TEASER_TITLE_RE.search(t):
         return 'Teaser', 'Teaser', False
 
-    # 3. 実写動画 / ライブ映像
-    if '実写動画' in cats or LIVE_ACTION_TITLE_RE.search(t):
-        return '動画', '実写動画', False
-    if 'ライブ映像' in cats or LIVE_MOVIE_TITLE_RE.search(t):
-        return '動画', 'ライブ映像', False
+    is_strong_variety = bool(VARIETY_STRONG_RE.search(t))
 
-    # 4. オリジナル / 歌ってみた（別途「動画」タブで管理されているため自動非表示）
-    if '歌ってみた' in cats:
-        return '動画', '歌ってみた', True
-    if 'オリジナル' in cats:
-        return '動画', 'オリジナル', True
-    if song_tab_cat in ('オリジナル', '歌ってみた'):
-        return '動画', song_tab_cat, True
-    if raw_tab_kind != '配信' and not NON_SONG_VARIETY_GUARD_RE.search(t):
-        if COVER_SONG_TITLE_RE.search(t):
-            return '動画', '歌ってみた', True
+    # 3. 明らかなバラエティ・実写企画でない限り、MV・歌ってみた・ライブ映像・生配信を優先判定して自動除外
+    if not is_strong_variety:
         if ORIG_MV_TITLE_RE.search(t):
             return '動画', 'オリジナル', True
+        if COVER_SONG_TITLE_RE.search(t):
+            return '動画', '歌ってみた', True
+        if LIVE_MOVIE_TITLE_RE.search(t) or 'ライブ映像' in cats:
+            return '動画', 'ライブ映像', True
+        if STREAM_TITLE_RE.search(t) or '配信' in cats or raw_tab_kind == '配信':
+            return '動画', '配信', True
+        if '歌ってみた' in cats:
+            return '動画', '歌ってみた', True
+        if 'オリジナル' in cats:
+            return '動画', 'オリジナル', True
+        if not NON_SONG_TOPIC_RE.search(t) and SLASH_UTAITE_SONG_RE.search(t):
+            return '動画', '歌ってみた', True
 
-    # 5. 配信アーカイブ / 通常動画
-    if '配信' in cats or raw_tab_kind == '配信' or STREAM_TITLE_RE.search(t):
-        return '動画', '配信', False
+    # 4. 実写動画・通常企画動画
+    if is_strong_variety or '実写動画' in cats or LIVE_ACTION_TITLE_RE.search(t):
+        return '動画', '実写動画', False
 
     return '動画', '', False
 
@@ -1120,17 +1143,30 @@ def main():
     if not isinstance(data.get('loadedFlags'), dict):
         data['loadedFlags'] = {}
 
-    # 既存の「動画」タブ (fullVideos) に登録済みのYouTube楽曲IDマップ
-    full_song_yt_ids = {}
+    # 既存の「動画(Full/Short)」「配信」「イベント」に登録済みのYouTube動画IDマップ（Live action含むすべて二重表示防止）
+    other_tab_yt_ids = {}
     for fv in (data.get('fullVideos') or []):
         if not isinstance(fv, dict):
             continue
         fv_type = str(fv.get('type') or '').strip().lower()
-        if fv_type == 'live action':
-            continue
         f_vid = extract_yt_id(fv.get('url') or '')
         if f_vid:
-            full_song_yt_ids[f_vid] = 'オリジナル' if fv_type == 'original' else '歌ってみた'
+            other_tab_yt_ids[f_vid] = 'オリジナル' if fv_type == 'original' else '歌ってみた'
+    for sv in (data.get('shortVideos') or []):
+        if isinstance(sv, dict):
+            s_vid = extract_yt_id(sv.get('url') or '')
+            if s_vid and s_vid not in other_tab_yt_ids:
+                other_tab_yt_ids[s_vid] = '重複'
+    for st in (data.get('streams') or []):
+        if isinstance(st, dict):
+            st_vid = extract_yt_id(st.get('url') or '')
+            if st_vid:
+                other_tab_yt_ids[st_vid] = '配信'
+    for ev in (data.get('events') or []):
+        if isinstance(ev, dict):
+            ev_vid = extract_yt_id(ev.get('url') or '')
+            if ev_vid and ev_vid not in other_tab_yt_ids:
+                other_tab_yt_ids[ev_vid] = 'ライブ映像'
 
     existing_by_vid = {}
     for rec in data['youtubeVideos']:
@@ -1207,7 +1243,7 @@ def main():
                 url=temp_url,
                 raw_tab_kind=raw_tab_kind,
                 pl_cats=pl_cats_map.get(vid, set()),
-                song_tab_cat=full_song_yt_ids.get(vid, ''),
+                other_tab_cat=other_tab_yt_ids.get(vid, ''),
             )
             final_url = f'https://www.youtube.com/shorts/{vid}' if resolved_kind == 'Short' else f'https://www.youtube.com/watch?v={vid}'
 
@@ -1351,7 +1387,7 @@ def main():
         if not isinstance(rec, dict):
             continue
         if rec.get('isExcluded'):
-            if rec.get('category') in ('オリジナル', '歌ってみた'):
+            if rec.get('category') in ('オリジナル', '歌ってみた', 'ライブ映像', '配信', '重複'):
                 hidden_songs += 1
             continue
         k = rec.get('kind') or '動画'
@@ -1360,7 +1396,7 @@ def main():
     print('\n--------------------------------------------------------')
     print(f'[完了] 新規追加: {total_added}件 / 分類・情報更新: {total_updated}件' + (' (Downloads編集分も統合済)' if pulled_dl else ''))
     print(f"  ・Youtubeタブ表示対象: 動画 {shown_by_kind.get('動画', 0)}件 / Teaser {shown_by_kind.get('Teaser', 0)}件 / Short {shown_by_kind.get('Short', 0)}件")
-    print(f"  ・楽曲動画(オリジナル・歌ってみた 自動非表示): {hidden_songs}件")
+    print(f"  ・楽曲/ライブ/配信/重複(自動非表示): {hidden_songs}件")
     print(f'  => 全 {len(data["youtubeVideos"])}件 を {json_path} に保存しました。')
     print('--------------------------------------------------------')
     print('・画面への反映: ブラウザをリロード (F5 / Ctrl+Shift+R) または「データ管理 → 再読込」')

@@ -972,11 +972,55 @@ function getAutoCalYearRawItems(year) {
     });
   });
 
-  // 4.6 Youtubeチャンネル動画・出演動画（除外チェック済みはカレンダーに表示しない）
+  // 4.6 Youtubeチャンネル動画・出演動画（除外済・歌ってみた・オリジナル・ライブ映像・生配信・他タブ重複はカレンダーに表示しない）
+  const calExistingYtIds = new Set();
+  const calSameDaySongKeysByDate = {};
+  const addCalSongKey = (y, m, d, rawTitle) => {
+    if (y !== year || !rawTitle) return;
+    const k = typeof normalizeSongCrossKey === 'function' ? normalizeSongCrossKey(rawTitle) : '';
+    if (!k || k.length < 2) return;
+    const dk = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (!calSameDaySongKeysByDate[dk]) calSameDaySongKeysByDate[dk] = [];
+    if (!calSameDaySongKeysByDate[dk].includes(k)) calSameDaySongKeysByDate[dk].push(k);
+  };
+  (appData.fullVideos || []).forEach(fv => {
+    if (!fv) return;
+    const id = extractYouTubeVideoId(fv.url || '');
+    if (id) calExistingYtIds.add(id);
+    addCalSongKey(fv.year, fv.month, fv.day, fv.title);
+  });
+  (appData.shortVideos || []).forEach(sv => {
+    if (!sv) return;
+    const id = extractYouTubeVideoId(sv.url || '');
+    if (id) calExistingYtIds.add(id);
+    addCalSongKey(sv.year, sv.month, sv.day, sv.title);
+  });
+  (appData.streams || []).forEach(st => {
+    const id = st && extractYouTubeVideoId(st.url || '');
+    if (id) calExistingYtIds.add(id);
+  });
+  (appData.events || []).forEach(ev => {
+    const id = ev && extractYouTubeVideoId(ev.url || '');
+    if (id) calExistingYtIds.add(id);
+  });
+
   (appData.youtubeVideos || []).forEach(v => {
     if (!v || v.isExcluded || v.year !== year) return;
+    if (typeof isYoutubeMusicTabCategory === 'function' && isYoutubeMusicTabCategory(v.category)) return;
+    const yVid = extractYouTubeVideoId(v.url || '');
+    if (yVid && calExistingYtIds.has(yVid)) return;
     const mm = String(v.month).padStart(2, '0');
     const dd = String(v.day).padStart(2, '0');
+    const dateKeyForDup = `${year}-${mm}-${dd}`;
+    if (v.kind !== 'Teaser') {
+      const sameDayKeys = calSameDaySongKeysByDate[dateKeyForDup];
+      if (sameDayKeys && sameDayKeys.length > 0 && typeof normalizeSongCrossKey === 'function') {
+        const ytCross = normalizeSongCrossKey(v.title || '');
+        if (ytCross && sameDayKeys.some(sk => ytCross === sk || (sk.length >= 3 && ytCross.includes(sk)))) {
+          return;
+        }
+      }
+    }
     const ch = normalizeYoutubeChannelName(v.channel);
     const vDisp = typeof getYoutubeDisplayBadgeLabel === 'function' ? getYoutubeDisplayBadgeLabel(v) : normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category);
     const vTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : '';

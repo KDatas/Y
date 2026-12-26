@@ -109,6 +109,39 @@ def do_snapshot(json_path: str, backup_path: str) -> int:
         pass
     return 0
 
+def repair_corrupted_single_titles(cur_data: dict) -> int:
+    releases = cur_data.get('releases')
+    if not isinstance(releases, list):
+        return 0
+    single_re = re.compile(r'^(single|シングル|digital|digital\s*single|配信|配信シングル)$', re.I)
+    counts = {}
+    for rel in releases:
+        if not isinstance(rel, dict) or not single_re.match(str(rel.get('type') or '').strip()):
+            continue
+        trs = rel.get('tracks')
+        if isinstance(trs, list) and len(trs) == 1:
+            rt = str(rel.get('title') or '').strip()
+            if rt:
+                counts[rt] = counts.get(rt, 0) + 1
+
+    repaired = 0
+    for rel in releases:
+        if not isinstance(rel, dict) or not single_re.match(str(rel.get('type') or '').strip()):
+            continue
+        trs = rel.get('tracks')
+        if not isinstance(trs, list) or len(trs) != 1 or not isinstance(trs[0], dict):
+            continue
+        rt = str(rel.get('title') or '').strip()
+        tt = str(trs[0].get('title') or '').strip()
+        if not tt or rt == tt:
+            continue
+        if tt.lower() in rt.lower():
+            continue
+        if counts.get(rt, 0) >= 2:
+            rel['title'] = tt
+            repaired += 1
+    return repaired
+
 def do_restore(json_path: str, backup_path: str) -> int:
     if not os.path.isfile(backup_path):
         return 0
@@ -188,7 +221,7 @@ def do_restore(json_path: str, backup_path: str) -> int:
                 if not cur_item.get('manualCategory') and b_item.get('category') and not cur_item.get('category'):
                     cur_item['category'] = b_item['category']
                     cur_item['kind'] = b_item.get('kind') or cur_item.get('kind') or '動画'
-                    if not cur_item.get('manualExclude') and b_item.get('category') in ('オリジナル', '歌ってみた'):
+                    if not cur_item.get('manualExclude') and b_item.get('category') in ('オリジナル', '歌ってみた', 'ライブ映像', '配信', '重複'):
                         cur_item['isExcluded'] = True
                     cat_synced_cnt += 1
 
@@ -199,7 +232,8 @@ def do_restore(json_path: str, backup_path: str) -> int:
                 cur_data['loadedFlags'] = {}
             cur_data['loadedFlags']['youtube'] = True
 
-    if restored_cnt > 0 or cat_synced_cnt > 0 or time_restored_cnt > 0:
+    single_repaired_cnt = repair_corrupted_single_titles(cur_data)
+    if restored_cnt > 0 or cat_synced_cnt > 0 or time_restored_cnt > 0 or single_repaired_cnt > 0:
         with open(json_path, 'w', encoding='utf-8') as f:
             json.dump(cur_data, f, ensure_ascii=False, separators=(',', ':'))
         if restored_cnt > 0:

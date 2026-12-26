@@ -251,14 +251,14 @@
               </select>
               <select id="finderYtCategorySelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer" title="主要な分類で絞り込み">
                 <option value="all">全分類</option>
-                <option value="kind:動画">動画（すべて）</option>
+                <option value="kind:動画">動画（表示対象）</option>
                 <option value="cat:実写動画">├ 実写動画</option>
-                <option value="cat:ライブ映像">├ ライブ映像</option>
-                <option value="cat:配信">├ 配信</option>
                 <option value="kind:Teaser">Teaser</option>
                 <option value="kind:Short">Short</option>
-                <option value="cat:オリジナル">オリジナル（動画タブ分）</option>
-                <option value="cat:歌ってみた">歌ってみた（動画タブ分）</option>
+                <option value="cat:オリジナル">オリジナル（自動除外）</option>
+                <option value="cat:歌ってみた">歌ってみた（自動除外）</option>
+                <option value="cat:ライブ映像">ライブ映像（自動除外）</option>
+                <option value="cat:配信">配信・生放送（自動除外）</option>
               </select>
               <select id="finderYtExclSelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
                 <option value="all">すべて表示</option>
@@ -2176,14 +2176,17 @@
       (appData.releases || []).forEach(rel => {
         if (!rel) return;
         if (Array.isArray(rel.tracks) && rel.tracks.length > 0) {
-          const wasSingleSameTitle = rel.tracks.length === 1 && cleanSingleLineField(rel.title) === cleanSingleLineField(rel.tracks[0].title);
-          rel.tracks.forEach(tr => {
+          const prevTrack0Title = cleanSingleLineField(rel.tracks[0] && rel.tracks[0].title);
+          const wasSingleSameTitle = rel.tracks.length === 1 && cleanSingleLineField(rel.title) === prevTrack0Title;
+          let track0Renamed = false;
+          rel.tracks.forEach((tr, tIdx) => {
             const cur = cleanSingleLineField(tr && tr.title);
             if (songMergeSelectedSet.has(cur) && cur !== targetTitle) {
               tr.title = targetTitle;
+              if (tIdx === 0) track0Renamed = true;
             }
           });
-          if (wasSingleSameTitle && /single|シングル/i.test(String(rel.type || ''))) {
+          if (track0Renamed && wasSingleSameTitle && /single|シングル|digital|配信/i.test(String(rel.type || ''))) {
             rel.title = targetTitle;
           }
         } else if (rel.title && /single|シングル|digital|配信/i.test(String(rel.type || ''))) {

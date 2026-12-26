@@ -582,15 +582,31 @@ function sanitizeLoadedDataCollections(dataObj) {
   if (!Array.isArray(dataObj.youtubeVideos)) {
     dataObj.youtubeVideos = [];
   } else {
-    const fullSongYtIds = new Map();
+    // 既存の「動画(Full/Short)」「配信」「イベント」に登録済みのYouTube動画IDを収集（Live action等も含め二重表示を完全防止）
+    const registeredOtherTabYtIds = new Map();
     (Array.isArray(dataObj.fullVideos) ? dataObj.fullVideos : []).forEach(fv => {
       if (!fv || !fv.url) return;
-      const fType = String(fv.type || '').trim();
-      if (/^live\s*action$/i.test(fType)) return;
       const vid = extractYouTubeVideoId(fv.url);
-      if (vid) {
-        fullSongYtIds.set(vid, /^original$/i.test(fType) ? 'オリジナル' : '歌ってみた');
+      if (!vid) return;
+      const fType = String(fv.type || '').trim();
+      registeredOtherTabYtIds.set(vid, /^original$/i.test(fType) ? 'オリジナル' : '歌ってみた');
+    });
+    (Array.isArray(dataObj.shortVideos) ? dataObj.shortVideos : []).forEach(sv => {
+      if (!sv || !sv.url) return;
+      const vid = extractYouTubeVideoId(sv.url);
+      if (vid && !registeredOtherTabYtIds.has(vid)) {
+        registeredOtherTabYtIds.set(vid, '重複');
       }
+    });
+    (Array.isArray(dataObj.streams) ? dataObj.streams : []).forEach(st => {
+      if (!st || !st.url) return;
+      const vid = extractYouTubeVideoId(st.url);
+      if (vid) registeredOtherTabYtIds.set(vid, '配信');
+    });
+    (Array.isArray(dataObj.events) ? dataObj.events : []).forEach(ev => {
+      if (!ev || !ev.url) return;
+      const vid = extractYouTubeVideoId(ev.url);
+      if (vid && !registeredOtherTabYtIds.has(vid)) registeredOtherTabYtIds.set(vid, 'ライブ映像');
     });
 
     dataObj.youtubeVideos.forEach(v => {
@@ -599,13 +615,16 @@ function sanitizeLoadedDataCollections(dataObj) {
       cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'channel', 'channelId', 'kind', 'category', 'collab', 'url', 'note']);
       v.channel = normalizeYoutubeChannelName(v.channel);
       const vid = extractYouTubeVideoId(v.url || '');
-      const songTabCat = vid ? (fullSongYtIds.get(vid) || '') : '';
-      const resolved = resolveYoutubeKindAndCategory(v, songTabCat);
+      const otherTabCat = vid ? (registeredOtherTabYtIds.get(vid) || '') : '';
+      const resolved = resolveYoutubeKindAndCategory(v, otherTabCat);
       v.kind = resolved.kind;
       if (resolved.category) v.category = resolved.category;
       else delete v.category;
 
-      if (v.manualExclude) {
+      if (otherTabCat) {
+        // Full / Short / 配信 / イベント側に登録済みの同一動画は二重表示防止のため除外
+        v.isExcluded = true;
+      } else if (v.manualExclude) {
         v.isExcluded = !!v.isExcluded;
       } else if (isYoutubeMusicTabCategory(v.category)) {
         v.isExcluded = true;
@@ -684,6 +703,10 @@ function sanitizeLoadedDataCollections(dataObj) {
         rel.tracks = [];
       }
     });
+    const repairedSingles = repairCorruptedSingleReleaseTitles(dataObj);
+    if (repairedSingles > 0) {
+      dataObj._repairedSingleTitlesCount = repairedSingles;
+    }
   }
   if (!Array.isArray(dataObj.records)) {
     dataObj.records = [];
@@ -1854,24 +1877,85 @@ const FIXED_YOUTUBE_CHANNEL_COLORS = {
   '外部出演': '#2f84cf'
 };
 
+function repairCorruptedSingleReleaseTitles(dataObj) {
+  if (!dataObj || !Array.isArray(dataObj.releases)) return 0;
+  const isSingleLikeType = tp => /^(single|シングル|digital|digital\s*single|配信|配信シングル)$/i.test(String(tp || '').trim());
+
+  // 1) 1曲収録のSingleで同一の rel.title が複数作品に重複しているケース（表記ゆれ一括統一バグの痕跡）を検出
+  const singleTitleCounts = {};
+  dataObj.releases.forEach(rel => {
+    if (!rel || !isSingleLikeType(rel.type)) return;
+    if (!Array.isArray(rel.tracks) || rel.tracks.length !== 1) return;
+    const rt = cleanSingleLineField(rel.title);
+    if (rt) singleTitleCounts[rt] = (singleTitleCounts[rt] || 0) + 1;
+  });
+
+  // 2) 他曲の曲名リスト（単一Singleでも別曲名に上書きされていた場合の判定用）
+  const knownOtherSongKeys = new Set();
+  (Array.isArray(dataObj.setlist) ? dataObj.setlist : []).forEach(r => {
+    const k = normalizeSongCrossKey(r && r.title);
+    if (k) knownOtherSongKeys.add(k);
+  });
+  (Array.isArray(dataObj.fullVideos) ? dataObj.fullVideos : []).forEach(v => {
+    const k = normalizeSongCrossKey(v && v.title);
+    if (k) knownOtherSongKeys.add(k);
+  });
+  dataObj.releases.forEach(rel => {
+    if (!rel || !Array.isArray(rel.tracks)) return;
+    rel.tracks.forEach(tr => {
+      const k = normalizeSongCrossKey(tr && tr.title);
+      if (k) knownOtherSongKeys.add(k);
+    });
+  });
+
+  let repaired = 0;
+  dataObj.releases.forEach(rel => {
+    if (!rel || !isSingleLikeType(rel.type)) return;
+    if (!Array.isArray(rel.tracks) || rel.tracks.length !== 1) return;
+    const rt = cleanSingleLineField(rel.title);
+    const tt = cleanSingleLineField(rel.tracks[0] && rel.tracks[0].title);
+    if (!tt || rt === tt) return;
+
+    // 「1st Single『曲名』」のように作品タイトル内に1曲目名が含まれている正当な表記はそのまま保持
+    const normRt = rt.normalize('NFKC').toLowerCase();
+    const normTt = tt.normalize('NFKC').toLowerCase();
+    const crossRt = normalizeSongCrossKey(rt);
+    const crossTt = normalizeSongCrossKey(tt);
+    if ((normTt && normRt.includes(normTt)) || (crossTt && crossRt.includes(crossTt))) {
+      return;
+    }
+
+    const isDuplicatedAcrossSingles = (singleTitleCounts[rt] || 0) >= 2;
+    const isOverwrittenWithAnotherSong = crossRt && crossRt !== crossTt && knownOtherSongKeys.has(crossRt);
+    if (isDuplicatedAcrossSingles || isOverwrittenWithAnotherSong) {
+      rel.title = tt;
+      repaired += 1;
+    }
+  });
+  return repaired;
+}
+
 const FIXED_YOUTUBE_KIND_COLORS = {
   '動画': '#4f65c7',
   'Teaser': '#de9e2b',
   'Short': '#b05ca6',
   '実写動画': '#2f9e74',
-  'ライブ映像': '#cf4a55',
-  '配信': '#1ba3a8',
+  'ライブ映像': '#64748b',
+  '配信': '#64748b',
   'オリジナル': '#64748b',
-  '歌ってみた': '#64748b'
+  '歌ってみた': '#64748b',
+  '重複': '#64748b'
 };
 
 const YT_TEASER_TITLE_RE = /(?:\bteaser\b|ティザー|ティーザー|\bxfd\b|クロスフェード|cross\s*fade|\btrailer\b|トレーラー|トレイラー|全曲試聴|試聴動画|視聴動画|告知pv|告知映像|情報解禁|(?:tv|15秒|30秒|アルバム|シングル)cm|cm映像|spot映像)/i;
+const YT_VARIETY_STRONG_RE = /(?:【[^】]*(?:実写|企画|ドッキリ|検証|罰ゲーム|密着|裏側|メイキング|オフショット|vlog|質問|雑談|料理|旅行|ゲーム)[^】]*】|実写動画|実写企画|オフショット|メイキング|\bvlog\b|ルーティン|カバンの中身|抜き打ち|選手権|王決定戦|目隠しして|歌ってみた結果|やってみた結果|踊ってみたら|歌ってみたら|大事故|質問コーナー|ドッキリ|罰ゲーム|耐久|縛り)/i;
+const YT_NON_SONG_TOPIC_RE = /(?:重大発表|お知らせ|告知|発表|報告|謝罪|挨拶|自己紹介|質問|雑談|企画|実写|旅行|沖縄|北海道|温泉|料理|食べてみた|作ってみた|やってみた|行ってみた|買ってみた|開封|紹介|ルーティン|密着|裏側|メイキング|オフショット|ドッキリ|検証|選手権|決定戦|ゲーム|実況|切り抜き|まとめ|傑作選|名場面|総集編|毎日|ヘアセット|メイク|歌枠|生放送|生配信|ラジオ|カラオケ|同時視聴|解説)/i;
 const YT_LIVE_ACTION_TITLE_RE = /(?:【[^】]*実写[^】]*】|実写動画|実写企画|オフショット|メイキング|\bvlog\b)/i;
-const YT_LIVE_MOVIE_TITLE_RE = /(?:【[^】]*(?:live|ライブ)映像[^】]*】|(?:live|ライブ)映像|\blive\s*movie\b)/i;
-const YT_NON_SONG_GUARD_RE = /(?:歌枠|生放送|生配信|ラジオ|実写|ドッキリ|罰ゲーム|縛り|耐久|カラオケ|ゲーム|質問|雑談|切り抜き|同時視聴|解説|メイキング)/i;
-const YT_COVER_SONG_TITLE_RE = /(?:歌ってみた|歌わせていただきました|(?:\b|[【(\[／/\s])cover(?:\b|[】)\]\s.・!！])|【\s*カバー\s*】|カバー曲|【\s*合唱\s*】)/i;
-const YT_ORIG_MV_TITLE_RE = /(?:【\s*mv\s*】|\[mv\]|\(mv\)|\bmusic\s*video\b|【\s*オリジナル(?:曲|楽曲)?\s*】|\boriginal\s*song\b)/i;
-const YT_STREAM_TITLE_RE = /(?:生放送|生配信|配信アーカイブ|公式ラジオ)/i;
+const YT_LIVE_MOVIE_TITLE_RE = /(?:【[^】]*(?:live|ライブ)\s*(?:映像|movie|video|ver\.?|version)?[^】]*】|(?:live|ライブ)映像|\blive\s*(?:movie|video|ver\.?|version)\b|[（(\[@＠]\s*(?:zepp|中野サンプラザ|豊洲pit|幕張|武道館|hall|ホール|tour|ワンマン|oneman|live\s*20\d{2})[^）)\]]*[）)\]]?)/i;
+const YT_COVER_SONG_TITLE_RE = /(?:歌ってみた|歌わせていただき|歌わせて頂いた|(?:\b|[【(\[／/\-－\s])cover(?:\s*ver\.?|\s*by)?(?:\b|[】)\]\s.・!！/／])|covered\s+by|【\s*カバー\s*】|カバー曲|【\s*合唱\s*】|『[^』]+』\s*踊ってみた|「[^」]+」\s*踊ってみた|踊ってみた\s*[／/])/i;
+const YT_ORIG_MV_TITLE_RE = /(?:【\s*mv\s*】|\[mv\]|\(mv\)|\bmusic\s*video\b|\bofficial\s*mv\b|\bofficial\s*video\b|【\s*オリジナル(?:曲|楽曲)?\s*】|\[オリジナル(?:曲|楽曲)?\]|\boriginal\s*song\b)/i;
+const YT_SLASH_UTAITE_SONG_RE = /[／/]\s*(?:mono\s*palette\.?|モノパレ|ものぱれ|(?:雪見|あげいん|Rim|3部|３部)(?:\s*[×x✕&＆・,、]\s*(?:雪見|あげいん|Rim|3部|３部|[A-Za-z0-9\u3040-\u30ff\u4e00-\u9faf]+))*)\s*(?:[（(\[【][^）)\]】]*[）)\]】])?\s*$/i;
+const YT_STREAM_TITLE_RE = /(?:生放送|生配信|配信アーカイブ|記念配信|突破配信|公式ラジオ|カウントダウン配信|歌枠|作業枠|雑談配信|同時視聴配信|【[^】]*(?:配信|生放送|ラジオ)[^】]*】)/i;
 
 function normalizeYoutubeChannelName(rawCh) {
   const s = cleanSingleLineField(rawCh || '');
@@ -1905,11 +1989,13 @@ function normalizeYoutubeMajorCategory(rawCat) {
   if (low === '配信' || low === '生放送' || low === 'アーカイブ' || low === 'ラジオ' || low === 'stream') return '配信';
   if (low === 'オリジナル' || low === 'オリジナル曲' || low === 'original' || low === 'mv') return 'オリジナル';
   if (low === '歌ってみた' || low === 'cover' || low === 'カバー') return '歌ってみた';
+  if (low === '重複') return '重複';
   return '';
 }
 
+// 歌ってみた・オリジナルMV・ライブ映像・ライブ配信アーカイブ・他タブ重複はYoutubeタブおよびカレンダーに二重表示しない
 function isYoutubeMusicTabCategory(cat) {
-  return cat === 'オリジナル' || cat === '歌ってみた';
+  return cat === 'オリジナル' || cat === '歌ってみた' || cat === 'ライブ映像' || cat === '配信' || cat === '重複';
 }
 
 function isYoutubeHiddenMusicItem(v) {
@@ -1931,13 +2017,19 @@ function normalizeYoutubeVideoKind(rawKind, rawUrl = '', rawTitle = '', rawCateg
   return '動画';
 }
 
-function resolveYoutubeKindAndCategory(v, songTabCatHint = '') {
+function resolveYoutubeKindAndCategory(v, otherTabCatHint = '') {
   const rawKindStr = String((v && v.kind) || '').trim();
   const rawCatNorm = normalizeYoutubeMajorCategory(v && v.category) || normalizeYoutubeMajorCategory(rawKindStr);
   const url = String((v && v.url) || '').trim();
   const uLow = url.toLowerCase();
   const title = String((v && v.title) || '').trim();
   const isPreCh = isPresetYoutubeChannel(v && v.channel);
+
+  // 0. 他タブ（Full / Short / 配信 / イベント）に同一URLが登録済みの動画は最優先で重複除外カテゴリにする
+  if (otherTabCatHint) {
+    const dupKind = (uLow.includes('/shorts/') || /^shorts?$/i.test(rawKindStr)) ? 'Short' : '動画';
+    return { kind: dupKind, category: otherTabCatHint };
+  }
 
   if (v && v.manualCategory && rawCatNorm) {
     const mKind = rawCatNorm === 'Short' ? 'Short' : (rawCatNorm === 'Teaser' ? 'Teaser' : '動画');
@@ -1953,41 +2045,39 @@ function resolveYoutubeKindAndCategory(v, songTabCatHint = '') {
     return { kind: 'Short', category: 'Short' };
   }
 
-  // 2. Teaser（MV Teaser や Album XFD もオリジナル曲ではなく Teaser に優先分類）
+  // 2. Teaser（MV Teaser や Album XFD 等は Teaser として表示）
   if (/^teaser$/i.test(rawKindStr) || rawCatNorm === 'Teaser' || YT_TEASER_TITLE_RE.test(title)) {
     return { kind: 'Teaser', category: 'Teaser' };
   }
 
-  // 3. 実写動画 / ライブ映像
-  if (rawCatNorm === '実写動画' || YT_LIVE_ACTION_TITLE_RE.test(title)) {
+  const isStrongVariety = YT_VARIETY_STRONG_RE.test(title);
+
+  // 3. 明らかなバラエティ・実写企画（「英語禁止で歌ってみた結果」「目隠しして踊ってみたら」「ライブの裏側に密着」等）でない限り、
+  //    MV・歌ってみた・ライブ映像・生配信を再生リスト誤分類より優先して判定する
+  if (!isStrongVariety) {
+    if (YT_ORIG_MV_TITLE_RE.test(title)) {
+      return { kind: '動画', category: 'オリジナル' };
+    }
+    if (YT_COVER_SONG_TITLE_RE.test(title)) {
+      return { kind: '動画', category: '歌ってみた' };
+    }
+    if (YT_LIVE_MOVIE_TITLE_RE.test(title) || rawCatNorm === 'ライブ映像') {
+      return { kind: '動画', category: 'ライブ映像' };
+    }
+    if (YT_STREAM_TITLE_RE.test(title) || rawCatNorm === '配信' || /^(配信|live|stream|アーカイブ)$/i.test(rawKindStr)) {
+      return { kind: '動画', category: '配信' };
+    }
+    if (rawCatNorm === '歌ってみた' || rawCatNorm === 'オリジナル') {
+      return { kind: '動画', category: rawCatNorm };
+    }
+    if (isPreCh && !YT_NON_SONG_TOPIC_RE.test(title) && YT_SLASH_UTAITE_SONG_RE.test(title)) {
+      return { kind: '動画', category: '歌ってみた' };
+    }
+  }
+
+  // 4. 実写動画・通常企画動画
+  if (isStrongVariety || rawCatNorm === '実写動画' || YT_LIVE_ACTION_TITLE_RE.test(title)) {
     return { kind: '動画', category: '実写動画' };
-  }
-  if (rawCatNorm === 'ライブ映像' || YT_LIVE_MOVIE_TITLE_RE.test(title)) {
-    return { kind: '動画', category: 'ライブ映像' };
-  }
-
-  // 4. オリジナル / 歌ってみた（別途「動画」タブで管理されているため自動非表示対象）
-  if (rawCatNorm === '歌ってみた' || rawCatNorm === 'オリジナル') {
-    return { kind: '動画', category: rawCatNorm };
-  }
-  if (isPreCh) {
-    if (songTabCatHint) {
-      return { kind: '動画', category: songTabCatHint };
-    }
-    const wasStreamTab = /^(配信|live|stream|アーカイブ)$/i.test(rawKindStr) || rawCatNorm === '配信';
-    if (!wasStreamTab && !YT_NON_SONG_GUARD_RE.test(title)) {
-      if (YT_COVER_SONG_TITLE_RE.test(title)) {
-        return { kind: '動画', category: '歌ってみた' };
-      }
-      if (YT_ORIG_MV_TITLE_RE.test(title)) {
-        return { kind: '動画', category: 'オリジナル' };
-      }
-    }
-  }
-
-  // 5. 配信アーカイブ / 通常動画
-  if (rawCatNorm === '配信' || /^(配信|live|stream|アーカイブ)$/i.test(rawKindStr) || YT_STREAM_TITLE_RE.test(title)) {
-    return { kind: '動画', category: '配信' };
   }
 
   return { kind: '動画', category: '' };
@@ -1997,7 +2087,7 @@ function getYoutubeDisplayBadgeLabel(v) {
   if (!v) return '動画';
   if (v.kind === 'Short') return 'Short';
   if (v.kind === 'Teaser') return 'Teaser';
-  if (v.category && v.category !== 'Short' && v.category !== 'Teaser') {
+  if (v.category && v.category !== 'Short' && v.category !== 'Teaser' && v.category !== '重複') {
     return v.category;
   }
   return '動画';
