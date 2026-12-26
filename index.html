@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=115" />
+  <link rel="stylesheet" href="./css/style.css?v=118" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -987,10 +987,10 @@
          TAB 7: カレンダー（アイコン維持 ＋ 検索を表の右上に常時配置）
          =================================================================== -->
     <section id="tab-calendar" class="hidden space-y-2.5">
-      <div class="space-y-2.5">
+      <div id="autoCalHeaderOuter" class="relative space-y-2.5">
         <div id="autoCalTopBar" class="space-y-2 pb-2.5 sec-divider-b min-w-0">
-          <!-- 1行目：年切替 ＆ 月選択バーを同じ行に配置 -->
-          <div class="flex items-center gap-2 min-w-0">
+          <!-- 1行目：年切替 ＆ 月選択バー ＋（全画面時は右端に「表示・検索」開閉＆「全画面終了」を1列集約） -->
+          <div id="autoCalPrimaryRow" class="flex items-center gap-2 min-w-0">
             <div class="inline-flex items-center gap-0.5 shrink-0">
               <button type="button" onclick="autoCalChangeYear(-1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="前年">◀</button>
               <span id="autoCalYearLabel" class="text-xs font-bold text-purple-900 px-1 min-w-[48px] text-center whitespace-nowrap">2026年</span>
@@ -1002,101 +1002,113 @@
               <div id="autoCalMonthPills" class="flex items-center gap-0.5 overflow-x-auto custom-scroll min-w-0 py-0.5"></div>
               <button type="button" onclick="autoCalChangeMonth(1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="翌月">▶</button>
             </div>
+
+            <div id="autoCalFsRightActions" class="hidden items-center gap-1.5 ml-auto shrink-0 pl-1">
+              <button type="button" id="autoCalFsToolsBtn" onclick="toggleAutoCalFsTools(event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0" title="表示切替・タイトル検索・サムネ・フィルターを開閉">
+                <span id="autoCalFsToolsBtnText">表示・検索</span><span id="autoCalFsToolsBadge" class="hidden px-1 py-0 rounded-[2px] bg-purple-600 text-white text-[9.5px] font-mono leading-tight"></span><span id="autoCalFsToolsChevron" class="text-[9px] opacity-75">▼</span>
+              </button>
+              <button type="button" id="autoCalFsExitBtn" onclick="setAutoCalFullscreen(false)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-700 bg-purple-700 hover:bg-purple-800 text-[11px] font-bold text-white cursor-pointer whitespace-nowrap shrink-0 shadow-sm" title="全画面表示を終了 (Esc)">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+                <span>全画面終了</span>
+              </button>
+            </div>
           </div>
 
-          <!-- 2行目：画面切り替え（左） ＆ 検索・サムネ・フィルター・全画面（右）を同じ行に配置 -->
-          <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <div class="flex items-center gap-1.5 shrink-0">
-              <div class="seg-wrap flex-nowrap shrink-0" title="月間 / 年間 切替">
-                <button type="button" id="autoCalViewBtn-month" onclick="setAutoCalViewMode('month')" class="seg-btn-on">月間</button>
-                <button type="button" id="autoCalViewBtn-year" onclick="setAutoCalViewMode('year')" class="seg-btn-off">年間</button>
+          <!-- 通常時は2行目として常時表示 ／ 全画面時は「表示・検索」ボタンで開閉できるフローティングバー -->
+          <div id="autoCalToolsDrawer" class="space-y-2">
+            <div id="autoCalSecondaryRow" class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div class="seg-wrap flex-nowrap shrink-0" title="月間 / 年間 切替">
+                  <button type="button" id="autoCalViewBtn-month" onclick="setAutoCalViewMode('month')" class="seg-btn-on">月間</button>
+                  <button type="button" id="autoCalViewBtn-year" onclick="setAutoCalViewMode('year')" class="seg-btn-off">年間</button>
+                </div>
+                <div class="seg-wrap flex-nowrap shrink-0" title="通常（サムネ切替可） / 1行コンパクト表示">
+                  <button type="button" id="autoCalStyleBtn-normal" onclick="setAutoCalCompactMode(false)" class="seg-btn-on">通常</button>
+                  <button type="button" id="autoCalStyleBtn-compact" onclick="setAutoCalCompactMode(true)" class="seg-btn-off">コンパクト</button>
+                </div>
               </div>
-              <div class="seg-wrap flex-nowrap shrink-0" title="通常（サムネ切替可） / 1行コンパクト表示">
-                <button type="button" id="autoCalStyleBtn-normal" onclick="setAutoCalCompactMode(false)" class="seg-btn-on">通常</button>
-                <button type="button" id="autoCalStyleBtn-compact" onclick="setAutoCalCompactMode(true)" class="seg-btn-off">コンパクト</button>
+
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 flex-1 sm:flex-none justify-end min-w-0 ml-auto">
+                <input id="autoCalSearchInput" type="text" oninput="renderAutoCalBody()" placeholder="タイトル検索..." class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 flex-1 sm:flex-none sm:w-36 min-w-[100px]" />
+                <button type="button" id="autoCalThumbToggleBtn" onclick="toggleAutoCalThumbPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0">
+                  <span id="autoCalThumbBtnText">サムネ</span><span id="autoCalThumbChevron" class="text-[9px] opacity-70">▼</span>
+                </button>
+                <button type="button" id="autoCalFilterToggleBtn" onclick="toggleAutoCalFilterPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0">
+                  <span id="autoCalFilterBtnText">フィルター</span><span id="autoCalFilterChevron" class="text-[9px] opacity-70">▼</span>
+                </button>
+                <button type="button" id="autoCalFullscreenBtn" onclick="toggleAutoCalFullscreen()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0" title="カレンダーを全画面表示 (Escで戻る)">
+                  <svg id="autoCalFsIconExpand" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                  <svg id="autoCalFsIconShrink" class="hidden w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+                  <span id="autoCalFullscreenText">全画面</span>
+                </button>
               </div>
             </div>
 
-            <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 flex-1 sm:flex-none justify-end min-w-0 ml-auto">
-              <input id="autoCalSearchInput" type="text" oninput="renderAutoCalBody()" placeholder="タイトル検索..." class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 flex-1 sm:flex-none sm:w-36 min-w-[100px]" />
-              <button type="button" id="autoCalThumbToggleBtn" onclick="toggleAutoCalThumbPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0">
-                <span id="autoCalThumbBtnText">サムネ</span><span id="autoCalThumbChevron" class="text-[9px] opacity-70">▼</span>
-              </button>
-              <button type="button" id="autoCalFilterToggleBtn" onclick="toggleAutoCalFilterPanel()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0">
-                <span id="autoCalFilterBtnText">フィルター</span><span id="autoCalFilterChevron" class="text-[9px] opacity-70">▼</span>
-              </button>
-              <button type="button" id="autoCalFullscreenBtn" onclick="toggleAutoCalFullscreen()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0" title="カレンダーを全画面表示 (Escで戻る)">
-                <svg id="autoCalFsIconExpand" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-                <svg id="autoCalFsIconShrink" class="hidden w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
-                <span id="autoCalFullscreenText">全画面</span>
-              </button>
+            <div id="autoCalThumbPanel" class="hidden py-3 sec-divider-t sec-divider-b space-y-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-500">サムネ切替：</span>
+                <button type="button" onclick="autoCalApplyThumbPreset('default')" class="px-2.5 py-0.5 rounded-[3px] bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">初期設定</button>
+                <button type="button" onclick="autoCalApplyThumbPreset('all')" class="px-2.5 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
+                <button type="button" onclick="autoCalApplyThumbPreset('works_events')" class="px-2.5 py-0.5 rounded-[3px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
+                <button type="button" onclick="autoCalApplyThumbPreset('none')" class="px-2.5 py-0.5 rounded-[3px] bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-500 mr-1">分類：</span>
+                <div id="autoCalThumbBaseFilters" class="flex flex-wrap gap-1.5"></div>
+                <button type="button" id="autoCalThumbFineToggleBtn" onclick="toggleAutoCalThumbFinePanel()" class="ml-auto px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">＋ 細かい分類 ▾</button>
+              </div>
+              <div id="autoCalThumbFineWrap" class="hidden pt-2 mt-1 border-t border-purple-100/80 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">配信タグ：</span>
+                  <div id="autoCalThumbStreamTagFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">イベント種別：</span>
+                  <div id="autoCalThumbEventTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">動画区分：</span>
+                  <div id="autoCalThumbVideoTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">リリース種別：</span>
+                  <div id="autoCalThumbReleaseTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div id="autoCalThumbPanel" class="hidden py-3 sec-divider-t sec-divider-b space-y-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500">サムネ切替：</span>
-            <button type="button" onclick="autoCalApplyThumbPreset('default')" class="px-2.5 py-0.5 rounded-[3px] bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">初期設定</button>
-            <button type="button" onclick="autoCalApplyThumbPreset('all')" class="px-2.5 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
-            <button type="button" onclick="autoCalApplyThumbPreset('works_events')" class="px-2.5 py-0.5 rounded-[3px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
-            <button type="button" onclick="autoCalApplyThumbPreset('none')" class="px-2.5 py-0.5 rounded-[3px] bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 mr-1">分類：</span>
-            <div id="autoCalThumbBaseFilters" class="flex flex-wrap gap-1.5"></div>
-            <button type="button" id="autoCalThumbFineToggleBtn" onclick="toggleAutoCalThumbFinePanel()" class="ml-auto px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">＋ 細かい分類 ▾</button>
-          </div>
-          <div id="autoCalThumbFineWrap" class="hidden pt-2 mt-1 border-t border-purple-100/80 space-y-1.5">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">配信タグ：</span>
-              <div id="autoCalThumbStreamTagFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">イベント種別：</span>
-              <div id="autoCalThumbEventTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">動画区分：</span>
-              <div id="autoCalThumbVideoTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">リリース種別：</span>
-              <div id="autoCalThumbReleaseTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
-            </div>
-          </div>
-        </div>
-
-        <div id="autoCalFilterPanel" class="hidden py-3 sec-divider-t sec-divider-b space-y-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500">クイック切替：</span>
-            <button type="button" onclick="autoCalApplyPreset('all')" class="px-2.5 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
-            <button type="button" onclick="autoCalApplyPreset('none')" class="px-2.5 py-0.5 rounded-[3px] bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
-            <button type="button" onclick="autoCalApplyPreset('no_chat')" class="px-2.5 py-0.5 rounded-[3px] bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">雑談以外</button>
-            <button type="button" onclick="autoCalApplyPreset('works_events')" class="px-2.5 py-0.5 rounded-[3px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
-            <button type="button" onclick="autoCalApplyPreset('streams_only')" class="px-2.5 py-0.5 rounded-[3px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold border border-emerald-200 cursor-pointer">配信のみ</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 mr-1">分類：</span>
-            <div id="autoCalBaseFilters" class="flex flex-wrap gap-1.5"></div>
-            <button type="button" id="autoCalFineToggleBtn" onclick="toggleAutoCalFinePanel()" class="ml-auto px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">＋ 細かい分類 ▾</button>
-          </div>
-          <div id="autoCalFineWrap" class="hidden pt-2 mt-1 border-t border-purple-100/80 space-y-1.5">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">配信タグ：</span>
-              <div id="autoCalStreamTagFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">イベント種別：</span>
-              <div id="autoCalEventTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">動画区分：</span>
-              <div id="autoCalVideoTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">リリース種別：</span>
-              <div id="autoCalReleaseTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+            <div id="autoCalFilterPanel" class="hidden py-3 sec-divider-t sec-divider-b space-y-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-500">クイック切替：</span>
+                <button type="button" onclick="autoCalApplyPreset('all')" class="px-2.5 py-0.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold border border-purple-200 cursor-pointer">すべてON</button>
+                <button type="button" onclick="autoCalApplyPreset('none')" class="px-2.5 py-0.5 rounded-[3px] bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold border border-slate-200 cursor-pointer">すべてOFF</button>
+                <button type="button" onclick="autoCalApplyPreset('no_chat')" class="px-2.5 py-0.5 rounded-[3px] bg-indigo-50 hover:bg-purple-100 text-indigo-700 text-[11px] font-bold border border-purple-200 cursor-pointer">雑談以外</button>
+                <button type="button" onclick="autoCalApplyPreset('works_events')" class="px-2.5 py-0.5 rounded-[3px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 text-[11px] font-bold border border-purple-200 cursor-pointer">動画・イベント</button>
+                <button type="button" onclick="autoCalApplyPreset('streams_only')" class="px-2.5 py-0.5 rounded-[3px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold border border-emerald-200 cursor-pointer">配信のみ</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-500 mr-1">分類：</span>
+                <div id="autoCalBaseFilters" class="flex flex-wrap gap-1.5"></div>
+                <button type="button" id="autoCalFineToggleBtn" onclick="toggleAutoCalFinePanel()" class="ml-auto px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">＋ 細かい分類 ▾</button>
+              </div>
+              <div id="autoCalFineWrap" class="hidden pt-2 mt-1 border-t border-purple-100/80 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">配信タグ：</span>
+                  <div id="autoCalStreamTagFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">イベント種別：</span>
+                  <div id="autoCalEventTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">動画区分：</span>
+                  <div id="autoCalVideoTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10.5px] font-bold text-slate-500 w-20 shrink-0">リリース種別：</span>
+                  <div id="autoCalReleaseTypeFilters" class="flex flex-wrap gap-1.5 flex-1"></div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1287,7 +1299,7 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=117"></script>
+  <script src="./js/config.js?v=118"></script>
   <script src="./js/charts.js?v=115"></script>
   <script src="./js/sample-data.js?v=116"></script>
   <script src="./js/store.js?v=117"></script>
@@ -1301,12 +1313,12 @@
   <script src="./js/tabs/release.js?v=108"></script>
   <script src="./js/tabs/archive.js?v=117"></script>
   <script src="./js/modals.js?v=117"></script>
-  <script src="./js/tabs/calendar.js?v=117"></script>
+  <script src="./js/tabs/calendar.js?v=118"></script>
   <script src="./js/tabs/explorer.js?v=117"></script>
   <script src="./js/wrapped.js?v=113"></script>
-  <script src="./js/wrapped-workload.js?v=113"></script>
+  <script src="./js/wrapped-workload.js?v=118"></script>
   <script src="./js/main.js?v=108"></script>
-  <script src="./js/create-entry.js?v=117"></script>
+  <script src="./js/create-entry.js?v=118"></script>
   <script>
     (function () {
       try {

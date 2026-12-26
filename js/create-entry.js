@@ -310,27 +310,39 @@
               </div>
             </div>
 
-            <!-- 日付・時刻・配信時間 -->
+            <!-- 日付・時刻・配信時間（全角・半角どちらでも入力可 → 自動で半角に統一） -->
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
               <div id="editDateCol" class="sm:col-span-5">
                 <label id="editFieldDateLabel" class="block font-bold text-slate-600 mb-1">日付</label>
-                <input id="editFieldDate" type="date" onchange="onEditDateChanged()" class="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" />
+                <div class="relative flex items-center">
+                  <input id="editFieldDate" type="text" inputmode="numeric" autocomplete="off" placeholder="2026/12/30" class="w-full pl-2.5 pr-8 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" title="全角・半角どちらでも入力可（例: 2026/12/30, 20261230）" />
+                  <button type="button" onclick="openEditNativePicker('editFieldDate', 'editFieldDateNativePicker', 'date')" class="absolute right-2 text-slate-400 hover:text-purple-600 cursor-pointer p-0.5" title="カレンダーから選択" tabindex="-1">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  </button>
+                  <input id="editFieldDateNativePicker" type="date" tabindex="-1" class="absolute right-1 bottom-1 w-0 h-0 opacity-0 pointer-events-none" onchange="onEditNativePickerChange('editFieldDate', this, 'date')" />
+                </div>
               </div>
               <div id="editTimeCol" class="sm:col-span-3 hidden">
                 <div class="flex items-center justify-between gap-1 mb-1">
                   <label id="editFieldTimeLabel" class="block font-bold text-slate-600">開始時刻</label>
                   <button type="button" id="editClearTimeBtn" onclick="clearEditVideoTime()" class="hidden text-[10px] font-bold text-slate-400 hover:text-rose-600 cursor-pointer">クリア</button>
                 </div>
-                <input id="editFieldTime" type="time" step="60" value="21:00" class="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" />
+                <div class="relative flex items-center">
+                  <input id="editFieldTime" type="text" inputmode="numeric" autocomplete="off" placeholder="21:00" value="21:00" class="w-full pl-2.5 pr-7 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" title="全角・半角どちらでも入力可（例: 21:30, ２１：３０, 2130）" />
+                  <button type="button" onclick="openEditNativePicker('editFieldTime', 'editFieldTimeNativePicker', 'time')" class="absolute right-2 text-slate-400 hover:text-purple-600 cursor-pointer p-0.5" title="時刻を選択" tabindex="-1">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  </button>
+                  <input id="editFieldTimeNativePicker" type="time" step="60" tabindex="-1" class="absolute right-1 bottom-1 w-0 h-0 opacity-0 pointer-events-none" onchange="onEditNativePickerChange('editFieldTime', this, 'time')" />
+                </div>
               </div>
               <div id="editDurationCol" class="sm:col-span-4 hidden">
-                <label class="block font-bold text-slate-600 mb-1" title="1:46:12 のようなテキストをそのまま貼り付け可能です">配信時間 (時:分:秒)</label>
+                <label class="block font-bold text-slate-600 mb-1" title="全角数字や 1:46:12 / １：４６：１２ の一括入力・貼り付けにも対応">配信時間 (時:分:秒)</label>
                 <div class="flex items-center gap-1">
-                  <input id="editDurH" type="number" min="0" max="99" placeholder="0" onpaste="onEditDurationPaste(event)" class="w-full px-1.5 py-1.5 rounded-xl border border-purple-200 text-center font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" title="時間" />
+                  <input id="editDurH" type="text" inputmode="numeric" autocomplete="off" placeholder="0" onpaste="onEditDurationPaste(event)" class="w-full px-1.5 py-1.5 rounded-xl border border-purple-200 text-center font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" title="時間（全角・半角可）" />
                   <span class="font-bold text-slate-400">:</span>
-                  <input id="editDurM" type="number" min="0" max="59" placeholder="00" onpaste="onEditDurationPaste(event)" class="w-full px-1.5 py-1.5 rounded-xl border border-purple-200 text-center font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" title="分" />
+                  <input id="editDurM" type="text" inputmode="numeric" autocomplete="off" placeholder="00" onpaste="onEditDurationPaste(event)" class="w-full px-1.5 py-1.5 rounded-xl border border-purple-200 text-center font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" title="分（全角・半角可）" />
                   <span class="font-bold text-slate-400">:</span>
-                  <input id="editDurS" type="number" min="0" max="59" placeholder="00" onpaste="onEditDurationPaste(event)" class="w-full px-1.5 py-1.5 rounded-xl border border-purple-200 text-center font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" title="秒" />
+                  <input id="editDurS" type="text" inputmode="numeric" autocomplete="off" placeholder="00" onpaste="onEditDurationPaste(event)" class="w-full px-1.5 py-1.5 rounded-xl border border-purple-200 text-center font-mono focus:outline-none focus:ring-2 focus:ring-purple-400" title="秒（全角・半角可）" />
                 </div>
               </div>
             </div>
@@ -506,11 +518,23 @@
                     <label class="block font-bold text-slate-600">終了日（期間記録のみ・任意）</label>
                     <button type="button" onclick="clearEditRecordEndFields()" class="text-[10px] font-bold text-slate-400 hover:text-rose-600 cursor-pointer">クリア</button>
                   </div>
-                  <input id="editFieldRecEndDate" type="date" class="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" />
+                  <div class="relative flex items-center">
+                    <input id="editFieldRecEndDate" type="text" inputmode="numeric" autocomplete="off" placeholder="2026/12/31" class="w-full pl-2.5 pr-8 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" title="全角・半角どちらでも入力可" />
+                    <button type="button" onclick="openEditNativePicker('editFieldRecEndDate', 'editFieldRecEndDateNativePicker', 'date')" class="absolute right-2 text-slate-400 hover:text-purple-600 cursor-pointer p-0.5" title="カレンダーから選択" tabindex="-1">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    </button>
+                    <input id="editFieldRecEndDateNativePicker" type="date" tabindex="-1" class="absolute right-1 bottom-1 w-0 h-0 opacity-0 pointer-events-none" onchange="onEditNativePickerChange('editFieldRecEndDate', this, 'date')" />
+                  </div>
                 </div>
                 <div class="sm:col-span-3">
                   <label class="block font-bold text-slate-600 mb-1">終了時刻（任意）</label>
-                  <input id="editFieldRecEndTime" type="time" step="60" class="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" />
+                  <div class="relative flex items-center">
+                    <input id="editFieldRecEndTime" type="text" inputmode="numeric" autocomplete="off" placeholder="18:00" class="w-full pl-2.5 pr-7 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" title="全角・半角どちらでも入力可（例: 18:00, １８：００, 1800）" />
+                    <button type="button" onclick="openEditNativePicker('editFieldRecEndTime', 'editFieldRecEndTimeNativePicker', 'time')" class="absolute right-2 text-slate-400 hover:text-purple-600 cursor-pointer p-0.5" title="時刻を選択" tabindex="-1">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </button>
+                    <input id="editFieldRecEndTimeNativePicker" type="time" step="60" tabindex="-1" class="absolute right-1 bottom-1 w-0 h-0 opacity-0 pointer-events-none" onchange="onEditNativePickerChange('editFieldRecEndTime', this, 'time')" />
+                  </div>
                 </div>
                 <div class="sm:col-span-4">
                   <label class="block font-bold text-slate-600 mb-1">関連URL（任意）</label>
@@ -630,9 +654,137 @@
     return typeof origIsPasteActive === 'function' ? origIsPasteActive() : false;
   };
 
+  function getEditFormFallbackYear() {
+    const curPrimary = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(el('editFieldDate')?.value || '') : null;
+    if (curPrimary && curPrimary.year) return curPrimary.year;
+    if (typeof isAllYearsSelected === 'function' && !isAllYearsSelected()) {
+      const ys = getSelectedYearsList();
+      if (ys.length) return ys[ys.length - 1];
+    }
+    return new Date().getFullYear();
+  }
+
+  function setEditDateFieldValue(inputId, rawDateStr) {
+    const inp = el(inputId);
+    const picker = el(`${inputId}NativePicker`);
+    if (!inp) return;
+    const parsed = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(rawDateStr, getEditFormFallbackYear()) : null;
+    if (parsed) {
+      inp.value = parsed.slashStr;
+      if (picker) picker.value = parsed.isoKey;
+    } else {
+      const clean = typeof toHalfWidthAscii === 'function' ? toHalfWidthAscii(rawDateStr).trim() : String(rawDateStr || '').trim();
+      inp.value = clean;
+      if (picker) picker.value = '';
+    }
+  }
+
+  function setEditTimeFieldValue(inputId, rawTimeStr) {
+    const inp = el(inputId);
+    const picker = el(`${inputId}NativePicker`);
+    if (!inp) return;
+    const norm = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(rawTimeStr) : String(rawTimeStr || '').trim();
+    inp.value = norm;
+    if (picker) picker.value = norm;
+  }
+
+  function commitDateTextInput(inp, isPrimaryDate = false) {
+    if (!inp) return;
+    const raw = inp.value;
+    if (!String(raw || '').trim()) {
+      inp.value = '';
+      const pk = el(`${inp.id}NativePicker`);
+      if (pk) pk.value = '';
+      if (isPrimaryDate) onEditDateChanged();
+      return;
+    }
+    const parsed = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(raw, getEditFormFallbackYear()) : null;
+    if (parsed) {
+      inp.value = parsed.slashStr;
+      const pk = el(`${inp.id}NativePicker`);
+      if (pk) pk.value = parsed.isoKey;
+      if (isPrimaryDate) onEditDateChanged();
+    } else if (typeof toHalfWidthAscii === 'function') {
+      inp.value = toHalfWidthAscii(raw).trim();
+    }
+  }
+
+  function commitTimeTextInput(inp) {
+    if (!inp) return;
+    const raw = inp.value;
+    if (!String(raw || '').trim()) {
+      inp.value = '';
+      const pk = el(`${inp.id}NativePicker`);
+      if (pk) pk.value = '';
+      return;
+    }
+    const norm = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(raw) : '';
+    if (norm) {
+      inp.value = norm;
+      const pk = el(`${inp.id}NativePicker`);
+      if (pk) pk.value = norm;
+    } else if (typeof toHalfWidthAscii === 'function') {
+      inp.value = toHalfWidthAscii(raw).trim();
+    }
+  }
+
+  function tryApplyCompoundDurationText(rawText) {
+    const s = (typeof toHalfWidthAscii === 'function' ? toHalfWidthAscii(rawText) : String(rawText || '')).trim();
+    if (!s) return false;
+    const colonM = s.match(/^(\d+)\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2}))?$/);
+    if (colonM) {
+      if (el('editDurH')) el('editDurH').value = String(parseInt(colonM[1], 10) || 0);
+      if (el('editDurM')) el('editDurM').value = String(parseInt(colonM[2], 10) || 0);
+      if (el('editDurS')) el('editDurS').value = String(colonM[3] != null ? (parseInt(colonM[3], 10) || 0) : 0);
+      if (currentModalKind === 'stream') renderEditStreamLinkSection();
+      return true;
+    }
+    if (/[時間分秒hms]/i.test(s)) {
+      const unitM = s.match(/^(?:(\d+)\s*(?:時間|h))?\s*(?:(\d+)\s*(?:分|m))?\s*(?:(\d+)\s*(?:秒|s))?$/i);
+      if (unitM && (unitM[1] || unitM[2] || unitM[3])) {
+        if (el('editDurH')) el('editDurH').value = String(parseInt(unitM[1] || '0', 10) || 0);
+        if (el('editDurM')) el('editDurM').value = String(parseInt(unitM[2] || '0', 10) || 0);
+        if (el('editDurS')) el('editDurS').value = String(parseInt(unitM[3] || '0', 10) || 0);
+        if (currentModalKind === 'stream') renderEditStreamLinkSection();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  window.openEditNativePicker = function (textInputId, pickerId, mode) {
+    const inp = el(textInputId);
+    const picker = el(pickerId);
+    if (!picker) return;
+    if (mode === 'date' && inp) {
+      const parsed = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(inp.value, getEditFormFallbackYear()) : null;
+      if (parsed) picker.value = parsed.isoKey;
+    } else if (mode === 'time' && inp) {
+      const norm = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(inp.value) : '';
+      if (norm) picker.value = norm;
+    }
+    try {
+      if (typeof picker.showPicker === 'function') {
+        picker.showPicker();
+        return;
+      }
+    } catch (e) {}
+    picker.click();
+  };
+
+  window.onEditNativePickerChange = function (textInputId, pickerEl, mode) {
+    if (!pickerEl) return;
+    if (mode === 'date') {
+      setEditDateFieldValue(textInputId, pickerEl.value);
+      if (textInputId === 'editFieldDate') onEditDateChanged();
+    } else {
+      setEditTimeFieldValue(textInputId, pickerEl.value);
+    }
+  };
+
   window.clearEditRecordEndFields = function () {
-    if (el('editFieldRecEndDate')) el('editFieldRecEndDate').value = '';
-    if (el('editFieldRecEndTime')) el('editFieldRecEndTime').value = '';
+    setEditDateFieldValue('editFieldRecEndDate', '');
+    setEditTimeFieldValue('editFieldRecEndTime', '');
   };
 
   window.onEditExcludeFlagChanged = function () {
@@ -3532,11 +3684,68 @@
   }
 
   function bindAllStaticMultiPersonInputs() {
+    [['editFieldDate', true], ['editFieldRecEndDate', false]].forEach(([id, isPrimary]) => {
+      const dInp = el(id);
+      if (dInp && !dInp._fwDateBound) {
+        dInp._fwDateBound = true;
+        dInp.addEventListener('compositionend', () => commitDateTextInput(dInp, isPrimary));
+        dInp.addEventListener('blur', () => commitDateTextInput(dInp, isPrimary));
+        dInp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' && !ev.isComposing) {
+            commitDateTextInput(dInp, isPrimary);
+          }
+        });
+      }
+    });
+
+    ['editFieldTime', 'editFieldRecEndTime'].forEach(id => {
+      const tInp = el(id);
+      if (tInp && !tInp._fwTimeBound) {
+        tInp._fwTimeBound = true;
+        tInp.addEventListener('compositionend', () => commitTimeTextInput(tInp));
+        tInp.addEventListener('blur', () => commitTimeTextInput(tInp));
+        tInp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' && !ev.isComposing) {
+            commitTimeTextInput(tInp);
+          }
+        });
+      }
+    });
+
     ['editDurH', 'editDurM', 'editDurS'].forEach(id => {
       const dInp = el(id);
       if (dInp && !dInp._durLinkBound) {
         dInp._durLinkBound = true;
-        dInp.addEventListener('input', () => { if (currentModalKind === 'stream') renderEditStreamLinkSection(); });
+        const sanitizeDurTyping = (finalize) => {
+          if (tryApplyCompoundDurationText(dInp.value)) return;
+          const half = typeof toHalfWidthAscii === 'function' ? toHalfWidthAscii(dInp.value) : dInp.value;
+          const digits = half.replace(/[^0-9]/g, '').slice(0, 3);
+          const nextVal = digits === '' ? '' : (finalize ? String(parseInt(digits, 10) || 0) : digits);
+          if (dInp.value !== nextVal) dInp.value = nextVal;
+          if (currentModalKind === 'stream') renderEditStreamLinkSection();
+        };
+        dInp.addEventListener('input', (ev) => {
+          if (ev.isComposing) {
+            if (currentModalKind === 'stream') renderEditStreamLinkSection();
+            return;
+          }
+          sanitizeDurTyping(false);
+        });
+        dInp.addEventListener('compositionend', () => sanitizeDurTyping(true));
+        dInp.addEventListener('blur', () => sanitizeDurTyping(true));
+        dInp.addEventListener('keydown', (ev) => {
+          if (ev.isComposing) return;
+          if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            const cur = parseInt((typeof toHalfWidthAscii === 'function' ? toHalfWidthAscii(dInp.value) : dInp.value), 10) || 0;
+            const maxV = id === 'editDurH' ? 999 : 59;
+            const next = ev.key === 'ArrowUp' ? Math.min(maxV, cur + 1) : Math.max(0, cur - 1);
+            dInp.value = String(next);
+            if (currentModalKind === 'stream') renderEditStreamLinkSection();
+          } else if (ev.key === 'Enter') {
+            sanitizeDurTyping(true);
+          }
+        });
       }
     });
     bindMultiPersonSuggestEvents(el('editFieldCollab'), getSortedRegisteredCollabEntries, {
@@ -3572,7 +3781,8 @@
   }
 
   function updateStreamLiveTitleSuggestions() {
-    const dateVal = (el('editFieldDate')?.value || '').replace(/-/g, '/');
+    const parsedDt = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(el('editFieldDate')?.value || '', getEditFormFallbackYear()) : null;
+    const dateVal = parsedDt ? parsedDt.slashStr : '';
     const titles = [];
     if (dateVal) {
       (appData.streams || []).forEach(s => {
@@ -3595,10 +3805,16 @@
   // -----------------------------------------------------------------------
   // 5.8 個別配信フォーム内の配信リンク（枠取り直し・つなぎ直し）設定UI
   // -----------------------------------------------------------------------
+  function parseHalfWidthInt(val) {
+    const s = typeof toHalfWidthAscii === 'function' ? toHalfWidthAscii(val) : String(val || '');
+    const digits = s.replace(/[^0-9]/g, '');
+    return digits ? (parseInt(digits, 10) || 0) : 0;
+  }
+
   function getFormInputDurationSeconds() {
-    const durH = Math.max(0, parseInt(el('editDurH')?.value, 10) || 0);
-    const durM = Math.max(0, parseInt(el('editDurM')?.value, 10) || 0);
-    const durS = Math.max(0, parseInt(el('editDurS')?.value, 10) || 0);
+    const durH = Math.max(0, parseHalfWidthInt(el('editDurH')?.value));
+    const durM = Math.max(0, parseHalfWidthInt(el('editDurM')?.value));
+    const durS = Math.max(0, parseHalfWidthInt(el('editDurS')?.value));
     return durH * 3600 + durM * 60 + durS;
   }
 
@@ -3656,9 +3872,8 @@
       ? currentEditTarget.uid
       : '';
     const q = (el('editStreamLinkSearchInput')?.value || '').trim().toLowerCase();
-    const dateRaw = (el('editFieldDate')?.value || '').trim();
-    const dm = dateRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    const baseUtc = dm ? Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3])) : null;
+    const parsedBaseDt = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(el('editFieldDate')?.value || '', getEditFormFallbackYear()) : null;
+    const baseUtc = parsedBaseDt ? Date.UTC(parsedBaseDt.year, parsedBaseDt.month - 1, parsedBaseDt.day) : null;
 
     let candidates = [];
     if (q) {
@@ -3729,13 +3944,9 @@
   window.onEditDurationPaste = function (ev) {
     const cd = ev.clipboardData || window.clipboardData;
     const txt = cd ? (cd.getData('text') || '') : '';
-    const m = txt.trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
-    if (!m) return;
-    ev.preventDefault();
-    el('editDurH').value = String(parseInt(m[1], 10) || 0);
-    el('editDurM').value = String(parseInt(m[2], 10) || 0);
-    el('editDurS').value = String(m[3] != null ? (parseInt(m[3], 10) || 0) : 0);
-    renderEditStreamLinkSection();
+    if (tryApplyCompoundDurationText(txt)) {
+      ev.preventDefault();
+    }
   };
 
   function getQuickTagCandidates(kind) {
@@ -4151,10 +4362,10 @@
     if (mySeq !== _urlAutoFetchSeq) return;
 
     if (info && info.timeStr) {
-      if (el('editFieldTime')) el('editFieldTime').value = info.timeStr;
+      setEditTimeFieldValue('editFieldTime', info.timeStr);
       // 新規登録時または手動取得ボタン押下時は投稿日も反映
       if (el('editFieldDate') && (modalMode === 'create' || isManualClick)) {
-        el('editFieldDate').value = info.dateKey;
+        setEditDateFieldValue('editFieldDate', info.dateKey);
       }
       setUrlFetchStatusUI(`✓ 投稿日時を自動反映しました：${info.dateSlash} ${info.timeStr} (JST / ${info.source})`, 'ok');
       if (isManualClick) showToast(`投稿日時（${info.dateSlash} ${info.timeStr}）を反映しました`);
@@ -4729,7 +4940,14 @@
 
     wrap.querySelectorAll('input[data-sl-order]').forEach(inp => {
       const idx = Number(inp.getAttribute('data-sl-order'));
-      inp.addEventListener('input', () => { slBuilderRows[idx].order = inp.value.trim(); });
+      const syncOrder = (updateDom) => {
+        const half = typeof toHalfWidthAscii === 'function' ? toHalfWidthAscii(inp.value) : inp.value;
+        if (updateDom && inp.value !== half) inp.value = half;
+        if (slBuilderRows[idx]) slBuilderRows[idx].order = half.trim();
+      };
+      inp.addEventListener('input', (ev) => syncOrder(!ev.isComposing));
+      inp.addEventListener('compositionend', () => syncOrder(true));
+      inp.addEventListener('blur', () => syncOrder(true));
     });
     wrap.querySelectorAll('input[data-sl-collab]').forEach(inp => {
       const idx = Number(inp.getAttribute('data-sl-collab'));
@@ -4848,8 +5066,8 @@
 
     const kind = defaultKind || inferDefaultKindFromTab();
 
-    el('editFieldDate').value = prefill.dateKey || getDefaultDateStr();
-    el('editFieldTime').value = prefill.time || (kind === 'stream' ? '21:00' : '');
+    setEditDateFieldValue('editFieldDate', prefill.dateKey || getDefaultDateStr());
+    setEditTimeFieldValue('editFieldTime', prefill.time || (kind === 'stream' ? '21:00' : ''));
     setUrlFetchStatusUI('', '');
     setHidden('ytApiKeyConfigPanel', true);
     el('editDurH').value = '';
@@ -4867,8 +5085,8 @@
     el('editFieldMix').value = '';
     if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
     if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
-    if (el('editFieldRecEndDate')) el('editFieldRecEndDate').value = prefill.endDateKey || '';
-    if (el('editFieldRecEndTime')) el('editFieldRecEndTime').value = prefill.endTime || '';
+    setEditDateFieldValue('editFieldRecEndDate', prefill.endDateKey || '');
+    setEditTimeFieldValue('editFieldRecEndTime', prefill.endTime || '');
     if (el('editFieldRecUrl')) el('editFieldRecUrl').value = '';
     if (el('editFieldNote')) el('editFieldNote').value = prefill.note || '';
     if (el('editFieldCollab')) el('editFieldCollab').value = '';
@@ -4912,9 +5130,9 @@
       el('editFieldPlatform').value = 'YouTube';
     }
     if (kind === 'stream' && !el('editFieldTime').value) {
-      el('editFieldTime').value = '21:00';
+      setEditTimeFieldValue('editFieldTime', '21:00');
     } else if ((kind === 'full' || kind === 'short' || kind === 'record') && el('editFieldTime').value === '21:00') {
-      el('editFieldTime').value = '';
+      setEditTimeFieldValue('editFieldTime', '');
     }
     setUrlFetchStatusUI('', '');
     configureModalFieldsForKind(kind);
@@ -4954,7 +5172,7 @@
     const y = item.year || new Date().getFullYear();
     const m = String(item.month || 1).padStart(2, '0');
     const d = String(item.day || 1).padStart(2, '0');
-    el('editFieldDate').value = `${y}-${m}-${d}`;
+    setEditDateFieldValue('editFieldDate', `${y}/${m}/${d}`);
 
     setUrlFetchStatusUI('', '');
     setHidden('ytApiKeyConfigPanel', true);
@@ -4962,15 +5180,15 @@
       const timePart = (item.dateStr && item.dateStr.includes(' '))
         ? item.dateStr.split(' ')[1]
         : `${String(item.hour || 0).padStart(2, '0')}:00`;
-      el('editFieldTime').value = timePart;
+      setEditTimeFieldValue('editFieldTime', timePart);
       const sec = getStreamSeconds(item);
       el('editDurH').value = String(Math.floor(sec / 3600));
       el('editDurM').value = String(Math.floor((sec % 3600) / 60));
       el('editDurS').value = String(sec % 60);
     } else if (kind === 'full' || kind === 'short') {
-      el('editFieldTime').value = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(item) : '';
+      setEditTimeFieldValue('editFieldTime', typeof extractVideoTimePart === 'function' ? extractVideoTimePart(item) : '');
     } else if (kind === 'record') {
-      el('editFieldTime').value = item.time || '';
+      setEditTimeFieldValue('editFieldTime', item.time || '');
     }
 
     el('editFieldTitle').value = item.title || '';
@@ -4987,12 +5205,13 @@
     el('editFieldMix').value = item.mix || '';
     if (el('editFieldRelUrl')) el('editFieldRelUrl').value = item.url || '';
     if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = item.illustrator || '';
-    if (el('editFieldRecEndDate')) {
-      el('editFieldRecEndDate').value = (item.endYear && item.endMonth && item.endDay)
-        ? `${item.endYear}-${String(item.endMonth).padStart(2, '0')}-${String(item.endDay).padStart(2, '0')}`
-        : '';
-    }
-    if (el('editFieldRecEndTime')) el('editFieldRecEndTime').value = item.endTime || '';
+    setEditDateFieldValue(
+      'editFieldRecEndDate',
+      (item.endYear && item.endMonth && item.endDay)
+        ? `${item.endYear}/${String(item.endMonth).padStart(2, '0')}/${String(item.endDay).padStart(2, '0')}`
+        : ''
+    );
+    setEditTimeFieldValue('editFieldRecEndTime', item.endTime || '');
     if (el('editFieldRecUrl')) el('editFieldRecUrl').value = item.url || '';
     if (el('editFieldNote')) el('editFieldNote').value = item.note || '';
     if (el('editFieldCollab')) el('editFieldCollab').value = item.collab || '';
@@ -5102,16 +5321,18 @@
       }
     }
 
-    const dateRaw = (el('editFieldDate')?.value || '').trim();
-    const dm = dateRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    if (!dm) {
-      showToast('日付を選択してください');
+    const parsedMainDate = typeof parseFormDateYMD === 'function'
+      ? parseFormDateYMD(el('editFieldDate')?.value || '', getEditFormFallbackYear())
+      : null;
+    if (!parsedMainDate) {
+      showToast('有効な日付を入力してください（例: 2026/12/30）');
       el('editFieldDate')?.focus();
       return;
     }
-    const year = Number(dm[1]);
-    const month = Number(dm[2]);
-    const day = Number(dm[3]);
+    setEditDateFieldValue('editFieldDate', parsedMainDate.slashStr);
+    const year = parsedMainDate.year;
+    const month = parsedMainDate.month;
+    const day = parsedMainDate.day;
     const mm = String(month).padStart(2, '0');
     const dd = String(day).padStart(2, '0');
 
@@ -5165,16 +5386,18 @@
     };
 
     if (kind === 'stream') {
-      const timeRaw = (el('editFieldTime')?.value || '21:00').trim();
-      const tm = timeRaw.match(/^(\d{1,2}):(\d{1,2})/);
+      tryApplyCompoundDurationText(el('editDurH')?.value || '');
+      const normStreamTime = (typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldTime')?.value || '') : '') || '21:00';
+      setEditTimeFieldValue('editFieldTime', normStreamTime);
+      const tm = normStreamTime.match(/^(\d{1,2}):(\d{1,2})/);
       const hour = tm ? Math.min(23, Math.max(0, Number(tm[1]))) : 21;
       const minute = tm ? Math.min(59, Math.max(0, Number(tm[2]))) : 0;
       const hh = String(hour).padStart(2, '0');
       const mn = String(minute).padStart(2, '0');
 
-      const durH = Math.max(0, parseInt(el('editDurH')?.value, 10) || 0);
-      const durM = Math.max(0, parseInt(el('editDurM')?.value, 10) || 0);
-      const durS = Math.max(0, parseInt(el('editDurS')?.value, 10) || 0);
+      const durH = Math.max(0, parseHalfWidthInt(el('editDurH')?.value));
+      const durM = Math.max(0, parseHalfWidthInt(el('editDurM')?.value));
+      const durS = Math.max(0, parseHalfWidthInt(el('editDurS')?.value));
       const seconds = durH * 3600 + durM * 60 + durS;
       const hours = Math.round((seconds / 3600) * 1000) / 1000;
       const parsedTags = splitMultiValues(tagsVal);
@@ -5235,7 +5458,7 @@
       }
       appData.loadedFlags.streaming = true;
     } else if (kind === 'full') {
-      const vidTime = typeof normalizeVideoTimeHHMM === 'function' ? normalizeVideoTimeHHMM(el('editFieldTime')?.value || '') : '';
+      const vidTime = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldTime')?.value || '') : (typeof normalizeVideoTimeHHMM === 'function' ? normalizeVideoTimeHHMM(el('editFieldTime')?.value || '') : '');
       const fields = {
         year, month, day,
         dateStr: vidTime ? `${year}/${mm}/${dd} ${vidTime}` : `${year}/${mm}/${dd}`,
@@ -5273,7 +5496,7 @@
       }
       appData.loadedFlags.song = true;
     } else if (kind === 'short') {
-      const vidTime = typeof normalizeVideoTimeHHMM === 'function' ? normalizeVideoTimeHHMM(el('editFieldTime')?.value || '') : '';
+      const vidTime = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldTime')?.value || '') : (typeof normalizeVideoTimeHHMM === 'function' ? normalizeVideoTimeHHMM(el('editFieldTime')?.value || '') : '');
       const shortCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
       const fields = {
         year, month, day,
@@ -5455,15 +5678,9 @@
       appData.loadedFlags.release = true;
     } else if (kind === 'record') {
       if (!Array.isArray(appData.records)) appData.records = [];
-      const timeRaw = (el('editFieldTime')?.value || '').trim();
-      const tm = timeRaw.match(/^(\d{1,2}):(\d{1,2})/);
-      const tStr = tm ? `${String(Math.min(23, Math.max(0, Number(tm[1])))).padStart(2, '0')}:${String(Math.min(59, Math.max(0, Number(tm[2])))).padStart(2, '0')}` : '';
-
-      const endDateRaw = (el('editFieldRecEndDate')?.value || '').trim();
-      const edm = endDateRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-      const endTimeRaw = (el('editFieldRecEndTime')?.value || '').trim();
-      const etm = endTimeRaw.match(/^(\d{1,2}):(\d{1,2})/);
-      const etStr = etm ? `${String(Math.min(23, Math.max(0, Number(etm[1])))).padStart(2, '0')}:${String(Math.min(59, Math.max(0, Number(etm[2])))).padStart(2, '0')}` : '';
+      const tStr = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldTime')?.value || '') : '';
+      const parsedEndDt = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(el('editFieldRecEndDate')?.value || '', year) : null;
+      const etStr = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldRecEndTime')?.value || '') : '';
       const recUrlVal = (el('editFieldRecUrl')?.value || '').trim();
 
       const fields = {
@@ -5475,8 +5692,8 @@
         isExcluded: flagVal
       };
       if (tStr) fields.time = tStr;
-      if (edm) {
-        const ey = Number(edm[1]), em = Number(edm[2]), ed = Number(edm[3]);
+      if (parsedEndDt) {
+        const ey = parsedEndDt.year, em = parsedEndDt.month, ed = parsedEndDt.day;
         if (Date.UTC(ey, em - 1, ed) >= Date.UTC(year, month - 1, day)) {
           fields.endYear = ey;
           fields.endMonth = em;
@@ -5537,10 +5754,9 @@
       el('editFieldUrl').value = '';
       if (el('editFieldOrigUrl')) el('editFieldOrigUrl').value = '';
       setUrlFetchStatusUI('', '');
-      if (kind === 'full' || kind === 'short' || kind === 'record') el('editFieldTime').value = '';
+      if (kind === 'full' || kind === 'short' || kind === 'record') setEditTimeFieldValue('editFieldTime', '');
       if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
-      if (el('editFieldRecEndDate')) el('editFieldRecEndDate').value = '';
-      if (el('editFieldRecEndTime')) el('editFieldRecEndTime').value = '';
+      clearEditRecordEndFields();
       if (el('editFieldRecUrl')) el('editFieldRecUrl').value = '';
       if (el('editFieldRelIllustrator')) el('editFieldRelIllustrator').value = '';
       if (el('editFieldNote')) el('editFieldNote').value = '';

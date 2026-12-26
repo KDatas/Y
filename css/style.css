@@ -1323,19 +1323,61 @@ body.cal-fs-body-lock {
   inset: 0 !important;
   z-index: 45 !important;
   background-color: #ffffff !important;
-  padding: 10px 14px 12px !important;
+  padding: 4px 8px 6px !important;
   margin: 0 !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
+  gap: 4px !important;
   overflow: hidden !important;
 }
 html.dark #tab-calendar.cal-fullscreen-active {
   background-color: #0e0c18 !important;
 }
+#tab-calendar.cal-fullscreen-active #autoCalHeaderOuter {
+  margin: 0 !important;
+  flex-shrink: 0 !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalTopBar {
+  padding-bottom: 3px !important;
+  margin-bottom: 0 !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalPrimaryRow {
+  flex-wrap: nowrap !important;
+}
+#tab-calendar.cal-fullscreen-active #calMonthNavWrap {
+  flex: 1 1 auto !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalFullscreenBtn {
+  display: none !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalToolsDrawer {
+  display: none;
+}
+#tab-calendar.cal-fullscreen-active #autoCalToolsDrawer.cal-fs-drawer-open {
+  display: block !important;
+  position: absolute !important;
+  top: calc(100% + 2px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 40 !important;
+  margin-top: 0 !important;
+  padding: 8px 12px 10px !important;
+  border-radius: 6px !important;
+  background-color: rgba(255, 255, 255, 0.98) !important;
+  border: 1px solid #d8b4fe !important;
+  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22) !important;
+  max-height: 75vh !important;
+  overflow-y: auto !important;
+}
+html.dark #tab-calendar.cal-fullscreen-active #autoCalToolsDrawer.cal-fs-drawer-open {
+  background-color: rgba(22, 18, 38, 0.98) !important;
+  border-color: #4c3a75 !important;
+  box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.68) !important;
+}
 #tab-calendar.cal-fullscreen-active > .sec-table-wrap {
   flex: 1 1 0% !important;
   min-height: 0 !important;
+  margin-top: 0 !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -1343,6 +1385,23 @@ html.dark #tab-calendar.cal-fullscreen-active {
   flex: 1 1 0% !important;
   max-height: none !important;
   height: 100% !important;
+}
+#tab-calendar.cal-fullscreen-active .cal-month-table {
+  min-height: 100%;
+}
+#tab-calendar.cal-fullscreen-active .cal-month-table th.cal-sticky-dow {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+  font-size: 11px !important;
+}
+#tab-calendar.cal-fullscreen-active .cal-table {
+  min-width: 1910px;
+  width: 100%;
+}
+#tab-calendar.cal-fullscreen-active .cal-table th.cal-sticky-month,
+#tab-calendar.cal-fullscreen-active .cal-table th.cal-sticky-corner {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
 }
 
 html.dark .border-fuchsia-200,

@@ -16,6 +16,7 @@ let autoCalFineFilterOpen = false;
 let autoCalThumbPanelOpen = false;
 let autoCalThumbFineOpen = false;
 let autoCalFullscreen = false;
+let autoCalFsToolsOpen = false;
 let autoCalHolidays = {};
 let autoCalHolidaysLoaded = false;
 
@@ -134,34 +135,124 @@ async function autoCalFetchHolidays(targetYear = null) {
   }
 }
 
+function updateAutoCalFsToolsBtnUI() {
+  const toolsBtn = document.getElementById('autoCalFsToolsBtn');
+  const toolsTxt = document.getElementById('autoCalFsToolsBtnText');
+  const toolsBadge = document.getElementById('autoCalFsToolsBadge');
+  const toolsChev = document.getElementById('autoCalFsToolsChevron');
+  const drawer = document.getElementById('autoCalToolsDrawer');
+
+  if (drawer) {
+    drawer.classList.toggle('cal-fs-drawer-open', autoCalFullscreen && autoCalFsToolsOpen);
+  }
+  if (toolsChev) {
+    toolsChev.textContent = autoCalFsToolsOpen ? '▲' : '▼';
+  }
+  if (toolsTxt) {
+    const viewLbl = autoCalViewMode === 'year' ? '年間' : '月間';
+    const styleLbl = autoCalCompactMode ? 'コンパクト' : '通常';
+    toolsTxt.textContent = `${viewLbl}・${styleLbl} ／ 検索・絞込`;
+  }
+
+  const qVal = (document.getElementById('autoCalSearchInput')?.value || '').trim();
+  const fineOff = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size;
+  const filterOffCnt = autoCalHiddenBaseCats.size + fineOff;
+  const activeIndicators = [];
+  if (qVal) activeIndicators.push('検索中');
+  if (filterOffCnt > 0) activeIndicators.push(`${filterOffCnt}件OFF`);
+
+  if (toolsBadge) {
+    if (activeIndicators.length > 0) {
+      toolsBadge.textContent = activeIndicators.join('·');
+      toolsBadge.classList.remove('hidden');
+    } else {
+      toolsBadge.textContent = '';
+      toolsBadge.classList.add('hidden');
+    }
+  }
+  if (toolsBtn) {
+    const hasHighlight = autoCalFsToolsOpen || activeIndicators.length > 0;
+    toolsBtn.className = hasHighlight
+      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0'
+      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0';
+  }
+}
+
+function toggleAutoCalFsTools(evt) {
+  if (evt) evt.stopPropagation();
+  autoCalFsToolsOpen = !autoCalFsToolsOpen;
+  if (!autoCalFsToolsOpen) {
+    autoCalThumbPanelOpen = false;
+    autoCalFilterOpen = false;
+    const tp = document.getElementById('autoCalThumbPanel');
+    const tc = document.getElementById('autoCalThumbChevron');
+    const fp = document.getElementById('autoCalFilterPanel');
+    const fc = document.getElementById('autoCalFilterChevron');
+    if (tp) tp.classList.add('hidden');
+    if (tc) tc.textContent = '▼';
+    if (fp) fp.classList.add('hidden');
+    if (fc) fc.textContent = '▼';
+  }
+  updateAutoCalFsToolsBtnUI();
+}
+
 function syncAutoCalFullscreenUI() {
   const sec = document.getElementById('tab-calendar');
   const btn = document.getElementById('autoCalFullscreenBtn');
   const txt = document.getElementById('autoCalFullscreenText');
   const icExpand = document.getElementById('autoCalFsIconExpand');
   const icShrink = document.getElementById('autoCalFsIconShrink');
+  const fsRight = document.getElementById('autoCalFsRightActions');
 
   if (sec) sec.classList.toggle('cal-fullscreen-active', autoCalFullscreen);
   document.body.classList.toggle('cal-fs-body-lock', autoCalFullscreen);
+
+  if (fsRight) {
+    fsRight.classList.toggle('hidden', !autoCalFullscreen);
+    fsRight.classList.toggle('inline-flex', autoCalFullscreen);
+  }
 
   if (icExpand) icExpand.classList.toggle('hidden', autoCalFullscreen);
   if (icShrink) icShrink.classList.toggle('hidden', !autoCalFullscreen);
   if (txt) txt.textContent = autoCalFullscreen ? '全画面終了' : '全画面';
   if (btn) {
     btn.className = autoCalFullscreen
-      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-700 bg-purple-700 hover:bg-purple-800 text-[11px] font-bold text-white cursor-pointer whitespace-nowrap shrink-0 shadow-sm'
+      ? 'hidden'
       : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0';
   }
+  updateAutoCalFsToolsBtnUI();
 }
 
 function setAutoCalFullscreen(flag) {
   autoCalFullscreen = !!flag;
+  autoCalFsToolsOpen = false;
+  if (autoCalFullscreen) {
+    autoCalThumbPanelOpen = false;
+    autoCalFilterOpen = false;
+    const tp = document.getElementById('autoCalThumbPanel');
+    const tc = document.getElementById('autoCalThumbChevron');
+    const fp = document.getElementById('autoCalFilterPanel');
+    const fc = document.getElementById('autoCalFilterChevron');
+    if (tp) tp.classList.add('hidden');
+    if (tc) tc.textContent = '▼';
+    if (fp) fp.classList.add('hidden');
+    if (fc) fc.textContent = '▼';
+  }
   syncAutoCalFullscreenUI();
 }
 
 function toggleAutoCalFullscreen() {
   setAutoCalFullscreen(!autoCalFullscreen);
 }
+
+document.addEventListener('click', (ev) => {
+  if (!autoCalFullscreen || !autoCalFsToolsOpen) return;
+  const headerOuter = document.getElementById('autoCalHeaderOuter');
+  if (headerOuter && !headerOuter.contains(ev.target)) {
+    autoCalFsToolsOpen = false;
+    updateAutoCalFsToolsBtnUI();
+  }
+});
 
 window.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape' || !autoCalFullscreen) return;
@@ -179,6 +270,11 @@ window.addEventListener('keydown', (ev) => {
   if (em && !em.classList.contains('hidden')) return;
   const wm = document.getElementById('wrappedModal');
   if (wm && !wm.classList.contains('hidden')) return;
+  if (autoCalFsToolsOpen) {
+    autoCalFsToolsOpen = false;
+    updateAutoCalFsToolsBtnUI();
+    return;
+  }
   setAutoCalFullscreen(false);
 });
 
@@ -1273,6 +1369,7 @@ function renderAutoCalBody() {
   container.innerHTML = autoCalViewMode === 'month'
     ? buildAutoCalMonthHtml(autoCalYear, autoCalMonth)
     : buildAutoCalYearHtml(autoCalYear);
+  updateAutoCalFsToolsBtnUI();
 }
 
 function buildAutoCalMonthHtml(year, month) {

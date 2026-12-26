@@ -347,15 +347,119 @@ function cleanSingleLineField(val) {
   return String(val).replace(/[\r\n\u2028\u2029]+/g, ' ').trim();
 }
 
+function toHalfWidthAscii(raw) {
+  if (raw === null || raw === undefined) return '';
+  return String(raw)
+    .normalize('NFKC')
+    .replace(/[：]/g, ':')
+    .replace(/[／]/g, '/')
+    .replace(/[−ー―‐]/g, '-')
+    .replace(/[．。](?=\d)/g, '.')
+    .replace(/\u3000/g, ' ');
+}
+
 function normalizeVideoTimeHHMM(raw) {
-  const s = String(raw || '').trim();
+  const s = toHalfWidthAscii(raw).trim();
   if (!s) return '';
-  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  const m = s.match(/^(\d{1,2}):(\d{1,2})(?::\d{1,2})?$/);
   if (!m) return '';
-  const hh = Number(m[1]);
+  let hh = Number(m[1]);
   const mn = Number(m[2]);
+  if (hh === 24 && mn === 0) hh = 0;
   if (!Number.isFinite(hh) || !Number.isFinite(mn) || hh < 0 || hh > 23 || mn < 0 || mn > 59) return '';
   return `${String(hh).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+}
+
+function normalizeFormTimeInputStr(raw) {
+  let s = toHalfWidthAscii(raw).trim();
+  if (!s) return '';
+  // 「21時30分」「21時」「9時5分」形式
+  const hmJa = s.match(/^(\d{1,2})\s*時(?:\s*(\d{1,2})\s*分?)?$/);
+  if (hmJa) {
+    let hh = Number(hmJa[1]);
+    const mn = hmJa[2] !== undefined ? Number(hmJa[2]) : 0;
+    if (hh === 24 && mn === 0) hh = 0;
+    if (hh >= 0 && hh <= 23 && mn >= 0 && mn <= 59) {
+      return `${String(hh).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+    }
+  }
+  // 「21:30」「21.30」「21-30」「9:5」形式
+  const hmSep = s.match(/^(\d{1,2})[:.\-](\d{1,2})(?:[:.\-]\d{1,2})?$/);
+  if (hmSep) {
+    let hh = Number(hmSep[1]);
+    const mn = Number(hmSep[2]);
+    if (hh === 24 && mn === 0) hh = 0;
+    if (hh >= 0 && hh <= 23 && mn >= 0 && mn <= 59) {
+      return `${String(hh).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+    }
+  }
+  // 「2130」「0930」「930」「21」のような数字のみ入力
+  if (/^\d{1,4}$/.test(s)) {
+    let hh = -1, mn = -1;
+    if (s.length <= 2) {
+      hh = Number(s);
+      mn = 0;
+    } else if (s.length === 3) {
+      hh = Number(s.slice(0, 1));
+      mn = Number(s.slice(1));
+    } else {
+      hh = Number(s.slice(0, 2));
+      mn = Number(s.slice(2));
+    }
+    if (hh === 24 && mn === 0) hh = 0;
+    if (hh >= 0 && hh <= 23 && mn >= 0 && mn <= 59) {
+      return `${String(hh).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+    }
+  }
+  return '';
+}
+
+function parseFormDateYMD(raw, fallbackYear = null) {
+  let s = toHalfWidthAscii(raw).trim();
+  if (!s) return null;
+  let y = 0, m = 0, d = 0;
+  const fullM = s.match(/^(\d{4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})\s*日?$/);
+  if (fullM) {
+    y = Number(fullM[1]);
+    m = Number(fullM[2]);
+    d = Number(fullM[3]);
+  } else if (/^\d{8}$/.test(s)) {
+    y = Number(s.slice(0, 4));
+    m = Number(s.slice(4, 6));
+    d = Number(s.slice(6, 8));
+  } else if (fallbackYear) {
+    const shortM = s.match(/^(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})\s*日?$/);
+    if (shortM) {
+      y = Number(fallbackYear);
+      m = Number(shortM[1]);
+      d = Number(shortM[2]);
+    } else if (/^\d{3,4}$/.test(s)) {
+      y = Number(fallbackYear);
+      m = s.length === 3 ? Number(s.slice(0, 1)) : Number(s.slice(0, 2));
+      d = s.length === 3 ? Number(s.slice(1)) : Number(s.slice(2));
+    }
+  }
+  if (y < 1990 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  const mm = String(m).padStart(2, '0');
+  const dd = String(d).padStart(2, '0');
+  return {
+    year: y,
+    month: m,
+    day: d,
+    isoKey: `${y}-${mm}-${dd}`,
+    slashStr: `${y}/${mm}/${dd}`
+  };
+}
+
+function normalizeHalfWidthDecimalStr(raw) {
+  let s = toHalfWidthAscii(raw).replace(/[^0-9.]/g, '');
+  const dotIdx = s.indexOf('.');
+  if (dotIdx >= 0) {
+    s = s.slice(0, dotIdx + 1) + s.slice(dotIdx + 1).replace(/\./g, '');
+  }
+  return s;
 }
 
 function extractVideoTimePart(v) {
@@ -662,7 +766,7 @@ function buildFlatMonthPillsHtml(counts, totalCount, currentVal, fnName, compact
 }
 
 function parseTrackOrderInput(raw) {
-  const s = String(raw == null ? '' : raw).trim().normalize('NFKC');
+  const s = toHalfWidthAscii(raw == null ? '' : raw).trim();
   if (!s) return null;
   if (/^\d+$/.test(s)) {
     const n = parseInt(s, 10);

@@ -53,9 +53,40 @@ function cloneDefaultCustomSlots() {
 
 function sanitizePositiveInputStr(val, maxVal = 9999) {
   if (val === '' || val === null || val === undefined) return '';
-  const n = Number(val);
+  const norm = typeof normalizeHalfWidthDecimalStr === 'function'
+    ? normalizeHalfWidthDecimalStr(val)
+    : String(val).normalize('NFKC').replace(/[^0-9.]/g, '');
+  if (!norm) return '';
+  const n = Number(norm);
   if (!Number.isFinite(n) || n < 0) return '';
   return String(Math.min(maxVal, n));
+}
+
+function finalizeWorkloadHalfWidthInputEl(inpEl, maxVal = 999) {
+  if (!inpEl) return;
+  const raw = String(inpEl.value == null ? '' : inpEl.value).trim();
+  if (!raw) {
+    inpEl.value = '';
+    return;
+  }
+  const clean = sanitizePositiveInputStr(raw, maxVal);
+  inpEl.value = clean;
+}
+
+function onWorkloadSimInputKeydown(evt, inpEl, stepVal = 1, maxVal = 999) {
+  if (!evt || evt.isComposing || !inpEl) return;
+  if (evt.key === 'ArrowUp' || evt.key === 'ArrowDown') {
+    evt.preventDefault();
+    const cur = parseFloat(sanitizePositiveInputStr(inpEl.value, maxVal)) || 0;
+    const st = Number(stepVal) || 1;
+    const next = evt.key === 'ArrowUp'
+      ? Math.min(maxVal, Math.round((cur + st) * 100) / 100)
+      : Math.max(0, Math.round((cur - st) * 100) / 100);
+    inpEl.value = String(next);
+    inpEl.dispatchEvent(new Event('input', { bubbles: true }));
+  } else if (evt.key === 'Enter') {
+    finalizeWorkloadHalfWidthInputEl(inpEl, maxVal);
+  }
 }
 
 function sanitizeCustomSlots(rawList) {
@@ -667,9 +698,13 @@ function resetWorkloadParams() {
   if (typeof showToast === 'function') showToast('想定時間・その他枠を初期値に戻しました');
 }
 
-function onWorkloadParamInput(paramKey, rawVal) {
+function onWorkloadParamInput(paramKey, rawVal, inpEl = null, evt = null) {
   if (!(paramKey in WORKLOAD_DEFAULT_PARAMS) || paramKey === 'dayBasis' || paramKey === 'customSlots') return;
-  const parsed = parseFloat(rawVal);
+  const norm = typeof normalizeHalfWidthDecimalStr === 'function' ? normalizeHalfWidthDecimalStr(rawVal) : String(rawVal || '').normalize('NFKC');
+  if (inpEl && (!evt || !evt.isComposing) && inpEl.value !== norm && !/[.]$/.test(norm)) {
+    if (rawVal !== norm) inpEl.value = norm;
+  }
+  const parsed = parseFloat(norm);
   workloadSimParams[paramKey] = (!Number.isFinite(parsed) || parsed < 0) ? 0 : Math.min(9999, parsed);
   saveWorkloadSimParams();
 
@@ -680,7 +715,7 @@ function onWorkloadParamInput(paramKey, rawVal) {
   drawWrappedWorkloadCanvas(canvas, data);
 }
 
-function onWorkloadCustomSlotInput(idx, field, rawVal) {
+function onWorkloadCustomSlotInput(idx, field, rawVal, inpEl = null, evt = null) {
   workloadSimParams.customSlots = sanitizeCustomSlots(workloadSimParams.customSlots);
   const slot = workloadSimParams.customSlots[idx];
   if (!slot) return;
@@ -690,8 +725,11 @@ function onWorkloadCustomSlotInput(idx, field, rawVal) {
   } else if (field === 'unit') {
     slot.unit = (rawVal === 'month' || rawVal === 'week' || rawVal === 'day') ? rawVal : 'week';
   } else if (field === 'count' || field === 'hours') {
-    const s = String(rawVal == null ? '' : rawVal).trim();
-    slot[field] = s === '' ? '' : sanitizePositiveInputStr(s, 999);
+    const norm = typeof normalizeHalfWidthDecimalStr === 'function' ? normalizeHalfWidthDecimalStr(rawVal) : String(rawVal == null ? '' : rawVal).trim();
+    if (inpEl && (!evt || !evt.isComposing) && rawVal !== norm && !/[.]$/.test(norm)) {
+      inpEl.value = norm;
+    }
+    slot[field] = norm === '' ? '' : sanitizePositiveInputStr(norm, 999);
   }
   saveWorkloadSimParams();
 
@@ -830,8 +868,8 @@ function renderWorkloadSimBarUI(d) {
             <option value="week" ${slot.unit === 'week' ? 'selected' : ''}>週</option>
             <option value="day" ${slot.unit === 'day' ? 'selected' : ''}>日</option>
           </select>
-          <label class="inline-flex items-center gap-0.5"><input type="number" step="0.5" min="0" max="999" value="${escapeHtml(String(slot.count == null ? '' : slot.count))}" placeholder="-" oninput="onWorkloadCustomSlotInput(${idx}, 'count', this.value)" class="wl-sim-input" style="width:36px; padding:2px 3px;" /><span class="text-[9.5px] text-slate-500 whitespace-nowrap">回×</span></label>
-          <label class="inline-flex items-center gap-0.5"><input type="number" step="0.5" min="0" max="999" value="${escapeHtml(String(slot.hours == null ? '' : slot.hours))}" placeholder="-" oninput="onWorkloadCustomSlotInput(${idx}, 'hours', this.value)" class="wl-sim-input" style="width:38px; padding:2px 3px;" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
+          <label class="inline-flex items-center gap-0.5"><input type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(String(slot.count == null ? '' : slot.count))}" placeholder="-" oninput="onWorkloadCustomSlotInput(${idx}, 'count', this.value, this, event)" oncompositionend="finalizeWorkloadHalfWidthInputEl(this, 999); onWorkloadCustomSlotInput(${idx}, 'count', this.value, this, event)" onblur="finalizeWorkloadHalfWidthInputEl(this, 999); onWorkloadCustomSlotInput(${idx}, 'count', this.value, this, event)" onkeydown="onWorkloadSimInputKeydown(event, this, 0.5, 999)" class="wl-sim-input" style="width:36px; padding:2px 3px;" /><span class="text-[9.5px] text-slate-500 whitespace-nowrap">回×</span></label>
+          <label class="inline-flex items-center gap-0.5"><input type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(String(slot.hours == null ? '' : slot.hours))}" placeholder="-" oninput="onWorkloadCustomSlotInput(${idx}, 'hours', this.value, this, event)" oncompositionend="finalizeWorkloadHalfWidthInputEl(this, 999); onWorkloadCustomSlotInput(${idx}, 'hours', this.value, this, event)" onblur="finalizeWorkloadHalfWidthInputEl(this, 999); onWorkloadCustomSlotInput(${idx}, 'hours', this.value, this, event)" onkeydown="onWorkloadSimInputKeydown(event, this, 0.5, 999)" class="wl-sim-input" style="width:38px; padding:2px 3px;" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
         </div>
       </div>
     `;
@@ -854,7 +892,7 @@ function renderWorkloadSimBarUI(d) {
     </div>`;
 
   const numInp = (paramKey, step, val, subTxt, subTip = '') =>
-    `<span class="text-[10px] text-slate-500 truncate"${subTip ? ` title="${escapeHtml(subTip)}"` : ''}>${escapeHtml(subTxt)}</span><label class="inline-flex items-center gap-1 shrink-0"><input type="number" step="${step}" min="0" max="999" value="${formatParamNum(val)}" oninput="onWorkloadParamInput('${paramKey}', this.value)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>`;
+    `<span class="text-[10px] text-slate-500 truncate"${subTip ? ` title="${escapeHtml(subTip)}"` : ''}>${escapeHtml(subTxt)}</span><label class="inline-flex items-center gap-1 shrink-0"><input type="text" inputmode="decimal" autocomplete="off" value="${formatParamNum(val)}" oninput="onWorkloadParamInput('${paramKey}', this.value, this, event)" oncompositionend="finalizeWorkloadHalfWidthInputEl(this, 999); onWorkloadParamInput('${paramKey}', this.value, this, event)" onblur="finalizeWorkloadHalfWidthInputEl(this, 999); onWorkloadParamInput('${paramKey}', this.value, this, event)" onkeydown="onWorkloadSimInputKeydown(event, this, ${step}, 999)" class="wl-sim-input" /><span class="text-[10px] font-bold text-slate-600">h</span></label>`;
 
   wrap.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -893,8 +931,8 @@ function renderWorkloadSimBarUI(d) {
             <span id="wlSimRes-lesson" class="font-mono text-[9.5px] font-bold text-slate-500 whitespace-nowrap">${formatWorkloadHoursVal(byKey.lesson.hours)}h (${byKey.lesson.pct.toFixed(1)}%)</span>
           </div>
           <div class="flex items-center justify-between gap-1 pt-0.5">
-            <label class="inline-flex items-center gap-0.5"><span class="text-[9.5px] text-slate-500">月</span><input type="number" step="0.5" min="0" max="99" value="${formatParamNum(p.lessonPerMonth)}" oninput="onWorkloadParamInput('lessonPerMonth', this.value)" class="wl-sim-input" style="width:40px;" /><span class="text-[9.5px] text-slate-500">回×</span></label>
-            <label class="inline-flex items-center gap-0.5"><input type="number" step="0.5" min="0" max="99" value="${formatParamNum(p.lessonPerSession)}" oninput="onWorkloadParamInput('lessonPerSession', this.value)" class="wl-sim-input" style="width:40px;" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
+            <label class="inline-flex items-center gap-0.5"><span class="text-[9.5px] text-slate-500">月</span><input type="text" inputmode="decimal" autocomplete="off" value="${formatParamNum(p.lessonPerMonth)}" oninput="onWorkloadParamInput('lessonPerMonth', this.value, this, event)" oncompositionend="finalizeWorkloadHalfWidthInputEl(this, 99); onWorkloadParamInput('lessonPerMonth', this.value, this, event)" onblur="finalizeWorkloadHalfWidthInputEl(this, 99); onWorkloadParamInput('lessonPerMonth', this.value, this, event)" onkeydown="onWorkloadSimInputKeydown(event, this, 0.5, 99)" class="wl-sim-input" style="width:40px;" /><span class="text-[9.5px] text-slate-500">回×</span></label>
+            <label class="inline-flex items-center gap-0.5"><input type="text" inputmode="decimal" autocomplete="off" value="${formatParamNum(p.lessonPerSession)}" oninput="onWorkloadParamInput('lessonPerSession', this.value, this, event)" oncompositionend="finalizeWorkloadHalfWidthInputEl(this, 99); onWorkloadParamInput('lessonPerSession', this.value, this, event)" onblur="finalizeWorkloadHalfWidthInputEl(this, 99); onWorkloadParamInput('lessonPerSession', this.value, this, event)" onkeydown="onWorkloadSimInputKeydown(event, this, 0.5, 99)" class="wl-sim-input" style="width:40px;" /><span class="text-[10px] font-bold text-slate-600">h</span></label>
           </div>
         </div>
         ${customCardsHtml}
