@@ -965,7 +965,7 @@ function getAutoCalYearRawItems(year) {
       collabRaw: relCollabs.join(', '),
       sub: [typeSubText, relCollabs.length ? `参加:${relCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
-      tracksSearch: tracks.map(t => `${t.title} ${t.composer || ''} ${t.isCdOnly ? 'CD限定' : 'デジタル'}`).join(' '),
+      tracksSearch: tracks.map(t => `${t.title} ${t.composer || ''} ${t.comment || ''} ${t.isCdOnly ? 'CD限定' : 'デジタル'}`).join(' '),
       color: baseMeta.color,
       raw: rel,
       _collabSet: new Set(relCollabs)

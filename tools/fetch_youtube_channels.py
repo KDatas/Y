@@ -1295,6 +1295,54 @@ def main():
             save_json_compact(json_path, data)
             print(f"  -> [{ch['key']}] 保存完了: 新規 +{ch_added}件 / 分類・情報更新 {ch_updated}件")
 
+    # 手動登録された外部出演動画など（3チャンネル以外を含む全 youtubeVideos）で投稿時刻が未設定のものをURLから自動補完
+    manual_missing = []
+    for rec in data['youtubeVideos']:
+        if not isinstance(rec, dict):
+            continue
+        if rec.get('time') and rec.get('year'):
+            continue
+        vid = extract_yt_id(rec.get('url') or '')
+        if vid:
+            manual_missing.append((vid, rec))
+
+    if manual_missing:
+        print(f"[手動登録・外部出演動画] 未設定の投稿日時をURLから取得中 ({len(manual_missing)}件)...")
+        uniq_vids = list({vid for vid, _ in manual_missing})
+        manual_meta = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            futs = {pool.submit(fetch_single_video_meta_fast, session, vid): vid for vid in uniq_vids}
+            for fut in concurrent.futures.as_completed(futs):
+                vid, meta = fut.result()
+                if meta:
+                    manual_meta[vid] = meta
+
+        manual_updated = 0
+        for vid, rec in manual_missing:
+            meta = manual_meta.get(vid)
+            if not meta:
+                continue
+            dt = meta['dt']
+            rec['year'] = dt.year
+            rec['month'] = dt.month
+            rec['day'] = dt.day
+            mm = f'{dt.month:02d}'
+            dd = f'{dt.day:02d}'
+            if meta.get('has_time'):
+                t_str = f'{dt.hour:02d}:{dt.minute:02d}'
+                rec['time'] = t_str
+                rec['dateStr'] = f'{dt.year}/{mm}/{dd} {t_str}'
+                rec['sortKey'] = f'{dt.year}{mm}{dd}{dt.hour:02d}{dt.minute:02d}'
+            else:
+                rec['dateStr'] = f'{dt.year}/{mm}/{dd}'
+                rec['sortKey'] = f'{dt.year}{mm}{dd}'
+            if (not rec.get('title') or rec.get('title') == '(無題)') and meta.get('title'):
+                rec['title'] = clean_title_str(meta['title'])
+            manual_updated += 1
+            total_updated += 1
+        if manual_updated > 0:
+            print(f"  -> 手動登録動画の投稿日時を {manual_updated}件 補完しました")
+
     save_json_compact(json_path, data)
 
     shown_by_kind = {'動画': 0, 'Teaser': 0, 'Short': 0}

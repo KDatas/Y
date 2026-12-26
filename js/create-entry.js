@@ -48,6 +48,9 @@
   let currentEditYoutubeKind = '動画';
   let currentEditYoutubeCategory = '';
   let isYoutubeCategoryManual = false;
+  let isYoutubeChannelManual = false;
+  let showAllReleaseTrackComments = false;
+  let _finderBatchTimeFetching = false;
   let _finderCurrentYoutubeFiltered = [];
   let showAllCollabQuickPills = false;
 
@@ -177,7 +180,7 @@
     if (!modal) return;
 
     modal.innerHTML = `
-      <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-purple-100 overflow-hidden" onclick="event.stopPropagation()">
+      <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-purple-100 overflow-hidden" onclick="event.stopPropagation()">
         <!-- ヘッダー：新規登録 ⇄ 既存データ編集 切替 -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-slate-100 bg-purple-50/60 shrink-0">
           <div class="flex flex-wrap items-center gap-2.5">
@@ -237,6 +240,7 @@
                 <input id="finderNoVideoTimeOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>時刻未設定</span>
               </label>
+              <button type="button" id="finderBatchFetchTimeBtn" onclick="batchFetchFinderMissingVideoTimes()" class="hidden px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="時刻未設定の動画URLから投稿時刻（日本時間）を一括取得します">🕒 URLから時刻取得</button>
               <label id="finderNoOrderWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="曲順が入っていない曲を含むセットリスト枠のみ表示">
                 <input id="finderNoOrderOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>曲順未入力</span>
@@ -406,6 +410,7 @@
                   <label id="slBuilderListHeading" class="font-bold text-slate-600">歌唱曲リスト</label>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" id="slBuilderCopyTitleBtn" onclick="fillFirstTrackFromReleaseTitle()" class="hidden px-2 py-0.5 rounded-[3px] border border-fuchsia-200 bg-fuchsia-50 hover:bg-fuchsia-100 text-[10.5px] font-bold text-fuchsia-800 cursor-pointer" title="Single等の場合に上のリリース名を1曲目へコピーします">タイトルを1曲目に反映</button>
+                    <button type="button" id="slBuilderToggleAllCommentsBtn" onclick="toggleAllReleaseTrackComments()" class="hidden px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer" title="全収録曲の曲ごとコメント入力欄を一括で表示・非表示します">💬 曲コメント欄</button>
                     <button type="button" onclick="autoNumberSlBuilderRows()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer" title="上から1, 2, 3...と連番を入力">1から連番</button>
                     <button type="button" onclick="clearSlBuilderOrders()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-bold text-slate-500 cursor-pointer" title="すべての曲順を空欄（曲順なし）にする">曲順クリア</button>
                     <button type="button" onclick="clearAllSlBuilderRows()" class="px-2 py-0.5 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer" title="入力中の曲リストをすべて一括消去して空にします">曲一括消去</button>
@@ -1146,6 +1151,7 @@
     setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
     setHidden('finderNoOrderWrap', kind !== 'setlist');
     setHidden('finderNoVideoTimeWrap', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
+    setHidden('finderBatchFetchTimeBtn', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
     setHidden('finderYtChannelSelect', kind !== 'youtube');
     setHidden('finderYtCategorySelect', kind !== 'youtube');
     setHidden('finderYtExclSelect', kind !== 'youtube');
@@ -3238,7 +3244,7 @@
           item.title, item.dateStr, item.streamTitle, item.type, item.category, item.channel, item.kind, (finderKind === 'youtube' ? getYoutubeDisplayBadgeLabel(item) : ''),
           item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab, item.endDateStr,
           Array.isArray(item.tags) ? item.tags.join(' ') : '',
-          Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'}`).join(' ') : ''
+          Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.comment || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'}`).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -4201,6 +4207,7 @@
       inp.value = list.join(', ');
     } else {
       inp.value = tag;
+      if (currentModalKind === 'youtube') isYoutubeChannelManual = true;
       if (currentModalKind === 'event' && !isEventChannelManual) {
         setEditEventChannel(classifyEventChannel(el('editFieldTitle')?.value || '', tag), false);
       }
@@ -4258,6 +4265,7 @@
   };
 
   window.onEditTagsManualInput = function () {
+    if (currentModalKind === 'youtube') isYoutubeChannelManual = true;
     if (currentModalKind === 'event' && !isEventChannelManual) {
       setEditEventChannel(classifyEventChannel(el('editFieldTitle')?.value || '', el('editFieldTags')?.value || ''), false);
     }
@@ -4462,20 +4470,52 @@
     st.classList.remove('hidden');
   }
 
-  async function fetchTextViaCorsProxies(targetUrl, timeoutMs = 5500) {
-    const proxies = [
-      u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-      u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+  async function fetchJsonWithTimeout(url, timeoutMs = 4800) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' });
+      if (timer) clearTimeout(timer);
+      if (res.ok) return await res.json();
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+    }
+    return null;
+  }
+
+  async function fetchTextViaCorsProxies(targetUrl, timeoutMs = 8500) {
+    const attempts = [
+      {
+        url: u => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
+        isJsonWrap: true
+      },
+      {
+        url: u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+        isJsonWrap: false
+      },
+      {
+        url: u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+        isJsonWrap: false
+      },
+      {
+        url: u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+        isJsonWrap: false
+      }
     ];
-    for (const buildUrl of proxies) {
+    for (const att of attempts) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
       try {
-        const res = await fetch(buildUrl(targetUrl), ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' });
+        const res = await fetch(att.url(targetUrl), ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' });
         if (timer) clearTimeout(timer);
-        if (res.ok) {
+        if (!res.ok) continue;
+        if (att.isJsonWrap) {
+          const j = await res.json();
+          const text = j && typeof j.contents === 'string' ? j.contents : '';
+          if (text && text.length > 60) return text;
+        } else {
           const text = await res.text();
-          if (text && text.length > 40) return text;
+          if (text && text.length > 60) return text;
         }
       } catch (e) {
         if (timer) clearTimeout(timer);
@@ -4486,6 +4526,13 @@
 
   function extractIsoFromYouTubeHtml(htmlText) {
     if (!htmlText) return null;
+    const tm = htmlText.match(/<meta\s+name="title"\s+content="([^"]+)"/i) || htmlText.match(/<title>([^<]+)<\/title>/i);
+    const rawTitle = tm ? tm[1].replace(/\s*-\s*YouTube\s*$/i, '').trim() : '';
+    const chM = htmlText.match(/"ownerChannelName"\s*:\s*"([^"]+)"/) ||
+                htmlText.match(/"author"\s*:\s*"([^"]+)"/) ||
+                htmlText.match(/itemprop="author"[\s\S]{0,180}?itemprop="name"\s+content="([^"]+)"/i);
+    const isLive = /"isLiveContent"\s*:\s*true/.test(htmlText);
+
     const patterns = [
       /"startTimestamp"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
       /"publishDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
@@ -4497,11 +4544,32 @@
       if (m && m[1]) {
         const parts = convertIsoTimestampToJstParts(m[1]);
         if (parts) {
-          const tm = htmlText.match(/<meta\s+name="title"\s+content="([^"]+)"/i);
-          const chM = htmlText.match(/"ownerChannelName"\s*:\s*"([^"]+)"/) || htmlText.match(/itemprop="author"[\s\S]{0,180}?itemprop="name"\s+content="([^"]+)"/i);
-          const isLive = /"isLiveContent"\s*:\s*true/.test(htmlText);
-          return { ...parts, title: tm ? tm[1] : '', channelTitle: chM ? chM[1] : '', isLive, source: 'YouTube' };
+          return { ...parts, hasTime: true, title: rawTitle, channelTitle: chM ? chM[1] : '', isLive, source: 'YouTube' };
         }
+      }
+    }
+    // 時刻なし日付のみしかページ内に存在しない場合のフォールバック
+    const dateOnlyPatterns = [
+      /"publishDate"\s*:\s*"(\d{4})-(\d{2})-(\d{2})"/,
+      /"uploadDate"\s*:\s*"(\d{4})-(\d{2})-(\d{2})"/,
+      /itemprop="(?:datePublished|uploadDate)"\s+content="(\d{4})-(\d{2})-(\d{2})"/i
+    ];
+    for (const re of dateOnlyPatterns) {
+      const dm = htmlText.match(re);
+      if (dm) {
+        const y = Number(dm[1]), mo = Number(dm[2]), da = Number(dm[3]);
+        const mm = String(mo).padStart(2, '0'), dd = String(da).padStart(2, '0');
+        return {
+          year: y, month: mo, day: da,
+          dateKey: `${y}-${mm}-${dd}`,
+          dateSlash: `${y}/${mm}/${dd}`,
+          timeStr: '',
+          hasTime: false,
+          title: rawTitle,
+          channelTitle: chM ? chM[1] : '',
+          isLive,
+          source: 'YouTube'
+        };
       }
     }
     return null;
@@ -4513,43 +4581,81 @@
 
     const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(url) : '';
     if (ytId) {
+      // 1) YouTube Data API v3 キーが設定されている場合は最優先で使用
       const apiKey = getSavedYtApiKey();
       if (apiKey) {
         try {
           const apiUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=${encodeURIComponent(ytId)}&key=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(apiUrl, { cache: 'no-store' });
-          if (res.ok) {
-            const data = await res.json();
-            const item = data && Array.isArray(data.items) && data.items[0];
-            if (item) {
-              const live = item.liveStreamingDetails || {};
-              const snip = item.snippet || {};
-              const iso = live.actualStartTime || live.scheduledStartTime || snip.publishedAt || '';
-              const parts = convertIsoTimestampToJstParts(iso);
-              if (parts) {
-                const hasLive = !!(live.actualStartTime || live.scheduledStartTime);
-                return { ...parts, title: snip.title || '', channelTitle: snip.channelTitle || '', isLive: hasLive, source: 'YouTube API' };
-              }
+          const data = await fetchJsonWithTimeout(apiUrl, 6000);
+          const item = data && Array.isArray(data.items) && data.items[0];
+          if (item) {
+            const live = item.liveStreamingDetails || {};
+            const snip = item.snippet || {};
+            const iso = live.actualStartTime || live.scheduledStartTime || snip.publishedAt || '';
+            const parts = convertIsoTimestampToJstParts(iso);
+            if (parts) {
+              const hasLive = !!(live.actualStartTime || live.scheduledStartTime);
+              return { ...parts, hasTime: true, title: snip.title || '', channelTitle: snip.channelTitle || '', isLive: hasLive, source: 'YouTube API' };
             }
           }
         } catch (e) {}
       }
-      const watchHtml = await fetchTextViaCorsProxies(`https://www.youtube.com/watch?v=${ytId}`);
+
+      // 2) 軽量・CORS対応の公開 Piped Streams JSON API（APIキー不要で ISO 投稿日時＋タイトル＋チャンネル名を高速取得）
+      const pipedBases = [
+        'https://pipedapi.kavin.rocks',
+        'https://pipedapi.adminforge.de',
+        'https://pipedapi.leptons.xyz'
+      ];
+      for (const base of pipedBases) {
+        const pJson = await fetchJsonWithTimeout(`${base}/streams/${encodeURIComponent(ytId)}`, 4500);
+        if (pJson && pJson.uploadDate) {
+          const parts = convertIsoTimestampToJstParts(pJson.uploadDate);
+          if (parts) {
+            return {
+              ...parts,
+              hasTime: true,
+              title: pJson.title || '',
+              channelTitle: pJson.uploader || '',
+              isLive: !!pJson.livestream,
+              source: 'YouTube'
+            };
+          }
+        }
+      }
+
+      // 3) 複数CORSプロキシ経由での YouTube Watch HTML 解析フォールバック
+      const watchHtml = await fetchTextViaCorsProxies(`https://www.youtube.com/watch?v=${ytId}&hl=ja`, 8500);
       const parsedYt = extractIsoFromYouTubeHtml(watchHtml);
       if (parsedYt) return parsedYt;
+
+      // 4) 最終フォールバック：YouTube公式 oEmbed（時刻がブロックされた環境でもタイトル・チャンネル名は補完）
+      const oembed = await fetchJsonWithTimeout(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`, 4000);
+      if (oembed && (oembed.title || oembed.author_name)) {
+        return {
+          timeStr: '',
+          hasTime: false,
+          dateKey: '',
+          dateSlash: '',
+          title: oembed.title || '',
+          channelTitle: oembed.author_name || '',
+          isLive: false,
+          source: 'YouTube oEmbed'
+        };
+      }
       return null;
     }
 
     const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(url) : '';
     if (nicoId) {
-      const xmlText = await fetchTextViaCorsProxies(`https://ext.nicovideo.jp/api/getthumbinfo/${nicoId}`);
+      const xmlText = await fetchTextViaCorsProxies(`https://ext.nicovideo.jp/api/getthumbinfo/${nicoId}`, 7500);
       if (xmlText) {
         const m = xmlText.match(/<first_retrieve>([^<]+)<\/first_retrieve>/i);
         if (m && m[1]) {
           const parts = convertIsoTimestampToJstParts(m[1].trim());
           if (parts) {
             const tm = xmlText.match(/<title>([^<]+)<\/title>/i);
-            return { ...parts, title: tm ? tm[1].trim() : '', source: 'ニコニコ動画' };
+            return { ...parts, hasTime: true, title: tm ? tm[1].trim() : '', source: 'ニコニコ動画' };
           }
         }
       }
@@ -4588,18 +4694,15 @@
     if (btn) btn.disabled = false;
     if (mySeq !== _urlAutoFetchSeq) return;
 
-    if (info && info.timeStr) {
-      setEditTimeFieldValue('editFieldTime', info.timeStr);
-      // 新規登録時または手動取得ボタン押下時は投稿日も反映
-      if (el('editFieldDate') && (modalMode === 'create' || isManualClick)) {
-        setEditDateFieldValue('editFieldDate', info.dateKey);
-      }
+    if (info) {
       if (currentModalKind === 'youtube') {
-        if (info.title && el('editFieldTitle') && (!el('editFieldTitle').value.trim() || isManualClick)) {
+        // タイトルは未入力の時のみ自動入力（手入力済みのタイトルは上書きしない）
+        if (info.title && el('editFieldTitle') && !el('editFieldTitle').value.trim()) {
           const decodedTitle = new DOMParser().parseFromString(info.title, 'text/html').documentElement.textContent || info.title;
           el('editFieldTitle').value = cleanSingleLineField(decodedTitle);
         }
-        if (info.channelTitle && el('editFieldTags') && (modalMode === 'create' || isManualClick)) {
+        // チャンネル名は新規登録かつ手動変更していない場合のみ自動反映
+        if (info.channelTitle && el('editFieldTags') && modalMode === 'create' && !isYoutubeChannelManual) {
           const normCh = normalizeYoutubeChannelName(info.channelTitle);
           el('editFieldTags').value = normCh;
           renderQuickTagPills();
@@ -4610,20 +4713,88 @@
             title: curTitle,
             url: rawUrl,
             channel: el('editFieldTags')?.value || '',
-            kind: rawUrl.toLowerCase().includes('/shorts/') ? 'Short' : (rawUrl.toLowerCase().includes('/live/') ? '配信' : '動画')
+            kind: rawUrl.toLowerCase().includes('/shorts/') ? 'Short' : (info.isLive || rawUrl.toLowerCase().includes('/live/') ? '配信' : '動画')
           });
           setEditYoutubeKind(autoRes.category || autoRes.kind, false);
         }
       }
-      setUrlFetchStatusUI(`✓ 投稿日時を自動反映しました：${info.dateSlash} ${info.timeStr} (JST / ${info.source})`, 'ok');
-      if (isManualClick) showToast(`投稿日時（${info.dateSlash} ${info.timeStr}）を反映しました`);
-    } else {
-      setUrlFetchStatusUI(
-        'ブラウザ経由での自動取得が制限されました。時刻を手入力するか、保存後に「動画投稿時刻を自動取得.bat」を実行すると自動で補完されます。',
-        'warn'
-      );
+
+      if (info.timeStr) {
+        setEditTimeFieldValue('editFieldTime', info.timeStr);
+        if (info.dateKey && el('editFieldDate') && (modalMode === 'create' || isManualClick)) {
+          setEditDateFieldValue('editFieldDate', info.dateKey);
+        }
+        setUrlFetchStatusUI(`✓ 投稿日時を自動反映しました：${info.dateSlash} ${info.timeStr} (JST / ${info.source})`, 'ok');
+        if (isManualClick) showToast(`投稿日時（${info.dateSlash} ${info.timeStr}）を反映しました`);
+        return;
+      }
+
+      if (info.dateKey && el('editFieldDate') && (modalMode === 'create' || isManualClick)) {
+        setEditDateFieldValue('editFieldDate', info.dateKey);
+        setUrlFetchStatusUI(
+          `日付（${info.dateSlash}）を反映しました。時刻（HH:MM）はブラウザ経由で制限されたため、手入力するか保存後に「動画投稿時刻を自動取得.bat」を実行すると自動補完されます。`,
+          'warn'
+        );
+        return;
+      }
     }
+
+    setUrlFetchStatusUI(
+      'ブラウザ経由での時刻取得が制限されました。時刻を手入力するか、保存後に「動画投稿時刻を自動取得.bat」（または YouTubeチャンネル動画を取得.bat）を実行するとURLから自動補完されます。',
+      'warn'
+    );
   }
+
+  window.batchFetchFinderMissingVideoTimes = async function () {
+    if (_finderBatchTimeFetching) return;
+    if (finderKind !== 'youtube' && finderKind !== 'full' && finderKind !== 'short') return;
+    const mapKey = { full: 'fullVideos', short: 'shortVideos', youtube: 'youtubeVideos' }[finderKind];
+    const arr = (appData && Array.isArray(appData[mapKey])) ? appData[mapKey] : [];
+    const targets = arr.filter(v => {
+      if (!v || !v.url) return false;
+      if (extractVideoTimePart(v) !== '') return false;
+      return !!(extractYouTubeVideoId(v.url) || extractNicoVideoIdWithPrefix(v.url));
+    });
+
+    if (!targets.length) {
+      showToast('URLが登録されていて時刻が未設定の動画はありません');
+      return;
+    }
+
+    _finderBatchTimeFetching = true;
+    const btn = el('finderBatchFetchTimeBtn');
+    const origText = btn ? btn.textContent : '🕒 URLから時刻取得';
+    let updated = 0;
+
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const v = targets[i];
+        if (btn) btn.textContent = `取得中 (${i + 1}/${targets.length})...`;
+        const info = await fetchVideoPublishInfoFromUrl(v.url);
+        if (info && info.timeStr) {
+          v.year = info.year;
+          v.month = info.month;
+          v.day = info.day;
+          v.time = info.timeStr;
+          syncVideoDateTimeFields(v);
+          updated += 1;
+        }
+      }
+      if (updated > 0) {
+        saveStateToLocal();
+        refreshYearSelectors();
+        renderAll();
+        markPendingChanges(updated);
+        renderEditFinderList();
+        showToast(`✓ ${updated}件の投稿時刻をURLから取得して反映しました`);
+      } else {
+        showToast('⚠️ ブラウザ経由の取得が制限されました。「動画投稿時刻を自動取得.bat」を実行すると確実に取得できます');
+      }
+    } finally {
+      _finderBatchTimeFetching = false;
+      if (btn) btn.textContent = origText;
+    }
+  };
 
   window.onEditVideoUrlInput = function () {
     if (currentModalKind === 'youtube') {
@@ -4711,6 +4882,7 @@
       builderHeading.textContent = kind === 'release' ? '収録曲' : '歌唱曲リスト';
     }
     setHidden('slBuilderCopyTitleBtn', kind !== 'release');
+    setHidden('slBuilderToggleAllCommentsBtn', kind !== 'release');
 
     const titleLabels = {
       stream:  ['配信タイトル', '例：【雑談】夜まったり雑談枠'],
@@ -5015,7 +5187,8 @@
   }
 
   function resetSlBuilder(defaultCount = 3) {
-    slBuilderRows = Array.from({ length: defaultCount }, (_, idx) => ({ _uid: '', order: currentModalKind === 'release' ? String(idx + 1) : '', title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false }));
+    showAllReleaseTrackComments = false;
+    slBuilderRows = Array.from({ length: defaultCount }, (_, idx) => ({ _uid: '', order: currentModalKind === 'release' ? String(idx + 1) : '', title: '', composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false }));
     renderSlBuilderRows();
   }
 
@@ -5036,7 +5209,7 @@
     const quoted = raw.match(/「([^」]+)」/);
     const songTitle = quoted ? quoted[1].trim() : raw;
     if (!slBuilderRows.length) {
-      slBuilderRows.push({ _uid: '', order: '1', title: songTitle, composer: '', collab: '', isOneChorus: false, isCdOnly: false });
+      slBuilderRows.push({ _uid: '', order: '1', title: songTitle, composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false });
     } else {
       slBuilderRows[0].title = songTitle;
       if (!String(slBuilderRows[0].order || '').trim()) slBuilderRows[0].order = '1';
@@ -5089,7 +5262,7 @@
         if (nk && cat.byNorm[nk]) t = cat.byNorm[nk];
       }
       const ord = item.order || (currentModalKind === 'release' && overwrite ? String(idx + 1) : '');
-      return { _uid: '', order: ord, title: t, composer: '', collab: '', isOneChorus: false, isCdOnly: false };
+      return { _uid: '', order: ord, title: t, composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false };
     });
     if (overwrite) {
       slBuilderRows = mapped;
@@ -5113,7 +5286,7 @@
       const prevOrd = String(slBuilderRows[slBuilderRows.length - 1].order || '').trim();
       if (/^\d+$/.test(prevOrd)) nextOrd = String(parseInt(prevOrd, 10) + 1);
     }
-    slBuilderRows.push({ _uid: '', order: nextOrd || (currentModalKind === 'release' ? String(slBuilderRows.length + 1) : ''), title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false });
+    slBuilderRows.push({ _uid: '', order: nextOrd || (currentModalKind === 'release' ? String(slBuilderRows.length + 1) : ''), title: '', composer: '', collab: '', comment: '', showComment: showAllReleaseTrackComments, isOneChorus: false, isCdOnly: false });
     renderSlBuilderRows();
     if (focusNew) {
       const inputs = document.querySelectorAll('#slBuilderRowsWrap input[data-sl-title]');
@@ -5135,12 +5308,36 @@
   window.removeSlBuilderRow = function (idx) {
     const wasSeq = isSequentialNumericOrders(slBuilderRows);
     if (slBuilderRows.length <= 1) {
-      slBuilderRows[0] = { _uid: '', order: currentModalKind === 'release' ? '1' : '', title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false };
+      slBuilderRows[0] = { _uid: '', order: currentModalKind === 'release' ? '1' : '', title: '', composer: '', collab: '', comment: '', showComment: showAllReleaseTrackComments, isOneChorus: false, isCdOnly: false };
     } else {
       slBuilderRows.splice(idx, 1);
       if (wasSeq) slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
     }
     renderSlBuilderRows();
+  };
+
+  window.toggleAllReleaseTrackComments = function () {
+    showAllReleaseTrackComments = !showAllReleaseTrackComments;
+    slBuilderRows.forEach(r => {
+      if (r) r.showComment = showAllReleaseTrackComments || !!String(r.comment || '').trim();
+    });
+    renderSlBuilderRows();
+  };
+
+  window.toggleSlBuilderRowComment = function (idx) {
+    if (!slBuilderRows[idx]) return;
+    const currentlyShown = !!(slBuilderRows[idx].showComment || showAllReleaseTrackComments || String(slBuilderRows[idx].comment || '').trim());
+    if (currentlyShown && !String(slBuilderRows[idx].comment || '').trim()) {
+      slBuilderRows[idx].showComment = false;
+      if (showAllReleaseTrackComments) showAllReleaseTrackComments = false;
+    } else {
+      slBuilderRows[idx].showComment = !slBuilderRows[idx].showComment;
+    }
+    renderSlBuilderRows();
+    if (slBuilderRows[idx].showComment) {
+      const cInp = document.querySelector(`#slBuilderRowsWrap input[data-sl-comment="${idx}"]`);
+      if (cInp) cInp.focus();
+    }
   };
 
   window.setSlBuilderRowCdOnly = function (idx, flag) {
@@ -5172,33 +5369,53 @@
     closeSongSuggestDropdown();
 
     const isReleaseMode = currentModalKind === 'release';
-    wrap.innerHTML = slBuilderRows.map((row, idx) => `
-      <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-        <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="${isReleaseMode ? 'Tr.' : '曲順'}" class="w-11 sm:w-12 px-1 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="${isReleaseMode ? 'トラック番号（例: 1, 2, Disc2-1）' : '曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）'}" />
-        <div class="relative flex-1 min-w-[125px]">
-          <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
+    const allCmtBtn = el('slBuilderToggleAllCommentsBtn');
+    if (allCmtBtn && isReleaseMode) {
+      allCmtBtn.textContent = showAllReleaseTrackComments ? '💬 曲コメント欄を閉じる' : '💬 曲コメント欄';
+      allCmtBtn.className = showAllReleaseTrackComments
+        ? 'px-2 py-0.5 rounded-[3px] border border-purple-700 bg-purple-700 text-[10.5px] font-bold text-white cursor-pointer'
+        : 'px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer';
+    }
+
+    wrap.innerHTML = slBuilderRows.map((row, idx) => {
+      const hasComment = !!String(row.comment || '').trim();
+      const showCommentRow = isReleaseMode && (hasComment || !!row.showComment || showAllReleaseTrackComments);
+      return `
+      <div class="space-y-1">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+          <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="${isReleaseMode ? 'Tr.' : '曲順'}" class="w-10 sm:w-11 px-1 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="${isReleaseMode ? 'トラック番号（例: 1, 2, Disc2-1）' : '曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）'}" />
+          <div class="relative flex-1 min-w-[115px]">
+            <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
+          </div>
+          <div data-sl-status="${idx}" class="shrink-0">${buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
+          ${isReleaseMode
+            ? `<div class="relative w-20 sm:w-24 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
+            : ''}
+          <div class="relative w-20 sm:w-24 shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
+          ${isReleaseMode
+            ? `<div class="tr-ed-wrap shrink-0" title="この曲の収録形態（デジタル配信あり / CD限定）">
+                <button type="button" data-sl-ed-dig="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, false)" class="tr-ed-btn ${!row.isCdOnly ? 'tr-ed-dig-on' : 'tr-ed-off'}">デジタル</button>
+                <button type="button" data-sl-ed-cd="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, true)" class="tr-ed-btn ${row.isCdOnly ? 'tr-ed-cd-on' : 'tr-ed-off'}">CD限定</button>
+              </div>
+              <button type="button" data-sl-cmt-btn="${idx}" onclick="toggleSlBuilderRowComment(${idx})" class="px-1.5 py-1 rounded-[3px] border ${hasComment ? 'border-purple-400 bg-purple-100 text-purple-800' : (showCommentRow ? 'border-purple-300 bg-purple-50 text-purple-700' : 'border-slate-200 bg-white text-slate-400 hover:text-purple-700 hover:border-purple-200')} text-[10.5px] font-bold cursor-pointer shrink-0 transition" title="この曲のコメント・メモを入力">${hasComment ? '💬済' : '💬'}</button>`
+            : `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
+                <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
+                <span>ワンコーラス</span>
+              </label>`}
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button type="button" onclick="moveSlBuilderRow(${idx}, -1)" class="w-5 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="上へ">↑</button>
+            <button type="button" onclick="moveSlBuilderRow(${idx}, 1)" class="w-5 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="下へ">↓</button>
+            <button type="button" onclick="removeSlBuilderRow(${idx})" class="w-5 h-6 rounded-[3px] hover:bg-rose-50 text-slate-400 hover:text-rose-600 font-bold text-xs cursor-pointer" title="行を削除">×</button>
+          </div>
         </div>
-        <div data-sl-status="${idx}" class="shrink-0">${buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
-        ${isReleaseMode
-          ? `<div class="relative w-24 sm:w-28 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
-          : ''}
-        <div class="relative w-24 sm:w-28 shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
-        ${isReleaseMode
-          ? `<div class="tr-ed-wrap shrink-0" title="この曲の収録形態（デジタル配信あり / CD限定）">
-              <button type="button" data-sl-ed-dig="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, false)" class="tr-ed-btn ${!row.isCdOnly ? 'tr-ed-dig-on' : 'tr-ed-off'}">デジタル</button>
-              <button type="button" data-sl-ed-cd="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, true)" class="tr-ed-btn ${row.isCdOnly ? 'tr-ed-cd-on' : 'tr-ed-off'}">CD限定</button>
+        ${showCommentRow
+          ? `<div class="pl-11 sm:pl-12 pr-1 flex items-center gap-1.5">
+              <span class="text-[10px] font-bold text-purple-500 shrink-0">└ コメント:</span>
+              <input type="text" data-sl-comment="${idx}" value="${escapeHtml(String(row.comment || ''))}" placeholder="この曲のコメント・ライナーノーツ・収録メモを入力（任意）..." class="flex-1 min-w-0 px-2.5 py-1 rounded-[3px] border border-purple-200/90 bg-purple-50/30 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
             </div>`
-          : `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
-              <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
-              <span>ワンコーラス</span>
-            </label>`}
-        <div class="flex items-center gap-0.5 shrink-0">
-          <button type="button" onclick="moveSlBuilderRow(${idx}, -1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="上へ">↑</button>
-          <button type="button" onclick="moveSlBuilderRow(${idx}, 1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="下へ">↓</button>
-          <button type="button" onclick="removeSlBuilderRow(${idx})" class="w-6 h-6 rounded-[3px] hover:bg-rose-50 text-slate-400 hover:text-rose-600 font-bold text-xs cursor-pointer" title="行を削除">×</button>
-        </div>
-      </div>
-    `).join('');
+          : ''}
+      </div>`;
+    }).join('');
 
     wrap.querySelectorAll('input[data-sl-order]').forEach(inp => {
       const idx = Number(inp.getAttribute('data-sl-order'));
@@ -5236,6 +5453,19 @@
     wrap.querySelectorAll('input[data-sl-onechorus]').forEach(chk => {
       const idx = Number(chk.getAttribute('data-sl-onechorus'));
       chk.addEventListener('change', () => { slBuilderRows[idx].isOneChorus = !!chk.checked; });
+    });
+    wrap.querySelectorAll('input[data-sl-comment]').forEach(inp => {
+      const idx = Number(inp.getAttribute('data-sl-comment'));
+      inp.addEventListener('input', () => {
+        if (!slBuilderRows[idx]) return;
+        slBuilderRows[idx].comment = inp.value;
+        const cBtn = wrap.querySelector(`button[data-sl-cmt-btn="${idx}"]`);
+        if (cBtn) {
+          const hasC = !!inp.value.trim();
+          cBtn.textContent = hasC ? '💬済' : '💬';
+          cBtn.className = `px-1.5 py-1 rounded-[3px] border ${hasC ? 'border-purple-400 bg-purple-100 text-purple-800' : 'border-purple-300 bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer shrink-0 transition`;
+        }
+      });
     });
 
     const titleInputs = wrap.querySelectorAll('input[data-sl-title]');
@@ -5357,6 +5587,7 @@
     isEventChannelManual = false;
     isShortExcludeManual = false;
     isYoutubeCategoryManual = false;
+    isYoutubeChannelManual = false;
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
     editingStreamLinkedUids.clear();
@@ -5390,6 +5621,7 @@
     isEventChannelManual = false;
     isShortExcludeManual = false;
     isYoutubeCategoryManual = false;
+    isYoutubeChannelManual = false;
     if (kind === 'event') setEditEventChannel('リアル', false);
     if (kind === 'youtube') setEditYoutubeKind('動画', false);
     if ((kind === 'full' || kind === 'short') && !el('editFieldPlatform').value.trim()) {
@@ -5487,6 +5719,7 @@
     isEventChannelManual = true;
     isShortExcludeManual = true;
     isYoutubeCategoryManual = !!(item && item.manualCategory);
+    isYoutubeChannelManual = true;
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
 
@@ -5524,18 +5757,24 @@
       el('editFieldTags').value = item.type || 'Album';
       el('editFieldFlag').checked = !!item.isExcluded;
       currentEditThumbValue = String(item.thumb || '').trim();
+      showAllReleaseTrackComments = false;
       const rawTracks = Array.isArray(item.tracks) ? item.tracks : [];
       slBuilderRows = rawTracks.length
-        ? rawTracks.map((tr, idx) => ({
-            _uid: '',
-            order: tr.order !== undefined && tr.order !== null ? String(tr.order) : String(idx + 1),
-            title: cleanSingleLineField(tr.title),
-            composer: cleanSingleLineField(tr.composer),
-            collab: cleanSingleLineField(tr.collab),
-            isOneChorus: false,
-            isCdOnly: !!tr.isCdOnly
-          }))
-        : [{ _uid: '', order: '1', title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false }];
+        ? rawTracks.map((tr, idx) => {
+            const cmt = cleanSingleLineField(tr.comment || tr.note);
+            return {
+              _uid: '',
+              order: tr.order !== undefined && tr.order !== null ? String(tr.order) : String(idx + 1),
+              title: cleanSingleLineField(tr.title),
+              composer: cleanSingleLineField(tr.composer),
+              collab: cleanSingleLineField(tr.collab),
+              comment: cmt,
+              showComment: !!cmt,
+              isOneChorus: false,
+              isCdOnly: !!tr.isCdOnly
+            };
+          })
+        : [{ _uid: '', order: '1', title: '', composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false }];
     } else if (kind === 'youtube') {
       el('editFieldTags').value = normalizeYoutubeChannelName(item.channel);
       setEditYoutubeKind(item.category || normalizeYoutubeVideoKind(item.kind, item.url, item.title, item.category), false);
@@ -5578,6 +5817,7 @@
           title: String(r.title || '').replace(/[\r\n]+/g, ' ').trim(),
           order: parseTrackOrderInput(r.order) ?? (kind === 'release' ? (rIdx + 1) : null),
           composer: cleanSingleLineField(r.composer || ''),
+          comment: cleanSingleLineField(r.comment || ''),
           note: cleanSingleLineField(r.note || ''),
           collab: Array.from(new Set(splitPersonNames(String(r.collab || '').trim() || (kind === 'setlist' ? sessionCollabDefault : '')).filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', '),
           isOneChorus: !!r.isOneChorus,
@@ -5923,6 +6163,7 @@
         };
         if (r.composer) tr.composer = r.composer;
         if (r.collab) tr.collab = r.collab;
+        if (r.comment) tr.comment = r.comment;
         if (r.isCdOnly) tr.isCdOnly = true;
         return tr;
       });

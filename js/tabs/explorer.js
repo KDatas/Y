@@ -436,9 +436,11 @@ function buildExplorerSongCatalog() {
       grp.allTitlesSet.add(t);
       const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
       const trCollabs = splitPersonNames(tr.collab || '').map(p => p.trim()).filter(p => !isExplorerSelfPerson(p));
+      const trCmt = cleanSingleLineField(tr.comment || '');
       const existing = grp.releaseEntries.find(x => x.release._uid === rel._uid);
       if (existing) {
         if (ordLbl && !existing.orderLabels.includes(ordLbl)) existing.orderLabels.push(ordLbl);
+        if (trCmt && !existing.trackComments.includes(trCmt)) existing.trackComments.push(trCmt);
         if (tr.isCdOnly) existing.hasCdOnly = true;
         else existing.hasDigital = true;
         trCollabs.forEach(p => {
@@ -450,6 +452,7 @@ function buildExplorerSongCatalog() {
           track: tr,
           orderLabels: ordLbl ? [ordLbl] : [],
           trackCollabs: [...trCollabs],
+          trackComments: trCmt ? [trCmt] : [],
           hasCdOnly: !!tr.isCdOnly,
           hasDigital: !tr.isCdOnly
         });
@@ -507,7 +510,7 @@ function buildExplorerSongCatalog() {
       grp.hasFull ? 'full mv' : '',
       grp.hasShort ? 'short shorts' : '',
       grp.hasRelease ? 'release album single ep リリース 収録' : '',
-      ...grp.releaseEntries.map(e => `${e.release.title || ''} ${e.release.type || ''} ${e.release.dateStr || ''} ${e.hasCdOnly ? 'cd限定 cdのみ' : ''} ${e.hasDigital ? 'デジタル 配信' : ''}`),
+      ...grp.releaseEntries.map(e => `${e.release.title || ''} ${e.release.type || ''} ${e.release.dateStr || ''} ${(e.trackComments || []).join(' ')} ${e.hasCdOnly ? 'cd限定 cdのみ' : ''} ${e.hasDigital ? 'デジタル 配信' : ''}`),
       ...grp.fullVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.type || ''} ${v.platform || ''} ${v.note || ''}`),
       ...grp.shortVideos.map(v => `${v.title || ''} ${v.dateStr || ''} ${v.category || ''} ${v.platform || ''} ${v.note || ''}`),
       ...grp.setlistRows.map(r => `${r.streamTitle || ''} ${r.dateStr || ''} ${r.trackOrder || ''} ${r.note || ''}`)
@@ -1533,7 +1536,7 @@ function buildExplorerSongDetailHtml(song) {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${releaseEntries.map(({ release: rel, track: tr, orderLabels, trackCollabs, hasCdOnly, hasDigital }) => {
+                ${releaseEntries.map(({ release: rel, track: tr, orderLabels, trackCollabs, trackComments, hasCdOnly, hasDigital }) => {
                   const excl = !!rel.isExcluded;
                   const cleanRelTitle = cleanSingleLineField(rel.title || '(無題)');
                   const relUrl = String(rel.url || '').trim();
@@ -1550,6 +1553,9 @@ function buildExplorerSongDetailHtml(song) {
                   const songTrackCollabStr = (Array.isArray(trackCollabs) && trackCollabs.length)
                     ? trackCollabs.join(', ')
                     : (tr && tr.collab ? tr.collab : '');
+                  const trCommentStr = (Array.isArray(trackComments) && trackComments.length)
+                    ? trackComments.join(' / ')
+                    : cleanSingleLineField((tr && tr.comment) || '');
                   const metaLine1 = [
                     tr && tr.composer ? `Music: ${tr.composer}` : '',
                     rel.illustrator ? `Illust: ${rel.illustrator}` : ''
@@ -1569,11 +1575,14 @@ function buildExplorerSongDetailHtml(song) {
                         ${edBadgesHtml}
                       </div>
                     </td>
-                    <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">${titleCell}</td>
+                    <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">
+                      <div>${titleCell}</div>
+                      ${trCommentStr ? `<div class="mt-0.5 px-1.5 py-0.5 rounded-[2px] rel-track-comment-box text-[10.5px] font-normal leading-snug break-words">${escapeHtml(trCommentStr)}</div>` : ''}
+                    </td>
                     <td class="py-1.5 px-2 text-slate-600 whitespace-nowrap">
                       ${metaLine1 ? `<div class="truncate max-w-[16rem]" title="${escapeHtml(metaLine1)}">${escapeHtml(metaLine1)}</div>` : ''}
                       ${metaLine2 ? `<div class="text-[10px] text-slate-400 truncate max-w-[16rem] ${metaLine1 ? 'mt-0.5' : ''}" title="${escapeHtml(metaLine2)}">${escapeHtml(metaLine2)}</div>` : ''}
-                      ${(!metaLine1 && !metaLine2) ? '<span class="text-slate-300">-</span>' : ''}
+                      ${(!metaLine1 && !metaLine2 && !trCommentStr) ? '<span class="text-slate-300">-</span>' : ''}
                     </td>
                   </tr>`;
                 }).join('')}

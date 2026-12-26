@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=119" />
+  <link rel="stylesheet" href="./css/style.css?v=125" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -129,8 +129,8 @@
     </section>
 
     <!-- タブナビゲーション（下線で区分・右端にハイライト切替を同一行配置） -->
-    <nav class="sec-divider-b flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5">
-      <div class="nav-tabs-bar flex flex-wrap md:flex-nowrap items-center min-w-0">
+    <nav class="sec-divider-b flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+      <div class="nav-tabs-bar flex flex-wrap md:flex-nowrap items-center md:flex-1 min-w-0">
         <button type="button" id="tabBtn-overview" onclick="switchTab('overview')" class="nav-tab-on">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>
           <span>年間推移</span>
@@ -173,7 +173,7 @@
         </button>
       </div>
 
-      <div class="flex items-center py-1 md:py-0 ml-auto shrink-0">
+      <div class="flex items-center py-1 md:py-0 md:pl-1.5 ml-auto shrink-0 relative z-10">
         <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer whitespace-nowrap" title="ハイライト表示切替">
           <span>ハイライト</span><span id="kpiToggleChevron" class="text-[9px] opacity-80">▲</span>
         </button>
@@ -868,7 +868,7 @@
             <button type="button" id="relJkColBtn-6" onclick="setReleaseJacketCols(6)" class="seg-sm-off">小</button>
           </div>
 
-          <input id="releaseSearchInput" type="text" oninput="renderReleaseBodyOnly()" placeholder="タイトル・収録曲・クレジット検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-44 sm:w-56" />
+          <input id="releaseSearchInput" type="text" oninput="renderReleaseBodyOnly()" placeholder="タイトル・収録曲・コメント検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-44 sm:w-56" />
           <button type="button" id="sortBtn-release" onclick="toggleSortOrder('release')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
         </div>
       </div>
@@ -1386,7 +1386,7 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=123"></script>
+  <script src="./js/config.js?v=125"></script>
   <script src="./js/charts.js?v=115"></script>
   <script src="./js/sample-data.js?v=123"></script>
   <script src="./js/store.js?v=124"></script>
@@ -1397,16 +1397,16 @@
   <script src="./js/tabs/music.js?v=113"></script>
   <script src="./js/tabs/streaming.js?v=113"></script>
   <script src="./js/tabs/singing.js?v=113"></script>
-  <script src="./js/tabs/release.js?v=108"></script>
+  <script src="./js/tabs/release.js?v=125"></script>
   <script src="./js/tabs/youtube.js?v=123"></script>
   <script src="./js/tabs/archive.js?v=117"></script>
-  <script src="./js/modals.js?v=123"></script>
-  <script src="./js/tabs/calendar.js?v=123"></script>
-  <script src="./js/tabs/explorer.js?v=121"></script>
+  <script src="./js/modals.js?v=125"></script>
+  <script src="./js/tabs/calendar.js?v=125"></script>
+  <script src="./js/tabs/explorer.js?v=125"></script>
   <script src="./js/wrapped.js?v=113"></script>
   <script src="./js/wrapped-workload.js?v=118"></script>
   <script src="./js/main.js?v=108"></script>
-  <script src="./js/create-entry.js?v=123"></script>
+  <script src="./js/create-entry.js?v=125"></script>
   <script>
     (function () {
       try {

@@ -193,6 +193,7 @@ function buildLightboxCreditsHtml(found) {
     subParts = [item.dateStr, item.type || 'Release', lbTrackSummary].filter(Boolean);
     if (item.isExcluded) subParts.push('回数除外');
     const trComp = isSingleTrack ? cleanVal(tracks[0].composer) : '';
+    const trComment = isSingleTrack ? cleanVal(tracks[0].comment) : '';
     const illust = cleanVal(item.illustrator);
     const relCollabs = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
     const note = cleanVal(item.note);
@@ -200,6 +201,7 @@ function buildLightboxCreditsHtml(found) {
     if (illust) credits.push(['Illust', illust]);
     if (relCollabs.length) credits.push(['参加・コラボ', relCollabs.join(', ')]);
     if (note) credits.push(['メモ', note]);
+    if (trComment) credits.push(['コメント', trComment]);
 
     if (isSingleTrack) {
       const songTitle = tracks[0].title || normalizeOneLineText(item.title);
@@ -737,6 +739,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               ${rel.note ? `<span class="text-slate-500">${escapeHtml(rel.note)}</span>` : ''}
             </div>` : ''}
             ${mergedCollabs.length ? `<div class="flex flex-wrap items-center gap-1 text-xs"><span class="text-slate-400 mr-0.5">コラボ:</span>${mergedCollabs.map(p => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')}</div>` : ''}
+            ${(isSingleTrack && tracks[0].comment) ? `<div class="px-2.5 py-1 rounded-[2px] rel-track-comment-box text-xs leading-relaxed break-words">${escapeHtml(tracks[0].comment)}</div>` : ''}
             <div class="pt-1 flex flex-wrap items-center gap-2">
               ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold">特設・配信ページを開く ↗</a>` : ''}
               ${isSingleTrack ? `<button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(singleSongTitle)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-bold cursor-pointer">楽曲カルテを開く ▸</button>` : ''}
@@ -759,6 +762,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
                       ${tr.composer ? `<span class="text-[10.5px] text-slate-400">Music: ${escapeHtml(tr.composer)}</span>` : ''}
                     </div>
                     ${trCollabs.length ? `<div class="pl-12 mt-1 flex flex-wrap items-center gap-1"><span class="text-[10px] text-slate-400">コラボ:</span>${trCollabs.map(p => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')}</div>` : ''}
+                    ${tr.comment ? `<div class="ml-12 mt-1 px-2 py-0.5 rounded-[2px] rel-track-comment-box text-[11px] leading-relaxed break-words">${escapeHtml(tr.comment)}</div>` : ''}
                   </div>
                   <button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(tr.title)}')" class="text-[10.5px] font-bold text-purple-700 hover:underline shrink-0 cursor-pointer pt-0.5">楽曲カルテ ▸</button>
                 </div>`;

@@ -2,40 +2,44 @@
 chcp 65001 >nul
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 
-echo ========================================================
-echo   YUKIMI REPORT : Auto-Fetch Video Publish Times (JST)
-echo ========================================================
-echo.
-
-set "PY_CMD="
-for %%C in ("py -3" "py" "python" "python3") do (
-  if "!PY_CMD!"=="" (
-    %%~C -c "import sys" >nul 2>&1
-    if not errorlevel 1 set "PY_CMD=%%~C"
-  )
+set "PY_EXE="
+set "PY_ARGS="
+py -3 -c "import sys" >nul 2>&1
+if not errorlevel 1 (
+  set "PY_EXE=py"
+  set "PY_ARGS=-3"
 )
-if "!PY_CMD!"=="" (
+if "!PY_EXE!"=="" (
+  py -c "import sys" >nul 2>&1
+  if not errorlevel 1 set "PY_EXE=py"
+)
+if "!PY_EXE!"=="" (
+  python -c "import sys" >nul 2>&1
+  if not errorlevel 1 set "PY_EXE=python"
+)
+if "!PY_EXE!"=="" (
+  python3 -c "import sys" >nul 2>&1
+  if not errorlevel 1 set "PY_EXE=python3"
+)
+if "!PY_EXE!"=="" (
   for /d %%D in ("%LocalAppData%\Programs\Python\Python3*" "C:\Python3*") do (
-    if "!PY_CMD!"=="" if exist "%%~D\python.exe" (
+    if "!PY_EXE!"=="" if exist "%%~D\python.exe" (
       "%%~D\python.exe" -c "import sys" >nul 2>&1
-      if not errorlevel 1 set "PY_CMD="%%~D\python.exe""
+      if not errorlevel 1 set "PY_EXE=%%~D\python.exe"
     )
   )
 )
 
-if "!PY_CMD!"=="" (
-  echo [ERROR] Python 3 was not found on this PC.
+if "!PY_EXE!"=="" (
+  echo [ERROR] Python 3 was not found. Please install Python 3.
   pause
   exit /b 1
 )
 
-!PY_CMD! tools\extract_embedded_thumbs.py --json data\default_data.json --out images\thumbs --pull-downloads --no-bak
-!PY_CMD! tools\fetch_video_times.py --json data\default_data.json
-
+"!PY_EXE!" !PY_ARGS! tools\fetch_video_times.py --json data\default_data.json
 echo.
-echo ========================================================
-echo   DONE! Video publish times updated in default_data.json
-echo ========================================================
 pause
 exit /b 0

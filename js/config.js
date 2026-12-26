@@ -668,8 +668,10 @@ function sanitizeLoadedDataCollections(dataObj) {
             };
             const comp = cleanSingleLineField(t.composer);
             const col = cleanSingleLineField(t.collab);
+            const cmt = cleanSingleLineField(t.comment || t.note);
             if (comp) rec.composer = comp;
             if (col) rec.collab = col;
+            if (cmt) rec.comment = cmt;
             if (t.isCdOnly) rec.isCdOnly = true;
             return rec;
           })
@@ -921,7 +923,7 @@ function splitPersonNames(str) {
 function extractYouTubeVideoId(rawUrl) {
   const s = String(rawUrl || '').trim();
   if (!s) return '';
-  const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+  const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
   return m ? m[1] : '';
 }
 
@@ -1576,6 +1578,7 @@ function getReleaseEffectiveTracks(rel) {
         title: cleanSingleLineField(t && t.title),
         collab: cleanSingleLineField(t && t.collab),
         composer: cleanSingleLineField(t && t.composer),
+        comment: cleanSingleLineField(t && (t.comment || t.note)),
         isCdOnly: !!(t && t.isCdOnly),
         isImplicit: false
       }))
@@ -1588,6 +1591,7 @@ function getReleaseEffectiveTracks(rel) {
       title: cleanSingleLineField(rel.title),
       collab: cleanSingleLineField(rel.collab || ''),
       composer: '',
+      comment: '',
       isCdOnly: false,
       isImplicit: true
     }];
@@ -1636,6 +1640,7 @@ function getSongLinkedReleasesMap() {
       const ordLbl = formatReleaseTrackOrderLabel(tr.order, idx + 1);
       if (existing) {
         if (ordLbl && !existing.orderLabels.includes(ordLbl)) existing.orderLabels.push(ordLbl);
+        if (tr.comment && !existing.trackComments.includes(tr.comment)) existing.trackComments.push(tr.comment);
         if (tr.isCdOnly) existing.hasCdOnly = true;
         else existing.hasDigital = true;
       } else {
@@ -1643,6 +1648,7 @@ function getSongLinkedReleasesMap() {
           release: rel,
           track: tr,
           orderLabels: ordLbl ? [ordLbl] : [],
+          trackComments: tr.comment ? [tr.comment] : [],
           hasCdOnly: !!tr.isCdOnly,
           hasDigital: !tr.isCdOnly
         });

@@ -564,28 +564,34 @@ html.dark .sec-divider-r {
 }
 
 /* 下線型メインタブ（ボックスで囲わず線で区分・文字サイズ固定） */
+@media (min-width: 768px) {
+  .nav-tabs-bar {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .nav-tabs-bar::-webkit-scrollbar {
+    display: none;
+  }
+}
 .nav-tab-on,
 .nav-tab-off {
   position: relative;
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 4.5px;
   font-size: 12px !important;
   line-height: 1.4 !important;
   font-weight: 700 !important;
-  padding: 8px 10.5px 9px !important;
+  padding: 8px 9.5px 9px !important;
   border-bottom: 2.5px solid transparent;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
-}
-@media (min-width: 768px) and (max-width: 1120px) {
-  .nav-tab-on,
-  .nav-tab-off {
-    font-size: 11px !important;
-    padding: 7px 7.5px 8px !important;
-    gap: 3.5px;
-  }
 }
 .nav-tabs-bar > button:not(:last-child)::after {
   content: '';
@@ -1603,25 +1609,40 @@ html.dark .cmp-diff-even {
   color: #94a3b8 !important;
 }
 
-/* 9つのメインタブ＋右端のハイライト切替がPC幅（高DPI拡大表示の768px〜含む）で折り返さず1行に収まるよう調整 */
-@media (min-width: 768px) and (max-width: 1023px) {
+/* 10個のメインタブ＋右端のハイライト切替があらゆるPC幅・高DPI拡大表示でも重ならず1行に収まるよう調整 */
+@media (min-width: 1060px) and (max-width: 1239px) {
   .nav-tab-on,
   .nav-tab-off {
-    font-size: 11px !important;
-    padding: 7px 6.5px 8px !important;
-    gap: 3px;
+    font-size: 11.2px !important;
+    padding: 7px 7.5px 8px !important;
+    gap: 3.5px;
   }
   .nav-tab-icon {
-    width: 12px;
-    height: 12px;
+    width: 12.5px;
+    height: 12.5px;
   }
 }
-@media (min-width: 1024px) and (max-width: 1200px) {
+@media (min-width: 880px) and (max-width: 1059px) {
   .nav-tab-on,
   .nav-tab-off {
-    font-size: 11.8px !important;
-    padding: 8px 9.5px 9px !important;
-    gap: 4px;
+    font-size: 10.5px !important;
+    padding: 6.5px 5.5px 7.5px !important;
+    gap: 2.5px;
+  }
+  .nav-tab-icon {
+    width: 11px;
+    height: 11px;
+  }
+}
+@media (min-width: 768px) and (max-width: 879px) {
+  .nav-tab-on,
+  .nav-tab-off {
+    font-size: 10.5px !important;
+    padding: 6.5px 5.5px 7.5px !important;
+    gap: 2px;
+  }
+  .nav-tab-icon {
+    display: none;
   }
 }
 
@@ -1822,4 +1843,16 @@ html.dark .text-amber-900 {
 }
 html.dark .border-amber-300 {
   border-color: rgba(245, 158, 11, 0.5) !important;
+}
+
+/* リリース曲ごとコメント表示（ダークモード補正） */
+.rel-track-comment-box {
+  color: #6b21a8;
+  background-color: rgba(168, 85, 247, 0.06);
+  border-left: 2px solid #c084fc;
+}
+html.dark .rel-track-comment-box {
+  color: #e9d5ff !important;
+  background-color: rgba(168, 85, 247, 0.14) !important;
+  border-left-color: #a855f7 !important;
 }
