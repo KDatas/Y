@@ -6,7 +6,7 @@ set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
 
 echo ========================================================
-echo   YUKIMI REPORT : Image Extract and GitHub Auto Publish
+echo   YUKIMI REPORT : Image Extract, Video Time & Publish
 echo ========================================================
 echo.
 
@@ -42,7 +42,7 @@ if "!PY_EXE!"=="" goto NO_PYTHON
 
 set "YT_BAK_FILE=%TEMP%\yukimi_report_yt_preserve.json"
 
-echo [1/4] Extracting embedded thumbs and compacting JSON...
+echo [1/5] Extracting embedded thumbs and compacting JSON...
 if exist "tools\preserve_youtube_data.py" (
   "!PY_EXE!" !PY_ARGS! tools\preserve_youtube_data.py --mode snapshot --json data\default_data.json --backup "!YT_BAK_FILE!"
 )
@@ -52,14 +52,20 @@ if exist "tools\preserve_youtube_data.py" (
   "!PY_EXE!" !PY_ARGS! tools\preserve_youtube_data.py --mode restore --json data\default_data.json --backup "!YT_BAK_FILE!"
 )
 if not "!EXT_ERR!"=="0" goto ERR_PY
+
+echo [2/5] Auto-filling missing video publish times from URL (Full / Short / Youtube)...
+if exist "tools\fetch_video_times.py" (
+  "!PY_EXE!" !PY_ARGS! tools\fetch_video_times.py --json data\default_data.json --no-pull-downloads
+  if errorlevel 1 echo [WARN] Video time auto-fill skipped.
+)
 goto STEP2
 
 :NO_PYTHON
-echo [WARN] Python was not found. Skipping image extraction.
+echo [WARN] Python was not found. Skipping image extraction and video time auto-fill.
 
 :STEP2
 echo.
-echo [2/4] Staging updated files...
+echo [3/5] Staging updated files...
 git add -A -- index.html css js tools data/default_data.json *.bat 2>nul
 if exist "images" git add -A -- images 2>nul
 
@@ -71,7 +77,7 @@ echo.
 for /f "tokens=1-3 delims=/- " %%a in ("%date%") do set "DSTR=%%a-%%b-%%c"
 set "TSTR=%time:~0,5%"
 set "TSTR=%TSTR: =0%"
-echo [3/4] Committing changes...
+echo [4/5] Committing changes...
 git commit -m "update: %DSTR% %TSTR% data & thumbs"
 if errorlevel 1 goto ERR_COMMIT
 goto STEP4
@@ -81,7 +87,7 @@ echo [INFO] No new local changes to commit.
 
 :STEP4
 echo.
-echo [4/4] Syncing and pushing to GitHub...
+echo [5/5] Syncing and pushing to GitHub...
 git pull --rebase --autostash
 if errorlevel 1 goto ERR_PULL
 

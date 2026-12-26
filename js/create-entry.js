@@ -48,9 +48,7 @@
   let currentEditYoutubeKind = '動画';
   let currentEditYoutubeCategory = '';
   let isYoutubeCategoryManual = false;
-  let isYoutubeChannelManual = false;
   let showAllReleaseTrackComments = false;
-  let _finderBatchTimeFetching = false;
   let _finderCurrentYoutubeFiltered = [];
   let showAllCollabQuickPills = false;
 
@@ -240,7 +238,6 @@
                 <input id="finderNoVideoTimeOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>時刻未設定</span>
               </label>
-              <button type="button" id="finderBatchFetchTimeBtn" onclick="batchFetchFinderMissingVideoTimes()" class="hidden px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="時刻未設定の動画URLから投稿時刻（日本時間）を一括取得します">🕒 URLから時刻取得</button>
               <label id="finderNoOrderWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="曲順が入っていない曲を含むセットリスト枠のみ表示">
                 <input id="finderNoOrderOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>曲順未入力</span>
@@ -480,25 +477,9 @@
 
             <!-- Full / Short 専用：URL・媒体・クレジット -->
             <div id="editVideoFieldsWrap" class="hidden space-y-2.5 pt-2 border-t border-slate-100">
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                  <label class="block font-bold text-slate-600">動画URL（YouTube / ニコニコはサムネ・投稿日時を自動取得）</label>
-                  <button type="button" onclick="toggleYtApiKeyPanel()" id="ytApiKeyToggleBtn" class="text-[10px] font-bold text-purple-600 hover:underline cursor-pointer whitespace-nowrap">YouTube APIキー設定</button>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <input id="editFieldUrl" type="url" oninput="onEditVideoUrlInput()" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
-                  <button type="button" id="editFetchUrlTimeBtn" onclick="manualFetchVideoDateTimeFromUrl()" class="px-2.5 py-1.5 rounded-[3px] bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0" title="URLから投稿日・投稿時刻（日本時間）を取得して反映します">日時取得</button>
-                </div>
-                <div id="editUrlFetchStatus" class="hidden text-[10.5px] font-semibold"></div>
-                <div id="ytApiKeyConfigPanel" class="hidden p-2.5 rounded-[3px] bg-slate-50 border border-purple-200/80 space-y-1.5 text-[11px]">
-                  <div class="font-bold text-slate-700">YouTube Data API v3 キー（任意・このブラウザ内のみに保存）</div>
-                  <div class="text-[10px] text-slate-500 leading-relaxed">未設定でも「動画投稿時刻を自動取得.bat」実行時にキー不要で一括取得できます。ブラウザ画面上で即座に取得したい場合のみ設定してください（公開JSONには保存されません）。</div>
-                  <div class="flex items-center gap-1.5">
-                    <input id="ytApiKeyInput" type="password" autocomplete="off" placeholder="AIzaSy..." class="flex-1 min-w-0 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
-                    <button type="button" onclick="saveYtApiKeyFromPanel()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">保存</button>
-                    <button type="button" onclick="clearYtApiKeyFromPanel()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">消去</button>
-                  </div>
-                </div>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">動画URL（YouTube / ニコニコはサムネ自動取得・未入力の投稿時刻はbat実行時に自動追加）</label>
+                <input id="editFieldUrl" type="url" oninput="onEditVideoUrlInput()" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
               </div>
 
               <div id="editMusicPlatformGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1151,7 +1132,6 @@
     setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
     setHidden('finderNoOrderWrap', kind !== 'setlist');
     setHidden('finderNoVideoTimeWrap', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
-    setHidden('finderBatchFetchTimeBtn', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
     setHidden('finderYtChannelSelect', kind !== 'youtube');
     setHidden('finderYtCategorySelect', kind !== 'youtube');
     setHidden('finderYtExclSelect', kind !== 'youtube');
@@ -4207,7 +4187,6 @@
       inp.value = list.join(', ');
     } else {
       inp.value = tag;
-      if (currentModalKind === 'youtube') isYoutubeChannelManual = true;
       if (currentModalKind === 'event' && !isEventChannelManual) {
         setEditEventChannel(classifyEventChannel(el('editFieldTitle')?.value || '', tag), false);
       }
@@ -4265,7 +4244,6 @@
   };
 
   window.onEditTagsManualInput = function () {
-    if (currentModalKind === 'youtube') isYoutubeChannelManual = true;
     if (currentModalKind === 'event' && !isEventChannelManual) {
       setEditEventChannel(classifyEventChannel(el('editFieldTitle')?.value || '', el('editFieldTags')?.value || ''), false);
     }
@@ -4395,405 +4373,8 @@
     }
   };
 
-  const YT_API_KEY_STORAGE = 'yukimi_yt_data_api_key_v1';
-  let _urlAutoFetchTimer = null;
-  let _urlAutoFetchSeq = 0;
-
-  function getSavedYtApiKey() {
-    try { return String(localStorage.getItem(YT_API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
-  }
-
-  function syncYtApiKeyBtnLabel() {
-    const btn = el('ytApiKeyToggleBtn');
-    if (!btn) return;
-    const hasKey = !!getSavedYtApiKey();
-    btn.textContent = hasKey ? 'YouTube APIキー設定済 ✓' : 'YouTube APIキー設定';
-  }
-
-  window.toggleYtApiKeyPanel = function () {
-    const p = el('ytApiKeyConfigPanel');
-    if (!p) return;
-    const willOpen = p.classList.contains('hidden');
-    p.classList.toggle('hidden', !willOpen);
-    if (willOpen) {
-      const inp = el('ytApiKeyInput');
-      if (inp) {
-        inp.value = getSavedYtApiKey();
-        inp.focus();
-      }
-    }
-  };
-
-  window.saveYtApiKeyFromPanel = function () {
-    const val = String(el('ytApiKeyInput')?.value || '').trim();
-    try {
-      if (val) localStorage.setItem(YT_API_KEY_STORAGE, val);
-      else localStorage.removeItem(YT_API_KEY_STORAGE);
-    } catch (e) {}
-    syncYtApiKeyBtnLabel();
-    setHidden('ytApiKeyConfigPanel', true);
-    showToast(val ? 'YouTube APIキーをブラウザに保存しました' : 'YouTube APIキーをクリアしました');
-    if (val && (el('editFieldUrl')?.value || '').trim()) {
-      manualFetchVideoDateTimeFromUrl();
-    }
-  };
-
-  window.clearYtApiKeyFromPanel = function () {
-    try { localStorage.removeItem(YT_API_KEY_STORAGE); } catch (e) {}
-    if (el('ytApiKeyInput')) el('ytApiKeyInput').value = '';
-    syncYtApiKeyBtnLabel();
-    setHidden('ytApiKeyConfigPanel', true);
-    showToast('YouTube APIキーを消去しました');
-  };
-
   window.clearEditVideoTime = function () {
-    if (el('editFieldTime')) el('editFieldTime').value = '';
-    setUrlFetchStatusUI('', '');
-  };
-
-  function setUrlFetchStatusUI(msg, tone = 'info') {
-    const st = el('editUrlFetchStatus');
-    if (!st) return;
-    if (!msg) {
-      st.textContent = '';
-      st.classList.add('hidden');
-      return;
-    }
-    const clsMap = {
-      ok: 'text-[10.5px] font-semibold text-emerald-600',
-      loading: 'text-[10.5px] font-semibold text-purple-600',
-      warn: 'text-[10.5px] font-semibold text-amber-600',
-      info: 'text-[10.5px] font-semibold text-slate-500'
-    };
-    st.className = clsMap[tone] || clsMap.info;
-    st.textContent = msg;
-    st.classList.remove('hidden');
-  }
-
-  async function fetchJsonWithTimeout(url, timeoutMs = 4800) {
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-    try {
-      const res = await fetch(url, ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' });
-      if (timer) clearTimeout(timer);
-      if (res.ok) return await res.json();
-    } catch (e) {
-      if (timer) clearTimeout(timer);
-    }
-    return null;
-  }
-
-  async function fetchTextViaCorsProxies(targetUrl, timeoutMs = 8500) {
-    const attempts = [
-      {
-        url: u => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
-        isJsonWrap: true
-      },
-      {
-        url: u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
-        isJsonWrap: false
-      },
-      {
-        url: u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
-        isJsonWrap: false
-      },
-      {
-        url: u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-        isJsonWrap: false
-      }
-    ];
-    for (const att of attempts) {
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-      try {
-        const res = await fetch(att.url(targetUrl), ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' });
-        if (timer) clearTimeout(timer);
-        if (!res.ok) continue;
-        if (att.isJsonWrap) {
-          const j = await res.json();
-          const text = j && typeof j.contents === 'string' ? j.contents : '';
-          if (text && text.length > 60) return text;
-        } else {
-          const text = await res.text();
-          if (text && text.length > 60) return text;
-        }
-      } catch (e) {
-        if (timer) clearTimeout(timer);
-      }
-    }
-    return '';
-  }
-
-  function extractIsoFromYouTubeHtml(htmlText) {
-    if (!htmlText) return null;
-    const tm = htmlText.match(/<meta\s+name="title"\s+content="([^"]+)"/i) || htmlText.match(/<title>([^<]+)<\/title>/i);
-    const rawTitle = tm ? tm[1].replace(/\s*-\s*YouTube\s*$/i, '').trim() : '';
-    const chM = htmlText.match(/"ownerChannelName"\s*:\s*"([^"]+)"/) ||
-                htmlText.match(/"author"\s*:\s*"([^"]+)"/) ||
-                htmlText.match(/itemprop="author"[\s\S]{0,180}?itemprop="name"\s+content="([^"]+)"/i);
-    const isLive = /"isLiveContent"\s*:\s*true/.test(htmlText);
-
-    const patterns = [
-      /"startTimestamp"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
-      /"publishDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
-      /"uploadDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/,
-      /itemprop="(?:datePublished|uploadDate)"\s+content="(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"/i
-    ];
-    for (const re of patterns) {
-      const m = htmlText.match(re);
-      if (m && m[1]) {
-        const parts = convertIsoTimestampToJstParts(m[1]);
-        if (parts) {
-          return { ...parts, hasTime: true, title: rawTitle, channelTitle: chM ? chM[1] : '', isLive, source: 'YouTube' };
-        }
-      }
-    }
-    // 時刻なし日付のみしかページ内に存在しない場合のフォールバック
-    const dateOnlyPatterns = [
-      /"publishDate"\s*:\s*"(\d{4})-(\d{2})-(\d{2})"/,
-      /"uploadDate"\s*:\s*"(\d{4})-(\d{2})-(\d{2})"/,
-      /itemprop="(?:datePublished|uploadDate)"\s+content="(\d{4})-(\d{2})-(\d{2})"/i
-    ];
-    for (const re of dateOnlyPatterns) {
-      const dm = htmlText.match(re);
-      if (dm) {
-        const y = Number(dm[1]), mo = Number(dm[2]), da = Number(dm[3]);
-        const mm = String(mo).padStart(2, '0'), dd = String(da).padStart(2, '0');
-        return {
-          year: y, month: mo, day: da,
-          dateKey: `${y}-${mm}-${dd}`,
-          dateSlash: `${y}/${mm}/${dd}`,
-          timeStr: '',
-          hasTime: false,
-          title: rawTitle,
-          channelTitle: chM ? chM[1] : '',
-          isLive,
-          source: 'YouTube'
-        };
-      }
-    }
-    return null;
-  }
-
-  async function fetchVideoPublishInfoFromUrl(rawUrl) {
-    const url = String(rawUrl || '').trim();
-    if (!url) return null;
-
-    const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(url) : '';
-    if (ytId) {
-      // 1) YouTube Data API v3 キーが設定されている場合は最優先で使用
-      const apiKey = getSavedYtApiKey();
-      if (apiKey) {
-        try {
-          const apiUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=${encodeURIComponent(ytId)}&key=${encodeURIComponent(apiKey)}`;
-          const data = await fetchJsonWithTimeout(apiUrl, 6000);
-          const item = data && Array.isArray(data.items) && data.items[0];
-          if (item) {
-            const live = item.liveStreamingDetails || {};
-            const snip = item.snippet || {};
-            const iso = live.actualStartTime || live.scheduledStartTime || snip.publishedAt || '';
-            const parts = convertIsoTimestampToJstParts(iso);
-            if (parts) {
-              const hasLive = !!(live.actualStartTime || live.scheduledStartTime);
-              return { ...parts, hasTime: true, title: snip.title || '', channelTitle: snip.channelTitle || '', isLive: hasLive, source: 'YouTube API' };
-            }
-          }
-        } catch (e) {}
-      }
-
-      // 2) 軽量・CORS対応の公開 Piped Streams JSON API（APIキー不要で ISO 投稿日時＋タイトル＋チャンネル名を高速取得）
-      const pipedBases = [
-        'https://pipedapi.kavin.rocks',
-        'https://pipedapi.adminforge.de',
-        'https://pipedapi.leptons.xyz'
-      ];
-      for (const base of pipedBases) {
-        const pJson = await fetchJsonWithTimeout(`${base}/streams/${encodeURIComponent(ytId)}`, 4500);
-        if (pJson && pJson.uploadDate) {
-          const parts = convertIsoTimestampToJstParts(pJson.uploadDate);
-          if (parts) {
-            return {
-              ...parts,
-              hasTime: true,
-              title: pJson.title || '',
-              channelTitle: pJson.uploader || '',
-              isLive: !!pJson.livestream,
-              source: 'YouTube'
-            };
-          }
-        }
-      }
-
-      // 3) 複数CORSプロキシ経由での YouTube Watch HTML 解析フォールバック
-      const watchHtml = await fetchTextViaCorsProxies(`https://www.youtube.com/watch?v=${ytId}&hl=ja`, 8500);
-      const parsedYt = extractIsoFromYouTubeHtml(watchHtml);
-      if (parsedYt) return parsedYt;
-
-      // 4) 最終フォールバック：YouTube公式 oEmbed（時刻がブロックされた環境でもタイトル・チャンネル名は補完）
-      const oembed = await fetchJsonWithTimeout(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`, 4000);
-      if (oembed && (oembed.title || oembed.author_name)) {
-        return {
-          timeStr: '',
-          hasTime: false,
-          dateKey: '',
-          dateSlash: '',
-          title: oembed.title || '',
-          channelTitle: oembed.author_name || '',
-          isLive: false,
-          source: 'YouTube oEmbed'
-        };
-      }
-      return null;
-    }
-
-    const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(url) : '';
-    if (nicoId) {
-      const xmlText = await fetchTextViaCorsProxies(`https://ext.nicovideo.jp/api/getthumbinfo/${nicoId}`, 7500);
-      if (xmlText) {
-        const m = xmlText.match(/<first_retrieve>([^<]+)<\/first_retrieve>/i);
-        if (m && m[1]) {
-          const parts = convertIsoTimestampToJstParts(m[1].trim());
-          if (parts) {
-            const tm = xmlText.match(/<title>([^<]+)<\/title>/i);
-            return { ...parts, hasTime: true, title: tm ? tm[1].trim() : '', source: 'ニコニコ動画' };
-          }
-        }
-      }
-      return null;
-    }
-
-    return null;
-  }
-
-  async function runVideoUrlDateTimeFetch(isManualClick = false) {
-    if (currentModalKind !== 'full' && currentModalKind !== 'short' && currentModalKind !== 'youtube') return;
-    const rawUrl = (el('editFieldUrl')?.value || '').trim();
-    if (!rawUrl) {
-      if (isManualClick) showToast('先に動画URLを入力してください');
-      return;
-    }
-    const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(rawUrl) : '';
-    const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(rawUrl) : '';
-    if (!ytId && !nicoId) {
-      if (isManualClick) {
-        setUrlFetchStatusUI('自動日時取得は YouTube / ニコニコ動画 のURLに対応しています（他サイトは上の時刻欄に手入力できます）', 'warn');
-      }
-      return;
-    }
-
-    // 自動発火時：既存データ編集中で既に投稿時刻が入っている場合は上書きしない
-    const curTimeVal = (el('editFieldTime')?.value || '').trim();
-    if (!isManualClick && modalMode === 'edit' && curTimeVal !== '') return;
-
-    const mySeq = ++_urlAutoFetchSeq;
-    const btn = el('editFetchUrlTimeBtn');
-    if (btn) btn.disabled = true;
-    setUrlFetchStatusUI('URLから投稿日時を取得中...', 'loading');
-
-    const info = await fetchVideoPublishInfoFromUrl(rawUrl);
-    if (btn) btn.disabled = false;
-    if (mySeq !== _urlAutoFetchSeq) return;
-
-    if (info) {
-      if (currentModalKind === 'youtube') {
-        // タイトルは未入力の時のみ自動入力（手入力済みのタイトルは上書きしない）
-        if (info.title && el('editFieldTitle') && !el('editFieldTitle').value.trim()) {
-          const decodedTitle = new DOMParser().parseFromString(info.title, 'text/html').documentElement.textContent || info.title;
-          el('editFieldTitle').value = cleanSingleLineField(decodedTitle);
-        }
-        // チャンネル名は新規登録かつ手動変更していない場合のみ自動反映
-        if (info.channelTitle && el('editFieldTags') && modalMode === 'create' && !isYoutubeChannelManual) {
-          const normCh = normalizeYoutubeChannelName(info.channelTitle);
-          el('editFieldTags').value = normCh;
-          renderQuickTagPills();
-        }
-        if (!isYoutubeCategoryManual) {
-          const curTitle = el('editFieldTitle')?.value || '';
-          const autoRes = resolveYoutubeKindAndCategory({
-            title: curTitle,
-            url: rawUrl,
-            channel: el('editFieldTags')?.value || '',
-            kind: rawUrl.toLowerCase().includes('/shorts/') ? 'Short' : (info.isLive || rawUrl.toLowerCase().includes('/live/') ? '配信' : '動画')
-          });
-          setEditYoutubeKind(autoRes.category || autoRes.kind, false);
-        }
-      }
-
-      if (info.timeStr) {
-        setEditTimeFieldValue('editFieldTime', info.timeStr);
-        if (info.dateKey && el('editFieldDate') && (modalMode === 'create' || isManualClick)) {
-          setEditDateFieldValue('editFieldDate', info.dateKey);
-        }
-        setUrlFetchStatusUI(`✓ 投稿日時を自動反映しました：${info.dateSlash} ${info.timeStr} (JST / ${info.source})`, 'ok');
-        if (isManualClick) showToast(`投稿日時（${info.dateSlash} ${info.timeStr}）を反映しました`);
-        return;
-      }
-
-      if (info.dateKey && el('editFieldDate') && (modalMode === 'create' || isManualClick)) {
-        setEditDateFieldValue('editFieldDate', info.dateKey);
-        setUrlFetchStatusUI(
-          `日付（${info.dateSlash}）を反映しました。時刻（HH:MM）はブラウザ経由で制限されたため、手入力するか保存後に「動画投稿時刻を自動取得.bat」を実行すると自動補完されます。`,
-          'warn'
-        );
-        return;
-      }
-    }
-
-    setUrlFetchStatusUI(
-      'ブラウザ経由での時刻取得が制限されました。時刻を手入力するか、保存後に「動画投稿時刻を自動取得.bat」（または YouTubeチャンネル動画を取得.bat）を実行するとURLから自動補完されます。',
-      'warn'
-    );
-  }
-
-  window.batchFetchFinderMissingVideoTimes = async function () {
-    if (_finderBatchTimeFetching) return;
-    if (finderKind !== 'youtube' && finderKind !== 'full' && finderKind !== 'short') return;
-    const mapKey = { full: 'fullVideos', short: 'shortVideos', youtube: 'youtubeVideos' }[finderKind];
-    const arr = (appData && Array.isArray(appData[mapKey])) ? appData[mapKey] : [];
-    const targets = arr.filter(v => {
-      if (!v || !v.url) return false;
-      if (extractVideoTimePart(v) !== '') return false;
-      return !!(extractYouTubeVideoId(v.url) || extractNicoVideoIdWithPrefix(v.url));
-    });
-
-    if (!targets.length) {
-      showToast('URLが登録されていて時刻が未設定の動画はありません');
-      return;
-    }
-
-    _finderBatchTimeFetching = true;
-    const btn = el('finderBatchFetchTimeBtn');
-    const origText = btn ? btn.textContent : '🕒 URLから時刻取得';
-    let updated = 0;
-
-    try {
-      for (let i = 0; i < targets.length; i++) {
-        const v = targets[i];
-        if (btn) btn.textContent = `取得中 (${i + 1}/${targets.length})...`;
-        const info = await fetchVideoPublishInfoFromUrl(v.url);
-        if (info && info.timeStr) {
-          v.year = info.year;
-          v.month = info.month;
-          v.day = info.day;
-          v.time = info.timeStr;
-          syncVideoDateTimeFields(v);
-          updated += 1;
-        }
-      }
-      if (updated > 0) {
-        saveStateToLocal();
-        refreshYearSelectors();
-        renderAll();
-        markPendingChanges(updated);
-        renderEditFinderList();
-        showToast(`✓ ${updated}件の投稿時刻をURLから取得して反映しました`);
-      } else {
-        showToast('⚠️ ブラウザ経由の取得が制限されました。「動画投稿時刻を自動取得.bat」を実行すると確実に取得できます');
-      }
-    } finally {
-      _finderBatchTimeFetching = false;
-      if (btn) btn.textContent = origText;
-    }
+    setEditTimeFieldValue('editFieldTime', '');
   };
 
   window.onEditVideoUrlInput = function () {
@@ -4805,24 +4386,6 @@
       }
     }
     refreshVideoUrlAutoPreview();
-    clearTimeout(_urlAutoFetchTimer);
-    const rawUrl = (el('editFieldUrl')?.value || '').trim();
-    if (!rawUrl) {
-      setUrlFetchStatusUI('', '');
-      return;
-    }
-    const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(rawUrl) : '';
-    const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(rawUrl) : '';
-    if (ytId || nicoId) {
-      _urlAutoFetchTimer = setTimeout(() => runVideoUrlDateTimeFetch(false), 380);
-    } else {
-      setUrlFetchStatusUI('', '');
-    }
-  };
-
-  window.manualFetchVideoDateTimeFromUrl = function () {
-    clearTimeout(_urlAutoFetchTimer);
-    runVideoUrlDateTimeFetch(true);
   };
 
   window.onModalPreloadFiles = async function (input) {
@@ -4867,7 +4430,6 @@
     }
     el('editTimeCol').className = kind === 'stream' ? 'sm:col-span-3' : (showTimeCol ? 'sm:col-span-4' : 'sm:col-span-3 hidden');
     el('editDateCol').className = kind === 'stream' ? 'sm:col-span-5' : 'sm:col-span-6';
-    syncYtApiKeyBtnLabel();
     el('editFieldDateLabel').textContent =
       kind === 'stream' ? '配信日' : (kind === 'event' ? '開催日' : (kind === 'release' ? 'リリース日' : ((kind === 'setlist' || kind === 'record') ? '日付' : '投稿日')));
 
@@ -4891,7 +4453,7 @@
       event:   ['イベント名', '例：雪見 ワンマンライブ 2026'],
       setlist: ['曲名', '例：少女レイ'],
       release: ['リリース名 / タイトル', '例：1st Full Album「シエレトワール」 / 少女レイ'],
-      youtube: ['動画タイトル', '例：【雪見サブ】動画タイトル（URL入力で自動取得可）'],
+      youtube: ['動画タイトル', '例：【雪見サブ】動画タイトル / ゲスト出演企画名'],
       record:  ['Record名 / 記録内容', '例：チャンネル登録9万人 / サブチャンネル開始 / 誕生日']
     };
     el('editFieldTitleLabel').textContent = titleLabels[kind][0];
@@ -5560,8 +5122,6 @@
 
     setEditDateFieldValue('editFieldDate', prefill.dateKey || getDefaultDateStr());
     setEditTimeFieldValue('editFieldTime', prefill.time || (kind === 'stream' ? '21:00' : ''));
-    setUrlFetchStatusUI('', '');
-    setHidden('ytApiKeyConfigPanel', true);
     el('editDurH').value = '';
     el('editDurM').value = '';
     el('editDurS').value = '';
@@ -5587,7 +5147,6 @@
     isEventChannelManual = false;
     isShortExcludeManual = false;
     isYoutubeCategoryManual = false;
-    isYoutubeChannelManual = false;
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
     editingStreamLinkedUids.clear();
@@ -5621,7 +5180,6 @@
     isEventChannelManual = false;
     isShortExcludeManual = false;
     isYoutubeCategoryManual = false;
-    isYoutubeChannelManual = false;
     if (kind === 'event') setEditEventChannel('リアル', false);
     if (kind === 'youtube') setEditYoutubeKind('動画', false);
     if ((kind === 'full' || kind === 'short') && !el('editFieldPlatform').value.trim()) {
@@ -5632,7 +5190,6 @@
     } else if ((kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record') && el('editFieldTime').value === '21:00') {
       setEditTimeFieldValue('editFieldTime', '');
     }
-    setUrlFetchStatusUI('', '');
     configureModalFieldsForKind(kind);
     if ((kind === 'setlist' || kind === 'release') && (!slBuilderRows.length || slBuilderRows.every(r => !r.title))) {
       resetSlBuilder(kind === 'release' ? 2 : 3);
@@ -5673,8 +5230,6 @@
     const d = String(item.day || 1).padStart(2, '0');
     setEditDateFieldValue('editFieldDate', `${y}/${m}/${d}`);
 
-    setUrlFetchStatusUI('', '');
-    setHidden('ytApiKeyConfigPanel', true);
     if (kind === 'stream') {
       const timePart = (item.dateStr && item.dateStr.includes(' '))
         ? item.dateStr.split(' ')[1]
@@ -5719,7 +5274,6 @@
     isEventChannelManual = true;
     isShortExcludeManual = true;
     isYoutubeCategoryManual = !!(item && item.manualCategory);
-    isYoutubeChannelManual = true;
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
 
@@ -6314,8 +5868,7 @@
       renderCollabQuickPills();
       el('editFieldUrl').value = '';
       if (el('editFieldOrigUrl')) el('editFieldOrigUrl').value = '';
-      setUrlFetchStatusUI('', '');
-      if (kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record') setEditTimeFieldValue('editFieldTime', '');
+        if (kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record') setEditTimeFieldValue('editFieldTime', '');
       if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
       clearEditRecordEndFields();
       if (el('editFieldRecUrl')) el('editFieldRecUrl').value = '';

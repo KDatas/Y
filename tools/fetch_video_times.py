@@ -45,6 +45,7 @@ YT_ISO_PATTERNS = [
     re.compile(r'"startTimestamp"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"'),
     re.compile(r'"publishDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"'),
     re.compile(r'"uploadDate"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"'),
+    re.compile(r'"datePublished"\s*:\s*"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"'),
     re.compile(r'itemprop="(?:datePublished|uploadDate)"\s+content="(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^"]+)"', re.I),
 ]
 
@@ -209,7 +210,7 @@ def fetch_youtube_api_batch(yt_ids, api_key: str, timeout: float = 12.0):
     return result
 
 def pull_newer_downloads_preserving_youtube(json_path: str) -> bool:
-    """ブラウザで JSON出力 した直後にバッチを実行した場合、最新の Downloads/default_data*.json を保護マージして取り込む"""
+    """ブラウザで JSON出力 した直後に単体バッチを実行した場合、最新の Downloads/default_data*.json を保護マージして取り込む"""
     dl_dir = os.path.join(os.path.expanduser('~'), 'Downloads')
     if not os.path.isdir(dl_dir):
         return False
@@ -230,62 +231,42 @@ def pull_newer_downloads_preserving_youtube(json_path: str) -> bool:
     except Exception:
         return False
 
-    prev_yt = []
-    if os.path.isfile(json_path):
-        try:
-            with open(json_path, 'r', encoding='utf-8-sig') as f:
-                cur_obj = json.load(f)
-            if isinstance(cur_obj, dict) and isinstance(cur_obj.get('youtubeVideos'), list):
-                prev_yt = cur_obj['youtubeVideos']
-        except Exception:
-            prev_yt = []
-
-    dl_yt = dl_data.get('youtubeVideos')
-    if not isinstance(dl_yt, list):
-        dl_yt = []
-
-    if prev_yt and (len(dl_yt) == 0 or (len(prev_yt) - len(dl_yt) >= 5)):
-        seen = set()
-        for it in dl_yt:
-            if not isinstance(it, dict):
-                continue
-            m = YT_ID_RE.search(str(it.get('url') or ''))
-            k = f'yt:{m.group(1)}' if m else f"uid:{it.get('_uid') or ''}"
-            seen.add(k)
-        for pit in prev_yt:
-            if not isinstance(pit, dict):
-                continue
-            m = YT_ID_RE.search(str(pit.get('url') or ''))
-            k = f'yt:{m.group(1)}' if m else f"uid:{pit.get('_uid') or ''}"
-            if k not in seen:
-                dl_yt.append(pit)
-                seen.add(k)
-        dl_data['youtubeVideos'] = dl_yt
-
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(dl_data, f, ensure_ascii=False, separators=(',', ':'))
+    bak_path = f'{json_path}.yt_time_bak_tmp'
+    try:
+        import preserve_youtube_data as pyd
+        pyd.do_snapshot(json_path, bak_path)
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(dl_data, f, ensure_ascii=False, separators=(',', ':'))
+        pyd.do_restore(json_path, bak_path)
+    except Exception:
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(dl_data, f, ensure_ascii=False, separators=(',', ':'))
     print(f'[事前同期] Downloads の最新編集データを取り込みました: {os.path.basename(latest_dl)}')
     return True
 
 def main():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser(description='Full / Short / Youtube 動画の投稿時刻(JST)をURLから自動取得します')
     ap.add_argument('--json', default=os.path.join('data', 'default_data.json'), help='対象JSONファイルパス')
     ap.add_argument('--api-key', default=os.environ.get('YOUTUBE_API_KEY', ''), help='YouTube Data API v3 キー（任意）')
     ap.add_argument('--overwrite', action='store_true', help='既に時刻が設定済みの動画も再取得する')
+    ap.add_argument('--no-pull-downloads', action='store_true', help='Downloads からの事前取り込みをスキップ（更新して公開.bat 連携用）')
     ap.add_argument('--workers', type=int, default=8, help='並列取得数')
     args = ap.parse_args()
 
-    print('========================================================')
-    print('  YUKIMI REPORT : 動画投稿時刻の自動取得 (JST)')
-    print('  対象: Full動画 / Short動画 / Youtube(手動登録・外部出演含む)')
-    print('========================================================\n')
+    if not args.no_pull_downloads:
+        print('========================================================')
+        print('  YUKIMI REPORT : 動画投稿時刻の自動取得 (JST)')
+        print('  対象: Full動画 / Short動画 / Youtube(手動登録・外部出演含む)')
+        print('========================================================\n')
 
     json_path = args.json
     if not os.path.isfile(json_path):
         print(f'[ERROR] {json_path} が見つかりません。')
         return 1
 
-    pull_newer_downloads_preserving_youtube(json_path)
+    if not args.no_pull_downloads:
+        pull_newer_downloads_preserving_youtube(json_path)
 
     with open(json_path, 'r', encoding='utf-8-sig') as f:
         data = json.load(f)
@@ -387,6 +368,8 @@ def main():
         print(f"  ✓ [{sec_label}] {item['dateStr']}  {title_disp}")
 
     if total_updated > 0:
+        if isinstance(data.get('youtubeVideos'), list):
+            data['youtubeVideos'].sort(key=lambda x: str(x.get('sortKey') or '') if isinstance(x, dict) else '', reverse=True)
         with open(json_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
         print('\n--------------------------------------------------------')

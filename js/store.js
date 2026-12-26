@@ -119,59 +119,106 @@ async function syncYoutubeFromHostedJsonIfRicher() {
     const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
     const hosted = await res.json();
-    const hostedYt = hosted && Array.isArray(hosted.youtubeVideos) ? hosted.youtubeVideos : [];
-    if (!hostedYt.length || !appData || appData.isSample) return;
+    if (!hosted || typeof hosted !== 'object' || !appData || appData.isSample) return;
 
-    const localYt = Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [];
-    const getIdentityKey = v => {
+    const getVideoIdentityKey = v => {
       if (!v || typeof v !== 'object') return '';
-      const vid = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(v.url || '') : '';
-      if (vid) return `yt:${vid}`;
+      const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(v.url || '') : '';
+      if (ytId) return `yt:${ytId}`;
+      const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(v.url || '') : '';
+      if (nicoId) return `nc:${nicoId}`;
       if (v._uid) return `uid:${v._uid}`;
-      return `${v.sortKey || ''}__${v.title || ''}`;
+      return `${String(v.sortKey || '').slice(0, 8)}__${v.title || ''}`;
     };
 
-    const byKey = new Map();
-    localYt.forEach(v => {
-      const k = getIdentityKey(v);
-      if (k) byKey.set(k, v);
-    });
-
     let changed = 0;
-    hostedYt.forEach(hv => {
-      if (!hv || typeof hv !== 'object') return;
-      const k = getIdentityKey(hv);
-      if (!k) return;
-      const loc = byKey.get(k);
-      if (!loc) {
-        localYt.push(hv);
-        byKey.set(k, hv);
-        changed += 1;
-      } else {
-        // バッチで新しく付与された再生リスト分類 (category / kind) をローカル未手動編集データへ同期
-        if (!loc.manualCategory) {
-          const hCat = hv.category || '';
-          const lCat = loc.category || '';
-          if (hCat && hCat !== lCat) {
-            loc.category = hCat;
-            changed += 1;
+
+    // 1) Full動画・Short動画：bat実行で補完された投稿時刻 (HH:MM) を localStorage 側へ自動同期
+    [['fullVideos', 'fv'], ['shortVideos', 'sv']].forEach(([colKey]) => {
+      const hostedArr = Array.isArray(hosted[colKey]) ? hosted[colKey] : [];
+      const localArr = Array.isArray(appData[colKey]) ? appData[colKey] : [];
+      if (!hostedArr.length || !localArr.length) return;
+      const localMap = new Map();
+      localArr.forEach(lv => {
+        const k = getVideoIdentityKey(lv);
+        if (k) localMap.set(k, lv);
+      });
+      hostedArr.forEach(hv => {
+        if (!hv || typeof hv !== 'object') return;
+        const hTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(hv) : '';
+        if (!hTime) return;
+        const loc = localMap.get(getVideoIdentityKey(hv));
+        if (!loc) return;
+        const lTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(loc) : '';
+        if (!lTime) {
+          if (hv.year && hv.month && hv.day) {
+            loc.year = hv.year;
+            loc.month = hv.month;
+            loc.day = hv.day;
           }
-          if (hv.kind && hv.kind !== loc.kind) {
-            loc.kind = hv.kind;
-            changed += 1;
-          }
-        }
-        if (!loc.manualExclude && isYoutubeMusicTabCategory(loc.category) && !loc.isExcluded) {
-          loc.isExcluded = true;
+          loc.time = hTime;
+          if (typeof syncVideoDateTimeFields === 'function') syncVideoDateTimeFields(loc);
           changed += 1;
         }
-      }
+      });
     });
 
-    if (changed > 0) {
+    // 2) Youtube動画：bat実行で追加されたチャンネル動画・再生リスト分類・投稿時刻を自動同期
+    const hostedYt = Array.isArray(hosted.youtubeVideos) ? hosted.youtubeVideos : [];
+    if (hostedYt.length > 0) {
+      const localYt = Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [];
+      const byKey = new Map();
+      localYt.forEach(v => {
+        const k = getVideoIdentityKey(v);
+        if (k) byKey.set(k, v);
+      });
+
+      hostedYt.forEach(hv => {
+        if (!hv || typeof hv !== 'object') return;
+        const k = getVideoIdentityKey(hv);
+        if (!k) return;
+        const loc = byKey.get(k);
+        if (!loc) {
+          localYt.push(hv);
+          byKey.set(k, hv);
+          changed += 1;
+        } else {
+          const hTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(hv) : '';
+          const lTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(loc) : '';
+          if (hTime && !lTime) {
+            if (hv.year && hv.month && hv.day) {
+              loc.year = hv.year;
+              loc.month = hv.month;
+              loc.day = hv.day;
+            }
+            loc.time = hTime;
+            if (typeof syncVideoDateTimeFields === 'function') syncVideoDateTimeFields(loc);
+            changed += 1;
+          }
+          if (!loc.manualCategory) {
+            const hCat = hv.category || '';
+            const lCat = loc.category || '';
+            if (hCat && hCat !== lCat) {
+              loc.category = hCat;
+              changed += 1;
+            }
+            if (hv.kind && hv.kind !== loc.kind) {
+              loc.kind = hv.kind;
+              changed += 1;
+            }
+          }
+          if (!loc.manualExclude && isYoutubeMusicTabCategory(loc.category) && !loc.isExcluded) {
+            loc.isExcluded = true;
+            changed += 1;
+          }
+        }
+      });
       appData.youtubeVideos = localYt;
       if (!appData.loadedFlags) appData.loadedFlags = {};
-      appData.loadedFlags.youtube = true;
+      if (localYt.length > 0) appData.loadedFlags.youtube = true;
+    }
+
+    if (changed > 0) {
       sanitizeLoadedDataCollections(appData);
       saveStateToLocal();
       if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
