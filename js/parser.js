@@ -411,7 +411,11 @@ async function handleFilesSelected(fileList) {
     sanitizeLoadedDataCollections(appData);
     appData.isSample = false;
     selectedSetlistTypes.clear();
-    saveStateToLocal();
+    const hasNonJsonImport = Array.from(files || []).some(f => f && !String(f.name || '').toLowerCase().endsWith('.json'));
+    saveStateToLocal(hasNonJsonImport || isLocalEnvironment());
+    if (hasNonJsonImport && typeof window.markPendingChanges === 'function') {
+      window.markPendingChanges(1);
+    }
     refreshYearSelectors();
     updateLoadedStatusUI();
     renderAll();

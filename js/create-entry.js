@@ -113,11 +113,14 @@
   // -----------------------------------------------------------------------
   window.markPendingChanges = function (delta = 1) {
     pendingChangesCount = Math.max(1, pendingChangesCount + (Number(delta) || 1));
+    if (typeof setHasUnexportedLocalEdits === 'function') setHasUnexportedLocalEdits(true);
+    if (typeof saveStateToLocal === 'function') saveStateToLocal(true);
     updatePendingChangesUI();
   };
 
   window.clearPendingChanges = function () {
     pendingChangesCount = 0;
+    if (typeof setHasUnexportedLocalEdits === 'function') setHasUnexportedLocalEdits(false);
     updatePendingChangesUI();
   };
 
@@ -5971,6 +5974,10 @@
     upgradeEditModalDom();
     setupBottomRightControls();
     wrapExportFunctions();
+    if (typeof hasUnexportedLocalEdits === 'function' && hasUnexportedLocalEdits()) {
+      pendingChangesCount = Math.max(1, pendingChangesCount);
+      updatePendingChangesUI();
+    }
     if (typeof window.closeEditModal === 'function') {
       const origClose = window.closeEditModal;
       window.closeEditModal = function () {

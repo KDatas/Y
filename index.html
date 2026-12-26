@@ -30,6 +30,63 @@
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="app-build-version" content="20261227084703" />
+  <script>
+    window.__APP_BUILD_VERSION__ = '20261227084703';
+    (function () {
+      try {
+        if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
+          var cleanUrl = new URL(location.href);
+          cleanUrl.searchParams.delete('_v');
+          history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        }
+      } catch (e) {}
+
+      window.__triggerHardVersionReload = function (remoteVer, forceManual) {
+        try {
+          if (!remoteVer || !/^https?:$/i.test(location.protocol)) return false;
+          if (!forceManual && localStorage.getItem('yukimi_has_unexported_edits_v1') === '1') return false;
+          if (!forceManual && sessionStorage.getItem('yukimi_reloaded_ver') === String(remoteVer)) return false;
+          sessionStorage.setItem('yukimi_reloaded_ver', String(remoteVer));
+          var host = String(location.hostname || '').toLowerCase();
+          var isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || /\.local$/.test(host);
+          if (!isLocal && localStorage.getItem('yukimi_has_unexported_edits_v1') !== '1') {
+            localStorage.removeItem('yukimi_activity_report_state_v2');
+          }
+          if (window.caches && typeof window.caches.keys === 'function') {
+            window.caches.keys().then(function (keys) {
+              keys.forEach(function (k) { window.caches.delete(k); });
+            }).catch(function () {});
+          }
+          var nextUrl = new URL(location.href);
+          nextUrl.searchParams.set('_v', String(remoteVer));
+          location.replace(nextUrl.toString());
+          return true;
+        } catch (e) {
+          return false;
+        }
+      };
+
+      if (/^https?:$/i.test(location.protocol) && typeof window.fetch === 'function') {
+        fetch('./data/version.json?_cb=' + Date.now(), {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (info) {
+            if (!info || typeof info !== 'object') return;
+            if (info.dataHash) window.__REMOTE_DATA_HASH__ = String(info.dataHash);
+            if (info.version && String(info.version) !== String(window.__APP_BUILD_VERSION__)) {
+              window.__triggerHardVersionReload(String(info.version), false);
+            }
+          })
+          .catch(function () {});
+      }
+    })();
+  </script>
   <title>YUKIMI ACTIVITY REPORT</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -37,7 +94,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=125" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227084703" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1399,27 +1456,27 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=128"></script>
-  <script src="./js/charts.js?v=115"></script>
-  <script src="./js/sample-data.js?v=123"></script>
-  <script src="./js/store.js?v=128"></script>
-  <script src="./js/parser.js?v=123"></script>
-  <script src="./js/core.js?v=119"></script>
-  <script src="./js/tabs/overview.js?v=117"></script>
-  <script src="./js/tabs/event.js?v=117"></script>
-  <script src="./js/tabs/music.js?v=113"></script>
-  <script src="./js/tabs/streaming.js?v=113"></script>
-  <script src="./js/tabs/singing.js?v=113"></script>
-  <script src="./js/tabs/release.js?v=125"></script>
-  <script src="./js/tabs/youtube.js?v=128"></script>
-  <script src="./js/tabs/archive.js?v=117"></script>
-  <script src="./js/modals.js?v=125"></script>
-  <script src="./js/tabs/calendar.js?v=128"></script>
-  <script src="./js/tabs/explorer.js?v=125"></script>
-  <script src="./js/wrapped.js?v=113"></script>
-  <script src="./js/wrapped-workload.js?v=118"></script>
-  <script src="./js/main.js?v=108"></script>
-  <script src="./js/create-entry.js?v=128"></script>
+  <script src="./js/config.js?v=20261227084703"></script>
+  <script src="./js/charts.js?v=20261227084703"></script>
+  <script src="./js/sample-data.js?v=20261227084703"></script>
+  <script src="./js/store.js?v=20261227084703"></script>
+  <script src="./js/parser.js?v=20261227084703"></script>
+  <script src="./js/core.js?v=20261227084703"></script>
+  <script src="./js/tabs/overview.js?v=20261227084703"></script>
+  <script src="./js/tabs/event.js?v=20261227084703"></script>
+  <script src="./js/tabs/music.js?v=20261227084703"></script>
+  <script src="./js/tabs/streaming.js?v=20261227084703"></script>
+  <script src="./js/tabs/singing.js?v=20261227084703"></script>
+  <script src="./js/tabs/release.js?v=20261227084703"></script>
+  <script src="./js/tabs/youtube.js?v=20261227084703"></script>
+  <script src="./js/tabs/archive.js?v=20261227084703"></script>
+  <script src="./js/modals.js?v=20261227084703"></script>
+  <script src="./js/tabs/calendar.js?v=20261227084703"></script>
+  <script src="./js/tabs/explorer.js?v=20261227084703"></script>
+  <script src="./js/wrapped.js?v=20261227084703"></script>
+  <script src="./js/wrapped-workload.js?v=20261227084703"></script>
+  <script src="./js/main.js?v=20261227084703"></script>
+  <script src="./js/create-entry.js?v=20261227084703"></script>
   <script>
     (function () {
       try {

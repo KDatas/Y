@@ -76,7 +76,7 @@ function toggleYoutubeItemExcluded(uid) {
   if (!item) return;
   item.isExcluded = !item.isExcluded;
   item.manualExclude = true;
-  saveStateToLocal();
+  saveStateToLocal(true);
   if (typeof window.markPendingChanges === 'function') window.markPendingChanges(1);
 
   if (activeTab === 'youtube') {
@@ -871,7 +871,7 @@ async function syncYoutubeChannelsInBrowser(mode = 'api_all') {
     }
 
     const { added, updated } = mergeFetchedYoutubeVideosIntoAppData(fetched);
-    saveStateToLocal();
+    saveStateToLocal(added + updated > 0);
     refreshYearSelectors();
     updateLoadedStatusUI();
     renderAll();

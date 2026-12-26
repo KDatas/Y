@@ -2,6 +2,8 @@
 // 4. アプリケーション状態管理＆JSON自動保存・復元
 // =========================================================================
 const STORAGE_KEY = 'yukimi_activity_report_state_v2';
+const UNEXPORTED_EDITS_KEY = 'yukimi_has_unexported_edits_v1';
+const LOCAL_SYNCED_DATA_HASH_KEY = 'yukimi_local_synced_data_hash_v1';
 const sampleDefault = buildSampleData();
 
 let appData = {
@@ -70,9 +72,66 @@ let archiveInsightMode = 'pace';     // 'pace' | 'records' | 'repertoire'
 let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc', youtube: 'desc' };
 let currentEditTarget = null;
 
-function saveStateToLocal() {
+function isLocalEnvironment() {
+  const proto = String((typeof location !== 'undefined' && location.protocol) || '').toLowerCase();
+  if (proto === 'file:') return true;
+  const host = String((typeof location !== 'undefined' && location.hostname) || '').toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host.endsWith('.local') ||
+    /^192\.168\./.test(host) ||
+    /^10\./.test(host)
+  );
+}
+
+function hasUnexportedLocalEdits() {
+  try {
+    return localStorage.getItem(UNEXPORTED_EDITS_KEY) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function setHasUnexportedLocalEdits(flag) {
+  try {
+    if (flag) localStorage.setItem(UNEXPORTED_EDITS_KEY, '1');
+    else localStorage.removeItem(UNEXPORTED_EDITS_KEY);
+  } catch (e) {}
+}
+
+function computeLoadedDataSignature(dataObj) {
+  if (!dataObj || typeof dataObj !== 'object') return '';
+  const cols = ['streams', 'fullVideos', 'shortVideos', 'setlist', 'events', 'releases', 'records', 'youtubeVideos'];
+  const parts = cols.map(k => {
+    const arr = Array.isArray(dataObj[k]) ? dataObj[k] : [];
+    let maxSk = '';
+    let exclCnt = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const it = arr[i];
+      if (!it) continue;
+      const sk = String(it.sortKey || '');
+      if (sk > maxSk) maxSk = sk;
+      if (it.isExcluded || it.isError) exclCnt += 1;
+    }
+    return `${k}:${arr.length}:${exclCnt}:${maxSk}`;
+  });
+  const smCnt = (dataObj.songMeta && typeof dataObj.songMeta === 'object') ? Object.keys(dataObj.songMeta).length : 0;
+  return `${parts.join('|')}|sm:${smCnt}`;
+}
+
+function saveStateToLocal(isUserEdit = false) {
   try {
     if (appData.isSample) return;
+    if (isUserEdit) {
+      setHasUnexportedLocalEdits(true);
+    }
+    // 公開サイト（スマホ閲覧等）では未出力の編集作業中以外 localStorage にデータを保持せず、毎回サーバーの最新JSONを優先する
+    if (!isLocalEnvironment() && !isUserEdit && !hasUnexportedLocalEdits()) {
+      localStorage.removeItem(STORAGE_KEY);
+      return;
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
     const st = document.getElementById('autoSaveStatus');
     if (st) st.textContent = `自動保存済 (${new Date().toLocaleTimeString('ja-JP')})`;
@@ -83,6 +142,12 @@ function saveStateToLocal() {
 
 function loadStateFromLocal() {
   try {
+    // 公開サイト（GitHub Pages等）で未保存の編集作業がない場合は、古いlocalStorageキャッシュを破棄して常にサーバーの最新JSONを読み込む
+    if (!isLocalEnvironment() && !hasUnexportedLocalEdits()) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      return false;
+    }
+
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw);
@@ -105,10 +170,11 @@ function loadStateFromLocal() {
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
+      window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
       if (appData._repairedSingleTitlesCount || appData._restoredYoutubeAutoExclCount) {
         delete appData._repairedSingleTitlesCount;
         delete appData._restoredYoutubeAutoExclCount;
-        saveStateToLocal();
+        saveStateToLocal(false);
       }
       syncYoutubeFromHostedJsonIfRicher();
       return true;
@@ -121,7 +187,38 @@ function loadStateFromLocal() {
 
 async function syncYoutubeFromHostedJsonIfRicher() {
   try {
-    const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (String((typeof location !== 'undefined' && location.protocol) || '').toLowerCase() === 'file:') return;
+
+    // ローカルサーバー (localhost) で未出力の編集がない場合、bat実行等でディスク側の version.json (dataHash) が更新されていれば丸ごと最新JSONへ同期
+    if (isLocalEnvironment() && !hasUnexportedLocalEdits()) {
+      try {
+        const vRes = await fetch(`./data/version.json?_cb=${Date.now()}`, { cache: 'no-store' });
+        if (vRes.ok) {
+          const vObj = await vRes.json();
+          const diskHash = vObj && vObj.dataHash ? String(vObj.dataHash) : '';
+          const lastSyncedHash = localStorage.getItem(LOCAL_SYNCED_DATA_HASH_KEY) || '';
+          if (diskHash && lastSyncedHash && diskHash !== lastSyncedHash) {
+            const ok = await loadHostedDefaultData(true);
+            if (ok) {
+              localStorage.setItem(LOCAL_SYNCED_DATA_HASH_KEY, diskHash);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+              if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
+              if (typeof updateLoadedStatusUI === 'function') updateLoadedStatusUI();
+              if (typeof renderAll === 'function') renderAll();
+              return;
+            }
+          }
+          if (diskHash && !lastSyncedHash) {
+            localStorage.setItem(LOCAL_SYNCED_DATA_HASH_KEY, diskHash);
+          }
+        }
+      } catch (e) {}
+    }
+
+    const res = await fetch(`./data/default_data.json?_cb=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
+    });
     if (!res.ok) return;
     const hosted = await res.json();
     if (!hosted || typeof hosted !== 'object' || !appData || appData.isSample) return;
@@ -234,7 +331,8 @@ async function syncYoutubeFromHostedJsonIfRicher() {
       sanitizeLoadedDataCollections(appData);
       delete appData._repairedSingleTitlesCount;
       delete appData._restoredYoutubeAutoExclCount;
-      saveStateToLocal();
+      window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
+      saveStateToLocal(false);
       if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
       if (typeof updateLoadedStatusUI === 'function') updateLoadedStatusUI();
       if (typeof renderAll === 'function') renderAll();
@@ -254,6 +352,12 @@ function exportStateJson() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setHasUnexportedLocalEdits(false);
+    if (isLocalEnvironment() && !appData.isSample) {
+      try { localStorage.setItem(STORAGE_KEY, jsonStr); } catch (e) {}
+    } else {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
     showToast('💾 JSONバックアップを保存しました');
     return true;
   } catch (e) {
@@ -265,7 +369,15 @@ function exportStateJson() {
 
 async function loadHostedDefaultData(forceOverwrite = false) {
   try {
-    const res = await fetch(`./data/default_data.json?t=${Date.now()}`, { cache: 'no-store' });
+    const verToken = (typeof window !== 'undefined' && (window.__REMOTE_DATA_HASH__ || window.__APP_BUILD_VERSION__)) || '';
+    const qs = verToken ? `v=${encodeURIComponent(verToken)}&_cb=${Date.now()}` : `_cb=${Date.now()}`;
+    const res = await fetch(`./data/default_data.json?${qs}`, {
+      cache: 'no-store',
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache'
+      }
+    });
     if (!res.ok) return false;
     const parsed = await res.json();
     if (!parsed || !Array.isArray(parsed.streams)) return false;
@@ -311,6 +423,16 @@ async function loadHostedDefaultData(forceOverwrite = false) {
     sanitizeLoadedDataCollections(appData);
     delete appData._repairedSingleTitlesCount;
     delete appData._restoredYoutubeAutoExclCount;
+    window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
+    if (typeof window !== 'undefined' && window.__REMOTE_DATA_HASH__) {
+      window.__LOADED_DATA_HASH__ = String(window.__REMOTE_DATA_HASH__);
+      if (isLocalEnvironment()) {
+        try { localStorage.setItem(LOCAL_SYNCED_DATA_HASH_KEY, String(window.__REMOTE_DATA_HASH__)); } catch (e) {}
+      }
+    }
+    if (!isLocalEnvironment() && !hasUnexportedLocalEdits()) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
     return true;
   } catch (e) {
     // ローカル file:// 直接起動時などは静かにスキップ
@@ -319,17 +441,135 @@ async function loadHostedDefaultData(forceOverwrite = false) {
 }
 
 async function reloadHostedDefaultData() {
+  setHasUnexportedLocalEdits(false);
+  try {
+    if (/^https?:$/i.test(String(location.protocol || ''))) {
+      const vRes = await fetch(`./data/version.json?_cb=${Date.now()}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
+      });
+      if (vRes.ok) {
+        const vInfo = await vRes.json();
+        if (vInfo && vInfo.dataHash) window.__REMOTE_DATA_HASH__ = String(vInfo.dataHash);
+        if (
+          vInfo &&
+          vInfo.version &&
+          window.__APP_BUILD_VERSION__ &&
+          String(vInfo.version) !== String(window.__APP_BUILD_VERSION__) &&
+          typeof window.__triggerHardVersionReload === 'function'
+        ) {
+          if (window.__triggerHardVersionReload(String(vInfo.version), true)) return;
+        }
+      }
+    }
+  } catch (e) {}
+
   const ok = await loadHostedDefaultData(true);
   if (ok) {
     selectedSetlistTypes.clear();
-    saveStateToLocal();
+    if (isLocalEnvironment()) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) {}
+    } else {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
     refreshYearSelectors();
     updateLoadedStatusUI();
     renderAll();
-    showToast('🔄 公開データ（default_data.json）を読み込みました');
+    showToast('🔄 最新データ（default_data.json）を読み込みました');
   } else {
     showToast('⚠️ ./data/default_data.json にデータが見つかりません');
   }
+}
+
+// -------------------------------------------------------------------------
+// 4-A2. スマホ・ブラウザ復帰時の古いキャッシュ検知＆自動スーパーリフレッシュ
+// -------------------------------------------------------------------------
+let _lastRemoteFreshnessCheckAt = 0;
+let _remoteFreshnessCheckInFlight = false;
+
+async function checkRemoteBuildAndDataFreshness(opts = {}) {
+  const isResume = !!opts.isResume;
+  const forceDataCheck = !!opts.forceDataCheck;
+  if (_remoteFreshnessCheckInFlight) return;
+  if (!/^https?:$/i.test(String((typeof location !== 'undefined' && location.protocol) || ''))) return;
+  if (hasUnexportedLocalEdits()) return;
+
+  const now = Date.now();
+  if (isResume && !forceDataCheck && now - _lastRemoteFreshnessCheckAt < 15000) return;
+  _lastRemoteFreshnessCheckAt = now;
+  _remoteFreshnessCheckInFlight = true;
+
+  try {
+    let remoteVer = '';
+    let remoteDataHash = '';
+    try {
+      const vRes = await fetch(`./data/version.json?_cb=${now}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
+      });
+      if (vRes.ok) {
+        const vObj = await vRes.json();
+        if (vObj && typeof vObj === 'object') {
+          remoteVer = String(vObj.version || '').trim();
+          remoteDataHash = String(vObj.dataHash || '').trim();
+          if (remoteDataHash) window.__REMOTE_DATA_HASH__ = remoteDataHash;
+        }
+      }
+    } catch (e) {}
+
+    // 1) HTML / JS / CSS のビルドバージョンがサーバー側より古い場合はキャッシュ回避パラメータ付きで即リロード
+    if (
+      remoteVer &&
+      typeof window !== 'undefined' &&
+      window.__APP_BUILD_VERSION__ &&
+      remoteVer !== String(window.__APP_BUILD_VERSION__)
+    ) {
+      if (typeof window.__triggerHardVersionReload === 'function') {
+        const redirected = window.__triggerHardVersionReload(remoteVer, false);
+        if (redirected) return;
+      }
+    }
+
+    // 2) タブ復帰時・bfcache復元時、または dataHash が変化していた場合は最新 default_data.json を再取得して画面を更新
+    const hashDiffers = !!(remoteDataHash && window.__LOADED_DATA_HASH__ && remoteDataHash !== String(window.__LOADED_DATA_HASH__));
+    const missingInitialHash = !!(remoteDataHash && !window.__LOADED_DATA_HASH__);
+    if (missingInitialHash && !isResume && !forceDataCheck) {
+      window.__LOADED_DATA_HASH__ = remoteDataHash;
+      return;
+    }
+
+    if (hashDiffers || forceDataCheck || (isResume && !remoteDataHash)) {
+      if (isLocalEnvironment() && !hashDiffers && !forceDataCheck) return;
+      const prevSig = window.__LOADED_DATA_SIGNATURE__ || '';
+      const ok = await loadHostedDefaultData(true);
+      if (remoteDataHash) window.__LOADED_DATA_HASH__ = remoteDataHash;
+      if (ok && (window.__LOADED_DATA_SIGNATURE__ !== prevSig || forceDataCheck)) {
+        if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
+        if (typeof updateLoadedStatusUI === 'function') updateLoadedStatusUI();
+        if (typeof renderAll === 'function') renderAll();
+      }
+    }
+  } finally {
+    _remoteFreshnessCheckInFlight = false;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pageshow', (ev) => {
+    if (ev && ev.persisted) {
+      checkRemoteBuildAndDataFreshness({ isResume: true, forceDataCheck: true });
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkRemoteBuildAndDataFreshness({ isResume: true });
+    }
+  });
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      checkRemoteBuildAndDataFreshness({ isResume: false });
+    }, 600);
+  });
 }
 
 // =========================================================================
@@ -495,6 +735,10 @@ async function saveToProjectFolder() {
         `<div>・軽量JSON上書き：data/default_data.json（約${kb}KB）</div>` +
         `<div class="text-slate-400">※ 公開サイトへ反映するには「更新して公開.bat」をダブルクリック（または git push）してください。</div>`;
       logEl.classList.remove('hidden');
+    }
+    setHasUnexportedLocalEdits(false);
+    if (isLocalEnvironment()) {
+      try { localStorage.setItem(STORAGE_KEY, plan.jsonStr); } catch (e) {}
     }
     showToast(`📂 保存完了！画像${plan.imageFiles.length}枚を分離＋軽量JSONを書き込みました`);
   } catch (err) {
