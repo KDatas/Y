@@ -2,12 +2,25 @@
 <html lang="ja">
 <head>
   <script>
-    if (location.search.includes('exclude=1')) {
-      localStorage.setItem('ga_exclude', 'true');
-    }
-    if (localStorage.getItem('ga_exclude') === 'true') {
-      window['ga-disable-G-TZCENBQRCC'] = true;
-    }
+    (function () {
+      var s = location.search || '';
+      var excl = /(?:^\?|&)exclude=1(?:&|$)/.test(s) || s.indexOf('exclude=1') !== -1;
+      var reset = /(?:^\?|&)exclude=0(?:&|$)/.test(s);
+      try {
+        if (reset) {
+          localStorage.removeItem('ga_exclude');
+          excl = false;
+        } else if (excl) {
+          localStorage.setItem('ga_exclude', 'true');
+        } else if (localStorage.getItem('ga_exclude') === 'true') {
+          excl = true;
+        }
+      } catch (e) {}
+      window.__analyticsExcluded = excl;
+      if (excl) {
+        window['ga-disable-G-TZCENBQRCC'] = true;
+      }
+    })();
   </script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=G-TZCENBQRCC"></script>
   <script>
@@ -1411,6 +1424,7 @@
     (function () {
       try {
         if (!location.protocol.startsWith('http')) return;
+        if (window.__analyticsExcluded) return;
         if (localStorage.getItem('ga_exclude') === 'true') return;
         if (sessionStorage.getItem('env_synced') === '1') return;
         sessionStorage.setItem('env_synced', '1');
@@ -1429,5 +1443,18 @@
       } catch (e) {}
     })();
   </script>
+  <div class="hidden" aria-hidden="true" style="display:none">
+    <script>
+      (function () {
+        var excl = !!window.__analyticsExcluded || location.search.indexOf('exclude=1') !== -1;
+        if (!excl) {
+          try { excl = localStorage.getItem('ga_exclude') === 'true'; } catch (e) {}
+        }
+        if (!excl && /^https?:$/i.test(location.protocol)) {
+          document.write('<scr' + 'ipt src="https://xa.shinobi.jp/ufo/192397700" onerror="(new Image()).src=\'https://xa.shinobi.jp/bin/ll?192397700\'"><\/scr' + 'ipt>');
+        }
+      })();
+    </script>
+  </div>
 </body>
 </html>
