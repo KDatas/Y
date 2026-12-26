@@ -30,7 +30,7 @@ const AUTO_CAL_BASE_CATS = [
   { key: 'short',   label: 'Short',    badge: 'Short',   color: '#2563eb', lightBg: '#ecf3ff', darkBg: 'rgba(59, 130, 246, 0.20)' },
   { key: 'event',   label: 'イベント', badge: 'Live',    color: '#e11d48', lightBg: '#fff0f3', darkBg: 'rgba(244, 63, 94, 0.20)' },
   { key: 'release', label: 'Release',  badge: 'Release', color: '#c026d3', lightBg: '#fdf4ff', darkBg: 'rgba(192, 38, 211, 0.20)' },
-  { key: 'youtube', label: 'Youtube',  badge: 'Youtube', color: '#ea580c', lightBg: '#fff7ed', darkBg: 'rgba(234, 88, 12, 0.20)' },
+  { key: 'youtube', label: 'Youtube',  badge: 'Youtube', color: '#1e293b', darkColor: '#e2e8f0', badgeFgLight: '#ffffff', badgeFgDark: '#0f172a', metaColorLight: '#334155', metaColorDark: '#e2e8f0', lightBg: '#f1f5f9', darkBg: 'rgba(226, 232, 240, 0.15)' },
   { key: 'record',  label: 'Record',   badge: 'Record',  color: '#ca8a04', darkColor: '#facc15', badgeFgLight: '#ffffff', badgeFgDark: '#1e1b2e', metaColorLight: '#854d0e', metaColorDark: '#fef08a', lightBg: '#fefce8', darkBg: 'rgba(250, 204, 21, 0.16)' }
 ];
 

@@ -143,8 +143,8 @@
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span>イベント</span>
         </button>
-        <button type="button" id="tabBtn-music" onclick="switchTab('music')" class="nav-tab-off">
-          <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><polygon points="10 9 15.5 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        <button type="button" id="tabBtn-music" onclick="switchTab('music')" class="nav-tab-off" title="歌ってみた・カバー曲・オリジナルMV">
+          <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
           <span>動画</span>
         </button>
         <button type="button" id="tabBtn-streaming" onclick="switchTab('streaming')" class="nav-tab-off">
@@ -891,45 +891,12 @@
           <div id="ytChannelSummaryBadges" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 ml-auto">
-          <div class="inline-flex items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500">範囲：</span>
-            <div class="seg-wrap-sm">
-              <button type="button" id="ytScopeBtn-year" onclick="setYoutubePeriodScope('year')" class="seg-sm-off">2026年のみ</button>
-              <button type="button" id="ytScopeBtn-all" onclick="setYoutubePeriodScope('all')" class="seg-sm-on">全期間</button>
-            </div>
-          </div>
-          <button type="button" id="ytExcludeModeBtn" onclick="toggleYoutubeExcludeCheckMode()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="カードをクリックして素早く除外チェックを切り替えられます">☑ 除外チェック</button>
-          <button type="button" id="ytSyncPanelToggleBtn" onclick="toggleYoutubeSyncPanel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="雪見サブ・モノパレ・モノパレサブの動画を取り込みます">チャンネル取得</button>
-        </div>
-      </div>
-
-      <!-- チャンネル動画一括取得パネル（開閉式） -->
-      <div id="ytChannelSyncPanel" class="hidden p-3 rounded-[4px] bg-purple-50/60 border border-purple-200 space-y-2 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="font-bold text-slate-800">3チャンネル動画の一括取り込み（雪見サブ ／ モノパレ ／ モノパレサブ）</div>
-          <span class="text-[10.5px] text-slate-500">※再取得しても除外チェック状態やメモ・外部出演登録は消えずに保持されます</span>
-        </div>
-        <div class="text-[11px] text-slate-600 leading-relaxed">
-          ・<span class="font-bold text-purple-800">APIキー不要で過去動画を全件取り込む場合</span>：フォルダ内の <span class="font-mono font-bold">YouTubeチャンネル動画を取得.bat</span> を実行してください（<span class="font-mono">更新して公開.bat</span> 実行時にも新着が自動同期されます）。<br />
-          ・<span class="font-bold text-purple-800">他チャンネルへのゲスト出演動画</span>：右下の「<button type="button" onclick="openCreateModal('youtube')" class="text-purple-700 font-bold underline cursor-pointer">＋ 新規登録</button>」でURLを貼り、チャンネル名を選択または自由入力して追加できます。
-        </div>
-        <div class="pt-1 border-t border-purple-200/60 flex flex-wrap items-center gap-1.5">
-          <input id="ytTabApiKeyInput" type="password" autocomplete="off" placeholder="YouTube Data APIキー（ブラウザ上で全過去動画を取得する場合のみ）" class="flex-1 min-w-[210px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
-          <button type="button" onclick="saveYoutubeTabApiKey()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">キー保存</button>
-          <button type="button" onclick="syncYoutubeChannelsInBrowser('api_all')" class="px-3 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap">3チャンネル全件同期 (API)</button>
-          <button type="button" onclick="syncYoutubeChannelsInBrowser('rss_latest')" class="px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-100/70 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap">新着のみ取得 (RSS)</button>
-        </div>
-        <div id="ytSyncStatusText" class="hidden"></div>
-      </div>
-
-      <!-- 除外チェックモード時のクイック一括操作バー -->
-      <div id="ytExcludeModeBanner" class="hidden py-2 px-3 rounded-[4px] bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="font-bold text-amber-900">☑ 除外チェックモード中：カードまたは行をクリックするとワンクリックで「除外 ⇄ 表示」を切り替えられます（除外した動画はカレンダーからも非表示になります）</div>
         <div class="flex items-center gap-1.5 ml-auto">
-          <button type="button" onclick="bulkSetYoutubeVisibleExcluded(true)" class="px-2.5 py-1 rounded-[3px] border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">表示中を一括除外</button>
-          <button type="button" onclick="bulkSetYoutubeVisibleExcluded(false)" class="px-2.5 py-1 rounded-[3px] border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">表示中の除外を一括解除</button>
-          <button type="button" onclick="toggleYoutubeExcludeCheckMode()" class="px-2.5 py-1 rounded-[3px] bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">完了</button>
+          <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+          <div class="seg-wrap-sm">
+            <button type="button" id="ytScopeBtn-year" onclick="setYoutubePeriodScope('year')" class="seg-sm-off">2026年のみ</button>
+            <button type="button" id="ytScopeBtn-all" onclick="setYoutubePeriodScope('all')" class="seg-sm-on">全期間</button>
+          </div>
         </div>
       </div>
 
@@ -941,9 +908,9 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 ml-auto">
-          <label class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-slate-200 bg-white text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="除外チェックを入れた動画も薄く表示して確認・解除できるようにします">
+          <label id="ytShowExcludedWrap" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-slate-200 bg-white text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="除外済みの動画も薄く表示して確認できるようにします">
             <input id="ytShowExcludedCheckbox" type="checkbox" onchange="toggleYoutubeShowExcluded(this.checked)" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
-            <span id="ytShowExcludedLabel">除外済を表示 (0)</span>
+            <span id="ytShowExcludedLabel">除外済も表示 (0)</span>
           </label>
 
           <div class="seg-wrap">
@@ -1278,10 +1245,25 @@
           <span id="embeddedThumbCountBadge" class="hidden px-2 py-0.5 rounded-[3px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-bold"></span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="impYoutubeSyncToggleBtn" onclick="toggleImporterYoutubeSyncPanel()" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">YouTube同期</button>
           <button type="button" onclick="saveToProjectFolder()" class="bg-purple-700 hover:bg-purple-800 text-white px-2.5 py-1 rounded-[3px] text-[11px] font-bold shadow-sm cursor-pointer">フォルダ保存（画像分離）</button>
           <button type="button" onclick="exportStateJson()" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">JSON出力</button>
           <button type="button" onclick="reloadHostedDefaultData()" class="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">再読込</button>
         </div>
+      </div>
+
+      <div id="impYoutubeSyncPanel" class="hidden mb-3 p-3 rounded-[4px] bg-purple-50/60 border border-purple-200 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold text-slate-800">YouTube 3チャンネル一括同期（雪見サブ ／ モノパレ ／ モノパレサブ）</span>
+          <span class="text-[10.5px] text-slate-500">※キー不要の全件一括取得は <span class="font-mono font-bold">YouTubeチャンネル動画を取得.bat</span> を実行</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input id="ytTabApiKeyInput" type="password" autocomplete="off" placeholder="YouTube Data APIキー（ブラウザ上で全過去動画を取得する場合）" class="flex-1 min-w-[200px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
+          <button type="button" onclick="saveYoutubeTabApiKey()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">キー保存</button>
+          <button type="button" onclick="syncYoutubeChannelsInBrowser('api_all')" class="px-3 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap">3チャンネル全件同期 (API)</button>
+          <button type="button" onclick="syncYoutubeChannelsInBrowser('rss_latest')" class="px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-100/70 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap">新着のみ取得 (RSS)</button>
+        </div>
+        <div id="ytSyncStatusText" class="hidden"></div>
       </div>
 
       <div id="dropZone" class="border border-dashed border-purple-200 rounded-[4px] p-3 text-center cursor-pointer hover:bg-purple-50/40" onclick="document.getElementById('fileInput').click()">
@@ -1404,10 +1386,10 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=119"></script>
+  <script src="./js/config.js?v=121"></script>
   <script src="./js/charts.js?v=115"></script>
   <script src="./js/sample-data.js?v=119"></script>
-  <script src="./js/store.js?v=119"></script>
+  <script src="./js/store.js?v=121"></script>
   <script src="./js/parser.js?v=119"></script>
   <script src="./js/core.js?v=119"></script>
   <script src="./js/tabs/overview.js?v=117"></script>
@@ -1416,15 +1398,15 @@
   <script src="./js/tabs/streaming.js?v=113"></script>
   <script src="./js/tabs/singing.js?v=113"></script>
   <script src="./js/tabs/release.js?v=108"></script>
-  <script src="./js/tabs/youtube.js?v=120"></script>
+  <script src="./js/tabs/youtube.js?v=121"></script>
   <script src="./js/tabs/archive.js?v=117"></script>
-  <script src="./js/modals.js?v=119"></script>
-  <script src="./js/tabs/calendar.js?v=119"></script>
-  <script src="./js/tabs/explorer.js?v=117"></script>
+  <script src="./js/modals.js?v=121"></script>
+  <script src="./js/tabs/calendar.js?v=121"></script>
+  <script src="./js/tabs/explorer.js?v=121"></script>
   <script src="./js/wrapped.js?v=113"></script>
   <script src="./js/wrapped-workload.js?v=118"></script>
   <script src="./js/main.js?v=108"></script>
-  <script src="./js/create-entry.js?v=119"></script>
+  <script src="./js/create-entry.js?v=121"></script>
   <script>
     (function () {
       try {

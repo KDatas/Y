@@ -224,18 +224,12 @@ function buildLightboxCreditsHtml(found) {
     subParts = ['Record', rangeDisp].filter(Boolean);
     if (item.isExcluded) subParts.push('除外');
     const note = cleanVal(item.note);
-    const memoHtml = note
+    extraHtml = note
       ? `<div class="pt-2 border-t border-white/10 space-y-1 text-xs">
           <div class="text-[10.5px] font-mono font-bold text-amber-300">Memo</div>
           <div class="text-slate-100 leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(note)}</div>
         </div>`
       : '';
-    const editBtnHtml = (typeof openEditModal === 'function' && item._uid)
-      ? `<div class="pt-2 border-t border-white/10 flex items-center justify-end gap-2 text-[11px]">
-          <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEditModal('record', '${escapeJsAttr(item._uid)}', false)" class="px-2.5 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">✎ このRecordを編集</button>
-        </div>`
-      : '';
-    extraHtml = memoHtml + editBtnHtml;
   } else if (kind === 'youtube') {
     const ch = normalizeYoutubeChannelName(item.channel);
     const vKind = normalizeYoutubeVideoKind(item.kind, item.url);
@@ -245,17 +239,6 @@ function buildLightboxCreditsHtml(found) {
     if (cols.length) credits.push(['共演・コラボ', cols.join(', ')]);
     const note = cleanVal(item.note);
     if (note) credits.push(['メモ', note]);
-    if (item._uid) {
-      const safeUid = escapeJsAttr(item._uid);
-      const exclBtnLbl = item.isExcluded ? '✓ 除外を解除する' : '☑ 一覧・カレンダーから除外';
-      const exclBtnCls = item.isExcluded
-        ? 'bg-emerald-600/85 hover:bg-emerald-500 text-white'
-        : 'bg-white/15 hover:bg-rose-500/80 text-slate-200 hover:text-white';
-      extraHtml = `<div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-end gap-2 text-[11px]">
-        <button type="button" onclick="toggleYoutubeItemExcluded('${safeUid}', true)" class="px-2.5 py-1 rounded-[3px] ${exclBtnCls} font-bold cursor-pointer transition">${exclBtnLbl}</button>
-        ${typeof openEditModal === 'function' ? `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEditModal('youtube', '${safeUid}', false)" class="px-2.5 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">✎ 編集</button>` : ''}
-      </div>`;
-    }
   }
 
   const creditsHtml = credits.length

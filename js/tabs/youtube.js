@@ -1,5 +1,6 @@
 // =========================================================================
-// 14.2 TAB: Youtube（雪見サブ・モノパレ・モノパレサブ ＋ 外部出演動画管理・除外チェック）
+// 14.2 TAB: Youtube（雪見サブ・モノパレ・モノパレサブ ＋ 外部出演動画 閲覧専用ビュー）
+//       ※登録・除外チェック・編集・チャンネル同期はすべて右下フッターに集約
 // =========================================================================
 let ytSubExternalChannelFilter = 'all';
 let _ytBrowserSyncRunning = false;
@@ -60,32 +61,14 @@ function toggleYoutubeShowExcluded(checked) {
   renderYoutubeBodyOnly();
 }
 
-function toggleYoutubeExcludeCheckMode() {
-  ytExcludeCheckMode = !ytExcludeCheckMode;
-  renderYoutubeSection();
+function openSingleYoutubeModal(uid) {
+  const item = (appData.youtubeVideos || []).find(v => v && v._uid === uid);
+  if (!item) return;
+  openDirectRecordDetail('youtube', item);
 }
 
-function toggleYoutubeSyncPanel() {
-  ytSyncPanelOpen = !ytSyncPanelOpen;
-  const panel = document.getElementById('ytChannelSyncPanel');
-  const btn = document.getElementById('ytSyncPanelToggleBtn');
-  if (panel) panel.classList.toggle('hidden', !ytSyncPanelOpen);
-  if (btn) {
-    btn.className = ytSyncPanelOpen
-      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-700 bg-purple-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shadow-xs'
-      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap';
-  }
-  if (ytSyncPanelOpen) {
-    const keyInp = document.getElementById('ytTabApiKeyInput');
-    if (keyInp) {
-      try {
-        keyInp.value = String(localStorage.getItem('yukimi_yt_data_api_key_v1') || '').trim();
-      } catch (e) {}
-    }
-  }
-}
-
-function toggleYoutubeItemExcluded(uid, fromLightbox = false) {
+// 右下「✎ データ編集 → Youtube」専用の除外トグル
+function toggleYoutubeItemExcluded(uid) {
   const list = Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [];
   const item = list.find(v => v && v._uid === uid);
   if (!item) return;
@@ -104,39 +87,7 @@ function toggleYoutubeItemExcluded(uid, fromLightbox = false) {
       window.renderEditFinderList();
     }
   }
-  if (fromLightbox) {
-    const lb = document.getElementById('imageLightboxOverlay');
-    if (lb && !lb.classList.contains('hidden')) {
-      openDirectRecordDetail('youtube', item);
-    }
-  }
   showToast(item.isExcluded ? '☑ 除外扱いにしました（カレンダーからも非表示）' : '✓ 除外を解除しました');
-}
-
-function bulkSetYoutubeVisibleExcluded(flag) {
-  const targets = Array.isArray(window._ytCurrentFilteredItems) ? window._ytCurrentFilteredItems : [];
-  const toChange = targets.filter(v => v && !!v.isExcluded !== !!flag);
-  if (!toChange.length) {
-    showToast(flag ? '表示中の動画はすべて除外済みです' : '表示中に除外済みの動画はありません');
-    return;
-  }
-  const actionLbl = flag ? '除外扱い' : '除外解除';
-  if (!window.confirm(`現在絞り込み表示中の ${toChange.length}件 を一括で「${actionLbl}」にしますか？`)) return;
-  toChange.forEach(v => { v.isExcluded = !!flag; });
-  saveStateToLocal();
-  if (typeof window.markPendingChanges === 'function') window.markPendingChanges(toChange.length);
-  renderYoutubeSection();
-  showToast(`${toChange.length}件を一括で${actionLbl}にしました`);
-}
-
-function openYoutubeCardAction(uid) {
-  if (ytExcludeCheckMode) {
-    toggleYoutubeItemExcluded(uid, false);
-    return;
-  }
-  const item = (appData.youtubeVideos || []).find(v => v && v._uid === uid);
-  if (!item) return;
-  openDirectRecordDetail('youtube', item);
 }
 
 function matchesYoutubeChannelFilter(v, filterVal) {
@@ -160,19 +111,6 @@ function renderYoutubeSection() {
   }
   if (scopeBtnAll) {
     scopeBtnAll.className = ytPeriodScope === 'all' ? 'seg-sm-on' : 'seg-sm-off';
-  }
-
-  const checkModeBtn = document.getElementById('ytExcludeModeBtn');
-  if (checkModeBtn) {
-    checkModeBtn.className = ytExcludeCheckMode
-      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-amber-500 bg-amber-500 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shadow-xs'
-      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap';
-    checkModeBtn.textContent = ytExcludeCheckMode ? '☑ 除外チェック中（クリックで切替）' : '☑ 除外チェック';
-  }
-
-  const bulkBar = document.getElementById('ytExcludeModeBanner');
-  if (bulkBar) {
-    bulkBar.classList.toggle('hidden', !ytExcludeCheckMode);
   }
 
   const vGalBtn = document.getElementById('ytViewBtn-gallery');
@@ -204,7 +142,6 @@ function renderYoutubeSection() {
     kpiExclNoteEl.textContent = exclScopedCnt > 0 ? `（除外 ${exclScopedCnt}件）` : '';
   }
 
-  // チャンネル別集計（有効動画数 / 総数）
   const chCounts = { '雪見サブ': 0, 'モノパレ': 0, 'モノパレサブ': 0, other: 0 };
   const chTotalIncludingExcl = { '雪見サブ': 0, 'モノパレ': 0, 'モノパレサブ': 0, other: 0 };
   const externalChMap = {};
@@ -225,7 +162,6 @@ function renderYoutubeSection() {
     }
   });
 
-  // 上部サマリーバッジ ＋ 実際のYouTubeチャンネルへの外部リンク
   const summaryBadgesEl = document.getElementById('ytChannelSummaryBadges');
   if (summaryBadgesEl) {
     const presetBadges = YOUTUBE_PRESET_CHANNELS.map(c => {
@@ -248,7 +184,6 @@ function renderYoutubeSection() {
     summaryBadgesEl.innerHTML = presetBadges.join('');
   }
 
-  // チャンネル切替ピルバー
   const chTabsWrap = document.getElementById('ytChannelFilterBar');
   if (chTabsWrap) {
     const tabs = [
@@ -264,7 +199,6 @@ function renderYoutubeSection() {
     }).join('');
   }
 
-  // その他・出演 選択時の個別チャンネルサブピル
   const extSubWrap = document.getElementById('ytExternalSubPillsWrap');
   if (extSubWrap) {
     const extEntries = Object.entries(externalChMap).sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0], 'ja'));
@@ -295,10 +229,9 @@ function renderYoutubeBodyOnly() {
   const scopedAll = getYoutubeScopedBaseList();
   const byChannel = scopedAll.filter(v => matchesYoutubeChannelFilter(v, ytChannelFilter));
 
-  // 区分ボタンの更新
   const kindWrap = document.getElementById('ytKindFilterBar');
   if (kindWrap) {
-    const baseForKind = (ytShowExcluded || ytExcludeCheckMode) ? byChannel : byChannel.filter(v => !v.isExcluded);
+    const baseForKind = ytShowExcluded ? byChannel : byChannel.filter(v => !v.isExcluded);
     const kCnt = { all: baseForKind.length, '動画': 0, 'Shorts': 0, '配信': 0 };
     baseForKind.forEach(v => {
       const k = normalizeYoutubeVideoKind(v.kind, v.url);
@@ -315,26 +248,26 @@ function renderYoutubeBodyOnly() {
     ).join('');
   }
 
-  // 除外表示チェックボックスの件数ラベル更新
   const exclInChCnt = byChannel.filter(v => v.isExcluded).length;
+  const showExclWrap = document.getElementById('ytShowExcludedWrap');
   const showExclChk = document.getElementById('ytShowExcludedCheckbox');
   const showExclLbl = document.getElementById('ytShowExcludedLabel');
-  const effectiveShowExcluded = ytShowExcluded || ytExcludeCheckMode;
+  if (showExclWrap) {
+    showExclWrap.classList.toggle('hidden', exclInChCnt === 0 && !ytShowExcluded);
+  }
   if (showExclChk) {
-    showExclChk.checked = effectiveShowExcluded;
-    showExclChk.disabled = ytExcludeCheckMode;
+    showExclChk.checked = ytShowExcluded;
   }
   if (showExclLbl) {
-    showExclLbl.textContent = `除外済を表示 (${exclInChCnt})`;
+    showExclLbl.textContent = `除外済も表示 (${exclInChCnt})`;
   }
 
-  // 単一年表示時の月別ピルバー
   const monthBar = document.getElementById('ytMonthPillsWrap');
   const showMonthBar = ytPeriodScope === 'year' && isSingleYearSelected();
   if (monthBar) {
     if (showMonthBar) {
       const baseForMonth = byChannel
-        .filter(v => effectiveShowExcluded || !v.isExcluded)
+        .filter(v => ytShowExcluded || !v.isExcluded)
         .filter(v => ytKindFilter === 'all' || normalizeYoutubeVideoKind(v.kind, v.url) === ytKindFilter);
       const mCounts = {};
       baseForMonth.forEach(v => {
@@ -352,8 +285,8 @@ function renderYoutubeBodyOnly() {
   const qRaw = (document.getElementById('youtubeSearchInput')?.value || '').trim();
   const qTokens = qRaw.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
 
-  let filtered = byChannel.filter(v => {
-    if (!effectiveShowExcluded && v.isExcluded) return false;
+  const filtered = byChannel.filter(v => {
+    if (!ytShowExcluded && v.isExcluded) return false;
     if (ytKindFilter !== 'all' && normalizeYoutubeVideoKind(v.kind, v.url) !== ytKindFilter) return false;
     if (showMonthBar && ytMonthFilter !== 'all' && Number(v.month) !== Number(ytMonthFilter)) return false;
     if (qTokens.length > 0) {
@@ -369,8 +302,6 @@ function renderYoutubeBodyOnly() {
     return sortOrders.youtube === 'desc' ? skB.localeCompare(skA) : skA.localeCompare(skB);
   });
 
-  window._ytCurrentFilteredItems = filtered;
-
   const countBadge = document.getElementById('ytFilteredCountBadge');
   if (countBadge) {
     const validInFiltered = filtered.filter(v => !v.isExcluded).length;
@@ -380,15 +311,7 @@ function renderYoutubeBodyOnly() {
   }
 
   if (!filtered.length) {
-    const totalAll = (appData.youtubeVideos || []).length;
-    if (totalAll === 0) {
-      container.innerHTML = `<div class="py-14 text-center space-y-2.5">
-        <div class="text-xs font-bold text-slate-500">Youtubeチャンネル動画データがまだ読み込まれていません</div>
-        <div class="text-[11px] text-slate-400 leading-relaxed">フォルダ内の <span class="font-mono font-bold text-purple-700">YouTubeチャンネル動画を取得.bat</span> を実行して全動画を一括取得するか、<br />右上の「<button type="button" onclick="toggleYoutubeSyncPanel()" class="text-purple-700 font-bold underline cursor-pointer">チャンネル取得</button>」または右下の「<button type="button" onclick="openCreateModal('youtube')" class="text-purple-700 font-bold underline cursor-pointer">＋ 新規登録</button>」から追加できます。</div>
-      </div>`;
-    } else {
-      container.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">条件に一致する動画がありません${(!effectiveShowExcluded && exclInChCnt > 0) ? `（除外済 ${exclInChCnt}件 — 「除外済を表示」で表示できます）` : ''}</div>`;
-    }
+    container.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">該当する動画がありません</div>`;
     return;
   }
 
@@ -410,6 +333,7 @@ function renderYoutubeGalleryHtml(items) {
     const uid = escapeJsAttr(v._uid);
     const ch = normalizeYoutubeChannelName(v.channel);
     const chCol = getYoutubeChannelColor(ch);
+    const badgeCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(chCol) : chCol;
     const vKind = normalizeYoutubeVideoKind(v.kind, v.url);
     const cleanTitle = cleanSingleLineField(v.title || '(無題)');
     const safeTitle = escapeHtml(cleanTitle);
@@ -432,7 +356,7 @@ function renderYoutubeGalleryHtml(items) {
 
     const exclOverlayHtml = isExcl
       ? `<div class="absolute inset-0 mv-excl-overlay flex items-center justify-center pointer-events-none">
-           <span class="px-2.5 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">☑ 除外済</span>
+           <span class="px-2 py-0.5 rounded-full bg-slate-900/80 text-white text-[10px] font-bold">除外済</span>
          </div>`
       : '';
 
@@ -440,34 +364,20 @@ function renderYoutubeGalleryHtml(items) {
       ? `<span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-bold">${escapeHtml(vKind === 'Shorts' ? 'SHORTS' : 'LIVE')}</span>`
       : '';
 
-    const checkBtnCls = isExcl
-      ? 'bg-rose-600 text-white border-rose-500 opacity-100'
-      : (ytExcludeCheckMode
-          ? 'bg-slate-900/80 text-white border-white/40 opacity-100 hover:bg-rose-600'
-          : 'bg-slate-900/70 text-slate-100 border-white/25 opacity-0 group-hover:opacity-100 hover:bg-rose-600');
-
     const subMeta = [timePart, v.note || ''].filter(Boolean).join(' · ');
-    const cardBorderCls = ytExcludeCheckMode
-      ? (isExcl ? 'border-rose-300 ring-1 ring-rose-300/70 opacity-65' : 'border-amber-300 hover:border-amber-500')
-      : (isExcl ? 'border-slate-200 opacity-65' : 'border-purple-100/90 hover:border-purple-300');
 
-    return `<div onclick="openYoutubeCardAction('${uid}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border ${cardBorderCls} shadow-sm hover:shadow-md transition cursor-pointer flex flex-col">
+    return `<div onclick="openSingleYoutubeModal('${uid}')" class="group mv-gallery-card rounded-2xl overflow-hidden bg-white border border-purple-100/90 hover:border-purple-300 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col ${isExcl ? 'opacity-70' : ''}">
       <div class="relative w-full aspect-video bg-slate-900/10 overflow-hidden shrink-0">
         ${thumbInnerHtml}
         ${exclOverlayHtml}
-        <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white shadow-sm" style="background-color:${chCol};">${escapeHtml(ch)}</span>
+        <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white shadow-sm" style="background-color:${badgeCol};">${escapeHtml(ch)}</span>
         <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-mono font-bold backdrop-blur-xs">${escapeHtml(dateOnly)}</span>
         ${kindBadgeHtml}
-        <button type="button" onclick="event.stopPropagation(); toggleYoutubeItemExcluded('${uid}', false)" class="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold transition cursor-pointer ${checkBtnCls}" title="チェックで一覧・カレンダーから除外 / 解除">
-          <span>${isExcl ? '☑ 除外済' : '☐ 除外'}</span>
-        </button>
       </div>
-      <div class="p-2.5 flex-1 flex flex-col justify-between">
-        <div>
-          <div class="text-xs leading-snug log-title-clamp ${isExcl ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
-          ${subMeta ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subMeta)}">${escapeHtml(subMeta)}</div>` : ''}
-          ${partners.length ? `<div class="text-[10px] cal-collab-sub truncate mt-0.5">共演: ${escapeHtml(partners.join(', '))}</div>` : ''}
-        </div>
+      <div class="p-2.5 flex-1">
+        <div class="text-xs leading-snug log-title-clamp ${isExcl ? 'line-through text-slate-400 font-semibold' : 'font-extrabold text-slate-800'}" title="${safeTitle}">${safeTitle}</div>
+        ${subMeta ? `<div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(subMeta)}">${escapeHtml(subMeta)}</div>` : ''}
+        ${partners.length ? `<div class="text-[10px] cal-collab-sub truncate mt-0.5">共演: ${escapeHtml(partners.join(', '))}</div>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -481,14 +391,12 @@ function renderYoutubeListHtml(items) {
       <table class="w-full text-xs text-left">
         <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
           <tr>
-            <th class="py-2 px-2.5 text-center w-14" title="チェックを入れると一覧・カレンダー表示から除外します">除外</th>
             <th class="py-2 px-2 w-24"></th>
             <th class="py-2 px-2.5 cursor-pointer hover:bg-purple-100 select-none" onclick="toggleSortOrder('youtube')">投稿日 ⇅</th>
             <th class="py-2 px-2.5">チャンネル</th>
             <th class="py-2 px-2">区分</th>
             <th class="py-2 px-2.5">タイトル</th>
             <th class="py-2 px-2.5">共演 / メモ</th>
-            <th class="py-2 px-2 text-right">操作</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -508,19 +416,13 @@ function renderYoutubeListHtml(items) {
               v.note ? `<span class="text-[10.5px] text-slate-400">${escapeHtml(v.note)}</span>` : ''
             ].filter(Boolean).join(' ');
 
-            return `<tr onclick="openYoutubeCardAction('${uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${isExcl ? 'bg-slate-50/80 text-slate-400 opacity-70' : ''}">
-              <td class="py-1.5 px-2.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-                <input type="checkbox" ${isExcl ? 'checked' : ''} onchange="toggleYoutubeItemExcluded('${uid}', false)" class="rounded border-purple-300 text-rose-600 focus:ring-rose-400 w-4 h-4 cursor-pointer" title="チェックで除外扱いにする" />
-              </td>
+            return `<tr onclick="openSingleYoutubeModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${isExcl ? 'bg-slate-50/80 text-slate-400 opacity-70' : ''}">
               <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
               <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(v.dateStr)}</td>
               <td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(ch, getYoutubeChannelColor(ch))}</td>
               <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(vKind, getYoutubeKindColor(vKind))}</td>
               <td class="py-1.5 px-2.5 detail-title-cell">${titleHtml}</td>
               <td class="py-1.5 px-2.5 whitespace-nowrap" onclick="event.stopPropagation()">${noteParts || '<span class="text-slate-300">-</span>'}</td>
-              <td class="py-1.5 px-2 text-right whitespace-nowrap" onclick="event.stopPropagation()">
-                <button type="button" onclick="openEditModal('youtube', '${uid}', false)" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer">編集</button>
-              </td>
             </tr>`;
           }).join('')}
         </tbody>
@@ -530,8 +432,28 @@ function renderYoutubeListHtml(items) {
 }
 
 // -------------------------------------------------------------------------
-// ブラウザ上での3チャンネル一括同期（YouTube Data API v3 全件取得 ／ RSS最新取得）
+// 右下「⚙ データ管理」パネル内でのYouTube 3チャンネル同期機能
 // -------------------------------------------------------------------------
+function toggleImporterYoutubeSyncPanel() {
+  ytSyncPanelOpen = !ytSyncPanelOpen;
+  const panel = document.getElementById('impYoutubeSyncPanel');
+  const btn = document.getElementById('impYoutubeSyncToggleBtn');
+  if (panel) panel.classList.toggle('hidden', !ytSyncPanelOpen);
+  if (btn) {
+    btn.className = ytSyncPanelOpen
+      ? 'bg-purple-700 text-white px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer'
+      : 'bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer';
+  }
+  if (ytSyncPanelOpen) {
+    const keyInp = document.getElementById('ytTabApiKeyInput');
+    if (keyInp) {
+      try {
+        keyInp.value = String(localStorage.getItem('yukimi_yt_data_api_key_v1') || '').trim();
+      } catch (e) {}
+    }
+  }
+}
+
 function setYoutubeSyncStatus(msg, tone = 'info') {
   const el = document.getElementById('ytSyncStatusText');
   if (!el) return;
@@ -747,7 +669,6 @@ async function syncYoutubeChannelsInBrowser(mode = 'api_all') {
         return;
       }
     } else {
-      // YouTube Data API v3 による3チャンネル全過去動画一括取得
       for (const chDef of YOUTUBE_PRESET_CHANNELS) {
         setYoutubeSyncStatus(`「${chDef.label}」のチャンネル情報を取得中...`, 'loading');
         let targetCid = chDef.channelId || '';
@@ -771,7 +692,7 @@ async function syncYoutubeChannelsInBrowser(mode = 'api_all') {
           }
         }
         if (!chItem) continue;
-        const cid = chItem.id || chDef.channelId;
+        const cid = chItem.id || targetCid;
         const uploadsPid = chItem.contentDetails && chItem.contentDetails.relatedPlaylists && chItem.contentDetails.relatedPlaylists.uploads;
         if (!uploadsPid) continue;
 
@@ -845,7 +766,7 @@ async function syncYoutubeChannelsInBrowser(mode = 'api_all') {
     if (added + updated > 0 && typeof window.markPendingChanges === 'function') {
       window.markPendingChanges(added + updated);
     }
-    setYoutubeSyncStatus(`✓ 同期完了：新規 ${added}件 追加 ／ ${updated}件 更新（計 ${(appData.youtubeVideos || []).length}件・右下から保存できます）`, 'ok');
+    setYoutubeSyncStatus(`✓ 同期完了：新規 ${added}件 追加 ／ ${updated}件 更新（計 ${(appData.youtubeVideos || []).length}件）`, 'ok');
     showToast(`Youtube動画を同期しました（新規 ${added}件）`);
   } catch (err) {
     console.error('Youtube sync error:', err);

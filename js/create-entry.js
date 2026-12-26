@@ -46,6 +46,7 @@
   let editingStreamLinkedUids = new Set();
   let isCollabCandidateDeleteMode = false;
   let currentEditYoutubeKind = '動画';
+  let _finderCurrentYoutubeFiltered = [];
   let showAllCollabQuickPills = false;
 
   const KIND_META = {
@@ -238,7 +239,28 @@
                 <input id="finderNoOrderOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>曲順未入力</span>
               </label>
+              <select id="finderYtChannelSelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
+                <option value="all">全チャンネル</option>
+                <option value="雪見サブ">雪見サブ</option>
+                <option value="モノパレ">モノパレ</option>
+                <option value="モノパレサブ">モノパレサブ</option>
+                <option value="other">その他・出演</option>
+              </select>
+              <select id="finderYtExclSelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
+                <option value="all">すべて表示</option>
+                <option value="active">表示中のみ</option>
+                <option value="excluded">除外済のみ</option>
+              </select>
               <button type="button" id="finderStreamLinkModeBtn" onclick="toggleFinderStreamLinkMode()" class="px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="取り直し枠・接続エラーつなぎ直し枠を複数選択してリンク付けします">🔗 枠リンク</button>
+            </div>
+
+            <!-- Youtube 専用：データ編集内での除外一括チェック操作バー -->
+            <div id="finderYoutubeBulkBar" class="hidden py-1.5 px-2.5 rounded-[3px] bg-purple-50/70 border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span class="font-bold text-slate-600">左のチェックボックスで一覧・カレンダー表示から除外できます</span>
+              <div class="flex items-center gap-1.5 ml-auto">
+                <button type="button" onclick="bulkSetFinderYoutubeExcluded(true)" class="px-2 py-0.5 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">表示中を一括除外</button>
+                <button type="button" onclick="bulkSetFinderYoutubeExcluded(false)" class="px-2 py-0.5 rounded-[3px] border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10.5px] font-bold cursor-pointer whitespace-nowrap">一括解除</button>
+              </div>
             </div>
 
             <!-- Streaming 専用：一覧からの複数枠一括リンク設定バー -->
@@ -1106,6 +1128,9 @@
     setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
     setHidden('finderNoOrderWrap', kind !== 'setlist');
     setHidden('finderNoVideoTimeWrap', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
+    setHidden('finderYtChannelSelect', kind !== 'youtube');
+    setHidden('finderYtExclSelect', kind !== 'youtube');
+    setHidden('finderYoutubeBulkBar', kind !== 'youtube');
     setHidden('collabMergeSortSelect', !isVariantMode);
     setHidden('collabMergePanel', !isVariantMode);
     syncFinderStreamLinkModeUI();
@@ -2992,6 +3017,10 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+              ${(() => {
+                const hasOrig = typeof getSongOrigUrl === 'function' && !!getSongOrigUrl(entry.name);
+                return `<button type="button" onclick="promptEditSongOrigUrlByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${hasOrig ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-500 hover:bg-purple-50 hover:text-purple-700'} text-[10px] font-bold cursor-pointer whitespace-nowrap" title="この曲の本家動画・原曲URLを登録・編集">${hasOrig ? '本家URL済 ✓' : '＋本家URL'}</button>`;
+              })()}
               ${entry.inVariantGroup && entry.variantGroupSig ? `<button type="button" onclick="ignoreVariantByEntryIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10px] font-bold cursor-pointer whitespace-nowrap" title="別アレンジ等のため表記ゆれ候補から除く">候補除外</button>` : ''}
               <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲名を「統一後の曲名」欄にセット">基準にする</button>
             </div>
@@ -3158,9 +3187,22 @@
     const noThumbOnly = finderKind !== 'setlist' && !!el('finderNoThumbOnly')?.checked;
     const noVideoTimeOnly = (finderKind === 'full' || finderKind === 'short' || finderKind === 'youtube') && !!el('finderNoVideoTimeOnly')?.checked;
 
+    const ytChVal = finderKind === 'youtube' ? (el('finderYtChannelSelect')?.value || 'all') : 'all';
+    const ytExclVal = finderKind === 'youtube' ? (el('finderYtExclSelect')?.value || 'all') : 'all';
+
     const filtered = rawArr.filter(item => {
       if (!item) return false;
       if (yVal !== 'all' && Number(item.year) !== Number(yVal)) return false;
+      if (finderKind === 'youtube') {
+        const normCh = normalizeYoutubeChannelName(item.channel);
+        if (ytChVal === 'other') {
+          if (isPresetYoutubeChannel(normCh)) return false;
+        } else if (ytChVal !== 'all' && normCh !== ytChVal) {
+          return false;
+        }
+        if (ytExclVal === 'active' && item.isExcluded) return false;
+        if (ytExclVal === 'excluded' && !item.isExcluded) return false;
+      }
       if (noThumbOnly && hasRecordThumb(finderKind, item)) return false;
       if (noVideoTimeOnly && extractVideoTimePart(item) !== '') return false;
       if (q) {
@@ -3175,6 +3217,7 @@
       return true;
     }).sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || '')));
 
+    if (finderKind === 'youtube') _finderCurrentYoutubeFiltered = filtered;
     if (cntBadge) cntBadge.textContent = `${filtered.length}件`;
 
     if (!filtered.length) {
@@ -3262,6 +3305,30 @@
         </div>`;
       }
 
+      if (finderKind === 'youtube') {
+        return `<div onclick="openEditModal('youtube', '${uid}', true)" class="w-full py-2 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-2.5 text-left transition cursor-pointer rounded-lg">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <label onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-1.5 py-1 rounded-[3px] border ${excl ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white text-slate-500 hover:border-purple-300'} text-[10px] font-bold cursor-pointer shrink-0 select-none" title="チェックを入れると一覧・カレンダー表示から除外します">
+              <input type="checkbox" ${excl ? 'checked' : ''} onchange="toggleYoutubeItemExcluded('${uid}')" class="rounded border-purple-300 text-rose-600 focus:ring-rose-400 w-3.5 h-3.5 cursor-pointer" />
+              <span>除外</span>
+            </label>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-400 font-mono">
+                <span>${dateStr}</span>
+                ${subBadge ? `<span class="font-sans font-bold text-purple-700 truncate">${subBadge}</span>` : ''}
+                ${collabBadgeHtml ? `<span class="font-sans">${collabBadgeHtml}</span>` : ''}
+                ${excl ? `<span class="font-sans font-bold text-rose-500">(除外済)</span>` : ''}
+              </div>
+              <div class="font-bold text-slate-800 truncate mt-0.5 ${excl ? 'line-through opacity-60' : ''}">${title}</div>
+              ${item.note ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">メモ: ${escapeHtml(item.note)}</div>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-purple-700 font-bold text-[11px]">編集 ›</span>
+          </div>
+        </div>`;
+      }
+
       return `<button type="button" onclick="openEditModal('${finderKind}', '${uid}', true)" class="w-full py-2.5 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-lg">
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-400 font-mono">
@@ -3284,6 +3351,45 @@
         </div>
       </button>`;
     }).join('');
+  };
+
+  window.bulkSetFinderYoutubeExcluded = function (flag) {
+    const targets = Array.isArray(_finderCurrentYoutubeFiltered) ? _finderCurrentYoutubeFiltered : [];
+    const toChange = targets.filter(v => v && !!v.isExcluded !== !!flag);
+    if (!toChange.length) {
+      showToast(flag ? '絞り込み中の動画はすべて除外済みです' : '絞り込み中に除外済みの動画はありません');
+      return;
+    }
+    const lbl = flag ? '除外扱い' : '除外解除';
+    if (!window.confirm(`現在一覧に表示されている ${toChange.length}件 を一括で「${lbl}」にしますか？`)) return;
+    toChange.forEach(v => { v.isExcluded = !!flag; });
+    saveStateToLocal();
+    renderAll();
+    markPendingChanges(toChange.length);
+    renderEditFinderList();
+    showToast(`${toChange.length}件を一括で${lbl}にしました`);
+  };
+
+  window.promptEditSongOrigUrlByIdx = function (idx, ev) {
+    if (ev) ev.stopPropagation();
+    const entry = songCatalogCache && songCatalogCache[idx];
+    if (!entry) return;
+    const curUrl = typeof getSongOrigUrl === 'function' ? getSongOrigUrl(entry.name) : '';
+    const nextRaw = window.prompt(`「${entry.name}」の本家URLを入力してください（空欄にしてOKで削除）：`, curUrl || '');
+    if (nextRaw === null) return;
+    const trimmed = nextRaw.trim();
+    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+      showToast('⚠️ URLは http:// または https:// から入力してください');
+      return;
+    }
+    const changed = typeof setSongOrigUrl === 'function' ? setSongOrigUrl(entry.name, trimmed) : false;
+    if (changed) {
+      saveStateToLocal();
+      renderAll();
+      markPendingChanges(1);
+      renderEditFinderList();
+      showToast(trimmed ? `「${entry.name}」の本家URLを保存しました` : `「${entry.name}」の本家URLを削除しました`);
+    }
   };
 
   window.returnToEditFinder = function () {

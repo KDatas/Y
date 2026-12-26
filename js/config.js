@@ -1705,7 +1705,7 @@ function getContrastBadgeFgColor(hex) {
   const g = toLin(parseInt(raw.slice(2, 4), 16));
   const b = toLin(parseInt(raw.slice(4, 6), 16));
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.58 ? '#1e1b2e' : '#ffffff';
+  return lum > 0.58 ? '#0f172a' : '#ffffff';
 }
 
 function formatRecordDateRangeDisplay(rec) {

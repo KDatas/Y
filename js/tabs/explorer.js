@@ -14,7 +14,6 @@ let explorerCreditFilter = 'all';        // 'all' | 'music' | 'illustration' | '
 let explorerCreditSort = 'count_desc';   // 'count_desc' | 'latest_desc' | 'first_asc' | 'name_asc'
 
 let explorerSelectedSongKey = '';
-let explorerEditingOrigUrlSongKey = '';
 let explorerSelectedPartnerName = '';
 let explorerSelectedCreatorName = '';
 
@@ -1441,71 +1440,6 @@ function renderExplorerDetailPaneOnly() {
 // 右ペイン①：楽曲カルテ HTML構築（LIVE・歌枠の歌唱日・曲順にフォーカス）
 // =========================================================================
 
-function openExplorerSongOrigUrlEditor(songKey) {
-  explorerEditingOrigUrlSongKey = String(songKey || '');
-  renderExplorerDetailPaneOnly();
-  requestAnimationFrame(() => {
-    const inp = document.getElementById('expSongOrigUrlInput');
-    if (inp) {
-      inp.focus();
-      inp.select();
-    }
-  });
-}
-
-function cancelExplorerSongOrigUrlEditor() {
-  explorerEditingOrigUrlSongKey = '';
-  renderExplorerDetailPaneOnly();
-}
-
-function saveExplorerSongOrigUrl(songKey) {
-  const song = _expSongCatalogCache.find(g => g.key === songKey);
-  if (!song) return;
-  const inp = document.getElementById('expSongOrigUrlInput');
-  const rawUrl = inp ? inp.value.trim() : '';
-  if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
-    if (typeof showToast === 'function') showToast('⚠️ URLは http:// または https:// から入力してください');
-    if (inp) inp.focus();
-    return;
-  }
-  const changed = typeof setSongOrigUrl === 'function' ? setSongOrigUrl(song.displayTitle, rawUrl) : false;
-  explorerEditingOrigUrlSongKey = '';
-  if (changed) {
-    saveStateToLocal();
-    if (typeof window.markPendingChanges === 'function') window.markPendingChanges(1);
-    _expSongCatalogCache = buildExplorerSongCatalog();
-    if (typeof showToast === 'function') {
-      showToast(rawUrl ? '🔗 本家URLを登録しました（右下から保存できます）' : '本家URLを削除しました');
-    }
-  }
-  renderExplorerDetailPaneOnly();
-}
-
-function clearExplorerSongOrigUrl(songKey) {
-  const song = _expSongCatalogCache.find(g => g.key === songKey);
-  if (!song) return;
-  const changed = typeof setSongOrigUrl === 'function' ? setSongOrigUrl(song.displayTitle, '') : false;
-  explorerEditingOrigUrlSongKey = '';
-  if (changed) {
-    saveStateToLocal();
-    if (typeof window.markPendingChanges === 'function') window.markPendingChanges(1);
-    _expSongCatalogCache = buildExplorerSongCatalog();
-    if (typeof showToast === 'function') showToast('本家URLを削除しました');
-  }
-  renderExplorerDetailPaneOnly();
-}
-
-function onExplorerSongOrigUrlKeydown(evt, songKey) {
-  if (!evt) return;
-  if (evt.key === 'Enter') {
-    evt.preventDefault();
-    saveExplorerSongOrigUrl(songKey);
-  } else if (evt.key === 'Escape') {
-    evt.preventDefault();
-    cancelExplorerSongOrigUrlEditor();
-  }
-}
-
 function buildExplorerSongDetailHtml(song) {
   const aliasTitles = Array.from(song.allTitlesSet).filter(t => t !== song.displayTitle);
 
@@ -1531,30 +1465,13 @@ function buildExplorerSongDetailHtml(song) {
     : '';
 
   const origUrl = String(song.origUrl || '').trim();
-  const safeSongKeyJs = escapeJsAttr(song.key);
-  const isEditingOrigUrl = explorerEditingOrigUrlSongKey === song.key;
   const origPlatformHint = /youtu\.be|youtube\.com/i.test(origUrl)
     ? 'YouTube'
     : (/nicovideo\.jp|nico\.ms/i.test(origUrl) ? 'ニコニコ' : '');
   const origBtnLabel = origPlatformHint ? `本家 (${origPlatformHint}) ↗` : '本家URL ↗';
 
-  const origUrlActionHtml = origUrl
-    ? `<span class="inline-flex items-center gap-1 shrink-0">
-        <a href="${escapeHtml(origUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-700 transition whitespace-nowrap" title="本家動画・原曲を開く: ${escapeHtml(origUrl)}">${escapeHtml(origBtnLabel)}</a>
-        <button type="button" onclick="openExplorerSongOrigUrlEditor('${safeSongKeyJs}')" class="px-1.5 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-400 hover:text-purple-700 transition cursor-pointer" title="本家URLを編集・削除">✎</button>
-      </span>`
-    : `<button type="button" onclick="openExplorerSongOrigUrlEditor('${safeSongKeyJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-dashed border-slate-300 hover:border-purple-300 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-400 hover:text-purple-700 transition cursor-pointer whitespace-nowrap shrink-0" title="この曲の本家動画・原曲URLを登録">＋ 本家URL</button>`;
-
-  const origUrlEditorBarHtml = isEditingOrigUrl
-    ? `<div class="p-2.5 rounded-[4px] bg-purple-50/70 border border-purple-200 flex flex-wrap sm:flex-nowrap items-center gap-1.5 text-xs">
-        <span class="text-[11px] font-bold text-purple-800 whitespace-nowrap shrink-0">本家URL：</span>
-        <input id="expSongOrigUrlInput" type="url" value="${escapeHtml(origUrl)}" onkeydown="onExplorerSongOrigUrlKeydown(event, '${safeSongKeyJs}')" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="flex-1 min-w-[180px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-        <div class="flex items-center gap-1 ml-auto shrink-0">
-          <button type="button" onclick="saveExplorerSongOrigUrl('${safeSongKeyJs}')" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap">保存</button>
-          ${origUrl ? `<button type="button" onclick="clearExplorerSongOrigUrl('${safeSongKeyJs}')" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer whitespace-nowrap">削除</button>` : ''}
-          <button type="button" onclick="cancelExplorerSongOrigUrlEditor()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-bold cursor-pointer whitespace-nowrap">キャンセル</button>
-        </div>
-      </div>`
+  const origUrlLinkHtml = origUrl
+    ? `<a href="${escapeHtml(origUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-700 transition whitespace-nowrap shrink-0" title="本家動画・原曲を開く">${escapeHtml(origBtnLabel)}</a>`
     : '';
 
   // セットリスト曲順割合に基づく曲順実績バッジ（1番目 / 前半 / 中盤 / 終盤 / ラスト / EN）＆ コラボ相手チップ
@@ -1838,12 +1755,8 @@ function buildExplorerSongDetailHtml(song) {
           <h3 class="text-base sm:text-lg font-bold text-slate-900 break-words">${escapeHtml(song.displayTitle)}</h3>
           ${aliasTitles.length ? `<div class="text-[10.5px] text-slate-400 mt-0.5">関連表記：${escapeHtml(aliasTitles.join(' / '))}</div>` : ''}
         </div>
-        <div class="flex flex-wrap items-center gap-2.5 shrink-0 ml-auto">
-          ${musicCreditHtml}
-          ${origUrlActionHtml}
-        </div>
+        ${(musicCreditHtml || origUrlLinkHtml) ? `<div class="flex flex-wrap items-center gap-2.5 shrink-0 ml-auto">${musicCreditHtml}${origUrlLinkHtml}</div>` : ''}
       </div>
-      ${origUrlEditorBarHtml}
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
         <div class="pr-2 sm:border-r sec-divider-r">
