@@ -46,6 +46,8 @@
   let editingStreamLinkedUids = new Set();
   let isCollabCandidateDeleteMode = false;
   let currentEditYoutubeKind = '動画';
+  let currentEditYoutubeCategory = '';
+  let isYoutubeCategoryManual = false;
   let _finderCurrentYoutubeFiltered = [];
   let showAllCollabQuickPills = false;
 
@@ -246,6 +248,17 @@
                 <option value="モノパレサブ">モノパレサブ</option>
                 <option value="other">その他・出演</option>
               </select>
+              <select id="finderYtCategorySelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer" title="主要な分類で絞り込み">
+                <option value="all">全分類</option>
+                <option value="kind:動画">動画（すべて）</option>
+                <option value="cat:実写動画">├ 実写動画</option>
+                <option value="cat:ライブ映像">├ ライブ映像</option>
+                <option value="cat:配信">├ 配信</option>
+                <option value="kind:Teaser">Teaser</option>
+                <option value="kind:Short">Short</option>
+                <option value="cat:オリジナル">オリジナル（動画タブ分）</option>
+                <option value="cat:歌ってみた">歌ってみた（動画タブ分）</option>
+              </select>
               <select id="finderYtExclSelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
                 <option value="all">すべて表示</option>
                 <option value="active">表示中のみ</option>
@@ -421,13 +434,18 @@
               <div id="editQuickTagPills" class="flex flex-wrap gap-1 mt-1.5"></div>
             </div>
 
-            <!-- Youtube 専用：動画区分（動画 / Shorts / 配信） -->
+            <!-- Youtube 専用：動画区分・主要分類（動画 / 実写動画 / Teaser / Short / ライブ映像 / 配信 / オリジナル / 歌ってみた） -->
             <div id="editYoutubeKindWrap" class="hidden">
-              <label class="block font-bold text-slate-600 mb-1">動画区分</label>
+              <label class="block font-bold text-slate-600 mb-1">区分・主要分類</label>
               <div class="seg-wrap">
-                <button type="button" id="editYtKindBtn-video" onclick="setEditYoutubeKind('動画')" class="seg-btn-on">動画</button>
-                <button type="button" id="editYtKindBtn-shorts" onclick="setEditYoutubeKind('Shorts')" class="seg-btn-off">Shorts</button>
-                <button type="button" id="editYtKindBtn-live" onclick="setEditYoutubeKind('配信')" class="seg-btn-off">配信</button>
+                <button type="button" id="editYtKindBtn-video" onclick="setEditYoutubeKind('動画', true)" class="seg-btn-on">動画</button>
+                <button type="button" id="editYtKindBtn-liveaction" onclick="setEditYoutubeKind('実写動画', true)" class="seg-btn-off">実写動画</button>
+                <button type="button" id="editYtKindBtn-teaser" onclick="setEditYoutubeKind('Teaser', true)" class="seg-btn-off">Teaser</button>
+                <button type="button" id="editYtKindBtn-short" onclick="setEditYoutubeKind('Short', true)" class="seg-btn-off">Short</button>
+                <button type="button" id="editYtKindBtn-livemovie" onclick="setEditYoutubeKind('ライブ映像', true)" class="seg-btn-off">ライブ映像</button>
+                <button type="button" id="editYtKindBtn-stream" onclick="setEditYoutubeKind('配信', true)" class="seg-btn-off">配信</button>
+                <button type="button" id="editYtKindBtn-orig" onclick="setEditYoutubeKind('オリジナル', true)" class="seg-btn-off">オリジナル</button>
+                <button type="button" id="editYtKindBtn-cover" onclick="setEditYoutubeKind('歌ってみた', true)" class="seg-btn-off">歌ってみた</button>
               </div>
             </div>
 
@@ -1129,6 +1147,7 @@
     setHidden('finderNoOrderWrap', kind !== 'setlist');
     setHidden('finderNoVideoTimeWrap', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
     setHidden('finderYtChannelSelect', kind !== 'youtube');
+    setHidden('finderYtCategorySelect', kind !== 'youtube');
     setHidden('finderYtExclSelect', kind !== 'youtube');
     setHidden('finderYoutubeBulkBar', kind !== 'youtube');
     setHidden('collabMergeSortSelect', !isVariantMode);
@@ -3188,6 +3207,7 @@
     const noVideoTimeOnly = (finderKind === 'full' || finderKind === 'short' || finderKind === 'youtube') && !!el('finderNoVideoTimeOnly')?.checked;
 
     const ytChVal = finderKind === 'youtube' ? (el('finderYtChannelSelect')?.value || 'all') : 'all';
+    const ytCatVal = finderKind === 'youtube' ? (el('finderYtCategorySelect')?.value || 'all') : 'all';
     const ytExclVal = finderKind === 'youtube' ? (el('finderYtExclSelect')?.value || 'all') : 'all';
 
     const filtered = rawArr.filter(item => {
@@ -3200,6 +3220,14 @@
         } else if (ytChVal !== 'all' && normCh !== ytChVal) {
           return false;
         }
+        if (ytCatVal.startsWith('kind:')) {
+          const wantK = ytCatVal.slice(5);
+          if (isYoutubeMusicTabCategory(item.category)) return false;
+          if (normalizeYoutubeVideoKind(item.kind, item.url, item.title, item.category) !== wantK) return false;
+        } else if (ytCatVal.startsWith('cat:')) {
+          const wantC = ytCatVal.slice(4);
+          if ((item.category || '') !== wantC) return false;
+        }
         if (ytExclVal === 'active' && item.isExcluded) return false;
         if (ytExclVal === 'excluded' && !item.isExcluded) return false;
       }
@@ -3207,7 +3235,7 @@
       if (noVideoTimeOnly && extractVideoTimePart(item) !== '') return false;
       if (q) {
         const hay = [
-          item.title, item.dateStr, item.streamTitle, item.type, item.category, item.channel, item.kind,
+          item.title, item.dateStr, item.streamTitle, item.type, item.category, item.channel, item.kind, (finderKind === 'youtube' ? getYoutubeDisplayBadgeLabel(item) : ''),
           item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab, item.endDateStr,
           Array.isArray(item.tags) ? item.tags.join(' ') : '',
           Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'}`).join(' ') : ''
@@ -3263,8 +3291,8 @@
         subBadge = escapeHtml([rangeTxt, memoPreview].filter(Boolean).join(' · '));
       } else if (finderKind === 'youtube') {
         const ch = normalizeYoutubeChannelName(item.channel);
-        const vKind = normalizeYoutubeVideoKind(item.kind, item.url);
-        subBadge = escapeHtml(`${ch} · ${vKind}`);
+        const dispLbl = getYoutubeDisplayBadgeLabel(item);
+        subBadge = escapeHtml(`${ch} · ${dispLbl}`);
         const yCols = splitPersonNames(item.collab || '').filter(n => !isExcludedSelfOrEmptyPerson(n));
         if (yCols.length) collabBadgeHtml = renderCollabPartnerBadge(yCols.join(', '));
       }
@@ -3362,7 +3390,7 @@
     }
     const lbl = flag ? '除外扱い' : '除外解除';
     if (!window.confirm(`現在一覧に表示されている ${toChange.length}件 を一括で「${lbl}」にしますか？`)) return;
-    toChange.forEach(v => { v.isExcluded = !!flag; });
+    toChange.forEach(v => { v.isExcluded = !!flag; v.manualExclude = true; });
     saveStateToLocal();
     renderAll();
     markPendingChanges(toChange.length);
@@ -4249,11 +4277,48 @@
     }
   };
 
-  window.setEditYoutubeKind = function (k) {
-    currentEditYoutubeKind = normalizeYoutubeVideoKind(k);
-    if (el('editYtKindBtn-video')) el('editYtKindBtn-video').className = currentEditYoutubeKind === '動画' ? 'seg-btn-on' : 'seg-btn-off';
-    if (el('editYtKindBtn-shorts')) el('editYtKindBtn-shorts').className = currentEditYoutubeKind === 'Shorts' ? 'seg-btn-on' : 'seg-btn-off';
-    if (el('editYtKindBtn-live')) el('editYtKindBtn-live').className = currentEditYoutubeKind === '配信' ? 'seg-btn-on' : 'seg-btn-off';
+  window.setEditYoutubeKind = function (kOrCat, manual = false) {
+    const prevCat = currentEditYoutubeCategory;
+    const normCat = normalizeYoutubeMajorCategory(kOrCat);
+    if (normCat === 'Short') {
+      currentEditYoutubeKind = 'Short';
+      currentEditYoutubeCategory = 'Short';
+    } else if (normCat === 'Teaser' || /^teaser$/i.test(String(kOrCat || ''))) {
+      currentEditYoutubeKind = 'Teaser';
+      currentEditYoutubeCategory = 'Teaser';
+    } else if (normCat) {
+      currentEditYoutubeKind = '動画';
+      currentEditYoutubeCategory = normCat;
+    } else {
+      currentEditYoutubeKind = '動画';
+      currentEditYoutubeCategory = '';
+    }
+    if (manual) {
+      isYoutubeCategoryManual = true;
+      const flagInp = el('editFieldFlag');
+      if (flagInp) {
+        if (isYoutubeMusicTabCategory(currentEditYoutubeCategory)) {
+          flagInp.checked = true;
+        } else if (isYoutubeMusicTabCategory(prevCat)) {
+          flagInp.checked = false;
+        }
+      }
+    }
+    const selKey = currentEditYoutubeCategory || '動画';
+    const btnMap = {
+      '動画': 'editYtKindBtn-video',
+      '実写動画': 'editYtKindBtn-liveaction',
+      'Teaser': 'editYtKindBtn-teaser',
+      'Short': 'editYtKindBtn-short',
+      'ライブ映像': 'editYtKindBtn-livemovie',
+      '配信': 'editYtKindBtn-stream',
+      'オリジナル': 'editYtKindBtn-orig',
+      '歌ってみた': 'editYtKindBtn-cover'
+    };
+    Object.entries(btnMap).forEach(([key, btnId]) => {
+      const b = el(btnId);
+      if (b) b.className = key === selKey ? 'seg-btn-on' : 'seg-btn-off';
+    });
   };
 
   window.setEditEventChannel = function (ch, manual = false) {
@@ -4539,10 +4604,15 @@
           el('editFieldTags').value = normCh;
           renderQuickTagPills();
         }
-        if (rawUrl.toLowerCase().includes('/shorts/')) {
-          setEditYoutubeKind('Shorts');
-        } else if (info.isLive || rawUrl.toLowerCase().includes('/live/')) {
-          setEditYoutubeKind('配信');
+        if (!isYoutubeCategoryManual) {
+          const curTitle = el('editFieldTitle')?.value || '';
+          const autoRes = resolveYoutubeKindAndCategory({
+            title: curTitle,
+            url: rawUrl,
+            channel: el('editFieldTags')?.value || '',
+            kind: rawUrl.toLowerCase().includes('/shorts/') ? 'Short' : (rawUrl.toLowerCase().includes('/live/') ? '配信' : '動画')
+          });
+          setEditYoutubeKind(autoRes.category || autoRes.kind, false);
         }
       }
       setUrlFetchStatusUI(`✓ 投稿日時を自動反映しました：${info.dateSlash} ${info.timeStr} (JST / ${info.source})`, 'ok');
@@ -4558,8 +4628,10 @@
   window.onEditVideoUrlInput = function () {
     if (currentModalKind === 'youtube') {
       const uLow = (el('editFieldUrl')?.value || '').trim().toLowerCase();
-      if (uLow.includes('/shorts/')) setEditYoutubeKind('Shorts');
-      else if (uLow.includes('/live/')) setEditYoutubeKind('配信');
+      if (!isYoutubeCategoryManual) {
+        if (uLow.includes('/shorts/')) setEditYoutubeKind('Short', false);
+        else if (uLow.includes('/live/')) setEditYoutubeKind('配信', false);
+      }
     }
     refreshVideoUrlAutoPreview();
     clearTimeout(_urlAutoFetchTimer);
@@ -5284,6 +5356,7 @@
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
     isShortExcludeManual = false;
+    isYoutubeCategoryManual = false;
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
     editingStreamLinkedUids.clear();
@@ -5292,7 +5365,7 @@
     const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: (typeof ytChannelFilter !== 'undefined' && ytChannelFilter !== 'all' && ytChannelFilter !== 'other') ? ytChannelFilter : '雪見サブ', record: 'Record' };
     el('editFieldTags').value = defaultTags[kind] || '';
     setEditEventChannel('リアル', false);
-    setEditYoutubeKind(prefill.kind || '動画');
+    setEditYoutubeKind(prefill.category || prefill.kind || '動画', false);
 
     currentEditThumbValue = '';
     if (el('editThumbFileInput')) el('editThumbFileInput').value = '';
@@ -5316,8 +5389,9 @@
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
     isShortExcludeManual = false;
+    isYoutubeCategoryManual = false;
     if (kind === 'event') setEditEventChannel('リアル', false);
-    if (kind === 'youtube') setEditYoutubeKind('動画');
+    if (kind === 'youtube') setEditYoutubeKind('動画', false);
     if ((kind === 'full' || kind === 'short') && !el('editFieldPlatform').value.trim()) {
       el('editFieldPlatform').value = 'YouTube';
     }
@@ -5412,6 +5486,7 @@
 
     isEventChannelManual = true;
     isShortExcludeManual = true;
+    isYoutubeCategoryManual = !!(item && item.manualCategory);
     isCollabCandidateDeleteMode = false;
     showAllCollabQuickPills = false;
 
@@ -5463,7 +5538,7 @@
         : [{ _uid: '', order: '1', title: '', composer: '', collab: '', isOneChorus: false, isCdOnly: false }];
     } else if (kind === 'youtube') {
       el('editFieldTags').value = normalizeYoutubeChannelName(item.channel);
-      setEditYoutubeKind(normalizeYoutubeVideoKind(item.kind, item.url));
+      setEditYoutubeKind(item.category || normalizeYoutubeVideoKind(item.kind, item.url, item.title, item.category), false);
       el('editFieldFlag').checked = !!item.isExcluded;
       currentEditThumbValue = String(item.thumbUrl || '').trim();
       updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
@@ -5923,7 +5998,15 @@
       const vidTime = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldTime')?.value || '') : '';
       const urlVal = (el('editFieldUrl')?.value || '').trim();
       const chVal = normalizeYoutubeChannelName(tagsVal || '雪見サブ');
-      const ytKindVal = normalizeYoutubeVideoKind(currentEditYoutubeKind, urlVal);
+      let ytKindVal = currentEditYoutubeKind;
+      let ytCatVal = currentEditYoutubeCategory;
+      if (!isYoutubeCategoryManual && isCreate) {
+        const autoRes = resolveYoutubeKindAndCategory({ title: titleVal, url: urlVal, channel: chVal, kind: ytKindVal, category: ytCatVal });
+        ytKindVal = autoRes.kind;
+        ytCatVal = autoRes.category;
+      } else {
+        ytKindVal = ytCatVal === 'Short' ? 'Short' : (ytCatVal === 'Teaser' ? 'Teaser' : normalizeYoutubeVideoKind(ytKindVal, urlVal, titleVal, ytCatVal));
+      }
       const ytCollabVal = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
       const fields = {
         year, month, day,
@@ -5935,6 +6018,9 @@
         url: urlVal,
         isExcluded: flagVal
       };
+      if (ytCatVal) fields.category = ytCatVal;
+      if (isYoutubeCategoryManual || !isCreate) fields.manualCategory = true;
+      if (isShortExcludeManual || !isCreate || flagVal) fields.manualExclude = true;
       if (vidTime) fields.time = vidTime;
       if (ytCollabVal) fields.collab = ytCollabVal;
       if (noteVal) fields.note = noteVal;
@@ -5946,7 +6032,7 @@
       } else {
         const item = appData.youtubeVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
-          ['time', 'collab', 'note'].forEach(k => delete item[k]);
+          ['time', 'collab', 'note', 'category'].forEach(k => delete item[k]);
           Object.assign(item, fields);
           applyThumbField(item, 'thumbUrl');
         }

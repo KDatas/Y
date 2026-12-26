@@ -232,8 +232,8 @@ function buildLightboxCreditsHtml(found) {
       : '';
   } else if (kind === 'youtube') {
     const ch = normalizeYoutubeChannelName(item.channel);
-    const vKind = normalizeYoutubeVideoKind(item.kind, item.url);
-    subParts = [item.dateStr, ch, vKind].filter(Boolean);
+    const vDisp = typeof getYoutubeDisplayBadgeLabel === 'function' ? getYoutubeDisplayBadgeLabel(item) : normalizeYoutubeVideoKind(item.kind, item.url, item.title, item.category);
+    subParts = [item.dateStr, ch, vDisp].filter(Boolean);
     if (item.isExcluded) subParts.push('除外済');
     const cols = splitPersonNames(item.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
     if (cols.length) credits.push(['共演・コラボ', cols.join(', ')]);

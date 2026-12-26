@@ -252,8 +252,9 @@ function buildSampleData() {
 
   const youtubeVideos = [
     { _uid: makeUid('yt'), year: 2026, month: 1, day: 10, time: '20:00', dateStr: '2026/01/10 20:00', sortKey: '202601102000', title: '【雪見サブ】サブチャンネル初投稿動画', channel: '雪見サブ', kind: '動画', url: '', note: '', isExcluded: false },
-    { _uid: makeUid('yt'), year: 2025, month: 11, day: 15, time: '19:00', dateStr: '2025/11/15 19:00', sortKey: '202511151900', title: '【mono palette.】グループ企画動画サンプル', channel: 'モノパレ', kind: '動画', url: '', note: '', isExcluded: false },
-    { _uid: makeUid('yt'), year: 2025, month: 9, day: 5, time: '18:00', dateStr: '2025/09/05 18:00', sortKey: '202509051800', title: '【ものぱれのさぶ】日常ショート動画サンプル', channel: 'モノパレサブ', kind: 'Shorts', url: '', note: '', isExcluded: false }
+    { _uid: makeUid('yt'), year: 2025, month: 11, day: 15, time: '19:00', dateStr: '2025/11/15 19:00', sortKey: '202511151900', title: '【実写】グループ企画動画サンプル', channel: 'モノパレ', kind: '動画', category: '実写動画', url: '', note: '', isExcluded: false },
+    { _uid: makeUid('yt'), year: 2025, month: 10, day: 20, time: '20:00', dateStr: '2025/10/20 20:00', sortKey: '202510202000', title: '【Teaser】ワンマンライブ告知ティザー映像', channel: 'モノパレ', kind: 'Teaser', category: 'Teaser', url: '', note: '', isExcluded: false },
+    { _uid: makeUid('yt'), year: 2025, month: 9, day: 5, time: '18:00', dateStr: '2025/09/05 18:00', sortKey: '202509051800', title: '【ものぱれのさぶ】日常ショート動画サンプル', channel: 'モノパレサブ', kind: 'Short', category: 'Short', url: '', note: '', isExcluded: false }
   ];
 
   return { streams, fullVideos, shortVideos, setlist, events, releases, records, youtubeVideos };

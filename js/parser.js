@@ -730,7 +730,7 @@ function parseYoutubeChannelRows(rows, ws) {
   const colTitle = Math.max(0, hdr.findIndex(h => /title|タイトル|動画名|name/.test(h)));
   const colDate = hdr.findIndex(h => /date|日付|投稿日|公開日/.test(h));
   const colCh = hdr.findIndex(h => /channel|チャンネル/.test(h));
-  const colKind = hdr.findIndex(h => /kind|type|区分|種別/.test(h));
+  const colKind = hdr.findIndex(h => /kind|type|category|区分|種別|分類/.test(h));
   const colUrl = hdr.findIndex(h => /url|link|リンク/.test(h));
   const colCollab = hdr.findIndex(h => /collab|コラボ|共演/.test(h));
   const colNote = hdr.findIndex(h => /note|memo|メモ|備考/.test(h));
@@ -749,7 +749,9 @@ function parseYoutubeChannelRows(rows, ws) {
     const tStr = dt.hasTime ? `${String(dt.hour).padStart(2, '0')}:${String(dt.minute).padStart(2, '0')}` : '';
     const urlVal = colUrl >= 0 ? String(getCellDisplayText(ws, i, colUrl, r[colUrl]) || '').trim() : '';
     const chVal = colCh >= 0 ? normalizeYoutubeChannelName(getCellDisplayText(ws, i, colCh, r[colCh])) : '雪見サブ';
-    const kindVal = normalizeYoutubeVideoKind(colKind >= 0 ? getCellDisplayText(ws, i, colKind, r[colKind]) : '', urlVal);
+    const rawKindCell = colKind >= 0 ? getCellDisplayText(ws, i, colKind, r[colKind]) : '';
+    const catVal = normalizeYoutubeMajorCategory(rawKindCell);
+    const kindVal = normalizeYoutubeVideoKind(rawKindCell, urlVal, title, catVal);
     const exclRaw = colExcl >= 0 ? String(r[colExcl] || '').trim().toLowerCase() : '';
     const rec = {
       _uid: makeUid('yt'),
@@ -762,6 +764,7 @@ function parseYoutubeChannelRows(rows, ws) {
       title,
       channel: chVal,
       kind: kindVal,
+      ...(catVal ? { category: catVal } : {}),
       url: urlVal,
       isExcluded: /^(1|true|yes|除外|✓|✔)$/i.test(exclRaw)
     };

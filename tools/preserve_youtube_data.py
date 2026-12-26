@@ -88,26 +88,38 @@ def do_restore(json_path: str, backup_path: str) -> int:
     if not isinstance(cur_yt, list):
         cur_yt = []
 
-    # Downloads 取り込みによって件数が大きく減っている（未再読込ブラウザからの出力等）場合のみ不足分を保護復元
-    if not (len(cur_yt) == 0 or (len(backup_yt) - len(cur_yt) >= 5)):
-        return 0
-
-    existing_keys = set()
+    existing_by_key = {}
     for item in cur_yt:
         k = get_video_identity_key(item)
         if k:
-            existing_keys.add(k)
+            existing_by_key[k] = item
 
+    need_bulk_restore = len(cur_yt) == 0 or (len(backup_yt) - len(cur_yt) >= 5)
     restored_cnt = 0
-    for b_item in backup_yt:
-        k = get_video_identity_key(b_item)
-        if not k or k in existing_keys:
-            continue
-        cur_yt.append(b_item)
-        existing_keys.add(k)
-        restored_cnt += 1
+    cat_synced_cnt = 0
 
-    if restored_cnt > 0:
+    for b_item in backup_yt:
+        if not isinstance(b_item, dict):
+            continue
+        k = get_video_identity_key(b_item)
+        if not k:
+            continue
+        cur_item = existing_by_key.get(k)
+        if cur_item is None:
+            if need_bulk_restore:
+                cur_yt.append(b_item)
+                existing_by_key[k] = b_item
+                restored_cnt += 1
+        else:
+            # バッチで付与された category / kind が未反映の古いJSON出力だった場合に引き継ぐ
+            if not cur_item.get('manualCategory') and b_item.get('category') and not cur_item.get('category'):
+                cur_item['category'] = b_item['category']
+                cur_item['kind'] = b_item.get('kind') or cur_item.get('kind') or '動画'
+                if not cur_item.get('manualExclude') and b_item.get('category') in ('オリジナル', '歌ってみた'):
+                    cur_item['isExcluded'] = True
+                cat_synced_cnt += 1
+
+    if restored_cnt > 0 or cat_synced_cnt > 0:
         cur_yt.sort(key=lambda x: str(x.get('sortKey') or '') if isinstance(x, dict) else '', reverse=True)
         cur_data['youtubeVideos'] = cur_yt
         if not isinstance(cur_data.get('loadedFlags'), dict):

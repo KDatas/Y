@@ -978,11 +978,11 @@ function getAutoCalYearRawItems(year) {
     const mm = String(v.month).padStart(2, '0');
     const dd = String(v.day).padStart(2, '0');
     const ch = normalizeYoutubeChannelName(v.channel);
-    const vKind = normalizeYoutubeVideoKind(v.kind, v.url);
+    const vDisp = typeof getYoutubeDisplayBadgeLabel === 'function' ? getYoutubeDisplayBadgeLabel(v) : normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category);
     const vTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : '';
     const ytCollabs = splitPersonNames(v.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
     const baseMeta = AUTO_CAL_BASE_CAT_MAP.youtube;
-    const typeSubText = [vTime, ch, vKind !== '動画' ? vKind : ''].filter(Boolean).join(' · ');
+    const typeSubText = [vTime, ch, vDisp !== '動画' ? vDisp : ''].filter(Boolean).join(' · ');
     registerItem({
       uid: v._uid,
       source: 'youtube',

@@ -60,7 +60,7 @@ let releaseJacketCols = 5;           // 4 (大) | 5 (中・デフォ) | 6 (小)
 let releaseTypeFilter = 'all';
 let ytPeriodScope = 'all';           // 'year' (対象年連動) | 'all' (全期間・過去動画も一覧しやすいよう初期値は全期間)
 let ytChannelFilter = 'all';         // 'all' | '雪見サブ' | 'モノパレ' | 'モノパレサブ' | 'other' | 個別外部チャンネル名
-let ytKindFilter = 'all';            // 'all' | '動画' | 'Shorts' | '配信'
+let ytKindFilter = 'all';            // 'all' | '動画' | 'Teaser' | 'Short'
 let ytMonthFilter = 'all';
 let ytViewMode = 'gallery';          // 'gallery' | 'list'
 let ytGalleryCols = 5;               // 4 (大) | 5 (中) | 6 (小)
@@ -123,18 +123,6 @@ async function syncYoutubeFromHostedJsonIfRicher() {
     if (!hostedYt.length || !appData || appData.isSample) return;
 
     const localYt = Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [];
-    const maxSortKey = arr => arr.reduce((mx, v) => {
-      const sk = String((v && v.sortKey) || '');
-      return sk > mx ? sk : mx;
-    }, '');
-
-    const shouldMerge =
-      localYt.length === 0 ||
-      (hostedYt.length - localYt.length >= 5) ||
-      (maxSortKey(hostedYt) > maxSortKey(localYt));
-
-    if (!shouldMerge) return;
-
     const getIdentityKey = v => {
       if (!v || typeof v !== 'object') return '';
       const vid = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(v.url || '') : '';
@@ -149,16 +137,38 @@ async function syncYoutubeFromHostedJsonIfRicher() {
       if (k) byKey.set(k, v);
     });
 
-    let added = 0;
+    let changed = 0;
     hostedYt.forEach(hv => {
+      if (!hv || typeof hv !== 'object') return;
       const k = getIdentityKey(hv);
-      if (!k || byKey.has(k)) return;
-      localYt.push(hv);
-      byKey.set(k, hv);
-      added += 1;
+      if (!k) return;
+      const loc = byKey.get(k);
+      if (!loc) {
+        localYt.push(hv);
+        byKey.set(k, hv);
+        changed += 1;
+      } else {
+        // バッチで新しく付与された再生リスト分類 (category / kind) をローカル未手動編集データへ同期
+        if (!loc.manualCategory) {
+          const hCat = hv.category || '';
+          const lCat = loc.category || '';
+          if (hCat && hCat !== lCat) {
+            loc.category = hCat;
+            changed += 1;
+          }
+          if (hv.kind && hv.kind !== loc.kind) {
+            loc.kind = hv.kind;
+            changed += 1;
+          }
+        }
+        if (!loc.manualExclude && isYoutubeMusicTabCategory(loc.category) && !loc.isExcluded) {
+          loc.isExcluded = true;
+          changed += 1;
+        }
+      }
     });
 
-    if (added > 0) {
+    if (changed > 0) {
       appData.youtubeVideos = localYt;
       if (!appData.loadedFlags) appData.loadedFlags = {};
       appData.loadedFlags.youtube = true;
@@ -169,24 +179,6 @@ async function syncYoutubeFromHostedJsonIfRicher() {
       if (typeof renderAll === 'function') renderAll();
     }
   } catch (e) {}
-}
-
-function exportStateJson() {
-  try {
-    const blob = new Blob([JSON.stringify(appData)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const dt = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = `default_data.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast('💾 JSONバックアップを保存しました');
-  } catch (e) {
-    showToast('JSON出力に失敗しました');
-  }
 }
 
 async function loadHostedDefaultData(forceOverwrite = false) {

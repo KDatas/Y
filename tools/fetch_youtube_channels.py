@@ -2,15 +2,17 @@
 # -*- coding: utf-8 -*-
 """
 雪見サブ (@yukimi_sub) / モノパレ (UCqKNjHiBE4TBmZzn07XmzBQ) / モノパレサブ (@ものぱれのさぶ) の
-全投稿動画・Shorts・配信アーカイブを一括取得し、data/default_data.json の youtubeVideos に同期するスクリプト。
+全投稿動画・Short・Teaser を一括取得し、data/default_data.json の youtubeVideos に同期するスクリプト。
 
 ・外部パッケージ不要（Python標準ライブラリのみで動作）
 ・APIキー不要：
-  1) チャンネル公式システム再生リスト (UU=全投稿 / UUSH=Shorts / UULV=配信・1ページ100件)
-  2) チャンネル各タブ (/videos, /shorts, /streams) の新旧レンダラー＆ViewModel対応・全ページ継続取得
-     (commandExecutorCommand ネスト型 continuationToken 対応・Cookieセッション維持)
-  3) InnerTube /youtubei/v1/player ＋ /watch HTML フォールバックによる高速・確実な日本時間(JST)取得
-・既存の除外チェック (isExcluded)、メモ (note)、コラボ (collab)、手動追加した外部出演動画はすべて保持されます。
+  1) チャンネル公式システム再生リスト (UU=全投稿 / UUSH=Short / UULV=配信・1ページ100件)
+  2) チャンネルの再生リスト一覧 (/playlists) ＆ ホームセクション (/featured) から
+     「主要な分類」（実写動画・ライブ映像・Teaser・Short・配信・オリジナル・歌ってみた）を自動抽出
+     ※アルバム単位・グッズ単位などの細かい再生リストはスキップ
+  3) 「オリジナル」「歌ってみた」は別途「動画」タブで管理しているため自動的に除外フラグ(isExcluded=True)を設定
+  4)Youtubeタブの表示区分は [ 動画 / Teaser / Short ] の3区分＋主要分類ラベルで保存
+・既存の手動除外設定 (manualExclude)、手動分類 (manualCategory)、メモ、コラボ、外部出演登録はすべて保持されます。
 """
 
 import argparse
@@ -30,7 +32,6 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-# Windows コンソールでの絵文字・特殊文字出力エラー防止
 if hasattr(sys.stdout, 'reconfigure'):
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -62,7 +63,7 @@ PRESET_CHANNELS = [
 
 TAB_SPECS = [
     ('videos', '動画'),
-    ('shorts', 'Shorts'),
+    ('shorts', 'Short'),
     ('streams', '配信'),
 ]
 
@@ -79,6 +80,7 @@ YT_ID_RE = re.compile(
     re.I,
 )
 VALID_VID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
+VALID_PL_ID_RE = re.compile(r'^PL[A-Za-z0-9_-]{10,}$')
 
 CHANNEL_ID_PATTERNS = [
     re.compile(r'"externalId"\s*:\s*"(UC[A-Za-z0-9_-]{22})"'),
@@ -101,6 +103,38 @@ YT_DATE_ONLY_PATTERNS = [
     re.compile(r'itemprop="(?:datePublished|uploadDate)"\s+content="(\d{4}-\d{2}-\d{2})"', re.I),
 ]
 
+# タイトルからの補助分類パターン（JS側 config.js と完全同一基準）
+TEASER_TITLE_RE = re.compile(
+    r'(?:\bteaser\b|ティザー|ティーザー|\bxfd\b|クロスフェード|cross\s*fade'
+    r'|\btrailer\b|トレーラー|トレイラー|全曲試聴|試聴動画|視聴動画'
+    r'|告知pv|告知映像|情報解禁|(?:tv|15秒|30秒|アルバム|シングル)cm|cm映像|spot映像)',
+    re.I,
+)
+LIVE_ACTION_TITLE_RE = re.compile(
+    r'(?:【[^】]*実写[^】]*】|実写動画|実写企画|オフショット|メイキング|\bvlog\b)',
+    re.I,
+)
+LIVE_MOVIE_TITLE_RE = re.compile(
+    r'(?:【[^】]*(?:live|ライブ)映像[^】]*】|(?:live|ライブ)映像|\blive\s*movie\b)',
+    re.I,
+)
+NON_SONG_VARIETY_GUARD_RE = re.compile(
+    r'(?:歌枠|生放送|生配信|ラジオ|実写|ドッキリ|罰ゲーム|縛り|耐久|カラオケ|ゲーム|質問|雑談|切り抜き|同時視聴|解説|メイキング)',
+    re.I,
+)
+COVER_SONG_TITLE_RE = re.compile(
+    r'(?:歌ってみた|歌わせていただきました|(?:\b|[【(\[／/\s])cover(?:\b|[】)\]\s.・!！])|【\s*カバー\s*】|カバー曲|【\s*合唱\s*】)',
+    re.I,
+)
+ORIG_MV_TITLE_RE = re.compile(
+    r'(?:【\s*mv\s*】|\[mv\]|\(mv\)|\bmusic\s*video\b|【\s*オリジナル(?:曲|楽曲)?\s*】|\boriginal\s*song\b)',
+    re.I,
+)
+STREAM_TITLE_RE = re.compile(
+    r'(?:生放送|生配信|配信アーカイブ|公式ラジオ)',
+    re.I,
+)
+
 def make_uid(prefix='yt'):
     ts = int(time.time() * 1000)
     rnd = ''.join(random.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=5))
@@ -115,6 +149,84 @@ def clean_title_str(raw: str) -> str:
 def extract_yt_id(url: str) -> str:
     m = YT_ID_RE.search(str(url or ''))
     return m.group(1) if m else ''
+
+def classify_playlist_to_major(pl_title: str) -> str:
+    """
+    チャンネルの再生リスト名・ホームセクション名を「主要な分類」にマッピングする。
+    アルバム単位・グッズ単位などの細かいリストは '' (対象外) を返す。
+    """
+    s = clean_title_str(pl_title)
+    if not s:
+        return ''
+    if re.match(r'^(アップロード動画|人気の動画|最新の動画|uploads?|popular\s*videos?|再生リスト|playlists?|メンバー限定|members?\s*only|ショート|shorts?)$', s, re.I):
+        if re.match(r'^(ショート|shorts?)$', s, re.I):
+            return 'Short'
+        return ''
+
+    if re.search(r'teaser|ティザー|ティーザー|xfd|クロスフェード|cross\s*fade|trailer|トレーラー|トレイラー|試聴|視聴動画|告知|spot|cm\b|pv集', s, re.I):
+        return 'Teaser'
+    if re.search(r'shorts?|ショート', s, re.I):
+        return 'Short'
+    if re.search(r'実写|バラエティ|企画|オフショット|メイキング|making|vlog|日常|旅行|料理|ゲーム実況', s, re.I):
+        return '実写動画'
+    if re.search(r'歌ってみた|cover|カバー|合唱|歌コレ', s, re.I):
+        return '歌ってみた'
+    if re.search(r'live\s*(?:映像|movie|video|digest)|ライブ映像|ワンマン.*映像|ライブ動画', s, re.I):
+        return 'ライブ映像'
+    if re.search(r'オリジナル|original|music\s*video|\bmv\b|楽曲', s, re.I):
+        return 'オリジナル'
+    if re.search(r'生放送|生配信|配信アーカイブ|アーカイブ|ラジオ|radio|トーク', s, re.I):
+        return '配信'
+    return ''
+
+def resolve_video_classification(
+    title: str,
+    url: str,
+    raw_tab_kind: str,
+    pl_cats: set,
+    song_tab_cat: str = '',
+):
+    """
+    再生リスト主要分類 ＋ タブ由来情報 ＋ タイトル規則から (kind, category, auto_exclude) を決定する。
+    kind: '動画' | 'Teaser' | 'Short'
+    category: '実写動画' | 'ライブ映像' | '配信' | 'Teaser' | 'Short' | 'オリジナル' | '歌ってみた' | ''
+    """
+    u_low = str(url or '').lower()
+    t = clean_title_str(title)
+    cats = set(pl_cats or ())
+
+    # 1. Short
+    if raw_tab_kind in ('Short', 'Shorts') or '/shorts/' in u_low or 'Short' in cats or re.search(r'#shorts?\b', t, re.I):
+        return 'Short', 'Short', False
+
+    # 2. Teaser（MV Teaser や Album XFD もオリジナル曲ではなく Teaser として表示）
+    if 'Teaser' in cats or TEASER_TITLE_RE.search(t):
+        return 'Teaser', 'Teaser', False
+
+    # 3. 実写動画 / ライブ映像
+    if '実写動画' in cats or LIVE_ACTION_TITLE_RE.search(t):
+        return '動画', '実写動画', False
+    if 'ライブ映像' in cats or LIVE_MOVIE_TITLE_RE.search(t):
+        return '動画', 'ライブ映像', False
+
+    # 4. オリジナル / 歌ってみた（別途「動画」タブで管理されているため自動非表示）
+    if '歌ってみた' in cats:
+        return '動画', '歌ってみた', True
+    if 'オリジナル' in cats:
+        return '動画', 'オリジナル', True
+    if song_tab_cat in ('オリジナル', '歌ってみた'):
+        return '動画', song_tab_cat, True
+    if raw_tab_kind != '配信' and not NON_SONG_VARIETY_GUARD_RE.search(t):
+        if COVER_SONG_TITLE_RE.search(t):
+            return '動画', '歌ってみた', True
+        if ORIG_MV_TITLE_RE.search(t):
+            return '動画', 'オリジナル', True
+
+    # 5. 配信アーカイブ / 通常動画
+    if '配信' in cats or raw_tab_kind == '配信' or STREAM_TITLE_RE.search(t):
+        return '動画', '配信', False
+
+    return '動画', '', False
 
 def parse_iso_to_jst(iso_str: str):
     s = str(iso_str or '').strip()
@@ -314,8 +426,7 @@ def extract_text_from_runs(obj) -> str:
         return clean_title_str(''.join(str(r.get('text') or '') for r in runs if isinstance(r, dict)))
     return ''
 
-def find_video_id_in_Arbitrary_Command(sub) -> str:
-    """ViewModel内の onTap / commandExecutorCommand 等から videoId を再帰探索"""
+def find_video_id_in_arbitrary_command(sub) -> str:
     if isinstance(sub, dict):
         for ep_key in ('reelWatchEndpoint', 'watchEndpoint'):
             ep = sub.get(ep_key)
@@ -325,19 +436,39 @@ def find_video_id_in_Arbitrary_Command(sub) -> str:
                     return vid
         for v in sub.values():
             if isinstance(v, (dict, list)):
-                hit = find_video_id_in_Arbitrary_Command(v)
+                hit = find_video_id_in_arbitrary_command(v)
                 if hit:
                     return hit
     elif isinstance(sub, list):
         for it in sub:
             if isinstance(it, (dict, list)):
-                hit = find_video_id_in_Arbitrary_Command(it)
+                hit = find_video_id_in_arbitrary_command(it)
+                if hit:
+                    return hit
+    return ''
+
+def find_playlist_id_in_arbitrary_node(sub) -> str:
+    if isinstance(sub, dict):
+        for k in ('playlistId', 'contentId', 'browseId'):
+            raw = str(sub.get(k) or '').strip()
+            if raw.startswith('VL'):
+                raw = raw[2:]
+            if VALID_PL_ID_RE.match(raw):
+                return raw
+        for v in sub.values():
+            if isinstance(v, (dict, list)):
+                hit = find_playlist_id_in_arbitrary_node(v)
+                if hit:
+                    return hit
+    elif isinstance(sub, list):
+        for it in sub:
+            if isinstance(it, (dict, list)):
+                hit = find_playlist_id_in_arbitrary_node(it)
                 if hit:
                     return hit
     return ''
 
 def collect_continuation_tokens_in_subtree(sub, out_tokens: list):
-    """continuationItemRenderer / continuations 配下から新旧あらゆる形式の token を抽出"""
     if isinstance(sub, dict):
         cc = sub.get('continuationCommand')
         if isinstance(cc, dict):
@@ -370,33 +501,32 @@ def detect_overlay_kind(vr: dict, fallback_kind: str) -> str:
             if isinstance(ts, dict):
                 st = str(ts.get('style') or '').upper()
                 if st == 'SHORTS':
-                    return 'Shorts'
+                    return 'Short'
     nav = vr.get('navigationEndpoint') or {}
     cmd_meta = (nav.get('commandMetadata') or {}).get('webCommandMetadata') or {}
     web_url = str(cmd_meta.get('url') or '').lower()
     if '/shorts/' in web_url:
-        return 'Shorts'
+        return 'Short'
     return fallback_kind
 
 def upsert_discovered_video(out_videos: dict, vid: str, title: str, kind: str):
     if not VALID_VID_RE.match(vid):
         return
+    norm_k = 'Short' if kind in ('Short', 'Shorts') else kind
     if vid in out_videos:
-        # Shorts / 配信 の具体的な種別を優先して上書き
-        if kind in ('Shorts', '配信') and out_videos[vid].get('kind') == '動画':
-            out_videos[vid]['kind'] = kind
+        if norm_k in ('Short', '配信') and out_videos[vid].get('kind') == '動画':
+            out_videos[vid]['kind'] = norm_k
         if title and not out_videos[vid].get('title'):
             out_videos[vid]['title'] = title
     else:
         out_videos[vid] = {
             'videoId': vid,
             'title': title,
-            'kind': kind,
+            'kind': norm_k,
         }
 
 def collect_videos_and_continuations(node, out_videos: dict, out_tokens: list, default_kind: str):
     if isinstance(node, dict):
-        # 1) 標準レンダラー (videoRenderer / gridVideoRenderer / playlistVideoRenderer / compactVideoRenderer)
         for vr_key in ('videoRenderer', 'gridVideoRenderer', 'playlistVideoRenderer', 'compactVideoRenderer'):
             vr = node.get(vr_key)
             if isinstance(vr, dict) and vr.get('videoId'):
@@ -405,17 +535,15 @@ def collect_videos_and_continuations(node, out_videos: dict, out_tokens: list, d
                 v_kind = detect_overlay_kind(vr, default_kind)
                 upsert_discovered_video(out_videos, vid, title, v_kind)
 
-        # 2) 旧Shortsレンダラー (reelItemRenderer)
         rir = node.get('reelItemRenderer')
         if isinstance(rir, dict) and rir.get('videoId'):
             vid = str(rir['videoId']).strip()
             title = extract_text_from_runs(rir.get('headline'))
-            upsert_discovered_video(out_videos, vid, title, 'Shorts')
+            upsert_discovered_video(out_videos, vid, title, 'Short')
 
-        # 3) 現行Shorts ViewModel (shortsLockupViewModel: entityId / commandExecutorCommand 両対応)
         slm = node.get('shortsLockupViewModel')
         if isinstance(slm, dict):
-            vid = find_video_id_in_Arbitrary_Command(slm.get('onTap')) or find_video_id_in_Arbitrary_Command(slm)
+            vid = find_video_id_in_arbitrary_command(slm.get('onTap')) or find_video_id_in_arbitrary_command(slm)
             if not vid:
                 ent_id = str(slm.get('entityId') or '').strip()
                 em = re.search(r'(?:shorts-[a-z-]+-)([A-Za-z0-9_-]{11})$', ent_id)
@@ -427,23 +555,21 @@ def collect_videos_and_continuations(node, out_videos: dict, out_tokens: list, d
                 acc = clean_title_str(slm['accessibilityText'])
                 title = re.sub(r'[,\s]+[\d.,万億]+\s*回視聴.*$', '', acc).strip()
             if vid:
-                upsert_discovered_video(out_videos, vid, title, 'Shorts')
+                upsert_discovered_video(out_videos, vid, title, 'Short')
 
-        # 4) 新世代共通 ViewModel (lockupViewModel)
         lvm = node.get('lockupViewModel')
         if isinstance(lvm, dict):
             ctype = str(lvm.get('contentType') or '').upper()
             if ctype not in ('LOCKUP_CONTENT_TYPE_PLAYLIST', 'LOCKUP_CONTENT_TYPE_ALBUM', 'LOCKUP_CONTENT_TYPE_PODCAST'):
                 cid_val = str(lvm.get('contentId') or '').strip()
                 if not VALID_VID_RE.match(cid_val):
-                    cid_val = find_video_id_in_Arbitrary_Command(lvm.get('rendererContext'))
+                    cid_val = find_video_id_in_arbitrary_command(lvm.get('rendererContext'))
                 if VALID_VID_RE.match(cid_val):
                     meta_vm = (lvm.get('metadata') or {}).get('lockupMetadataViewModel') or {}
                     title = extract_text_from_runs(meta_vm.get('title'))
-                    v_kind = 'Shorts' if 'SHORT' in ctype else default_kind
+                    v_kind = 'Short' if 'SHORT' in ctype else default_kind
                     upsert_discovered_video(out_videos, cid_val, title, v_kind)
 
-        # 5) ページネーション継続トークン (commandExecutorCommand ネスト構造を含む全形式に対応)
         cir = node.get('continuationItemRenderer')
         if isinstance(cir, dict):
             collect_continuation_tokens_in_subtree(cir, out_tokens)
@@ -462,6 +588,86 @@ def collect_videos_and_continuations(node, out_videos: dict, out_tokens: list, d
             if isinstance(item, (dict, list)):
                 collect_videos_and_continuations(item, out_videos, out_tokens, default_kind)
 
+def collect_playlists_and_continuations(node, out_playlists: dict, out_tokens: list):
+    """/playlists タブ内の新旧再生リストレンダラー (PL...) と継続トークンを再帰抽出"""
+    if isinstance(node, dict):
+        for pl_key in ('playlistRenderer', 'gridPlaylistRenderer', 'compactPlaylistRenderer'):
+            pr = node.get(pl_key)
+            if isinstance(pr, dict):
+                pl_id = str(pr.get('playlistId') or '').strip()
+                if pl_id.startswith('VL'):
+                    pl_id = pl_id[2:]
+                pl_title = extract_text_from_runs(pr.get('title'))
+                if VALID_PL_ID_RE.match(pl_id) and pl_title:
+                    out_playlists[pl_id] = pl_title
+
+        lvm = node.get('lockupViewModel')
+        if isinstance(lvm, dict):
+            ctype = str(lvm.get('contentType') or '').upper()
+            raw_cid = str(lvm.get('contentId') or '').strip()
+            if raw_cid.startswith('VL'):
+                raw_cid = raw_cid[2:]
+            if ctype == 'LOCKUP_CONTENT_TYPE_PLAYLIST' or VALID_PL_ID_RE.match(raw_cid):
+                pl_id = raw_cid if VALID_PL_ID_RE.match(raw_cid) else find_playlist_id_in_arbitrary_node(lvm)
+                meta_vm = (lvm.get('metadata') or {}).get('lockupMetadataViewModel') or {}
+                pl_title = extract_text_from_runs(meta_vm.get('title'))
+                if VALID_PL_ID_RE.match(pl_id) and pl_title:
+                    out_playlists[pl_id] = pl_title
+
+        cir = node.get('continuationItemRenderer')
+        if isinstance(cir, dict):
+            collect_continuation_tokens_in_subtree(cir, out_tokens)
+
+        cont_list = node.get('continuations')
+        if isinstance(cont_list, list):
+            collect_continuation_tokens_in_subtree(cont_list, out_tokens)
+
+        for k, val in node.items():
+            if k in ('continuationItemRenderer', 'continuations'):
+                continue
+            if isinstance(val, (dict, list)):
+                collect_playlists_and_continuations(val, out_playlists, out_tokens)
+    elif isinstance(node, list):
+        for item in node:
+            if isinstance(item, (dict, list)):
+                collect_playlists_and_continuations(item, out_playlists, out_tokens)
+
+def collect_home_shelves_categories(node, out_playlists: dict, video_cats_map: dict):
+    """/featured (ホーム) タブ上のセクション棚 (実写動画 / オリジナル / 歌ってみた / Teaser 等) から再生リストIDと直下動画IDを抽出"""
+    if isinstance(node, dict):
+        for sh_key in ('shelfRenderer', 'richShelfRenderer'):
+            sh = node.get(sh_key)
+            if isinstance(sh, dict):
+                sh_title = extract_text_from_runs(sh.get('title'))
+                if not sh_title and isinstance(sh.get('headerRenderer'), dict):
+                    sh_title = extract_text_from_runs(
+                        (sh['headerRenderer'].get('shelfHeaderRenderer') or {}).get('title')
+                    )
+                major_cat = classify_playlist_to_major(sh_title)
+                if major_cat:
+                    # 棚ヘッダーに紐づく PL... 再生リストIDがあれば登録
+                    pl_id = (
+                        find_playlist_id_in_arbitrary_node(sh.get('endpoint'))
+                        or find_playlist_id_in_arbitrary_node(sh.get('title'))
+                        or find_playlist_id_in_arbitrary_node(sh.get('playAllButton'))
+                    )
+                    if VALID_PL_ID_RE.match(pl_id) and pl_id not in out_playlists:
+                        out_playlists[pl_id] = sh_title
+                    # 棚の中に直接並んでいるプレビュー動画も分類マップに記録
+                    shelf_vids = {}
+                    dummy_toks = []
+                    collect_videos_and_continuations(sh.get('content') or sh.get('contents') or {}, shelf_vids, dummy_toks, '動画')
+                    for vid in shelf_vids.keys():
+                        video_cats_map.setdefault(vid, set()).add(major_cat)
+
+        for val in node.values():
+            if isinstance(val, (dict, list)):
+                collect_home_shelves_categories(val, out_playlists, video_cats_map)
+    elif isinstance(node, list):
+        for item in node:
+            if isinstance(item, (dict, list)):
+                collect_home_shelves_categories(item, out_playlists, video_cats_map)
+
 def extract_initial_data_from_html(html_text: str):
     return (
         extract_balanced_json_object(html_text, 'var ytInitialData =')
@@ -479,7 +685,6 @@ def extract_channel_id_from_html(html_text: str) -> str:
     return ''
 
 def find_verified_selected_tab_node(initial_data: dict, expected_slug: str):
-    """要求したタブ (/videos, /shorts, /streams) が実際に選択されている場合のみ content を返す（ホームタブへのリダイレクト誤取得を防止）"""
     browse_res = (
         initial_data.get('contents', {}).get('twoColumnBrowseResultsRenderer')
         or initial_data.get('contents', {}).get('singleColumnBrowseResultsRenderer')
@@ -487,9 +692,11 @@ def find_verified_selected_tab_node(initial_data: dict, expected_slug: str):
     )
     tabs = browse_res.get('tabs') or []
     slug_matchers = {
+        'featured': (('/featured',), ('ホーム', 'home')),
         'videos': (('/videos',), ('動画', 'videos')),
         'shorts': (('/shorts',), ('ショート', 'shorts')),
         'streams': (('/streams', '/live'), ('ライブ', 'live', '配信', 'streams')),
+        'playlists': (('/playlists', '/releases'), ('再生リスト', 'playlists')),
     }
     url_tokens, title_tokens = slug_matchers.get(expected_slug, ((f'/{expected_slug}',), (expected_slug,)))
 
@@ -507,7 +714,8 @@ def find_verified_selected_tab_node(initial_data: dict, expected_slug: str):
         tab_title = str(tr.get('title') or '').strip().lower()
         if any(u in web_url for u in url_tokens) or tab_title in title_tokens:
             return tr['content']
-        # リダイレクトで「ホーム (/featured)」等が選択されていた場合はスキップ
+        if expected_slug == 'featured' and not any(s in web_url for s in ('/videos', '/shorts', '/streams', '/playlists', '/community')):
+            return tr['content']
         return None
     return None
 
@@ -527,8 +735,7 @@ def paginate_continuations(session: YouTubeWebSession, pending_tokens: list, out
             print(f"    [WARN] ページ継続取得 ({kind_label} p.{page_guard + 1}) を中断: {e}")
             break
 
-def scrape_system_playlist(session: YouTubeWebSession, playlist_id: str, kind_label: str) -> dict:
-    """UU... (全投稿) / UUSH... (Shorts) / UULV... (配信) 再生リストから100件単位で高速一括取得"""
+def scrape_playlist_videos(session: YouTubeWebSession, playlist_id: str, kind_label: str) -> dict:
     pl_vids = {}
     pending_tokens = []
     pl_url = f'https://www.youtube.com/playlist?list={urllib.parse.quote(playlist_id)}&hl=ja'
@@ -542,7 +749,6 @@ def scrape_system_playlist(session: YouTubeWebSession, playlist_id: str, kind_la
     except Exception:
         pass
 
-    # HTMLで0件だった場合の InnerTube VL ブラウズ直接フォールバック
     if not pl_vids:
         try:
             resp_json = session.post_innertube('browse', {'browseId': f'VL{playlist_id}'}, referer=pl_url)
@@ -555,8 +761,67 @@ def scrape_system_playlist(session: YouTubeWebSession, playlist_id: str, kind_la
 
     return pl_vids
 
+def scrape_channel_major_playlist_categories(session: YouTubeWebSession, canonical_base: str) -> dict:
+    """
+    チャンネルの /playlists と /featured を走査し、主要な分類に該当する再生リストのみ中身を取得して
+    { videoId: set(['実写動画', ...]) } を返す（アルバム単位などの細かいリストはスキップ）。
+    """
+    discovered_pls = {}   # pl_id -> pl_title
+    video_cats_map = {}   # videoId -> set of major categories
+
+    # A) /playlists タブから公開再生リスト一覧を収集
+    pl_tab_url = f'{canonical_base}/playlists?hl=ja'
+    try:
+        html = session.get_text(pl_tab_url, timeout=16.0)
+        session.update_ytcfg_from_html(html)
+        init_data = extract_initial_data_from_html(html)
+        if isinstance(init_data, dict):
+            tab_node = find_verified_selected_tab_node(init_data, 'playlists')
+            if tab_node is not None:
+                pending_tokens = []
+                collect_playlists_and_continuations(tab_node, discovered_pls, pending_tokens)
+                seen_toks = set()
+                guard = 0
+                while pending_tokens and guard < 15:
+                    tok = pending_tokens.pop(0)
+                    if not tok or tok in seen_toks:
+                        continue
+                    seen_toks.add(tok)
+                    guard += 1
+                    try:
+                        resp = session.post_innertube('browse', {'continuation': tok}, referer=pl_tab_url)
+                        collect_playlists_and_continuations(resp, discovered_pls, pending_tokens)
+                    except Exception:
+                        break
+    except Exception:
+        pass
+
+    # B) /featured (ホーム画面) のセクション棚からも再生リスト＆直下動画を収集
+    feat_url = f'{canonical_base}/featured?hl=ja'
+    try:
+        f_html = session.get_text(feat_url, timeout=16.0)
+        session.update_ytcfg_from_html(f_html)
+        f_init = extract_initial_data_from_html(f_html)
+        if isinstance(f_init, dict):
+            f_node = find_verified_selected_tab_node(f_init, 'featured') or f_init
+            collect_home_shelves_categories(f_node, discovered_pls, video_cats_map)
+    except Exception:
+        pass
+
+    # C) 主要な分類に該当する再生リストのみ中身を取得
+    for pl_id, pl_title in discovered_pls.items():
+        major_cat = classify_playlist_to_major(pl_title)
+        if not major_cat:
+            continue
+        pl_items = scrape_playlist_videos(session, pl_id, '動画')
+        if pl_items:
+            print(f"  -> 主要再生リスト反映: 「{pl_title}」 => [{major_cat}] ({len(pl_items)}件)")
+            for vid in pl_items.keys():
+                video_cats_map.setdefault(vid, set()).add(major_cat)
+
+    return video_cats_map
+
 def fetch_rss_timestamps(session: YouTubeWebSession, channel_id: str) -> dict:
-    """公開RSSフィードから最新15件の正確な投稿日時＋タイトルを取得"""
     if not channel_id:
         return {}
     rss_map = {}
@@ -587,7 +852,7 @@ def fetch_rss_timestamps(session: YouTubeWebSession, channel_id: str) -> dict:
                 'dt': dt_jst,
                 'has_time': has_time,
                 'title': title_txt,
-                'is_short': '/shorts/' in href or bool(re.search(r'#shorts\b', title_txt, re.I)),
+                'is_short': '/shorts/' in href or bool(re.search(r'#shorts?\b', title_txt, re.I)),
                 'is_live': False,
                 'owner_cid': channel_id,
             }
@@ -597,8 +862,8 @@ def fetch_rss_timestamps(session: YouTubeWebSession, channel_id: str) -> dict:
 
 def fetch_single_video_meta_fast(session: YouTubeWebSession, vid: str):
     """
-    1) 軽量な InnerTube /youtubei/v1/player (約35KB) で高速にJST投稿日時・タイトル・チャンネルIDを取得
-    2) 時刻が含まれない場合や制限動画のみ /watch HTML にフォールバック
+    1) 軽量な InnerTube /youtubei/v1/player で高速にJST投稿日時・タイトル・チャンネルIDを取得
+    2) プレミア公開動画 (数分のMV・実写・Teaser) を配信と誤判定しないよう動画長も確認
     """
     player_meta = None
     try:
@@ -615,7 +880,9 @@ def fetch_single_video_meta_fast(session: YouTubeWebSession, vid: str):
 
         owner_cid = str(vd.get('channelId') or pmf.get('externalChannelId') or '').strip()
         title = clean_title_str(vd.get('title') or extract_text_from_runs(pmf.get('title')))
-        is_live = bool(vd.get('isLiveContent')) or bool(live_det.get('startTimestamp'))
+        length_sec = int(vd.get('lengthSeconds') or 0)
+        # プレミア公開された短い通常動画と区別し、15分以上または生配信コンテンツのみ is_live とする
+        is_live = bool(vd.get('isLiveContent')) and (length_sec == 0 or length_sec >= 900)
 
         for cand_iso in (
             live_det.get('startTimestamp'),
@@ -637,13 +904,14 @@ def fetch_single_video_meta_fast(session: YouTubeWebSession, vid: str):
     except Exception:
         pass
 
-    # フォールバック：/watch HTML から時刻付きISO文字列を探す
     watch_url = f'https://www.youtube.com/watch?v={urllib.parse.quote(vid)}&hl=ja'
     try:
         html = session.get_text(watch_url, timeout=15.0, retries=2)
         title_m = re.search(r'<meta\s+name="title"\s+content="([^"]+)"', html, re.I)
         raw_title = clean_title_str(title_m.group(1)) if title_m else (player_meta['title'] if player_meta else '')
-        is_live = bool(re.search(r'"isLiveContent"\s*:\s*true', html)) or (player_meta['is_live'] if player_meta else False)
+        len_m = re.search(r'"lengthSeconds"\s*:\s*"(\d+)"', html)
+        len_sec = int(len_m.group(1)) if len_m else 0
+        is_live = (bool(re.search(r'"isLiveContent"\s*:\s*true', html)) and (len_sec == 0 or len_sec >= 900)) or (player_meta['is_live'] if player_meta else False)
         cid_m = re.search(r'"channelId"\s*:\s*"(UC[A-Za-z0-9_-]{22})"', html)
         owner_cid = cid_m.group(1) if cid_m else (player_meta['owner_cid'] if player_meta else '')
 
@@ -684,7 +952,6 @@ def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict):
     discovered = {}  # videoId -> {videoId, title, kind}
     resolved_cid = ch_spec.get('channel_id') or ''
 
-    # 1) まず1リクエストで channel_id (UC...) と ytcfg セッションを確立
     if not resolved_cid:
         try:
             first_html = session.get_text(f"{ch_spec['base_url'].rstrip('/')}/videos?hl=ja", timeout=16.0)
@@ -704,16 +971,13 @@ def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict):
         except Exception as e:
             print(f"  [WARN] {ch_spec['key']} 初期ページの取得エラー: {e}")
 
-    # 2) channel_id が判明したら公式システム再生リスト (UUSH=Shorts, UULV=配信, UU=全投稿) を100件単位で全ページ走査
     if resolved_cid and resolved_cid.startswith('UC') and len(resolved_cid) == 24:
         suffix = resolved_cid[2:]
-        for prefix, pl_kind in (('UUSH', 'Shorts'), ('UULV', '配信'), ('UU', '動画')):
-            pl_items = scrape_system_playlist(session, f'{prefix}{suffix}', pl_kind)
+        for prefix, pl_kind in (('UUSH', 'Short'), ('UULV', '配信'), ('UU', '動画')):
+            pl_items = scrape_playlist_videos(session, f'{prefix}{suffix}', pl_kind)
             for vid, info in pl_items.items():
                 upsert_discovered_video(discovered, vid, info.get('title', ''), info.get('kind', pl_kind))
 
-    # 3) チャンネル各タブ (/videos, /shorts, /streams) も走査して再生リスト非掲載の配信アーカイブ等も漏れなく補完
-    #    channel_id 判明済みの場合は ASCII の /channel/UC... URL を使うことで日本語ハンドルのリダイレクト不具合を回避
     canonical_base = (
         f'https://www.youtube.com/channel/{resolved_cid}'
         if (resolved_cid and resolved_cid.startswith('UC'))
@@ -754,13 +1018,15 @@ def scrape_channel_all_sources(session: YouTubeWebSession, ch_spec: dict):
         for vid, info in tab_vids.items():
             upsert_discovered_video(discovered, vid, info.get('title', ''), info.get('kind', kind_label))
 
-    # 4) RSSフィード (最新15件の正確なJSTタイムスタンプ付き)
     rss_map = fetch_rss_timestamps(session, resolved_cid)
     for vid, rinfo in rss_map.items():
-        r_kind = 'Shorts' if rinfo['is_short'] else '動画'
+        r_kind = 'Short' if rinfo['is_short'] else '動画'
         upsert_discovered_video(discovered, vid, rinfo['title'], r_kind)
 
-    return resolved_cid, discovered, rss_map
+    # チャンネルの主要再生リスト＆ホームセクションから分類マップを取得
+    pl_cats_map = scrape_channel_major_playlist_categories(session, canonical_base)
+
+    return resolved_cid, discovered, rss_map, pl_cats_map
 
 def save_json_compact(json_path: str, data: dict):
     data['youtubeVideos'].sort(key=lambda x: str(x.get('sortKey') or ''), reverse=True)
@@ -770,7 +1036,6 @@ def save_json_compact(json_path: str, data: dict):
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
 
 def pull_newer_downloads_preserving_youtube(json_path: str) -> bool:
-    """Downloads に新しい default_data*.json があれば既存の youtubeVideos を保護マージした上で取り込む"""
     dl_dir = os.path.join(os.path.expanduser('~'), 'Downloads')
     if not os.path.isdir(dl_dir):
         return False
@@ -828,7 +1093,7 @@ def pull_newer_downloads_preserving_youtube(json_path: str) -> bool:
     return True
 
 def main():
-    ap = argparse.ArgumentParser(description='3チャンネルのYouTube全動画を data/default_data.json に一括取得・同期します')
+    ap = argparse.ArgumentParser(description='3チャンネルのYouTube全動画＋主要再生リスト分類を data/default_data.json に同期します')
     ap.add_argument('--json', default=os.path.join('data', 'default_data.json'), help='対象JSONファイルパス')
     ap.add_argument('--workers', type=int, default=6, help='日時取得の並列数')
     args = ap.parse_args()
@@ -836,7 +1101,8 @@ def main():
     print('========================================================')
     print('  YUKIMI REPORT : YouTube 3チャンネル全動画 一括取得')
     print('  対象: 雪見サブ / モノパレ / モノパレサブ')
-    print('  ※このバッチは必要なときのみ手動実行する専用バッチです')
+    print('  区分: 動画(実写動画・ライブ映像・配信等) / Teaser / Short')
+    print('  ※オリジナル・歌ってみたは自動的に非表示(除外)に設定します')
     print('========================================================\n')
 
     json_path = args.json
@@ -854,12 +1120,26 @@ def main():
     if not isinstance(data.get('loadedFlags'), dict):
         data['loadedFlags'] = {}
 
+    # 既存の「動画」タブ (fullVideos) に登録済みのYouTube楽曲IDマップ
+    full_song_yt_ids = {}
+    for fv in (data.get('fullVideos') or []):
+        if not isinstance(fv, dict):
+            continue
+        fv_type = str(fv.get('type') or '').strip().lower()
+        if fv_type == 'live action':
+            continue
+        f_vid = extract_yt_id(fv.get('url') or '')
+        if f_vid:
+            full_song_yt_ids[f_vid] = 'オリジナル' if fv_type == 'original' else '歌ってみた'
+
     existing_by_vid = {}
     for rec in data['youtubeVideos']:
         if not isinstance(rec, dict):
             continue
         if rec.get('title'):
             rec['title'] = clean_title_str(rec['title'])
+        if rec.get('kind') == 'Shorts':
+            rec['kind'] = 'Short'
         vid = extract_yt_id(rec.get('url') or '')
         if vid:
             existing_by_vid[vid] = rec
@@ -869,13 +1149,9 @@ def main():
     total_updated = 0
 
     for ch in PRESET_CHANNELS:
-        print(f"[{ch['key']}] 全動画スキャン中... ({ch['base_url']})")
-        cid, discovered, rss_map = scrape_channel_all_sources(session, ch)
-
-        cnt_video = sum(1 for v in discovered.values() if v.get('kind') == '動画')
-        cnt_shorts = sum(1 for v in discovered.values() if v.get('kind') == 'Shorts')
-        cnt_live = sum(1 for v in discovered.values() if v.get('kind') == '配信')
-        print(f"  -> 検出動画数: {len(discovered)}件 (動画 {cnt_video} / Shorts {cnt_shorts} / 配信 {cnt_live})")
+        print(f"[{ch['key']}] 全動画・主要再生リストをスキャン中... ({ch['base_url']})")
+        cid, discovered, rss_map, pl_cats_map = scrape_channel_all_sources(session, ch)
+        print(f"  -> 検出動画総数: {len(discovered)}件")
 
         need_meta_fetch = []
         for vid in discovered.keys():
@@ -889,7 +1165,7 @@ def main():
         fetched_meta_map = {}
         if need_meta_fetch:
             total_need = len(need_meta_fetch)
-            print(f"  -> 投稿日時(JST)を取得中 ({total_need}件)...")
+            print(f"  -> 新規動画の投稿日時(JST)を取得中 ({total_need}件)...")
             done_cnt = 0
             with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
                 future_to_vid = {
@@ -917,14 +1193,23 @@ def main():
             if cid and meta and meta.get('owner_cid') and meta['owner_cid'] != cid:
                 continue
 
-            kind = info.get('kind') or '動画'
-            if wmeta and wmeta.get('is_live') and kind == '動画':
-                kind = '配信'
-            elif rmeta and rmeta.get('is_short') and kind == '動画':
-                kind = 'Shorts'
+            raw_tab_kind = info.get('kind') or '動画'
+            if wmeta and wmeta.get('is_live') and raw_tab_kind == '動画':
+                raw_tab_kind = '配信'
+            elif rmeta and rmeta.get('is_short'):
+                raw_tab_kind = 'Short'
 
-            url = f'https://www.youtube.com/shorts/{vid}' if kind == 'Shorts' else f'https://www.youtube.com/watch?v={vid}'
-            raw_title = clean_title_str(info.get('title') or (meta.get('title') if meta else ''))
+            raw_title = clean_title_str(info.get('title') or (meta.get('title') if meta else '') or (ex.get('title') if ex else ''))
+            temp_url = f'https://www.youtube.com/shorts/{vid}' if raw_tab_kind in ('Short', 'Shorts') else f'https://www.youtube.com/watch?v={vid}'
+
+            resolved_kind, resolved_cat, auto_excl = resolve_video_classification(
+                title=raw_title,
+                url=temp_url,
+                raw_tab_kind=raw_tab_kind,
+                pl_cats=pl_cats_map.get(vid, set()),
+                song_tab_cat=full_song_yt_ids.get(vid, ''),
+            )
+            final_url = f'https://www.youtube.com/shorts/{vid}' if resolved_kind == 'Short' else f'https://www.youtube.com/watch?v={vid}'
 
             if ex:
                 changed = False
@@ -944,10 +1229,28 @@ def main():
                         ex['dateStr'] = f'{dt.year}/{mm}/{dd}'
                         ex['sortKey'] = f'{dt.year}{mm}{dd}'
                     changed = True
-                if kind in ('Shorts', '配信') and ex.get('kind') != kind:
-                    ex['kind'] = kind
-                    ex['url'] = url
-                    changed = True
+
+                if not ex.get('manualCategory'):
+                    if ex.get('kind') != resolved_kind:
+                        ex['kind'] = resolved_kind
+                        ex['url'] = final_url
+                        changed = True
+                    prev_cat = ex.get('category') or ''
+                    if prev_cat != resolved_cat:
+                        if resolved_cat:
+                            ex['category'] = resolved_cat
+                        elif 'category' in ex:
+                            del ex['category']
+                        changed = True
+
+                if not ex.get('manualExclude'):
+                    if auto_excl and not ex.get('isExcluded'):
+                        ex['isExcluded'] = True
+                        changed = True
+                    elif not auto_excl and ex.get('isExcluded') and (ex.get('category') in ('実写動画', 'Teaser', 'Short', 'ライブ映像', '配信')):
+                        # 自動判定のみで誤除外されていた非楽曲動画を復帰
+                        pass
+
                 if raw_title and (not ex.get('title') or ex.get('title') == '(無題)'):
                     ex['title'] = raw_title
                     changed = True
@@ -976,9 +1279,10 @@ def main():
                     'title': raw_title or '(無題)',
                     'channel': ch['key'],
                     **({'channelId': cid} if cid else {}),
-                    'kind': kind,
-                    'url': url,
-                    'isExcluded': False,
+                    'kind': resolved_kind,
+                    **({'category': resolved_cat} if resolved_cat else {}),
+                    'url': final_url,
+                    'isExcluded': bool(auto_excl),
                 }
                 data['youtubeVideos'].append(new_rec)
                 existing_by_vid[vid] = new_rec
@@ -989,29 +1293,27 @@ def main():
             print(f"  [WARN] 一時的な通信制限で日時未取得の動画: {ch_skipped_no_meta}件（再実行すると続きから取得されます）")
         if ch_added > 0 or ch_updated > 0:
             save_json_compact(json_path, data)
-            print(f"  -> [{ch['key']}] 保存完了: 新規 +{ch_added}件 / 更新 {ch_updated}件")
+            print(f"  -> [{ch['key']}] 保存完了: 新規 +{ch_added}件 / 分類・情報更新 {ch_updated}件")
 
-    # 完了時はタイムスタンプ更新も含めて必ず保存し、チャンネル別の保存件数内訳を表示
     save_json_compact(json_path, data)
 
-    by_ch = {'雪見サブ': 0, 'モノパレ': 0, 'モノパレサブ': 0, 'その他・出演': 0}
+    shown_by_kind = {'動画': 0, 'Teaser': 0, 'Short': 0}
+    hidden_songs = 0
     for rec in data['youtubeVideos']:
         if not isinstance(rec, dict):
             continue
-        c_name = str(rec.get('channel') or '')
-        if c_name in ('雪見サブ', 'モノパレ', 'モノパレサブ'):
-            by_ch[c_name] += 1
-        else:
-            by_ch['その他・出演'] += 1
+        if rec.get('isExcluded'):
+            if rec.get('category') in ('オリジナル', '歌ってみた'):
+                hidden_songs += 1
+            continue
+        k = rec.get('kind') or '動画'
+        shown_by_kind[k] = shown_by_kind.get(k, 0) + 1
 
     print('\n--------------------------------------------------------')
-    print(f'[完了] 新規追加: {total_added}件 / 更新: {total_updated}件' + (' (Downloads編集分も統合済)' if pulled_dl else ''))
-    print(f"  ・雪見サブ    : {by_ch['雪見サブ']}件")
-    print(f"  ・モノパレ    : {by_ch['モノパレ']}件")
-    print(f"  ・モノパレサブ: {by_ch['モノパレサブ']}件")
-    if by_ch['その他・出演'] > 0:
-        print(f"  ・その他・出演: {by_ch['その他・出演']}件")
-    print(f'  => 合計 {len(data["youtubeVideos"])}件 を {json_path} に保存しました。')
+    print(f'[完了] 新規追加: {total_added}件 / 分類・情報更新: {total_updated}件' + (' (Downloads編集分も統合済)' if pulled_dl else ''))
+    print(f"  ・Youtubeタブ表示対象: 動画 {shown_by_kind.get('動画', 0)}件 / Teaser {shown_by_kind.get('Teaser', 0)}件 / Short {shown_by_kind.get('Short', 0)}件")
+    print(f"  ・楽曲動画(オリジナル・歌ってみた 自動非表示): {hidden_songs}件")
+    print(f'  => 全 {len(data["youtubeVideos"])}件 を {json_path} に保存しました。')
     print('--------------------------------------------------------')
     print('・画面への反映: ブラウザをリロード (F5 / Ctrl+Shift+R) または「データ管理 → 再読込」')
     print('・公開サイトへの反映: 続けて「更新して公開.bat」を実行してください。')

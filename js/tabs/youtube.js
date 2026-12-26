@@ -1,16 +1,18 @@
 // =========================================================================
 // 14.2 TAB: Youtube（雪見サブ・モノパレ・モノパレサブ ＋ 外部出演動画 閲覧専用ビュー）
-//       ※登録・除外チェック・編集・チャンネル同期はすべて右下フッターに集約
+//       ※オリジナル・歌ってみたは別途「動画」タブで管理のため非表示
+//       ※区分：[ すべて | 動画 | Teaser | Short ] ＋ チャンネル主要再生リスト分類対応
 // =========================================================================
 let ytSubExternalChannelFilter = 'all';
 let _ytBrowserSyncRunning = false;
 
 function getYoutubeScopedBaseList() {
-  const allList = Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [];
+  const allList = (Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [])
+    .filter(v => v && !isYoutubeHiddenMusicItem(v));
   if (ytPeriodScope === 'year' && !isAllYearsSelected()) {
     return filterBySelectedYear(allList);
   }
-  return allList.slice();
+  return allList;
 }
 
 function setYoutubePeriodScope(scope) {
@@ -33,7 +35,8 @@ function setYoutubeExternalSubFilter(ch) {
 }
 
 function setYoutubeKindFilter(kind) {
-  ytKindFilter = kind || 'all';
+  const allowed = ['all', '動画', 'Teaser', 'Short'];
+  ytKindFilter = allowed.includes(kind) ? kind : 'all';
   renderYoutubeBodyOnly();
 }
 
@@ -67,12 +70,13 @@ function openSingleYoutubeModal(uid) {
   openDirectRecordDetail('youtube', item);
 }
 
-// 右下「✎ データ編集 → Youtube」専用の除外トグル
+// 右下「✎ データ編集 → Youtube」専用の除外トグル（手動操作フラグを保持）
 function toggleYoutubeItemExcluded(uid) {
   const list = Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : [];
   const item = list.find(v => v && v._uid === uid);
   if (!item) return;
   item.isExcluded = !item.isExcluded;
+  item.manualExclude = true;
   saveStateToLocal();
   if (typeof window.markPendingChanges === 'function') window.markPendingChanges(1);
 
@@ -102,6 +106,10 @@ function matchesYoutubeChannelFilter(v, filterVal) {
 }
 
 function renderYoutubeSection() {
+  if (!['all', '動画', 'Teaser', 'Short'].includes(ytKindFilter)) {
+    ytKindFilter = 'all';
+  }
+
   const scopeBtnYear = document.getElementById('ytScopeBtn-year');
   const scopeBtnAll = document.getElementById('ytScopeBtn-all');
   if (scopeBtnYear) {
@@ -229,19 +237,20 @@ function renderYoutubeBodyOnly() {
   const scopedAll = getYoutubeScopedBaseList();
   const byChannel = scopedAll.filter(v => matchesYoutubeChannelFilter(v, ytChannelFilter));
 
+  // 区分ボタン：[ すべて | 動画 | Teaser | Short ]
   const kindWrap = document.getElementById('ytKindFilterBar');
   if (kindWrap) {
     const baseForKind = ytShowExcluded ? byChannel : byChannel.filter(v => !v.isExcluded);
-    const kCnt = { all: baseForKind.length, '動画': 0, 'Shorts': 0, '配信': 0 };
+    const kCnt = { all: baseForKind.length, '動画': 0, 'Teaser': 0, 'Short': 0 };
     baseForKind.forEach(v => {
-      const k = normalizeYoutubeVideoKind(v.kind, v.url);
+      const k = normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category);
       kCnt[k] = (kCnt[k] || 0) + 1;
     });
     const kDefs = [
-      { key: 'all', label: `全区分 (${kCnt.all})` },
+      { key: 'all', label: `すべて (${kCnt.all})` },
       { key: '動画', label: `動画 (${kCnt['動画']})` },
-      { key: 'Shorts', label: `Shorts (${kCnt['Shorts']})` },
-      { key: '配信', label: `配信 (${kCnt['配信']})` }
+      { key: 'Teaser', label: `Teaser (${kCnt['Teaser']})` },
+      { key: 'Short', label: `Short (${kCnt['Short']})` }
     ];
     kindWrap.innerHTML = kDefs.map(d =>
       `<button type="button" onclick="setYoutubeKindFilter('${escapeJsAttr(d.key)}')" class="${ytKindFilter === d.key ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(d.label)}</button>`
@@ -268,7 +277,7 @@ function renderYoutubeBodyOnly() {
     if (showMonthBar) {
       const baseForMonth = byChannel
         .filter(v => ytShowExcluded || !v.isExcluded)
-        .filter(v => ytKindFilter === 'all' || normalizeYoutubeVideoKind(v.kind, v.url) === ytKindFilter);
+        .filter(v => ytKindFilter === 'all' || normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category) === ytKindFilter);
       const mCounts = {};
       baseForMonth.forEach(v => {
         if (v.month >= 1 && v.month <= 12) mCounts[v.month] = (mCounts[v.month] || 0) + 1;
@@ -287,10 +296,11 @@ function renderYoutubeBodyOnly() {
 
   const filtered = byChannel.filter(v => {
     if (!ytShowExcluded && v.isExcluded) return false;
-    if (ytKindFilter !== 'all' && normalizeYoutubeVideoKind(v.kind, v.url) !== ytKindFilter) return false;
+    if (ytKindFilter !== 'all' && normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category) !== ytKindFilter) return false;
     if (showMonthBar && ytMonthFilter !== 'all' && Number(v.month) !== Number(ytMonthFilter)) return false;
     if (qTokens.length > 0) {
-      const hay = `${v.title || ''} ${v.channel || ''} ${v.kind || ''} ${v.collab || ''} ${v.note || ''} ${v.dateStr || ''}`.normalize('NFKC').toLowerCase();
+      const dispBadge = getYoutubeDisplayBadgeLabel(v);
+      const hay = `${v.title || ''} ${v.channel || ''} ${v.kind || ''} ${v.category || ''} ${dispBadge} ${v.collab || ''} ${v.note || ''} ${v.dateStr || ''}`.normalize('NFKC').toLowerCase();
       if (!qTokens.every(t => hay.includes(t))) return false;
     }
     return true;
@@ -334,7 +344,7 @@ function renderYoutubeGalleryHtml(items) {
     const ch = normalizeYoutubeChannelName(v.channel);
     const chCol = getYoutubeChannelColor(ch);
     const badgeCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(chCol) : chCol;
-    const vKind = normalizeYoutubeVideoKind(v.kind, v.url);
+    const dispLabel = getYoutubeDisplayBadgeLabel(v);
     const cleanTitle = cleanSingleLineField(v.title || '(無題)');
     const safeTitle = escapeHtml(cleanTitle);
     const info = getVideoThumbnailInfo(v.url, v.thumbUrl);
@@ -360,8 +370,11 @@ function renderYoutubeGalleryHtml(items) {
          </div>`
       : '';
 
-    const kindBadgeHtml = vKind !== '動画'
-      ? `<span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-bold">${escapeHtml(vKind === 'Shorts' ? 'SHORTS' : 'LIVE')}</span>`
+    const cornerTagText = dispLabel === 'Short'
+      ? 'SHORT'
+      : (dispLabel === 'Teaser' ? 'TEASER' : (dispLabel !== '動画' ? dispLabel : ''));
+    const kindBadgeHtml = cornerTagText
+      ? `<span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-bold">${escapeHtml(cornerTagText)}</span>`
       : '';
 
     const subMeta = [timePart, v.note || ''].filter(Boolean).join(' · ');
@@ -404,7 +417,7 @@ function renderYoutubeListHtml(items) {
             const uid = escapeJsAttr(v._uid);
             const isExcl = !!v.isExcluded;
             const ch = normalizeYoutubeChannelName(v.channel);
-            const vKind = normalizeYoutubeVideoKind(v.kind, v.url);
+            const dispLabel = getYoutubeDisplayBadgeLabel(v);
             const cleanTitle = cleanSingleLineField(v.title || '(無題)');
             const vidUrl = String(v.url || '').trim();
             const titleInner = renderExcludedTitleHtml(cleanTitle, isExcl, '除外済');
@@ -420,7 +433,7 @@ function renderYoutubeListHtml(items) {
               <td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
               <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(v.dateStr)}</td>
               <td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(ch, getYoutubeChannelColor(ch))}</td>
-              <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(vKind, getYoutubeKindColor(vKind))}</td>
+              <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(dispLabel, getYoutubeKindColor(dispLabel))}</td>
               <td class="py-1.5 px-2.5 detail-title-cell">${titleHtml}</td>
               <td class="py-1.5 px-2.5 whitespace-nowrap" onclick="event.stopPropagation()">${noteParts || '<span class="text-slate-300">-</span>'}</td>
             </tr>`;
@@ -432,7 +445,7 @@ function renderYoutubeListHtml(items) {
 }
 
 // -------------------------------------------------------------------------
-// 右下「⚙ データ管理」パネル内でのYouTube 3チャンネル同期機能
+// 右下「⚙ データ管理」パネル内でのYouTube 3チャンネル同期機能（主要再生リスト分類対応）
 // -------------------------------------------------------------------------
 function toggleImporterYoutubeSyncPanel() {
   ytSyncPanelOpen = !ytSyncPanelOpen;
@@ -489,6 +502,36 @@ function parseIso8601DurationSec(isoDur) {
   return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
 }
 
+function classifyYoutubePlaylistTitleToMajor(plTitle) {
+  const s = String(plTitle || '').trim();
+  if (!s) return '';
+  if (/^(アップロード動画|人気の動画|最新の動画|uploads?|popular\s*videos?|再生リスト|playlists?|メンバー限定|members?\s*only)$/i.test(s)) {
+    return '';
+  }
+  if (/teaser|ティザー|ティーザー|xfd|クロスフェード|cross\s*fade|trailer|トレーラー|トレイラー|試聴|視聴動画|告知|spot|cm\b|pv集/i.test(s)) {
+    return 'Teaser';
+  }
+  if (/shorts?|ショート/i.test(s)) {
+    return 'Short';
+  }
+  if (/実写|バラエティ|企画|オフショット|メイキング|making|vlog|日常|旅行|料理|ゲーム実況/i.test(s)) {
+    return '実写動画';
+  }
+  if (/歌ってみた|cover|カバー|合唱|歌コレ/i.test(s)) {
+    return '歌ってみた';
+  }
+  if (/live\s*(?:映像|movie|video|digest)|ライブ映像|ワンマン.*映像|ライブ動画/i.test(s)) {
+    return 'ライブ映像';
+  }
+  if (/オリジナル|original|music\s*video|\bmv\b|楽曲/i.test(s)) {
+    return 'オリジナル';
+  }
+  if (/生放送|生配信|配信アーカイブ|アーカイブ|ラジオ|radio|トーク/i.test(s)) {
+    return '配信';
+  }
+  return '';
+}
+
 function mergeFetchedYoutubeVideosIntoAppData(fetchedList) {
   if (!Array.isArray(appData.youtubeVideos)) appData.youtubeVideos = [];
   const byYtId = new Map();
@@ -509,6 +552,17 @@ function mergeFetchedYoutubeVideosIntoAppData(fetchedList) {
     const tStr = raw.timeStr || '';
     const dateStr = tStr ? `${raw.year}/${mm}/${dd} ${tStr}` : `${raw.year}/${mm}/${dd}`;
     const sortKey = tStr ? `${raw.year}${mm}${dd}${tStr.replace(':', '')}` : `${raw.year}${mm}${dd}`;
+    const baseUrl = raw.kind === 'Short'
+      ? `https://www.youtube.com/shorts/${raw.videoId}`
+      : `https://www.youtube.com/watch?v=${raw.videoId}`;
+
+    const resolved = resolveYoutubeKindAndCategory({
+      title: raw.title,
+      url: baseUrl,
+      channel: raw.channel,
+      kind: raw.kind,
+      category: raw.category || ''
+    });
 
     if (existing) {
       let changed = false;
@@ -529,18 +583,31 @@ function mergeFetchedYoutubeVideosIntoAppData(fetchedList) {
         existing.channelId = raw.channelId;
         changed = true;
       }
-      if ((raw.kind === 'Shorts' || raw.kind === '配信') && existing.kind !== raw.kind) {
-        existing.kind = raw.kind;
-        existing.url = raw.kind === 'Shorts'
-          ? `https://www.youtube.com/shorts/${raw.videoId}`
-          : `https://www.youtube.com/watch?v=${raw.videoId}`;
+      if (!existing.manualCategory) {
+        if (resolved.kind !== existing.kind) {
+          existing.kind = resolved.kind;
+          existing.url = resolved.kind === 'Short'
+            ? `https://www.youtube.com/shorts/${raw.videoId}`
+            : `https://www.youtube.com/watch?v=${raw.videoId}`;
+          changed = true;
+        }
+        const prevCat = existing.category || '';
+        if (resolved.category !== prevCat) {
+          if (resolved.category) existing.category = resolved.category;
+          else delete existing.category;
+          changed = true;
+        }
+      }
+      if (!existing.manualExclude && isYoutubeMusicTabCategory(existing.category) && !existing.isExcluded) {
+        existing.isExcluded = true;
         changed = true;
       }
       if (changed) updated += 1;
     } else {
-      const url = raw.kind === 'Shorts'
+      const finalUrl = resolved.kind === 'Short'
         ? `https://www.youtube.com/shorts/${raw.videoId}`
         : `https://www.youtube.com/watch?v=${raw.videoId}`;
+      const autoExcl = isYoutubeMusicTabCategory(resolved.category);
       const newRec = {
         _uid: makeUid('yt'),
         year: raw.year,
@@ -552,9 +619,10 @@ function mergeFetchedYoutubeVideosIntoAppData(fetchedList) {
         title: cleanSingleLineField(raw.title || '(無題)'),
         channel: normalizeYoutubeChannelName(raw.channel),
         ...(raw.channelId ? { channelId: raw.channelId } : {}),
-        kind: normalizeYoutubeVideoKind(raw.kind, url),
-        url,
-        isExcluded: false
+        kind: resolved.kind,
+        ...(resolved.category ? { category: resolved.category } : {}),
+        url: finalUrl,
+        isExcluded: autoExcl
       };
       appData.youtubeVideos.push(newRec);
       byYtId.set(raw.videoId, newRec);
@@ -562,6 +630,7 @@ function mergeFetchedYoutubeVideosIntoAppData(fetchedList) {
     }
   });
 
+  sanitizeLoadedDataCollections(appData);
   appData.loadedFlags.youtube = true;
   return { added, updated };
 }
@@ -649,13 +718,13 @@ async function syncYoutubeChannelsInBrowser(mode = 'api_all') {
           if (!vid || !parts) return;
           const href = (linkNode && linkNode.getAttribute('href')) || '';
           const titleTxt = titleNode ? titleNode.textContent.trim() : '';
-          const isShort = href.includes('/shorts/') || /#shorts\b/i.test(titleTxt);
+          const isShort = href.includes('/shorts/') || /#shorts?\b/i.test(titleTxt);
           fetched.push({
             videoId: vid,
             title: titleTxt,
             channel: chDef.key,
             channelId: cid,
-            kind: isShort ? 'Shorts' : '動画',
+            kind: isShort ? 'Short' : '動画',
             year: parts.year,
             month: parts.month,
             day: parts.day,
@@ -696,6 +765,40 @@ async function syncYoutubeChannelsInBrowser(mode = 'api_all') {
         const uploadsPid = chItem.contentDetails && chItem.contentDetails.relatedPlaylists && chItem.contentDetails.relatedPlaylists.uploads;
         if (!uploadsPid) continue;
 
+        // チャンネルの主要再生リストを取得して videoId -> majorCategory マップを構築
+        const plCatByVid = new Map();
+        const plPriority = ['Teaser', 'Short', '実写動画', 'ライブ映像', '歌ってみた', 'オリジナル', '配信'];
+        try {
+          setYoutubeSyncStatus(`「${chDef.label}」の主要再生リストを取得中...`, 'loading');
+          const plsRes = await fetch(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&channelId=${encodeURIComponent(cid)}&maxResults=50&key=${encodeURIComponent(apiKey)}`, { cache: 'no-store' });
+          if (plsRes.ok) {
+            const plsJson = await plsRes.json();
+            for (const pl of (plsJson.items || [])) {
+              const majorCat = classifyYoutubePlaylistTitleToMajor(pl && pl.snippet && pl.snippet.title);
+              if (!majorCat || !pl.id) continue;
+              let plToken = '';
+              let guard = 0;
+              while (guard < 25) {
+                guard += 1;
+                const pliUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&playlistId=${encodeURIComponent(pl.id)}&maxResults=50${plToken ? `&pageToken=${encodeURIComponent(plToken)}` : ''}&key=${encodeURIComponent(apiKey)}`;
+                const pliRes = await fetch(pliUrl, { cache: 'no-store' });
+                if (!pliRes.ok) break;
+                const pliJson = await pliRes.json();
+                (pliJson.items || []).forEach(it => {
+                  const vid = it && it.contentDetails && it.contentDetails.videoId;
+                  if (!vid) return;
+                  const prev = plCatByVid.get(vid);
+                  if (!prev || plPriority.indexOf(majorCat) < plPriority.indexOf(prev)) {
+                    plCatByVid.set(vid, majorCat);
+                  }
+                });
+                if (!pliJson.nextPageToken) break;
+                plToken = pliJson.nextPageToken;
+              }
+            }
+          }
+        } catch (e) {}
+
         const videoIds = [];
         let pageToken = '';
         let pageNum = 0;
@@ -731,18 +834,28 @@ async function syncYoutubeChannelsInBrowser(mode = 'api_all') {
             const durSec = parseIso8601DurationSec(cDet.duration);
             const titleTxt = snip.title || '';
             const descTxt = snip.description || '';
+            const plMajor = plCatByVid.get(vIt.id) || '';
+
             let kind = '動画';
-            if (live && (live.actualStartTime || live.scheduledStartTime)) {
-              kind = '配信';
-            } else if ((durSec > 0 && durSec <= 62) || /#shorts\b/i.test(`${titleTxt} ${descTxt}`)) {
-              kind = 'Shorts';
+            let cat = plMajor;
+            if ((durSec > 0 && durSec <= 62 && /#shorts?\b/i.test(`${titleTxt} ${descTxt}`)) || plMajor === 'Short') {
+              kind = 'Short';
+              cat = 'Short';
+            } else if (plMajor === 'Teaser' || YT_TEASER_TITLE_RE.test(titleTxt)) {
+              kind = 'Teaser';
+              cat = 'Teaser';
+            } else if (!cat && live && (live.actualStartTime || live.scheduledStartTime) && durSec >= 900) {
+              // プレミア公開された数分のMV・実写動画と区別し、15分以上の配信アーカイブのみ配信と判定
+              cat = '配信';
             }
+
             fetched.push({
               videoId: vIt.id,
               title: titleTxt,
               channel: chDef.key,
               channelId: cid,
               kind,
+              category: cat,
               year: parts.year,
               month: parts.month,
               day: parts.day,
