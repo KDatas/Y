@@ -1856,3 +1856,20 @@ html.dark .rel-track-comment-box {
   background-color: rgba(168, 85, 247, 0.14) !important;
   border-left-color: #a855f7 !important;
 }
+
+/* ヘッダー Light / Dark 切替アイコンボタン（メインタブと同系統の線画SVGアイコン） */
+#themeToggleBtn {
+  width: 32px;
+  height: 30px;
+}
+.theme-toggle-svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+html.dark .theme-icon-moon {
+  display: none !important;
+}
+html:not(.dark) .theme-icon-sun {
+  display: none !important;
+}

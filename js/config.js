@@ -3,56 +3,56 @@
 // =========================================================================
 const MIN_VISUAL_YEAR = 2020;
 const THEME_STORAGE_KEY = 'yukimi_report_theme_mode_v1';
+let _systemThemeMqBound = false;
+
+function getSystemPrefersDark() {
+  return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
 
 function isDarkMode() {
   return document.documentElement.classList.contains('dark');
 }
 
-function applyThemeMode(mode, persist = false) {
+function applyThemeMode(mode) {
   const dark = mode === 'dark';
   document.documentElement.classList.toggle('dark', dark);
-  const iconEl = document.getElementById('themeToggleIcon');
-  const textEl = document.getElementById('themeToggleText');
-  if (iconEl) iconEl.textContent = '';
-  if (textEl) textEl.textContent = dark ? 'Light' : 'Dark';
+  const btnEl = document.getElementById('themeToggleBtn');
+  if (btnEl) {
+    const nextLabel = dark ? 'Lightモードに切替' : 'Darkモードに切替';
+    btnEl.title = nextLabel;
+    btnEl.setAttribute('aria-label', nextLabel);
+  }
 
   if (typeof Chart !== 'undefined' && Chart.defaults) {
     Chart.defaults.color = dark ? '#cbd5e1' : '#475569';
     Chart.defaults.borderColor = dark ? '#2f264f' : '#e2e8f0';
   }
-
-  if (persist) {
-    try { localStorage.setItem(THEME_STORAGE_KEY, mode); } catch (e) {}
-  }
 }
 
 function initThemeMode() {
-  let saved = null;
-  try { saved = localStorage.getItem(THEME_STORAGE_KEY); } catch (e) {}
-  if (saved === 'dark' || saved === 'light') {
-    applyThemeMode(saved, false);
-  } else {
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyThemeMode(prefersDark ? 'dark' : 'light', false);
-  }
-  if (window.matchMedia) {
+  // 過去に保存された固定テーマ設定をクリアし、起動時は常にPC・端末のOS設定をデフォルト表示とする
+  try { localStorage.removeItem(THEME_STORAGE_KEY); } catch (e) {}
+  applyThemeMode(getSystemPrefersDark() ? 'dark' : 'light');
+
+  if (!_systemThemeMqBound && typeof window !== 'undefined' && window.matchMedia) {
+    _systemThemeMqBound = true;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onSysChange = e => {
-      let manual = null;
-      try { manual = localStorage.getItem(THEME_STORAGE_KEY); } catch (err) {}
-      if (!manual) {
-        applyThemeMode(e.matches ? 'dark' : 'light', false);
-        renderAll();
-      }
+      applyThemeMode(e.matches ? 'dark' : 'light');
+      if (typeof renderAll === 'function') renderAll();
     };
-    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onSysChange);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onSysChange);
+    } else if (typeof mq.addListener === 'function') {
+      mq.addListener(onSysChange);
+    }
   }
 }
 
 function toggleThemeMode() {
   const next = isDarkMode() ? 'light' : 'dark';
-  applyThemeMode(next, true);
-  renderAll();
+  applyThemeMode(next);
+  if (typeof renderAll === 'function') renderAll();
   showToast(next === 'dark' ? 'Darkに切り替えました' : 'Lightに切り替えました');
 }
 
