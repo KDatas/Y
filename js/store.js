@@ -113,7 +113,7 @@ function computeLoadedDataSignature(dataObj) {
       if (!it) continue;
       const sk = String(it.sortKey || '');
       if (sk > maxSk) maxSk = sk;
-      if (it.isExcluded || it.isError) exclCnt += 1;
+      if (it.isExcluded || it.isError || it.isNotSung) exclCnt += 1;
     }
     return `${k}:${arr.length}:${exclCnt}:${maxSk}`;
   });

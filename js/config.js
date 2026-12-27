@@ -220,11 +220,21 @@ function getSetlistTypeColor(type) {
   return hashColor(k);
 }
 
-function isSetlistRowExcluded(row) {
+function isSetlistRowNotSung(row) {
+  return !!(row && row.isNotSung);
+}
+
+function isSetlistRowSessionExcluded(row) {
   if (!row) return true;
   if (row.isExcluded) return true;
   const fullText = `${row.type || ''} ${row.streamTitle || ''} ${row.title || ''}`;
   return /接続エラー/i.test(fullText);
+}
+
+function isSetlistRowExcluded(row) {
+  if (isSetlistRowSessionExcluded(row)) return true;
+  if (isSetlistRowNotSung(row)) return true;
+  return false;
 }
 
 function isFullVideoExcluded(v) {
@@ -665,6 +675,8 @@ function sanitizeLoadedDataCollections(dataObj) {
       ensureUniqueUid(r, 'sl');
       cleanFields(r, ['title', 'streamTitle', 'dateStr', 'sortKey', 'collab', 'url', 'note']);
       if (!r.note) delete r.note;
+      if (r.isNotSung) r.isNotSung = true;
+      else delete r.isNotSung;
       r.type = normalizeSetlistType(cleanSingleLineField(r.type || '歌枠'));
       if (!r.streamTitle) r.streamTitle = '(無題)';
     });
@@ -1094,6 +1106,23 @@ function renderOneChorusBadge(isOneChorus, labelText = 'ワンコーラス') {
   return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-medium sl-onechorus-tag whitespace-nowrap shrink-0">${escapeHtml(labelText)}</span>`;
 }
 
+function renderNotSungBadge(isNotSung, labelText = '雪見未歌唱') {
+  if (!isNotSung) return '';
+  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-semibold sl-notsung-tag whitespace-nowrap shrink-0" title="雪見さん未歌唱（歌唱回数・楽曲リスト集計対象外）">${escapeHtml(labelText)}</span>`;
+}
+
+function formatSetlistTrackCountLabel(rows) {
+  const arr = Array.isArray(rows) ? rows : [];
+  if (!arr.length) return '0曲';
+  const nonSessionExcl = arr.filter(r => !isSetlistRowSessionExcluded(r));
+  const notSungCnt = nonSessionExcl.filter(r => isSetlistRowNotSung(r)).length;
+  if (notSungCnt > 0) {
+    const sungCnt = nonSessionExcl.length - notSungCnt;
+    return `${sungCnt}曲（全${arr.length}曲）`;
+  }
+  return `${arr.length}曲`;
+}
+
 function renderCollabPartnerBadge(collabStr) {
   const s = String(collabStr || '').trim();
   if (!s) return '';
@@ -1382,7 +1411,7 @@ function getStreamSetlistDateIndex() {
   const slByDate = {};
   const setlists = (typeof appData !== 'undefined' && appData && Array.isArray(appData.setlist)) ? appData.setlist : [];
   setlists.forEach(r => {
-    if (!r || isSetlistRowExcluded(r)) return;
+    if (!r || isSetlistRowSessionExcluded(r)) return;
     const tp = normalizeSetlistType(r.type);
     // LIVE系セトリはEvent側に紐づくため配信歌枠の紐づけ対象から除外
     if (/live|ライブ/i.test(tp)) return;
@@ -1512,20 +1541,23 @@ function buildLinkedSetlistSectionsHtml(songs, fallbackTitle = 'Setlist') {
       return `<div>
         <div class="flex items-center justify-between gap-2 pb-1.5 mb-1 sec-divider-b">
           <span class="text-xs font-bold text-purple-700 truncate">${escapeHtml(stTitle)}${sections.length > 1 && dateDisp ? ` (${escapeHtml(dateDisp)})` : ''}</span>
-          <span class="text-[11px] font-mono font-bold text-slate-400 shrink-0">${rows.length}曲</span>
+          <span class="text-[11px] font-mono font-bold text-slate-400 shrink-0">${escapeHtml(formatSetlistTrackCountLabel(rows))}</span>
         </div>
         <div class="divide-y divide-slate-100">
-          ${rows.map(r => `
-            <div class="flex items-center justify-between gap-3 py-1.5 px-1 text-xs hover:bg-purple-50/40">
+          ${rows.map(r => {
+            const notSung = isSetlistRowNotSung(r);
+            return `
+            <div class="flex items-center justify-between gap-3 py-1.5 px-1 text-xs hover:bg-purple-50/40 ${notSung ? 'opacity-80' : ''}">
               <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-                ${hasValidTrackOrder(r) ? `<span class="min-w-[28px] shrink-0 font-mono text-[11px] font-bold text-purple-600 text-right">${escapeHtml(formatTrackOrderBadge(r))}</span>` : ''}
-                <span class="font-bold text-slate-800 detail-title-clamp min-w-0">${escapeHtml(cleanSingleLineField(r.title))}</span>
+                ${hasValidTrackOrder(r) ? `<span class="min-w-[28px] shrink-0 font-mono text-[11px] font-bold ${notSung ? 'text-slate-400' : 'text-purple-600'} text-right">${escapeHtml(formatTrackOrderBadge(r))}</span>` : ''}
+                <span class="${notSung ? 'font-semibold text-slate-500' : 'font-bold text-slate-800'} detail-title-clamp min-w-0">${escapeHtml(cleanSingleLineField(r.title))}</span>
+                ${renderNotSungBadge(notSung)}
                 ${renderOneChorusBadge(r.isOneChorus)}
                 ${renderCollabPartnerBadge(r.collab)}
               </div>
               ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </div>`;
     }).join('')}
@@ -1546,7 +1578,7 @@ function openStreamSetlistModal(streamUid) {
     ? buildLinkedSetlistSectionsHtml(songs, cleanTitle)
     : '<div class="py-8 text-center text-slate-400">該当するSetlistデータがありません</div>';
   if (typeof openDetailModal === 'function') {
-    openDetailModal(`${sDate} ${cleanTitle} Setlist`, `${songs.length}曲`, html);
+    openDetailModal(`${sDate} ${cleanTitle} Setlist`, formatSetlistTrackCountLabel(songs), html);
   }
 }
 
@@ -1904,7 +1936,8 @@ function repairCorruptedSingleReleaseTitles(dataObj) {
   // 2) 他曲の曲名リスト（単一Singleでも別曲名に上書きされていた場合の判定用）
   const knownOtherSongKeys = new Set();
   (Array.isArray(dataObj.setlist) ? dataObj.setlist : []).forEach(r => {
-    const k = normalizeSongCrossKey(r && r.title);
+    if (!r || r.isNotSung) return;
+    const k = normalizeSongCrossKey(r.title);
     if (k) knownOtherSongKeys.add(k);
   });
   (Array.isArray(dataObj.fullVideos) ? dataObj.fullVideos : []).forEach(v => {

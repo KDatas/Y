@@ -100,7 +100,7 @@ function getExplorerSessionKey(r) {
 function buildExplorerSessionMetaMap() {
   const map = {};
   (appData.setlist || []).forEach(r => {
-    if (!r || isSetlistRowExcluded(r)) return;
+    if (!r || isSetlistRowSessionExcluded(r)) return;
     const sk = getExplorerSessionKey(r);
     if (!sk) return;
     if (!map[sk]) {
@@ -338,7 +338,7 @@ function buildExplorerSongCatalog() {
   };
 
   setlists.forEach(r => {
-    if (!r) return;
+    if (!r || isSetlistRowNotSung(r)) return;
     const t = cleanSingleLineField(r.title);
     if (!t) return;
     const k = normalizeExplorerSongKey(t);
@@ -621,7 +621,7 @@ function buildExplorerCollabCatalog() {
   });
 
   setlists.forEach(r => {
-    if (!r || !r.collab) return;
+    if (!r || !r.collab || isSetlistRowNotSung(r)) return;
     const partners = Array.from(new Set(splitPersonNames(r.collab).map(x => x.trim()).filter(x => !isExplorerSelfPerson(x))));
     if (!partners.length) return;
     const sessKey = getExplorerSessionKey(r);

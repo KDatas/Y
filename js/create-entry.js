@@ -594,10 +594,16 @@
               <div id="editRecordMemoQuickPills" class="hidden flex flex-wrap gap-1 mt-1.5"></div>
             </div>
 
-            <!-- 単一Setlist曲編集時のワンコーラスフラグ -->
-            <div id="editSingleOneChorusWrap" class="hidden flex items-center gap-2 pt-1">
-              <input id="editFieldOneChorus" type="checkbox" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-4 h-4 cursor-pointer" />
-              <label for="editFieldOneChorus" class="font-bold text-slate-700 cursor-pointer">ワンコーラスのみ歌唱</label>
+            <!-- 単一Setlist曲編集時のワンコーラス・雪見未歌唱フラグ -->
+            <div id="editSingleOneChorusWrap" class="hidden flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1">
+              <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                <input id="editFieldOneChorus" type="checkbox" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-4 h-4 cursor-pointer" />
+                <span>ワンコーラスのみ歌唱</span>
+              </label>
+              <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer" title="コラボ歌枠などで雪見さんが歌っていない曲（回数・楽曲リストにはカウントせず、セットリスト上にのみ記録を残します）">
+                <input id="editFieldNotSung" type="checkbox" class="rounded border-amber-400 text-amber-600 focus:ring-amber-400 w-4 h-4 cursor-pointer" />
+                <span>雪見未歌唱（セットリスト記録のみ）</span>
+              </label>
             </div>
 
             <!-- 回数除外フラグ（既存機能そのまま維持） -->
@@ -1240,7 +1246,7 @@
     });
 
     (appData.setlist || []).forEach(r => {
-      if (!r || !r.collab) return;
+      if (!r || !r.collab || isSetlistRowNotSung(r)) return;
       const uniq = Array.from(new Set(splitPersonNames(r.collab).filter(n => !isExcludedSelfOrEmptyPerson(n))));
       const sessKey = `${r.dateStr || ''}__${r.streamTitle || ''}`;
       uniq.forEach(n => {
@@ -1596,7 +1602,7 @@
     };
 
     (appData.setlist || []).forEach(r => {
-      if (!r) return;
+      if (!r || isSetlistRowNotSung(r)) return;
       const title = String(r.title || '').trim();
       if (!title) return;
       const rec = ensureEntry(title);
@@ -3168,17 +3174,20 @@
         const allHaveOrd = sortedRows.length > 0 && ordCnt === sortedRows.length;
         const partialOrd = ordCnt > 0 && ordCnt < sortedRows.length;
         const oneCnt = sortedRows.filter(r => r && r.isOneChorus).length;
+        const notSungCnt = sortedRows.filter(r => isSetlistRowNotSung(r)).length;
+        const sungCnt = sortedRows.length - notSungCnt;
         const sessCollabs = Array.from(new Set(sortedRows.flatMap(r => r && r.collab ? splitPersonNames(r.collab) : [])));
-        const allExcl = sortedRows.every(r => isSetlistRowExcluded(r));
+        const allExcl = sortedRows.every(r => isSetlistRowSessionExcluded(r));
         const previewSongs = sortedRows.slice(0, 4).map(r => cleanSingleLineField(r.title)).filter(Boolean).join(' / ') + (sortedRows.length > 4 ? ' …' : '');
         return `<button type="button" onclick="openEditSetlistSessionByIdx(${sIdx})" class="w-full py-2.5 px-2 hover:bg-purple-50/60 flex items-center justify-between gap-3 text-left transition cursor-pointer rounded-[3px]">
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 text-[10.5px] text-slate-400 font-mono">
+            <div class="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-400 font-mono">
               <span>${escapeHtml(s.dateStr)}</span>
               <span class="font-sans font-bold text-purple-700">${escapeHtml(s.type)}</span>
-              <span class="font-sans font-bold text-slate-500">${s.rows.length}曲</span>
+              <span class="font-sans font-bold text-slate-500">${notSungCnt > 0 ? `${sungCnt}曲 (全${s.rows.length}曲)` : `${s.rows.length}曲`}</span>
               ${allHaveOrd ? '<span class="font-sans font-bold text-emerald-600">曲順あり</span>' : (partialOrd ? `<span class="font-sans font-bold text-amber-600">曲順一部のみ(${ordCnt}/${sortedRows.length})</span>` : '<span class="font-sans text-slate-400">曲順なし</span>')}
               ${oneCnt > 0 ? `<span class="font-sans">${renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`)}</span>` : ''}
+              ${notSungCnt > 0 ? `<span class="font-sans">${renderNotSungBadge(true, `雪見未歌唱×${notSungCnt}`)}</span>` : ''}
               ${sessCollabs.length ? `<span class="font-sans">${renderCollabPartnerBadge(sessCollabs.join(', '))}</span>` : ''}
               ${allExcl ? '<span class="font-sans font-bold text-rose-500">(除外)</span>' : ''}
             </div>
@@ -3292,7 +3301,7 @@
       const excl = (finderKind === 'stream' && item.isError) ||
                    (finderKind === 'full' && isFullVideoExcluded(item)) ||
                    (finderKind === 'short' && item.isExcluded) ||
-                   (finderKind === 'setlist' && isSetlistRowExcluded(item)) ||
+                   (finderKind === 'setlist' && isSetlistRowSessionExcluded(item)) ||
                    (finderKind === 'release' && !!item.isExcluded) ||
                    (finderKind === 'youtube' && !!item.isExcluded) ||
                    (finderKind === 'record' && !!item.isExcluded);
@@ -3464,7 +3473,7 @@
     fill('dlMixers', mixers);
     const allSongTitles = [];
     (appData.fullVideos || []).forEach(v => { if (v && v.title) allSongTitles.push(String(v.title).trim()); });
-    (appData.setlist || []).forEach(r => { if (r && r.title) allSongTitles.push(String(r.title).trim()); });
+    (appData.setlist || []).forEach(r => { if (r && !isSetlistRowNotSung(r) && r.title) allSongTitles.push(String(r.title).trim()); });
     (appData.releases || []).forEach(rel => getReleaseEffectiveTracks(rel).forEach(tr => { if (tr.title) allSongTitles.push(tr.title); }));
     fill('dlCollabPartners', collabPartners);
     fill('dlMergeSongTitles', allSongTitles);
@@ -4587,7 +4596,8 @@
     const videoTitlesSet = new Set();
     const releaseTitlesSet = new Set();
     (appData.setlist || []).forEach(r => {
-      const t = String((r && r.title) || '').trim();
+      if (!r || isSetlistRowExcluded(r)) return;
+      const t = String(r.title || '').trim();
       if (!t) return;
       exactCounts[t] = (exactCounts[t] || 0) + 1;
     });
@@ -4755,7 +4765,7 @@
 
   function resetSlBuilder(defaultCount = 3) {
     showAllReleaseTrackComments = false;
-    slBuilderRows = Array.from({ length: defaultCount }, (_, idx) => ({ _uid: '', order: currentModalKind === 'release' ? String(idx + 1) : '', title: '', composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false }));
+    slBuilderRows = Array.from({ length: defaultCount }, (_, idx) => ({ _uid: '', order: currentModalKind === 'release' ? String(idx + 1) : '', title: '', composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isNotSung: false, isCdOnly: false }));
     renderSlBuilderRows();
   }
 
@@ -4776,7 +4786,7 @@
     const quoted = raw.match(/「([^」]+)」/);
     const songTitle = quoted ? quoted[1].trim() : raw;
     if (!slBuilderRows.length) {
-      slBuilderRows.push({ _uid: '', order: '1', title: songTitle, composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false });
+      slBuilderRows.push({ _uid: '', order: '1', title: songTitle, composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isNotSung: false, isCdOnly: false });
     } else {
       slBuilderRows[0].title = songTitle;
       if (!String(slBuilderRows[0].order || '').trim()) slBuilderRows[0].order = '1';
@@ -4829,7 +4839,7 @@
         if (nk && cat.byNorm[nk]) t = cat.byNorm[nk];
       }
       const ord = item.order || (currentModalKind === 'release' && overwrite ? String(idx + 1) : '');
-      return { _uid: '', order: ord, title: t, composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false };
+      return { _uid: '', order: ord, title: t, composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isNotSung: false, isCdOnly: false };
     });
     if (overwrite) {
       slBuilderRows = mapped;
@@ -4853,7 +4863,7 @@
       const prevOrd = String(slBuilderRows[slBuilderRows.length - 1].order || '').trim();
       if (/^\d+$/.test(prevOrd)) nextOrd = String(parseInt(prevOrd, 10) + 1);
     }
-    slBuilderRows.push({ _uid: '', order: nextOrd || (currentModalKind === 'release' ? String(slBuilderRows.length + 1) : ''), title: '', composer: '', collab: '', comment: '', showComment: showAllReleaseTrackComments, isOneChorus: false, isCdOnly: false });
+    slBuilderRows.push({ _uid: '', order: nextOrd || (currentModalKind === 'release' ? String(slBuilderRows.length + 1) : ''), title: '', composer: '', collab: '', comment: '', showComment: showAllReleaseTrackComments, isOneChorus: false, isNotSung: false, isCdOnly: false });
     renderSlBuilderRows();
     if (focusNew) {
       const inputs = document.querySelectorAll('#slBuilderRowsWrap input[data-sl-title]');
@@ -4875,7 +4885,7 @@
   window.removeSlBuilderRow = function (idx) {
     const wasSeq = isSequentialNumericOrders(slBuilderRows);
     if (slBuilderRows.length <= 1) {
-      slBuilderRows[0] = { _uid: '', order: currentModalKind === 'release' ? '1' : '', title: '', composer: '', collab: '', comment: '', showComment: showAllReleaseTrackComments, isOneChorus: false, isCdOnly: false };
+      slBuilderRows[0] = { _uid: '', order: currentModalKind === 'release' ? '1' : '', title: '', composer: '', collab: '', comment: '', showComment: showAllReleaseTrackComments, isOneChorus: false, isNotSung: false, isCdOnly: false };
     } else {
       slBuilderRows.splice(idx, 1);
       if (wasSeq) slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
@@ -4954,7 +4964,7 @@
           <div class="relative flex-1 min-w-[115px]">
             <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
           </div>
-          <div data-sl-status="${idx}" class="shrink-0">${buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
+          <div data-sl-status="${idx}" class="shrink-0">${(!isReleaseMode && row.isNotSung) ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
           ${isReleaseMode
             ? `<div class="relative w-20 sm:w-24 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
             : ''}
@@ -4965,9 +4975,13 @@
                 <button type="button" data-sl-ed-cd="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, true)" class="tr-ed-btn ${row.isCdOnly ? 'tr-ed-cd-on' : 'tr-ed-off'}">CD限定</button>
               </div>
               <button type="button" data-sl-cmt-btn="${idx}" onclick="toggleSlBuilderRowComment(${idx})" class="px-1.5 py-1 rounded-[3px] border ${hasComment ? 'border-purple-400 bg-purple-100 text-purple-800' : (showCommentRow ? 'border-purple-300 bg-purple-50 text-purple-700' : 'border-slate-200 bg-white text-slate-400 hover:text-purple-700 hover:border-purple-200')} text-[10.5px] font-bold cursor-pointer shrink-0 transition" title="この曲のコメント・メモを入力">${hasComment ? '💬済' : '💬'}</button>`
-            : `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10.5px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
+            : `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
                 <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
                 <span>ワンコーラス</span>
+              </label>
+              <label data-sl-notsung-lbl="${idx}" class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap ${row.isNotSung ? 'sl-notsung-chk-on' : ''}" title="コラボ歌枠などで雪見さんが歌っていない曲（回数や楽曲リストにはカウントせず、セットリスト上にのみ記録を残します）">
+                <input type="checkbox" data-sl-notsung="${idx}" ${row.isNotSung ? 'checked' : ''} class="rounded border-amber-400 text-amber-600 w-3.5 h-3.5 cursor-pointer" />
+                <span>雪見未歌唱</span>
               </label>`}
           <div class="flex items-center gap-0.5 shrink-0">
             <button type="button" onclick="moveSlBuilderRow(${idx}, -1)" class="w-5 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="上へ">↑</button>
@@ -5021,6 +5035,21 @@
       const idx = Number(chk.getAttribute('data-sl-onechorus'));
       chk.addEventListener('change', () => { slBuilderRows[idx].isOneChorus = !!chk.checked; });
     });
+    wrap.querySelectorAll('input[data-sl-notsung]').forEach(chk => {
+      const idx = Number(chk.getAttribute('data-sl-notsung'));
+      chk.addEventListener('change', () => {
+        if (!slBuilderRows[idx]) return;
+        slBuilderRows[idx].isNotSung = !!chk.checked;
+        const lbl = wrap.querySelector(`label[data-sl-notsung-lbl="${idx}"]`);
+        if (lbl) lbl.classList.toggle('sl-notsung-chk-on', !!chk.checked);
+        const statusBox = wrap.querySelector(`[data-sl-status="${idx}"]`);
+        if (statusBox) {
+          statusBox.innerHTML = chk.checked
+            ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>'
+            : buildSongMatchStatusHtml(slBuilderRows[idx].title, 'applyRowCanonicalSong', idx);
+        }
+      });
+    });
     wrap.querySelectorAll('input[data-sl-comment]').forEach(inp => {
       const idx = Number(inp.getAttribute('data-sl-comment'));
       inp.addEventListener('input', () => {
@@ -5040,14 +5069,14 @@
       const statusBox = wrap.querySelector(`[data-sl-status="${idx}"]`);
       inp.addEventListener('input', () => {
         slBuilderRows[idx].title = inp.value;
-        if (statusBox) statusBox.innerHTML = buildSongMatchStatusHtml(inp.value, 'applyRowCanonicalSong', idx);
+        if (statusBox) statusBox.innerHTML = (!isReleaseMode && slBuilderRows[idx].isNotSung) ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(inp.value, 'applyRowCanonicalSong', idx);
       });
       bindSongSuggestEvents(
         inp,
         (selectedTitle) => {
           inp.value = selectedTitle;
           slBuilderRows[idx].title = selectedTitle;
-          if (statusBox) statusBox.innerHTML = buildSongMatchStatusHtml(selectedTitle, 'applyRowCanonicalSong', idx);
+          if (statusBox) statusBox.innerHTML = (!isReleaseMode && slBuilderRows[idx].isNotSung) ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(selectedTitle, 'applyRowCanonicalSong', idx);
           if (idx + 1 < titleInputs.length) titleInputs[idx + 1].focus();
           else addSlBuilderRow(true);
         },
@@ -5090,7 +5119,7 @@
     const stTitleInp = el('editFieldStreamTitle');
     if (stTitleInp) stTitleInp.value = cleanStreamTitle;
     const flagChk = el('editFieldFlag');
-    if (flagChk) flagChk.checked = sess.rows.every(r => isSetlistRowExcluded(r));
+    if (flagChk) flagChk.checked = sess.rows.every(r => isSetlistRowSessionExcluded(r));
 
     if (el('editFieldCollab')) el('editFieldCollab').value = '';
     const sortedRows = sortSessionSetlistRows(sess.rows);
@@ -5100,7 +5129,8 @@
       title: cleanSingleLineField(r.title),
       collab: cleanSingleLineField(r.collab),
       note: cleanSingleLineField(r.note),
-      isOneChorus: !!r.isOneChorus
+      isOneChorus: !!r.isOneChorus,
+      isNotSung: !!r.isNotSung
     }));
     renderSlBuilderRows();
   }
@@ -5148,6 +5178,7 @@
     if (el('editFieldNote')) el('editFieldNote').value = prefill.note || '';
     if (el('editFieldCollab')) el('editFieldCollab').value = '';
     if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
+    if (el('editFieldNotSung')) el('editFieldNotSung').checked = false;
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
     isShortExcludeManual = false;
@@ -5275,6 +5306,7 @@
     if (el('editFieldNote')) el('editFieldNote').value = item.note || '';
     if (el('editFieldCollab')) el('editFieldCollab').value = item.collab || '';
     if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = !!item.isOneChorus;
+    if (el('editFieldNotSung')) el('editFieldNotSung').checked = !!item.isNotSung;
 
     isEventChannelManual = true;
     isShortExcludeManual = true;
@@ -5310,7 +5342,7 @@
       updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
     } else if (kind === 'setlist') {
       el('editFieldTags').value = normalizeSetlistType(item.type);
-      el('editFieldFlag').checked = isSetlistRowExcluded(item);
+      el('editFieldFlag').checked = isSetlistRowSessionExcluded(item);
       currentEditThumbValue = '';
     } else if (kind === 'release') {
       el('editFieldTags').value = item.type || 'Album';
@@ -5333,7 +5365,7 @@
               isCdOnly: !!tr.isCdOnly
             };
           })
-        : [{ _uid: '', order: '1', title: '', composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isCdOnly: false }];
+        : [{ _uid: '', order: '1', title: '', composer: '', collab: '', comment: '', showComment: false, isOneChorus: false, isNotSung: false, isCdOnly: false }];
     } else if (kind === 'youtube') {
       el('editFieldTags').value = normalizeYoutubeChannelName(item.channel);
       setEditYoutubeKind(item.category || normalizeYoutubeVideoKind(item.kind, item.url, item.title, item.category), false);
@@ -5380,6 +5412,7 @@
           note: cleanSingleLineField(r.note || ''),
           collab: Array.from(new Set(splitPersonNames(String(r.collab || '').trim() || (kind === 'setlist' ? sessionCollabDefault : '')).filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', '),
           isOneChorus: !!r.isOneChorus,
+          isNotSung: !!r.isNotSung,
           isCdOnly: !!r.isCdOnly
         })).filter(r => r.title !== '')
       : [];
@@ -5651,6 +5684,7 @@
           if (r.order !== null) rec.trackOrder = r.order;
           if (r.collab) rec.collab = r.collab;
           if (r.isOneChorus) rec.isOneChorus = true;
+          if (r.isNotSung) rec.isNotSung = true;
           if (noteVal) rec.note = noteVal;
           appData.setlist.push(rec);
         });
@@ -5679,6 +5713,7 @@
           if (r.order !== null) rec.trackOrder = r.order;
           if (r.collab) rec.collab = r.collab;
           if (r.isOneChorus) rec.isOneChorus = true;
+          if (r.isNotSung) rec.isNotSung = true;
           const noteChanged = noteVal !== (editingSetlistSession.origNote || '');
           const rowNote = noteChanged ? noteVal : (r.note || noteVal);
           if (rowNote) rec.note = rowNote;
@@ -5695,6 +5730,7 @@
         if (item) {
           const singleCollab = Array.from(new Set(splitPersonNames(el('editFieldCollab')?.value || '').filter(n => !isExcludedSelfOrEmptyPerson(n)))).join(', ');
           const singleOneChorus = !!el('editFieldOneChorus')?.checked;
+          const singleNotSung = !!el('editFieldNotSung')?.checked;
           Object.assign(item, {
             year, month, day,
             dateStr: `${year}/${mm}/${dd}`,
@@ -5708,6 +5744,8 @@
           else delete item.collab;
           if (singleOneChorus) item.isOneChorus = true;
           else delete item.isOneChorus;
+          if (singleNotSung) item.isNotSung = true;
+          else delete item.isNotSung;
           if (noteVal) item.note = noteVal;
           else delete item.note;
         }
@@ -5870,6 +5908,7 @@
       if (el('editFieldCollab')) el('editFieldCollab').value = '';
       if (el('editFieldVocal')) el('editFieldVocal').value = '雪見';
       if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = false;
+    if (el('editFieldNotSung')) el('editFieldNotSung').checked = false;
       renderCollabQuickPills();
       el('editFieldUrl').value = '';
       if (el('editFieldOrigUrl')) el('editFieldOrigUrl').value = '';

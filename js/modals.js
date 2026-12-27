@@ -161,7 +161,7 @@ function buildLightboxCreditsHtml(found) {
     if (linkedStreamSongs.length > 0) {
       const safeUid = escapeJsAttr(item._uid);
       extraHtml += `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
-        <span class="text-slate-300">この配信のセットリスト：計${linkedStreamSongs.length}曲</span>
+        <span class="text-slate-300">この配信のセットリスト：${escapeHtml(formatSetlistTrackCountLabel(linkedStreamSongs))}</span>
         <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openStreamSetlistModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedStreamSongs.length}) を開く ›</button>
       </div>`;
     }
@@ -180,7 +180,7 @@ function buildLightboxCreditsHtml(found) {
       const safeDate = escapeJsAttr(item.dateStr);
       const safeTitle = escapeJsAttr(normalizeOneLineText(item.title));
       extraHtml = `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
-        <span class="text-slate-300">当日のセットリスト：計${linkedSongs.length}曲</span>
+        <span class="text-slate-300">当日のセットリスト：${escapeHtml(formatSetlistTrackCountLabel(linkedSongs))}</span>
         <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEventSetlistModal('${safeDate}', '${safeTitle}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedSongs.length}) を開く ›</button>
       </div>`;
     }
@@ -816,16 +816,23 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${rows.map(r => {
-              const excluded = isSetlistRowExcluded(r);
+              const sessExcluded = isSetlistRowSessionExcluded(r);
+              const notSung = !sessExcluded && isSetlistRowNotSung(r);
               const cleanSong = normalizeOneLineText(r.title);
               const cleanStream = normalizeOneLineText(r.streamTitle);
               const ordTxt = hasValidTrackOrder(r) ? formatTrackOrderBadge(r) : '-';
-              return `<tr class="hover:bg-purple-50/40 ${excluded ? 'bg-slate-50/80 text-slate-400' : ''}">
+              const songTitleHtml = sessExcluded
+                ? renderExcludedTitleHtml(cleanSong, true, '回数除外')
+                : (notSung
+                    ? `<span class="font-semibold text-slate-500">${escapeHtml(cleanSong)}</span>`
+                    : `<span class="font-bold text-slate-800">${escapeHtml(cleanSong)}</span>`);
+              return `<tr class="hover:bg-purple-50/40 ${sessExcluded ? 'bg-slate-50/80 text-slate-400' : (notSung ? 'opacity-80' : '')}">
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(r.dateStr)}</td>
-                ${showOrderCol ? `<td class="py-1.5 px-2 font-mono text-center text-[11px] font-bold ${hasValidTrackOrder(r) ? 'text-purple-700' : 'text-slate-300'}">${escapeHtml(ordTxt)}</td>` : ''}
+                ${showOrderCol ? `<td class="py-1.5 px-2 font-mono text-center text-[11px] font-bold ${hasValidTrackOrder(r) ? (notSung ? 'text-slate-400' : 'text-purple-700') : 'text-slate-300'}">${escapeHtml(ordTxt)}</td>` : ''}
                 <td class="py-1.5 px-2 detail-title-cell">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <div class="detail-title-clamp" title="${escapeHtml(cleanSong)}">${renderExcludedTitleHtml(cleanSong, excluded, '回数除外')}</div>
+                    <div class="detail-title-clamp" title="${escapeHtml(cleanSong)}">${songTitleHtml}</div>
+                    ${renderNotSungBadge(notSung)}
                     ${renderOneChorusBadge(r.isOneChorus)}
                   </div>${r.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(r.note))}</div>` : ''}
                 </td>
@@ -843,7 +850,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
     if (!sorted.length) {
       html = '<div class="py-8 text-center text-slate-400">該当するセットリストデータがありません</div>';
     } else if (opts && Array.isArray(opts.groups) && opts.groups.length) {
-      const grouped = renderGroupedDetailModalSections(opts.groups, renderRowsTable, g => `${g.items.length}曲`, sortOrder, focusLabel);
+      const grouped = renderGroupedDetailModalSections(opts.groups, renderRowsTable, g => formatSetlistTrackCountLabel(g.items), sortOrder, focusLabel);
       html = grouped.html || (renderFlatDetailSortToolbar(sortOrder) + `<div class="sec-table-wrap">${renderRowsTable(sorted)}</div>`);
       focusIdxToScroll = grouped.focusIdx;
     } else {
@@ -853,7 +860,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       html = backBtnHtml + (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + `<div class="sec-table-wrap">${renderRowsTable(sorted)}</div>`;
     }
     const activeGroupCnt = (opts && Array.isArray(opts.groups)) ? opts.groups.filter(g => g && g.items && g.items.length > 0).length : 0;
-    openDetailModal(title, `${sorted.length}曲${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
+    openDetailModal(title, `${formatSetlistTrackCountLabel(sorted)}${activeGroupCnt > 0 ? `（${activeGroupCnt}区分）` : ''}`, html);
   } else if (kind === 'setlistSessions') {
     const sessions = buildSetlistSessionsList(list, sortOrder);
 
@@ -955,7 +962,7 @@ function buildSetlistSessionsList(list, sortOrder = 'desc') {
         collabs: []
       };
     }
-    sessMap[key].songsCount += 1;
+    if (!isSetlistRowExcluded(r)) sessMap[key].songsCount += 1;
     if (r.collab) {
       splitPersonNames(r.collab).forEach(n => {
         if (n && !sessMap[key].collabs.includes(n)) sessMap[key].collabs.push(n);

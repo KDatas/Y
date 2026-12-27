@@ -988,6 +988,27 @@ html.dark .sl-onechorus-tag {
   border-color: rgba(148, 163, 184, 0.20) !important;
 }
 
+.sl-notsung-tag {
+  background-color: rgba(217, 119, 6, 0.09);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.28);
+}
+html.dark .sl-notsung-tag {
+  background-color: rgba(251, 191, 36, 0.12) !important;
+  color: #fcd34d !important;
+  border-color: rgba(251, 191, 36, 0.30) !important;
+}
+.sl-notsung-chk-on {
+  background-color: #fffbeb !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+html.dark .sl-notsung-chk-on {
+  background-color: rgba(251, 191, 36, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.38) !important;
+  color: #fde68a !important;
+}
+
 .collab-partner-tag {
   background-color: rgba(14, 165, 233, 0.10);
   color: #0369a1;

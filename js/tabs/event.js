@@ -142,7 +142,7 @@ function getEventLinkedSetlistByDate(dateStr, eventObj = null) {
   if (!dateStr) return [];
   if (eventObj && isTokutenkaiEvent(eventObj)) return [];
   return (appData.setlist || []).filter(r => {
-    if (isSetlistRowExcluded(r) || r.dateStr !== dateStr) return false;
+    if (isSetlistRowSessionExcluded(r) || r.dateStr !== dateStr) return false;
     const tp = normalizeSetlistType(r.type);
     // 歌枠・カラオケ等の配信セトリがイベントに誤紐づけされないよう除外
     if (/歌枠|カラオケ|弾き語り/i.test(tp)) return false;
@@ -167,27 +167,30 @@ function openEventSetlistModal(dateStr, eventTitle) {
           return `<div>
             <div class="flex items-center justify-between gap-2 pb-1.5 mb-1 sec-divider-b">
               <span class="text-xs font-bold text-purple-700 truncate">${escapeHtml(stTitle)}</span>
-              <span class="text-[11px] font-mono font-bold text-slate-400 shrink-0">${rows.length}曲</span>
+              <span class="text-[11px] font-mono font-bold text-slate-400 shrink-0">${escapeHtml(formatSetlistTrackCountLabel(rows))}</span>
             </div>
             <div class="divide-y divide-slate-100">
-              ${rows.map(r => `
-                <div class="flex items-center justify-between gap-3 py-1.5 px-1 text-xs hover:bg-purple-50/40">
+              ${rows.map(r => {
+                const notSung = isSetlistRowNotSung(r);
+                return `
+                <div class="flex items-center justify-between gap-3 py-1.5 px-1 text-xs hover:bg-purple-50/40 ${notSung ? 'opacity-80' : ''}">
                   <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-                    ${hasValidTrackOrder(r) ? `<span class="min-w-[28px] shrink-0 font-mono text-[11px] font-bold text-purple-600 text-right">${escapeHtml(formatTrackOrderBadge(r))}</span>` : ''}
-                    <span class="font-bold text-slate-800 detail-title-clamp min-w-0">${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}</span>
+                    ${hasValidTrackOrder(r) ? `<span class="min-w-[28px] shrink-0 font-mono text-[11px] font-bold ${notSung ? 'text-slate-400' : 'text-purple-600'} text-right">${escapeHtml(formatTrackOrderBadge(r))}</span>` : ''}
+                    <span class="${notSung ? 'font-semibold text-slate-500' : 'font-bold text-slate-800'} detail-title-clamp min-w-0">${escapeHtml(String(r.title || '').replace(/\r?\n+/g, ' '))}</span>
+                    ${renderNotSungBadge(notSung)}
                     ${renderOneChorusBadge(r.isOneChorus)}
                     ${renderCollabPartnerBadge(r.collab)}
                   </div>
                   ${renderColoredBadge(normalizeSetlistType(r.type), getSetlistTypeColor(r.type))}
-                </div>
-              `).join('')}
+                </div>`;
+              }).join('')}
             </div>
           </div>`;
         }).join('')}
       </div>`
     : '<div class="py-8 text-center text-slate-400">該当するSetlistデータがありません</div>';
 
-  openDetailModal(`${dateStr} ${eventTitle} Setlist`, `${songs.length}曲`, html);
+  openDetailModal(`${dateStr} ${eventTitle} Setlist`, formatSetlistTrackCountLabel(songs), html);
 }
 
 function openEventDowModal(dowIdx, dowLabel) {
