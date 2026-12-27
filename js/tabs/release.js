@@ -236,7 +236,7 @@ function renderReleaseCardsHtml(items) {
             <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <div class="flex items-center gap-2 flex-wrap min-w-0">
                 <h3 class="text-sm sm:text-base font-bold text-slate-900 break-words">
-                  <button type="button" onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:text-purple-700 hover:underline text-left cursor-pointer">${renderExcludedTitleHtml(cleanTitle, excl, '回数除外')}</button>
+                  <button type="button" onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:text-purple-700 hover:underline text-left cursor-pointer">${renderExcludedTitleHtml(singleSongTitle, excl, '回数除外')}</button>
                 </h3>
                 ${isSingleTrack ? renderReleaseTrackEditionBadge(tracks[0].isCdOnly, false) : ''}
               </div>
@@ -280,10 +280,11 @@ function renderReleaseJacketGridHtml(items) {
     ${items.map(rel => {
       const excl = !!rel.isExcluded;
       const cleanTitle = cleanSingleLineField(rel.title || '(無題)');
-      const safeTitle = escapeHtml(cleanTitle);
       const tp = String(rel.type || 'Album').trim() || 'Album';
       const tpCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(getReleaseTypeColor(tp)) : getReleaseTypeColor(tp);
       const tracks = getReleaseEffectiveTracks(rel);
+      const dispTitle = (tracks.length === 1 && tracks[0].title) ? tracks[0].title : cleanTitle;
+      const safeTitle = escapeHtml(dispTitle);
       const src = String(rel.thumb || '').trim();
       const posStyle = rel.thumbPos ? `object-position:${normalizeThumbPos(rel.thumbPos)};` : '';
 
@@ -327,12 +328,13 @@ function renderReleaseListTableHtml(items) {
             const tp = String(rel.type || 'Album').trim() || 'Album';
             const urlStr = String(rel.url || '').trim();
             const tracks = getReleaseEffectiveTracks(rel);
+            const dispTitle = (tracks.length === 1 && tracks[0].title) ? tracks[0].title : cleanTitle;
             const collabs = getReleaseCollabPartners(rel);
             const commentCnt = tracks.filter(t => t.comment).length;
-            const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+            const titleInner = renderExcludedTitleHtml(dispTitle, excl, '回数除外');
 
             return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}">
-              <td class="py-1.5 px-2 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, 'w-12 h-12', urlStr)}</td>
+              <td class="py-1.5 px-2 w-16 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, dispTitle, rel.thumbPos, rel._uid, 'w-12 h-12', urlStr)}</td>
               <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
               <td class="py-1.5 px-2.5 whitespace-nowrap">${renderColoredBadge(tp, getReleaseTypeColor(tp))}</td>
               <td class="py-1.5 px-2.5 detail-title-cell font-bold text-slate-800">

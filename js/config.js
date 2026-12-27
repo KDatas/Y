@@ -1106,9 +1106,9 @@ function renderOneChorusBadge(isOneChorus, labelText = 'ワンコーラス') {
   return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-medium sl-onechorus-tag whitespace-nowrap shrink-0">${escapeHtml(labelText)}</span>`;
 }
 
-function renderNotSungBadge(isNotSung, labelText = '雪見未歌唱') {
+function renderNotSungBadge(isNotSung, labelText = '未歌唱') {
   if (!isNotSung) return '';
-  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-semibold sl-notsung-tag whitespace-nowrap shrink-0" title="雪見さん未歌唱（歌唱回数・楽曲リスト集計対象外）">${escapeHtml(labelText)}</span>`;
+  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-semibold sl-notsung-tag whitespace-nowrap shrink-0" title="未歌唱（歌唱回数・楽曲リスト集計対象外）">${escapeHtml(labelText)}</span>`;
 }
 
 function formatSetlistTrackCountLabel(rows) {

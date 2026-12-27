@@ -594,7 +594,7 @@
               <div id="editRecordMemoQuickPills" class="hidden flex flex-wrap gap-1 mt-1.5"></div>
             </div>
 
-            <!-- 単一Setlist曲編集時のワンコーラス・雪見未歌唱フラグ -->
+            <!-- 単一Setlist曲編集時のワンコーラス・未歌唱フラグ -->
             <div id="editSingleOneChorusWrap" class="hidden flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1">
               <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
                 <input id="editFieldOneChorus" type="checkbox" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-4 h-4 cursor-pointer" />
@@ -602,7 +602,7 @@
               </label>
               <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer" title="コラボ歌枠などで雪見さんが歌っていない曲（回数・楽曲リストにはカウントせず、セットリスト上にのみ記録を残します）">
                 <input id="editFieldNotSung" type="checkbox" class="rounded border-amber-400 text-amber-600 focus:ring-amber-400 w-4 h-4 cursor-pointer" />
-                <span>雪見未歌唱（セットリスト記録のみ）</span>
+                <span>未歌唱（セットリスト記録のみ）</span>
               </label>
             </div>
 
@@ -3187,7 +3187,7 @@
               <span class="font-sans font-bold text-slate-500">${notSungCnt > 0 ? `${sungCnt}曲 (全${s.rows.length}曲)` : `${s.rows.length}曲`}</span>
               ${allHaveOrd ? '<span class="font-sans font-bold text-emerald-600">曲順あり</span>' : (partialOrd ? `<span class="font-sans font-bold text-amber-600">曲順一部のみ(${ordCnt}/${sortedRows.length})</span>` : '<span class="font-sans text-slate-400">曲順なし</span>')}
               ${oneCnt > 0 ? `<span class="font-sans">${renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`)}</span>` : ''}
-              ${notSungCnt > 0 ? `<span class="font-sans">${renderNotSungBadge(true, `雪見未歌唱×${notSungCnt}`)}</span>` : ''}
+              ${notSungCnt > 0 ? `<span class="font-sans">${renderNotSungBadge(true, `未歌唱×${notSungCnt}`)}</span>` : ''}
               ${sessCollabs.length ? `<span class="font-sans">${renderCollabPartnerBadge(sessCollabs.join(', '))}</span>` : ''}
               ${allExcl ? '<span class="font-sans font-bold text-rose-500">(除外)</span>' : ''}
             </div>
@@ -4981,7 +4981,7 @@
               </label>
               <label data-sl-notsung-lbl="${idx}" class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap ${row.isNotSung ? 'sl-notsung-chk-on' : ''}" title="コラボ歌枠などで雪見さんが歌っていない曲（回数や楽曲リストにはカウントせず、セットリスト上にのみ記録を残します）">
                 <input type="checkbox" data-sl-notsung="${idx}" ${row.isNotSung ? 'checked' : ''} class="rounded border-amber-400 text-amber-600 w-3.5 h-3.5 cursor-pointer" />
-                <span>雪見未歌唱</span>
+                <span>未歌唱</span>
               </label>`}
           <div class="flex items-center gap-0.5 shrink-0">
             <button type="button" onclick="moveSlBuilderRow(${idx}, -1)" class="w-5 h-6 rounded-[3px] hover:bg-purple-50 text-slate-400 hover:text-purple-700 font-bold text-xs cursor-pointer" title="上へ">↑</button>

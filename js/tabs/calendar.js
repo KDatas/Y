@@ -948,6 +948,7 @@ function getAutoCalYearRawItems(year) {
     const relCollabs = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
     const rType = String(rel.type || 'Album').trim() || 'Album';
     const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+    const dispRelTitle = (tracks.length === 1 && tracks[0].title) ? tracks[0].title : rel.title;
     const baseMeta = AUTO_CAL_BASE_CAT_MAP.release;
     const typeSubText = [rType, tracks.length ? `${tracks.length}曲` : ''].filter(Boolean).join(' · ');
     registerItem({
@@ -960,12 +961,12 @@ function getAutoCalYearRawItems(year) {
       dateKey: `${year}-${mm}-${dd}`,
       year: rel.year, month: rel.month, day: rel.day,
       sortKey: `${year}${mm}${dd}0000`,
-      title: rel.title,
+      title: dispRelTitle,
       typeSub: typeSubText,
       collabRaw: relCollabs.join(', '),
       sub: [typeSubText, relCollabs.length ? `参加:${relCollabs.join(', ')}` : ''].filter(Boolean).join(' · '),
       tags: [],
-      tracksSearch: tracks.map(t => `${t.title} ${t.composer || ''} ${t.comment || ''} ${t.isCdOnly ? 'CD限定' : 'デジタル'}`).join(' '),
+      tracksSearch: [rel.title || '', ...tracks.map(t => `${t.title} ${t.composer || ''} ${t.comment || ''} ${t.isCdOnly ? 'CD限定' : 'デジタル'}`)].join(' '),
       color: baseMeta.color,
       raw: rel,
       _collabSet: new Set(relCollabs)

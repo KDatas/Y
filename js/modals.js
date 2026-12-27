@@ -333,7 +333,12 @@ function openDirectRecordDetail(sourceKind, rawItem) {
   } else if (sourceKind === 'stream' || sourceKind === 'event' || sourceKind === 'release' || sourceKind === 'record') {
     const src = String(rawItem.thumb || '').trim();
     const linkUrl = String(rawItem.url || '').trim();
-    openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
+    let dispTitle = cleanTitle;
+    if (sourceKind === 'release' && typeof getReleaseEffectiveTracks === 'function') {
+      const trs = getReleaseEffectiveTracks(rawItem);
+      if (trs.length === 1 && trs[0].title) dispTitle = normalizeOneLineText(trs[0].title);
+    }
+    openImageLightbox(src, dispTitle, linkUrl, rawItem._uid || '');
   }
 }
 
@@ -782,10 +787,11 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const cleanTitle = normalizeOneLineText(rel.title);
               const tp = String(rel.type || 'Album').trim() || 'Album';
               const trs = getReleaseEffectiveTracks(rel);
+              const dispTitle = (trs.length === 1 && trs[0].title) ? normalizeOneLineText(trs[0].title) : cleanTitle;
               return `<tr onclick="openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="hover:bg-purple-50/40 cursor-pointer">
-                <td class="py-1.5 px-2 w-14 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, cleanTitle, rel.thumbPos, rel._uid, 'w-11 h-11', rel.url || '')}</td>
+                <td class="py-1.5 px-2 w-14 whitespace-nowrap">${renderReleaseThumbHtml(rel.thumb, dispTitle, rel.thumbPos, rel._uid, 'w-11 h-11', rel.url || '')}</td>
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(rel.dateStr || '')}</td>
-                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp">${escapeHtml(cleanTitle)}</div></td>
+                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800"><div class="detail-title-clamp">${escapeHtml(dispTitle)}</div></td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${renderColoredBadge(tp, getReleaseTypeColor(tp))}</td>
                 <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-purple-700 font-bold">${trs.length}曲 ›</td>
               </tr>`;
