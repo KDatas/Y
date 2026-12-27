@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261227153913" />
+  <meta name="app-build-version" content="20261227155814" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261227153913';
+    window.__APP_BUILD_VERSION__ = '20261227155814';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -101,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261227153913" />
+  <link rel="stylesheet" href="./css/style.css?v=20261227155814" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1019,7 +1019,10 @@
          =================================================================== -->
     <section id="tab-archive" class="hidden space-y-5">
       <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-bold text-slate-800">年度比較</h3>
+        <div class="flex items-center gap-2.5">
+          <h3 class="text-sm font-bold text-slate-800">年度比較</h3>
+          <button type="button" id="archiveLinkMergeBtn" onclick="toggleArchiveLinkMerge()" class="px-2.5 py-1.5 rounded-xl border border-purple-600 bg-purple-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap transition shadow-xs" title="取り直し・つなぎ直し配信（リンク枠）を1枠に合算して最長配信枠・1回平均時間・回数を比較します">🔗 リンク合算: ON</button>
+        </div>
         <div class="flex flex-nowrap items-center gap-1.5 text-xs w-full sm:w-auto">
           <select id="cmpYearA" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-rose-200 font-bold text-rose-900 bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 cursor-pointer"></select>
           <span class="font-bold text-slate-400 px-0.5 shrink-0">vs</span>
@@ -1464,27 +1467,27 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261227153913"></script>
-  <script src="./js/charts.js?v=20261227153913"></script>
-  <script src="./js/sample-data.js?v=20261227153913"></script>
-  <script src="./js/store.js?v=20261227153913"></script>
-  <script src="./js/parser.js?v=20261227153913"></script>
-  <script src="./js/core.js?v=20261227153913"></script>
-  <script src="./js/tabs/overview.js?v=20261227153913"></script>
-  <script src="./js/tabs/event.js?v=20261227153913"></script>
-  <script src="./js/tabs/music.js?v=20261227153913"></script>
-  <script src="./js/tabs/streaming.js?v=20261227153913"></script>
-  <script src="./js/tabs/singing.js?v=20261227153913"></script>
-  <script src="./js/tabs/release.js?v=20261227153913"></script>
-  <script src="./js/tabs/youtube.js?v=20261227153913"></script>
-  <script src="./js/tabs/archive.js?v=20261227153913"></script>
-  <script src="./js/modals.js?v=20261227153913"></script>
-  <script src="./js/tabs/calendar.js?v=20261227153913"></script>
-  <script src="./js/tabs/explorer.js?v=20261227153913"></script>
-  <script src="./js/wrapped.js?v=20261227153913"></script>
-  <script src="./js/wrapped-workload.js?v=20261227153913"></script>
-  <script src="./js/main.js?v=20261227153913"></script>
-  <script src="./js/create-entry.js?v=20261227153913"></script>
+  <script src="./js/config.js?v=20261227155814"></script>
+  <script src="./js/charts.js?v=20261227155814"></script>
+  <script src="./js/sample-data.js?v=20261227155814"></script>
+  <script src="./js/store.js?v=20261227155814"></script>
+  <script src="./js/parser.js?v=20261227155814"></script>
+  <script src="./js/core.js?v=20261227155814"></script>
+  <script src="./js/tabs/overview.js?v=20261227155814"></script>
+  <script src="./js/tabs/event.js?v=20261227155814"></script>
+  <script src="./js/tabs/music.js?v=20261227155814"></script>
+  <script src="./js/tabs/streaming.js?v=20261227155814"></script>
+  <script src="./js/tabs/singing.js?v=20261227155814"></script>
+  <script src="./js/tabs/release.js?v=20261227155814"></script>
+  <script src="./js/tabs/youtube.js?v=20261227155814"></script>
+  <script src="./js/tabs/archive.js?v=20261227155814"></script>
+  <script src="./js/modals.js?v=20261227155814"></script>
+  <script src="./js/tabs/calendar.js?v=20261227155814"></script>
+  <script src="./js/tabs/explorer.js?v=20261227155814"></script>
+  <script src="./js/wrapped.js?v=20261227155814"></script>
+  <script src="./js/wrapped-workload.js?v=20261227155814"></script>
+  <script src="./js/main.js?v=20261227155814"></script>
+  <script src="./js/create-entry.js?v=20261227155814"></script>
   <script>
     (function () {
       try {

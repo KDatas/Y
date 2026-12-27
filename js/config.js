@@ -574,19 +574,18 @@ function sanitizeLoadedDataCollections(dataObj) {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'fv');
       cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'type', 'composer', 'vocal', 'collab', 'illustrator', 'movie', 'mix', 'platform', 'url', 'origUrl', 'note']);
+      v.platform = normalizeVideoPlatformField(v.platform, v.url);
       if (!v.note) delete v.note;
       if (!v.origUrl) delete v.origUrl;
       syncVideoDateTimeFields(v);
     });
-    if (restoredV127AutoExclCount > 0) {
-      dataObj._restoredYoutubeAutoExclCount = restoredV127AutoExclCount;
-    }
   }
   if (Array.isArray(dataObj.shortVideos)) {
     dataObj.shortVideos.forEach(v => {
       if (!v || typeof v !== 'object') return;
       ensureUniqueUid(v, 'sv');
       cleanFields(v, ['title', 'dateStr', 'sortKey', 'time', 'category', 'composer', 'illustrator', 'movie', 'mix', 'vocal', 'collab', 'platform', 'url', 'origUrl', 'note']);
+      v.platform = normalizeVideoPlatformField(v.platform, v.url);
       if (!v.note) delete v.note;
       if (!v.origUrl) delete v.origUrl;
       syncVideoDateTimeFields(v);
@@ -668,6 +667,9 @@ function sanitizeLoadedDataCollections(dataObj) {
       }
       syncVideoDateTimeFields(v);
     });
+    if (restoredV127AutoExclCount > 0) {
+      dataObj._restoredYoutubeAutoExclCount = restoredV127AutoExclCount;
+    }
   }
   if (Array.isArray(dataObj.setlist)) {
     dataObj.setlist.forEach(r => {
@@ -2129,4 +2131,96 @@ function getYoutubeKindColor(kindOrCat) {
   if (FIXED_YOUTUBE_KIND_COLORS[s]) return FIXED_YOUTUBE_KIND_COLORS[s];
   const norm = normalizeYoutubeVideoKind(s);
   return FIXED_YOUTUBE_KIND_COLORS[norm] || '#4f65c7';
+}
+
+// -------------------------------------------------------------------------
+// 投稿媒体名の表記ゆれ自動統合（Youtube / YouTube → YouTube、ニコニコ動画 → ニコニコ 等）
+// ＆ セットリスト記録有無・Youtube外部共演抽出ヘルパー
+// -------------------------------------------------------------------------
+const FIXED_VIDEO_PLATFORM_COLORS = {
+  'YouTube': '#cf4a55',
+  'TikTok': '#1ba3a8',
+  'Instagram': '#b05ca6',
+  'ニコニコ': '#4f65c7',
+  'X': '#475569',
+  'bilibili': '#2f84cf'
+};
+
+const STANDARD_VIDEO_PLATFORM_ORDER = ['YouTube', 'TikTok', 'Instagram', 'ニコニコ', 'X', 'bilibili'];
+
+function normalizeVideoPlatformName(rawPlat) {
+  const s = cleanSingleLineField(rawPlat || '');
+  if (!s) return '';
+  const low = s.toLowerCase().replace(/\s+/g, '');
+  if (low === 'youtube' || low === 'yt' || low === 'ようつべ' || low === 'ユーチューブ') return 'YouTube';
+  if (low === 'tiktok' || low === 'ティックトック') return 'TikTok';
+  if (low === 'instagram' || low === 'ig' || low === 'insta' || low === 'インスタ' || low === 'インスタグラム') return 'Instagram';
+  if (low === 'ニコニコ動画' || low === 'ニコニコ' || low === 'ニコ動' || low === 'niconico' || low === 'nicovideo') return 'ニコニコ';
+  if (low === 'x' || low === 'twitter' || low === 'x(twitter)' || low === 'ツイッター') return 'X';
+  if (low === 'bilibili' || low === 'ビリビリ' || low === 'ビリビリ動画') return 'bilibili';
+  return s;
+}
+
+function inferVideoPlatformFromUrl(rawUrl) {
+  const u = String(rawUrl || '').trim().toLowerCase();
+  if (!u) return 'YouTube';
+  if (u.includes('nicovideo.jp') || u.includes('nico.ms')) return 'ニコニコ';
+  if (u.includes('tiktok.com')) return 'TikTok';
+  if (u.includes('instagram.com')) return 'Instagram';
+  if (u.includes('x.com/') || u.includes('twitter.com/')) return 'X';
+  if (u.includes('bilibili.com')) return 'bilibili';
+  return 'YouTube';
+}
+
+function extractNormalizedVideoPlatforms(v) {
+  if (!v) return ['YouTube'];
+  const rawTokens = splitMultiValues(v.platform || '');
+  const uniq = [];
+  rawTokens.forEach(tok => {
+    const norm = normalizeVideoPlatformName(tok);
+    if (norm && !/^(-|－)$/.test(norm) && !uniq.includes(norm)) {
+      uniq.push(norm);
+    }
+  });
+  if (!uniq.length) {
+    uniq.push(inferVideoPlatformFromUrl(v.url || ''));
+  }
+  uniq.sort((a, b) => {
+    const ia = STANDARD_VIDEO_PLATFORM_ORDER.indexOf(a);
+    const ib = STANDARD_VIDEO_PLATFORM_ORDER.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b, 'ja');
+  });
+  return uniq;
+}
+
+function normalizeVideoPlatformField(rawStr, fallbackUrl = '') {
+  const list = extractNormalizedVideoPlatforms({ platform: rawStr, url: fallbackUrl });
+  return list.join(', ');
+}
+
+function getVideoPlatformColor(plat) {
+  const norm = normalizeVideoPlatformName(plat) || 'YouTube';
+  return FIXED_VIDEO_PLATFORM_COLORS[norm] || hashColor(norm);
+}
+
+function isSetlistRecordedYear(yearNum) {
+  const y = Number(yearNum);
+  if (!Number.isFinite(y)) return false;
+  const arr = (typeof appData !== 'undefined' && appData && Array.isArray(appData.setlist)) ? appData.setlist : [];
+  return arr.some(r => r && Number(r.year) === y);
+}
+
+function getYoutubeCollabPartners(v) {
+  if (!v || !v.collab) return [];
+  const res = [];
+  splitPersonNames(v.collab).forEach(raw => {
+    const c = cleanSingleLineField(raw);
+    if (!c || /^(-|－)$/.test(c)) return;
+    if (/^(雪見|yukimi|ゆきみ)$/i.test(c)) return;
+    if (!res.includes(c)) res.push(c);
+  });
+  return res;
 }
