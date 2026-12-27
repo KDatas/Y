@@ -261,7 +261,8 @@ window.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape' || !autoCalFullscreen) return;
   const lb = document.getElementById('imageLightboxOverlay');
   if (lb && !lb.classList.contains('hidden')) {
-    lb.classList.add('hidden');
+    if (typeof closeImageLightbox === 'function') closeImageLightbox();
+    else lb.classList.add('hidden');
     return;
   }
   const dm = document.getElementById('detailModal');

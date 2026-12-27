@@ -17,14 +17,32 @@ function toggleSortOrder(key) {
 }
 
 function openDetailModal(title, countText, bodyHtml) {
+  if (!detailModalState || detailModalState.kind !== 'release' || !Array.isArray(detailModalState.list) || detailModalState.list.length !== 1) {
+    window._activeSingleReleaseModalUid = '';
+  }
   document.getElementById('detailModalTitle').textContent = title;
   document.getElementById('detailModalCount').textContent = countText;
   document.getElementById('detailModalBody').innerHTML = bodyHtml;
   document.getElementById('detailModal').classList.remove('hidden');
 }
 
+window._activeSingleReleaseModalUid = '';
+
 function closeDetailModal() {
+  window._activeSingleReleaseModalUid = '';
   document.getElementById('detailModal').classList.add('hidden');
+}
+
+function closeImageLightbox() {
+  const lb = document.getElementById('imageLightboxOverlay');
+  if (lb) lb.classList.add('hidden');
+}
+
+function returnToUniqueSongsModal() {
+  if (typeof window.__routerBackFromDetailHistory === 'function' && window.__routerBackFromDetailHistory()) {
+    return;
+  }
+  renderUniqueSongsDetailModal(true);
 }
 
 function findRecordForLightbox(recordUid, src, linkUrl) {
@@ -99,7 +117,7 @@ function buildLightboxCreditsHtml(found) {
             const edNote = (hasCdOnly && !hasDigital) ? ' · CD限定' : '';
             const ordParts = [...(orderLabels || [])];
             const ord = ordParts.length ? ` (${ordParts.join(',')}${edNote})` : (edNote ? ' (CD限定)' : '');
-            return `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="px-2 py-0.5 rounded-[2px] bg-fuchsia-600/80 hover:bg-fuchsia-500 text-white font-bold cursor-pointer">${escapeHtml(cleanSingleLineField(rel.title))}${escapeHtml(ord)} ›</button>`;
+            return `<button type="button" onclick="closeImageLightbox(); openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="px-2 py-0.5 rounded-[2px] bg-fuchsia-600/80 hover:bg-fuchsia-500 text-white font-bold cursor-pointer">${escapeHtml(cleanSingleLineField(rel.title))}${escapeHtml(ord)} ›</button>`;
           }).join('')}
         </div>`;
       }
@@ -128,7 +146,7 @@ function buildLightboxCreditsHtml(found) {
             const edNote = (hasCdOnly && !hasDigital) ? ' · CD限定' : '';
             const ordParts = [...(orderLabels || [])];
             const ord = ordParts.length ? ` (${ordParts.join(',')}${edNote})` : (edNote ? ' (CD限定)' : '');
-            return `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="px-2 py-0.5 rounded-[2px] bg-fuchsia-600/80 hover:bg-fuchsia-500 text-white font-bold cursor-pointer">${escapeHtml(cleanSingleLineField(rel.title))}${escapeHtml(ord)} ›</button>`;
+            return `<button type="button" onclick="closeImageLightbox(); openSingleReleaseModal('${escapeJsAttr(rel._uid)}')" class="px-2 py-0.5 rounded-[2px] bg-fuchsia-600/80 hover:bg-fuchsia-500 text-white font-bold cursor-pointer">${escapeHtml(cleanSingleLineField(rel.title))}${escapeHtml(ord)} ›</button>`;
           }).join('')}
         </div>`;
       }
@@ -162,7 +180,7 @@ function buildLightboxCreditsHtml(found) {
       const safeUid = escapeJsAttr(item._uid);
       extraHtml += `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
         <span class="text-slate-300">この配信のセットリスト：${escapeHtml(formatSetlistTrackCountLabel(linkedStreamSongs))}</span>
-        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openStreamSetlistModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedStreamSongs.length}) を開く ›</button>
+        <button type="button" onclick="closeImageLightbox(); openStreamSetlistModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedStreamSongs.length}) を開く ›</button>
       </div>`;
     }
   } else if (kind === 'event') {
@@ -181,7 +199,7 @@ function buildLightboxCreditsHtml(found) {
       const safeTitle = escapeJsAttr(normalizeOneLineText(item.title));
       extraHtml = `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
         <span class="text-slate-300">当日のセットリスト：${escapeHtml(formatSetlistTrackCountLabel(linkedSongs))}</span>
-        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openEventSetlistModal('${safeDate}', '${safeTitle}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedSongs.length}) を開く ›</button>
+        <button type="button" onclick="closeImageLightbox(); openEventSetlistModal('${safeDate}', '${safeTitle}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">Setlist (${linkedSongs.length}) を開く ›</button>
       </div>`;
     }
   } else if (kind === 'release') {
@@ -206,17 +224,17 @@ function buildLightboxCreditsHtml(found) {
     if (isSingleTrack) {
       const songTitle = tracks[0].title || normalizeOneLineText(item.title);
       extraHtml = `<div class="pt-2 border-t border-white/10 flex items-center justify-end gap-2 text-[11px]">
-        <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); jumpExplorerToSong('${escapeJsAttr(songTitle)}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">楽曲カルテを開く ›</button>
+        <button type="button" onclick="closeImageLightbox(); jumpExplorerToSong('${escapeJsAttr(songTitle)}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">楽曲カルテを開く ›</button>
       </div>`;
     } else if (tracks.length >= 2) {
       const safeUid = escapeJsAttr(item._uid);
       const previewList = tracks.slice(0, 6).map((t, idx) =>
-        `<button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); jumpExplorerToSong('${escapeJsAttr(t.title)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-white/10 hover:bg-purple-600/80 text-slate-200 hover:text-white text-[10.5px] font-semibold cursor-pointer transition" title="クリックで楽曲カルテを開く"><span class="font-mono text-[9.5px] opacity-70">${idx + 1}.</span><span>${escapeHtml(t.title)}</span>${t.isCdOnly ? '<span class="px-1 py-0 rounded-[2px] bg-teal-500/30 text-teal-200 border border-teal-400/40 rounded-full px-1.5 text-[9px] font-bold">CD限定</span>' : ''}</button>`
+        `<button type="button" onclick="closeImageLightbox(); jumpExplorerToSong('${escapeJsAttr(t.title)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-white/10 hover:bg-purple-600/80 text-slate-200 hover:text-white text-[10.5px] font-semibold cursor-pointer transition" title="クリックで楽曲カルテを開く"><span class="font-mono text-[9.5px] opacity-70">${idx + 1}.</span><span>${escapeHtml(t.title)}</span>${t.isCdOnly ? '<span class="px-1 py-0 rounded-[2px] bg-teal-500/30 text-teal-200 border border-teal-400/40 rounded-full px-1.5 text-[9px] font-bold">CD限定</span>' : ''}</button>`
       ).join('');
       extraHtml = `<div class="pt-2 border-t border-white/10 space-y-2 text-[11px]">
         <div class="flex items-center justify-between gap-2">
           <span class="text-slate-300 font-bold">収録曲</span>
-          <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden'); openSingleReleaseModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">収録曲一覧を開く ›</button>
+          <button type="button" onclick="closeImageLightbox(); openSingleReleaseModal('${safeUid}')" class="px-2.5 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer">収録曲一覧を開く ›</button>
         </div>
         <div class="flex flex-wrap gap-1.5">${previewList}${tracks.length > 6 ? `<span class="text-[10px] text-slate-400 self-center">ほか${tracks.length - 6}曲</span>` : ''}</div>
       </div>`;
@@ -258,7 +276,7 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
     lb = document.createElement('div');
     lb.id = 'imageLightboxOverlay';
     lb.className = 'fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4';
-    lb.onclick = () => lb.classList.add('hidden');
+    lb.onclick = () => closeImageLightbox();
     lb.innerHTML = `<div class="max-w-3xl w-full flex flex-col items-center gap-2.5" onclick="event.stopPropagation()">
       <img id="imageLightboxImg" src="" alt="" referrerpolicy="no-referrer" class="max-h-[72vh] max-w-full rounded-none shadow-2xl object-contain bg-black" onerror="this.classList.add('hidden')" />
       <div class="w-full max-w-2xl bg-slate-900/95 border border-white/15 px-4 py-3 text-white text-xs space-y-2">
@@ -269,7 +287,7 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <a id="imageLightboxLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1 rounded-[3px] bg-purple-600 hover:bg-purple-500 text-white font-bold transition">動画を開く ↗</a>
-            <button type="button" onclick="document.getElementById('imageLightboxOverlay').classList.add('hidden')" class="px-3 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 font-bold cursor-pointer">閉じる ×</button>
+            <button type="button" onclick="closeImageLightbox()" class="px-3 py-1 rounded-[3px] bg-white/15 hover:bg-white/25 font-bold cursor-pointer">閉じる ×</button>
           </div>
         </div>
         <div id="imageLightboxCredits" class="hidden pt-2 border-t border-white/10 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]"></div>
@@ -706,6 +724,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       html = '<div class="py-8 text-center text-slate-400">該当するリリースデータがありません</div>';
     } else if (sorted.length === 1) {
       const rel = sorted[0];
+      window._activeSingleReleaseModalUid = (rel && rel._uid) ? String(rel._uid) : '';
       const cleanTitle = normalizeOneLineText(rel.title);
       const tp = String(rel.type || 'Album').trim() || 'Album';
       const tpCol = getReleaseTypeColor(tp);
@@ -748,6 +767,10 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
             <div class="pt-1 flex flex-wrap items-center gap-2">
               ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold">特設・配信ページを開く ↗</a>` : ''}
               ${isSingleTrack ? `<button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(singleSongTitle)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-bold cursor-pointer">楽曲カルテを開く ▸</button>` : ''}
+              <button type="button" onclick="copyReleaseShareUrl('${escapeJsAttr(rel._uid)}')" class="share-url-btn" title="このリリース詳細の共有URLをコピー">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <span>URLコピー</span>
+              </button>
             </div>
           </div>
         </div>
@@ -861,7 +884,7 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
       focusIdxToScroll = grouped.focusIdx;
     } else {
       const backBtnHtml = (opts && opts.backToUniqueModal)
-        ? `<div class="mb-2"><button type="button" onclick="renderUniqueSongsDetailModal()" class="text-xs font-bold text-purple-700 hover:underline cursor-pointer">← 曲一覧に戻る</button></div>`
+        ? `<div class="mb-2"><button type="button" onclick="returnToUniqueSongsModal()" class="text-xs font-bold text-purple-700 hover:underline cursor-pointer">← 曲一覧に戻る</button></div>`
         : '';
       html = backBtnHtml + (sorted.length > 1 ? renderFlatDetailSortToolbar(sortOrder) : '') + `<div class="sec-table-wrap">${renderRowsTable(sorted)}</div>`;
     }
