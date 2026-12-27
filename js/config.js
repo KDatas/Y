@@ -2224,3 +2224,185 @@ function getYoutubeCollabPartners(v) {
   });
   return res;
 }
+
+// -------------------------------------------------------------------------
+// 同月時点（1〜N月）フェア比較 ＆ Record（出来事・達成記録）共通ヘルパー
+// -------------------------------------------------------------------------
+function detectLatestRecordedMonthForYear(yearNum) {
+  const y = Number(yearNum);
+  if (!Number.isFinite(y)) return 12;
+  const now = new Date();
+  const todayYear = now.getFullYear();
+  const todayMonth = now.getMonth() + 1;
+  const todayUtc = Date.UTC(todayYear, now.getMonth(), now.getDate());
+
+  let maxPastOrTodayM = 0;
+  let maxAnyM = 0;
+  const cols = [
+    appData.streams,
+    appData.fullVideos,
+    appData.shortVideos,
+    appData.setlist,
+    appData.events,
+    appData.releases,
+    appData.youtubeVideos,
+    appData.records
+  ];
+  cols.forEach(arr => {
+    (Array.isArray(arr) ? arr : []).forEach(it => {
+      if (!it || Number(it.year) !== y || it.isExcluded || it.isError || it.isNotSung) return;
+      const m = Number(it.month) || 0;
+      if (m < 1 || m > 12) return;
+      if (m > maxAnyM) maxAnyM = m;
+      if (y === todayYear) {
+        const itemUtc = Date.UTC(y, m - 1, Number(it.day) || 1);
+        if (itemUtc <= todayUtc && m > maxPastOrTodayM) maxPastOrTodayM = m;
+      } else if (m > maxPastOrTodayM) {
+        maxPastOrTodayM = m;
+      }
+    });
+  });
+
+  if (y === todayYear) {
+    if (maxPastOrTodayM > 0) return Math.min(12, Math.max(maxPastOrTodayM, todayMonth));
+    return todayMonth;
+  }
+  return maxAnyM > 0 ? maxAnyM : 12;
+}
+
+function getFairCompareReferenceYear(contextTab = null) {
+  const tab = contextTab || (typeof activeTab !== 'undefined' ? activeTab : 'overview');
+  const avail = typeof getAvailableYears === 'function' ? getAvailableYears() : [new Date().getFullYear()];
+  if (tab === 'archive') {
+    const selA = document.getElementById('cmpYearA');
+    const yA = Number(selA && selA.value);
+    if (Number.isFinite(yA) && yA >= MIN_VISUAL_YEAR) return yA;
+  }
+  if (typeof isSingleYearSelected === 'function' && isSingleYearSelected()) {
+    const selYs = getSelectedYearsList();
+    if (selYs && selYs.length) return selYs[0];
+  }
+  if (typeof isAllYearsSelected === 'function' && !isAllYearsSelected() && typeof getSelectedYearsList === 'function') {
+    const selYs = getSelectedYearsList();
+    if (selYs && selYs.length) return selYs[selYs.length - 1];
+  }
+  return avail[0] || new Date().getFullYear();
+}
+
+function resolveFairCompareAutoMonth(refYear) {
+  const y = Number(refYear) || new Date().getFullYear();
+  const latestM = detectLatestRecordedMonthForYear(y);
+  if (latestM >= 1 && latestM < 12) {
+    return { month: latestM, isAutoInProgress: true, refYear: y };
+  }
+  const now = new Date();
+  if (y === now.getFullYear() && (now.getMonth() + 1) < 12) {
+    return { month: now.getMonth() + 1, isAutoInProgress: true, refYear: y };
+  }
+  return { month: 6, isAutoInProgress: false, refYear: y };
+}
+
+function getEffectiveFairCompareCutoffMonth(contextTab = null) {
+  if (typeof fairCompareEnabled === 'undefined' || !fairCompareEnabled) return null;
+  const manualM = Number(typeof fairCompareMonth !== 'undefined' ? fairCompareMonth : 0);
+  if (manualM >= 1 && manualM <= 11) return manualM;
+  const refY = getFairCompareReferenceYear(contextTab);
+  return resolveFairCompareAutoMonth(refY).month;
+}
+
+function formatFairCompareSpanBadge(cutoffM) {
+  const m = Number(cutoffM);
+  if (!m || m >= 12) return '';
+  return m === 1 ? '1月時点' : `1〜${m}月時点`;
+}
+
+function syncFairCompareControlsUI() {
+  const on = typeof fairCompareEnabled !== 'undefined' && !!fairCompareEnabled;
+  const curVal = String(typeof fairCompareMonth !== 'undefined' ? (Number(fairCompareMonth) || 0) : 0);
+
+  [
+    ['arcFairCmpBtn', 'arcFairCmpMonthSelect', 'archive'],
+    ['ovFairCmpBtn', 'ovFairCmpMonthSelect', 'overview']
+  ].forEach(([btnId, selId, ctxTab]) => {
+    const btn = document.getElementById(btnId);
+    const sel = document.getElementById(selId);
+    const refY = getFairCompareReferenceYear(ctxTab);
+    const autoInfo = resolveFairCompareAutoMonth(refY);
+    const effM = on ? getEffectiveFairCompareCutoffMonth(ctxTab) : null;
+
+    if (btn) {
+      btn.className = on ? 'fair-cmp-btn-on' : 'fair-cmp-btn-off';
+      const iconSvg = `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>`;
+      btn.innerHTML = `${iconSvg}<span>同月時点${on && effM ? `: ${effM === 1 ? '1月' : `1〜${effM}月`}` : ': OFF'}</span>`;
+    }
+
+    if (sel) {
+      sel.classList.toggle('hidden', !on);
+      const autoLabel = autoInfo.isAutoInProgress
+        ? `自動（${autoInfo.refYear}年最新: ${autoInfo.month === 1 ? '1月' : `1〜${autoInfo.month}月`}）`
+        : '自動（上半期: 1〜6月）';
+      const optsHtml = [
+        `<option value="0">${escapeHtml(autoLabel)}</option>`,
+        ...Array.from({ length: 11 }, (_, idx) => {
+          const m = idx + 1;
+          const lbl = m === 1 ? '1月のみ' : `1〜${m}月`;
+          return `<option value="${m}">${lbl}</option>`;
+        })
+      ].join('');
+      if (sel.innerHTML !== optsHtml) {
+        sel.innerHTML = optsHtml;
+      }
+      sel.value = (Number(curVal) >= 1 && Number(curVal) <= 11) ? curVal : '0';
+    }
+  });
+}
+
+function toggleFairCompareMode() {
+  fairCompareEnabled = !fairCompareEnabled;
+  syncFairCompareControlsUI();
+  if (typeof activeTab !== 'undefined') {
+    if (activeTab === 'archive' && typeof renderArchiveSection === 'function') renderArchiveSection();
+    else if (activeTab === 'overview' && typeof renderOverviewSection === 'function') renderOverviewSection();
+  }
+  const effM = getEffectiveFairCompareCutoffMonth();
+  showToast(fairCompareEnabled
+    ? `同月時点フェア比較（${formatFairCompareSpanBadge(effM)}）をONにしました`
+    : '同月時点フェア比較をOFF（通年比較）にしました');
+}
+
+function setFairCompareMonth(val) {
+  const n = Number(val);
+  fairCompareMonth = (Number.isFinite(n) && n >= 1 && n <= 11) ? Math.floor(n) : 0;
+  fairCompareEnabled = true;
+  syncFairCompareControlsUI();
+  if (typeof activeTab !== 'undefined') {
+    if (activeTab === 'archive' && typeof renderArchiveSection === 'function') renderArchiveSection();
+    else if (activeTab === 'overview' && typeof renderOverviewSection === 'function') renderOverviewSection();
+  }
+  const effM = getEffectiveFairCompareCutoffMonth();
+  showToast(`比較期間を「${formatFairCompareSpanBadge(effM)}」に揃えました`);
+}
+
+function getYearRecordMilestones(yearsPool, cutoffM = null) {
+  const yrs = Array.isArray(yearsPool) ? yearsPool.map(Number) : [Number(yearsPool)];
+  const ySet = new Set(yrs.filter(Number.isFinite));
+  const cap = Number(cutoffM);
+  const hasCap = Number.isFinite(cap) && cap >= 1 && cap <= 11;
+  return (Array.isArray(appData.records) ? appData.records : [])
+    .filter(rec => {
+      if (!rec || rec.isExcluded) return false;
+      if (ySet.size > 0 && !ySet.has(Number(rec.year))) return false;
+      if (hasCap && (Number(rec.month) || 1) > cap) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+}
+
+function openRecordDetailByUid(recUid) {
+  const rec = (Array.isArray(appData.records) ? appData.records : []).find(x => x && x._uid === recUid);
+  if (!rec) return;
+  if (typeof openDirectRecordDetail === 'function') {
+    openDirectRecordDetail('record', rec);
+  }
+}

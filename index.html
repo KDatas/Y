@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228023806" />
+  <meta name="app-build-version" content="20261228084117" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228023806';
+    window.__APP_BUILD_VERSION__ = '20261228084117';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -101,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228023806" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228084117" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -263,7 +263,13 @@
          =================================================================== -->
     <section id="tab-overview" class="space-y-5">
       <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-bold text-slate-800">月別推移</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-bold text-slate-800">月別推移</h2>
+          <div class="inline-flex items-center gap-1">
+            <button type="button" id="ovFairCmpBtn" onclick="toggleFairCompareMode()" class="fair-cmp-btn-off" title="年途中の同じ月（1〜N月）までで比較相手の年も切り揃えてペース・Recordを比較します">同月時点: OFF</button>
+            <select id="ovFairCmpMonthSelect" onchange="setFairCompareMonth(this.value)" class="hidden fair-cmp-select" title="切り揃える対象月を選択"></select>
+          </div>
+        </div>
         <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
           <div id="ovYearBatchBar" class="flex flex-wrap items-center gap-1">
             <div id="ovYearBatchPills" class="flex flex-wrap items-center gap-1"></div>
@@ -279,6 +285,8 @@
           </div>
         </div>
       </div>
+
+      <div id="ovRecordsTimelineWrap" class="empty:hidden"></div>
 
       <!-- 1段目：配信回数 ＆ 配信時間 (h) -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pb-5 sec-divider-b">
@@ -1019,7 +1027,13 @@
          =================================================================== -->
     <section id="tab-archive" class="hidden space-y-5">
       <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-bold text-slate-800">年度比較</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-sm font-bold text-slate-800">年度比較</h3>
+          <div class="inline-flex items-center gap-1">
+            <button type="button" id="arcFairCmpBtn" onclick="toggleFairCompareMode()" class="fair-cmp-btn-off" title="年途中の同じ月（1〜N月）までで比較相手の年も切り揃えてフェアにペース・最高記録・Recordを比較します">同月時点: OFF</button>
+            <select id="arcFairCmpMonthSelect" onchange="setFairCompareMonth(this.value)" class="hidden fair-cmp-select" title="切り揃える対象月を選択"></select>
+          </div>
+        </div>
         <div class="flex flex-nowrap items-center gap-1.5 text-xs w-full sm:w-auto">
           <select id="cmpYearA" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-rose-200 font-bold text-rose-900 bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 cursor-pointer"></select>
           <span class="font-bold text-slate-400 px-0.5 shrink-0">vs</span>
@@ -1075,6 +1089,7 @@
               <button type="button" id="arcInsightBtn-pace" onclick="setArchiveInsightMode('pace')" class="seg-sm-on">ペース</button>
               <button type="button" id="arcInsightBtn-records" onclick="setArchiveInsightMode('records')" class="seg-sm-off">最高記録</button>
               <button type="button" id="arcInsightBtn-repertoire" onclick="setArchiveInsightMode('repertoire')" class="seg-sm-off">楽曲・共演</button>
+              <button type="button" id="arcInsightBtn-milestone" onclick="setArchiveInsightMode('milestone')" class="seg-sm-off" title="その期間の主な出来事・達成記録（Record）を比較">Record</button>
             </div>
           </div>
           <div id="archiveRecordDuelWrap"></div>
@@ -1104,7 +1119,7 @@
       <div class="pt-5 sec-divider-t grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         <div class="md:col-span-6 lg:col-span-5 min-w-0 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <h3 class="text-sm font-bold text-slate-800">年度別サマリー</h3>
+            <h3 id="archiveYearlySummaryHeading" class="text-sm font-bold text-slate-800">年度別サマリー</h3>
             <span class="text-[10px] text-slate-400">👑＝歴代1位 ／ イベントは特典会を除く</span>
           </div>
           <div id="archiveYearlySummaryTableWrap" class="sec-table-wrap overflow-x-auto custom-scroll"></div>
@@ -1465,28 +1480,28 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228023806"></script>
-  <script src="./js/charts.js?v=20261228023806"></script>
-  <script src="./js/sample-data.js?v=20261228023806"></script>
-  <script src="./js/store.js?v=20261228023806"></script>
-  <script src="./js/parser.js?v=20261228023806"></script>
-  <script src="./js/core.js?v=20261228023806"></script>
-  <script src="./js/tabs/overview.js?v=20261228023806"></script>
-  <script src="./js/tabs/event.js?v=20261228023806"></script>
-  <script src="./js/tabs/music.js?v=20261228023806"></script>
-  <script src="./js/tabs/streaming.js?v=20261228023806"></script>
-  <script src="./js/tabs/singing.js?v=20261228023806"></script>
-  <script src="./js/tabs/release.js?v=20261228023806"></script>
-  <script src="./js/tabs/youtube.js?v=20261228023806"></script>
-  <script src="./js/tabs/archive.js?v=20261228023806"></script>
-  <script src="./js/modals.js?v=20261228023806"></script>
-  <script src="./js/tabs/calendar.js?v=20261228023806"></script>
-  <script src="./js/tabs/explorer.js?v=20261228023806"></script>
-  <script src="./js/wrapped.js?v=20261228023806"></script>
-  <script src="./js/wrapped-workload.js?v=20261228023806"></script>
-  <script src="./js/main.js?v=20261228023806"></script>
-  <script src="./js/create-entry.js?v=20261228023806"></script>
-  <script src="./js/router.js?v=20261228023806"></script>
+  <script src="./js/config.js?v=20261228084117"></script>
+  <script src="./js/charts.js?v=20261228084117"></script>
+  <script src="./js/sample-data.js?v=20261228084117"></script>
+  <script src="./js/store.js?v=20261228084117"></script>
+  <script src="./js/parser.js?v=20261228084117"></script>
+  <script src="./js/core.js?v=20261228084117"></script>
+  <script src="./js/tabs/overview.js?v=20261228084117"></script>
+  <script src="./js/tabs/event.js?v=20261228084117"></script>
+  <script src="./js/tabs/music.js?v=20261228084117"></script>
+  <script src="./js/tabs/streaming.js?v=20261228084117"></script>
+  <script src="./js/tabs/singing.js?v=20261228084117"></script>
+  <script src="./js/tabs/release.js?v=20261228084117"></script>
+  <script src="./js/tabs/youtube.js?v=20261228084117"></script>
+  <script src="./js/tabs/archive.js?v=20261228084117"></script>
+  <script src="./js/modals.js?v=20261228084117"></script>
+  <script src="./js/tabs/calendar.js?v=20261228084117"></script>
+  <script src="./js/tabs/explorer.js?v=20261228084117"></script>
+  <script src="./js/wrapped.js?v=20261228084117"></script>
+  <script src="./js/wrapped-workload.js?v=20261228084117"></script>
+  <script src="./js/main.js?v=20261228084117"></script>
+  <script src="./js/create-entry.js?v=20261228084117"></script>
+  <script src="./js/router.js?v=20261228084117"></script>
   <script>
     (function () {
       try {

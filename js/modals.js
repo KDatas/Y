@@ -259,6 +259,12 @@ function buildLightboxCreditsHtml(found) {
     if (cols.length) credits.push(['共演・コラボ', cols.join(', ')]);
     const note = cleanVal(item.note);
     if (note) credits.push(['メモ', note]);
+    if (cols.length) {
+      extraHtml = `<div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span class="text-slate-400 shrink-0">コラボカルテ:</span>
+        ${cols.map(p => `<button type="button" onclick="closeImageLightbox(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-2 py-0.5 rounded-[2px] bg-purple-600/85 hover:bg-purple-500 text-white font-bold cursor-pointer">${escapeHtml(p)} ›</button>`).join('')}
+      </div>`;
+    }
   }
 
   const creditsHtml = credits.length

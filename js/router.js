@@ -236,6 +236,9 @@
       if (radarScaleMode === 'all') {
         pairs.push(['radar', 'all']);
       }
+      if (typeof fairCompareEnabled !== 'undefined' && fairCompareEnabled) {
+        pairs.push(['upto', (Number(fairCompareMonth) >= 1 && Number(fairCompareMonth) <= 11) ? String(fairCompareMonth) : 'auto']);
+      }
     } else if (tab === 'calendar') {
       if (autoCalViewMode === 'year') {
         pairs.push(['y', String(autoCalYear)]);
@@ -266,6 +269,9 @@
       if (streamLogViewMode === 'list') pairs.push(['view', 'list']);
     } else if (tab === 'overview') {
       if (overviewChartMode === 'cumulative') pairs.push(['mode', 'cumulative']);
+      if (typeof fairCompareEnabled !== 'undefined' && fairCompareEnabled) {
+        pairs.push(['upto', (Number(fairCompareMonth) >= 1 && Number(fairCompareMonth) <= 11) ? String(fairCompareMonth) : 'auto']);
+      }
     }
 
     // 単一リリース詳細モーダルが開いている場合は rel=... を付与（どのタブから開いた場合もリリース詳細URLとして共有可能）
@@ -425,6 +431,19 @@
     }
     if (!VALID_TABS.includes(targetTab)) targetTab = 'overview';
 
+    // 0) 同月時点フェア比較（upto=auto | 1..11）の復元
+    if (params.upto) {
+      fairCompareEnabled = true;
+      if (params.upto === 'auto') {
+        fairCompareMonth = 0;
+      } else {
+        const upM = Number(params.upto);
+        fairCompareMonth = (Number.isFinite(upM) && upM >= 1 && upM <= 11) ? Math.floor(upM) : 0;
+      }
+    } else if (fromPopState && (targetTab === 'archive' || targetTab === 'overview')) {
+      fairCompareEnabled = false;
+    }
+
     // 1) 対象年（year=...）の復元
     const availYears = typeof getAvailableYears === 'function' ? getAvailableYears() : [];
     if (params.year) {
@@ -457,7 +476,7 @@
 
       if (params.collab || params.mode === 'collab') {
         explorerMode = 'collab';
-        explorerCollabFilter = ['all', 'video', 'stream', 'singing', 'event', 'release'].includes(params.filter) ? params.filter : 'all';
+        explorerCollabFilter = ['all', 'video', 'stream', 'singing', 'youtube', 'event', 'release'].includes(params.filter) ? params.filter : 'all';
         explorerCollabDetailCat = 'all';
         explorerCollabCollapsedSecs.clear();
         if (params.collab) {
@@ -499,7 +518,7 @@
         archiveSelectedMetric = (params.metric && ARCHIVE_METRIC_META[params.metric]) ? params.metric : 'hours';
       }
       archiveCompareMode = params.mode === 'cumulative' ? 'cumulative' : 'monthly';
-      archiveInsightMode = (params.insight === 'records' || params.insight === 'repertoire') ? params.insight : 'pace';
+      archiveInsightMode = (params.insight === 'records' || params.insight === 'repertoire' || params.insight === 'milestone') ? params.insight : 'pace';
       if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof getDefaultStyleModeForCategory === 'function') {
         const subModes = (ARCHIVE_STYLE_SUBMODES[archiveSelectedMetric] || []).map(s => s.mode);
         styleShiftMode = (params.style && subModes.includes(params.style))
@@ -779,7 +798,9 @@
     'setMusicViewMode',
     'setMusicGalleryScope',
     'setStreamLogViewMode',
-    'setOverviewChartMode'
+    'setOverviewChartMode',
+    'toggleFairCompareMode',
+    'setFairCompareMonth'
   ].forEach(fnName => {
     wrapGlobalFn(fnName, () => {
       writeBrowserHistory(false);
@@ -835,6 +856,220 @@
       }
     });
   });
+
+  // -------------------------------------------------------------------------
+  // 年間推移（overview.js）＆ Result（wrapped.js）への「同月時点（1〜N月）フェア比較」＋ Record年表バー連動
+  // -------------------------------------------------------------------------
+  const OV_CANVAS_IDS = new Set([
+    'chartOvStreams',
+    'chartOvHours',
+    'chartOvSinging',
+    'chartOvEvents',
+    'chartOvFull',
+    'chartOvShort'
+  ]);
+  const OV_BADGE_IDS = [
+    'ovStreamsBadge',
+    'ovHoursBadge',
+    'ovSingingBadge',
+    'ovEventsBadge',
+    'ovFullBadge',
+    'ovShortBadge'
+  ];
+  const OV_LINESTATS_IDS = [
+    'ovStreamsLineStats',
+    'ovHoursLineStats',
+    'ovSingingLineStats',
+    'ovEventsLineStats',
+    'ovFullLineStats',
+    'ovShortLineStats'
+  ];
+
+  if (typeof window.createChart === 'function') {
+    const origCreateChart = window.createChart;
+    window.createChart = function (key, canvasId, config) {
+      const capM = Number(window.__ovFairCutoffMonth || 0);
+      if (capM >= 1 && capM <= 11 && OV_CANVAS_IDS.has(canvasId) && config && config.data && Array.isArray(config.data.datasets)) {
+        config.data.datasets.forEach(ds => {
+          if (Array.isArray(ds.data)) {
+            ds.data = ds.data.map((val, idx) => idx >= capM ? null : val);
+          }
+        });
+      }
+      return origCreateChart.call(this, key, canvasId, config);
+    };
+  }
+
+  function renderOverviewRecordsTimelineBar(cutoffM) {
+    const wrap = document.getElementById('ovRecordsTimelineWrap');
+    if (!wrap) return;
+    const capM = (Number(cutoffM) >= 1 && Number(cutoffM) <= 11) ? Number(cutoffM) : null;
+    const selYears = typeof isAllYearsSelected === 'function' && isAllYearsSelected()
+      ? (typeof getAvailableYears === 'function' ? getAvailableYears() : [])
+      : (typeof getSelectedYearsList === 'function' ? getSelectedYearsList() : []);
+    const showYearInChip = selYears.length !== 1;
+
+    const allYearRecs = typeof getYearRecordMilestones === 'function' ? getYearRecordMilestones(selYears, null) : [];
+    const recs = capM
+      ? allYearRecs.filter(r => (Number(r.month) || 1) <= capM)
+      : allYearRecs;
+
+    if (!recs.length) {
+      if (capM && allYearRecs.length > 0) {
+        const spanTxt = formatFairCompareSpanBadge(capM);
+        wrap.innerHTML = `<div class="ov-records-bar flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-2 text-slate-500">
+            <span class="px-1.5 py-0.5 rounded-[2px] bg-amber-400/90 text-slate-900 font-mono text-[10px] font-black">Record</span>
+            <span>選択年の <strong>${escapeHtml(spanTxt)}</strong> に該当する出来事記録はありません（通年 ${allYearRecs.length}件）</span>
+          </div>
+        </div>`;
+      } else {
+        wrap.innerHTML = '';
+      }
+      return;
+    }
+
+    const spanBadge = capM
+      ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-100 text-purple-800 text-[10px] font-bold">${escapeHtml(formatFairCompareSpanBadge(capM))}</span>`
+      : '';
+
+    const chipsHtml = recs.map(rec => {
+      const dRaw = String(rec.dateStr || '').split(' ')[0];
+      const dDisp = showYearInChip ? dRaw : dRaw.replace(/^\d{4}\//, '');
+      const memo = cleanSingleLineField(rec.note || '');
+      return `<button type="button" onclick="openRecordDetailByUid('${escapeJsAttr(rec._uid)}')" class="rec-milestone-chip" title="${escapeHtml(`${dRaw} ${rec.title}${memo ? ` (${memo})` : ''}`)}">
+        <span class="font-mono font-bold opacity-80">${escapeHtml(dDisp)}</span>
+        <span class="font-bold">${escapeHtml(cleanSingleLineField(rec.title || '(無題)'))}</span>
+        ${memo ? `<span class="opacity-70 text-[9.5px]">· ${escapeHtml(memo)}</span>` : ''}
+      </button>`;
+    }).join('');
+
+    wrap.innerHTML = `<div class="ov-records-bar flex flex-wrap items-center gap-1.5">
+      <span class="px-1.5 py-0.5 rounded-[2px] bg-amber-400/90 text-slate-900 font-mono text-[10px] font-black shrink-0">Record</span>
+      ${spanBadge}
+      <div class="flex flex-wrap items-center gap-1.5">${chipsHtml}</div>
+    </div>`;
+  }
+
+  function patchOverviewBadgesAndChipsForCutoff(cutoffM) {
+    const capM = Number(cutoffM);
+    if (!capM || capM < 1 || capM >= 12) return;
+    const tagTxt = capM === 1 ? '1月' : `1〜${capM}月`;
+
+    OV_BADGE_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el || !el.textContent) return;
+      if (!el.textContent.includes('月時点') && !el.textContent.startsWith(`[${tagTxt}]`)) {
+        el.textContent = `[${tagTxt}] ${el.textContent}`;
+      }
+    });
+
+    OV_LINESTATS_IDS.forEach(id => {
+      const wrap = document.getElementById(id);
+      if (!wrap) return;
+      wrap.querySelectorAll('.ov-line-stat-chip').forEach(chip => {
+        const txt = chip.textContent || '';
+        const ym = txt.match(/(20\d{2})/);
+        if (!ym) return;
+        const yr = Number(ym[1]);
+        const span = typeof computeUnifiedPeriodSpan === 'function' ? computeUnifiedPeriodSpan(String(yr), capM) : null;
+        const divM = Math.max(0.1, (span && span.activeMonthsDiv) || capM);
+        if (Math.abs(divM - 12) < 0.05) return;
+
+        const rest = txt.slice(txt.indexOf(ym[1]) + 4);
+        const numMatches = Array.from(rest.matchAll(/(\d+(?:,\d{3})*(?:\.\d+)?)/g));
+        if (numMatches.length >= 2) {
+          const totalVal = Number(numMatches[0][1].replace(/,/g, ''));
+          const avgMatch = numMatches[numMatches.length - 1];
+          const avgVal = Number(avgMatch[1].replace(/,/g, ''));
+          if (totalVal > 0 && Math.abs(avgVal - (totalVal / 12)) <= 0.12 && Math.abs(avgVal - (totalVal / divM)) > 0.15) {
+            const correctedAvg = (totalVal / divM).toFixed(1);
+            const targetToken = avgMatch[0];
+            const lastPos = chip.innerHTML.lastIndexOf(targetToken);
+            if (lastPos >= 0) {
+              chip.innerHTML = chip.innerHTML.slice(0, lastPos) + correctedAvg + chip.innerHTML.slice(lastPos + targetToken.length);
+            }
+          }
+        }
+      });
+    });
+  }
+
+  if (typeof window.renderOverviewSection === 'function') {
+    const origRenderOverview = window.renderOverviewSection;
+    window.renderOverviewSection = function () {
+      if (typeof syncFairCompareControlsUI === 'function') syncFairCompareControlsUI();
+      const cutoffM = typeof getEffectiveFairCompareCutoffMonth === 'function'
+        ? getEffectiveFairCompareCutoffMonth('overview')
+        : null;
+
+      renderOverviewRecordsTimelineBar(cutoffM);
+
+      if (!cutoffM || cutoffM >= 12) {
+        window.__ovFairCutoffMonth = 0;
+        return origRenderOverview.apply(this, arguments);
+      }
+
+      const keysToSlice = ['streams', 'fullVideos', 'shortVideos', 'setlist', 'events', 'releases', 'youtubeVideos', 'records'];
+      const savedArrays = {};
+      keysToSlice.forEach(k => {
+        savedArrays[k] = appData[k];
+        if (Array.isArray(appData[k])) {
+          appData[k] = appData[k].filter(it => !it || (Number(it.month) || 1) <= cutoffM);
+        }
+      });
+
+      const origSingleDiv = window.getSingleYearMonthDivisor;
+      const origActiveDiv = window.getActiveMonthDivisor;
+
+      window.getSingleYearMonthDivisor = function (y) {
+        const span = typeof computeUnifiedPeriodSpan === 'function' ? computeUnifiedPeriodSpan(String(y), cutoffM) : null;
+        return Math.max(0.1, (span && span.activeMonthsDiv) || cutoffM);
+      };
+      window.getActiveMonthDivisor = function () {
+        const ys = (typeof isAllYearsSelected === 'function' && isAllYearsSelected())
+          ? (typeof getAvailableYears === 'function' ? getAvailableYears() : [new Date().getFullYear()])
+          : (typeof getSelectedYearsList === 'function' ? getSelectedYearsList() : [new Date().getFullYear()]);
+        const sumDiv = ys.reduce((acc, y) => {
+          const sp = typeof computeUnifiedPeriodSpan === 'function' ? computeUnifiedPeriodSpan(String(y), cutoffM) : null;
+          return acc + Math.max(0.1, (sp && sp.activeMonthsDiv) || cutoffM);
+        }, 0);
+        return Math.max(0.1, sumDiv);
+      };
+
+      window.__ovFairCutoffMonth = cutoffM;
+      let res;
+      try {
+        res = origRenderOverview.apply(this, arguments);
+      } finally {
+        window.__ovFairCutoffMonth = 0;
+        keysToSlice.forEach(k => { appData[k] = savedArrays[k]; });
+        window.getSingleYearMonthDivisor = origSingleDiv;
+        window.getActiveMonthDivisor = origActiveDiv;
+      }
+
+      patchOverviewBadgesAndChipsForCutoff(cutoffM);
+      return res;
+    };
+  }
+
+  if (typeof window.openWrappedModal === 'function') {
+    const origOpenWrapped = window.openWrappedModal;
+    window.openWrappedModal = function () {
+      const res = origOpenWrapped.apply(this, arguments);
+      if (typeof fairCompareEnabled !== 'undefined' && fairCompareEnabled) {
+        const effM = typeof getEffectiveFairCompareCutoffMonth === 'function' ? getEffectiveFairCompareCutoffMonth() : null;
+        const endSel = document.getElementById('wrappedEndMonthSelect');
+        if (effM && effM >= 1 && effM <= 11 && endSel && endSel.value !== String(effM)) {
+          endSel.value = String(effM);
+          if (typeof window.onWrappedEndMonthChange === 'function') {
+            window.onWrappedEndMonthChange();
+          }
+        }
+      }
+      return res;
+    };
+  }
 
   // -------------------------------------------------------------------------
   // ブラウザ「戻る／進む」（popstate）＆ アドレスバー手動ハッシュ変更（hashchange）＆ Escキー

@@ -423,8 +423,14 @@ function renderYoutubeListHtml(items) {
             const titleHtml = vidUrl
               ? `<a href="${escapeHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-flex items-center gap-1">${titleInner}<span class="text-[10px] text-purple-500 shrink-0">↗</span></a>`
               : titleInner;
+            const ytPartners = typeof getYoutubeCollabPartners === 'function'
+              ? getYoutubeCollabPartners(v)
+              : splitPersonNames(v.collab || '').filter(n => n && !/^(-|－)$/.test(n) && !/^(雪見|yukimi|ゆきみ)$/i.test(n));
+            const partnerLinksHtml = ytPartners.map(p =>
+              `<button type="button" onclick="event.stopPropagation(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="px-1.5 py-0.5 rounded-[2px] text-[10px] font-medium collab-partner-tag hover:opacity-80 cursor-pointer" title="「${escapeHtml(p)}」のコラボカルテを開く">${escapeHtml(p)} ▸</button>`
+            ).join(' ');
             const noteParts = [
-              v.collab ? renderCollabPartnerBadge(v.collab) : '',
+              partnerLinksHtml,
               v.note ? `<span class="text-[10.5px] text-slate-400">${escapeHtml(v.note)}</span>` : ''
             ].filter(Boolean).join(' ');
 

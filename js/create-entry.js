@@ -1197,6 +1197,7 @@
           setlistCount: 0,
           eventCount: 0,
           releaseCount: 0,
+          youtubeCount: 0,
           setlistSessions: new Set(),
           totalRecords: 0,
           inVariantGroup: false
@@ -1277,10 +1278,20 @@
       });
     });
 
+    (appData.youtubeVideos || []).forEach(v => {
+      if (!v || !v.collab) return;
+      const uniq = Array.from(new Set(splitPersonNames(v.collab).filter(n => !isExcludedSelfOrEmptyPerson(n))));
+      uniq.forEach(n => {
+        const rec = ensure(n);
+        rec.youtubeCount += 1;
+        rec.totalRecords += 1;
+      });
+    });
+
     const entries = Object.values(map).map(e => ({
       ...e,
       setlistSessionCount: e.setlistSessions.size,
-      activityWeight: e.streamCount + e.fullCount + e.shortCount + e.setlistSessions.size + e.eventCount + e.releaseCount
+      activityWeight: e.streamCount + e.fullCount + e.shortCount + e.setlistSessions.size + e.eventCount + e.releaseCount + e.youtubeCount
     }));
 
     const byNorm = {};
@@ -2363,7 +2374,7 @@
       return;
     }
 
-    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0, cntRelease = 0;
+    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0, cntRelease = 0, cntYoutube = 0;
     (appData.streams || []).forEach(s => {
       if (s && replacePersonNamesInField(s.collab, collabMergeSelectedSet, targetName).changed) cntStream += 1;
     });
@@ -2393,8 +2404,11 @@
       });
       if (hit) cntRelease += 1;
     });
+    (appData.youtubeVideos || []).forEach(v => {
+      if (v && replacePersonNamesInField(v.collab, collabMergeSelectedSet, targetName).changed) cntYoutube += 1;
+    });
 
-    const totalChanged = cntStream + cntFull + cntShort + cntSetlist + cntEvent + cntRelease;
+    const totalChanged = cntStream + cntFull + cntShort + cntSetlist + cntEvent + cntRelease + cntYoutube;
     if (totalChanged === 0) {
       showToast('すでに統一後の名前と一致しているため変更対象がありません');
       return;
@@ -2408,7 +2422,8 @@
       cntShort ? `Short ${cntShort}件` : '',
       cntSetlist ? `Setlist ${cntSetlist}曲` : '',
       cntEvent ? `Event ${cntEvent}件` : '',
-      cntRelease ? `Release ${cntRelease}作` : ''
+      cntRelease ? `Release ${cntRelease}作` : '',
+      cntYoutube ? `Youtube ${cntYoutube}件` : ''
     ].filter(Boolean).join(' / ');
 
     const ok = window.confirm(
@@ -2505,7 +2520,7 @@
     if (!cleanTargets.length) return false;
     const delSet = new Set(cleanTargets);
 
-    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0, cntRelease = 0;
+    let cntStream = 0, cntFull = 0, cntShort = 0, cntSetlist = 0, cntEvent = 0, cntRelease = 0, cntYoutube = 0;
     (appData.streams || []).forEach(s => {
       if (s && stripDeletedNamesFromStr(s.collab, delSet, false).changed) cntStream += 1;
     });
@@ -2535,8 +2550,11 @@
       });
       if (hit) cntRelease += 1;
     });
+    (appData.youtubeVideos || []).forEach(v => {
+      if (v && stripDeletedNamesFromStr(v.collab, delSet, false).changed) cntYoutube += 1;
+    });
 
-    const totalAffected = cntStream + cntFull + cntShort + cntSetlist + cntEvent + cntRelease;
+    const totalAffected = cntStream + cntFull + cntShort + cntSetlist + cntEvent + cntRelease + cntYoutube;
     const labelStr = cleanTargets.length <= 4 ? cleanTargets.join(' / ') : `${cleanTargets.slice(0, 4).join(' / ')} ほか${cleanTargets.length - 4}名`;
     const detailParts = [
       cntStream ? `配信 ${cntStream}件` : '',
@@ -2544,7 +2562,8 @@
       cntShort ? `Short ${cntShort}件` : '',
       cntSetlist ? `Setlist ${cntSetlist}曲` : '',
       cntEvent ? `Event ${cntEvent}件` : '',
-      cntRelease ? `Release ${cntRelease}作` : ''
+      cntRelease ? `Release ${cntRelease}作` : '',
+      cntYoutube ? `Youtube ${cntYoutube}件` : ''
     ].filter(Boolean).join(' / ');
 
     const msg = totalAffected > 0
@@ -3109,7 +3128,8 @@
           entry.shortCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'short', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでShort動画を検索">Short ${entry.shortCount}</button>` : '',
           entry.setlistCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでSetlistを検索">Setlist ${entry.setlistSessionCount}枠 (${entry.setlistCount}曲)</button>` : '',
           entry.eventCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'event', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでEventを検索">Event ${entry.eventCount}</button>` : '',
-          entry.releaseCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'release', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでReleaseを検索">Release ${entry.releaseCount}作</button>` : ''
+          entry.releaseCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'release', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでReleaseを検索">Release ${entry.releaseCount}作</button>` : '',
+          entry.youtubeCount ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'youtube', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでYoutube動画を検索">Youtube ${entry.youtubeCount}</button>` : ''
         ].filter(Boolean).join('');
 
         return `<div onclick="toggleCollabMergeRow(${idx})" class="w-full py-2 px-2 ${rowBg} flex items-center justify-between gap-2.5 cursor-pointer transition">

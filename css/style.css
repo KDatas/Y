@@ -2014,3 +2014,122 @@ html.dark .share-url-btn:hover {
   background-color: rgba(139, 92, 246, 0.24) !important;
   border-color: rgba(192, 132, 252, 0.50) !important;
 }
+
+/* 同月時点（1〜N月）フェア比較スイッチ＆月指定セレクト */
+.fair-cmp-btn-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #64748b;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.fair-cmp-btn-off:hover {
+  color: #6b4cb3;
+  background-color: #faf5ff;
+  border-color: #d8b4fe;
+}
+html.dark .fair-cmp-btn-off {
+  color: #94a3b8 !important;
+  background-color: rgba(148, 163, 184, 0.08) !important;
+  border-color: #2f264f !important;
+}
+html.dark .fair-cmp-btn-off:hover {
+  color: #e9d5ff !important;
+  background-color: rgba(139, 92, 246, 0.16) !important;
+  border-color: rgba(192, 132, 252, 0.40) !important;
+}
+
+.fair-cmp-btn-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+  background-color: #7c5cc4;
+  border: 1px solid #6b4cb3;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(124, 92, 196, 0.25);
+  transition: all 0.14s ease;
+}
+.fair-cmp-btn-on:hover {
+  background-color: #6848b0;
+}
+html.dark .fair-cmp-btn-on {
+  color: #ffffff !important;
+  background-color: #7e22ce !important;
+  border-color: #a855f7 !important;
+}
+html.dark .fair-cmp-btn-on:hover {
+  background-color: #9333ea !important;
+}
+
+.fair-cmp-select {
+  padding: 3px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #581c87;
+  background-color: #f3e8ff;
+  border: 1px solid #d8b4fe;
+  cursor: pointer;
+  outline: none;
+}
+html.dark .fair-cmp-select {
+  color: #e9d5ff !important;
+  background-color: rgba(139, 92, 246, 0.20) !important;
+  border-color: rgba(192, 132, 252, 0.42) !important;
+}
+
+/* Record（主な出来事・節目記録）バー＆チップ（年間推移・比較インサイト共通） */
+.ov-records-bar {
+  background-color: #fffdf7;
+  border: 1px solid #fde68a;
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+html.dark .ov-records-bar {
+  background-color: rgba(250, 204, 21, 0.06) !important;
+  border-color: rgba(250, 204, 21, 0.24) !important;
+}
+.rec-milestone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 8px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #78350f;
+  background-color: #fef3c7;
+  border: 1px solid #fcd34d;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.rec-milestone-chip:hover {
+  background-color: #fde68a;
+  border-color: #f59e0b;
+}
+html.dark .rec-milestone-chip {
+  color: #fef08a !important;
+  background-color: rgba(250, 204, 21, 0.13) !important;
+  border-color: rgba(250, 204, 21, 0.32) !important;
+}
+html.dark .rec-milestone-chip:hover {
+  background-color: rgba(250, 204, 21, 0.23) !important;
+  border-color: rgba(250, 204, 21, 0.50) !important;
+}

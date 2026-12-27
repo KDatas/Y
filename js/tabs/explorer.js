@@ -530,6 +530,7 @@ function buildExplorerCollabCatalog() {
   const streams = filterExplorerArrayByScope(appData.streams);
   const fulls = filterExplorerArrayByScope(appData.fullVideos);
   const shorts = filterExplorerArrayByScope(appData.shortVideos);
+  const youtubeVids = filterExplorerArrayByScope(appData.youtubeVideos);
   const setlists = filterExplorerArrayByScope(appData.setlist);
   const events = filterExplorerArrayByScope(appData.events);
   const releases = filterExplorerArrayByScope(appData.releases);
@@ -545,6 +546,7 @@ function buildExplorerCollabCatalog() {
         streams: [],
         fullVideos: [],
         shortVideos: [],
+        youtubeVideos: [],
         setlistRows: [],
         events: [],
         releases: [],
@@ -620,6 +622,21 @@ function buildExplorerCollabCatalog() {
     });
   });
 
+  youtubeVids.forEach(v => {
+    if (!v || v.isExcluded) return;
+    const partners = typeof getYoutubeCollabPartners === 'function'
+      ? getYoutubeCollabPartners(v)
+      : splitPersonNames(v.collab || '').map(x => cleanSingleLineField(x)).filter(x => !isExplorerSelfPerson(x));
+    if (!partners.length) return;
+    const ch = normalizeYoutubeChannelName(v.channel);
+    partners.forEach(p => {
+      const rec = ensurePartner(p);
+      if (!rec) return;
+      if (!rec.youtubeVideos.includes(v)) rec.youtubeVideos.push(v);
+      recordBoundsAndYear(rec, v.year, v.dateStr, v.sortKey, `Youtube(${ch})`, getYoutubeChannelColor(ch), true);
+    });
+  });
+
   setlists.forEach(r => {
     if (!r || !r.collab || isSetlistRowNotSung(r)) return;
     const partners = Array.from(new Set(splitPersonNames(r.collab).map(x => x.trim()).filter(x => !isExplorerSelfPerson(x))));
@@ -667,12 +684,13 @@ function buildExplorerCollabCatalog() {
 
   return Object.values(map).map(rec => {
     if (!rec.latestSortKey) {
-      [...rec.streams, ...rec.fullVideos, ...rec.shortVideos, ...rec.setlistRows, ...rec.events, ...rec.releases].forEach(it => {
+      [...rec.streams, ...rec.fullVideos, ...rec.shortVideos, ...rec.youtubeVideos, ...rec.setlistRows, ...rec.events, ...rec.releases].forEach(it => {
         recordBoundsAndYear(rec, it.year, it.dateStr, it.sortKey);
       });
     }
     rec.validStreamCount = rec.streams.filter(s => !s.isError).length;
-    rec.videoCount = rec.fullVideos.length + rec.shortVideos.length;
+    rec.youtubeCount = Array.isArray(rec.youtubeVideos) ? rec.youtubeVideos.length : 0;
+    rec.videoCount = rec.fullVideos.length + rec.shortVideos.length + rec.youtubeCount;
     rec.setlistSessionCount = rec.setlistSessionKeys.size;
     rec.setlistSongCount = rec.setlistRows.filter(r => !isSetlistRowExcluded(r)).length;
     rec.eventCount = Array.isArray(rec.events) ? rec.events.length : 0;
@@ -691,6 +709,7 @@ function buildExplorerCollabCatalog() {
       rec.name,
       ...rec.fullVideos.map(v => `${v.title || ''} ${v.composer || ''}`),
       ...rec.shortVideos.map(v => `${v.title || ''} ${v.composer || ''}`),
+      ...rec.youtubeVideos.map(v => `${v.title || ''} ${v.channel || ''} ${v.note || ''}`),
       ...rec.streams.map(s => `${s.title || ''} ${(s.tags || []).join(' ')}`),
       ...rec.setlistRows.map(r => `${r.title || ''} ${r.streamTitle || ''}`),
       ...rec.events.map(ev => `${ev.title || ''} ${ev.type || ''}`),
@@ -908,6 +927,7 @@ function syncExplorerTopControlsUI() {
         { key: 'video',   label: '動画あり' },
         { key: 'stream',  label: '配信あり' },
         { key: 'singing', label: '歌唱あり' },
+        { key: 'youtube', label: 'Youtube' },
         { key: 'event',   label: 'Event' },
         { key: 'release', label: 'Release' }
       ];
@@ -1162,11 +1182,15 @@ function openExplorerSetlistSessionModal(rowIdx, fromCollab = false) {
 }
 
 function openExplorerVideoDirectDetail(mode, uid) {
-  const pool = mode === 'full' ? (appData.fullVideos || []) : (appData.shortVideos || []);
+  const pool = mode === 'full'
+    ? (appData.fullVideos || [])
+    : (mode === 'youtube' ? (appData.youtubeVideos || []) : (appData.shortVideos || []));
   const v = pool.find(x => x && x._uid === uid);
   if (!v) return;
   if (typeof openDirectRecordDetail === 'function') {
     openDirectRecordDetail(mode, v);
+  } else if (mode === 'youtube' && typeof openSingleYoutubeModal === 'function') {
+    openSingleYoutubeModal(uid);
   } else {
     openSingleVideoModal(mode, uid);
   }
@@ -1283,6 +1307,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
       if (explorerCollabFilter === 'video' && c.videoCount === 0) return false;
       if (explorerCollabFilter === 'stream' && c.streams.length === 0) return false;
       if (explorerCollabFilter === 'singing' && c.setlistRows.length === 0) return false;
+      if (explorerCollabFilter === 'youtube' && !(c.youtubeCount > 0)) return false;
       if (explorerCollabFilter === 'event' && c.eventCount === 0) return false;
       if (explorerCollabFilter === 'release' && c.releaseCount === 0) return false;
       if (qTokens.length) {
@@ -1328,6 +1353,7 @@ function renderExplorerDirectoryAndDetail(rebuildControls = true) {
         const parts = [];
         if (c.fullVideos.length > 0) parts.push(`<span class="text-violet-700 font-bold">Full ${c.fullVideos.length}</span>`);
         if (c.shortVideos.length > 0) parts.push(`<span class="text-blue-600 font-semibold">Short ${c.shortVideos.length}</span>`);
+        if (c.youtubeCount > 0) parts.push(`<span class="text-sky-600 font-bold">Youtube ${c.youtubeCount}</span>`);
         if (c.streams.length > 0) parts.push(`<span class="text-purple-700 font-semibold">配信 ${c.streams.length}</span>`);
         if (c.setlistSongCount > 0) parts.push(`<span class="text-amber-700 font-semibold">歌唱 ${c.setlistSongCount}曲</span>`);
         if (c.eventCount > 0) parts.push(`<span class="text-rose-600 font-bold">Event ${c.eventCount}</span>`);
@@ -1833,10 +1859,11 @@ function buildExplorerCollabDetailHtml(partner) {
 
   const allPartnerVideos = [
     ...partner.fullVideos.map(v => ({ mode: 'full', item: v, sortKey: v.sortKey })),
-    ...partner.shortVideos.map(v => ({ mode: 'short', item: v, sortKey: v.sortKey }))
+    ...partner.shortVideos.map(v => ({ mode: 'short', item: v, sortKey: v.sortKey })),
+    ...(partner.youtubeVideos || []).map(v => ({ mode: 'youtube', item: v, sortKey: v.sortKey }))
   ].filter(({ item: v }) => {
     if (!innerQ) return true;
-    return `${v.title || ''} ${v.composer || ''} ${v.vocal || ''} ${v.collab || ''} ${v.dateStr || ''}`.normalize('NFKC').toLowerCase().includes(innerQ);
+    return `${v.title || ''} ${v.composer || ''} ${v.vocal || ''} ${v.collab || ''} ${v.channel || ''} ${v.note || ''} ${v.dateStr || ''}`.normalize('NFKC').toLowerCase().includes(innerQ);
   }).sort(cmpKey);
 
   const filteredStreams = partner.streams.filter(s => {
@@ -1924,15 +1951,23 @@ function buildExplorerCollabDetailHtml(partner) {
             </thead>
             <tbody class="divide-y divide-slate-100">
               ${allPartnerVideos.map(({ mode, item: v }) => {
+                const isYt = mode === 'youtube';
                 const excl = mode === 'full' ? isFullVideoExcluded(v) : !!v.isExcluded;
                 const cleanTitle = cleanSingleLineField(v.title);
                 const vidUrl = String(v.url || '').trim();
-                const coMembers = getVideoCollabPartners(v).filter(p => p !== partner.name);
-                const hasSlHistory = _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
-                const badgeHtml = mode === 'full'
-                  ? renderColoredBadge(`Full · ${v.type || 'Collab'}`, getFullTypeColor(v.type || 'Collab'))
-                  : renderColoredBadge(`Short · ${v.category || 'Shortのみ'}`, getShortCatColor(v.category));
-                const titleInner = renderExcludedTitleHtml(cleanTitle, excl, '回数除外');
+                const coMembers = isYt
+                  ? (typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || '')).filter(p => !isExplorerSelfPerson(p) && p !== partner.name)
+                  : getVideoCollabPartners(v).filter(p => p !== partner.name);
+                const hasSlHistory = !isYt && _expSongKeySetCache.has(normalizeExplorerSongKey(cleanTitle));
+                const ytCh = isYt ? normalizeYoutubeChannelName(v.channel) : '';
+                const ytDispKind = isYt ? (typeof getYoutubeDisplayBadgeLabel === 'function' ? getYoutubeDisplayBadgeLabel(v) : (v.kind || '動画')) : '';
+                const badgeHtml = isYt
+                  ? renderColoredBadge(`Youtube · ${ytCh}`, getYoutubeChannelColor(ytCh))
+                  : (mode === 'full'
+                      ? renderColoredBadge(`Full · ${v.type || 'Collab'}`, getFullTypeColor(v.type || 'Collab'))
+                      : renderColoredBadge(`Short · ${v.category || 'Shortのみ'}`, getShortCatColor(v.category)));
+                const titleInner = renderExcludedTitleHtml(cleanTitle, excl, isYt ? '除外済' : '回数除外');
+                const rightPrimaryText = isYt ? ytDispKind : (v.composer || '-');
                 return `<tr onclick="openExplorerVideoDirectDetail('${mode}', '${escapeJsAttr(v._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${excl ? 'opacity-65' : ''}">
                   <td class="${rowPyCls} px-2 ${thumbColWCls} whitespace-nowrap">${renderVideoThumbHtml(vidUrl, cleanTitle, v.thumbUrl, v.thumbPos, v._uid)}</td>
                   <td class="${rowPyCls} px-2 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(v.dateStr)}</td>
@@ -1944,7 +1979,7 @@ function buildExplorerCollabDetailHtml(partner) {
                     </div>
                   </td>
                   <td class="${rowPyCls} px-2 text-slate-600 whitespace-nowrap">
-                    <div>${escapeHtml(v.composer || '-')}</div>
+                    <div>${escapeHtml(rightPrimaryText)}</div>
                     ${coMembers.length ? `<div class="text-[10px] text-slate-400 truncate max-w-[11rem]" title="他共演: ${escapeHtml(coMembers.join(', '))}">他: ${escapeHtml(coMembers.join(', '))}</div>` : ''}
                   </td>
                 </tr>`;
@@ -2162,7 +2197,7 @@ function buildExplorerCollabDetailHtml(partner) {
             <span class="text-lg font-bold text-slate-900">${partner.videoCount}</span>
             <span class="text-[11px] font-bold text-slate-500">本</span>
           </div>
-          <div class="text-[10px] text-slate-400">Full ${partner.fullVideos.length} / Short ${partner.shortVideos.length}</div>
+          <div class="text-[10px] text-slate-400">Full ${partner.fullVideos.length} / Short ${partner.shortVideos.length}${partner.youtubeCount ? ` / Youtube ${partner.youtubeCount}` : ''}</div>
         </div>
 
         <div class="pr-2 sm:border-r sec-divider-r">
