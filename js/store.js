@@ -69,7 +69,6 @@ let ytGalleryCols = 5;               // 4 (大) | 5 (中) | 6 (小)
 let ytShowExcluded = false;          // 除外チェック済み動画も表示するか
 let ytSyncPanelOpen = false;         // データ管理内のYouTube同期パネル開閉
 let archiveInsightMode = 'pace';     // 'pace' | 'records' | 'repertoire'
-let archiveMergeLinked = true;       // 比較タブ：リンク枠（取り直し・つなぎ直し枠）を合算して集計するか
 let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc', youtube: 'desc' };
 let currentEditTarget = null;
 

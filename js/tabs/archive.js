@@ -1,7 +1,7 @@
 // =========================================================================
 // 14. TAB: 比較（年度比較・活動バランス・月別/累計比較・比較インサイト・スタイル推移）
-//     v134: セトリ未記録年(2020年)の「未記録」扱い＆平均分母除外、投稿媒体別比較、
-//           全5ソース統合コラボ(配信/動画/歌枠・LIVE/イベント共演/リリース)、配信リンク合算対応
+//     v135: セトリ未記録年(2020年)の「未記録」扱い＆平均分母除外、投稿媒体別比較、
+//           全5ソース統合コラボ(配信/動画/歌枠・LIVE/イベント共演/リリース)、常時配信リンク合算
 // =========================================================================
 let archiveSelectedMetric = 'hours'; // 'hours' | 'full' | 'short' | 'events' | 'collab' | 'songs'
 let archiveLastStreamStyleMode = 'time';
@@ -101,30 +101,8 @@ function runArchiveDuelAction(idx) {
 // -------------------------------------------------------------------------
 // 1. 配信リンク合算（linkId）対応セッション構築ヘルパー
 // -------------------------------------------------------------------------
-function buildArchiveStreamSessions(mergeLinked = true) {
+function buildArchiveStreamSessions() {
   const rawStreams = Array.isArray(appData.streams) ? appData.streams : [];
-  if (!mergeLinked) {
-    return rawStreams
-      .filter(s => s && !s.isError)
-      .map(s => ({
-        primary: s,
-        parts: [s],
-        isMerged: false,
-        year: s.year,
-        month: s.month,
-        day: s.day,
-        hour: typeof s.hour === 'number' ? s.hour : 0,
-        dow: typeof s.dow === 'number' ? s.dow : 0,
-        dateStr: s.dateStr || '',
-        sortKey: String(s.sortKey || ''),
-        title: cleanSingleLineField(s.title || '(無題)'),
-        totalSeconds: getStreamSeconds(s),
-        tags: Array.isArray(s.tags) ? s.tags.slice() : [],
-        collabPartners: getStreamCollabPartners(s),
-        hasCollab: getStreamCollabPartners(s).length > 0 || (Array.isArray(s.tags) && s.tags.includes('コラボ'))
-      }));
-  }
-
   const byLink = new Map();
   rawStreams.forEach(s => {
     if (!s) return;
@@ -225,9 +203,9 @@ function collectArchiveCollabEntries(yearsFilter = null, monthFilter = null, sou
   const matchMonth = m => !monthFilter || Number(m) === Number(monthFilter);
   const rows = [];
 
-  // 1) 配信（リンク枠合算設定に連動）
+  // 1) 配信（リンク枠を常時合算）
   if (!sourceKeyFilter || sourceKeyFilter === 'stream') {
-    const sessions = buildArchiveStreamSessions(archiveMergeLinked);
+    const sessions = buildArchiveStreamSessions();
     sessions.forEach(sess => {
       if (!sess.hasCollab || !matchYear(sess.year) || !matchMonth(sess.month)) return;
       const linkBadge = sess.isMerged ? renderStreamLinkBadge(sess.primary, true) : '';
@@ -595,8 +573,8 @@ function buildArchiveYearlyMatrix(yearsList) {
     matrix[s.year].hoursSec[s.month - 1] += getStreamSeconds(s);
   });
 
-  // 配信回数（リンク合算設定に連動）
-  const streamSessions = buildArchiveStreamSessions(archiveMergeLinked);
+  // 配信回数（リンク枠を常時合算）
+  const streamSessions = buildArchiveStreamSessions();
   streamSessions.forEach(sess => {
     if (!matrix[sess.year] || sess.month < 1 || sess.month > 12) return;
     matrix[sess.year].streams[sess.month - 1] += 1;
@@ -697,12 +675,6 @@ function onArchiveYearPairChange() {
   renderArchiveSection();
 }
 
-function toggleArchiveLinkMerge() {
-  archiveMergeLinked = !archiveMergeLinked;
-  renderArchiveSection();
-  showToast(archiveMergeLinked ? '🔗 リンク枠（取り直し・つなぎ直し）を合算して比較します' : 'リンク枠を個別枠として比較します');
-}
-
 function setRadarScaleMode(mode) {
   radarScaleMode = mode === 'all' ? 'all' : 'pair';
   renderArchiveSection();
@@ -744,14 +716,6 @@ function setStyleShiftUnitMode(unitMode) {
 }
 
 function syncArchiveButtonsUI() {
-  const linkBtn = document.getElementById('archiveLinkMergeBtn');
-  if (linkBtn) {
-    linkBtn.textContent = archiveMergeLinked ? '🔗 リンク合算: ON' : '🔗 リンク合算: OFF';
-    linkBtn.className = archiveMergeLinked
-      ? 'px-2.5 py-1.5 rounded-xl border border-purple-600 bg-purple-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap transition shadow-xs'
-      : 'px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-slate-600 text-[11px] font-bold cursor-pointer whitespace-nowrap transition';
-  }
-
   ['all', 'pair'].forEach(m => {
     const b = document.getElementById(`radarScaleBtn-${m}`);
     if (b) b.className = radarScaleMode === m ? 'seg-sm-on' : 'seg-sm-off';
@@ -1198,7 +1162,7 @@ function getYearActiveMonthsDivisorForArchive(yearNum) {
 
 function computeSingleYearPaceStats(yearNum) {
   const mDiv = getYearActiveMonthsDivisorForArchive(yearNum);
-  const sessions = buildArchiveStreamSessions(archiveMergeLinked).filter(s => s.year === yearNum);
+  const sessions = buildArchiveStreamSessions().filter(s => s.year === yearNum);
   const rawYearStreams = (appData.streams || []).filter(s => s && s.year === yearNum);
   const totalSec = rawYearStreams.reduce((a, b) => a + getStreamSeconds(b), 0);
   const totalHours = totalSec / 3600;
@@ -1237,7 +1201,7 @@ function computeSingleYearPaceStats(yearNum) {
 }
 
 function computeSingleYearRecordsStats(yearNum) {
-  const sessions = buildArchiveStreamSessions(archiveMergeLinked).filter(s => s.year === yearNum);
+  const sessions = buildArchiveStreamSessions().filter(s => s.year === yearNum);
   let longestSess = null;
   sessions.forEach(s => {
     if (!longestSess || s.totalSeconds > longestSess.totalSeconds) {
@@ -1438,7 +1402,7 @@ function renderArchiveInsightsDuel(sel, matrix) {
 
   const hdrBar = `<div class="flex items-center justify-between text-[11px] font-bold pb-1.5 sec-divider-b">
     <span class="text-rose-600">${escapeHtml(sel.labelA)}</span>
-    <span class="text-[10px] text-slate-400 font-semibold">${archiveMergeLinked ? '🔗 リンク枠合算中' : '個別枠基準'}</span>
+    <span class="text-[10px] text-slate-400 font-semibold">vs</span>
     <span class="text-sky-600">${escapeHtml(sel.labelB)}</span>
   </div>`;
 
@@ -1487,9 +1451,7 @@ function renderArchiveInsightsDuel(sel, matrix) {
       renderDuelRowHtml({
         label: '1回平均配信時間',
         valAStr: formatSecondsHMS(stA.avgStreamSec),
-        subA: archiveMergeLinked ? 'リンク合算基準' : '個別枠基準',
         valBStr: formatSecondsHMS(bAvgSec),
-        subB: archiveMergeLinked ? 'リンク合算基準' : '個別枠基準',
         diffNum: secDiff,
         diffStr: secDiffStr
       }),
@@ -1790,7 +1752,7 @@ function buildArchiveStyleDistribution(yearsAsc) {
   let unit = '件';
   let heading = 'スタイル比較';
 
-  const streamSessions = buildArchiveStreamSessions(archiveMergeLinked);
+  const streamSessions = buildArchiveStreamSessions();
 
   if (mode === 'time') {
     heading = '配信時間帯の比較';
@@ -1998,7 +1960,7 @@ function openArchiveStyleCategoryModal(catObj, targetYears, scopeLabel) {
   }
 
   if (mode === 'time' || mode === 'dow' || mode === 'streamTag' || mode === 'duration') {
-    const sessions = buildArchiveStreamSessions(archiveMergeLinked).filter(s => ySet.has(s.year));
+    const sessions = buildArchiveStreamSessions().filter(s => ySet.has(s.year));
     const matched = sessions.filter(s => {
       if (mode === 'time') return getTimeBandKey(s.hour) === catObj.key;
       if (mode === 'dow') return String(s.dow) === String(catObj.key);
@@ -2256,7 +2218,7 @@ function renderArchiveStyleCharts(sel) {
 }
 
 // -------------------------------------------------------------------------
-// 10. 3段目左：年度別サマリー表（2020年セトリは「未記録」表示・リンク合算連動）
+// 10. 3段目左：年度別サマリー表（2020年セトリは「未記録」表示・常時リンク合算）
 // -------------------------------------------------------------------------
 function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
   const wrap = document.getElementById('archiveYearlySummaryTableWrap');
@@ -2304,7 +2266,7 @@ function renderArchiveYearlySummaryTable(yearsDesc, matrix) {
     return `<span class="text-slate-700">${escapeHtml(disp)}</span>`;
   };
 
-  const avgTip = archiveMergeLinked ? 'リンク枠合算後の1枠平均配信時間' : '個別枠ごとの1回平均配信時間';
+  const avgTip = 'リンク枠合算後の1枠平均配信時間';
 
   wrap.innerHTML = `<table class="w-full text-[11px] text-right border-collapse">
     <thead class="bg-purple-50 text-purple-950">
