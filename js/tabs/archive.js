@@ -336,8 +336,13 @@ function collectArchiveCollabEntries(yearsFilter = null, monthFilter = null, sou
     });
 
     sessMap.forEach(sess => {
-      const songPreview = sess.collabRows.slice(0, 3).map(x => cleanSingleLineField(x.title)).join(' / ') +
-        (sess.collabRows.length > 3 ? ` ほか${sess.collabRows.length - 3}曲` : '');
+      const uniqTitles = [];
+      sess.collabRows.forEach(x => {
+        const t = cleanSingleLineField(x.title);
+        if (t && !uniqTitles.includes(t)) uniqTitles.push(t);
+      });
+      const songPreview = uniqTitles.slice(0, 3).join(' / ') +
+        (uniqTitles.length > 3 ? ` ほか${uniqTitles.length - 3}曲` : '');
       rows.push({
         sourceKey: 'singing',
         sourceLabel: '歌枠・LIVE',
@@ -444,7 +449,7 @@ function onArchiveCollabRowClick(rowIdx) {
       cleanSingleLineField(r.streamTitle || '(無題)') === m.streamTitle &&
       normalizeSetlistType(r.type || '歌枠') === m.normTp
     );
-    showSetlistDetailModal(`${m.dateStr} ${m.streamTitle}`, sortSessionSetlistRows(allSessionRows));
+    showSetlistDetailModal(`${m.dateStr} ${m.streamTitle}`, sortSessionSetlistRows(allSessionRows), { isSingleSession: true });
   } else if (item.actionType === 'event' && item.rawEvent) {
     showEventDetailModal(`${item.dateStr} イベント詳細`, [item.rawEvent]);
   } else if (item.actionType === 'release' && item.rawRelease) {
@@ -954,7 +959,7 @@ function openArchiveMetricItemsModal(metricKey, targetYears, monthNum, scopeLabe
       showToast(`${scopeLabel} はセットリスト未記録の年度です`);
       return;
     }
-    showSetlistDetailModal(`${mTitlePrefix} 歌唱曲一覧`, songs, groupPairInfo || {});
+    showUniqueSongsDetailModal(`${mTitlePrefix} 歌唱曲一覧`, songs, groupPairInfo || {});
   }
 }
 
@@ -1275,6 +1280,10 @@ function computeSingleYearRecordsStats(yearNum) {
     });
     debutRows = getYearDebutSetlistRows(yearNum);
   }
+  const debutKeySet = new Set(debutRows.map(r => getUniqueSongModalKey(r)).filter(Boolean));
+  const debutAllYearRows = hasSl
+    ? (appData.setlist || []).filter(r => r && r.year === yearNum && !isSetlistRowExcluded(r) && debutKeySet.has(getUniqueSongModalKey(r)))
+    : [];
 
   return {
     year: yearNum,
@@ -1286,7 +1295,8 @@ function computeSingleYearRecordsStats(yearNum) {
     streakSub,
     hasSetlist: hasSl,
     bestSl,
-    debutRows
+    debutRows,
+    debutAllYearRows
   };
 }
 
@@ -1294,7 +1304,7 @@ function getYearDebutSetlistRows(yearNum) {
   const priorKeys = new Set();
   (appData.setlist || []).forEach(r => {
     if (!r || isSetlistRowExcluded(r) || r.year >= yearNum) return;
-    const k = normalizeSongCrossKey(r.title);
+    const k = getUniqueSongModalKey(r);
     if (k) priorKeys.add(k);
   });
   const curSorted = (appData.setlist || [])
@@ -1304,7 +1314,7 @@ function getYearDebutSetlistRows(yearNum) {
   const seenInYear = new Set();
   const debuts = [];
   curSorted.forEach(r => {
-    const k = normalizeSongCrossKey(r.title);
+    const k = getUniqueSongModalKey(r);
     if (!k || priorKeys.has(k) || seenInYear.has(k)) return;
     seenInYear.add(k);
     debuts.push(r);
@@ -1365,8 +1375,8 @@ function renderDuelRowHtml({ label, valAStr, subA = '', actA = '', valBStr, subB
   }
 
   const cellA = actA
-    ? `<button type="button" onclick="${actA}" class="text-left group cursor-pointer hover:opacity-85">
-        <div class="font-mono text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-purple-700 group-hover:underline">${escapeHtml(valAStr)}</div>
+    ? `<button type="button" onclick="${actA}" class="text-left group cursor-pointer">
+        <div class="font-mono text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-rose-600 group-hover:underline transition-colors">${escapeHtml(valAStr)}</div>
         ${subA ? `<div class="text-[10px] text-slate-400 truncate max-w-[9.5rem]" title="${escapeHtml(subA)}">${escapeHtml(subA)}</div>` : ''}
       </button>`
     : `<div>
@@ -1375,12 +1385,12 @@ function renderDuelRowHtml({ label, valAStr, subA = '', actA = '', valBStr, subB
       </div>`;
 
   const cellB = actB
-    ? `<button type="button" onclick="${actB}" class="text-right group cursor-pointer hover:opacity-85 ml-auto block">
-        <div class="font-mono text-xs sm:text-[13px] font-black text-slate-700 group-hover:text-purple-700 group-hover:underline">${escapeHtml(valBStr)}</div>
+    ? `<button type="button" onclick="${actB}" class="text-right group cursor-pointer ml-auto block">
+        <div class="font-mono text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-sky-600 group-hover:underline transition-colors">${escapeHtml(valBStr)}</div>
         ${subB ? `<div class="text-[10px] text-slate-400 truncate max-w-[9.5rem] ml-auto" title="${escapeHtml(subB)}">${escapeHtml(subB)}</div>` : ''}
       </button>`
     : `<div class="text-right">
-        <div class="font-mono text-xs sm:text-[13px] font-black ${valBStr === '未記録' ? 'text-slate-400 font-sans' : 'text-slate-700'}">${escapeHtml(valBStr)}</div>
+        <div class="font-mono text-xs sm:text-[13px] font-black ${valBStr === '未記録' ? 'text-slate-400 font-sans' : 'text-slate-900'}">${escapeHtml(valBStr)}</div>
         ${subB ? `<div class="text-[10px] text-slate-400 truncate max-w-[9.5rem] ml-auto" title="${escapeHtml(subB)}">${escapeHtml(subB)}</div>` : ''}
       </div>`;
 
@@ -1566,10 +1576,10 @@ function renderArchiveInsightsDuel(sel, matrix) {
         label: '1枠最多歌唱曲数',
         valAStr: recA.hasSetlist ? `${recA.bestSl.count}曲` : '未記録',
         subA: recA.hasSetlist ? recA.bestSl.title : 'セトリ未記録年',
-        actA: (recA.hasSetlist && recA.bestSl.rows.length) ? regAct(() => showSetlistDetailModal(recA.bestSl.fullTitle, recA.bestSl.rows)) : '',
+        actA: (recA.hasSetlist && recA.bestSl.rows.length) ? regAct(() => showSetlistDetailModal(recA.bestSl.fullTitle, recA.bestSl.rows, { isSingleSession: true })) : '',
         valBStr: bHasSl ? (sel.isSingleYearB ? `${slRecB[0].bestSl.count}曲` : `${bBestSlCnt.toFixed(1)}曲`) : '未記録',
         subB: bHasSl ? (sel.isSingleYearB ? slRecB[0].bestSl.title : `記録${slRecB.length}か年平均`) : 'セトリ未記録年',
-        actB: (sel.isSingleYearB && bHasSl && slRecB[0].bestSl.rows.length) ? regAct(() => showSetlistDetailModal(slRecB[0].bestSl.fullTitle, slRecB[0].bestSl.rows)) : '',
+        actB: (sel.isSingleYearB && bHasSl && slRecB[0].bestSl.rows.length) ? regAct(() => showSetlistDetailModal(slRecB[0].bestSl.fullTitle, slRecB[0].bestSl.rows, { isSingleSession: true })) : '',
         unrecorded: !recA.hasSetlist || !bHasSl,
         diffNum: (recA.hasSetlist && bHasSl) ? (recA.bestSl.count - bBestSlCnt) : null,
         diffStr: (recA.hasSetlist && bHasSl)
@@ -1580,10 +1590,10 @@ function renderArchiveInsightsDuel(sel, matrix) {
         label: '年間初披露曲数',
         valAStr: recA.hasSetlist ? `${recA.debutRows.length}曲` : '未記録',
         subA: recA.hasSetlist ? '過去未歌唱の新規曲' : 'セトリ未記録年',
-        actA: (recA.hasSetlist && recA.debutRows.length) ? regAct(() => showSetlistDetailModal(`${sel.yA}年 初披露曲一覧`, recA.debutRows)) : '',
+        actA: (recA.hasSetlist && recA.debutRows.length) ? regAct(() => showUniqueSongsDetailModal(`${sel.yA}年 初披露曲一覧`, recA.debutAllYearRows, { defaultSort: 'date_asc' })) : '',
         valBStr: bHasSl ? (sel.isSingleYearB ? `${slRecB[0].debutRows.length}曲` : `${bDebutCnt.toFixed(1)}曲`) : '未記録',
         subB: bHasSl ? (sel.isSingleYearB ? '過去未歌唱の新規曲' : `記録${slRecB.length}か年平均`) : 'セトリ未記録年',
-        actB: (sel.isSingleYearB && bHasSl && slRecB[0].debutRows.length) ? regAct(() => showSetlistDetailModal(`${sel.yB}年 初披露曲一覧`, slRecB[0].debutRows)) : '',
+        actB: (sel.isSingleYearB && bHasSl && slRecB[0].debutRows.length) ? regAct(() => showUniqueSongsDetailModal(`${sel.yB}年 初披露曲一覧`, slRecB[0].debutAllYearRows, { defaultSort: 'date_asc' })) : '',
         unrecorded: !recA.hasSetlist || !bHasSl,
         diffNum: (recA.hasSetlist && bHasSl) ? (recA.debutRows.length - bDebutCnt) : null,
         diffStr: (recA.hasSetlist && bHasSl)
@@ -1602,7 +1612,7 @@ function renderArchiveInsightsDuel(sel, matrix) {
     : [];
   const uniqMapA = new Map();
   rowsA.forEach(r => {
-    const k = normalizeSongCrossKey(r.title);
+    const k = getUniqueSongModalKey(r);
     if (k) {
       if (!uniqMapA.has(k)) uniqMapA.set(k, []);
       uniqMapA.get(k).push(r);
@@ -1611,7 +1621,7 @@ function renderArchiveInsightsDuel(sel, matrix) {
 
   const repCountsB = sel.poolBForSongs.map(y => {
     const rs = (appData.setlist || []).filter(r => r && !isSetlistRowExcluded(r) && r.year === y);
-    const keys = new Set(rs.map(r => normalizeSongCrossKey(r.title)).filter(Boolean));
+    const keys = new Set(rs.map(getUniqueSongModalKey).filter(Boolean));
     return { year: y, rows: rs, uniqCnt: keys.size, keys };
   });
   const bHasSl = repCountsB.length > 0;
@@ -1627,14 +1637,14 @@ function renderArchiveInsightsDuel(sel, matrix) {
   let overlapBoxHtml = '';
   if (!sel.songsRecordedA || !bHasSl) {
     const unrecYearLbl = !sel.songsRecordedA ? sel.labelA : sel.labelB;
-    overlapBoxHtml = `<div class="mt-2 p-2.5 rounded-[4px] bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500">
+    overlapBoxHtml = `<div class="mt-2 p-2.5 rounded-[4px] arc-unrec-note text-[11px]">
       ※ <span class="font-bold">${escapeHtml(unrecYearLbl)}</span> はセットリスト未記録のため、レパートリー共通曲・単独曲の比較対象外です。
     </div>`;
   } else {
     const rowsPoolB = (appData.setlist || []).filter(r => r && !isSetlistRowExcluded(r) && sel.poolBForSongs.includes(r.year));
     const uniqMapB = new Map();
     rowsPoolB.forEach(r => {
-      const k = normalizeSongCrossKey(r.title);
+      const k = getUniqueSongModalKey(r);
       if (k) {
         if (!uniqMapB.has(k)) uniqMapB.set(k, []);
         uniqMapB.get(k).push(r);
@@ -1649,6 +1659,11 @@ function renderArchiveInsightsDuel(sel, matrix) {
       if (uniqMapB.has(k)) {
         sharedCnt += 1;
         sharedRows.push(...rList);
+        if (sel.yA !== sel.yB || !sel.isSingleYearB) {
+          (uniqMapB.get(k) || []).forEach(rb => {
+            if (!sharedRows.includes(rb)) sharedRows.push(rb);
+          });
+        }
       } else {
         onlyACnt += 1;
         onlyARows.push(...rList);
@@ -1661,24 +1676,28 @@ function renderArchiveInsightsDuel(sel, matrix) {
       }
     });
 
+    const sharedOpts = (sel.isSingleYearB && sel.yA === sel.yB)
+      ? {}
+      : { compareSides: { labelA: sel.labelA, yearsA: [sel.yA], labelB: sel.labelB, yearsB: sel.poolBForSongs } };
+
     const actOnlyA = onlyACnt > 0 ? regAct(() => showUniqueSongsDetailModal(`${sel.labelA}のみ歌唱（${sel.labelB}未歌唱）`, onlyARows)) : '';
-    const actShared = sharedCnt > 0 ? regAct(() => showUniqueSongsDetailModal(`${sel.labelA} ＆ ${sel.labelB} 共通歌唱曲`, sharedRows)) : '';
+    const actShared = sharedCnt > 0 ? regAct(() => showUniqueSongsDetailModal(`${sel.labelA} ＆ ${sel.labelB} 共通歌唱曲`, sharedRows, sharedOpts)) : '';
     const actOnlyB = onlyBCnt > 0 ? regAct(() => showUniqueSongsDetailModal(`${sel.labelB}のみ歌唱（${sel.labelA}未歌唱）`, onlyBRows)) : '';
 
     overlapBoxHtml = `<div class="mt-2 pt-2 sec-divider-t">
       <div class="text-[10.5px] font-bold text-slate-500 mb-1.5">レパートリー重なり（クリックで曲一覧）</div>
-      <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
-        <button type="button" ${actOnlyA ? `onclick="${actOnlyA}"` : 'disabled'} class="p-1.5 rounded-[3px] border border-rose-200/80 bg-rose-50/50 hover:bg-rose-50 ${actOnlyA ? 'cursor-pointer' : 'opacity-60'}">
-          <div class="text-[10px] font-bold text-rose-700 truncate">${escapeHtml(sel.labelA)}のみ</div>
-          <div class="font-mono font-black text-slate-900 mt-0.5">${onlyACnt}曲</div>
+      <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+        <button type="button" ${actOnlyA ? `onclick="${actOnlyA}"` : 'disabled'} class="arc-overlap-card arc-overlap-a ${actOnlyA ? 'cursor-pointer' : 'opacity-50'}">
+          <div class="text-[10px] font-bold text-rose-600 truncate">${escapeHtml(sel.labelA)}のみ</div>
+          <div class="font-mono text-xs sm:text-[13px] font-black text-slate-900 mt-0.5">${onlyACnt}曲</div>
         </button>
-        <button type="button" ${actShared ? `onclick="${actShared}"` : 'disabled'} class="p-1.5 rounded-[3px] border border-purple-200 bg-purple-50/60 hover:bg-purple-100/70 ${actShared ? 'cursor-pointer' : 'opacity-60'}">
+        <button type="button" ${actShared ? `onclick="${actShared}"` : 'disabled'} class="arc-overlap-card arc-overlap-shared ${actShared ? 'cursor-pointer' : 'opacity-50'}">
           <div class="text-[10px] font-bold text-purple-700 truncate">共通曲</div>
-          <div class="font-mono font-black text-slate-900 mt-0.5">${sharedCnt}曲</div>
+          <div class="font-mono text-xs sm:text-[13px] font-black text-slate-900 mt-0.5">${sharedCnt}曲</div>
         </button>
-        <button type="button" ${actOnlyB ? `onclick="${actOnlyB}"` : 'disabled'} class="p-1.5 rounded-[3px] border border-sky-200/80 bg-sky-50/50 hover:bg-sky-50 ${actOnlyB ? 'cursor-pointer' : 'opacity-60'}">
-          <div class="text-[10px] font-bold text-sky-700 truncate">${escapeHtml(sel.labelB)}のみ</div>
-          <div class="font-mono font-black text-slate-900 mt-0.5">${onlyBCnt}曲</div>
+        <button type="button" ${actOnlyB ? `onclick="${actOnlyB}"` : 'disabled'} class="arc-overlap-card arc-overlap-b ${actOnlyB ? 'cursor-pointer' : 'opacity-50'}">
+          <div class="text-[10px] font-bold text-sky-600 truncate">${escapeHtml(sel.labelB)}のみ</div>
+          <div class="font-mono text-xs sm:text-[13px] font-black text-slate-900 mt-0.5">${onlyBCnt}曲</div>
         </button>
       </div>
     </div>`;
@@ -2019,7 +2038,7 @@ function openArchiveStyleCategoryModal(catObj, targetYears, scopeLabel) {
       if (mode === 'setlistType') return normalizeSetlistType(r.type || '歌枠') === catObj.key;
       return (r.isOneChorus ? 'oneChorus' : 'full') === catObj.key;
     });
-    showSetlistDetailModal(`${titlePrefix} 歌唱曲一覧`, rows);
+    showUniqueSongsDetailModal(`${titlePrefix} 歌唱曲一覧`, rows);
   }
 }
 

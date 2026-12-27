@@ -948,7 +948,42 @@ function showEventDetailModal(title, list, opts = {}) {
   renderCurrentDetailModal(false);
 }
 
+function getUniqueSongModalKey(r) {
+  if (!r) return '';
+  const clean = cleanSingleLineField(r.title || '');
+  if (!clean) return '';
+  const cross = typeof normalizeSongCrossKey === 'function' ? normalizeSongCrossKey(clean) : '';
+  return cross || clean.normalize('NFKC').toLowerCase();
+}
+
+function shouldRedirectSetlistModalToUnique(title, list, opts) {
+  if (opts && (opts.backToUniqueModal || opts.forceRawRows || opts.isSingleSession)) return false;
+  const t = String(title || '');
+  if (/歌唱履歴/.test(t)) return false;
+  if (opts && Array.isArray(opts.groups) && opts.groups.length > 0) return true;
+  if (/一覧|初披露|レパートリー|共通|のみ歌唱/.test(t)) return true;
+
+  const validRows = (Array.isArray(list) ? list : []).filter(r => r && !isSetlistRowExcluded(r));
+  if (validRows.length <= 1) return false;
+
+  // 1曲のみの歌唱履歴表示か判定
+  const songKeys = new Set(validRows.map(getUniqueSongModalKey).filter(Boolean));
+  if (songKeys.size <= 1) return false;
+
+  // 単一枠（同一日付＋同一配信/LIVEタイトル）のセットリスト表示か判定
+  const sessKeys = new Set(
+    validRows.map(r => `${String(r.dateStr || '').split(' ')[0]}__${cleanSingleLineField(r.streamTitle || '')}`)
+  );
+  if (sessKeys.size <= 1) return false;
+
+  return true;
+}
+
 function showSetlistDetailModal(title, list, opts = {}) {
+  if (shouldRedirectSetlistModalToUnique(title, list, opts)) {
+    showUniqueSongsDetailModal(title, list, opts);
+    return;
+  }
   detailModalState = { kind: 'setlist', title, list: list || [], mode: '', opts: opts || {}, sortOrder: 'desc' };
   renderCurrentDetailModal(false);
 }
@@ -983,12 +1018,12 @@ function showSetlistSessionsDetailModal(title, list, opts = {}) {
   renderCurrentDetailModal(false);
 }
 
-// レパートリー・初披露・未歌唱・定番曲・レア曲クリック用：重複を除いた一意の曲リスト
-let uniqueSongsModalState = { title: '', list: [], sortMode: 'count_desc' };
+// レパートリー・初披露・共通曲・単独曲・月別/年間歌唱曲一覧すべて共通：重複を除いた一意の曲リスト（1曲1行）
+let uniqueSongsModalState = { title: '', list: [], sortMode: 'count_desc', opts: {} };
 
 function setUniqueSongsModalSort(mode) {
   uniqueSongsModalState.sortMode = mode;
-  renderUniqueSongsDetailModal();
+  renderUniqueSongsDetailModal(true);
 }
 
 function toggleUniqueSongsModalDateSort() {
@@ -999,99 +1034,273 @@ function toggleUniqueSongsModalCountSort() {
   setUniqueSongsModalSort(uniqueSongsModalState.sortMode === 'count_desc' ? 'count_asc' : 'count_desc');
 }
 
-function openUniqueModalSongHistory(songTitle) {
-  const rows = (window._uniqueModalMap && window._uniqueModalMap[songTitle]) || [];
-  showSetlistDetailModal(`「${songTitle}」歌唱履歴`, rows, { backToUniqueModal: true });
+function openUniqueModalSongHistory(songKeyOrTitle) {
+  const entry = (window._uniqueModalEntryMap && window._uniqueModalEntryMap[songKeyOrTitle]) || null;
+  if (entry) {
+    showSetlistDetailModal(`「${entry.songTitle}」歌唱履歴`, entry.rows, { backToUniqueModal: true });
+    return;
+  }
+  const rows = (window._uniqueModalMap && window._uniqueModalMap[songKeyOrTitle]) || [];
+  showSetlistDetailModal(`「${songKeyOrTitle}」歌唱履歴`, rows, { backToUniqueModal: true });
 }
 
-function showUniqueSongsDetailModal(title, list) {
-  uniqueSongsModalState = { title, list: list || [], sortMode: 'count_desc' };
-  renderUniqueSongsDetailModal();
-}
+function buildDeduplicatedSongEntries(rawList, sortMode, compareSides = null) {
+  const validRows = (Array.isArray(rawList) ? rawList : []).filter(r => r && !isSetlistRowExcluded(r));
+  const byKey = new Map();
 
-function renderUniqueSongsDetailModal() {
-  const { title, list } = uniqueSongsModalState;
-  const sortMode = uniqueSongsModalState.sortMode === 'count' ? 'count_desc' : (uniqueSongsModalState.sortMode || 'count_desc');
-  const map = {};
-  (list || []).forEach(r => {
-    const k = String(r.title || '').trim();
-    if (!k) return;
-    if (!map[k]) map[k] = [];
-    map[k].push(r);
+  validRows.forEach(r => {
+    const key = getUniqueSongModalKey(r);
+    if (!key) return;
+    if (!byKey.has(key)) {
+      byKey.set(key, { key, rows: [], titleFreq: {} });
+    }
+    const bucket = byKey.get(key);
+    bucket.rows.push(r);
+    const cleanT = cleanSingleLineField(r.title || '');
+    if (cleanT) {
+      bucket.titleFreq[cleanT] = (bucket.titleFreq[cleanT] || 0) + 1;
+    }
   });
-  window._uniqueModalMap = map;
 
-  const entries = Object.entries(map).map(([songTitle, rows]) => {
-    const latest = rows.slice().sort((a, b) => b.sortKey.localeCompare(a.sortKey))[0];
-    return { songTitle, rows, latest };
+  const ySetA = (compareSides && Array.isArray(compareSides.yearsA)) ? new Set(compareSides.yearsA.map(Number)) : null;
+  const ySetB = (compareSides && Array.isArray(compareSides.yearsB)) ? new Set(compareSides.yearsB.map(Number)) : null;
+
+  const entries = Array.from(byKey.values()).map(bucket => {
+    const sortedDesc = bucket.rows.slice().sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || '')));
+    const latest = sortedDesc[0];
+    const bestTitle = Object.entries(bucket.titleFreq)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))[0];
+    const songTitle = (bestTitle && bestTitle[0]) || cleanSingleLineField((latest && latest.title) || '(無題)');
+    const cntA = ySetA ? bucket.rows.filter(r => ySetA.has(Number(r.year))).length : 0;
+    const cntB = ySetB ? bucket.rows.filter(r => ySetB.has(Number(r.year))).length : 0;
+    return {
+      key: bucket.key,
+      songTitle,
+      rows: bucket.rows,
+      latest,
+      cntA,
+      cntB
+    };
   });
 
   entries.sort((a, b) => {
-    if (sortMode === 'count_asc') return a.rows.length - b.rows.length || b.latest.sortKey.localeCompare(a.latest.sortKey) || a.songTitle.localeCompare(b.songTitle, 'ja');
-    if (sortMode === 'date_desc') return b.latest.sortKey.localeCompare(a.latest.sortKey) || b.rows.length - a.rows.length || a.songTitle.localeCompare(b.songTitle, 'ja');
-    if (sortMode === 'date_asc') return a.latest.sortKey.localeCompare(b.latest.sortKey) || b.rows.length - a.rows.length || a.songTitle.localeCompare(b.songTitle, 'ja');
-    return b.rows.length - a.rows.length || b.latest.sortKey.localeCompare(a.latest.sortKey) || a.songTitle.localeCompare(b.songTitle, 'ja');
+    const latestA = String((a.latest && a.latest.sortKey) || '');
+    const latestB = String((b.latest && b.latest.sortKey) || '');
+    if (sortMode === 'count_asc') {
+      return a.rows.length - b.rows.length || latestB.localeCompare(latestA) || a.songTitle.localeCompare(b.songTitle, 'ja');
+    }
+    if (sortMode === 'date_desc') {
+      return latestB.localeCompare(latestA) || b.rows.length - a.rows.length || a.songTitle.localeCompare(b.songTitle, 'ja');
+    }
+    if (sortMode === 'date_asc') {
+      return latestA.localeCompare(latestB) || b.rows.length - a.rows.length || a.songTitle.localeCompare(b.songTitle, 'ja');
+    }
+    return b.rows.length - a.rows.length || (b.cntA - a.cntA) || latestB.localeCompare(latestA) || a.songTitle.localeCompare(b.songTitle, 'ja');
   });
+
+  return { entries, validRowsCount: validRows.length };
+}
+
+function showUniqueSongsDetailModal(title, list, opts = {}) {
+  const defaultSort = (opts && opts.defaultSort) ? opts.defaultSort : 'count_desc';
+  uniqueSongsModalState = { title, list: list || [], sortMode: defaultSort, opts: opts || {} };
+  renderUniqueSongsDetailModal(false);
+}
+
+function renderUniqueSongsDetailModal(skipAutoScroll = false) {
+  const { title, list, opts } = uniqueSongsModalState;
+  const sortMode = uniqueSongsModalState.sortMode === 'count' ? 'count_desc' : (uniqueSongsModalState.sortMode || 'count_desc');
+  const compareSides = (opts && opts.compareSides) ? opts.compareSides : null;
+  const hasGroups = !!(opts && Array.isArray(opts.groups) && opts.groups.some(g => g && Array.isArray(g.items) && g.items.length > 0));
+  const focusLabel = (opts && opts.focusLabel) ? String(opts.focusLabel) : '';
 
   const dateArrow = sortMode === 'date_desc' ? ' ↓' : (sortMode === 'date_asc' ? ' ↑' : ' ⇅');
   const countArrow = sortMode === 'count_desc' ? ' ↓' : (sortMode === 'count_asc' ? ' ↑' : ' ⇅');
 
+  window._uniqueModalMap = {};
+  window._uniqueModalEntryMap = {};
+
+  const buildSortSegHtml = () => `<div class="seg-wrap-sm">
+    <button type="button" onclick="setUniqueSongsModalSort('count_desc')" class="${sortMode === 'count_desc' ? 'seg-sm-on' : 'seg-sm-off'}">回数：多い順</button>
+    <button type="button" onclick="setUniqueSongsModalSort('count_asc')" class="${sortMode === 'count_asc' ? 'seg-sm-on' : 'seg-sm-off'}">回数：少ない順</button>
+    <button type="button" onclick="setUniqueSongsModalSort('date_desc')" class="${sortMode === 'date_desc' ? 'seg-sm-on' : 'seg-sm-off'}">最終歌唱日：新しい順</button>
+    <button type="button" onclick="setUniqueSongsModalSort('date_asc')" class="${sortMode === 'date_asc' ? 'seg-sm-on' : 'seg-sm-off'}">最終歌唱日：古い順</button>
+  </div>`;
+
+  const renderUniqueTableHtml = (entries, scopePrefix = '') => {
+    if (!entries.length) {
+      return '<div class="py-6 text-center text-slate-400">該当する曲がありません</div>';
+    }
+    const showCollabCol = entries.some(({ rows }) => rows.some(r => r && String(r.collab || '').trim() !== ''));
+    const countColHeader = compareSides
+      ? `回数（<span class="text-rose-600">${escapeHtml(compareSides.labelA)}</span> / <span class="text-sky-600">${escapeHtml(compareSides.labelB)}</span>）${countArrow}`
+      : `回数${countArrow}`;
+
+    return `<div class="overflow-x-auto custom-scroll">
+      <table class="detail-modal-table w-full text-left">
+        <thead class="text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+          <tr>
+            <th class="py-1.5 px-2">曲名</th>
+            <th class="py-1.5 px-2 text-center cursor-pointer hover:bg-purple-100 select-none" onclick="toggleUniqueSongsModalCountSort()">${countColHeader}</th>
+            ${showCollabCol ? '<th class="py-1.5 px-2">コラボ</th>' : ''}
+            <th class="py-1.5 px-2">種別内訳</th>
+            <th class="py-1.5 px-2 text-right cursor-pointer hover:bg-purple-100 select-none" onclick="toggleUniqueSongsModalDateSort()">最終歌唱日${dateArrow}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${entries.map(entry => {
+            const { songTitle, rows, latest, cntA, cntB } = entry;
+            const lookupKey = scopePrefix ? `${scopePrefix}__${entry.key}` : entry.key;
+            window._uniqueModalEntryMap[lookupKey] = entry;
+            window._uniqueModalMap[songTitle] = rows;
+
+            const typeCounts = {};
+            rows.forEach(r => {
+              const tp = normalizeSetlistType(r.type);
+              typeCounts[tp] = (typeCounts[tp] || 0) + 1;
+            });
+            const badgesHtml = Object.entries(typeCounts)
+              .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
+              .map(([tp, cnt]) => `${renderColoredBadge(tp, getSetlistTypeColor(tp))}<span class="text-[10px] font-mono text-slate-500 ml-0.5">${cnt}</span>`)
+              .join('<span class="mx-1.5 text-slate-300">/</span>');
+            const safeLookup = escapeJsAttr(lookupKey);
+            const oneCnt = rows.filter(r => r && r.isOneChorus).length;
+            const oneBadge = oneCnt === 0 ? '' : (oneCnt === rows.length ? renderOneChorusBadge(true) : renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`));
+            const collabs = [];
+            rows.forEach(r => {
+              if (r && r.collab) {
+                splitPersonNames(r.collab).forEach(n => {
+                  if (n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim()) && !collabs.includes(n.trim())) collabs.push(n.trim());
+                });
+              }
+            });
+
+            const countCellHtml = compareSides
+              ? `<span class="text-rose-600">×${cntA}</span><span class="mx-1 text-slate-400 font-normal">/</span><span class="text-sky-600">×${cntB}</span>`
+              : `×${rows.length}`;
+
+            return `<tr onclick="openUniqueModalSongHistory('${safeLookup}')" class="hover:bg-purple-50/50 cursor-pointer">
+              <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <div class="detail-title-clamp">${escapeHtml(normalizeOneLineText(songTitle))}</div>
+                  ${oneBadge}
+                </div>
+              </td>
+              <td class="py-1.5 px-2 text-center font-mono font-bold text-purple-700 whitespace-nowrap">${countCellHtml}</td>
+              ${showCollabCol ? `<td class="py-1.5 px-2 whitespace-nowrap">${collabs.length ? `<span class="text-slate-600">${escapeHtml(collabs.join(', '))}</span>` : '<span class="text-slate-300">-</span>'}</td>` : ''}
+              <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex items-center flex-nowrap">${badgesHtml}</div></td>
+              <td class="py-1.5 px-2 font-mono text-right text-slate-500 whitespace-nowrap">${escapeHtml((latest && latest.dateStr) || '')}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  };
+
+  if (hasGroups) {
+    const activeGroups = opts.groups
+      .map((g, gIdx) => {
+        const built = buildDeduplicatedSongEntries((g && g.items) || [], sortMode, null);
+        return {
+          ...g,
+          gIdx,
+          entries: built.entries,
+          validRowsCount: built.validRowsCount
+        };
+      })
+      .filter(g => g.entries.length > 0);
+
+    if (!activeGroups.length) {
+      openDetailModal(title, '0曲', '<div class="py-8 text-center text-slate-400">該当する曲がありません</div>');
+      return;
+    }
+
+    const focusIdx = focusLabel ? activeGroups.findIndex(g => g.label === focusLabel) : -1;
+    const fmtGrpBadge = g => g.validRowsCount > g.entries.length
+      ? `${g.entries.length}曲（延べ${g.validRowsCount}回）`
+      : `${g.entries.length}曲`;
+
+    const navBtnsHtml = activeGroups.length > 1
+      ? activeGroups.map((g, idx) => {
+          const dotCol = getModalDisplayColor(g.color || '#9333ea');
+          const txtCol = getReadableTagTextColor(g.color || '#9333ea');
+          const isFocus = idx === focusIdx;
+          const bdrStyle = isFocus ? `border-bottom:2px solid ${dotCol};` : 'border-bottom:2px solid transparent;';
+          return `<button type="button" onclick="scrollToDetailModalGroup(${idx}, true)" class="inline-flex items-center gap-1.5 px-1.5 py-1 text-[11px] font-bold hover:opacity-80 cursor-pointer whitespace-nowrap" style="color:${txtCol}; ${bdrStyle}">
+            <span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span>
+            <span>${escapeHtml(g.label)}</span>
+            <span class="font-mono text-slate-500">${escapeHtml(fmtGrpBadge(g))}</span>
+          </button>`;
+        }).join('')
+      : '<span class="text-[11px] text-slate-400">行をクリックすると歌唱履歴を表示します</span>';
+
+    const toolbarHtml = `<div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 sec-divider-b">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">${navBtnsHtml}</div>
+      ${buildSortSegHtml()}
+    </div>`;
+
+    const sectionsHtml = activeGroups.map((g, idx) => {
+      const dotCol = getModalDisplayColor(g.color || '#9333ea');
+      const txtCol = getReadableTagTextColor(g.color || '#9333ea');
+      return `<div id="detailModalGroup-${idx}" class="space-y-1.5">
+        <div class="flex items-baseline justify-between gap-2 pb-1.5 sec-divider-b">
+          <span class="inline-flex items-center gap-2 text-xs font-bold min-w-0" style="color:${txtCol};">
+            <span class="w-1 h-3.5 rounded-[1px] shrink-0" style="background-color:${dotCol};"></span>
+            <span class="truncate">${escapeHtml(g.label)}</span>
+          </span>
+          <span class="text-[11px] font-bold font-mono text-slate-500 whitespace-nowrap shrink-0">${escapeHtml(fmtGrpBadge(g))}</span>
+        </div>
+        <div class="sec-table-wrap">${renderUniqueTableHtml(g.entries, `grp${idx}`)}</div>
+      </div>`;
+    }).join('');
+
+    const pooledAll = buildDeduplicatedSongEntries(activeGroups.flatMap(g => g.items || []), sortMode, null);
+    openDetailModal(
+      title,
+      `${pooledAll.entries.length}曲（${activeGroups.length}区分・延べ${pooledAll.validRowsCount}回）`,
+      `${toolbarHtml}<div class="space-y-6">${sectionsHtml}</div>`
+    );
+
+    if (!skipAutoScroll) {
+      const bodyEl = document.getElementById('detailModalBody');
+      if (bodyEl) bodyEl.scrollTop = 0;
+      if (focusIdx >= 0) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            scrollToDetailModalGroup(focusIdx, true);
+          });
+        });
+      }
+    }
+    return;
+  }
+
+  const { entries, validRowsCount } = buildDeduplicatedSongEntries(list, sortMode, compareSides);
   const toolbarHtml = entries.length
     ? `<div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <span class="text-[11px] text-slate-400">行をクリックすると歌唱履歴を表示します</span>
-        <div class="seg-wrap-sm">
-          <button type="button" onclick="setUniqueSongsModalSort('count_desc')" class="${sortMode === 'count_desc' ? 'seg-sm-on' : 'seg-sm-off'}">回数：多い順</button>
-          <button type="button" onclick="setUniqueSongsModalSort('count_asc')" class="${sortMode === 'count_asc' ? 'seg-sm-on' : 'seg-sm-off'}">回数：少ない順</button>
-          <button type="button" onclick="setUniqueSongsModalSort('date_desc')" class="${sortMode === 'date_desc' ? 'seg-sm-on' : 'seg-sm-off'}">最終歌唱日：新しい順</button>
-          <button type="button" onclick="setUniqueSongsModalSort('date_asc')" class="${sortMode === 'date_asc' ? 'seg-sm-on' : 'seg-sm-off'}">最終歌唱日：古い順</button>
-        </div>
+        ${buildSortSegHtml()}
       </div>`
     : '';
 
-  const showCollabCol = entries.some(({ rows }) => rows.some(r => r && String(r.collab || '').trim() !== ''));
   const html = entries.length
-    ? `${toolbarHtml}<div class="sec-table-wrap overflow-x-auto custom-scroll">
-        <table class="detail-modal-table w-full text-left">
-          <thead class="text-purple-950 sticky top-0 z-10 whitespace-nowrap">
-            <tr>
-              <th class="py-1.5 px-2">曲名</th>
-              <th class="py-1.5 px-2 text-center cursor-pointer hover:bg-purple-100 select-none" onclick="toggleUniqueSongsModalCountSort()">回数${countArrow}</th>
-              ${showCollabCol ? '<th class="py-1.5 px-2">コラボ</th>' : ''}
-              <th class="py-1.5 px-2">種別内訳</th>
-              <th class="py-1.5 px-2 text-right cursor-pointer hover:bg-purple-100 select-none" onclick="toggleUniqueSongsModalDateSort()">最終歌唱日${dateArrow}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${entries.map(({ songTitle, rows, latest }) => {
-              const typeCounts = {};
-              rows.forEach(r => { const tp = normalizeSetlistType(r.type); typeCounts[tp] = (typeCounts[tp] || 0) + 1; });
-              const badgesHtml = Object.entries(typeCounts)
-                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
-                .map(([tp, cnt]) => `${renderColoredBadge(tp, getSetlistTypeColor(tp))}<span class="text-[10px] font-mono text-slate-500 ml-0.5">${cnt}</span>`)
-                .join('<span class="mx-1.5 text-slate-300">/</span>');
-              const safeJs = escapeJsAttr(songTitle);
-              const oneCnt = rows.filter(r => r && r.isOneChorus).length;
-              const oneBadge = oneCnt === 0 ? '' : (oneCnt === rows.length ? renderOneChorusBadge(true) : renderOneChorusBadge(true, `ワンコーラス×${oneCnt}`));
-              const collabs = [];
-              rows.forEach(r => { if (r && r.collab) splitPersonNames(r.collab).forEach(n => { if (n && !collabs.includes(n)) collabs.push(n); }); });
-              return `<tr onclick="openUniqueModalSongHistory('${safeJs}')" class="hover:bg-purple-50/50 cursor-pointer">
-                <td class="py-1.5 px-2 detail-title-cell font-bold text-slate-800">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <div class="detail-title-clamp">${escapeHtml(normalizeOneLineText(songTitle))}</div>
-                    ${oneBadge}
-                  </div>
-                </td>
-                <td class="py-1.5 px-2 text-center font-mono font-bold text-purple-700 whitespace-nowrap">×${rows.length}</td>
-                ${showCollabCol ? `<td class="py-1.5 px-2 whitespace-nowrap">${collabs.length ? `<span class="text-slate-600">${escapeHtml(collabs.join(', '))}</span>` : '<span class="text-slate-300">-</span>'}</td>` : ''}
-                <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex items-center flex-nowrap">${badgesHtml}</div></td>
-                <td class="py-1.5 px-2 font-mono text-right text-slate-500 whitespace-nowrap">${escapeHtml(latest.dateStr)}</td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>`
+    ? `${toolbarHtml}<div class="sec-table-wrap">${renderUniqueTableHtml(entries, '')}</div>`
     : '<div class="py-8 text-center text-slate-400">該当する曲がありません</div>';
-  openDetailModal(title, `${entries.length}曲（延べ ${list.length}回）`, html);
+
+  let headerCountStr = `${entries.length}曲（延べ ${validRowsCount}回）`;
+  if (compareSides) {
+    const sumA = entries.reduce((acc, e) => acc + e.cntA, 0);
+    const sumB = entries.reduce((acc, e) => acc + e.cntB, 0);
+    headerCountStr = `${entries.length}曲（${compareSides.labelA} 延べ${sumA}回 ／ ${compareSides.labelB} 延べ${sumB}回）`;
+  } else if (validRowsCount === entries.length) {
+    headerCountStr = `${entries.length}曲`;
+  }
+
+  openDetailModal(title, headerCountStr, html);
+  if (!skipAutoScroll) {
+    const bodyEl = document.getElementById('detailModalBody');
+    if (bodyEl) bodyEl.scrollTop = 0;
+  }
 }
 
 let currentEditThumbValue = '';
