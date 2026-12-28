@@ -260,7 +260,12 @@
           pairs.push(['subch', ytSubExternalChannelFilter]);
         }
       }
-      if (ytKindFilter && ytKindFilter !== 'all') pairs.push(['kind', ytKindFilter]);
+      if (typeof selectedYoutubeKinds !== 'undefined' && selectedYoutubeKinds.size > 0) {
+        pairs.push(['kind', Array.from(selectedYoutubeKinds).join(',')]);
+      } else if (ytKindFilter && ytKindFilter !== 'all') {
+        pairs.push(['kind', ytKindFilter]);
+      }
+      if (ytViewMode === 'list') pairs.push(['view', 'list']);
     } else if (tab === 'singing') {
       if (setlistAnalyticsScope && setlistAnalyticsScope !== 'stream') pairs.push(['scope', setlistAnalyticsScope]);
       if (setlistDisplayMode && setlistDisplayMode !== 'unique') pairs.push(['mode', setlistDisplayMode]);
@@ -557,7 +562,14 @@
       if (typeof ytSubExternalChannelFilter !== 'undefined') {
         ytSubExternalChannelFilter = (ytChannelFilter === 'other' && params.subch) ? params.subch : 'all';
       }
-      ytKindFilter = ['all', '動画', 'Teaser', 'Short'].includes(params.kind) ? params.kind : 'all';
+      if (typeof selectedYoutubeKinds !== 'undefined') {
+        selectedYoutubeKinds.clear();
+        if (params.kind && params.kind !== 'all') {
+          String(params.kind).split(',').map(s => s.trim()).filter(Boolean).forEach(k => selectedYoutubeKinds.add(k));
+        }
+      }
+      ytKindFilter = (params.kind && params.kind !== 'all' && !String(params.kind).includes(',')) ? params.kind : 'all';
+      ytViewMode = params.view === 'list' ? 'list' : 'gallery';
     } else if (targetTab === 'singing') {
       setlistAnalyticsScope = ['stream', 'live_all', 'live_solo', 'live_comp', 'all'].includes(params.scope) ? params.scope : 'stream';
       setlistDisplayMode = ['unique', 'all', 'unsung'].includes(params.mode) ? params.mode : 'unique';
@@ -726,6 +738,10 @@
     'setYoutubeChannelFilter',
     'setYoutubeExternalSubFilter',
     'setYoutubeKindFilter',
+    'setYoutubeViewMode',
+    'toggleYoutubeKindOption',
+    'selectAllYoutubeKinds',
+    'clearYoutubeKinds',
     'setSetlistAnalyticsScope',
     'setSetlistMode',
     'setMusicViewMode',

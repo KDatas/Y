@@ -64,7 +64,8 @@ let releaseJacketCols = 5;           // 4 (大) | 5 (中・デフォ) | 6 (小)
 let releaseTypeFilter = 'all';
 let ytPeriodScope = 'all';           // 'year' (対象年連動) | 'all' (全期間・過去動画も一覧しやすいよう初期値は全期間)
 let ytChannelFilter = 'all';         // 'all' | '雪見サブ' | 'モノパレ' | 'モノパレサブ' | 'other' | 個別外部チャンネル名
-let ytKindFilter = 'all';            // 'all' | '動画' | 'Teaser' | 'Short'
+let ytKindFilter = 'all';            // 旧単一指定との互換用
+let selectedYoutubeKinds = new Set();// Youtube種別チェックボックス複数選択（空＝全表示）
 let ytMonthFilter = 'all';
 let ytViewMode = 'gallery';          // 'gallery' | 'list'
 let ytGalleryCols = 5;               // 4 (大) | 5 (中) | 6 (小)
@@ -157,19 +158,60 @@ function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
       }
     });
 
+    const byUrl = new Map();
+    localStreams.forEach(ls => {
+      const lu = ls && typeof ls.url === 'string' ? ls.url.trim() : '';
+      if (lu) byUrl.set(lu, ls);
+    });
+
     hostedStreams.forEach(hs => {
       if (!hs || typeof hs !== 'object') return;
       const hUrl = typeof hs.url === 'string' ? hs.url.trim() : '';
-      if (!hUrl) return;
       const sk = String(hs.sortKey || '');
       const nt = normKeyTitle(hs.title);
       const loc =
         (hs._uid && byUid.get(String(hs._uid))) ||
+        (hUrl && byUrl.get(hUrl)) ||
         (sk && nt && bySkTitle.get(`${sk}__${nt}`)) ||
         (sk && bySkCounts.get(sk) === 1 ? bySkSingle.get(sk) : null);
-      if (loc && !String(loc.url || '').trim()) {
-        loc.url = hUrl;
-        merged += 1;
+      if (loc) {
+        if (hUrl && !String(loc.url || '').trim()) {
+          loc.url = hUrl;
+          merged += 1;
+        }
+        const hSec = Number(hs.seconds) || 0;
+        const lSec = Number(loc.seconds) || 0;
+        if (hSec > 0 && lSec === 0) {
+          loc.year = hs.year;
+          loc.month = hs.month;
+          loc.day = hs.day;
+          loc.hour = hs.hour;
+          loc.dow = hs.dow;
+          loc.dateStr = hs.dateStr;
+          loc.sortKey = hs.sortKey;
+          loc.seconds = hs.seconds;
+          loc.hours = hs.hours;
+          merged += 1;
+        }
+      } else if (hUrl) {
+        const phIdx = localStreams.findIndex(ls =>
+          ls && (Number(ls.seconds) || 0) === 0 && !String(ls.url || '').trim() &&
+          String(ls.sortKey || '').slice(0, 8) === sk.slice(0, 8) &&
+          normKeyTitle(ls.title) === nt
+        );
+        if (phIdx >= 0) {
+          const ph = localStreams[phIdx];
+          ph.year = hs.year; ph.month = hs.month; ph.day = hs.day; ph.hour = hs.hour; ph.dow = hs.dow;
+          ph.dateStr = hs.dateStr; ph.sortKey = hs.sortKey;
+          ph.seconds = hs.seconds; ph.hours = hs.hours; ph.url = hUrl;
+          merged += 1;
+        } else {
+          localStreams.push(hs);
+          if (hs._uid) byUid.set(String(hs._uid), hs);
+          byUrl.set(hUrl, hs);
+          if (targetData.loadedFlags) targetData.loadedFlags.streaming = true;
+          merged += 1;
+        }
       }
     });
   }
@@ -194,6 +236,18 @@ function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
       }
     });
   });
+
+  if (hostedData.songMeta && typeof hostedData.songMeta === 'object' && !Array.isArray(hostedData.songMeta)) {
+    if (!targetData.songMeta || typeof targetData.songMeta !== 'object' || Array.isArray(targetData.songMeta)) {
+      targetData.songMeta = {};
+    }
+    Object.entries(hostedData.songMeta).forEach(([k, v]) => {
+      if (k && v && !targetData.songMeta[k]) {
+        targetData.songMeta[k] = v;
+        merged += 1;
+      }
+    });
+  }
 
   return merged;
 }
@@ -311,11 +365,12 @@ async function syncYoutubeFromHostedJsonIfRicher() {
 
     let changed = 0;
 
-    // 1) Full動画・Short動画：bat実行で補完された投稿時刻 (HH:MM) を localStorage 側へ自動同期
-    [['fullVideos', 'fv'], ['shortVideos', 'sv']].forEach(([colKey]) => {
+    // 1) Full動画・Short動画：bat実行で新規追加された動画 ＆ 投稿時刻 (HH:MM) ＆ Full関連昇格を localStorage 側へ自動同期
+    [['fullVideos', 'song'], ['shortVideos', 'short']].forEach(([colKey, flagKey]) => {
       const hostedArr = Array.isArray(hosted[colKey]) ? hosted[colKey] : [];
-      const localArr = Array.isArray(appData[colKey]) ? appData[colKey] : [];
-      if (!hostedArr.length || !localArr.length) return;
+      if (!hostedArr.length) return;
+      if (!Array.isArray(appData[colKey])) appData[colKey] = [];
+      const localArr = appData[colKey];
       const localMap = new Map();
       localArr.forEach(lv => {
         const k = getVideoIdentityKey(lv);
@@ -323,12 +378,18 @@ async function syncYoutubeFromHostedJsonIfRicher() {
       });
       hostedArr.forEach(hv => {
         if (!hv || typeof hv !== 'object') return;
+        const k = getVideoIdentityKey(hv);
+        const loc = k ? localMap.get(k) : null;
+        if (!loc) {
+          localArr.push(hv);
+          if (k) localMap.set(k, hv);
+          if (appData.loadedFlags) appData.loadedFlags[flagKey] = true;
+          changed += 1;
+          return;
+        }
         const hTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(hv) : '';
-        if (!hTime) return;
-        const loc = localMap.get(getVideoIdentityKey(hv));
-        if (!loc) return;
         const lTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(loc) : '';
-        if (!lTime) {
+        if (hTime && !lTime) {
           if (hv.year && hv.month && hv.day) {
             loc.year = hv.year;
             loc.month = hv.month;
@@ -336,6 +397,14 @@ async function syncYoutubeFromHostedJsonIfRicher() {
           }
           loc.time = hTime;
           if (typeof syncVideoDateTimeFields === 'function') syncVideoDateTimeFields(loc);
+          changed += 1;
+        }
+        if (colKey === 'shortVideos' && hv.category === 'Full関連' && loc.category === 'Shortのみ') {
+          loc.category = 'Full関連';
+          changed += 1;
+        }
+        if (hv.origUrl && !loc.origUrl) {
+          loc.origUrl = hv.origUrl;
           changed += 1;
         }
       });
@@ -823,6 +892,20 @@ async function saveToProjectFolder() {
         if (hRes.ok) {
           const diskJson = await hRes.json();
           mergeStreamAndRecordUrlsFromHosted(appData, diskJson);
+          [['fullVideos', 'song'], ['shortVideos', 'short']].forEach(([colKey, flagKey]) => {
+            const dArr = Array.isArray(diskJson[colKey]) ? diskJson[colKey] : [];
+            if (!dArr.length) return;
+            if (!Array.isArray(appData[colKey])) appData[colKey] = [];
+            const existIds = new Set(appData[colKey].map(v => (typeof extractYouTubeVideoId === 'function' && extractYouTubeVideoId(v && v.url)) || (v && v._uid) || '').filter(Boolean));
+            dArr.forEach(dv => {
+              const key = (typeof extractYouTubeVideoId === 'function' && extractYouTubeVideoId(dv && dv.url)) || (dv && dv._uid) || '';
+              if (dv && key && !existIds.has(key)) {
+                appData[colKey].push(dv);
+                existIds.add(key);
+                if (appData.loadedFlags) appData.loadedFlags[flagKey] = true;
+              }
+            });
+          });
         }
       } catch (e) {}
     }
