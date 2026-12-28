@@ -5,7 +5,6 @@ let streamBottomFrameMode = 'log';     // 'log' (配信ログ) | 'series' (ゲ�
 let streamSeriesPeriodScope = 'all';   // 'all' (年またぎシリーズも通算集計) | 'year' (対象年のみ)
 let streamSeriesCatFilter = 'all';     // 'all' | 'game' | 'project'
 let streamSeriesSortMode = 'latest';   // 'latest' | 'hours' | 'count' | 'first' | 'name'
-let streamSeriesIncludeSingle = false; // 単発(1枠のみ)のゲームも含めて表示するか
 
 // 作品名ではない汎用装飾ブラケット
 const GENERIC_BRACKET_RE = /^(?:初見(?:プレイ)?|完全初見(?:プレイ)?|ネタバレ注意|超ネタバレ注意|閲覧注意|超閲覧注意|グロ注意|音量注意|逆音量注意|放送事故(?:注意|確定)?|カメラ|カメラ有|カメラ枠|手元|手元カメラ|手元カメラあり|実写|顔出し|全顔出し!?|緊急(?:企画|検証|検証企画|ミッション)?|検証企画|誕生日緊急企画|伝説|伝説の企画|神回|本気(?:プレイ)?|真剣(?:勝負)?|初心者|初案件|初協力|協力\??|視聴者参加型|リスナー参加型|１次抽選最終日.*|1次抽選終了間近.*|GW最終日|クリスマス特別編|新春|久々|悲報|朗報|超マジ|嘘じゃない|忖度無し|賛否両論|コメント大荒れ|情報持出厳禁|録画.*|削除済|残業|飯テロ|雪虐|癒し|共感性羞恥|黒歴史|棚上げ|買うか買われるか|破産確定|総額.*|あげゆき.*|くりのきみえる|あおふぉるゆき.*|モノパレ.*|BURST.*|雪見視点|雪見さんコラボ|ゲスト.*)$/i;
@@ -128,13 +127,13 @@ function inferAutoStreamSeriesCandidate(streamObj) {
     if (bTxt && !GENERIC_BRACKET_RE.test(bTxt)) {
       const cleanedB = bTxt.replace(/\s*(?:[#＃]\s*[0-9０-９]+|part\s*\d+)$/i, '').trim();
       if (cleanedB.length >= 2) {
-        return { name: cleanedB, category: cat, isCurated: false, hasEpMarker, isStandaloneCandidate: !hasEpMarker };
+        return { name: cleanedB, category: cat, isCurated: false, hasEpMarker };
       }
     }
   }
 
   if (!hasEpMarker) {
-    return isGameTag ? { name: rawTitle, category: 'game', isCurated: false, isStandaloneCandidate: true } : null;
+    return isGameTag ? { name: rawTitle, category: 'game', isCurated: false } : null;
   }
 
   const base = rawTitle
@@ -142,6 +141,7 @@ function inferAutoStreamSeriesCandidate(streamObj) {
     .replace(/\s*(?:[#＃]\s*(?:[0-9０-９]{1,3}|特別編|おまけ).*)$/i, '')
     .replace(/\s*(?:\bpart\s*[0-9０-９]{1,2}\b.*)$/i, '')
     .replace(/\s*(?:第[0-9０-９一二三四五六七八九十]+(?:話|回|幕).*)$/i, '')
+    .replace(/\s*(?:その[0-9０-９①-⑳]+.*)$/i, '')
     .replace(/\s*(?:\(続\)|（続）|※ネタバレ注意).*$/i, '')
     .trim();
 
@@ -149,8 +149,8 @@ function inferAutoStreamSeriesCandidate(streamObj) {
   return { name: base, category: cat, isCurated: false, hasEpMarker: true };
 }
 
-// 1件の配信に対して最終的なシリーズ情報（手動上書き ＞ シリーズ名統合メタ ＞ 自動判定）を解決
-function resolveEffectiveStreamSeriesInfo(streamObj, autoFreqMap = null, allowSingle = false) {
+// 1件の配信が「シリーズ」か「それ以外（null）」かを判定（自動判定は全期間2枠以上のみシリーズとする）
+function resolveEffectiveStreamSeriesInfo(streamObj, autoFreqMap = null) {
   if (!streamObj || streamObj.seriesExcluded) return null;
   const metaStore = ensureStreamSeriesMetaStore();
 
@@ -162,7 +162,7 @@ function resolveEffectiveStreamSeriesInfo(streamObj, autoFreqMap = null, allowSi
     if (fMeta.hidden) return null;
     const defCat = (Array.isArray(streamObj.tags) && streamObj.tags.includes('ゲーム')) ? 'game' : 'project';
     const cat = streamObj.seriesCat || fMeta.category || defCat;
-    return { name: finalName, category: cat === 'game' ? 'game' : 'project', isManual: true };
+    return { name: finalName, category: cat === 'game' ? 'game' : 'project', isManual: true, isDirectManual: true };
   }
 
   const autoCand = inferAutoStreamSeriesCandidate(streamObj);
@@ -173,19 +173,19 @@ function resolveEffectiveStreamSeriesInfo(streamObj, autoFreqMap = null, allowSi
   const fMeta = metaStore[finalName] || cMeta;
   if (fMeta.hidden) return null;
 
-  const hasMetaOverride = !!(cMeta.renamedTo || fMeta.category);
-  if (!autoCand.isCurated && autoCand.isStandaloneCandidate && !hasMetaOverride && autoFreqMap && !allowSingle) {
-    const k = normalizeSeriesCompareKey(finalName);
-    if ((autoFreqMap.get(k) || 0) < 2) {
-      return null;
-    }
+  const freqMap = autoFreqMap || buildGlobalStreamSeriesAutoFreqMap();
+  const k = normalizeSeriesCompareKey(finalName);
+  if ((freqMap.get(k) || 0) < 2) {
+    return null;
   }
 
+  const hasMetaOverride = !!(cMeta.renamedTo || fMeta.category);
   const cat = fMeta.category || autoCand.category || 'project';
   return {
     name: finalName,
     category: cat === 'game' ? 'game' : 'project',
     isManual: hasMetaOverride,
+    isDirectManual: false,
     isCurated: !!autoCand.isCurated
   };
 }
@@ -225,7 +225,6 @@ function buildGlobalStreamSeriesAutoFreqMap() {
 // リンク合算（linkId）を考慮した配信セッション単位でシリーズ一覧を構築
 function buildStreamSeriesCatalog(opts = {}) {
   const scope = opts.scope || streamSeriesPeriodScope || 'all';
-  const includeSingle = typeof opts.includeSingle === 'boolean' ? opts.includeSingle : streamSeriesIncludeSingle;
   const rawStreams = (appData && Array.isArray(appData.streams)) ? appData.streams : [];
 
   const byLink = new Map();
@@ -320,7 +319,7 @@ function buildStreamSeriesCatalog(opts = {}) {
 
   const seriesMap = new Map();
   scopedSessions.forEach(sess => {
-    const info = resolveEffectiveStreamSeriesInfo(sess.seriesSource, autoFreqMap, includeSingle);
+    const info = resolveEffectiveStreamSeriesInfo(sess.seriesSource, autoFreqMap);
     if (!info || !info.name) return;
     const normKey = normalizeSeriesCompareKey(info.name) || info.name;
     if (!seriesMap.has(normKey)) {
@@ -329,6 +328,7 @@ function buildStreamSeriesCatalog(opts = {}) {
         name: info.name,
         category: info.category,
         hasManual: false,
+        hasDirectManual: false,
         sessions: [],
         rawStreams: [],
         totalSeconds: 0,
@@ -346,6 +346,9 @@ function buildStreamSeriesCatalog(opts = {}) {
       grp.name = info.name;
       grp.category = info.category;
     }
+    if (info.isDirectManual) {
+      grp.hasDirectManual = true;
+    }
     grp.sessions.push(sess);
     sess.parts.forEach(p => { if (!grp.rawStreams.includes(p)) grp.rawStreams.push(p); });
     grp.totalSeconds += sess.totalSeconds;
@@ -354,7 +357,7 @@ function buildStreamSeriesCatalog(opts = {}) {
   const results = [];
   seriesMap.forEach(grp => {
     const totalGlobalCount = autoFreqMap.get(grp.key) || grp.sessions.length;
-    if (!includeSingle && grp.sessions.length < 2 && totalGlobalCount < 2 && !grp.hasManual) {
+    if (grp.sessions.length < 2 && totalGlobalCount < 2 && !grp.hasDirectManual) {
       return;
     }
     grp.sessions.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
@@ -378,7 +381,7 @@ function buildStreamSeriesCatalog(opts = {}) {
 }
 
 function getAllKnownStreamSeriesNames() {
-  const list = buildStreamSeriesCatalog({ scope: 'all', includeSingle: false });
+  const list = buildStreamSeriesCatalog({ scope: 'all' });
   const names = new Set(list.map(g => g.name));
   (appData && Array.isArray(appData.streams) ? appData.streams : []).forEach(s => {
     const m = cleanSingleLineField(s && s.series);
@@ -443,7 +446,7 @@ function renameOrUpdateStreamSeriesGroup(oldName, newName, newCategory) {
       if (validCat) metaStore[cand.name].category = validCat;
       updatedCount += 1;
     } else {
-      const resolved = resolveEffectiveStreamSeriesInfo(s, autoFreqMap, true);
+      const resolved = resolveEffectiveStreamSeriesInfo(s, autoFreqMap);
       if (resolved && normalizeSeriesCompareKey(resolved.name) === normalizeSeriesCompareKey(dstName)) {
         updatedCount += 1;
       }
@@ -461,7 +464,7 @@ function excludeStreamSeriesGroups(seriesNames, yearLimit = 'all') {
 
   const targetKeys = new Set(names.map(n => normalizeSeriesCompareKey(n) || n));
   const metaStore = ensureStreamSeriesMetaStore();
-  const fullCatalog = buildStreamSeriesCatalog({ scope: 'all', includeSingle: true });
+  const fullCatalog = buildStreamSeriesCatalog({ scope: 'all' });
 
   let affectedSeries = 0;
   let affectedStreams = 0;
@@ -544,7 +547,7 @@ function bulkUpdateStreamSeriesCategory(seriesNames, newCategory) {
   return Math.max(1, totalUpdated);
 }
 
-// 削除・除外済みのシリーズ／単発固定枠を一覧化（復元用）
+// 除外済みのシリーズ・シリーズ外指定枠を一覧化（復元用）
 function buildExcludedStreamSeriesSummaryList(yearFilter = 'all') {
   const rawStreams = (appData && Array.isArray(appData.streams)) ? appData.streams : [];
   const metaStore = ensureStreamSeriesMetaStore();
@@ -713,11 +716,6 @@ function onStreamSeriesSortChange(val) {
   renderStreamSeriesSection();
 }
 
-function toggleStreamSeriesIncludeSingle(checked) {
-  streamSeriesIncludeSingle = !!checked;
-  renderStreamSeriesSection();
-}
-
 function renderStreamSeriesSection() {
   syncStreamBottomFrameModeUI();
   const gridEl = document.getElementById('streamSeriesGrid');
@@ -738,9 +736,6 @@ function renderStreamSeriesSection() {
     if (b) b.className = streamSeriesCatFilter === c ? 'seg-sm-on' : 'seg-sm-off';
   });
 
-  const singleChk = document.getElementById('stSerIncludeSingleChk');
-  if (singleChk) singleChk.checked = streamSeriesIncludeSingle;
-
   const sortSel = document.getElementById('stSerSortSelect');
   if (sortSel && sortSel.value !== streamSeriesSortMode) {
     sortSel.value = streamSeriesSortMode;
@@ -748,8 +743,7 @@ function renderStreamSeriesSection() {
 
   const q = (document.getElementById('stSerSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
   const catalog = buildStreamSeriesCatalog({
-    scope: streamSeriesPeriodScope,
-    includeSingle: streamSeriesIncludeSingle
+    scope: streamSeriesPeriodScope
   });
 
   const filtered = catalog.filter(g => {
