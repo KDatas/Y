@@ -753,38 +753,7 @@ function enhanceStreamDomWithArchiveLinks() {
     });
   }
 
-  // 2) 配信ログ（ギャラリー表示 #streamLogGalleryViewWrap）
-  const galWrap = document.getElementById('streamLogGalleryViewWrap');
-  if (galWrap) {
-    Array.from(galWrap.querySelectorAll('[onclick*="st_"]')).forEach(card => {
-      if (card.tagName === 'BUTTON' && card.closest('[data-arc-url-card="1"]')) return;
-      if (card.dataset.arcUrlCard === '1') return;
-      card.dataset.arcUrlCard = '1';
-      const uid = findUidInNode(card);
-      const url = uid ? resolveUrlByUid(uid) : '';
-      if (!url || card.querySelector('a[data-stream-arc-link]')) return;
-      const thumbBox = card.querySelector('.aspect-video');
-      const a = document.createElement('a');
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.dataset.streamArcLink = '1';
-      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く';
-      a.addEventListener('click', ev => ev.stopPropagation());
-      if (thumbBox) {
-        a.className = 'stream-gal-url-btn';
-        a.textContent = '↗';
-        thumbBox.appendChild(a);
-      } else {
-        a.className = 'stream-ext-link-pill ml-1 shrink-0';
-        a.textContent = '↗';
-        const titleNode = card.querySelector('.log-title-clamp') || card;
-        titleNode.appendChild(a);
-      }
-    });
-  }
-
-  // 3) 配信ランキング TOP10（#streamTopDurationWrap）
+  // 2) 配信ランキング TOP10（#streamTopDurationWrap）
   const topWrap = document.getElementById('streamTopDurationWrap');
   if (topWrap) {
     Array.from(topWrap.querySelectorAll('[onclick*="st_"]')).forEach(row => {
@@ -836,8 +805,6 @@ function enhanceStreamDomWithArchiveLinks() {
     }
     [
       'setStreamLogViewMode',
-      'setStreamGalleryCols',
-      'toggleStreamGalleryThumbOnly',
       'setStreamTop10Mode',
       'toggleStreamTop10LinkMerge'
     ].forEach(fnName => {

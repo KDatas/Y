@@ -2099,7 +2099,7 @@ html.dark .fair-cmp-select {
   border-color: rgba(192, 132, 252, 0.42) !important;
 }
 
-/* 配信ログ・ギャラリー・ランキング用のアーカイブ外部リンクボタン */
+/* 配信ログ（リスト表示）・ランキング用のアーカイブ外部リンクボタン */
 .stream-ext-link-pill {
   display: inline-flex;
   align-items: center;
@@ -2131,31 +2131,4 @@ html.dark .stream-ext-link-pill:hover {
   color: #ffffff !important;
   background-color: #7e22ce !important;
   border-color: #a855f7 !important;
-}
-
-.stream-gal-url-btn {
-  position: absolute;
-  bottom: 5px;
-  right: 5px;
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 4px !important;
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 1;
-  color: #ffffff !important;
-  background-color: rgba(15, 23, 42, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(2px);
-  text-decoration: none !important;
-  transition: background-color 0.14s ease, transform 0.12s ease;
-}
-.stream-gal-url-btn:hover {
-  background-color: #7c5cc4 !important;
-  border-color: #c4b5fd;
-  transform: scale(1.06);
 }
