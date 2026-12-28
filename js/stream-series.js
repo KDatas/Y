@@ -1682,7 +1682,150 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// イベントタブ コンパクト2段バー・ギャラリー表示・全期間切替・種別複数選択 (v163)
+// イベント種別カラーパレット刷新（ファンミ＝エメラルドグリーン ／ オンラインライブ＝アクアシアン で重複解消）(v164)
+// =========================================================================
+(function unifyDistinctEventTypeColors() {
+  const DISTINCT_EVENT_TYPE_COLORS = {
+    'ライブ': '#e11d48',
+    'Live': '#e11d48',
+    'ワンマン': '#9f1239',
+    'ワンマンライブ': '#9f1239',
+    'ツアー': '#ec4899',
+    '対バン': '#ea580c',
+    'LIVE (Guest)': '#7c3aed',
+    'ゲスト': '#7c3aed',
+    'フェス': '#c026d3',
+    'リリイベ': '#eb8f07',
+    'リリースイベント': '#eb8f07',
+    'ファンミ': '#16a34a',
+    'ファンミーティング': '#16a34a',
+    'オンラインライブ': '#06b6d4',
+    'オンライン': '#06b6d4',
+    '特典会': '#3b82f6',
+    'お話会': '#2563eb',
+    'チェキ会': '#2563eb',
+    'その他': '#64748b'
+  };
+
+  if (typeof FIXED_EVENT_TYPE_COLORS === 'object' && FIXED_EVENT_TYPE_COLORS) {
+    Object.assign(FIXED_EVENT_TYPE_COLORS, DISTINCT_EVENT_TYPE_COLORS);
+  }
+
+  const FALLBACK_DISTINCT_POOL = ['#0d9488', '#d97706', '#6366f1', '#db2777', '#65a30d', '#0284c7'];
+
+  function resolveDistinctEventTypeHex(type) {
+    const k = String(type || '').trim();
+    if (!k) return '#e11d48';
+    if (DISTINCT_EVENT_TYPE_COLORS[k]) return DISTINCT_EVENT_TYPE_COLORS[k];
+
+    const norm = k.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+    for (const [key, val] of Object.entries(DISTINCT_EVENT_TYPE_COLORS)) {
+      if (key.normalize('NFKC').toLowerCase().replace(/\s+/g, '') === norm) return val;
+    }
+
+    // 「オンラインライブ」が「ライブ」より先に確実に判定されるよう優先順を明示
+    if (/オンライン|online|配信ライブ|無観客/i.test(k)) return '#06b6d4';
+    if (/ファンミ|fan\s*meeting/i.test(k)) return '#16a34a';
+    if (/リリイベ|リリース/i.test(k)) return '#eb8f07';
+    if (/特典会|お話会|お話し会|トーク会|チェキ|サイン|握手/i.test(k)) return '#3b82f6';
+    if (/guest|ゲスト|客演/i.test(k)) return '#7c3aed';
+    if (/ワンマン|oneman/i.test(k)) return '#9f1239';
+    if (/ツアー|tour/i.test(k)) return '#ec4899';
+    if (/対バン|2man|3man|ツーマン|スリーマン/i.test(k)) return '#ea580c';
+    if (/フェス|fes/i.test(k)) return '#c026d3';
+    if (/ライブ|live/i.test(k)) return '#e11d48';
+    if (/その他|other/i.test(k)) return '#64748b';
+
+    let h = 0;
+    for (let i = 0; i < norm.length; i++) h = (h * 31 + norm.charCodeAt(i)) >>> 0;
+    return FALLBACK_DISTINCT_POOL[h % FALLBACK_DISTINCT_POOL.length];
+  }
+
+  window.getEventTypeColor = resolveDistinctEventTypeHex;
+
+  function parseCssColorToRgb(colStr) {
+    const s = String(colStr || '').trim();
+    const hexM = s.match(/^#?([0-9a-fA-F]{6})$/);
+    if (hexM) {
+      return [
+        parseInt(hexM[1].slice(0, 2), 16),
+        parseInt(hexM[1].slice(2, 4), 16),
+        parseInt(hexM[1].slice(4, 6), 16)
+      ];
+    }
+    const rgbM = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (rgbM) return [Number(rgbM[1]), Number(rgbM[2]), Number(rgbM[3])];
+    return null;
+  }
+
+  function formatThemedChartColor(rawHex, sampleExisting) {
+    const themed = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(rawHex) : rawHex;
+    const rgb = parseCssColorToRgb(themed) || parseCssColorToRgb(rawHex);
+    if (!rgb) return themed;
+    const alphaM = typeof sampleExisting === 'string'
+      ? sampleExisting.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([0-9.]+)\s*\)/i)
+      : null;
+    if (alphaM) {
+      return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alphaM[1]})`;
+    }
+    return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+  }
+
+  // イベント関連の棒グラフ・内訳グラフ描画時にも新パレットを確実に反映
+  if (typeof window.createChart === 'function' && !window.createChart.__evColorDistinctHooked) {
+    const origCreateChart = window.createChart;
+    const wrappedCreateChart = function (key, canvasId, config) {
+      try {
+        if (config && config.data && Array.isArray(config.data.datasets)) {
+          const datasets = config.data.datasets;
+          const labels = Array.isArray(config.data.labels) ? config.data.labels : [];
+
+          if (canvasId === 'chartEventType' && labels.length > 0 && datasets.length === 1) {
+            const ds = datasets[0];
+            const sampleBg = Array.isArray(ds.backgroundColor) ? ds.backgroundColor[0] : ds.backgroundColor;
+            ds.backgroundColor = labels.map(lbl => formatThemedChartColor(resolveDistinctEventTypeHex(lbl), sampleBg));
+            if (Array.isArray(ds.borderColor)) {
+              ds.borderColor = labels.map(lbl => formatThemedChartColor(resolveDistinctEventTypeHex(lbl), ds.borderColor[0]));
+            }
+          } else if (
+            canvasId === 'chartEventMonthly' ||
+            (canvasId === 'chartStyleYearlyTrend' && typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric === 'events')
+          ) {
+            const isMultiTypeSeries = datasets.some(ds =>
+              ds && ds.label && !/^\d{4}年/.test(String(ds.label).trim()) && !/^(イベント|イベント数|回数|件数|合計)$/.test(String(ds.label).trim())
+            );
+            if (isMultiTypeSeries) {
+              datasets.forEach(ds => {
+                const lbl = String((ds && ds.label) || '').trim();
+                if (!lbl || /^\d{4}年/.test(lbl)) return;
+                const hex = resolveDistinctEventTypeHex(lbl);
+                if (!Array.isArray(ds.backgroundColor)) {
+                  ds.backgroundColor = formatThemedChartColor(hex, ds.backgroundColor);
+                }
+                if (typeof ds.borderColor === 'string' && ds.borderColor) {
+                  ds.borderColor = formatThemedChartColor(hex, ds.borderColor);
+                }
+              });
+            }
+          }
+        }
+      } catch (e) {}
+      return origCreateChart.apply(this, arguments);
+    };
+    wrappedCreateChart.__evColorDistinctHooked = true;
+    window.createChart = wrappedCreateChart;
+  }
+
+  if (typeof chartInstances !== 'undefined' && chartInstances && (chartInstances.eventType || chartInstances.eventMonthly)) {
+    if (typeof window.renderEventSection === 'function') {
+      try { window.renderEventSection(); } catch (e) {}
+    }
+  }
+})();
+
+// =========================================================================
+// イベントタブ コンパクト2行バー・ギャラリー表示・全期間切替・種別複数選択 (v164)
+// - リアル・オンラインの表示分けを廃止し、上部操作バーを2行に収容
 // =========================================================================
 (function bindEventTabCompactGalleryModule() {
   const EVENT_TYPE_OPTIONS_ORDER = [
@@ -1697,7 +1840,6 @@ function clearAllSetlistTypeOptions() {
     cols: 5,             // 4 (大) | 5 (中) | 6 (小)
     thumbOnly: false,    // 画像ありのみ
     month: 'all',        // 'all' | '1'..'12'
-    channel: 'all',      // 'all' | 'リアル' | 'オンライン'
     types: new Set()     // 種別チェックボックス複数選択（空＝全表示）
   };
   window._evTabState = evState;
@@ -1707,16 +1849,6 @@ function clearAllSetlistTypeOptions() {
 
   function getNormalizedEventType(e) {
     return cleanSingleLineField((e && e.type) || '') || 'その他';
-  }
-
-  function getResolvedEventChannel(e) {
-    if (!e) return 'リアル';
-    const rawCh = cleanSingleLineField(e.channel || '');
-    if (rawCh === 'オンライン' || rawCh === 'リアル') return rawCh;
-    if (typeof classifyEventChannel === 'function') {
-      return classifyEventChannel(e.title, e.type) === 'オンライン' ? 'オンライン' : 'リアル';
-    }
-    return /オンライン|online|ネット|配信|リモート|通話/i.test(`${e.type || ''} ${e.title || ''}`) ? 'オンライン' : 'リアル';
   }
 
   function syncLegacyEventLogTypeFilterFromSet() {
@@ -1784,24 +1916,15 @@ function clearAllSetlistTypeOptions() {
         : 'px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap';
     }
 
-    [
-      { id: 'evChFilterBtn-all', key: 'all' },
-      { id: 'evChFilterBtn-real', key: 'リアル' },
-      { id: 'evChFilterBtn-online', key: 'オンライン' }
-    ].forEach(({ id, key }) => {
-      const b = document.getElementById(id);
-      if (b) b.className = evState.channel === key ? 'seg-sm-on' : 'seg-sm-off';
-    });
-
     const listWrap = document.getElementById('eventListViewWrap');
     const galWrap = document.getElementById('eventGalleryViewWrap');
     if (listWrap) listWrap.classList.toggle('hidden', isGal);
     if (galWrap) galWrap.classList.toggle('hidden', !isGal);
   }
 
-  function renderEventTypeDropdownUI(channelScopedList) {
+  function renderEventTypeDropdownUI(periodList) {
     const counts = {};
-    channelScopedList.forEach(e => {
+    periodList.forEach(e => {
       if (e.isExcluded) return;
       const tp = getNormalizedEventType(e);
       counts[tp] = (counts[tp] || 0) + 1;
@@ -1869,23 +1992,18 @@ function clearAllSetlistTypeOptions() {
 
     const periodList = getPeriodScopedEventsList();
 
-    // 1) 形式（リアル / オンライン）絞り込み
-    const chScoped = evState.channel === 'all'
-      ? periodList
-      : periodList.filter(e => getResolvedEventChannel(e) === evState.channel);
-
-    // 2) 種別チェックボックスUI更新 ＆ 種別絞り込み
-    renderEventTypeDropdownUI(chScoped);
+    // 1) 種別チェックボックスUI更新 ＆ 種別絞り込み
+    renderEventTypeDropdownUI(periodList);
     const typeScoped = evState.types.size > 0
-      ? chScoped.filter(e => evState.types.has(getNormalizedEventType(e)))
-      : chScoped;
+      ? periodList.filter(e => evState.types.has(getNormalizedEventType(e)))
+      : periodList;
 
-    // 3) ギャラリー時の「画像ありのみ」絞り込み（月ピル件数とも一致させる）
+    // 2) ギャラリー時の「画像ありのみ」絞り込み（月ピル件数とも一致させる）
     const thumbScoped = (evState.view === 'gallery' && evState.thumbOnly)
       ? typeScoped.filter(e => String(e.thumb || '').trim() !== '')
       : typeScoped;
 
-    // 4) 月別ピル描画 ＆ 月絞り込み
+    // 3) 月別ピル描画（compact=true で省スペース化） ＆ 月絞り込み
     const monthCounts = {};
     let activeTotalBeforeMonth = 0;
     thumbScoped.forEach(e => {
@@ -1896,28 +2014,27 @@ function clearAllSetlistTypeOptions() {
     });
     const monthWrap = document.getElementById('evMonthPillsWrap');
     if (monthWrap && typeof buildFlatMonthPillsHtml === 'function') {
-      monthWrap.innerHTML = buildFlatMonthPillsHtml(monthCounts, activeTotalBeforeMonth, evState.month, 'setEventLogMonthFilter');
+      monthWrap.innerHTML = buildFlatMonthPillsHtml(monthCounts, activeTotalBeforeMonth, evState.month, 'setEventLogMonthFilter', true);
     }
 
     const monthScoped = evState.month === 'all'
       ? thumbScoped
       : thumbScoped.filter(e => String(e.month) === String(evState.month));
 
-    // 5) キーワード検索（タイトル・種別・形式・共演者・メモ・紐づくセトリ曲名）
+    // 4) キーワード検索（タイトル・種別・共演者・メモ・紐づくセトリ曲名）
     const q = (document.getElementById('eventSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
     const searched = q
       ? monthScoped.filter(e => {
-          const ch = getResolvedEventChannel(e);
           const linked = typeof getEventLinkedSetlistByDate === 'function' ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
           const slText = linked.map(r => r && r.title ? r.title : '').join(' ');
-          const hay = `${e.title || ''} ${e.type || ''} ${ch} ${e.collab || ''} ${e.note || ''} ${e.dateStr || ''} ${slText}`
+          const hay = `${e.title || ''} ${e.type || ''} ${e.collab || ''} ${e.note || ''} ${e.dateStr || ''} ${slText}`
             .normalize('NFKC')
             .toLowerCase();
           return hay.includes(q);
         })
       : monthScoped;
 
-    // 6) ソート（日付降順 / 昇順）
+    // 5) ソート（日付降順 / 昇順）
     const order = (typeof sortOrders !== 'undefined' && sortOrders && sortOrders.event) ? sortOrders.event : 'desc';
     const sortBtn = document.getElementById('sortBtn-event');
     if (sortBtn) sortBtn.textContent = order === 'asc' ? '日付：昇順 ↑' : '日付：降順 ↓';
@@ -1936,7 +2053,7 @@ function clearAllSetlistTypeOptions() {
     const tbody = document.getElementById('eventTableBody');
     const thumbTh = document.getElementById('evTableThumbTh');
 
-    // 7A) ギャラリー描画
+    // 6A) ギャラリー描画（リアル・オンライン表示分けなし）
     if (evState.view === 'gallery') {
       if (!galWrap) return;
       if (!sorted.length) {
@@ -1959,8 +2076,6 @@ function clearAllSetlistTypeOptions() {
           const safeDateJs = escapeJsAttr(e.dateStr || '');
           const tp = getNormalizedEventType(e);
           const tpCol = typeof getEventTypeColor === 'function' ? getEventTypeColor(tp) : '#e11d48';
-          const ch = getResolvedEventChannel(e);
-          const chCol = ch === 'リアル' ? '#cf4a55' : '#2f84cf';
           const dow = new Date(e.year, (e.month || 1) - 1, e.day || 1).getDay();
           const dowStr = DOW_SHORT_JA[dow] || '';
           const thumbSrc = String(e.thumb || '').trim();
@@ -1974,7 +2089,7 @@ function clearAllSetlistTypeOptions() {
           const subText = [
             partners.length ? `共演: ${partners.join(', ')}` : '',
             e.note ? cleanSingleLineField(e.note) : ''
-          ].filter(Boolean).join(' · ') || `${tp} · ${ch}`;
+          ].filter(Boolean).join(' · ') || tp;
 
           return `<div onclick="openSingleEventModal('${uid}')" class="group mv-gallery-card cursor-pointer transition ${isExcl ? 'opacity-55' : ''}">
             <div class="relative aspect-video bg-slate-100 overflow-hidden">
@@ -1984,7 +2099,6 @@ function clearAllSetlistTypeOptions() {
                 : `<div class="w-full h-full flex items-center justify-center mv-thumb-fallback text-[11px] font-bold select-none">★ ${escapeHtml(tp)}</div>`}
               <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[9.5px] font-bold text-white shadow-xs" style="background-color:${tpCol};">${escapeHtml(tp)}</span>
               <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 bg-slate-900/75 text-white font-mono text-[9.5px] font-bold">${escapeHtml(e.dateStr || '')}${dowStr ? ` (${dowStr})` : ''}</span>
-              <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs" style="background-color:${chCol};">${escapeHtml(ch)}</span>
               ${linked.length > 0
                 ? `<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${safeDateJs}', '${safeTitleJs}')" class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-[2px] bg-pink-600/90 hover:bg-pink-500 text-white text-[9.5px] font-bold shadow-xs cursor-pointer transition" title="当日のセットリストを開く">Setlist (${linked.length}) ›</button>`
                 : ''}
@@ -1999,13 +2113,13 @@ function clearAllSetlistTypeOptions() {
       return;
     }
 
-    // 7B) リスト描画
+    // 6B) リスト描画（形式列なし）
     if (!tbody) return;
     const hasAnyThumb = sorted.some(e => String(e.thumb || '').trim() !== '');
     if (thumbTh) thumbTh.classList.toggle('hidden', !hasAnyThumb);
 
     if (!sorted.length) {
-      const colSpan = hasAnyThumb ? 6 : 5;
+      const colSpan = hasAnyThumb ? 5 : 4;
       tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-10 text-center text-xs text-slate-400">条件に一致するイベントがありません</td></tr>`;
       return;
     }
@@ -2018,8 +2132,6 @@ function clearAllSetlistTypeOptions() {
       const safeDateJs = escapeJsAttr(e.dateStr || '');
       const tp = getNormalizedEventType(e);
       const tpCol = typeof getEventTypeColor === 'function' ? getEventTypeColor(tp) : '#e11d48';
-      const ch = getResolvedEventChannel(e);
-      const chCol = ch === 'リアル' ? '#cf4a55' : '#2f84cf';
       const dow = new Date(e.year, (e.month || 1) - 1, e.day || 1).getDay();
       const dowStr = DOW_SHORT_JA[dow] || '';
       const dateKey = `${e.year}-${String(e.month).padStart(2, '0')}-${String(e.day).padStart(2, '0')}`;
@@ -2051,12 +2163,10 @@ function clearAllSetlistTypeOptions() {
         </td>
         <td class="py-2 px-3 whitespace-nowrap">${renderColoredBadge(tp, tpCol)}</td>
         <td class="py-2 px-3 whitespace-nowrap">${slBtnHtml}</td>
-        <td class="py-2 px-3 whitespace-nowrap">${renderColoredBadge(ch, chCol)}</td>
       </tr>`;
     }).join('');
   }
 
-  // 公開ハンドラ群（router.js の読み取りより前に同期定義）
   window.setEventPeriodScope = function (scope) {
     evState.scope = scope === 'all' ? 'all' : 'year';
     evState.month = 'all';
@@ -2083,8 +2193,7 @@ function clearAllSetlistTypeOptions() {
     renderUnifiedEventListAndGallery();
   };
 
-  window.setEventChannelFilter = function (ch) {
-    evState.channel = (ch === 'リアル' || ch === 'オンライン') ? ch : 'all';
+  window.setEventChannelFilter = function () {
     renderUnifiedEventListAndGallery();
   };
 
@@ -2167,5 +2276,734 @@ function clearAllSetlistTypeOptions() {
   attachEventTabHooks();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attachEventTabHooks, { once: true });
+  }
+})();
+
+// =========================================================================
+// 全データ横断クイック検索モーダル（Ctrl+K / Cmd+K / / キー対応）(v164)
+// - 配信・動画(Full/Short/Youtube)・セトリ(歌唱曲まとめ/枠別)・イベント・リリース・Recordを串刺し検索
+// =========================================================================
+(function bindGlobalQuickSearchModal() {
+  const QS_CATEGORIES = [
+    { key: 'all',     label: 'すべて' },
+    { key: 'stream',  label: '配信' },
+    { key: 'video',   label: '動画' },
+    { key: 'setlist', label: 'セトリ' },
+    { key: 'event',   label: 'イベント' },
+    { key: 'release', label: 'リリース' },
+    { key: 'record',  label: 'Record' }
+  ];
+  const QS_MAX_RENDER = 80;
+
+  let qsCategory = 'all';
+  let qsActiveIdx = 0;
+  let qsCurrentResults = [];
+  let qsCachedIndex = null;
+  let qsCachedSig = '';
+
+  function toHiraNormalized(str) {
+    return String(str == null ? '' : str)
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  }
+
+  function computeQuickSearchDataSig() {
+    if (typeof appData === 'undefined' || !appData) return '';
+    return [
+      window.__LOADED_DATA_SIGNATURE__ || '',
+      (appData.streams || []).length,
+      (appData.fullVideos || []).length,
+      (appData.shortVideos || []).length,
+      (appData.youtubeVideos || []).length,
+      (appData.setlist || []).length,
+      (appData.events || []).length,
+      (appData.releases || []).length,
+      (appData.records || []).length,
+      (appData.notices || []).length
+    ].join(':');
+  }
+
+  function invalidateQuickSearchCache() {
+    qsCachedIndex = null;
+    qsCachedSig = '';
+  }
+
+  function buildQuickSearchCatalog() {
+    const sig = computeQuickSearchDataSig();
+    if (qsCachedIndex && qsCachedSig === sig) return qsCachedIndex;
+
+    const entries = [];
+    if (typeof appData === 'undefined' || !appData) return entries;
+
+    // 1) 配信 (streams)
+    (appData.streams || []).forEach(s => {
+      if (!s || s.isError) return;
+      const title = cleanSingleLineField(s.title || '(無題)');
+      const tags = Array.isArray(s.tags) && s.tags.length ? s.tags : ['雑談'];
+      const mainTag = tags[0] || '配信';
+      const serInfo = typeof getEffectiveStreamSeriesInfo === 'function' ? getEffectiveStreamSeriesInfo(s) : null;
+      const seriesName = (serInfo && !serInfo.excluded && serInfo.name) ? serInfo.name : '';
+      const partners = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(s) : splitPersonNames(s.collab || '');
+      const durMin = Math.round(((typeof getStreamSeconds === 'function' ? getStreamSeconds(s) : (Number(s.hours) || 0) * 3600)) / 60);
+      const durStr = durMin >= 60 ? `${Math.floor(durMin / 60)}h${String(durMin % 60).padStart(2, '0')}m` : `${durMin}m`;
+      const dateStr = String(s.dateStr || '');
+      const subParts = [
+        tags.join('・'),
+        durMin > 0 ? durStr : '',
+        seriesName ? `シリーズ:${seriesName}` : '',
+        partners.length ? `共演:${partners.join(', ')}` : ''
+      ].filter(Boolean);
+
+      entries.push({
+        cat: 'stream',
+        badge: mainTag,
+        badgeColor: typeof getStreamCatColor === 'function' ? getStreamCatColor(mainTag) : '#059669',
+        title,
+        dateDisp: dateStr,
+        sortKey: String(s.sortKey || '').padEnd(12, '0'),
+        subText: subParts.join(' · '),
+        titleNorm: toHiraNormalized(title),
+        hayNorm: toHiraNormalized(`${title} ${tags.join(' ')} ${seriesName} ${partners.join(' ')} ${dateStr} ${dateStr.replace(/\//g, '-')} ${s.note || ''}`),
+        raw: s,
+        kind: 'stream'
+      });
+    });
+
+    // 2A) 動画 - Full (fullVideos)
+    (appData.fullVideos || []).forEach(v => {
+      if (!v) return;
+      const isExcl = typeof isFullVideoExcluded === 'function' ? isFullVideoExcluded(v) : !!v.isExcluded;
+      const title = cleanSingleLineField(v.title || '(無題)');
+      const tp = cleanSingleLineField(v.type || 'Solo') || 'Solo';
+      const partners = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : [];
+      const credits = [
+        v.composer ? `Music:${cleanSingleLineField(v.composer)}` : '',
+        v.illustrator ? `Illust:${cleanSingleLineField(v.illustrator)}` : '',
+        v.movie ? `Movie:${cleanSingleLineField(v.movie)}` : '',
+        v.mix ? `MIX:${cleanSingleLineField(v.mix)}` : ''
+      ].filter(Boolean);
+      const dateOnly = String(v.dateStr || '').split(' ')[0];
+      entries.push({
+        cat: 'video',
+        badge: `Full · ${tp}`,
+        badgeColor: typeof getFullTypeColor === 'function' ? getFullTypeColor(tp) : '#7c3aed',
+        title,
+        isExcluded: isExcl,
+        dateDisp: dateOnly,
+        sortKey: String(v.sortKey || '').padEnd(12, '0'),
+        subText: [partners.length ? `共演:${partners.join(', ')}` : '', ...credits, cleanSingleLineField(v.note || '')].filter(Boolean).join(' · '),
+        titleNorm: toHiraNormalized(title),
+        hayNorm: toHiraNormalized(`${title} Full 歌ってみた MV ${tp} ${partners.join(' ')} ${v.vocal || ''} ${v.composer || ''} ${v.illustrator || ''} ${v.movie || ''} ${v.mix || ''} ${v.dateStr || ''} ${(v.dateStr || '').replace(/\//g, '-')} ${v.note || ''}`),
+        raw: v,
+        kind: 'full'
+      });
+    });
+
+    // 2B) 動画 - Short (shortVideos)
+    (appData.shortVideos || []).forEach(v => {
+      if (!v) return;
+      const title = cleanSingleLineField(v.title || '(無題)');
+      const tp = cleanSingleLineField(v.category || v.type || 'Short') || 'Short';
+      const partners = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : [];
+      const dateOnly = String(v.dateStr || '').split(' ')[0];
+      entries.push({
+        cat: 'video',
+        badge: 'Short',
+        badgeColor: '#2563eb',
+        title,
+        isExcluded: !!v.isExcluded,
+        dateDisp: dateOnly,
+        sortKey: String(v.sortKey || '').padEnd(12, '0'),
+        subText: [tp, v.composer ? `Music:${cleanSingleLineField(v.composer)}` : '', partners.length ? `共演:${partners.join(', ')}` : '', cleanSingleLineField(v.note || '')].filter(Boolean).join(' · '),
+        titleNorm: toHiraNormalized(title),
+        hayNorm: toHiraNormalized(`${title} Short ショート ${tp} ${partners.join(' ')} ${v.composer || ''} ${v.dateStr || ''} ${(v.dateStr || '').replace(/\//g, '-')} ${v.note || ''}`),
+        raw: v,
+        kind: 'short'
+      });
+    });
+
+    // 2C) 動画 - Youtube (youtubeVideos)
+    (appData.youtubeVideos || []).forEach(v => {
+      if (!v || v.isExcluded) return;
+      const title = cleanSingleLineField(v.title || '(無題)');
+      const ch = typeof normalizeYoutubeChannelName === 'function' ? normalizeYoutubeChannelName(v.channel) : cleanSingleLineField(v.channel || 'YouTube');
+      const dispKind = typeof getYoutubeDisplayBadgeLabel === 'function' ? getYoutubeDisplayBadgeLabel(v) : cleanSingleLineField(v.category || v.kind || '動画');
+      const partners = typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : [];
+      const dateOnly = String(v.dateStr || '').split(' ')[0];
+      entries.push({
+        cat: 'video',
+        badge: ch,
+        badgeColor: typeof getYoutubeChannelColor === 'function' ? getYoutubeChannelColor(ch) : '#475569',
+        title,
+        dateDisp: dateOnly,
+        sortKey: String(v.sortKey || '').padEnd(12, '0'),
+        subText: [dispKind, partners.length ? `共演:${partners.join(', ')}` : '', cleanSingleLineField(v.note || '')].filter(Boolean).join(' · '),
+        titleNorm: toHiraNormalized(title),
+        hayNorm: toHiraNormalized(`${title} YouTube ${ch} ${dispKind} ${partners.join(' ')} ${v.dateStr || ''} ${(v.dateStr || '').replace(/\//g, '-')} ${v.note || ''}`),
+        raw: v,
+        kind: 'youtube'
+      });
+    });
+
+    // 3) セトリ (A: 楽曲ごとの歌唱履歴まとめ ＋ B: 歌枠・LIVE枠ごとのセットリスト)
+    const songBuckets = new Map();
+    const sessionBuckets = new Map();
+    (appData.setlist || []).forEach(r => {
+      if (!r) return;
+      const notSung = typeof isSetlistRowNotSung === 'function' ? isSetlistRowNotSung(r) : !!r.isNotSung;
+      const sessExcl = typeof isSetlistRowSessionExcluded === 'function' ? isSetlistRowSessionExcluded(r) : !!r.isExcluded;
+      if (notSung || sessExcl) return;
+
+      const songTitle = cleanSingleLineField(r.title || '');
+      const streamTitle = cleanSingleLineField(r.streamTitle || 'セットリスト');
+      const tp = typeof normalizeSetlistType === 'function' ? normalizeSetlistType(r.type || '歌枠') : cleanSingleLineField(r.type || '歌枠');
+      const dateOnly = String(r.dateStr || '').split(' ')[0];
+      const sk = String(r.sortKey || '').padEnd(12, '0');
+
+      if (songTitle) {
+        const sKey = (typeof normalizeSongCrossKey === 'function' && normalizeSongCrossKey(songTitle)) || toHiraNormalized(songTitle);
+        if (!songBuckets.has(sKey)) {
+          songBuckets.set(sKey, { titleFreq: {}, rows: [], latestSk: '', latestDate: '', latestStream: '', collabs: new Set() });
+        }
+        const sb = songBuckets.get(sKey);
+        sb.rows.push(r);
+        sb.titleFreq[songTitle] = (sb.titleFreq[songTitle] || 0) + 1;
+        if (sk >= sb.latestSk) {
+          sb.latestSk = sk;
+          sb.latestDate = dateOnly;
+          sb.latestStream = streamTitle;
+        }
+        splitPersonNames(r.collab || '').forEach(p => {
+          if (p && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(p.trim())) sb.collabs.add(p.trim());
+        });
+      }
+
+      const sessKey = `${dateOnly}__${streamTitle}__${tp}`;
+      if (!sessionBuckets.has(sessKey)) {
+        sessionBuckets.set(sessKey, { dateOnly, streamTitle, tp, sortKey: sk, rows: [], songs: [], collabs: new Set() });
+      }
+      const sess = sessionBuckets.get(sessKey);
+      sess.rows.push(r);
+      if (songTitle) sess.songs.push(songTitle);
+      splitPersonNames(r.collab || '').forEach(p => {
+        if (p && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(p.trim())) sess.collabs.add(p.trim());
+      });
+    });
+
+    songBuckets.forEach(sb => {
+      const bestPair = Object.entries(sb.titleFreq).sort((a, b) => b[1] - a[1])[0];
+      const dispSong = (bestPair && bestPair[0]) || cleanSingleLineField(sb.rows[0].title || '(無題)');
+      const collabArr = Array.from(sb.collabs);
+      entries.push({
+        cat: 'setlist',
+        badge: '歌唱曲',
+        badgeColor: '#d97706',
+        title: dispSong,
+        dateDisp: `計${sb.rows.length}回 · 最終 ${sb.latestDate}`,
+        sortKey: sb.latestSk,
+        subText: [`最新枠: ${sb.latestStream}`, collabArr.length ? `共演: ${collabArr.join(', ')}` : ''].filter(Boolean).join(' · '),
+        titleNorm: toHiraNormalized(dispSong),
+        hayNorm: toHiraNormalized(`${dispSong} 歌唱曲 セトリ ${sb.latestStream} ${collabArr.join(' ')} ${sb.latestDate}`),
+        rows: sb.rows,
+        songTitle: dispSong,
+        kind: 'setlist_song',
+        excludeFromRecent: true
+      });
+    });
+
+    sessionBuckets.forEach(sess => {
+      const collabArr = Array.from(sess.collabs);
+      entries.push({
+        cat: 'setlist',
+        badge: `セトリ · ${sess.tp}`,
+        badgeColor: typeof getSetlistTypeColor === 'function' ? getSetlistTypeColor(sess.tp) : '#be185d',
+        title: sess.streamTitle,
+        dateDisp: sess.dateOnly,
+        sortKey: sess.sortKey,
+        subText: [`全${sess.songs.length}曲`, collabArr.length ? `共演:${collabArr.join(', ')}` : '', sess.songs.slice(0, 6).join(' / ')].filter(Boolean).join(' · '),
+        songsList: sess.songs,
+        titleNorm: toHiraNormalized(sess.streamTitle),
+        hayNorm: toHiraNormalized(`${sess.streamTitle} セトリ セットリスト ${sess.tp} ${sess.dateOnly} ${sess.dateOnly.replace(/\//g, '-')} ${collabArr.join(' ')} ${sess.songs.join(' ')}`),
+        rows: sess.rows,
+        kind: 'setlist_session',
+        excludeFromRecent: true
+      });
+    });
+
+    // 4) イベント (events)
+    (appData.events || []).forEach(e => {
+      if (!e) return;
+      const title = cleanSingleLineField(e.title || '(無題)');
+      const tp = cleanSingleLineField(e.type || 'イベント') || 'イベント';
+      const partners = typeof getEventCollabPartners === 'function'
+        ? getEventCollabPartners(e)
+        : splitPersonNames(e.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim()));
+      const linked = typeof getEventLinkedSetlistByDate === 'function' ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
+      const linkedSongNames = linked.map(r => cleanSingleLineField(r && r.title)).filter(Boolean);
+      entries.push({
+        cat: 'event',
+        badge: tp,
+        badgeColor: typeof getEventTypeColor === 'function' ? getEventTypeColor(tp) : '#e11d48',
+        title,
+        isExcluded: !!e.isExcluded,
+        dateDisp: String(e.dateStr || ''),
+        sortKey: String(e.sortKey || '').padEnd(12, '0'),
+        subText: [
+          linked.length ? `Setlist ${linked.length}曲` : '',
+          partners.length ? `共演:${partners.join(', ')}` : '',
+          cleanSingleLineField(e.note || '')
+        ].filter(Boolean).join(' · '),
+        linkedCount: linked.length,
+        titleNorm: toHiraNormalized(title),
+        hayNorm: toHiraNormalized(`${title} イベント ${tp} ${partners.join(' ')} ${e.dateStr || ''} ${(e.dateStr || '').replace(/\//g, '-')} ${e.note || ''} ${linkedSongNames.join(' ')}`),
+        raw: e,
+        kind: 'event'
+      });
+    });
+
+    // 5) リリース (releases)
+    (appData.releases || []).forEach(rel => {
+      if (!rel) return;
+      const tp = cleanSingleLineField(rel.type || 'Album') || 'Album';
+      const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+      const dispTitle = (tracks.length === 1 && tracks[0].title)
+        ? cleanSingleLineField(tracks[0].title)
+        : cleanSingleLineField(rel.title || '(無題)');
+      const partners = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
+      const trackTitles = tracks.map(t => t.title).filter(Boolean);
+      const trackCredits = tracks.map(t => `${t.composer || ''} ${t.collab || ''} ${t.comment || ''}`).join(' ');
+      entries.push({
+        cat: 'release',
+        badge: `Release · ${tp}`,
+        badgeColor: typeof getReleaseTypeColor === 'function' ? getReleaseTypeColor(tp) : '#c026d3',
+        title: dispTitle,
+        isExcluded: !!rel.isExcluded,
+        dateDisp: String(rel.dateStr || ''),
+        sortKey: String(rel.sortKey || '').padEnd(12, '0'),
+        subText: [
+          tracks.length >= 2 ? `全${tracks.length}曲` : '',
+          rel.illustrator ? `Illust:${cleanSingleLineField(rel.illustrator)}` : '',
+          partners.length ? `参加:${partners.join(', ')}` : '',
+          tracks.length >= 2 ? trackTitles.slice(0, 5).join(' / ') : cleanSingleLineField(rel.note || '')
+        ].filter(Boolean).join(' · '),
+        tracksList: tracks,
+        titleNorm: toHiraNormalized(dispTitle),
+        hayNorm: toHiraNormalized(`${dispTitle} ${rel.title || ''} リリース ${tp} ${rel.illustrator || ''} ${rel.note || ''} ${rel.dateStr || ''} ${(rel.dateStr || '').replace(/\//g, '-')} ${trackTitles.join(' ')} ${trackCredits}`),
+        raw: rel,
+        kind: 'release'
+      });
+    });
+
+    // 6) Record・備考 (records + notices)
+    (appData.records || []).forEach(rec => {
+      if (!rec) return;
+      const title = cleanSingleLineField(rec.title || '(無題)');
+      const rangeStr = typeof formatRecordDateRangeDisplay === 'function' ? formatRecordDateRangeDisplay(rec) : String(rec.dateStr || '');
+      entries.push({
+        cat: 'record',
+        badge: 'Record',
+        badgeColor: '#b45309',
+        title,
+        isExcluded: !!rec.isExcluded,
+        dateDisp: rangeStr,
+        sortKey: String(rec.sortKey || '').padEnd(12, '0'),
+        subText: cleanSingleLineField(rec.note || ''),
+        titleNorm: toHiraNormalized(title),
+        hayNorm: toHiraNormalized(`${title} Record 記念 達成 ${rangeStr} ${rec.dateStr || ''} ${(rec.dateStr || '').replace(/\//g, '-')} ${rec.note || ''}`),
+        raw: rec,
+        kind: 'record'
+      });
+    });
+
+    (appData.notices || []).forEach(nt => {
+      if (!nt) return;
+      const title = cleanSingleLineField(nt.title || '(無題)');
+      const tp = cleanSingleLineField(nt.type || '備考') || '備考';
+      const rangeStr = typeof formatRecordDateRangeDisplay === 'function' ? formatRecordDateRangeDisplay(nt) : String(nt.dateStr || '');
+      entries.push({
+        cat: 'record',
+        badge: tp,
+        badgeColor: typeof getNoticeTypeColor === 'function' ? getNoticeTypeColor(tp) : '#64748b',
+        title,
+        isExcluded: !!nt.isExcluded,
+        dateDisp: rangeStr,
+        sortKey: String(nt.sortKey || '').padEnd(12, '0'),
+        subText: cleanSingleLineField(nt.note || ''),
+        titleNorm: toHiraNormalized(title),
+        hayNorm: toHiraNormalized(`${title} ${tp} 備考 メンテ ${rangeStr} ${nt.dateStr || ''} ${(nt.dateStr || '').replace(/\//g, '-')} ${nt.note || ''}`),
+        raw: nt,
+        kind: 'notice'
+      });
+    });
+
+    qsCachedIndex = entries;
+    qsCachedSig = sig;
+    return entries;
+  }
+
+  function highlightQueryTokensHtml(text, rawTokens) {
+    const src = String(text == null ? '' : text);
+    if (!src || !rawTokens || !rawTokens.length) return escapeHtml(src);
+    const normSrc = toHiraNormalized(src);
+    if (normSrc.length !== src.length) return escapeHtml(src);
+
+    const intervals = [];
+    rawTokens.forEach(tok => {
+      if (!tok) return;
+      let start = 0;
+      while (start < normSrc.length) {
+        const idx = normSrc.indexOf(tok, start);
+        if (idx < 0) break;
+        intervals.push([idx, idx + tok.length]);
+        start = idx + tok.length;
+      }
+    });
+    if (!intervals.length) return escapeHtml(src);
+
+    intervals.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const merged = [intervals[0].slice()];
+    for (let i = 1; i < intervals.length; i++) {
+      const prev = merged[merged.length - 1];
+      const cur = intervals[i];
+      if (cur[0] <= prev[1]) prev[1] = Math.max(prev[1], cur[1]);
+      else merged.push(cur.slice());
+    }
+
+    let out = '';
+    let pos = 0;
+    merged.forEach(([s, e]) => {
+      if (s > pos) out += escapeHtml(src.slice(pos, s));
+      out += `<mark class="qs-hl">${escapeHtml(src.slice(s, e))}</mark>`;
+      pos = e;
+    });
+    if (pos < src.length) out += escapeHtml(src.slice(pos));
+    return out;
+  }
+
+  function buildDynamicSubtitle(entry, normTokens) {
+    if (!normTokens.length) return entry.subText || '';
+    if (entry.kind === 'release' && Array.isArray(entry.tracksList) && entry.tracksList.length >= 2) {
+      const hitTracks = entry.tracksList.filter(tr => {
+        const tn = toHiraNormalized(`${tr.title || ''} ${tr.composer || ''} ${tr.collab || ''} ${tr.comment || ''}`);
+        return normTokens.some(tok => tn.includes(tok));
+      });
+      if (hitTracks.length) {
+        const trLabels = hitTracks.slice(0, 4).map((tr, i) => {
+          const ord = typeof formatReleaseTrackOrderLabel === 'function' ? formatReleaseTrackOrderLabel(tr.order, i + 1) : '';
+          return `${ord ? `${ord} ` : ''}${tr.title}`;
+        });
+        return `一致収録曲: ${trLabels.join(' / ')}${hitTracks.length > 4 ? ` ほか${hitTracks.length - 4}曲` : ''}`;
+      }
+    }
+    if (entry.kind === 'setlist_session' && Array.isArray(entry.songsList) && entry.songsList.length) {
+      const hitSongs = entry.songsList.filter(sn => normTokens.some(tok => toHiraNormalized(sn).includes(tok)));
+      if (hitSongs.length) {
+        return `全${entry.songsList.length}曲 · 歌唱: ${hitSongs.slice(0, 5).join(' / ')}${hitSongs.length > 5 ? ` ほか${hitSongs.length - 5}曲` : ''}`;
+      }
+    }
+    return entry.subText || '';
+  }
+
+  function renderQuickSearchModalContent() {
+    const inp = document.getElementById('quickSearchInput');
+    const clrBtn = document.getElementById('quickSearchClearBtn');
+    const catBar = document.getElementById('quickSearchCatBar');
+    const cntLbl = document.getElementById('quickSearchCountLabel');
+    const listEl = document.getElementById('quickSearchResultsList');
+    if (!listEl) return;
+
+    const rawQ = (inp ? inp.value : '').trim();
+    if (clrBtn) clrBtn.classList.toggle('hidden', !rawQ);
+
+    const normTokens = toHiraNormalized(rawQ).split(/\s+/).filter(Boolean);
+    const catalog = buildQuickSearchCatalog();
+
+    let allMatched = [];
+    if (!normTokens.length) {
+      allMatched = catalog
+        .filter(e => !e.excludeFromRecent && !e.isExcluded)
+        .slice()
+        .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    } else {
+      catalog.forEach(e => {
+        for (let i = 0; i < normTokens.length; i++) {
+          if (!e.hayNorm.includes(normTokens[i])) return;
+        }
+        let score = 0;
+        const joinedQ = normTokens.join('');
+        if (e.titleNorm === joinedQ) score += 120;
+        else if (e.titleNorm.startsWith(normTokens[0])) score += 70;
+        if (normTokens.every(t => e.titleNorm.includes(t))) score += 45;
+        else if (normTokens.some(t => e.titleNorm.includes(t))) score += 20;
+        if (e.kind === 'setlist_song' && score >= 45) score += 15;
+        if (e.isExcluded) score -= 25;
+        allMatched.push({ entry: e, score });
+      });
+      allMatched.sort((a, b) => (b.score - a.score) || b.entry.sortKey.localeCompare(a.entry.sortKey));
+      allMatched = allMatched.map(x => x.entry);
+    }
+
+    const catCounts = { all: allMatched.length };
+    QS_CATEGORIES.forEach(c => {
+      if (c.key !== 'all') catCounts[c.key] = 0;
+    });
+    allMatched.forEach(e => {
+      catCounts[e.cat] = (catCounts[e.cat] || 0) + 1;
+    });
+
+    if (catBar) {
+      catBar.innerHTML = QS_CATEGORIES.map(c => {
+        const on = qsCategory === c.key;
+        const cnt = catCounts[c.key] || 0;
+        return `<button type="button" onclick="setQuickSearchCategory('${c.key}')" class="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold cursor-pointer transition whitespace-nowrap ${on ? 'qs-cat-pill-on' : 'qs-cat-pill-off'}">
+          <span>${escapeHtml(c.label)}</span>${normTokens.length ? `<span class="ml-1 font-mono text-[9.5px] opacity-80">${cnt}</span>` : ''}
+        </button>`;
+      }).join('');
+    }
+
+    const catFiltered = qsCategory === 'all'
+      ? allMatched
+      : allMatched.filter(e => e.cat === qsCategory);
+
+    const maxShow = normTokens.length ? QS_MAX_RENDER : 20;
+    qsCurrentResults = catFiltered.slice(0, maxShow);
+    if (qsActiveIdx >= qsCurrentResults.length) qsActiveIdx = Math.max(0, qsCurrentResults.length - 1);
+
+    if (cntLbl) {
+      cntLbl.textContent = normTokens.length
+        ? (catFiltered.length > maxShow ? `${catFiltered.length}件中 上位${maxShow}件` : `${catFiltered.length}件ヒット`)
+        : `最近の活動 ${qsCurrentResults.length}件`;
+    }
+
+    if (!qsCurrentResults.length) {
+      listEl.innerHTML = `<div class="py-12 px-4 text-center text-xs text-slate-400">${normTokens.length ? '条件に一致するデータが見つかりませんでした' : '表示できるデータがありません'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = qsCurrentResults.map((entry, idx) => {
+      const isAct = idx === qsActiveIdx;
+      const bCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(entry.badgeColor) : entry.badgeColor;
+      const titleHtml = highlightQueryTokensHtml(entry.title, normTokens);
+      const dynSub = buildDynamicSubtitle(entry, normTokens);
+      const subHtml = dynSub ? highlightQueryTokensHtml(dynSub, normTokens) : '';
+
+      let subActionBtn = '';
+      if (entry.kind === 'setlist_song') {
+        subActionBtn = `<button type="button" onclick="event.stopPropagation(); openQuickSearchSongCarte(${idx})" class="px-2 py-0.5 rounded-[2px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-700 text-[10px] font-bold cursor-pointer whitespace-nowrap shrink-0">楽曲カルテ ▸</button>`;
+      } else if (entry.kind === 'event' && entry.linkedCount > 0) {
+        subActionBtn = `<button type="button" onclick="event.stopPropagation(); openQuickSearchSubSetlist(${idx})" class="px-2 py-0.5 rounded-[2px] ev-setlist-btn text-[10px] font-bold cursor-pointer whitespace-nowrap shrink-0">Setlist (${entry.linkedCount}) ›</button>`;
+      } else if (entry.kind === 'stream' && entry.raw && typeof getStreamLinkedSetlist === 'function') {
+        const sl = getStreamLinkedSetlist(entry.raw);
+        if (sl.length > 0) {
+          subActionBtn = `<button type="button" onclick="event.stopPropagation(); openQuickSearchSubSetlist(${idx})" class="px-2 py-0.5 rounded-[2px] ev-setlist-btn text-[10px] font-bold cursor-pointer whitespace-nowrap shrink-0">Setlist (${sl.length}) ›</button>`;
+        }
+      }
+
+      return `<div data-qs-idx="${idx}" onclick="activateQuickSearchResult(${idx})" onmouseenter="setQuickSearchActiveIdx(${idx})" class="qs-result-row ${isAct ? 'is-active' : ''} px-3.5 py-2.5 flex items-center justify-between gap-2.5 cursor-pointer ${entry.isExcluded ? 'opacity-60' : ''}">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold text-white leading-tight shrink-0" style="background-color:${bCol};">${escapeHtml(entry.badge)}</span>
+            <span class="text-xs font-bold text-slate-800 break-words">${titleHtml}</span>
+          </div>
+          ${subHtml ? `<div class="mt-0.5 text-[10.5px] text-slate-500 truncate">${subHtml}</div>` : ''}
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          ${subActionBtn}
+          <span class="font-mono text-[10.5px] text-slate-400 whitespace-nowrap">${escapeHtml(entry.dateDisp || '')}</span>
+          <span class="text-xs font-bold text-purple-600">›</span>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function syncActiveRowHighlightOnly() {
+    const listEl = document.getElementById('quickSearchResultsList');
+    if (!listEl) return;
+    const rows = listEl.querySelectorAll('[data-qs-idx]');
+    rows.forEach((row, i) => {
+      row.classList.toggle('is-active', i === qsActiveIdx);
+    });
+  }
+
+  window.openQuickSearchModal = function () {
+    const modal = document.getElementById('quickSearchModal');
+    if (!modal) return;
+    invalidateQuickSearchCache();
+    modal.classList.remove('hidden');
+    qsActiveIdx = 0;
+    renderQuickSearchModalContent();
+    const inp = document.getElementById('quickSearchInput');
+    if (inp) {
+      requestAnimationFrame(() => {
+        inp.focus();
+        inp.select();
+      });
+    }
+  };
+
+  window.closeQuickSearchModal = function () {
+    const modal = document.getElementById('quickSearchModal');
+    if (modal) modal.classList.add('hidden');
+  };
+
+  window.clearQuickSearchInput = function () {
+    const inp = document.getElementById('quickSearchInput');
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+    qsActiveIdx = 0;
+    renderQuickSearchModalContent();
+  };
+
+  window.setQuickSearchCategory = function (catKey) {
+    qsCategory = QS_CATEGORIES.some(c => c.key === catKey) ? catKey : 'all';
+    qsActiveIdx = 0;
+    renderQuickSearchModalContent();
+    document.getElementById('quickSearchInput')?.focus();
+  };
+
+  window.setQuickSearchActiveIdx = function (idx) {
+    const n = Number(idx);
+    if (!Number.isFinite(n) || n < 0 || n >= qsCurrentResults.length) return;
+    qsActiveIdx = n;
+    syncActiveRowHighlightOnly();
+  };
+
+  window.onQuickSearchInput = function () {
+    qsActiveIdx = 0;
+    renderQuickSearchModalContent();
+  };
+
+  window.onQuickSearchKeyDown = function (ev) {
+    if (!ev || ev.isComposing) return;
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      if (qsCurrentResults.length) {
+        qsActiveIdx = (qsActiveIdx + 1) % qsCurrentResults.length;
+        syncActiveRowHighlightOnly();
+        document.querySelector(`#quickSearchResultsList [data-qs-idx="${qsActiveIdx}"]`)?.scrollIntoView({ block: 'nearest' });
+      }
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      if (qsCurrentResults.length) {
+        qsActiveIdx = (qsActiveIdx - 1 + qsCurrentResults.length) % qsCurrentResults.length;
+        syncActiveRowHighlightOnly();
+        document.querySelector(`#quickSearchResultsList [data-qs-idx="${qsActiveIdx}"]`)?.scrollIntoView({ block: 'nearest' });
+      }
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (qsCurrentResults.length) {
+        window.activateQuickSearchResult(qsActiveIdx);
+      }
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.closeQuickSearchModal();
+    }
+  };
+
+  window.openQuickSearchSongCarte = function (idx) {
+    const entry = qsCurrentResults[idx];
+    if (!entry || !entry.songTitle) return;
+    window.closeQuickSearchModal();
+    if (typeof jumpExplorerToSong === 'function') {
+      jumpExplorerToSong(entry.songTitle);
+    }
+  };
+
+  window.openQuickSearchSubSetlist = function (idx) {
+    const entry = qsCurrentResults[idx];
+    if (!entry || !entry.raw) return;
+    window.closeQuickSearchModal();
+    if (entry.kind === 'event' && typeof openEventSetlistModal === 'function') {
+      openEventSetlistModal(entry.raw.dateStr, cleanSingleLineField(entry.raw.title || ''));
+    } else if (entry.kind === 'stream' && typeof openStreamSetlistModal === 'function') {
+      openStreamSetlistModal(entry.raw._uid);
+    }
+  };
+
+  window.activateQuickSearchResult = function (idx) {
+    const entry = qsCurrentResults[idx];
+    if (!entry) return;
+    window.closeQuickSearchModal();
+
+    if (entry.kind === 'stream' && entry.raw) {
+      if (typeof openSingleStreamModal === 'function') openSingleStreamModal(entry.raw._uid);
+      else if (typeof openDirectRecordDetail === 'function') openDirectRecordDetail('stream', entry.raw);
+    } else if (entry.kind === 'full' && entry.raw) {
+      if (typeof openSingleVideoModal === 'function') openSingleVideoModal('full', entry.raw._uid);
+      else if (typeof openDirectRecordDetail === 'function') openDirectRecordDetail('full', entry.raw);
+    } else if (entry.kind === 'short' && entry.raw) {
+      if (typeof openSingleVideoModal === 'function') openSingleVideoModal('short', entry.raw._uid);
+      else if (typeof openDirectRecordDetail === 'function') openDirectRecordDetail('short', entry.raw);
+    } else if (entry.kind === 'youtube' && entry.raw) {
+      if (typeof openSingleYoutubeModal === 'function') openSingleYoutubeModal(entry.raw._uid);
+      else if (typeof openDirectRecordDetail === 'function') openDirectRecordDetail('youtube', entry.raw);
+    } else if (entry.kind === 'setlist_song') {
+      if (typeof showSetlistDetailModal === 'function') {
+        showSetlistDetailModal(`「${entry.songTitle}」歌唱履歴`, entry.rows || [], { forceRawRows: true });
+      } else if (typeof jumpExplorerToSong === 'function') {
+        jumpExplorerToSong(entry.songTitle);
+      }
+    } else if (entry.kind === 'setlist_session') {
+      if (typeof showSetlistDetailModal === 'function') {
+        showSetlistDetailModal(`${entry.dateDisp} ${entry.title}`, entry.rows || [], { isSingleSession: true });
+      }
+    } else if (entry.kind === 'event' && entry.raw) {
+      if (typeof openSingleEventModal === 'function') openSingleEventModal(entry.raw._uid);
+      else if (typeof openDirectRecordDetail === 'function') openDirectRecordDetail('event', entry.raw);
+    } else if (entry.kind === 'release' && entry.raw) {
+      if (typeof openSingleReleaseModal === 'function') openSingleReleaseModal(entry.raw._uid);
+      else if (typeof openDirectRecordDetail === 'function') openDirectRecordDetail('release', entry.raw);
+    } else if ((entry.kind === 'record' || entry.kind === 'notice') && entry.raw) {
+      if (typeof openDirectRecordDetail === 'function') openDirectRecordDetail(entry.kind, entry.raw);
+    }
+  };
+
+  // グローバルショートカット：Ctrl+K / Cmd+K および入力欄フォーカス外の「/」キー
+  window.addEventListener('keydown', (ev) => {
+    if (!ev || ev.isComposing) return;
+    const isCmdK = (ev.ctrlKey || ev.metaKey) && !ev.altKey && String(ev.key || '').toLowerCase() === 'k';
+    if (isCmdK) {
+      const editM = document.getElementById('editModal');
+      if (editM && !editM.classList.contains('hidden')) return;
+      ev.preventDefault();
+      const modal = document.getElementById('quickSearchModal');
+      if (modal && !modal.classList.contains('hidden')) {
+        window.closeQuickSearchModal();
+      } else {
+        window.openQuickSearchModal();
+      }
+      return;
+    }
+
+    if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      const active = document.activeElement;
+      const tag = active && active.tagName ? active.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (active && active.isContentEditable)) {
+        return;
+      }
+      const editM = document.getElementById('editModal');
+      if (editM && !editM.classList.contains('hidden')) return;
+      const modal = document.getElementById('quickSearchModal');
+      if (modal && !modal.classList.contains('hidden')) return;
+      ev.preventDefault();
+      window.openQuickSearchModal();
+    }
+  });
+
+  function initQuickSearchShortcutBadge() {
+    const kbd = document.getElementById('quickSearchShortcutKbd');
+    if (kbd && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '')) {
+      kbd.textContent = '⌘K';
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initQuickSearchShortcutBadge, { once: true });
+  } else {
+    initQuickSearchShortcutBadge();
   }
 })();

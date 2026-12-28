@@ -251,6 +251,11 @@ document.addEventListener('click', (ev) => {
 
 window.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape') return;
+  const qs = document.getElementById('quickSearchModal');
+  if (qs && !qs.classList.contains('hidden')) {
+    if (typeof closeQuickSearchModal === 'function') closeQuickSearchModal();
+    return;
+  }
   if (autoCalFsToolsOpen) {
     autoCalFsToolsOpen = false;
     updateAutoCalFsToolsBtnUI();

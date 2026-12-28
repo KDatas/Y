@@ -135,6 +135,9 @@
         layers.push('detailHistory');
       }
     }
+    if (!isHiddenEl('quickSearchModal')) {
+      layers.push('quickSearch');
+    }
     if (!isHiddenEl('imageLightboxOverlay')) {
       layers.push('lightbox');
     }
@@ -259,7 +262,6 @@
       const evSt = window._evTabState;
       if (evSt.scope === 'all') pairs.push(['scope', 'all']);
       if (evSt.view === 'list') pairs.push(['view', 'list']);
-      if (evSt.channel && evSt.channel !== 'all') pairs.push(['form', evSt.channel]);
       if (evSt.types && evSt.types.size > 0) pairs.push(['type', Array.from(evSt.types).join(',')]);
     } else if (tab === 'calendar') {
       if (autoCalViewMode === 'year') {
@@ -595,7 +597,6 @@
       const evSt = window._evTabState;
       evSt.scope = params.scope === 'all' ? 'all' : 'year';
       evSt.view = params.view === 'list' ? 'list' : 'gallery';
-      evSt.channel = (params.form === 'リアル' || params.form === 'オンライン') ? params.form : 'all';
       evSt.types.clear();
       if (params.type && params.type !== 'all') {
         String(params.type).split(',').map(s => s.trim()).filter(Boolean).forEach(t => evSt.types.add(t));
@@ -902,7 +903,6 @@
     'setAutoCalViewMode',
     'setEventPeriodScope',
     'setEventViewMode',
-    'setEventChannelFilter',
     'setEventTypeFilter',
     'toggleEventTypeOption',
     'selectAllEventTypes',
@@ -948,6 +948,7 @@
     'openDetailModal',
     'openImageLightbox',
     'openWrappedModal',
+    'openQuickSearchModal',
     'openCreateModal',
     'openManageEditModal',
     'openEditModal'
@@ -960,6 +961,7 @@
   [
     'closeDetailModal',
     'closeImageLightbox',
+    'closeQuickSearchModal',
     'closeWrappedModal',
     'closeEditModal'
   ].forEach(fnName => {
@@ -1235,6 +1237,9 @@
       if (curLayers.includes('lightbox') && !targetLayers.includes('lightbox')) {
         if (typeof closeImageLightbox === 'function') closeImageLightbox();
       }
+      if (curLayers.includes('quickSearch') && !targetLayers.includes('quickSearch')) {
+        if (typeof closeQuickSearchModal === 'function') closeQuickSearchModal();
+      }
 
       if (curLayers.includes('detailHistory') && !targetLayers.includes('detailHistory')) {
         if (targetLayers.includes('detail') && typeof renderUniqueSongsDetailModal === 'function') {
@@ -1284,6 +1289,10 @@
     if (typeof autoCalFullscreen !== 'undefined' && autoCalFullscreen) return; // カレンダー全画面時は calendar.js 側で処理
     if (!isHiddenEl('imageLightboxOverlay')) {
       if (typeof closeImageLightbox === 'function') closeImageLightbox();
+      return;
+    }
+    if (!isHiddenEl('quickSearchModal')) {
+      if (typeof closeQuickSearchModal === 'function') closeQuickSearchModal();
       return;
     }
     if (!isHiddenEl('detailModal')) {

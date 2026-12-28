@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228231647" />
+  <meta name="app-build-version" content="20261228234753" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228231647';
+    window.__APP_BUILD_VERSION__ = '20261228234753';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228231647" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228234753" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -112,6 +112,12 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="quickSearchOpenBtn" onclick="openQuickSearchModal()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer whitespace-nowrap" title="全データを横断検索 (Ctrl+K / /)">
+          <svg class="w-3.5 h-3.5 opacity-90 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+          <span>検索</span>
+          <kbd id="quickSearchShortcutKbd" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/15 border border-white/20 font-mono text-[10px] font-semibold text-purple-100 leading-none">Ctrl K</kbd>
+        </button>
+
         <div id="yearFilterWrap" class="relative">
           <button type="button" id="yearFilterBtn" onclick="toggleYearFilterMenu(event)" class="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-md px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-300 transition cursor-pointer whitespace-nowrap" title="対象年を選択（複数年の同時選択可）">
             <span id="yearFilterBtnText">対象：2026年</span>
@@ -504,9 +510,9 @@
 
       <div id="eventTrendSummaryWrap" class="pt-5 sec-divider-t grid grid-cols-1 md:grid-cols-12 gap-4"></div>
 
-      <!-- 下段：イベント一覧 ⇄ ギャラリー（コンパクト2段バー・種別チェックボックス・リアル/オンライン・全期間切替） -->
+      <!-- 下段：イベント一覧 ⇄ ギャラリー（2行固定コンパクトバー・種別チェックボックス・全期間切替） -->
       <div class="pt-5 sec-divider-t space-y-2.5">
-        <!-- 1段目：左＝表示切替・サイズ・画像あり絞込、右＝範囲切替 -->
+        <!-- 1行目：左＝表示切替・サイズ・画像あり絞込、右＝範囲切替 -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <div class="seg-wrap">
@@ -532,17 +538,11 @@
           </div>
         </div>
 
-        <!-- 2段目（一覧・ギャラリー直上）：左＝月ピル、右上＝リアル/オンライン絞込・種別チェックボックス・件数・検索・ソート -->
-        <div class="flex flex-wrap items-end justify-between gap-2">
-          <div id="evMonthPillsWrap" class="flex flex-wrap items-center gap-1"></div>
+        <!-- 2行目：左＝月ピル（折り返さず1行収容）、右＝種別チェックボックス・件数・検索・ソート -->
+        <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 min-w-0">
+          <div id="evMonthPillsWrap" class="flex flex-nowrap items-center gap-0.5 overflow-x-auto cal-no-scrollbar min-w-0 max-w-full"></div>
 
-          <div class="flex flex-wrap items-center gap-1.5 ml-auto">
-            <div class="seg-wrap-sm" title="開催形式（リアル / オンライン）で絞り込み">
-              <button type="button" id="evChFilterBtn-all" onclick="setEventChannelFilter('all')" class="seg-sm-on">すべて</button>
-              <button type="button" id="evChFilterBtn-real" onclick="setEventChannelFilter('リアル')" class="seg-sm-off">リアル</button>
-              <button type="button" id="evChFilterBtn-online" onclick="setEventChannelFilter('オンライン')" class="seg-sm-off">オンライン</button>
-            </div>
-
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 ml-auto shrink-0">
             <div id="evTypeFilterWrap" class="relative">
               <button type="button" id="evTypeFilterBtn" onclick="toggleEventTypeFilterMenu(event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap">
                 <span id="evTypeFilterBtnText">すべての種別</span><span class="text-[9px] opacity-70">▾</span>
@@ -560,7 +560,7 @@
             </div>
 
             <span id="evFilteredCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold font-mono whitespace-nowrap">0回</span>
-            <input id="eventSearchInput" type="text" oninput="renderEventTable()" placeholder="タイトル・種別・コラボ検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-48" />
+            <input id="eventSearchInput" type="text" oninput="renderEventTable()" placeholder="タイトル・種別・コラボ検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
             <button type="button" id="sortBtn-event" onclick="toggleSortOrder('event')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
           </div>
         </div>
@@ -576,7 +576,6 @@
                   <th class="py-2 px-3">タイトル</th>
                   <th class="py-2 px-3">種別</th>
                   <th class="py-2 px-3">Setlist</th>
-                  <th class="py-2 px-3 text-slate-500">形式</th>
                 </tr>
               </thead>
               <tbody id="eventTableBody" class="divide-y divide-slate-100"></tbody>
@@ -1759,6 +1758,30 @@
     </div>
   </div>
 
+  <!-- 全データ横断クイック検索モーダル (Ctrl+K / /) -->
+  <div id="quickSearchModal" class="hidden fixed inset-0 z-[55] bg-slate-950/60 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 p-3 sm:p-4" onclick="if(event.target===this) closeQuickSearchModal()">
+    <div class="qs-modal-panel bg-white rounded-xl max-w-2xl w-full max-h-[82vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
+      <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
+        <svg class="w-4 h-4 text-purple-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="quickSearchInput" type="text" autocomplete="off" oninput="onQuickSearchInput()" onkeydown="onQuickSearchKeyDown(event)" placeholder="配信・動画・セトリ・イベント・リリース・Recordを横断検索..." class="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+        <button type="button" id="quickSearchClearBtn" onclick="clearQuickSearchInput()" class="hidden px-1.5 py-0.5 rounded text-slate-400 hover:text-purple-700 text-xs font-bold cursor-pointer" title="入力をクリア">×</button>
+        <button type="button" onclick="closeQuickSearchModal()" class="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-mono font-bold text-slate-500 cursor-pointer shrink-0" title="閉じる (Esc)">ESC</button>
+      </div>
+
+      <div class="px-3.5 py-2 border-b border-slate-100 bg-purple-50/40 flex flex-wrap items-center justify-between gap-1.5">
+        <div id="quickSearchCatBar" class="flex flex-wrap items-center gap-1"></div>
+        <span id="quickSearchCountLabel" class="font-mono text-[10.5px] font-bold text-slate-500 ml-auto"></span>
+      </div>
+
+      <div id="quickSearchResultsList" class="overflow-y-auto custom-scroll flex-1 divide-y divide-slate-100 min-h-[180px]"></div>
+
+      <div class="px-3.5 py-1.5 border-t border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
+        <span>スペース区切りでAND検索（タイトル・曲名・コラボ・制作・日付・メモ）</span>
+        <span class="hidden sm:inline font-mono">↑↓ 選択 · Enter 開く · Esc 閉じる</span>
+      </div>
+    </div>
+  </div>
+
   <!-- 詳細一覧モーダル -->
   <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeDetailModal()">
     <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[82vh] flex flex-col shadow-2xl border border-purple-100 overflow-hidden">
@@ -1779,30 +1802,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228231647"></script>
-  <script src="./js/charts.js?v=20261228231647"></script>
-  <script src="./js/sample-data.js?v=20261228231647"></script>
-  <script src="./js/store.js?v=20261228231647"></script>
-  <script src="./js/parser.js?v=20261228231647"></script>
-  <script src="./js/core.js?v=20261228231647"></script>
-  <script src="./js/tabs/overview.js?v=20261228231647"></script>
-  <script src="./js/tabs/event.js?v=20261228231647"></script>
-  <script src="./js/tabs/music.js?v=20261228231647"></script>
-  <script src="./js/tabs/streaming.js?v=20261228231647"></script>
-  <script src="./js/tabs/singing.js?v=20261228231647"></script>
-  <script src="./js/tabs/release.js?v=20261228231647"></script>
-  <script src="./js/tabs/youtube.js?v=20261228231647"></script>
-  <script src="./js/tabs/archive.js?v=20261228231647"></script>
-  <script src="./js/modals.js?v=20261228231647"></script>
-  <script src="./js/tabs/calendar.js?v=20261228231647"></script>
-  <script src="./js/tabs/explorer.js?v=20261228231647"></script>
-  <script src="./js/wrapped.js?v=20261228231647"></script>
-  <script src="./js/wrapped-workload.js?v=20261228231647"></script>
-  <script src="./js/cal-export.js?v=20261228231647"></script>
-  <script src="./js/main.js?v=20261228231647"></script>
-  <script src="./js/stream-series.js?v=20261228231647"></script>
-  <script src="./js/create-entry.js?v=20261228231647"></script>
-  <script src="./js/router.js?v=20261228231647"></script>
+  <script src="./js/config.js?v=20261228234753"></script>
+  <script src="./js/charts.js?v=20261228234753"></script>
+  <script src="./js/sample-data.js?v=20261228234753"></script>
+  <script src="./js/store.js?v=20261228234753"></script>
+  <script src="./js/parser.js?v=20261228234753"></script>
+  <script src="./js/core.js?v=20261228234753"></script>
+  <script src="./js/tabs/overview.js?v=20261228234753"></script>
+  <script src="./js/tabs/event.js?v=20261228234753"></script>
+  <script src="./js/tabs/music.js?v=20261228234753"></script>
+  <script src="./js/tabs/streaming.js?v=20261228234753"></script>
+  <script src="./js/tabs/singing.js?v=20261228234753"></script>
+  <script src="./js/tabs/release.js?v=20261228234753"></script>
+  <script src="./js/tabs/youtube.js?v=20261228234753"></script>
+  <script src="./js/tabs/archive.js?v=20261228234753"></script>
+  <script src="./js/modals.js?v=20261228234753"></script>
+  <script src="./js/tabs/calendar.js?v=20261228234753"></script>
+  <script src="./js/tabs/explorer.js?v=20261228234753"></script>
+  <script src="./js/wrapped.js?v=20261228234753"></script>
+  <script src="./js/wrapped-workload.js?v=20261228234753"></script>
+  <script src="./js/cal-export.js?v=20261228234753"></script>
+  <script src="./js/main.js?v=20261228234753"></script>
+  <script src="./js/stream-series.js?v=20261228234753"></script>
+  <script src="./js/create-entry.js?v=20261228234753"></script>
+  <script src="./js/router.js?v=20261228234753"></script>
   <script>
     (function () {
       try {
