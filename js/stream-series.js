@@ -1,6 +1,7 @@
 // =========================================================================
 // 21. ゲームタイトル・企画シリーズ 自動グルーピング ＆ 手動編集管理 (v140)
 // =========================================================================
+let streamBottomFrameMode = 'log';     // 'log' (配信ログ) | 'series' (ゲーム・企画シリーズ)
 let streamSeriesPeriodScope = 'all';   // 'all' (年またぎシリーズも通算集計) | 'year' (対象年のみ)
 let streamSeriesCatFilter = 'all';     // 'all' | 'game' | 'project'
 let streamSeriesSortMode = 'hours';    // 'hours' | 'count' | 'latest' | 'first' | 'name'
@@ -457,6 +458,31 @@ function renameOrUpdateStreamSeriesGroup(oldName, newName, newCategory) {
 let _currentRenderedSeriesList = [];
 let _seriesModalState = { seriesObj: null, sortOrder: 'asc' };
 
+function syncStreamBottomFrameModeUI() {
+  const isSeries = streamBottomFrameMode === 'series';
+  const btnLog = document.getElementById('stBottomModeBtn-log');
+  const btnSer = document.getElementById('stBottomModeBtn-series');
+  if (btnLog) btnLog.className = !isSeries ? 'seg-btn-on' : 'seg-btn-off';
+  if (btnSer) btnSer.className = isSeries ? 'seg-btn-on' : 'seg-btn-off';
+
+  const logTop = document.getElementById('streamLogTopSubBar');
+  const serTop = document.getElementById('streamSeriesTopSubBar');
+  const logPane = document.getElementById('streamLogFramePane');
+  const serPane = document.getElementById('streamSeriesFramePane');
+  if (logTop) logTop.classList.toggle('hidden', isSeries);
+  if (serTop) serTop.classList.toggle('hidden', !isSeries);
+  if (logPane) logPane.classList.toggle('hidden', isSeries);
+  if (serPane) serPane.classList.toggle('hidden', !isSeries);
+}
+
+function setStreamBottomFrameMode(mode) {
+  streamBottomFrameMode = mode === 'series' ? 'series' : 'log';
+  syncStreamBottomFrameModeUI();
+  if (streamBottomFrameMode === 'series') {
+    renderStreamSeriesSection();
+  }
+}
+
 function setStreamSeriesPeriodScope(sc) {
   streamSeriesPeriodScope = sc === 'year' ? 'year' : 'all';
   renderStreamSeriesSection();
@@ -478,6 +504,7 @@ function toggleStreamSeriesIncludeSingle(checked) {
 }
 
 function renderStreamSeriesSection() {
+  syncStreamBottomFrameModeUI();
   const gridEl = document.getElementById('streamSeriesGrid');
   if (!gridEl) return;
 
@@ -678,6 +705,20 @@ function renderStreamSeriesDetailModal() {
       wrapped.__seriesHooked = true;
       window.renderStreamingSection = wrapped;
     }
+    ['applyStreamPreset', 'setStreamLogMonthFilter'].forEach(fnName => {
+      if (typeof window[fnName] === 'function' && !window[fnName].__seriesLogRevealHooked) {
+        const origFn = window[fnName];
+        const wrappedFn = function () {
+          if (streamBottomFrameMode !== 'log') {
+            streamBottomFrameMode = 'log';
+            syncStreamBottomFrameModeUI();
+          }
+          return origFn.apply(this, arguments);
+        };
+        wrappedFn.__seriesLogRevealHooked = true;
+        window[fnName] = wrappedFn;
+      }
+    });
   }
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attach);

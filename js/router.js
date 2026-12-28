@@ -268,6 +268,7 @@
       if (musicViewMode === 'list') pairs.push(['view', 'list']);
       else if (musicGalleryScope && musicGalleryScope !== 'all') pairs.push(['scope', musicGalleryScope]);
     } else if (tab === 'streaming') {
+      if (typeof streamBottomFrameMode !== 'undefined' && streamBottomFrameMode === 'series') pairs.push(['frame', 'series']);
       if (streamLogViewMode === 'list') pairs.push(['view', 'list']);
     } else if (tab === 'overview') {
       if (overviewChartMode === 'cumulative') pairs.push(['mode', 'cumulative']);
@@ -564,6 +565,9 @@
       musicViewMode = params.view === 'list' ? 'list' : 'gallery';
       musicGalleryScope = ['full', 'short', 'all'].includes(params.scope) ? params.scope : 'all';
     } else if (targetTab === 'streaming') {
+      if (typeof streamBottomFrameMode !== 'undefined') {
+        streamBottomFrameMode = params.frame === 'series' ? 'series' : 'log';
+      }
       streamLogViewMode = params.view === 'list' ? 'list' : 'gallery';
     } else if (targetTab === 'overview') {
       overviewChartMode = params.mode === 'cumulative' ? 'cumulative' : 'compare';
@@ -727,6 +731,7 @@
     'setMusicViewMode',
     'setMusicGalleryScope',
     'setStreamLogViewMode',
+    'setStreamBottomFrameMode',
     'setOverviewChartMode',
     'toggleFairCompareMode',
     'setFairCompareMonth'
