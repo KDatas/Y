@@ -15,6 +15,9 @@
   const selectedCalExpMonths = new Set([calExpMonth]); // 1..12 の複数選択
   const selectedCalExpTypes = new Set(['grid']);       // 'trend' (年間推移) | 'grid' (カレンダー) | 'list' (一覧)
   let hasInitializedPeriodOnce = false;
+  let _isCapturingWrappedSummary = false;
+  let _origWrappedSetPage = null;
+  let _origWrappedSetTheme = null;
   let _lastRenderedPreviewSpecs = [];
   const calExpOpts = { time: true, catTag: true, summary: true };
 
@@ -804,6 +807,160 @@
     };
   }
 
+  function resolveSummaryEndMonthForSelection(year, selectedMonthsSet) {
+    const selArr = selectedMonthsSet && selectedMonthsSet.size
+      ? Array.from(selectedMonthsSet).map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b)
+      : [12];
+    if (selArr.length <= 1 || selArr.includes(12)) return 12;
+    const recMonths = getRecordedMonthsForYear(year);
+    const maxRec = recMonths.length ? Math.max(...recMonths) : 12;
+    const isContiguousFromJan = selArr[0] === 1 && selArr[selArr.length - 1] === selArr.length;
+    if (isContiguousFromJan && selArr[selArr.length - 1] < maxRec) {
+      return selArr[selArr.length - 1];
+    }
+    return 12;
+  }
+
+  function fitSourceCanvasOntoTarget(srcCanvas, outW, outH, isDark) {
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    let topFill = isDark ? '#141720' : '#ffffff';
+    let botFill = topFill;
+    try {
+      const sCtx = srcCanvas.getContext('2d');
+      const midX = Math.floor(srcCanvas.width / 2);
+      const pTop = sCtx.getImageData(midX, 2, 1, 1).data;
+      const pBot = sCtx.getImageData(midX, Math.max(0, srcCanvas.height - 3), 1, 1).data;
+      if (pTop[3] > 240) topFill = `rgb(${pTop[0]}, ${pTop[1]}, ${pTop[2]})`;
+      if (pBot[3] > 240) botFill = `rgb(${pBot[0]}, ${pBot[1]}, ${pBot[2]})`;
+    } catch (e) {}
+
+    if (topFill === botFill) {
+      ctx.fillStyle = topFill;
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 0, outH);
+      grad.addColorStop(0, topFill);
+      grad.addColorStop(1, botFill);
+      ctx.fillStyle = grad;
+    }
+    ctx.fillRect(0, 0, outW, outH);
+
+    const scale = Math.min(outW / srcCanvas.width, outH / srcCanvas.height);
+    const drawW = Math.round(srcCanvas.width * scale);
+    const drawH = Math.round(srcCanvas.height * scale);
+    const dx = Math.round((outW - drawW) / 2);
+    const dy = Math.round((outH - drawH) / 2);
+    ctx.drawImage(srcCanvas, dx, dy, drawW, drawH);
+    return out;
+  }
+
+  // Resultの「活動サマリー」（横向き）をオフスクリーン取得してA4横PDF／画像ページとして生成
+  function captureWrappedSummaryPageSpec(year, selectedMonthsSet, isDark, sizeMode, renderScale) {
+    const wrCanvas = el('wrappedCanvas');
+    const setPageFn = _origWrappedSetPage || window.setWrappedPage;
+    const setThemeFn = _origWrappedSetTheme || window.setWrappedTheme;
+
+    if (!wrCanvas || typeof window.renderWrappedCanvas !== 'function' || typeof setPageFn !== 'function') {
+      return buildAnnualTrendPageSpec(year, selectedMonthsSet, isDark, sizeMode, renderScale);
+    }
+
+    const ySel = el('wrappedYearSelect');
+    const mSel = el('wrappedEndMonthSelect');
+    const prevYearVal = ySel ? ySel.value : (typeof wrappedYearValue !== 'undefined' ? String(wrappedYearValue) : String(year));
+    const prevEndMVal = mSel ? mSel.value : (typeof wrappedEndMonth !== 'undefined' ? String(wrappedEndMonth) : '12');
+    const prevTheme = el('wrThemeBtn-dark')?.classList.contains('seg-btn-on') ? 'dark' : 'light';
+    const prevLayout = el('wrLayoutBtn-portrait')?.classList.contains('seg-btn-on') ? 'portrait' : 'landscape';
+    const prevAnnualPage = el('wrPageBtn-workload')?.classList.contains('seg-btn-on') ? 'workload' : 'summary';
+
+    const targetYearStr = String(year);
+    const targetEndM = resolveSummaryEndMonthForSelection(year, selectedMonthsSet);
+    const targetTheme = isDark ? 'dark' : 'light';
+    let tempAddedOption = null;
+
+    _isCapturingWrappedSummary = true;
+    try {
+      if (ySel) {
+        const hasOpt = Array.from(ySel.options).some(o => o.value === targetYearStr);
+        if (!hasOpt) {
+          tempAddedOption = document.createElement('option');
+          tempAddedOption.value = targetYearStr;
+          tempAddedOption.textContent = `${targetYearStr}年`;
+          ySel.appendChild(tempAddedOption);
+        }
+        ySel.value = targetYearStr;
+      }
+      if (typeof window.onWrappedYearChange === 'function') window.onWrappedYearChange();
+
+      if (mSel) mSel.value = String(targetEndM);
+      if (typeof window.onWrappedEndMonthChange === 'function') window.onWrappedEndMonthChange();
+
+      if (typeof window.setWrappedLayout === 'function') window.setWrappedLayout('landscape');
+      if (typeof setThemeFn === 'function') setThemeFn(targetTheme);
+      setPageFn('summary');
+    } catch (err) {
+      console.warn('Summary canvas capture fallback:', err);
+    }
+
+    const rawSnapshot = document.createElement('canvas');
+    rawSnapshot.width = Math.max(1, wrCanvas.width);
+    rawSnapshot.height = Math.max(1, wrCanvas.height);
+    rawSnapshot.getContext('2d').drawImage(wrCanvas, 0, 0);
+
+    // 元のResult年間タブ側のUI状態を復元
+    try {
+      if (ySel) {
+        ySel.value = prevYearVal;
+        if (tempAddedOption) tempAddedOption.remove();
+      }
+      if (typeof window.onWrappedYearChange === 'function') window.onWrappedYearChange();
+      if (mSel) mSel.value = prevEndMVal;
+      if (typeof window.onWrappedEndMonthChange === 'function') window.onWrappedEndMonthChange();
+      if (typeof window.setWrappedLayout === 'function') window.setWrappedLayout(prevLayout);
+      if (typeof setThemeFn === 'function') setThemeFn(prevTheme);
+      setPageFn(prevAnnualPage);
+      if (isWrappedSchedulePage) syncScheduleVsAnnualPanesUI();
+    } catch (e) {} finally {
+      _isCapturingWrappedSummary = false;
+    }
+
+    if (rawSnapshot.width < 50 || rawSnapshot.height < 50) {
+      return buildAnnualTrendPageSpec(year, selectedMonthsSet, isDark, sizeMode, renderScale);
+    }
+
+    let finalCanvas;
+    if (sizeMode === 'a4') {
+      finalCanvas = fitSourceCanvasOntoTarget(
+        rawSnapshot,
+        Math.round(A4_LONG_PT * renderScale),
+        Math.round(A4_SHORT_PT * renderScale),
+        isDark
+      );
+    } else if (sizeMode === '16_9') {
+      finalCanvas = fitSourceCanvasOntoTarget(
+        rawSnapshot,
+        Math.round(WIDE_16_9_W_PT * renderScale),
+        Math.round(WIDE_16_9_H_PT * renderScale),
+        isDark
+      );
+    } else {
+      finalCanvas = rawSnapshot;
+    }
+
+    const spanSuffix = targetEndM < 12 ? ` (1〜${targetEndM}月)` : '';
+    return {
+      canvas: finalCanvas,
+      pdfWidthPt: A4_LONG_PT,
+      pdfHeightPt: A4_SHORT_PT,
+      titleLabel: `${year}年 活動サマリー${spanSuffix}`,
+      fileStem: `00_${year}_activity-summary`
+    };
+  }
+
   function buildAnnualTrendPageSpec(year, selectedMonthsSet, isDark, sizeMode, renderScale) {
     const pal = isDark ? CAL_EXP_PALETTES.dark : CAL_EXP_PALETTES.light;
     const stats = computeAnnualTrendStats(year, selectedMonthsSet);
@@ -1145,12 +1302,12 @@
     const isWide = sizeMode === '16_9';
     const isFixedPage = isA4 || isWide;
 
-    const widthPt = isWide ? WIDE_16_9_W_PT : (isA4 ? A4_SHORT_PT : 680);
-    const fixedHeightPt = isWide ? WIDE_16_9_H_PT : A4_LONG_PT;
+    const widthPt = isWide ? WIDE_16_9_W_PT : A4_LONG_PT;
+    const fixedHeightPt = isWide ? WIDE_16_9_H_PT : A4_SHORT_PT;
     const headerHPt = isWide ? 46 : 48;
-    const padX = isWide ? 16 : (isA4 ? 15 : 18);
-    const padTop = isWide ? 7 : 8;
-    const padBottom = isWide ? 9 : 11;
+    const padX = isWide ? 16 : 15;
+    const padTop = isWide ? 7 : 7.5;
+    const padBottom = isWide ? 9 : 9.5;
 
     const measureCtx = document.createElement('canvas').getContext('2d');
 
@@ -1256,12 +1413,15 @@
             buildSpec(3, 8.3,  1, 2.0, 0.8)
           ]
         : [
+            // A4横向き（841.89 × 595.28 pt）：ゆとりのある2段〜3段で約10pt（10.5〜9.0pt）を維持して1枚に収容
             buildSpec(2, 10.5, 2, 5.2, 2.2),
-            buildSpec(2, 10.0, 2, 4.4, 1.8),
-            buildSpec(2, 10.4, 1, 5.0, 2.0),
-            buildSpec(2, 10.0, 1, 4.2, 1.7),
-            buildSpec(2, 9.6,  1, 3.6, 1.5),
-            buildSpec(2, 9.2,  1, 3.0, 1.3)
+            buildSpec(2, 10.2, 1, 4.6, 1.9),
+            buildSpec(2, 9.8,  1, 3.9, 1.6),
+            buildSpec(3, 10.2, 1, 4.6, 1.9),
+            buildSpec(3, 10.0, 1, 4.1, 1.7),
+            buildSpec(3, 9.6,  1, 3.5, 1.4),
+            buildSpec(3, 9.2,  1, 3.0, 1.2),
+            buildSpec(3, 8.8,  1, 2.5, 1.0)
           ];
 
       let fitted = null;
@@ -1292,8 +1452,8 @@
         chosenSpec = fitted.spec;
         pageSlices.push({ columns: fitted.part.columns, pageH: fixedHeightPt });
       } else {
-        const fallbackCols = isWide ? 3 : 2;
-        chosenSpec = buildSpec(fallbackCols, isWide ? 9.4 : 9.8, 1, 3.6, 1.5);
+        const fallbackCols = 3;
+        chosenSpec = buildSpec(fallbackCols, 9.6, 1, 3.6, 1.5);
         const allMeasured = activeDays.map(d => measureDayBlock(d, chosenSpec));
         let cursor = 0;
         while (cursor < allMeasured.length) {
@@ -1805,7 +1965,7 @@
     let seqNo = 1;
 
     if (selectedCalExpTypes.has('trend')) {
-      const trendSpec = buildAnnualTrendPageSpec(calExpYear, monthSet, isDark, effSize, renderScale);
+      const trendSpec = captureWrappedSummaryPageSpec(calExpYear, monthSet, isDark, effSize, renderScale);
       trendSpec.seqIndex = seqNo++;
       specs.push(trendSpec);
     }
@@ -1836,8 +1996,8 @@
           specs.push({
             seqIndex: seqNo++,
             canvas: cv,
-            pdfWidthPt: A4_SHORT_PT,
-            pdfHeightPt: A4_LONG_PT,
+            pdfWidthPt: A4_LONG_PT,
+            pdfHeightPt: A4_SHORT_PT,
             titleLabel: `${calExpYear}年${m}月 一覧${listCanvases.length > 1 ? ` (${idx + 1}/${listCanvases.length})` : ''}`,
             fileStem: `${String(seqNo - 1).padStart(2, '0')}_${calExpYear}-${mmStr}_list${sfx}`
           });
@@ -2258,10 +2418,7 @@
     if (jpgLbl) jpgLbl.textContent = pCnt >= 2 ? `一括JPG (${pCnt}枚·ZIP)` : 'JPG保存';
     if (pngLbl) pngLbl.textContent = pCnt >= 2 ? `一括PNG (${pCnt}枚·ZIP)` : 'PNG保存';
     if (pdfLbl) {
-      const hasLand = selectedCalExpTypes.has('grid') || selectedCalExpTypes.has('trend');
-      const hasPort = selectedCalExpTypes.has('list');
-      const orientTxt = (hasLand && hasPort) ? 'A4横/縦' : (hasPort ? 'A4縦' : 'A4横');
-      pdfLbl.textContent = pCnt >= 2 ? `一括PDF (${pCnt}p·${orientTxt})` : `PDF保存 (${orientTxt})`;
+      pdfLbl.textContent = pCnt >= 2 ? `一括PDF (${pCnt}p·A4横)` : 'PDF保存 (A4横)';
     }
 
     if (el('calExpOptTime')) el('calExpOptTime').checked = !!calExpOpts.time;
@@ -2382,7 +2539,11 @@
     const origSetTheme = window.setWrappedTheme;
 
     if (typeof origSetTheme === 'function' && !origSetTheme.__calExpHooked) {
+      _origWrappedSetTheme = origSetTheme;
       const wrappedSetTheme = function (theme) {
+        if (_isCapturingWrappedSummary) {
+          return origSetTheme.apply(this, arguments);
+        }
         calExpTheme = theme === 'dark' ? 'dark' : 'light';
         const res = origSetTheme.apply(this, arguments);
         if (isWrappedSchedulePage) window.renderCalExportOutput();
@@ -2393,7 +2554,11 @@
     }
 
     if (typeof origSetPage === 'function' && !origSetPage.__calExpHooked) {
+      _origWrappedSetPage = origSetPage;
       const wrappedSetPage = function (page) {
+        if (_isCapturingWrappedSummary) {
+          return origSetPage.apply(this, arguments);
+        }
         if (page === 'schedule') {
           isWrappedSchedulePage = true;
           syncScheduleVsAnnualPanesUI();
@@ -2845,12 +3010,53 @@
       const specs = buildAllRequestedPageSpecs('a4', SCALE_EXPORT_300DPI);
       if (!specs.length) return;
       const pdfBlob = buildMixedA4PdfBlobFromSpecs(specs);
-      triggerBlobDownload(pdfBlob, `${buildExportBundleBaseName('A4')}.pdf`);
+      triggerBlobDownload(pdfBlob, `${buildExportBundleBaseName('A4-landscape')}.pdf`);
       if (typeof showToast === 'function') {
-        showToast(specs.length >= 2 ? `📄 一括PDF（全${specs.length}ページ）を保存しました` : '📄 PDF（A4）を保存しました');
+        showToast(specs.length >= 2 ? `📄 一括PDF（全${specs.length}ページ・A4横）を保存しました` : '📄 PDF（A4横）を保存しました');
       }
     } catch (e) {
       console.error('PDF export failed:', e);
+      if (typeof showToast === 'function') showToast('⚠️ PDFの出力に失敗しました');
+    }
+  };
+
+  // Result「活動サマリー」「作業量・時間換算」タブからの直接A4横PDF出力
+  window.downloadWrappedPdf = function () {
+    try {
+      const wrCanvas = el('wrappedCanvas');
+      if (!wrCanvas) return;
+      const isDark = el('wrThemeBtn-dark')?.classList.contains('seg-btn-on');
+      const wasPortrait = el('wrLayoutBtn-portrait')?.classList.contains('seg-btn-on');
+
+      if (wasPortrait && typeof window.setWrappedLayout === 'function') {
+        _isCapturingWrappedSummary = true;
+        try { window.setWrappedLayout('landscape'); } finally { _isCapturingWrappedSummary = false; }
+      }
+
+      const fitted = fitSourceCanvasOntoTarget(
+        wrCanvas,
+        Math.round(A4_LONG_PT * SCALE_EXPORT_300DPI),
+        Math.round(A4_SHORT_PT * SCALE_EXPORT_300DPI),
+        !!isDark
+      );
+
+      if (wasPortrait && typeof window.setWrappedLayout === 'function') {
+        _isCapturingWrappedSummary = true;
+        try { window.setWrappedLayout('portrait'); } finally { _isCapturingWrappedSummary = false; }
+      }
+
+      const pdfBlob = buildMixedA4PdfBlobFromSpecs([{
+        canvas: fitted,
+        pdfWidthPt: A4_LONG_PT,
+        pdfHeightPt: A4_SHORT_PT
+      }]);
+      const yVal = el('wrappedYearSelect')?.value || calExpYear;
+      const isWorkload = el('wrPageBtn-workload')?.classList.contains('seg-btn-on');
+      const slug = isWorkload ? 'workload' : 'activity-summary';
+      triggerBlobDownload(pdfBlob, `yukimi-report-${yVal}-${slug}-A4-landscape.pdf`);
+      if (typeof showToast === 'function') showToast('📄 PDF（A4横）を保存しました');
+    } catch (e) {
+      console.error('Wrapped PDF export failed:', e);
       if (typeof showToast === 'function') showToast('⚠️ PDFの出力に失敗しました');
     }
   };

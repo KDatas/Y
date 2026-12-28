@@ -251,11 +251,6 @@ document.addEventListener('click', (ev) => {
 
 window.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape') return;
-  const ce = document.getElementById('calExportModal');
-  if (ce && !ce.classList.contains('hidden')) {
-    if (typeof closeCalExportModal === 'function') closeCalExportModal();
-    return;
-  }
   if (autoCalFsToolsOpen) {
     autoCalFsToolsOpen = false;
     updateAutoCalFsToolsBtnUI();

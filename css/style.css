@@ -817,7 +817,6 @@ html.dark .seg-sm-off:hover {
 #ytMonthPillsWrap > button,
 #autoCalMonthPills > button,
 #eventLogTypePills > button,
-#releaseLogTypePills > button,
 #setlistTypeFilterBar > button,
 #autoCalThumbBaseFilters > button,
 #autoCalBaseFilters > button,
@@ -941,7 +940,7 @@ main input[type="text"], main select, #tab-calendar input,
 html.dark .border-purple-600 {
   border-color: #c084fc !important;
 }
-button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #logTimeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn {
+button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #logTimeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn {
   border-radius: 3px !important;
 }
 

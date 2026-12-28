@@ -62,6 +62,7 @@ let releasePeriodScope = 'year';     // 'year' (上部の対象年と連動) | '
 let releaseViewMode = 'card';        // 'card' | 'jacket' | 'list'
 let releaseJacketCols = 5;           // 4 (大) | 5 (中・デフォ) | 6 (小)
 let releaseTypeFilter = 'all';
+let selectedReleaseTypes = new Set(); // リリース種別複数選択（空＝全表示）
 let ytPeriodScope = 'all';               // 'year' (対象年連動) | 'all' (全期間)
 let selectedYoutubeChannels = new Set(); // Youtubeチャンネル複数選択（空＝全表示）
 let selectedYoutubeKinds = new Set();    // Youtube種別複数選択（空＝全表示）

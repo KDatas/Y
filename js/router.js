@@ -248,7 +248,11 @@
     } else if (tab === 'release') {
       if (releasePeriodScope === 'all') pairs.push(['scope', 'all']);
       if (releaseViewMode && releaseViewMode !== 'card') pairs.push(['view', releaseViewMode]);
-      if (releaseTypeFilter && releaseTypeFilter !== 'all') pairs.push(['type', releaseTypeFilter]);
+      if (typeof selectedReleaseTypes !== 'undefined' && selectedReleaseTypes.size > 0) {
+        pairs.push(['type', Array.from(selectedReleaseTypes).join(',')]);
+      } else if (releaseTypeFilter && releaseTypeFilter !== 'all') {
+        pairs.push(['type', releaseTypeFilter]);
+      }
     } else if (tab === 'youtube') {
       if (ytPeriodScope === 'year') pairs.push(['scope', 'year']);
       if (typeof selectedYoutubeChannels !== 'undefined' && selectedYoutubeChannels.size > 0) {
@@ -550,7 +554,13 @@
     } else if (targetTab === 'release') {
       releasePeriodScope = (params.scope === 'all' || params.rel) ? 'all' : (params.scope === 'year' ? 'year' : releasePeriodScope);
       releaseViewMode = ['card', 'jacket', 'list'].includes(params.view) ? params.view : 'card';
-      releaseTypeFilter = params.type || 'all';
+      if (typeof selectedReleaseTypes !== 'undefined') {
+        selectedReleaseTypes.clear();
+        if (params.type && params.type !== 'all') {
+          String(params.type).split(',').map(s => s.trim()).filter(Boolean).forEach(t => selectedReleaseTypes.add(t));
+        }
+      }
+      releaseTypeFilter = (params.type && params.type !== 'all' && !String(params.type).includes(',')) ? params.type : 'all';
     } else if (targetTab === 'youtube') {
       ytPeriodScope = params.scope === 'year' ? 'year' : 'all';
       if (typeof selectedYoutubeChannels !== 'undefined') {
@@ -735,6 +745,9 @@
     'setReleasePeriodScope',
     'setReleaseViewMode',
     'setReleaseTypeFilter',
+    'toggleReleaseTypeOption',
+    'selectAllReleaseTypes',
+    'clearReleaseTypes',
     'setYoutubePeriodScope',
     'setYoutubeExternalSubFilter',
     'toggleYoutubeChannelOption',
