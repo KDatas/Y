@@ -1680,3 +1680,492 @@ function clearAllSetlistTypeOptions() {
     attachSetlistHooks();
   }
 })();
+
+// =========================================================================
+// イベントタブ コンパクト2段バー・ギャラリー表示・全期間切替・種別複数選択 (v163)
+// =========================================================================
+(function bindEventTabCompactGalleryModule() {
+  const EVENT_TYPE_OPTIONS_ORDER = [
+    'ライブ', 'ワンマン', 'ツアー', '対バン', 'LIVE (Guest)', 'フェス',
+    'リリイベ', 'ファンミ', '特典会', 'オンラインライブ', 'オンライン', 'その他'
+  ];
+  const DOW_SHORT_JA = ['日', '月', '火', '水', '木', '金', '土'];
+
+  const evState = {
+    scope: 'year',       // 'year' (対象年連動) | 'all' (全期間)
+    view: 'gallery',     // 'list' | 'gallery'
+    cols: 5,             // 4 (大) | 5 (中) | 6 (小)
+    thumbOnly: false,    // 画像ありのみ
+    month: 'all',        // 'all' | '1'..'12'
+    channel: 'all',      // 'all' | 'リアル' | 'オンライン'
+    types: new Set()     // 種別チェックボックス複数選択（空＝全表示）
+  };
+  window._evTabState = evState;
+
+  let _lastLegacyEventTypeVal = 'all';
+  let _evRenderedInSectionCycle = false;
+
+  function getNormalizedEventType(e) {
+    return cleanSingleLineField((e && e.type) || '') || 'その他';
+  }
+
+  function getResolvedEventChannel(e) {
+    if (!e) return 'リアル';
+    const rawCh = cleanSingleLineField(e.channel || '');
+    if (rawCh === 'オンライン' || rawCh === 'リアル') return rawCh;
+    if (typeof classifyEventChannel === 'function') {
+      return classifyEventChannel(e.title, e.type) === 'オンライン' ? 'オンライン' : 'リアル';
+    }
+    return /オンライン|online|ネット|配信|リモート|通話/i.test(`${e.type || ''} ${e.title || ''}`) ? 'オンライン' : 'リアル';
+  }
+
+  function syncLegacyEventLogTypeFilterFromSet() {
+    const nextLegacy = evState.types.size === 1 ? Array.from(evState.types)[0] : 'all';
+    if (typeof eventLogTypeFilter !== 'undefined') {
+      eventLogTypeFilter = nextLegacy;
+    }
+    _lastLegacyEventTypeVal = nextLegacy;
+  }
+
+  function importLegacyEventLogTypeFilterIfChanged() {
+    if (typeof eventLogTypeFilter === 'undefined') return;
+    if (eventLogTypeFilter !== _lastLegacyEventTypeVal) {
+      _lastLegacyEventTypeVal = eventLogTypeFilter;
+      evState.types.clear();
+      if (eventLogTypeFilter && eventLogTypeFilter !== 'all') {
+        String(eventLogTypeFilter).split(',').map(s => s.trim()).filter(Boolean).forEach(t => evState.types.add(t));
+      }
+    }
+  }
+
+  function getPeriodScopedEventsList() {
+    const all = (typeof appData !== 'undefined' && appData && Array.isArray(appData.events))
+      ? appData.events.filter(Boolean)
+      : [];
+    if (evState.scope === 'year' && typeof isAllYearsSelected === 'function' && !isAllYearsSelected()) {
+      const ySet = new Set(getSelectedYearsList().map(Number));
+      return all.filter(e => ySet.has(Number(e.year)));
+    }
+    return all;
+  }
+
+  function syncEventTopControlsUI() {
+    const scopeYearBtn = document.getElementById('evScopeBtn-year');
+    const scopeAllBtn = document.getElementById('evScopeBtn-all');
+    if (scopeYearBtn) {
+      const yLbl = (typeof isAllYearsSelected === 'function' && isAllYearsSelected())
+        ? '対象年連動'
+        : `${typeof formatSelectedYearsLabel === 'function' ? formatSelectedYearsLabel() : selectedYear}のみ`;
+      scopeYearBtn.textContent = yLbl;
+      scopeYearBtn.className = evState.scope === 'year' ? 'seg-sm-on' : 'seg-sm-off';
+    }
+    if (scopeAllBtn) {
+      scopeAllBtn.className = evState.scope === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+    }
+
+    const isGal = evState.view === 'gallery';
+    const btnList = document.getElementById('evViewBtn-list');
+    const btnGal = document.getElementById('evViewBtn-gallery');
+    if (btnList) btnList.className = !isGal ? 'seg-btn-on' : 'seg-btn-off';
+    if (btnGal) btnGal.className = isGal ? 'seg-btn-on' : 'seg-btn-off';
+
+    const galCtrls = document.getElementById('evGalleryControls');
+    if (galCtrls) galCtrls.classList.toggle('hidden', !isGal);
+
+    [4, 5, 6].forEach(n => {
+      const b = document.getElementById(`evGalColBtn-${n}`);
+      if (b) b.className = evState.cols === n ? 'seg-sm-on' : 'seg-sm-off';
+    });
+
+    const thumbBtn = document.getElementById('evGalThumbOnlyBtn');
+    if (thumbBtn) {
+      thumbBtn.className = evState.thumbOnly
+        ? 'px-2.5 py-1 rounded-[3px] border border-purple-600 bg-purple-600 text-[10.5px] font-bold text-white hover:bg-purple-700 cursor-pointer whitespace-nowrap'
+        : 'px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap';
+    }
+
+    [
+      { id: 'evChFilterBtn-all', key: 'all' },
+      { id: 'evChFilterBtn-real', key: 'リアル' },
+      { id: 'evChFilterBtn-online', key: 'オンライン' }
+    ].forEach(({ id, key }) => {
+      const b = document.getElementById(id);
+      if (b) b.className = evState.channel === key ? 'seg-sm-on' : 'seg-sm-off';
+    });
+
+    const listWrap = document.getElementById('eventListViewWrap');
+    const galWrap = document.getElementById('eventGalleryViewWrap');
+    if (listWrap) listWrap.classList.toggle('hidden', isGal);
+    if (galWrap) galWrap.classList.toggle('hidden', !isGal);
+  }
+
+  function renderEventTypeDropdownUI(channelScopedList) {
+    const counts = {};
+    channelScopedList.forEach(e => {
+      if (e.isExcluded) return;
+      const tp = getNormalizedEventType(e);
+      counts[tp] = (counts[tp] || 0) + 1;
+    });
+
+    const orderedTypes = [];
+    const seen = new Set();
+    const pushTp = (tp) => {
+      const s = String(tp || '').trim();
+      if (!s || seen.has(s)) return;
+      seen.add(s);
+      orderedTypes.push(s);
+    };
+
+    EVENT_TYPE_OPTIONS_ORDER.forEach(tp => {
+      if ((counts[tp] || 0) > 0 || evState.types.has(tp)) pushTp(tp);
+    });
+    Object.keys(counts)
+      .filter(tp => !seen.has(tp))
+      .sort((a, b) => (counts[b] - counts[a]) || a.localeCompare(b, 'ja'))
+      .forEach(pushTp);
+    evState.types.forEach(pushTp);
+
+    const listEl = document.getElementById('evTypeFilterList');
+    if (listEl) {
+      if (!orderedTypes.length) {
+        listEl.innerHTML = '<div class="py-2 px-2 text-center text-[10.5px] text-slate-400">該当する種別がありません</div>';
+      } else {
+        listEl.innerHTML = orderedTypes.map(tp => {
+          const checked = evState.types.has(tp);
+          const rawCol = typeof getEventTypeColor === 'function' ? getEventTypeColor(tp) : '#e11d48';
+          const dotCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(rawCol) : rawCol;
+          const cnt = counts[tp] || 0;
+          return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-md hover:bg-purple-50 cursor-pointer select-none">
+            <span class="inline-flex items-center gap-1.5 min-w-0">
+              <input type="checkbox" data-ev-type="${escapeHtml(tp)}" ${checked ? 'checked' : ''} onchange="toggleEventTypeOption('${escapeJsAttr(tp)}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+              <span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span>
+              <span class="font-bold text-slate-700 truncate">${escapeHtml(tp)}</span>
+            </span>
+            <span class="font-mono text-[10px] text-slate-400 shrink-0">${cnt}</span>
+          </label>`;
+        }).join('');
+      }
+    }
+
+    const btn = document.getElementById('evTypeFilterBtn');
+    const btnTxt = document.getElementById('evTypeFilterBtnText');
+    const selCnt = evState.types.size;
+    if (btnTxt) {
+      btnTxt.textContent = selCnt === 0
+        ? 'すべての種別'
+        : (selCnt === 1 ? `種別: ${Array.from(evState.types)[0]}` : `種別 (${selCnt}件)`);
+    }
+    if (btn) {
+      btn.className = selCnt > 0
+        ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-600 text-[11px] font-bold text-white bg-purple-600 hover:bg-purple-700 cursor-pointer whitespace-nowrap'
+        : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap';
+    }
+  }
+
+  function renderUnifiedEventListAndGallery() {
+    _evRenderedInSectionCycle = true;
+    importLegacyEventLogTypeFilterIfChanged();
+    syncEventTopControlsUI();
+
+    const periodList = getPeriodScopedEventsList();
+
+    // 1) 形式（リアル / オンライン）絞り込み
+    const chScoped = evState.channel === 'all'
+      ? periodList
+      : periodList.filter(e => getResolvedEventChannel(e) === evState.channel);
+
+    // 2) 種別チェックボックスUI更新 ＆ 種別絞り込み
+    renderEventTypeDropdownUI(chScoped);
+    const typeScoped = evState.types.size > 0
+      ? chScoped.filter(e => evState.types.has(getNormalizedEventType(e)))
+      : chScoped;
+
+    // 3) ギャラリー時の「画像ありのみ」絞り込み（月ピル件数とも一致させる）
+    const thumbScoped = (evState.view === 'gallery' && evState.thumbOnly)
+      ? typeScoped.filter(e => String(e.thumb || '').trim() !== '')
+      : typeScoped;
+
+    // 4) 月別ピル描画 ＆ 月絞り込み
+    const monthCounts = {};
+    let activeTotalBeforeMonth = 0;
+    thumbScoped.forEach(e => {
+      if (e.isExcluded) return;
+      activeTotalBeforeMonth += 1;
+      const m = Number(e.month) || 0;
+      if (m >= 1 && m <= 12) monthCounts[m] = (monthCounts[m] || 0) + 1;
+    });
+    const monthWrap = document.getElementById('evMonthPillsWrap');
+    if (monthWrap && typeof buildFlatMonthPillsHtml === 'function') {
+      monthWrap.innerHTML = buildFlatMonthPillsHtml(monthCounts, activeTotalBeforeMonth, evState.month, 'setEventLogMonthFilter');
+    }
+
+    const monthScoped = evState.month === 'all'
+      ? thumbScoped
+      : thumbScoped.filter(e => String(e.month) === String(evState.month));
+
+    // 5) キーワード検索（タイトル・種別・形式・共演者・メモ・紐づくセトリ曲名）
+    const q = (document.getElementById('eventSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
+    const searched = q
+      ? monthScoped.filter(e => {
+          const ch = getResolvedEventChannel(e);
+          const linked = typeof getEventLinkedSetlistByDate === 'function' ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
+          const slText = linked.map(r => r && r.title ? r.title : '').join(' ');
+          const hay = `${e.title || ''} ${e.type || ''} ${ch} ${e.collab || ''} ${e.note || ''} ${e.dateStr || ''} ${slText}`
+            .normalize('NFKC')
+            .toLowerCase();
+          return hay.includes(q);
+        })
+      : monthScoped;
+
+    // 6) ソート（日付降順 / 昇順）
+    const order = (typeof sortOrders !== 'undefined' && sortOrders && sortOrders.event) ? sortOrders.event : 'desc';
+    const sortBtn = document.getElementById('sortBtn-event');
+    if (sortBtn) sortBtn.textContent = order === 'asc' ? '日付：昇順 ↑' : '日付：降順 ↓';
+
+    const sorted = searched.slice().sort((a, b) => {
+      const skA = String(a.sortKey || '');
+      const skB = String(b.sortKey || '');
+      return order === 'asc' ? skA.localeCompare(skB) : skB.localeCompare(skA);
+    });
+
+    const activeSortedCnt = sorted.filter(e => !e.isExcluded).length;
+    const cntBadge = document.getElementById('evFilteredCountBadge');
+    if (cntBadge) cntBadge.textContent = `${activeSortedCnt}回`;
+
+    const galWrap = document.getElementById('eventGalleryViewWrap');
+    const tbody = document.getElementById('eventTableBody');
+    const thumbTh = document.getElementById('evTableThumbTh');
+
+    // 7A) ギャラリー描画
+    if (evState.view === 'gallery') {
+      if (!galWrap) return;
+      if (!sorted.length) {
+        galWrap.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">${evState.thumbOnly ? '条件に一致する画像付きイベントがありません（「画像ありのみ」を解除すると全件表示されます）' : '条件に一致するイベントがありません'}</div>`;
+        return;
+      }
+
+      const gridCls = evState.cols === 4
+        ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5'
+        : (evState.cols === 6
+            ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5'
+            : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3');
+
+      galWrap.innerHTML = `<div class="grid ${gridCls}">
+        ${sorted.map(e => {
+          const uid = escapeJsAttr(e._uid);
+          const isExcl = !!e.isExcluded;
+          const cleanTitle = cleanSingleLineField(e.title || '(無題)');
+          const safeTitleJs = escapeJsAttr(cleanTitle);
+          const safeDateJs = escapeJsAttr(e.dateStr || '');
+          const tp = getNormalizedEventType(e);
+          const tpCol = typeof getEventTypeColor === 'function' ? getEventTypeColor(tp) : '#e11d48';
+          const ch = getResolvedEventChannel(e);
+          const chCol = ch === 'リアル' ? '#cf4a55' : '#2f84cf';
+          const dow = new Date(e.year, (e.month || 1) - 1, e.day || 1).getDay();
+          const dowStr = DOW_SHORT_JA[dow] || '';
+          const thumbSrc = String(e.thumb || '').trim();
+          const posStyle = e.thumbPos && typeof normalizeThumbPos === 'function'
+            ? `object-position:${normalizeThumbPos(e.thumbPos)};`
+            : '';
+          const linked = typeof getEventLinkedSetlistByDate === 'function' ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
+          const partners = typeof getEventCollabPartners === 'function'
+            ? getEventCollabPartners(e)
+            : splitPersonNames(e.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim()));
+          const subText = [
+            partners.length ? `共演: ${partners.join(', ')}` : '',
+            e.note ? cleanSingleLineField(e.note) : ''
+          ].filter(Boolean).join(' · ') || `${tp} · ${ch}`;
+
+          return `<div onclick="openSingleEventModal('${uid}')" class="group mv-gallery-card cursor-pointer transition ${isExcl ? 'opacity-55' : ''}">
+            <div class="relative aspect-video bg-slate-100 overflow-hidden">
+              ${thumbSrc
+                ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(cleanTitle)}" loading="lazy" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
+                   <div class="hidden w-full h-full flex items-center justify-center mv-thumb-fallback text-[11px] font-bold select-none">★ ${escapeHtml(tp)}</div>`
+                : `<div class="w-full h-full flex items-center justify-center mv-thumb-fallback text-[11px] font-bold select-none">★ ${escapeHtml(tp)}</div>`}
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[9.5px] font-bold text-white shadow-xs" style="background-color:${tpCol};">${escapeHtml(tp)}</span>
+              <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 bg-slate-900/75 text-white font-mono text-[9.5px] font-bold">${escapeHtml(e.dateStr || '')}${dowStr ? ` (${dowStr})` : ''}</span>
+              <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs" style="background-color:${chCol};">${escapeHtml(ch)}</span>
+              ${linked.length > 0
+                ? `<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${safeDateJs}', '${safeTitleJs}')" class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-[2px] bg-pink-600/90 hover:bg-pink-500 text-white text-[9.5px] font-bold shadow-xs cursor-pointer transition" title="当日のセットリストを開く">Setlist (${linked.length}) ›</button>`
+                : ''}
+            </div>
+            <div>
+              <div class="log-title-clamp font-bold text-xs text-slate-800 group-hover:text-purple-700" title="${escapeHtml(cleanTitle)}">${isExcl ? renderExcludedTitleHtml(cleanTitle, true, '回数除外') : escapeHtml(cleanTitle)}</div>
+              <div class="mt-0.5 text-[10px] text-slate-400 truncate">${escapeHtml(subText)}</div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+      return;
+    }
+
+    // 7B) リスト描画
+    if (!tbody) return;
+    const hasAnyThumb = sorted.some(e => String(e.thumb || '').trim() !== '');
+    if (thumbTh) thumbTh.classList.toggle('hidden', !hasAnyThumb);
+
+    if (!sorted.length) {
+      const colSpan = hasAnyThumb ? 6 : 5;
+      tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-10 text-center text-xs text-slate-400">条件に一致するイベントがありません</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = sorted.map(e => {
+      const uid = escapeJsAttr(e._uid);
+      const isExcl = !!e.isExcluded;
+      const cleanTitle = cleanSingleLineField(e.title || '(無題)');
+      const safeTitleJs = escapeJsAttr(cleanTitle);
+      const safeDateJs = escapeJsAttr(e.dateStr || '');
+      const tp = getNormalizedEventType(e);
+      const tpCol = typeof getEventTypeColor === 'function' ? getEventTypeColor(tp) : '#e11d48';
+      const ch = getResolvedEventChannel(e);
+      const chCol = ch === 'リアル' ? '#cf4a55' : '#2f84cf';
+      const dow = new Date(e.year, (e.month || 1) - 1, e.day || 1).getDay();
+      const dowStr = DOW_SHORT_JA[dow] || '';
+      const dateKey = `${e.year}-${String(e.month).padStart(2, '0')}-${String(e.day).padStart(2, '0')}`;
+      const holName = (typeof autoCalHolidays !== 'undefined' && autoCalHolidays && autoCalHolidays[dateKey]) ? autoCalHolidays[dateKey] : '';
+      const linked = typeof getEventLinkedSetlistByDate === 'function' ? getEventLinkedSetlistByDate(e.dateStr, e) : [];
+      const partners = typeof getEventCollabPartners === 'function'
+        ? getEventCollabPartners(e)
+        : splitPersonNames(e.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim()));
+      const evUrl = String(e.url || '').trim();
+      const titleInner = renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外');
+      const slBtnHtml = linked.length > 0
+        ? `<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${safeDateJs}', '${safeTitleJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linked.length}) ›</button>`
+        : '<span class="text-slate-300">-</span>';
+
+      return `<tr onclick="openSingleEventModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer transition ${isExcl ? 'bg-slate-50/80 text-slate-400' : ''}">
+        ${hasAnyThumb ? `<td class="py-1.5 px-2.5 w-24 whitespace-nowrap">${typeof renderStreamThumbHtml === 'function' ? renderStreamThumbHtml(e.thumb, cleanTitle, e.thumbPos, e._uid) : ''}</td>` : ''}
+        <td class="py-2 px-3 font-mono text-slate-500 whitespace-nowrap">
+          <div>${escapeHtml(e.dateStr || '')}${dowStr ? ` (${dowStr})` : ''}</div>
+          ${holName ? `<div class="text-[9.5px] font-sans font-bold text-rose-500 leading-tight mt-0.5">${escapeHtml(holName)}</div>` : ''}
+        </td>
+        <td class="py-2 px-3 log-title-cell">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${evUrl
+              ? `<a href="${escapeHtml(evUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-block"><span class="log-title-clamp">${titleInner} <span class="text-[10px] text-purple-500">↗</span></span></a>`
+              : `<span class="log-title-clamp">${titleInner}</span>`}
+            ${partners.length ? renderCollabPartnerBadge(partners.join(', ')) : ''}
+          </div>
+          ${e.note ? `<div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-xl">${escapeHtml(cleanSingleLineField(e.note))}</div>` : ''}
+        </td>
+        <td class="py-2 px-3 whitespace-nowrap">${renderColoredBadge(tp, tpCol)}</td>
+        <td class="py-2 px-3 whitespace-nowrap">${slBtnHtml}</td>
+        <td class="py-2 px-3 whitespace-nowrap">${renderColoredBadge(ch, chCol)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // 公開ハンドラ群（router.js の読み取りより前に同期定義）
+  window.setEventPeriodScope = function (scope) {
+    evState.scope = scope === 'all' ? 'all' : 'year';
+    evState.month = 'all';
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.setEventViewMode = function (mode) {
+    evState.view = mode === 'list' ? 'list' : 'gallery';
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.setEventGalleryCols = function (cols) {
+    evState.cols = [4, 5, 6].includes(Number(cols)) ? Number(cols) : 5;
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.toggleEventGalleryThumbOnly = function () {
+    evState.thumbOnly = !evState.thumbOnly;
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.setEventLogMonthFilter = function (m) {
+    evState.month = m || 'all';
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.setEventChannelFilter = function (ch) {
+    evState.channel = (ch === 'リアル' || ch === 'オンライン') ? ch : 'all';
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.setEventTypeFilter = function (typeVal) {
+    evState.types.clear();
+    if (typeVal && typeVal !== 'all') {
+      String(typeVal).split(',').map(s => s.trim()).filter(Boolean).forEach(t => evState.types.add(t));
+    }
+    syncLegacyEventLogTypeFilterFromSet();
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.toggleEventTypeFilterMenu = function (ev) {
+    if (ev) ev.stopPropagation();
+    document.getElementById('evTypeFilterMenu')?.classList.toggle('hidden');
+  };
+
+  window.toggleEventTypeOption = function (tp) {
+    if (!tp) return;
+    if (evState.types.has(tp)) evState.types.delete(tp);
+    else evState.types.add(tp);
+    syncLegacyEventLogTypeFilterFromSet();
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.selectAllEventTypes = function () {
+    const checkboxes = document.querySelectorAll('#evTypeFilterList input[type="checkbox"][data-ev-type]');
+    evState.types.clear();
+    checkboxes.forEach(cb => {
+      if (cb.dataset.evType) evState.types.add(cb.dataset.evType);
+    });
+    syncLegacyEventLogTypeFilterFromSet();
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.clearEventTypes = function () {
+    evState.types.clear();
+    syncLegacyEventLogTypeFilterFromSet();
+    renderUnifiedEventListAndGallery();
+  };
+
+  window.openSingleEventModal = function (uid) {
+    const item = (typeof appData !== 'undefined' && appData && Array.isArray(appData.events))
+      ? appData.events.find(e => e && e._uid === uid)
+      : null;
+    if (!item) return;
+    if (typeof openDirectRecordDetail === 'function') {
+      openDirectRecordDetail('event', item);
+    } else if (typeof showEventDetailModal === 'function') {
+      showEventDetailModal(cleanSingleLineField(item.title || 'イベント詳細'), [item]);
+    }
+  };
+
+  document.addEventListener('click', (ev) => {
+    const wrap = document.getElementById('evTypeFilterWrap');
+    const menu = document.getElementById('evTypeFilterMenu');
+    if (menu && !menu.classList.contains('hidden') && wrap && !wrap.contains(ev.target)) {
+      menu.classList.add('hidden');
+    }
+  });
+
+  function attachEventTabHooks() {
+    window.renderEventTable = renderUnifiedEventListAndGallery;
+
+    if (typeof window.renderEventSection === 'function' && !window.renderEventSection.__evCompactHooked) {
+      const origRenderEvSec = window.renderEventSection;
+      const wrappedRenderEvSec = function () {
+        _evRenderedInSectionCycle = false;
+        const res = origRenderEvSec.apply(this, arguments);
+        if (!_evRenderedInSectionCycle) {
+          renderUnifiedEventListAndGallery();
+        }
+        return res;
+      };
+      wrappedRenderEvSec.__evCompactHooked = true;
+      window.renderEventSection = wrappedRenderEvSec;
+    }
+  }
+
+  attachEventTabHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachEventTabHooks, { once: true });
+  }
+})();

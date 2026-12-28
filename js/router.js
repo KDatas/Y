@@ -255,6 +255,12 @@
           pairs.push(['filter', explorerSongFilter]);
         }
       }
+    } else if (tab === 'event' && window._evTabState) {
+      const evSt = window._evTabState;
+      if (evSt.scope === 'all') pairs.push(['scope', 'all']);
+      if (evSt.view === 'list') pairs.push(['view', 'list']);
+      if (evSt.channel && evSt.channel !== 'all') pairs.push(['form', evSt.channel]);
+      if (evSt.types && evSt.types.size > 0) pairs.push(['type', Array.from(evSt.types).join(',')]);
     } else if (tab === 'calendar') {
       if (autoCalViewMode === 'year') {
         pairs.push(['y', String(autoCalYear)]);
@@ -585,6 +591,18 @@
             : pendingRawSongParam;
         }
       }
+    } else if (targetTab === 'event' && window._evTabState) {
+      const evSt = window._evTabState;
+      evSt.scope = params.scope === 'all' ? 'all' : 'year';
+      evSt.view = params.view === 'list' ? 'list' : 'gallery';
+      evSt.channel = (params.form === 'リアル' || params.form === 'オンライン') ? params.form : 'all';
+      evSt.types.clear();
+      if (params.type && params.type !== 'all') {
+        String(params.type).split(',').map(s => s.trim()).filter(Boolean).forEach(t => evSt.types.add(t));
+      }
+      if (typeof eventLogTypeFilter !== 'undefined') {
+        eventLogTypeFilter = evSt.types.size === 1 ? Array.from(evSt.types)[0] : 'all';
+      }
     } else if (targetTab === 'calendar') {
       if (params.view === 'year') {
         autoCalViewMode = 'year';
@@ -882,6 +900,13 @@
     'autoCalDrillIntoMonth',
     'autoCalGoToToday',
     'setAutoCalViewMode',
+    'setEventPeriodScope',
+    'setEventViewMode',
+    'setEventChannelFilter',
+    'setEventTypeFilter',
+    'toggleEventTypeOption',
+    'selectAllEventTypes',
+    'clearEventTypes',
     'setReleasePeriodScope',
     'setReleaseViewMode',
     'setReleaseTypeFilter',

@@ -814,6 +814,7 @@ html.dark .seg-sm-off:hover {
 }
 #streamLogMonthPills > button,
 #setlistLogMonthPills > button,
+#evMonthPillsWrap > button,
 #ytMonthPillsWrap > button,
 #autoCalMonthPills > button,
 #eventLogTypePills > button,
@@ -932,6 +933,7 @@ main input[type="text"], main select, #tab-calendar input,
 #setlistLogMonthPills > button,
 #fullLogMonthPills > button,
 #shortLogMonthPills > button,
+#evMonthPillsWrap > button,
 #ytMonthPillsWrap > button,
 #eventLogTypePills > button,
 #setlistTypeFilterBar > button {
@@ -940,7 +942,7 @@ main input[type="text"], main select, #tab-calendar input,
 html.dark .border-purple-600 {
   border-color: #c084fc !important;
 }
-button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn {
+button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #evGalThumbOnlyBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn {
   border-radius: 3px !important;
 }
 

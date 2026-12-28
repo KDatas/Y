@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228224303" />
+  <meta name="app-build-version" content="20261228231647" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228224303';
+    window.__APP_BUILD_VERSION__ = '20261228231647';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228224303" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228231647" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -487,18 +487,6 @@
          TAB 2: イベント（線で区分 ＋ 検索・ソートを表の右上に配置）
          =================================================================== -->
     <section id="tab-event" class="hidden space-y-5">
-      <div class="pb-3 sec-divider-b flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-baseline gap-1.5 pr-3 sm:border-r sec-divider-r">
-            <span class="text-xs font-bold text-slate-500">イベント総数</span>
-            <span id="evKpiTotal" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-            <span class="text-[11px] font-bold text-slate-400">回</span>
-          </div>
-          <div id="evTypeSummaryBadges" class="flex flex-wrap items-center gap-1.5"></div>
-        </div>
-        <div id="evChannelRef" class="text-[11px] font-semibold text-slate-400 whitespace-nowrap">参考：リアル 0回 / オンライン 0回</div>
-      </div>
-
       <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
         <div class="md:col-span-5 pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <h3 class="text-xs sm:text-sm font-bold text-slate-800 mb-2">イベント種別</h3>
@@ -516,21 +504,74 @@
 
       <div id="eventTrendSummaryWrap" class="pt-5 sec-divider-t grid grid-cols-1 md:grid-cols-12 gap-4"></div>
 
-      <div class="pt-5 sec-divider-t space-y-2">
-        <h3 class="text-sm font-bold text-slate-800">イベント一覧</h3>
-        <!-- 表の直上：左＝種別ピル、右上＝検索・ソート -->
+      <!-- 下段：イベント一覧 ⇄ ギャラリー（コンパクト2段バー・種別チェックボックス・リアル/オンライン・全期間切替） -->
+      <div class="pt-5 sec-divider-t space-y-2.5">
+        <!-- 1段目：左＝表示切替・サイズ・画像あり絞込、右＝範囲切替 -->
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div id="eventLogTypePills" class="flex flex-wrap items-center gap-1.5"></div>
-          <div class="flex flex-wrap items-center gap-1.5 ml-auto">
-            <input id="eventSearchInput" type="text" oninput="renderEventTable()" placeholder="タイトル・種別・コラボ検索..." class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-40 sm:w-52" />
-            <button type="button" id="sortBtn-event" onclick="toggleSortOrder('event')" class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="seg-wrap">
+              <button type="button" id="evViewBtn-list" onclick="setEventViewMode('list')" class="seg-btn-off">リスト</button>
+              <button type="button" id="evViewBtn-gallery" onclick="setEventViewMode('gallery')" class="seg-btn-on">ギャラリー</button>
+            </div>
+            <div id="evGalleryControls" class="flex flex-wrap items-center gap-1.5">
+              <div class="seg-wrap-sm" title="カード表示サイズ">
+                <button type="button" id="evGalColBtn-4" onclick="setEventGalleryCols(4)" class="seg-sm-off">大</button>
+                <button type="button" id="evGalColBtn-5" onclick="setEventGalleryCols(5)" class="seg-sm-on">中</button>
+                <button type="button" id="evGalColBtn-6" onclick="setEventGalleryCols(6)" class="seg-sm-off">小</button>
+              </div>
+              <button type="button" id="evGalThumbOnlyBtn" onclick="toggleEventGalleryThumbOnly()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap" title="告知画像やフラスタ写真が登録されているイベントのみ表示">画像ありのみ</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 ml-auto">
+            <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+            <div class="seg-wrap-sm" title="一覧・ギャラリーの表示範囲（全期間で過去のライブ・ツアー履歴も対象年を変えずに通覧できます）">
+              <button type="button" id="evScopeBtn-year" onclick="setEventPeriodScope('year')" class="seg-sm-on">2026年のみ</button>
+              <button type="button" id="evScopeBtn-all" onclick="setEventPeriodScope('all')" class="seg-sm-off">全期間</button>
+            </div>
           </div>
         </div>
-        <div class="sec-table-wrap">
-          <div class="overflow-x-auto max-h-72 custom-scroll">
-            <table class="w-full text-xs text-left">
+
+        <!-- 2段目（一覧・ギャラリー直上）：左＝月ピル、右上＝リアル/オンライン絞込・種別チェックボックス・件数・検索・ソート -->
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div id="evMonthPillsWrap" class="flex flex-wrap items-center gap-1"></div>
+
+          <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+            <div class="seg-wrap-sm" title="開催形式（リアル / オンライン）で絞り込み">
+              <button type="button" id="evChFilterBtn-all" onclick="setEventChannelFilter('all')" class="seg-sm-on">すべて</button>
+              <button type="button" id="evChFilterBtn-real" onclick="setEventChannelFilter('リアル')" class="seg-sm-off">リアル</button>
+              <button type="button" id="evChFilterBtn-online" onclick="setEventChannelFilter('オンライン')" class="seg-sm-off">オンライン</button>
+            </div>
+
+            <div id="evTypeFilterWrap" class="relative">
+              <button type="button" id="evTypeFilterBtn" onclick="toggleEventTypeFilterMenu(event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap">
+                <span id="evTypeFilterBtnText">すべての種別</span><span class="text-[9px] opacity-70">▾</span>
+              </button>
+              <div id="evTypeFilterMenu" class="hidden absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-52 bg-white border border-purple-200 rounded-xl shadow-xl z-30 p-2">
+                <div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-100 text-[10px]">
+                  <span class="font-bold text-slate-400">複数選択可</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="selectAllEventTypes()" class="font-bold text-purple-700 hover:underline cursor-pointer">全選択</button>
+                    <button type="button" onclick="clearEventTypes()" class="font-bold text-slate-500 hover:text-rose-600 cursor-pointer">クリア</button>
+                  </div>
+                </div>
+                <div id="evTypeFilterList" class="max-h-56 overflow-y-auto custom-scroll space-y-0.5 text-[11px]"></div>
+              </div>
+            </div>
+
+            <span id="evFilteredCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold font-mono whitespace-nowrap">0回</span>
+            <input id="eventSearchInput" type="text" oninput="renderEventTable()" placeholder="タイトル・種別・コラボ検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-48" />
+            <button type="button" id="sortBtn-event" onclick="toggleSortOrder('event')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
+          </div>
+        </div>
+
+        <!-- リスト表示 -->
+        <div id="eventListViewWrap" class="hidden sec-table-wrap">
+          <div class="overflow-x-auto max-h-[68vh] custom-scroll">
+            <table class="w-full text-[11px] text-left">
               <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
                 <tr>
+                  <th id="evTableThumbTh" class="hidden py-2 px-2.5 w-24"></th>
                   <th class="py-2 px-3 cursor-pointer hover:bg-purple-100" onclick="toggleSortOrder('event')">日付 ⇅</th>
                   <th class="py-2 px-3">タイトル</th>
                   <th class="py-2 px-3">種別</th>
@@ -542,6 +583,17 @@
             </table>
           </div>
         </div>
+
+        <!-- ギャラリー表示（告知画像・フラスタ写真一覧） -->
+        <div id="eventGalleryViewWrap" class="max-h-[72vh] overflow-y-auto custom-scroll pr-1"></div>
+      </div>
+
+      <!-- event.js 既存KPI・ピル描画の非表示受け口 -->
+      <div hidden class="hidden" aria-hidden="true">
+        <span id="evKpiTotal">0</span>
+        <div id="evTypeSummaryBadges"></div>
+        <div id="evChannelRef"></div>
+        <div id="eventLogTypePills"></div>
       </div>
     </section>
 
@@ -1727,30 +1779,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228224303"></script>
-  <script src="./js/charts.js?v=20261228224303"></script>
-  <script src="./js/sample-data.js?v=20261228224303"></script>
-  <script src="./js/store.js?v=20261228224303"></script>
-  <script src="./js/parser.js?v=20261228224303"></script>
-  <script src="./js/core.js?v=20261228224303"></script>
-  <script src="./js/tabs/overview.js?v=20261228224303"></script>
-  <script src="./js/tabs/event.js?v=20261228224303"></script>
-  <script src="./js/tabs/music.js?v=20261228224303"></script>
-  <script src="./js/tabs/streaming.js?v=20261228224303"></script>
-  <script src="./js/tabs/singing.js?v=20261228224303"></script>
-  <script src="./js/tabs/release.js?v=20261228224303"></script>
-  <script src="./js/tabs/youtube.js?v=20261228224303"></script>
-  <script src="./js/tabs/archive.js?v=20261228224303"></script>
-  <script src="./js/modals.js?v=20261228224303"></script>
-  <script src="./js/tabs/calendar.js?v=20261228224303"></script>
-  <script src="./js/tabs/explorer.js?v=20261228224303"></script>
-  <script src="./js/wrapped.js?v=20261228224303"></script>
-  <script src="./js/wrapped-workload.js?v=20261228224303"></script>
-  <script src="./js/cal-export.js?v=20261228224303"></script>
-  <script src="./js/main.js?v=20261228224303"></script>
-  <script src="./js/stream-series.js?v=20261228224303"></script>
-  <script src="./js/create-entry.js?v=20261228224303"></script>
-  <script src="./js/router.js?v=20261228224303"></script>
+  <script src="./js/config.js?v=20261228231647"></script>
+  <script src="./js/charts.js?v=20261228231647"></script>
+  <script src="./js/sample-data.js?v=20261228231647"></script>
+  <script src="./js/store.js?v=20261228231647"></script>
+  <script src="./js/parser.js?v=20261228231647"></script>
+  <script src="./js/core.js?v=20261228231647"></script>
+  <script src="./js/tabs/overview.js?v=20261228231647"></script>
+  <script src="./js/tabs/event.js?v=20261228231647"></script>
+  <script src="./js/tabs/music.js?v=20261228231647"></script>
+  <script src="./js/tabs/streaming.js?v=20261228231647"></script>
+  <script src="./js/tabs/singing.js?v=20261228231647"></script>
+  <script src="./js/tabs/release.js?v=20261228231647"></script>
+  <script src="./js/tabs/youtube.js?v=20261228231647"></script>
+  <script src="./js/tabs/archive.js?v=20261228231647"></script>
+  <script src="./js/modals.js?v=20261228231647"></script>
+  <script src="./js/tabs/calendar.js?v=20261228231647"></script>
+  <script src="./js/tabs/explorer.js?v=20261228231647"></script>
+  <script src="./js/wrapped.js?v=20261228231647"></script>
+  <script src="./js/wrapped-workload.js?v=20261228231647"></script>
+  <script src="./js/cal-export.js?v=20261228231647"></script>
+  <script src="./js/main.js?v=20261228231647"></script>
+  <script src="./js/stream-series.js?v=20261228231647"></script>
+  <script src="./js/create-entry.js?v=20261228231647"></script>
+  <script src="./js/router.js?v=20261228231647"></script>
   <script>
     (function () {
       try {
