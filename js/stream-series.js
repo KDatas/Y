@@ -664,12 +664,6 @@ function restoreExcludedStreamSeriesGroups(groupKeys, yearFilter = 'all') {
   return Math.max(1, restoredStreams);
 }
 
-function openStreamSeriesBulkManager() {
-  if (typeof window.openManageEditModal === 'function') {
-    window.openManageEditModal('stream', false, { openSeriesManager: true });
-  }
-}
-
 // -------------------------------------------------------------------------
 // 配信タブ内「ゲーム・企画シリーズ」UI描画＆話数一覧モーダル
 // -------------------------------------------------------------------------

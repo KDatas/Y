@@ -254,11 +254,13 @@
       if (releaseTypeFilter && releaseTypeFilter !== 'all') pairs.push(['type', releaseTypeFilter]);
     } else if (tab === 'youtube') {
       if (ytPeriodScope === 'year') pairs.push(['scope', 'year']);
-      if (ytChannelFilter && ytChannelFilter !== 'all') {
-        pairs.push(['ch', ytChannelFilter]);
-        if (ytChannelFilter === 'other' && typeof ytSubExternalChannelFilter !== 'undefined' && ytSubExternalChannelFilter !== 'all') {
+      if (typeof selectedYoutubeChannels !== 'undefined' && selectedYoutubeChannels.size > 0) {
+        pairs.push(['ch', Array.from(selectedYoutubeChannels).join(',')]);
+        if (selectedYoutubeChannels.size === 1 && selectedYoutubeChannels.has('other') && typeof ytSubExternalChannelFilter !== 'undefined' && ytSubExternalChannelFilter !== 'all') {
           pairs.push(['subch', ytSubExternalChannelFilter]);
         }
+      } else if (ytChannelFilter && ytChannelFilter !== 'all') {
+        pairs.push(['ch', ytChannelFilter]);
       }
       if (typeof selectedYoutubeKinds !== 'undefined' && selectedYoutubeKinds.size > 0) {
         pairs.push(['kind', Array.from(selectedYoutubeKinds).join(',')]);
@@ -558,7 +560,13 @@
       releaseTypeFilter = params.type || 'all';
     } else if (targetTab === 'youtube') {
       ytPeriodScope = params.scope === 'year' ? 'year' : 'all';
-      ytChannelFilter = params.ch || 'all';
+      if (typeof selectedYoutubeChannels !== 'undefined') {
+        selectedYoutubeChannels.clear();
+        if (params.ch && params.ch !== 'all') {
+          String(params.ch).split(',').map(s => s.trim()).filter(Boolean).forEach(c => selectedYoutubeChannels.add(c));
+        }
+      }
+      ytChannelFilter = (params.ch && params.ch !== 'all' && !String(params.ch).includes(',')) ? params.ch : 'all';
       if (typeof ytSubExternalChannelFilter !== 'undefined') {
         ytSubExternalChannelFilter = (ytChannelFilter === 'other' && params.subch) ? params.subch : 'all';
       }
@@ -737,6 +745,9 @@
     'setYoutubePeriodScope',
     'setYoutubeChannelFilter',
     'setYoutubeExternalSubFilter',
+    'toggleYoutubeChannelOption',
+    'selectAllYoutubeChannels',
+    'clearYoutubeChannels',
     'setYoutubeKindFilter',
     'setYoutubeViewMode',
     'toggleYoutubeKindOption',

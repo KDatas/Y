@@ -936,7 +936,7 @@ main input[type="text"], main select, #tab-calendar input,
 html.dark .border-purple-600 {
   border-color: #c084fc !important;
 }
-button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #logTimeFilterBtn, #ytKindFilterBtn {
+button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #logTimeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn {
   border-radius: 3px !important;
 }
 

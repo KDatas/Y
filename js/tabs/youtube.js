@@ -1,9 +1,16 @@
 // =========================================================================
-// Youtube タブ（雪見サブ・モノパレ・モノパレサブ・外部出演動画）v150
-// - 配信タブと同じコンパクト2段バー構成
-// - 種別（区分）はチェックボックス式の複数選択ドロップダウン
+// Youtube タブ（雪見サブ・モノパレ・モノパレサブ・外部出演動画）v153
+// - 上部リンク行を廃止してコンパクトな2段構成に統一
+// - チャンネル切替・種別切替ともにチェックボックス式の複数選択ドロップダウン
 // =========================================================================
 let ytSubExternalChannelFilter = 'all';
+
+const YT_CHANNEL_OPTIONS = [
+  { key: '雪見サブ', label: '雪見サブ' },
+  { key: 'モノパレ', label: 'モノパレ' },
+  { key: 'モノパレサブ', label: 'モノパレサブ' },
+  { key: 'other', label: 'その他・出演' }
+];
 
 const YT_KIND_OPTIONS_ORDER = ['動画', '実写動画', 'ライブ映像', '配信', 'Teaser', 'Short', 'オリジナル', '歌ってみた'];
 
@@ -13,6 +20,32 @@ function getYoutubeItemDisplayKind(v) {
     return getYoutubeDisplayBadgeLabel(v) || '動画';
   }
   return normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category) || '動画';
+}
+
+function getYoutubeItemChannelBucketKey(v) {
+  const ch = normalizeYoutubeChannelName(v && v.channel);
+  return isPresetYoutubeChannel(ch) ? ch : 'other';
+}
+
+function getYoutubeChannelOptionColor(chKey) {
+  if (chKey === 'other') {
+    return (typeof FIXED_YOUTUBE_CHANNEL_COLORS !== 'undefined' && FIXED_YOUTUBE_CHANNEL_COLORS['外部出演']) || '#2f84cf';
+  }
+  return typeof getYoutubeChannelColor === 'function' ? getYoutubeChannelColor(chKey) : '#7c5cc4';
+}
+
+function getYoutubeChannelOptionLabel(chKey) {
+  const hit = YT_CHANNEL_OPTIONS.find(o => o.key === chKey);
+  return hit ? hit.label : chKey;
+}
+
+function syncLegacyYtChannelFilterVar() {
+  ytChannelFilter = selectedYoutubeChannels.size === 1
+    ? Array.from(selectedYoutubeChannels)[0]
+    : 'all';
+  if (!selectedYoutubeChannels.has('other') || selectedYoutubeChannels.size !== 1) {
+    ytSubExternalChannelFilter = 'all';
+  }
 }
 
 function getYoutubePeriodFilteredRawList() {
@@ -30,11 +63,12 @@ function setYoutubePeriodScope(scope) {
   renderYoutubeSection();
 }
 
-function setYoutubeChannelFilter(ch) {
-  ytChannelFilter = ch || 'all';
-  if (ytChannelFilter !== 'other') {
-    ytSubExternalChannelFilter = 'all';
+function setYoutubeChannelFilter(chVal) {
+  selectedYoutubeChannels.clear();
+  if (chVal && chVal !== 'all') {
+    String(chVal).split(',').map(s => s.trim()).filter(Boolean).forEach(c => selectedYoutubeChannels.add(c));
   }
+  syncLegacyYtChannelFilterVar();
   renderYoutubeSection();
 }
 
@@ -82,11 +116,41 @@ function toggleYoutubeShowExcluded(checked) {
   renderYoutubeSection();
 }
 
+function toggleYoutubeChannelFilterMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const chMenu = document.getElementById('ytChannelFilterMenu');
+  const kindMenu = document.getElementById('ytKindFilterMenu');
+  if (kindMenu) kindMenu.classList.add('hidden');
+  if (chMenu) chMenu.classList.toggle('hidden');
+}
+
+function toggleYoutubeChannelOption(chKey) {
+  if (!chKey) return;
+  if (selectedYoutubeChannels.has(chKey)) selectedYoutubeChannels.delete(chKey);
+  else selectedYoutubeChannels.add(chKey);
+  syncLegacyYtChannelFilterVar();
+  renderYoutubeSection();
+}
+
+function selectAllYoutubeChannels() {
+  selectedYoutubeChannels.clear();
+  YT_CHANNEL_OPTIONS.forEach(o => selectedYoutubeChannels.add(o.key));
+  syncLegacyYtChannelFilterVar();
+  renderYoutubeSection();
+}
+
+function clearYoutubeChannels() {
+  selectedYoutubeChannels.clear();
+  syncLegacyYtChannelFilterVar();
+  renderYoutubeSection();
+}
+
 function toggleYoutubeKindFilterMenu(ev) {
   if (ev) ev.stopPropagation();
-  const menu = document.getElementById('ytKindFilterMenu');
-  if (!menu) return;
-  menu.classList.toggle('hidden');
+  const kindMenu = document.getElementById('ytKindFilterMenu');
+  const chMenu = document.getElementById('ytChannelFilterMenu');
+  if (chMenu) chMenu.classList.add('hidden');
+  if (kindMenu) kindMenu.classList.toggle('hidden');
 }
 
 function toggleYoutubeKindOption(kindLabel) {
@@ -114,10 +178,15 @@ function clearYoutubeKinds() {
 }
 
 document.addEventListener('click', (ev) => {
-  const wrap = document.getElementById('ytKindFilterWrap');
-  const menu = document.getElementById('ytKindFilterMenu');
-  if (menu && !menu.classList.contains('hidden') && wrap && !wrap.contains(ev.target)) {
-    menu.classList.add('hidden');
+  const chWrap = document.getElementById('ytChannelFilterWrap');
+  const chMenu = document.getElementById('ytChannelFilterMenu');
+  if (chMenu && !chMenu.classList.contains('hidden') && chWrap && !chWrap.contains(ev.target)) {
+    chMenu.classList.add('hidden');
+  }
+  const kindWrap = document.getElementById('ytKindFilterWrap');
+  const kindMenu = document.getElementById('ytKindFilterMenu');
+  if (kindMenu && !kindMenu.classList.contains('hidden') && kindWrap && !kindWrap.contains(ev.target)) {
+    kindMenu.classList.add('hidden');
   }
 });
 
@@ -146,15 +215,59 @@ function toggleYoutubeItemExcluded(uid) {
 
 function getYoutubeChannelScopedList(periodList) {
   const base = periodList.filter(v => ytShowExcluded || !v.isExcluded);
-  if (ytChannelFilter === 'all') return base;
-  if (ytChannelFilter === 'other') {
-    const ext = base.filter(v => !isPresetYoutubeChannel(normalizeYoutubeChannelName(v.channel)));
-    if (ytSubExternalChannelFilter && ytSubExternalChannelFilter !== 'all') {
-      return ext.filter(v => normalizeYoutubeChannelName(v.channel) === ytSubExternalChannelFilter);
-    }
-    return ext;
+  if (selectedYoutubeChannels.size === 0) return base;
+
+  const chFiltered = base.filter(v => selectedYoutubeChannels.has(getYoutubeItemChannelBucketKey(v)));
+  if (selectedYoutubeChannels.size === 1 && selectedYoutubeChannels.has('other') && ytSubExternalChannelFilter && ytSubExternalChannelFilter !== 'all') {
+    return chFiltered.filter(v => normalizeYoutubeChannelName(v.channel) === ytSubExternalChannelFilter);
   }
-  return base.filter(v => normalizeYoutubeChannelName(v.channel) === ytChannelFilter);
+  return chFiltered;
+}
+
+function renderYoutubeChannelFilterUI(periodList) {
+  const base = periodList.filter(v => ytShowExcluded || !v.isExcluded);
+  const counts = { '雪見サブ': 0, 'モノパレ': 0, 'モノパレサブ': 0, other: 0 };
+  base.forEach(v => {
+    const bk = getYoutubeItemChannelBucketKey(v);
+    counts[bk] = (counts[bk] || 0) + 1;
+  });
+
+  const listEl = document.getElementById('ytChannelFilterList');
+  if (listEl) {
+    listEl.innerHTML = YT_CHANNEL_OPTIONS.map(opt => {
+      const checked = selectedYoutubeChannels.has(opt.key);
+      const col = getYoutubeChannelOptionColor(opt.key);
+      const dotCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(col) : col;
+      const cnt = counts[opt.key] || 0;
+      return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-md hover:bg-purple-50 cursor-pointer select-none">
+        <span class="inline-flex items-center gap-1.5 min-w-0">
+          <input type="checkbox" data-yt-channel="${escapeHtml(opt.key)}" ${checked ? 'checked' : ''} onchange="toggleYoutubeChannelOption('${escapeJsAttr(opt.key)}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+          <span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span>
+          <span class="font-bold text-slate-700 truncate">${escapeHtml(opt.label)}</span>
+        </span>
+        <span class="font-mono text-[10px] text-slate-400 shrink-0">${cnt}</span>
+      </label>`;
+    }).join('');
+  }
+
+  const btn = document.getElementById('ytChannelFilterBtn');
+  const btnTxt = document.getElementById('ytChannelFilterBtnText');
+  const selCnt = selectedYoutubeChannels.size;
+  if (btnTxt) {
+    if (selCnt === 0) {
+      btnTxt.textContent = 'すべてのチャンネル';
+    } else if (selCnt === 1) {
+      const onlyKey = Array.from(selectedYoutubeChannels)[0];
+      btnTxt.textContent = `チャンネル: ${getYoutubeChannelOptionLabel(onlyKey)}`;
+    } else {
+      btnTxt.textContent = `チャンネル (${selCnt}件)`;
+    }
+  }
+  if (btn) {
+    btn.className = selCnt > 0
+      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-600 text-[11px] font-bold text-white bg-purple-600 hover:bg-purple-700 cursor-pointer whitespace-nowrap'
+      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap';
+  }
 }
 
 function renderYoutubeKindFilterUI(channelScopedList) {
@@ -204,6 +317,9 @@ function renderYoutubeKindFilterUI(channelScopedList) {
 }
 
 function renderYoutubeSection() {
+  if (ytChannelFilter && ytChannelFilter !== 'all' && selectedYoutubeChannels.size === 0) {
+    String(ytChannelFilter).split(',').map(s => s.trim()).filter(Boolean).forEach(c => selectedYoutubeChannels.add(c));
+  }
   if (ytKindFilter && ytKindFilter !== 'all' && selectedYoutubeKinds.size === 0) {
     String(ytKindFilter).split(',').map(s => s.trim()).filter(Boolean).forEach(k => selectedYoutubeKinds.add(k));
   }
@@ -234,11 +350,6 @@ function renderYoutubeSection() {
   const activeOnly = periodRaw.filter(v => !v.isExcluded);
   const exclCount = periodRaw.length - activeOnly.length;
 
-  const kpiEl = document.getElementById('ytKpiTotal');
-  if (kpiEl) kpiEl.textContent = String(activeOnly.length);
-  const exclNoteEl = document.getElementById('ytKpiExclNote');
-  if (exclNoteEl) exclNoteEl.textContent = exclCount > 0 ? `（除外 ${exclCount}件）` : '';
-
   const exclWrap = document.getElementById('ytShowExcludedWrap');
   const exclChk = document.getElementById('ytShowExcludedCheckbox');
   const exclLbl = document.getElementById('ytShowExcludedLabel');
@@ -246,49 +357,12 @@ function renderYoutubeSection() {
   if (exclChk) exclChk.checked = !!ytShowExcluded;
   if (exclLbl) exclLbl.textContent = `除外済も表示 (${exclCount})`;
 
-  const chCounts = { '雪見サブ': 0, 'モノパレ': 0, 'モノパレサブ': 0, other: 0 };
-  activeOnly.forEach(v => {
-    const ch = normalizeYoutubeChannelName(v.channel);
-    if (Object.prototype.hasOwnProperty.call(chCounts, ch)) chCounts[ch] += 1;
-    else chCounts.other += 1;
-  });
+  renderYoutubeChannelFilterUI(periodRaw);
 
-  const sumBadgesEl = document.getElementById('ytChannelSummaryBadges');
-  if (sumBadgesEl) {
-    const presetHtml = YOUTUBE_PRESET_CHANNELS.map(c => {
-      const cnt = chCounts[c.key] || 0;
-      return `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-purple-100 bg-slate-50/70 hover:bg-purple-50 text-[11px] font-bold text-slate-700 transition whitespace-nowrap" title="${escapeHtml(c.label)} のYouTubeチャンネルを開く">
-        ${renderColoredBadge(c.label, c.color)}
-        <span class="font-mono text-slate-800">${cnt}本</span>
-        <span class="text-[10px] text-slate-400">↗</span>
-      </a>`;
-    }).join('');
-    const otherHtml = `<button type="button" onclick="setYoutubeChannelFilter('${ytChannelFilter === 'other' ? 'all' : 'other'}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-purple-100 bg-slate-50/70 hover:bg-purple-50 text-[11px] font-bold text-slate-700 cursor-pointer transition whitespace-nowrap">
-      ${renderColoredBadge('その他・出演', FIXED_YOUTUBE_CHANNEL_COLORS['外部出演'] || '#2f84cf')}
-      <span class="font-mono text-slate-800">${chCounts.other}本</span>
-    </button>`;
-    sumBadgesEl.innerHTML = presetHtml + otherHtml;
-  }
-
-  // コンパクトなチャンネル切替ボタン（件数表記を省いて省スペース化）
-  const chBarEl = document.getElementById('ytChannelFilterBar');
-  if (chBarEl) {
-    const tabs = [
-      { key: 'all', label: 'すべて' },
-      { key: '雪見サブ', label: '雪見サブ' },
-      { key: 'モノパレ', label: 'モノパレ' },
-      { key: 'モノパレサブ', label: 'モノパレサブ' },
-      { key: 'other', label: 'その他・出演' }
-    ];
-    chBarEl.innerHTML = tabs.map(t =>
-      `<button type="button" onclick="setYoutubeChannelFilter('${escapeJsAttr(t.key)}')" class="${ytChannelFilter === t.key ? 'seg-sm-on' : 'seg-sm-off'}">${escapeHtml(t.label)}</button>`
-    ).join('');
-  }
-
-  // 「その他・出演」選択時の出演先チャンネルサブピル
+  // 「その他・出演」単独選択時の出演先チャンネルサブピル
   const extWrap = document.getElementById('ytExternalSubPillsWrap');
   if (extWrap) {
-    if (ytChannelFilter === 'other') {
+    if (selectedYoutubeChannels.size === 1 && selectedYoutubeChannels.has('other')) {
       const extCounts = {};
       periodRaw.filter(v => (ytShowExcluded || !v.isExcluded) && !isPresetYoutubeChannel(normalizeYoutubeChannelName(v.channel))).forEach(v => {
         const ch = normalizeYoutubeChannelName(v.channel) || '外部チャンネル';
@@ -320,8 +394,9 @@ function renderYoutubeSection() {
 
 function renderYoutubeBodyOnly() {
   const periodRaw = getYoutubePeriodFilteredRawList();
-  const chScoped = getYoutubeChannelScopedList(periodRaw);
+  renderYoutubeChannelFilterUI(periodRaw);
 
+  const chScoped = getYoutubeChannelScopedList(periodRaw);
   renderYoutubeKindFilterUI(chScoped);
 
   const kindFiltered = selectedYoutubeKinds.size > 0
