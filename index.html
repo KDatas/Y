@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228191240" />
+  <meta name="app-build-version" content="20261228193903" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228191240';
+    window.__APP_BUILD_VERSION__ = '20261228193903';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -100,7 +100,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228191240" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228193903" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1210,13 +1210,15 @@
     <section id="tab-calendar" class="hidden space-y-2.5">
       <div id="autoCalHeaderOuter" class="relative">
         <div id="autoCalTopBar" class="pb-2 sec-divider-b flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 lg:gap-2 min-w-0">
-          <!-- 小画面1行目（広画面では左側）：年切替 ＆ 月選択ピル -->
+          <!-- 小画面1行目（広画面では左側）：年切替・今日ボタン ＆ 月選択ピル -->
           <div id="autoCalPrimaryRow" class="flex items-center gap-1.5 min-w-0 w-full lg:w-auto lg:flex-1">
             <div class="inline-flex items-center gap-0.5 shrink-0">
               <button type="button" onclick="autoCalChangeYear(-1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="前年">◀</button>
               <span id="autoCalYearLabel" class="text-xs font-bold text-purple-900 px-1 min-w-[48px] text-center whitespace-nowrap">2026年</span>
               <button type="button" onclick="autoCalChangeYear(1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="翌年">▶</button>
             </div>
+
+            <button type="button" id="autoCalTodayBtn" onclick="autoCalGoToToday()" class="cal-today-btn shrink-0" title="今日の日付に戻る">今日</button>
 
             <div id="calMonthNavWrap" class="hidden flex items-center gap-0.5 min-w-0 flex-1 pl-1.5 border-l border-purple-200/70">
               <button type="button" onclick="autoCalChangeMonth(-1)" class="w-6 h-6 rounded-[3px] hover:bg-purple-50 text-purple-800 font-bold text-[10px] flex items-center justify-center shrink-0 cursor-pointer" title="前月">◀</button>
@@ -1546,9 +1548,10 @@
                 <button type="button" id="calExpThemeBtn-light" onclick="setCalExpTheme('light')" class="seg-btn-on">Light</button>
                 <button type="button" id="calExpThemeBtn-dark" onclick="setCalExpTheme('dark')" class="seg-btn-off">Dark</button>
               </div>
-              <div class="seg-wrap-sm" title="プレビュー比率の切替（PDF保存時は常にカレンダー＝A4横・一覧＝A4縦の固定サイズで出力されます）">
+              <div class="seg-wrap-sm" title="画像出力・プレビュー比率の切替（可変 ／ A4 ／ 16:9ワイド。PDF保存時は常にA4固定で出力）">
                 <button type="button" id="calExpSizeBtn-auto" onclick="setCalExpPreviewSize('auto')" class="seg-sm-on">可変</button>
                 <button type="button" id="calExpSizeBtn-a4" onclick="setCalExpPreviewSize('a4')" class="seg-sm-off">A4</button>
+                <button type="button" id="calExpSizeBtn-16_9" onclick="setCalExpPreviewSize('16_9')" class="seg-sm-off">16:9</button>
               </div>
             </div>
 
@@ -1622,30 +1625,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228191240"></script>
-  <script src="./js/charts.js?v=20261228191240"></script>
-  <script src="./js/sample-data.js?v=20261228191240"></script>
-  <script src="./js/store.js?v=20261228191240"></script>
-  <script src="./js/parser.js?v=20261228191240"></script>
-  <script src="./js/core.js?v=20261228191240"></script>
-  <script src="./js/tabs/overview.js?v=20261228191240"></script>
-  <script src="./js/tabs/event.js?v=20261228191240"></script>
-  <script src="./js/tabs/music.js?v=20261228191240"></script>
-  <script src="./js/tabs/streaming.js?v=20261228191240"></script>
-  <script src="./js/tabs/singing.js?v=20261228191240"></script>
-  <script src="./js/tabs/release.js?v=20261228191240"></script>
-  <script src="./js/tabs/youtube.js?v=20261228191240"></script>
-  <script src="./js/tabs/archive.js?v=20261228191240"></script>
-  <script src="./js/modals.js?v=20261228191240"></script>
-  <script src="./js/tabs/calendar.js?v=20261228191240"></script>
-  <script src="./js/tabs/explorer.js?v=20261228191240"></script>
-  <script src="./js/wrapped.js?v=20261228191240"></script>
-  <script src="./js/wrapped-workload.js?v=20261228191240"></script>
-  <script src="./js/cal-export.js?v=20261228191240"></script>
-  <script src="./js/main.js?v=20261228191240"></script>
-  <script src="./js/stream-series.js?v=20261228191240"></script>
-  <script src="./js/create-entry.js?v=20261228191240"></script>
-  <script src="./js/router.js?v=20261228191240"></script>
+  <script src="./js/config.js?v=20261228193903"></script>
+  <script src="./js/charts.js?v=20261228193903"></script>
+  <script src="./js/sample-data.js?v=20261228193903"></script>
+  <script src="./js/store.js?v=20261228193903"></script>
+  <script src="./js/parser.js?v=20261228193903"></script>
+  <script src="./js/core.js?v=20261228193903"></script>
+  <script src="./js/tabs/overview.js?v=20261228193903"></script>
+  <script src="./js/tabs/event.js?v=20261228193903"></script>
+  <script src="./js/tabs/music.js?v=20261228193903"></script>
+  <script src="./js/tabs/streaming.js?v=20261228193903"></script>
+  <script src="./js/tabs/singing.js?v=20261228193903"></script>
+  <script src="./js/tabs/release.js?v=20261228193903"></script>
+  <script src="./js/tabs/youtube.js?v=20261228193903"></script>
+  <script src="./js/tabs/archive.js?v=20261228193903"></script>
+  <script src="./js/modals.js?v=20261228193903"></script>
+  <script src="./js/tabs/calendar.js?v=20261228193903"></script>
+  <script src="./js/tabs/explorer.js?v=20261228193903"></script>
+  <script src="./js/wrapped.js?v=20261228193903"></script>
+  <script src="./js/wrapped-workload.js?v=20261228193903"></script>
+  <script src="./js/cal-export.js?v=20261228193903"></script>
+  <script src="./js/main.js?v=20261228193903"></script>
+  <script src="./js/stream-series.js?v=20261228193903"></script>
+  <script src="./js/create-entry.js?v=20261228193903"></script>
+  <script src="./js/router.js?v=20261228193903"></script>
   <script>
     (function () {
       try {

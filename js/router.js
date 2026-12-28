@@ -735,6 +735,7 @@
     'autoCalChangeMonth',
     'autoCalSelectMonth',
     'autoCalDrillIntoMonth',
+    'autoCalGoToToday',
     'setAutoCalViewMode',
     'setReleasePeriodScope',
     'setReleaseViewMode',
