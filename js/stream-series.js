@@ -4,7 +4,7 @@
 let streamBottomFrameMode = 'log';     // 'log' (配信ログ) | 'series' (ゲーム・企画シリーズ)
 let streamSeriesPeriodScope = 'all';   // 'all' (年またぎシリーズも通算集計) | 'year' (対象年のみ)
 let streamSeriesCatFilter = 'all';     // 'all' | 'game' | 'project'
-let streamSeriesSortMode = 'hours';    // 'hours' | 'count' | 'latest' | 'first' | 'name'
+let streamSeriesSortMode = 'latest';   // 'latest' | 'hours' | 'count' | 'first' | 'name'
 let streamSeriesIncludeSingle = false; // 単発(1枠のみ)のゲームも含めて表示するか
 
 // 作品名ではない汎用装飾ブラケット
@@ -494,7 +494,7 @@ function setStreamSeriesCatFilter(cat) {
 }
 
 function onStreamSeriesSortChange(val) {
-  streamSeriesSortMode = val || 'hours';
+  streamSeriesSortMode = val || 'latest';
   renderStreamSeriesSection();
 }
 

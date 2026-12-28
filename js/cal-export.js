@@ -1,8 +1,8 @@
 // =========================================================================
-// 22. 月間カレンダー 活動リスト画像（PNG）／テキスト書き出し (v142)
+// 22. 月間カレンダー 活動Report画像（PNG）／テキスト書き出し (v142)
 //     - 月間カレンダーの表示中フィルター・検索状態をそのまま反映
 //     - 画像出力：カレンダー型 ／ 一覧型（ともに右上の分類バッジ集計をON/OFF切替可）
-//     - デフォルト見出し：「YYYY年M月 活動リスト」
+//     - デフォルト見出し：「YYYY年M月 活動Report」
 // =========================================================================
 let calExpMode = 'image';        // 'image' | 'text'
 let calExpImgLayout = 'grid';    // 'grid' (カレンダー) | 'list' (一覧)
@@ -23,40 +23,40 @@ const CAL_EXP_THEMES = {
   light: {
     bg: '#f8f7fc',
     cardBg: '#ffffff',
-    cardBorder: '#e4dcf8',
-    cellBorder: '#ede9f8',
-    hatchBg: '#f3f1f9',
+    cardBorder: '#dfd6f7',
+    cellBorder: '#ebe6f7',
+    hatchBg: '#f2eff9',
     sunBg: '#fff5f7',
     satBg: '#f4f9ff',
     headerBg: '#634b9e',
     headerFg: '#ffffff',
-    headerSub: 'rgba(255, 255, 255, 0.82)',
+    headerSub: 'rgba(255, 255, 255, 0.92)',
     dowBg: '#f3effc',
     dowFg: '#4c1d95',
-    textMain: '#1e1b2e',
-    textSub: '#64748b',
+    textMain: '#181526',
+    textSub: '#475569',
     textMuted: '#94a3b8',
-    sunText: '#e11d48',
+    sunText: '#dc2626',
     satText: '#0284c7'
   },
   dark: {
     bg: '#0e0c18',
-    cardBg: '#171327',
-    cardBorder: '#2f264f',
-    cellBorder: '#272042',
+    cardBg: '#181429',
+    cardBorder: '#352b59',
+    cellBorder: '#2a2246',
     hatchBg: '#120f20',
-    sunBg: 'rgba(244, 63, 94, 0.08)',
-    satBg: 'rgba(56, 189, 248, 0.07)',
-    headerBg: '#231842',
-    headerFg: '#f8fafc',
-    headerSub: 'rgba(233, 213, 255, 0.80)',
-    dowBg: '#21193b',
-    dowFg: '#e9d5ff',
-    textMain: '#f1f5f9',
-    textSub: '#94a3b8',
+    sunBg: 'rgba(244, 63, 94, 0.09)',
+    satBg: 'rgba(56, 189, 248, 0.08)',
+    headerBg: '#241944',
+    headerFg: '#ffffff',
+    headerSub: 'rgba(237, 233, 254, 0.90)',
+    dowBg: '#221a3d',
+    dowFg: '#f3e8ff',
+    textMain: '#f8fafc',
+    textSub: '#cbd5e1',
     textMuted: '#64748b',
-    sunText: '#fb7185',
-    satText: '#38bdf8'
+    sunText: '#fda4af',
+    satText: '#7dd3fc'
   }
 };
 
@@ -119,12 +119,19 @@ function resolveCalExpItemVisual(it, darkTheme) {
   const base = (it && typeof AUTO_CAL_BASE_CAT_MAP !== 'undefined' && AUTO_CAL_BASE_CAT_MAP[it.baseCat])
     || { label: '活動', badge: '活動', color: '#7c5cc4', lightBg: '#f4f0ff', darkBg: 'rgba(139, 92, 246, 0.22)' };
   const hasCustomNotice = it && it.source === 'notice' && it.color && it.color !== base.color;
-  const accent = hasCustomNotice ? it.color : ((darkTheme && base.darkColor) ? base.darkColor : base.color);
-  const badgeFg = hasCustomNotice ? '#ffffff' : (darkTheme ? (base.badgeFgDark || '#ffffff') : (base.badgeFgLight || '#ffffff'));
+  const lineAccent = hasCustomNotice ? it.color : ((darkTheme && base.darkColor) ? base.darkColor : base.color);
+  const badgeBg = hasCustomNotice
+    ? it.color
+    : (darkTheme ? (base.badgeBgDark || lineAccent) : (base.badgeBgLight || base.color));
+  const autoFg = typeof getContrastBadgeFgColor === 'function' ? getContrastBadgeFgColor(badgeBg) : '#ffffff';
+  const badgeFg = hasCustomNotice
+    ? autoFg
+    : (darkTheme ? (base.badgeFgDark || autoFg) : (base.badgeFgLight || autoFg));
   const chipBg = darkTheme ? (base.darkBg || 'rgba(139, 92, 246, 0.20)') : (base.lightBg || '#f5f3ff');
   return {
     badge: (it && it.badgeLabel) || base.badge,
-    accent,
+    accent: badgeBg,
+    lineAccent,
     badgeFg,
     chipBg
   };
@@ -346,8 +353,11 @@ function prepareAndDrawCalExpHeader(ctx, opts) {
       const rowTotalW = row.reduce((acc, item, idx) => acc + item.bw + (idx > 0 ? gapX : 0), 0);
       let bx = W - padX - rowTotalW;
       row.forEach(item => {
-        const col = (dark && item.sp.cat.darkColor) ? item.sp.cat.darkColor : item.sp.cat.color;
-        const fg = dark ? (item.sp.cat.badgeFgDark || '#ffffff') : (item.sp.cat.badgeFgLight || '#ffffff');
+        const col = dark
+          ? (item.sp.cat.badgeBgDark || item.sp.cat.darkColor || item.sp.cat.color)
+          : (item.sp.cat.badgeBgLight || item.sp.cat.color);
+        const autoFg = typeof getContrastBadgeFgColor === 'function' ? getContrastBadgeFgColor(col) : '#ffffff';
+        const fg = dark ? (item.sp.cat.badgeFgDark || autoFg) : (item.sp.cat.badgeFgLight || autoFg);
         calExpRoundRect(ctx, bx, startY, item.bw, pillH, 6);
         ctx.fillStyle = col;
         ctx.fill();
@@ -369,7 +379,7 @@ function renderCalExportCanvas(year, month, items) {
   const dark = calExpTheme === 'dark';
   const th = dark ? CAL_EXP_THEMES.dark : CAL_EXP_THEMES.light;
   const customTitle = cleanSingleLineField(document.getElementById('calExpCustomTitleInput')?.value || '');
-  const mainTitle = customTitle || `${year}年${month}月 活動リスト`;
+  const mainTitle = customTitle || `${year}年${month}月 活動Report`;
   const summaryParts = buildCalExpSummaryParts(items);
   const dows = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const dowsJa = ['日', '月', '火', '水', '木', '金', '土'];
@@ -507,7 +517,7 @@ function renderCalExportCanvas(year, month, items) {
             ctx.fillStyle = vis.chipBg;
             ctx.fill();
 
-            ctx.fillStyle = vis.accent;
+            ctx.fillStyle = vis.lineAccent || vis.accent;
             ctx.fillRect(chipX, iy, 3.5, itemRowH);
 
             let textLeftX = chipX + 8;
@@ -665,7 +675,7 @@ function renderCalExportCanvas(year, month, items) {
         if (calExpShowTime) {
           const tm = extractCalExpItemTime(it);
           ctx.font = `700 12px ${fontStack}`;
-          ctx.fillStyle = th.textSub;
+          ctx.fillStyle = tm ? th.textSub : th.textMuted;
           ctx.fillText(tm || '--:--', ix, ry + rowH / 2);
           ix += 46;
         }
@@ -698,7 +708,7 @@ function renderCalExportCanvas(year, month, items) {
 function buildCalExportText(year, month, items) {
   const dows = ['日', '月', '火', '水', '木', '金', '土'];
   const customHeading = cleanSingleLineField(document.getElementById('calExpCustomTitleInput')?.value || '');
-  const headerTitle = customHeading || `${year}年${month}月 活動リスト`;
+  const headerTitle = customHeading || `${year}年${month}月 活動Report`;
   const lines = [headerTitle];
 
   if (!items.length) {
@@ -786,10 +796,10 @@ function downloadCalExportPng() {
   const mm = String(calExpMonth).padStart(2, '0');
   const suffix = calExpImgLayout === 'list' ? 'list' : 'calendar';
   const a = document.createElement('a');
-  a.download = `yukimi-activity-${calExpYear}-${mm}-${suffix}.png`;
+  a.download = `yukimi-activity-report-${calExpYear}-${mm}-${suffix}.png`;
   a.href = canvas.toDataURL('image/png');
   a.click();
-  showToast(`${calExpYear}年${calExpMonth}月の活動リスト画像を保存しました`);
+  showToast(`${calExpYear}年${calExpMonth}月の活動Report画像を保存しました`);
 }
 
 async function copyCalExportImage() {
@@ -803,7 +813,7 @@ async function copyCalExportImage() {
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('PNG生成失敗');
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    showToast('活動リスト画像をクリップボードにコピーしました');
+    showToast('活動Report画像をクリップボードにコピーしました');
   } catch (e) {
     console.warn('Image clipboard copy fallback:', e);
     downloadCalExportPng();
@@ -816,12 +826,12 @@ async function copyCalExportText() {
   if (!txt) return;
   try {
     await navigator.clipboard.writeText(txt);
-    showToast('活動リストのテキストをコピーしました');
+    showToast('活動Reportのテキストをコピーしました');
   } catch (e) {
     if (ta) {
       ta.select();
       document.execCommand('copy');
-      showToast('活動リストのテキストをコピーしました');
+      showToast('活動Reportのテキストをコピーしました');
     }
   }
 }
@@ -835,8 +845,8 @@ function downloadCalExportTxt() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `yukimi-activity-${calExpYear}-${mm}.txt`;
+  a.download = `yukimi-activity-report-${calExpYear}-${mm}.txt`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast(`${calExpYear}年${calExpMonth}月の活動リストテキストを保存しました`);
+  showToast(`${calExpYear}年${calExpMonth}月の活動Reportテキストを保存しました`);
 }

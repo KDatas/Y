@@ -22,16 +22,16 @@ let autoCalHolidaysLoaded = false;
 
 // 通常・コンパクト共通の7基本分類（雑談＝エメラルド、ゲーム＝シアン、歌枠＝アンバー、企画＝ピンク、Full＝パープル、Short＝ブルー、イベント＝ローズ）
 const AUTO_CAL_BASE_CATS = [
-  { key: 'chat',    label: '雑談',     badge: '雑談',    color: '#10b981', lightBg: '#ecfdf5', darkBg: 'rgba(16, 185, 129, 0.18)' },
-  { key: 'game',    label: 'ゲーム',   badge: 'ゲーム',  color: '#06b6d4', lightBg: '#ecfeff', darkBg: 'rgba(6, 182, 212, 0.18)' },
-  { key: 'singing', label: '歌枠',     badge: '歌枠',    color: '#f59e0b', lightBg: '#fffbeb', darkBg: 'rgba(245, 158, 11, 0.18)' },
-  { key: 'project', label: '企画',     badge: '企画',    color: '#ec4899', lightBg: '#fdf2f8', darkBg: 'rgba(236, 72, 153, 0.18)' },
+  { key: 'chat',    label: '雑談',     badge: '雑談',    color: '#059669', darkColor: '#10b981', badgeBgDark: '#059669', badgeFgLight: '#ffffff', badgeFgDark: '#ffffff', lightBg: '#ecfdf5', darkBg: 'rgba(16, 185, 129, 0.18)' },
+  { key: 'game',    label: 'ゲーム',   badge: 'ゲーム',  color: '#0891b2', darkColor: '#06b6d4', badgeBgDark: '#0891b2', badgeFgLight: '#ffffff', badgeFgDark: '#ffffff', lightBg: '#ecfeff', darkBg: 'rgba(6, 182, 212, 0.18)' },
+  { key: 'singing', label: '歌枠',     badge: '歌枠',    color: '#f59e0b', darkColor: '#fbbf24', badgeFgLight: '#1c1505', badgeFgDark: '#1c1505', metaColorLight: '#b45309', metaColorDark: '#fcd34d', lightBg: '#fffbeb', darkBg: 'rgba(245, 158, 11, 0.18)' },
+  { key: 'project', label: '企画',     badge: '企画',    color: '#db2777', darkColor: '#ec4899', badgeBgDark: '#db2777', badgeFgLight: '#ffffff', badgeFgDark: '#ffffff', lightBg: '#fdf2f8', darkBg: 'rgba(236, 72, 153, 0.18)' },
   { key: 'full',    label: 'Full',     badge: 'Full',    color: '#7c3aed', lightBg: '#f4f0ff', darkBg: 'rgba(139, 92, 246, 0.20)' },
   { key: 'short',   label: 'Short',    badge: 'Short',   color: '#2563eb', lightBg: '#ecf3ff', darkBg: 'rgba(59, 130, 246, 0.20)' },
   { key: 'event',   label: 'イベント', badge: 'Live',    color: '#e11d48', lightBg: '#fff0f3', darkBg: 'rgba(244, 63, 94, 0.20)' },
   { key: 'release', label: 'Release',  badge: 'Release', color: '#c026d3', lightBg: '#fdf4ff', darkBg: 'rgba(192, 38, 211, 0.20)' },
   { key: 'youtube', label: 'Youtube',  badge: 'Youtube', color: '#1e293b', darkColor: '#e2e8f0', badgeFgLight: '#ffffff', badgeFgDark: '#0f172a', metaColorLight: '#334155', metaColorDark: '#e2e8f0', lightBg: '#f1f5f9', darkBg: 'rgba(226, 232, 240, 0.15)' },
-  { key: 'record',  label: 'Record',   badge: 'Record',  color: '#ca8a04', darkColor: '#facc15', badgeFgLight: '#ffffff', badgeFgDark: '#1e1b2e', metaColorLight: '#854d0e', metaColorDark: '#fef08a', lightBg: '#fefce8', darkBg: 'rgba(250, 204, 21, 0.16)' },
+  { key: 'record',  label: 'Record',   badge: 'Record',  color: '#b45309', darkColor: '#facc15', badgeFgLight: '#ffffff', badgeFgDark: '#1e1b2e', metaColorLight: '#92400e', metaColorDark: '#fef08a', lightBg: '#fefce8', darkBg: 'rgba(250, 204, 21, 0.16)' },
   { key: 'notice',  label: 'メンテ・備考', badge: 'メンテ', color: '#64748b', darkColor: '#94a3b8', badgeFgLight: '#ffffff', badgeFgDark: '#0f172a', metaColorLight: '#475569', metaColorDark: '#cbd5e1', lightBg: '#f1f5f9', darkBg: 'rgba(148, 163, 184, 0.16)' }
 ];
 
@@ -99,8 +99,11 @@ function getCalItemUnifiedMeta(it) {
   const activeColor = hasCustomNoticeColor
     ? it.color
     : ((dark && base.darkColor) ? base.darkColor : base.color);
+  const badgeBg = hasCustomNoticeColor
+    ? it.color
+    : (dark ? (base.badgeBgDark || activeColor) : (base.badgeBgLight || base.color));
   const badgeFg = hasCustomNoticeColor
-    ? '#ffffff'
+    ? (typeof getContrastBadgeFgColor === 'function' ? getContrastBadgeFgColor(badgeBg) : '#ffffff')
     : (dark ? (base.badgeFgDark || '#ffffff') : (base.badgeFgLight || '#ffffff'));
   const metaTextColor = dark
     ? (base.metaColorDark || getReadableTagTextColor(activeColor))
@@ -108,6 +111,7 @@ function getCalItemUnifiedMeta(it) {
   return {
     ...base,
     color: activeColor,
+    badgeBg,
     badgeFg,
     metaTextColor,
     badge: (it && it.badgeLabel) || base.badge
@@ -617,7 +621,7 @@ function renderAutoCalCompactChipHtml(it) {
     : `background-color:${bgCol}; border-left-color:${meta.color};`;
   const badgeStyle = isExcl
     ? 'background-color:#94a3b8; color:#ffffff;'
-    : `background-color:${meta.color}; color:${meta.badgeFg || '#ffffff'};`;
+    : `background-color:${meta.badgeBg || meta.color}; color:${meta.badgeFg || '#ffffff'};`;
   const titleCls = isExcl
     ? 'line-through text-slate-400 font-medium'
     : 'font-semibold text-slate-800';
@@ -671,7 +675,7 @@ function renderAutoCalChipHtml(it, isYearView = false) {
   const style = isExcl ? '' : `background-color:${bgCol}; border-left-color:${meta.color};`;
   const badgeStyle = isExcl
     ? 'background-color:#94a3b8; color:#ffffff;'
-    : `background-color:${meta.color}; color:${meta.badgeFg || '#ffffff'};`;
+    : `background-color:${meta.badgeBg || meta.color}; color:${meta.badgeFg || '#ffffff'};`;
   const badgeHtml = `<span class="cal-compact-badge shrink-0" style="${badgeStyle}">${escapeHtml(meta.badge)}</span>`;
   const titleCls = isExcl ? 'line-through text-slate-400 font-semibold' : 'font-bold text-slate-800';
   const topRowHtml = `<div class="flex items-center gap-1 min-w-0 mb-0.5">
@@ -1619,7 +1623,7 @@ function openAutoCalDayModal(dateKey) {
           const meta = getCalItemUnifiedMeta(it);
           const badgeStyle = isExcl
             ? 'background-color:#94a3b8; color:#ffffff;'
-            : `background-color:${meta.color}; color:${meta.badgeFg || '#ffffff'};`;
+            : `background-color:${meta.badgeBg || meta.color}; color:${meta.badgeFg || '#ffffff'};`;
           let thumbHtml = '';
           if (!isExcl) {
             if (it.source === 'release' && it.raw && String(it.raw.thumb || '').trim()) {

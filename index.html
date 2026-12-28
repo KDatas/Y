@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228103727" />
+  <meta name="app-build-version" content="20261228110144" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228103727';
+    window.__APP_BUILD_VERSION__ = '20261228110144';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -101,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228103727" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228110144" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -718,9 +718,9 @@
       <div class="pt-5 sec-divider-t space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-            <div class="seg-wrap" title="配信ログとゲーム・企画シリーズを1フレームで切り替え">
+            <div class="seg-wrap" title="配信ログとシリーズを1フレームで切り替え">
               <button type="button" id="stBottomModeBtn-log" onclick="setStreamBottomFrameMode('log')" class="seg-btn-on">配信ログ</button>
-              <button type="button" id="stBottomModeBtn-series" onclick="setStreamBottomFrameMode('series')" class="seg-btn-off">ゲーム・企画シリーズ</button>
+              <button type="button" id="stBottomModeBtn-series" onclick="setStreamBottomFrameMode('series')" class="seg-btn-off">シリーズ</button>
             </div>
 
             <!-- 配信ログ選択時の上部サブ操作 -->
@@ -761,9 +761,9 @@
                 </label>
                 <input id="stSerSearchInput" type="text" oninput="renderStreamSeriesSection()" placeholder="シリーズ・タイトル検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
                 <select id="stSerSortSelect" onchange="onStreamSeriesSortChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 cursor-pointer focus:outline-none">
+                  <option value="latest" selected>最終配信：新しい順</option>
                   <option value="hours">合計時間：長い順</option>
                   <option value="count">枠数：多い順</option>
-                  <option value="latest">最終配信：新しい順</option>
                   <option value="first">初回配信：古い順</option>
                   <option value="name">シリーズ名順</option>
                 </select>
@@ -1227,7 +1227,7 @@
                 <span id="autoCalFsToolsChevron" class="text-[9px] opacity-75">▼</span>
               </button>
 
-              <button type="button" id="autoCalExportBtn" onclick="openCalExportModal()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0" title="現在のフィルター状態のまま月間活動リスト画像・テキストを書き出し">
+              <button type="button" id="autoCalExportBtn" onclick="openCalExportModal()" class="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0" title="現在のフィルター状態のまま月間活動Report画像・テキストを書き出し">
                 <svg class="w-3.5 h-3.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>書き出し</span>
               </button>
@@ -1497,12 +1497,12 @@
     </div>
   </div>
 
-  <!-- 月間活動リスト 画像／テキスト書き出しモーダル -->
+  <!-- 月間活動Report 画像／テキスト書き出しモーダル -->
   <div id="calExportModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeCalExportModal()">
     <div class="bg-white rounded-2xl max-w-6xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-purple-50/70">
         <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-sm sm:text-base font-bold text-slate-900">月間活動リスト書き出し</h3>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">月間活動Report書き出し</h3>
           <div class="seg-wrap">
             <button type="button" id="calExpModeBtn-image" onclick="setCalExpMode('image')" class="seg-btn-on">画像 (PNG)</button>
             <button type="button" id="calExpModeBtn-text" onclick="setCalExpMode('text')" class="seg-btn-off">テキスト</button>
@@ -1512,7 +1512,7 @@
             <span id="calExpMonthLabel" class="text-xs font-bold text-purple-900 px-1.5 min-w-[76px] text-center whitespace-nowrap">2026年12月</span>
             <button type="button" onclick="calExpChangeMonth(1)" class="w-6 h-6 rounded hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="翌月">▶</button>
           </div>
-          <span id="calExpFilterStatusBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-100/80 text-purple-800 text-[10.5px] font-bold"></span>
+          <span id="calExpFilterStatusBadge" class="px-2.5 py-0.5 rounded-[4px] bg-purple-100 text-purple-800 border border-purple-200/80 text-[10.5px] font-bold"></span>
           <span id="calExpItemCountText" class="font-mono text-[11px] font-bold text-slate-500">0件</span>
         </div>
         <button type="button" onclick="closeCalExportModal()" class="w-8 h-8 rounded-full hover:bg-purple-100 text-slate-500 hover:text-purple-800 font-bold text-lg flex items-center justify-center cursor-pointer">×</button>
@@ -1554,7 +1554,7 @@
             </label>
           </div>
 
-          <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="カスタム見出し（初期値: 活動リスト）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-44 sm:w-56" />
+          <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="カスタム見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-44 sm:w-56" />
         </div>
 
         <div id="calExpImageActionBtns" class="flex items-center gap-1.5 shrink-0">
@@ -1598,30 +1598,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228103727"></script>
-  <script src="./js/charts.js?v=20261228103727"></script>
-  <script src="./js/sample-data.js?v=20261228103727"></script>
-  <script src="./js/store.js?v=20261228103727"></script>
-  <script src="./js/parser.js?v=20261228103727"></script>
-  <script src="./js/core.js?v=20261228103727"></script>
-  <script src="./js/tabs/overview.js?v=20261228103727"></script>
-  <script src="./js/tabs/event.js?v=20261228103727"></script>
-  <script src="./js/tabs/music.js?v=20261228103727"></script>
-  <script src="./js/tabs/streaming.js?v=20261228103727"></script>
-  <script src="./js/tabs/singing.js?v=20261228103727"></script>
-  <script src="./js/tabs/release.js?v=20261228103727"></script>
-  <script src="./js/tabs/youtube.js?v=20261228103727"></script>
-  <script src="./js/tabs/archive.js?v=20261228103727"></script>
-  <script src="./js/modals.js?v=20261228103727"></script>
-  <script src="./js/tabs/calendar.js?v=20261228103727"></script>
-  <script src="./js/cal-export.js?v=20261228103727"></script>
-  <script src="./js/tabs/explorer.js?v=20261228103727"></script>
-  <script src="./js/wrapped.js?v=20261228103727"></script>
-  <script src="./js/wrapped-workload.js?v=20261228103727"></script>
-  <script src="./js/main.js?v=20261228103727"></script>
-  <script src="./js/stream-series.js?v=20261228103727"></script>
-  <script src="./js/create-entry.js?v=20261228103727"></script>
-  <script src="./js/router.js?v=20261228103727"></script>
+  <script src="./js/config.js?v=20261228110144"></script>
+  <script src="./js/charts.js?v=20261228110144"></script>
+  <script src="./js/sample-data.js?v=20261228110144"></script>
+  <script src="./js/store.js?v=20261228110144"></script>
+  <script src="./js/parser.js?v=20261228110144"></script>
+  <script src="./js/core.js?v=20261228110144"></script>
+  <script src="./js/tabs/overview.js?v=20261228110144"></script>
+  <script src="./js/tabs/event.js?v=20261228110144"></script>
+  <script src="./js/tabs/music.js?v=20261228110144"></script>
+  <script src="./js/tabs/streaming.js?v=20261228110144"></script>
+  <script src="./js/tabs/singing.js?v=20261228110144"></script>
+  <script src="./js/tabs/release.js?v=20261228110144"></script>
+  <script src="./js/tabs/youtube.js?v=20261228110144"></script>
+  <script src="./js/tabs/archive.js?v=20261228110144"></script>
+  <script src="./js/modals.js?v=20261228110144"></script>
+  <script src="./js/tabs/calendar.js?v=20261228110144"></script>
+  <script src="./js/cal-export.js?v=20261228110144"></script>
+  <script src="./js/tabs/explorer.js?v=20261228110144"></script>
+  <script src="./js/wrapped.js?v=20261228110144"></script>
+  <script src="./js/wrapped-workload.js?v=20261228110144"></script>
+  <script src="./js/main.js?v=20261228110144"></script>
+  <script src="./js/stream-series.js?v=20261228110144"></script>
+  <script src="./js/create-entry.js?v=20261228110144"></script>
+  <script src="./js/router.js?v=20261228110144"></script>
   <script>
     (function () {
       try {
