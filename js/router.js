@@ -693,7 +693,7 @@
         }
         if (overviewSubMode === 'compare') {
           archiveCompareMode = params.mode === 'cumulative' ? 'cumulative' : 'monthly';
-          archiveInsightMode = (params.insight === 'records' || params.insight === 'repertoire' || params.insight === 'milestone') ? params.insight : 'pace';
+          archiveInsightMode = (params.insight === 'records' || params.insight === 'repertoire') ? params.insight : 'pace';
           radarScaleMode = params.radar === 'all' ? 'all' : 'pair';
         }
         if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof getDefaultStyleModeForCategory === 'function') {

@@ -2358,3 +2358,85 @@ html.dark mark.qs-hl {
   background-color: rgba(250, 204, 21, 0.28);
   color: #fef08a;
 }
+
+/* 歴代推移：年度別サマリー表（1:1比率内で横スクロールなし・文字サイズ拡大・等幅数値整列） */
+.arc-yearly-summary-fit,
+.arc-yearly-summary-fit > div {
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  max-height: none !important;
+}
+#archiveYearlySummaryTableWrap table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: auto !important;
+  border-collapse: collapse;
+}
+#archiveYearlySummaryTableWrap thead th {
+  font-size: 12.2px !important;
+  line-height: 1.35 !important;
+  padding: 9px 5px !important;
+  white-space: nowrap !important;
+}
+#archiveYearlySummaryTableWrap tbody td {
+  font-size: 13.5px !important;
+  line-height: 1.4 !important;
+  padding: 10px 5px !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums;
+}
+#archiveYearlySummaryTableWrap thead th:first-child,
+#archiveYearlySummaryTableWrap tbody td:first-child {
+  padding-left: 8px !important;
+}
+#archiveYearlySummaryTableWrap thead th:last-child,
+#archiveYearlySummaryTableWrap tbody td:last-child {
+  padding-right: 8px !important;
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  #archiveYearlySummaryTableWrap thead th {
+    font-size: 11.4px !important;
+    padding: 8px 3.5px !important;
+  }
+  #archiveYearlySummaryTableWrap tbody td {
+    font-size: 12.3px !important;
+    padding: 9px 3.5px !important;
+  }
+}
+@media (max-width: 539px) {
+  .arc-yearly-summary-fit {
+    overflow-x: auto !important;
+  }
+  #archiveYearlySummaryTableWrap thead th {
+    font-size: 11.2px !important;
+    padding: 7.5px 4px !important;
+  }
+  #archiveYearlySummaryTableWrap tbody td {
+    font-size: 12.2px !important;
+    padding: 8.5px 4px !important;
+  }
+}
+
+/* 再構築した比較インサイト（密度・テンポ ／ ピーク・継続 ／ 新規・定着） */
+.arc-ins-row {
+  padding: 8px 4px;
+  border-bottom: 1px solid #f1ecf9;
+}
+.arc-ins-row:last-child {
+  border-bottom: none;
+}
+html.dark .arc-ins-row {
+  border-bottom-color: #241d3d;
+}
+.arc-ins-side-btn {
+  border-radius: 4px;
+  padding: 3px 5px;
+  margin: -3px -5px;
+  transition: background-color 0.12s ease;
+}
+.arc-ins-side-btn:not(:disabled):hover {
+  background-color: rgba(139, 92, 246, 0.08);
+}
+html.dark .arc-ins-side-btn:not(:disabled):hover {
+  background-color: rgba(168, 85, 247, 0.15);
+}

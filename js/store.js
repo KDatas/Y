@@ -72,7 +72,7 @@ let ytMonthFilter = 'all';
 let ytViewMode = 'gallery';          // 'gallery' | 'list'
 let ytGalleryCols = 5;               // 4 (大) | 5 (中) | 6 (小)
 let ytShowExcluded = false;          // 除外チェック済み動画も表示するか
-let archiveInsightMode = 'pace';     // 'pace' | 'records' | 'repertoire' | 'milestone'
+let archiveInsightMode = 'pace';     // 'pace' (密度・テンポ) | 'records' (ピーク・継続) | 'repertoire' (新規・定着)
 let fairCompareEnabled = false;      // 同月時点（1〜N月）フェア比較スイッチ（比較・年間推移・Record連動）
 let fairCompareMonth = 0;            // 0 = 自動（基準年の最新記録月 / 全12ヶ月記録済時は上半期6月）, 1〜11 = 指定月
 let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc', youtube: 'desc' };
