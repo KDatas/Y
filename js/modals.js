@@ -530,11 +530,11 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               const slBtnHtml = linkedSl.length
                 ? `<button type="button" onclick="openStreamSetlistModal('${escapeJsAttr(s._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linkedSl.length}) ›</button>`
                 : '<span class="text-slate-300">-</span>';
-              return `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
+              return `<tr onclick="openSingleStreamModal('${escapeJsAttr(s._uid)}')" class="hover:bg-purple-50/40 cursor-pointer ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(s.dateStr)}</td>
                 <td class="py-1.5 px-2 detail-title-cell">${(() => {
-                  const stUrl = String(s.url || '').trim();
+                  const stUrl = typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(s) : String(s.url || '').trim();
                   const titleInner = renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外');
                   const titleHtml = stUrl
                     ? `<a href="${escapeHtml(stUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline block" title="${escapeHtml(cleanTitle)}"><div class="detail-title-clamp">${titleInner} <span class="text-[10px] text-purple-500">↗</span></div></a>`

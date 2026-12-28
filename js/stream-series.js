@@ -700,17 +700,59 @@ function renderStreamSeriesDetailModal() {
   );
 }
 
+function normalizeStreamDomMatchTitle(raw) {
+  return String(raw || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\u3000・･,，、.．~〜!！?？"'”’\-ー_()/／\\【】\[\]「」『』…↗]+/g, '');
+}
+
+function extractSortKeyFromDomText(rawText) {
+  const s = String(rawText || '').trim();
+  if (!s) return { sk12: '', sk8: '' };
+  const m = s.match(/(20\d{2})[\/\-年](\d{1,2})[\/\-月](\d{1,2})日?(?:[\s\S]*?(\d{1,2}):(\d{2}))?/);
+  if (!m) return { sk12: '', sk8: '' };
+  const y = m[1];
+  const mo = String(Number(m[2])).padStart(2, '0');
+  const d = String(Number(m[3])).padStart(2, '0');
+  const sk8 = `${y}${mo}${d}`;
+  if (m[4] !== undefined && m[5] !== undefined) {
+    const hh = String(Number(m[4])).padStart(2, '0');
+    const mm = String(Number(m[5])).padStart(2, '0');
+    return { sk12: `${sk8}${hh}${mm}`, sk8 };
+  }
+  return { sk12: '', sk8 };
+}
+
 function enhanceStreamDomWithArchiveLinks() {
   if (!appData || !Array.isArray(appData.streams)) return;
+
   const byUid = new Map();
+  const bySkTitle = new Map();
+  const bySkList = new Map();
+  const byDayTitle = new Map();
+
   appData.streams.forEach(s => {
-    if (s && s._uid) byUid.set(s._uid, s);
+    if (!s || typeof s !== 'object') return;
+    if (s._uid) byUid.set(s._uid, s);
+    const sk = String(s.sortKey || '');
+    const nt = normalizeStreamDomMatchTitle(s.title);
+    if (sk && nt) bySkTitle.set(`${sk}__${nt}`, s);
+    if (sk) {
+      if (!bySkList.has(sk)) bySkList.set(sk, []);
+      bySkList.get(sk).push(s);
+    }
+    const day8 = sk.slice(0, 8);
+    if (day8 && nt && !byDayTitle.has(`${day8}__${nt}`)) {
+      byDayTitle.set(`${day8}__${nt}`, s);
+    }
   });
-  const resolveUrlByUid = (uid) => {
-    const st = byUid.get(uid);
+
+  const resolveUrlForStream = (st) => {
     if (!st) return '';
     return typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(st) : String(st.url || '').trim();
   };
+
   const findUidInNode = (node) => {
     if (!node) return '';
     const selfOc = node.getAttribute && (node.getAttribute('onclick') || '');
@@ -724,53 +766,115 @@ function enhanceStreamDomWithArchiveLinks() {
     return '';
   };
 
+  const resolveStreamFromDomParts = (node, dateText, rawTitleText) => {
+    const uid = findUidInNode(node);
+    if (uid && byUid.has(uid)) return byUid.get(uid);
+
+    const { sk12, sk8 } = extractSortKeyFromDomText(dateText);
+    const nt = normalizeStreamDomMatchTitle(rawTitleText);
+
+    if (sk12 && nt && bySkTitle.has(`${sk12}__${nt}`)) {
+      return bySkTitle.get(`${sk12}__${nt}`);
+    }
+    if (sk12 && bySkList.has(sk12)) {
+      const list = bySkList.get(sk12);
+      if (list.length === 1) return list[0];
+      if (nt) {
+        const hit = list.find(x => {
+          const xnt = normalizeStreamDomMatchTitle(x.title);
+          return xnt && (nt.includes(xnt) || xnt.includes(nt));
+        });
+        if (hit) return hit;
+      }
+      return list[0];
+    }
+    if (sk8 && nt && byDayTitle.has(`${sk8}__${nt}`)) {
+      return byDayTitle.get(`${sk8}__${nt}`);
+    }
+    return null;
+  };
+
   // 1) 配信ログ（リスト表示 #streamLogsTableBody）
   const tbody = document.getElementById('streamLogsTableBody');
   if (tbody) {
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
-      if (tr.dataset.arcUrlEnhanced === '1') return;
-      tr.dataset.arcUrlEnhanced = '1';
-      const uid = findUidInNode(tr);
-      const url = uid ? resolveUrlByUid(uid) : '';
-      if (!url) return;
-      const titleCell = tr.cells && tr.cells.length > 1 ? tr.cells[1] : tr.querySelector('td');
-      if (!titleCell || titleCell.querySelector('a[data-stream-arc-link]')) return;
+      if (!tr.cells || tr.cells.length < 2) return;
+      const dateCell = tr.cells[0];
+      const titleCell = tr.cells[1];
       const clamp = titleCell.querySelector('.log-title-clamp, .detail-title-clamp');
-      const a = document.createElement('a');
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.dataset.streamArcLink = '1';
-      a.className = 'stream-ext-link-pill ml-1.5 shrink-0';
-      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く';
-      a.textContent = '↗';
-      a.addEventListener('click', ev => ev.stopPropagation());
+      const rawTitle = clamp
+        ? (clamp.getAttribute('title') || clamp.textContent || '')
+        : (titleCell.textContent || '');
+
+      const st = resolveStreamFromDomParts(tr, dateCell.textContent || '', rawTitle);
+      if (!st) return;
+
+      if (!tr.getAttribute('onclick') && !tr.dataset.rowClickBound && st._uid) {
+        tr.dataset.rowClickBound = '1';
+        tr.classList.add('cursor-pointer');
+        tr.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest && ev.target.closest('a, button')) return;
+          if (typeof window.openSingleStreamModal === 'function') {
+            window.openSingleStreamModal(st._uid);
+          }
+        });
+      }
+
+      if (titleCell.querySelector('a[data-stream-arc-link]')) return;
+      const url = resolveUrlForStream(st);
+      if (!url) return;
+
+      const openLbl = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く ↗';
+      const pill = document.createElement('a');
+      pill.href = url;
+      pill.target = '_blank';
+      pill.rel = 'noopener noreferrer';
+      pill.dataset.streamArcLink = '1';
+      pill.className = 'stream-ext-link-pill ml-1.5 shrink-0';
+      pill.title = openLbl;
+      pill.textContent = '↗';
+      pill.addEventListener('click', ev => ev.stopPropagation());
+
+      if (clamp && !clamp.querySelector('a')) {
+        const titleLink = document.createElement('a');
+        titleLink.href = url;
+        titleLink.target = '_blank';
+        titleLink.rel = 'noopener noreferrer';
+        titleLink.className = 'hover:underline hover:text-purple-700 transition-colors';
+        titleLink.title = openLbl;
+        titleLink.addEventListener('click', ev => ev.stopPropagation());
+        while (clamp.firstChild) {
+          titleLink.appendChild(clamp.firstChild);
+        }
+        clamp.appendChild(titleLink);
+      }
+
       if (clamp && clamp.parentElement) {
-        clamp.parentElement.insertBefore(a, clamp.nextSibling);
+        clamp.parentElement.insertBefore(pill, clamp.nextSibling);
       } else {
-        titleCell.appendChild(a);
+        titleCell.appendChild(pill);
       }
     });
   }
 
-  // 2) 配信ランキング TOP10（#streamTopDurationWrap）
+  // 2) 配信ランキング TOP10（#streamTopDurationWrap：最長・最短モードの各枠）
   const topWrap = document.getElementById('streamTopDurationWrap');
-  if (topWrap) {
-    Array.from(topWrap.querySelectorAll('[onclick*="st_"]')).forEach(row => {
-      if (row.dataset.arcUrlTop === '1') return;
-      row.dataset.arcUrlTop = '1';
-      const uid = findUidInNode(row);
-      const url = uid ? resolveUrlByUid(uid) : '';
-      if (!url || row.querySelector('a[data-stream-arc-link]')) return;
-      const titleEl = row.querySelector('.truncate, .font-bold');
-      if (!titleEl) return;
+  if (topWrap && (typeof streamTop10Mode === 'undefined' || streamTop10Mode === 'longest' || streamTop10Mode === 'shortest')) {
+    Array.from(topWrap.children).forEach(row => {
+      if (!row || row.querySelector('a[data-stream-arc-link]')) return;
+      const titleEl = row.querySelector('.truncate, .log-title-clamp, .font-bold');
+      const rawTitle = titleEl ? (titleEl.getAttribute('title') || titleEl.textContent || '') : '';
+      const st = resolveStreamFromDomParts(row, row.textContent || '', rawTitle);
+      const url = st ? resolveUrlForStream(st) : '';
+      if (!url || !titleEl) return;
+
       const a = document.createElement('a');
       a.href = url;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       a.dataset.streamArcLink = '1';
       a.className = 'stream-ext-link-pill ml-1 shrink-0';
-      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く';
+      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く ↗';
       a.textContent = '↗';
       a.addEventListener('click', ev => ev.stopPropagation());
       if (titleEl.parentElement) {
@@ -782,6 +886,14 @@ function enhanceStreamDomWithArchiveLinks() {
 
 (function bindStreamSeriesRenderHook() {
   function attach() {
+    window.openSingleStreamModal = function (uid) {
+      const st = (appData && Array.isArray(appData.streams) ? appData.streams : []).find(x => x && x._uid === uid);
+      if (!st) return;
+      if (typeof openDirectRecordDetail === 'function') {
+        openDirectRecordDetail('stream', st);
+      }
+    };
+
     if (typeof window.renderStreamLogsTable === 'function' && !window.renderStreamLogsTable.__arcLinkHooked) {
       const origLogs = window.renderStreamLogsTable;
       const wrappedLogs = function () {
@@ -806,7 +918,9 @@ function enhanceStreamDomWithArchiveLinks() {
     [
       'setStreamLogViewMode',
       'setStreamTop10Mode',
-      'toggleStreamTop10LinkMerge'
+      'toggleStreamTop10LinkMerge',
+      'toggleSortOrder',
+      'toggleStreamDurationSort'
     ].forEach(fnName => {
       if (typeof window[fnName] === 'function' && !window[fnName].__arcLinkSubHooked) {
         const origSub = window[fnName];
@@ -833,6 +947,7 @@ function enhanceStreamDomWithArchiveLinks() {
         window[fnName] = wrappedFn;
       }
     });
+    try { enhanceStreamDomWithArchiveLinks(); } catch (e) {}
   }
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attach);

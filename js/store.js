@@ -111,18 +111,91 @@ function computeLoadedDataSignature(dataObj) {
     const arr = Array.isArray(dataObj[k]) ? dataObj[k] : [];
     let maxSk = '';
     let exclCnt = 0;
+    let urlCnt = 0;
+    let urlChecksum = 0;
     for (let i = 0; i < arr.length; i++) {
       const it = arr[i];
       if (!it) continue;
       const sk = String(it.sortKey || '');
       if (sk > maxSk) maxSk = sk;
       if (it.isExcluded || it.isError || it.isNotSung) exclCnt += 1;
+      const u = typeof it.url === 'string' ? it.url.trim() : '';
+      if (u) {
+        urlCnt += 1;
+        urlChecksum = (urlChecksum * 31 + u.length + u.charCodeAt(u.length - 1)) >>> 0;
+      }
     }
-    return `${k}:${arr.length}:${exclCnt}:${maxSk}`;
+    return `${k}:${arr.length}:${exclCnt}:${urlCnt}:${urlChecksum.toString(36)}:${maxSk}`;
   });
   const smCnt = (dataObj.songMeta && typeof dataObj.songMeta === 'object') ? Object.keys(dataObj.songMeta).length : 0;
   const ssmCnt = (dataObj.streamSeriesMeta && typeof dataObj.streamSeriesMeta === 'object') ? Object.keys(dataObj.streamSeriesMeta).length : 0;
   return `${parts.join('|')}|sm:${smCnt}|ssm:${ssmCnt}`;
+}
+
+function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
+  if (!targetData || !hostedData) return 0;
+  let merged = 0;
+  const normKeyTitle = str => String(str || '').normalize('NFKC').toLowerCase().replace(/[\s\u3000・･,，、.．~〜!！?？"'”’\-ー_()/【】\[\]「」『』…]+/g, '');
+
+  const hostedStreams = Array.isArray(hostedData.streams) ? hostedData.streams : [];
+  const localStreams = Array.isArray(targetData.streams) ? targetData.streams : [];
+  if (hostedStreams.length > 0 && localStreams.length > 0) {
+    const byUid = new Map();
+    const bySkTitle = new Map();
+    const bySkCounts = new Map();
+    const bySkSingle = new Map();
+
+    localStreams.forEach(ls => {
+      if (!ls || typeof ls !== 'object') return;
+      if (ls._uid) byUid.set(String(ls._uid), ls);
+      const sk = String(ls.sortKey || '');
+      const nt = normKeyTitle(ls.title);
+      if (sk && nt) bySkTitle.set(`${sk}__${nt}`, ls);
+      if (sk) {
+        bySkCounts.set(sk, (bySkCounts.get(sk) || 0) + 1);
+        bySkSingle.set(sk, ls);
+      }
+    });
+
+    hostedStreams.forEach(hs => {
+      if (!hs || typeof hs !== 'object') return;
+      const hUrl = typeof hs.url === 'string' ? hs.url.trim() : '';
+      if (!hUrl) return;
+      const sk = String(hs.sortKey || '');
+      const nt = normKeyTitle(hs.title);
+      const loc =
+        (hs._uid && byUid.get(String(hs._uid))) ||
+        (sk && nt && bySkTitle.get(`${sk}__${nt}`)) ||
+        (sk && bySkCounts.get(sk) === 1 ? bySkSingle.get(sk) : null);
+      if (loc && !String(loc.url || '').trim()) {
+        loc.url = hUrl;
+        merged += 1;
+      }
+    });
+  }
+
+  ['events', 'releases'].forEach(colKey => {
+    const hArr = Array.isArray(hostedData[colKey]) ? hostedData[colKey] : [];
+    const lArr = Array.isArray(targetData[colKey]) ? targetData[colKey] : [];
+    if (!hArr.length || !lArr.length) return;
+    const lMap = new Map();
+    lArr.forEach(it => {
+      if (!it) return;
+      if (it._uid) lMap.set(`uid:${it._uid}`, it);
+      const skt = `${it.sortKey || ''}__${normKeyTitle(it.title)}`;
+      if (!lMap.has(skt)) lMap.set(skt, it);
+    });
+    hArr.forEach(hit => {
+      if (!hit || !String(hit.url || '').trim()) return;
+      const loc = (hit._uid && lMap.get(`uid:${hit._uid}`)) || lMap.get(`${hit.sortKey || ''}__${normKeyTitle(hit.title)}`);
+      if (loc && !String(loc.url || '').trim()) {
+        loc.url = String(hit.url).trim();
+        merged += 1;
+      }
+    });
+  });
+
+  return merged;
 }
 
 function saveStateToLocal(isUserEdit = false) {
@@ -203,7 +276,7 @@ async function syncYoutubeFromHostedJsonIfRicher() {
           const vObj = await vRes.json();
           const diskHash = vObj && vObj.dataHash ? String(vObj.dataHash) : '';
           const lastSyncedHash = localStorage.getItem(LOCAL_SYNCED_DATA_HASH_KEY) || '';
-          if (diskHash && lastSyncedHash && diskHash !== lastSyncedHash) {
+          if (diskHash && (!lastSyncedHash || diskHash !== lastSyncedHash)) {
             const ok = await loadHostedDefaultData(true);
             if (ok) {
               localStorage.setItem(LOCAL_SYNCED_DATA_HASH_KEY, diskHash);
@@ -213,9 +286,6 @@ async function syncYoutubeFromHostedJsonIfRicher() {
               if (typeof renderAll === 'function') renderAll();
               return;
             }
-          }
-          if (diskHash && !lastSyncedHash) {
-            localStorage.setItem(LOCAL_SYNCED_DATA_HASH_KEY, diskHash);
           }
         }
       } catch (e) {}
@@ -331,6 +401,21 @@ async function syncYoutubeFromHostedJsonIfRicher() {
       appData.youtubeVideos = localYt;
       if (!appData.loadedFlags) appData.loadedFlags = {};
       if (localYt.length > 0) appData.loadedFlags.youtube = true;
+    }
+
+    changed += mergeStreamAndRecordUrlsFromHosted(appData, hosted);
+
+    if (!isLocalEnvironment() && hasUnexportedLocalEdits()) {
+      const tempHosted = {
+        ...hosted,
+        fullVideos: Array.isArray(hosted.fullVideos) ? hosted.fullVideos : [],
+        setlist: Array.isArray(hosted.setlist) ? hosted.setlist : []
+      };
+      sanitizeLoadedDataCollections(tempHosted);
+      if (computeLoadedDataSignature(appData) === computeLoadedDataSignature(tempHosted)) {
+        setHasUnexportedLocalEdits(false);
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      }
     }
 
     if (changed > 0) {
@@ -502,7 +587,6 @@ async function checkRemoteBuildAndDataFreshness(opts = {}) {
   const forceDataCheck = !!opts.forceDataCheck;
   if (_remoteFreshnessCheckInFlight) return;
   if (!/^https?:$/i.test(String((typeof location !== 'undefined' && location.protocol) || ''))) return;
-  if (hasUnexportedLocalEdits()) return;
 
   const now = Date.now();
   if (isResume && !forceDataCheck && now - _lastRemoteFreshnessCheckAt < 15000) return;
@@ -549,6 +633,11 @@ async function checkRemoteBuildAndDataFreshness(opts = {}) {
     }
 
     if (hashDiffers || forceDataCheck || (isResume && !remoteDataHash)) {
+      if (hasUnexportedLocalEdits()) {
+        if (remoteDataHash) window.__LOADED_DATA_HASH__ = remoteDataHash;
+        await syncYoutubeFromHostedJsonIfRicher();
+        return;
+      }
       if (isLocalEnvironment() && !hashDiffers && !forceDataCheck) return;
       const prevSig = window.__LOADED_DATA_SIGNATURE__ || '';
       const ok = await loadHostedDefaultData(true);
@@ -728,6 +817,15 @@ async function saveToProjectFolder() {
       cachedProjectDirHandle = dirHandle;
     }
 
+    if (/^https?:$/i.test(String(location.protocol || ''))) {
+      try {
+        const hRes = await fetch(`./data/default_data.json?_cb=${Date.now()}`, { cache: 'no-store' });
+        if (hRes.ok) {
+          const diskJson = await hRes.json();
+          mergeStreamAndRecordUrlsFromHosted(appData, diskJson);
+        }
+      } catch (e) {}
+    }
     const plan = buildSeparatedExportPlan(appData);
 
     // 1. 埋め込み画像を images/thumbs/{year}/ へ直接書き出し
