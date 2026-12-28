@@ -62,11 +62,9 @@ let releasePeriodScope = 'year';     // 'year' (上部の対象年と連動) | '
 let releaseViewMode = 'card';        // 'card' | 'jacket' | 'list'
 let releaseJacketCols = 5;           // 4 (大) | 5 (中・デフォ) | 6 (小)
 let releaseTypeFilter = 'all';
-let ytPeriodScope = 'all';           // 'year' (対象年連動) | 'all' (全期間・過去動画も一覧しやすいよう初期値は全期間)
-let ytChannelFilter = 'all';         // 単一選択時の互換用 ('all' | '雪見サブ' | 'モノパレ' | 'モノパレサブ' | 'other')
-let selectedYoutubeChannels = new Set(); // Youtubeチャンネルチェックボックス複数選択（空＝全表示）
-let ytKindFilter = 'all';            // 旧単一指定との互換用
-let selectedYoutubeKinds = new Set();// Youtube種別チェックボックス複数選択（空＝全表示）
+let ytPeriodScope = 'all';               // 'year' (対象年連動) | 'all' (全期間)
+let selectedYoutubeChannels = new Set(); // Youtubeチャンネル複数選択（空＝全表示）
+let selectedYoutubeKinds = new Set();    // Youtube種別複数選択（空＝全表示）
 let ytMonthFilter = 'all';
 let ytViewMode = 'gallery';          // 'gallery' | 'list'
 let ytGalleryCols = 5;               // 4 (大) | 5 (中) | 6 (小)
@@ -76,6 +74,14 @@ let fairCompareEnabled = false;      // 同月時点（1〜N月）フェア比�
 let fairCompareMonth = 0;            // 0 = 自動（基準年の最新記録月 / 全12ヶ月記録済時は上半期6月）, 1〜11 = 指定月
 let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc', youtube: 'desc' };
 let currentEditTarget = null;
+
+function clearTransientSanitizeFlags(dataObj) {
+  if (!dataObj || typeof dataObj !== 'object') return false;
+  const hadTransient = !!(dataObj._repairedSingleTitlesCount || dataObj._restoredYoutubeAutoExclCount);
+  delete dataObj._repairedSingleTitlesCount;
+  delete dataObj._restoredYoutubeAutoExclCount;
+  return hadTransient;
+}
 
 function isLocalEnvironment() {
   const proto = String((typeof location !== 'undefined' && location.protocol) || '').toLowerCase();
@@ -321,12 +327,9 @@ function loadStateFromLocal() {
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
+      const hadTransient = clearTransientSanitizeFlags(appData);
       window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
-      if (appData._repairedSingleTitlesCount || appData._restoredYoutubeAutoExclCount) {
-        delete appData._repairedSingleTitlesCount;
-        delete appData._restoredYoutubeAutoExclCount;
-        saveStateToLocal(false);
-      }
+      if (hadTransient) saveStateToLocal(false);
       syncYoutubeFromHostedJsonIfRicher();
       return true;
     }
@@ -507,8 +510,7 @@ async function syncYoutubeFromHostedJsonIfRicher() {
 
     if (changed > 0) {
       sanitizeLoadedDataCollections(appData);
-      delete appData._repairedSingleTitlesCount;
-      delete appData._restoredYoutubeAutoExclCount;
+      clearTransientSanitizeFlags(appData);
       window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
       saveStateToLocal(false);
       if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
@@ -603,8 +605,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);
-    delete appData._repairedSingleTitlesCount;
-    delete appData._restoredYoutubeAutoExclCount;
+    clearTransientSanitizeFlags(appData);
     window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
     if (typeof window !== 'undefined' && window.__REMOTE_DATA_HASH__) {
       window.__LOADED_DATA_HASH__ = String(window.__REMOTE_DATA_HASH__);

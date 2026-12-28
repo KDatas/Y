@@ -39,10 +39,7 @@ function getYoutubeChannelOptionLabel(chKey) {
   return hit ? hit.label : chKey;
 }
 
-function syncLegacyYtChannelFilterVar() {
-  ytChannelFilter = selectedYoutubeChannels.size === 1
-    ? Array.from(selectedYoutubeChannels)[0]
-    : 'all';
+function syncYoutubeExternalSubFilterReset() {
   if (!selectedYoutubeChannels.has('other') || selectedYoutubeChannels.size !== 1) {
     ytSubExternalChannelFilter = 'all';
   }
@@ -63,27 +60,9 @@ function setYoutubePeriodScope(scope) {
   renderYoutubeSection();
 }
 
-function setYoutubeChannelFilter(chVal) {
-  selectedYoutubeChannels.clear();
-  if (chVal && chVal !== 'all') {
-    String(chVal).split(',').map(s => s.trim()).filter(Boolean).forEach(c => selectedYoutubeChannels.add(c));
-  }
-  syncLegacyYtChannelFilterVar();
-  renderYoutubeSection();
-}
-
 function setYoutubeExternalSubFilter(subCh) {
   ytSubExternalChannelFilter = subCh || 'all';
   renderYoutubeSection();
-}
-
-function setYoutubeKindFilter(kindVal) {
-  selectedYoutubeKinds.clear();
-  if (kindVal && kindVal !== 'all') {
-    String(kindVal).split(',').map(s => s.trim()).filter(Boolean).forEach(k => selectedYoutubeKinds.add(k));
-  }
-  ytKindFilter = selectedYoutubeKinds.size === 1 ? Array.from(selectedYoutubeKinds)[0] : 'all';
-  renderYoutubeBodyOnly();
 }
 
 function setYoutubeMonthFilter(m) {
@@ -128,20 +107,20 @@ function toggleYoutubeChannelOption(chKey) {
   if (!chKey) return;
   if (selectedYoutubeChannels.has(chKey)) selectedYoutubeChannels.delete(chKey);
   else selectedYoutubeChannels.add(chKey);
-  syncLegacyYtChannelFilterVar();
+  syncYoutubeExternalSubFilterReset();
   renderYoutubeSection();
 }
 
 function selectAllYoutubeChannels() {
   selectedYoutubeChannels.clear();
   YT_CHANNEL_OPTIONS.forEach(o => selectedYoutubeChannels.add(o.key));
-  syncLegacyYtChannelFilterVar();
+  syncYoutubeExternalSubFilterReset();
   renderYoutubeSection();
 }
 
 function clearYoutubeChannels() {
   selectedYoutubeChannels.clear();
-  syncLegacyYtChannelFilterVar();
+  syncYoutubeExternalSubFilterReset();
   renderYoutubeSection();
 }
 
@@ -157,7 +136,6 @@ function toggleYoutubeKindOption(kindLabel) {
   if (!kindLabel) return;
   if (selectedYoutubeKinds.has(kindLabel)) selectedYoutubeKinds.delete(kindLabel);
   else selectedYoutubeKinds.add(kindLabel);
-  ytKindFilter = selectedYoutubeKinds.size === 1 ? Array.from(selectedYoutubeKinds)[0] : 'all';
   renderYoutubeBodyOnly();
 }
 
@@ -167,13 +145,11 @@ function selectAllYoutubeKinds() {
   checkboxes.forEach(cb => {
     if (cb.dataset.ytKind) selectedYoutubeKinds.add(cb.dataset.ytKind);
   });
-  ytKindFilter = 'all';
   renderYoutubeBodyOnly();
 }
 
 function clearYoutubeKinds() {
   selectedYoutubeKinds.clear();
-  ytKindFilter = 'all';
   renderYoutubeBodyOnly();
 }
 
@@ -317,12 +293,6 @@ function renderYoutubeKindFilterUI(channelScopedList) {
 }
 
 function renderYoutubeSection() {
-  if (ytChannelFilter && ytChannelFilter !== 'all' && selectedYoutubeChannels.size === 0) {
-    String(ytChannelFilter).split(',').map(s => s.trim()).filter(Boolean).forEach(c => selectedYoutubeChannels.add(c));
-  }
-  if (ytKindFilter && ytKindFilter !== 'all' && selectedYoutubeKinds.size === 0) {
-    String(ytKindFilter).split(',').map(s => s.trim()).filter(Boolean).forEach(k => selectedYoutubeKinds.add(k));
-  }
 
   const scopeYearBtn = document.getElementById('ytScopeBtn-year');
   const scopeAllBtn = document.getElementById('ytScopeBtn-all');

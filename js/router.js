@@ -256,13 +256,9 @@
         if (selectedYoutubeChannels.size === 1 && selectedYoutubeChannels.has('other') && typeof ytSubExternalChannelFilter !== 'undefined' && ytSubExternalChannelFilter !== 'all') {
           pairs.push(['subch', ytSubExternalChannelFilter]);
         }
-      } else if (ytChannelFilter && ytChannelFilter !== 'all') {
-        pairs.push(['ch', ytChannelFilter]);
       }
       if (typeof selectedYoutubeKinds !== 'undefined' && selectedYoutubeKinds.size > 0) {
         pairs.push(['kind', Array.from(selectedYoutubeKinds).join(',')]);
-      } else if (ytKindFilter && ytKindFilter !== 'all') {
-        pairs.push(['kind', ytKindFilter]);
       }
       if (ytViewMode === 'list') pairs.push(['view', 'list']);
     } else if (tab === 'singing') {
@@ -563,9 +559,9 @@
           String(params.ch).split(',').map(s => s.trim()).filter(Boolean).forEach(c => selectedYoutubeChannels.add(c));
         }
       }
-      ytChannelFilter = (params.ch && params.ch !== 'all' && !String(params.ch).includes(',')) ? params.ch : 'all';
       if (typeof ytSubExternalChannelFilter !== 'undefined') {
-        ytSubExternalChannelFilter = (ytChannelFilter === 'other' && params.subch) ? params.subch : 'all';
+        const onlyOther = typeof selectedYoutubeChannels !== 'undefined' && selectedYoutubeChannels.size === 1 && selectedYoutubeChannels.has('other');
+        ytSubExternalChannelFilter = (onlyOther && params.subch) ? params.subch : 'all';
       }
       if (typeof selectedYoutubeKinds !== 'undefined') {
         selectedYoutubeKinds.clear();
@@ -573,7 +569,6 @@
           String(params.kind).split(',').map(s => s.trim()).filter(Boolean).forEach(k => selectedYoutubeKinds.add(k));
         }
       }
-      ytKindFilter = (params.kind && params.kind !== 'all' && !String(params.kind).includes(',')) ? params.kind : 'all';
       ytViewMode = params.view === 'list' ? 'list' : 'gallery';
     } else if (targetTab === 'singing') {
       setlistAnalyticsScope = ['stream', 'live_all', 'live_solo', 'live_comp', 'all'].includes(params.scope) ? params.scope : 'stream';
@@ -741,12 +736,10 @@
     'setReleaseViewMode',
     'setReleaseTypeFilter',
     'setYoutubePeriodScope',
-    'setYoutubeChannelFilter',
     'setYoutubeExternalSubFilter',
     'toggleYoutubeChannelOption',
     'selectAllYoutubeChannels',
     'clearYoutubeChannels',
-    'setYoutubeKindFilter',
     'setYoutubeViewMode',
     'toggleYoutubeKindOption',
     'selectAllYoutubeKinds',

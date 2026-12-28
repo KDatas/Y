@@ -1817,29 +1817,16 @@
     });
   };
 
-  attachResultModalIntegration();
-  attachCalendarTodayHooks();
-  if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', () => {
-      attachResultModalIntegration();
-      attachCalendarTodayHooks();
-    });
+  function initCalExportAndTodayModule() {
+    attachResultModalIntegration();
+    attachCalendarTodayHooks();
   }
 
-  // 互換エイリアス
-  window.openCalExportModal = function () {
-    if (typeof window.openWrappedModal === 'function') {
-      window.openWrappedModal('schedule');
-    }
-  };
-
-  window.closeCalExportModal = function () {
-    if (typeof window.closeWrappedModal === 'function') {
-      window.closeWrappedModal();
-    } else {
-      el('wrappedModal')?.classList.add('hidden');
-    }
-  };
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initCalExportAndTodayModule, { once: true });
+  } else {
+    initCalExportAndTodayModule();
+  }
 
   window.setCalExpMode = function (mode) {
     calExpMode = mode === 'text' ? 'text' : 'image';

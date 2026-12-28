@@ -118,6 +118,14 @@
     return 'stream';
   }
 
+  function getDefaultYoutubeChannelForCreate() {
+    if (typeof selectedYoutubeChannels !== 'undefined' && selectedYoutubeChannels.size === 1) {
+      const only = Array.from(selectedYoutubeChannels)[0];
+      if (only && only !== 'other') return only;
+    }
+    return '雪見サブ';
+  }
+
   // -----------------------------------------------------------------------
   // 1. 未出力変更カウンター（右下フッター内に控えめに表示）
   // -----------------------------------------------------------------------
@@ -6095,7 +6103,7 @@
     if (el('editFieldStreamSeriesCat')) el('editFieldStreamSeriesCat').value = '';
     if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = false;
 
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: (typeof ytChannelFilter !== 'undefined' && ytChannelFilter !== 'all' && ytChannelFilter !== 'other') ? ytChannelFilter : '雪見サブ', record: 'Record', notice: 'メンテ' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: getDefaultYoutubeChannelForCreate(), record: 'Record', notice: 'メンテ' };
     el('editFieldTags').value = defaultTags[kind] || '';
     setEditEventChannel('リアル', false);
     setEditYoutubeKind(prefill.category || prefill.kind || '動画', false);
@@ -6117,7 +6125,7 @@
   window.switchCreateModalKind = function (kind) {
     if (modalMode !== 'create') return;
     editingSetlistSession = null;
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: (typeof ytChannelFilter !== 'undefined' && ytChannelFilter !== 'all' && ytChannelFilter !== 'other') ? ytChannelFilter : '雪見サブ', record: 'Record', notice: 'メンテ' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: getDefaultYoutubeChannelForCreate(), record: 'Record', notice: 'メンテ' };
     el('editFieldTags').value = defaultTags[kind] || '';
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
