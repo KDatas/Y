@@ -773,10 +773,6 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
             <div class="pt-1 flex flex-wrap items-center gap-2">
               ${urlStr ? `<a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold">特設・配信ページを開く ↗</a>` : ''}
               ${isSingleTrack ? `<button type="button" onclick="closeDetailModal(); jumpExplorerToSong('${escapeJsAttr(singleSongTitle)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-bold cursor-pointer">楽曲カルテを開く ▸</button>` : ''}
-              <button type="button" onclick="copyReleaseShareUrl('${escapeJsAttr(rel._uid)}')" class="share-url-btn" title="このリリース詳細の共有URLをコピー">
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                <span>URLコピー</span>
-              </button>
             </div>
           </div>
         </div>

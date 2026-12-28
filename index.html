@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228084117" />
+  <meta name="app-build-version" content="20261228090425" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228084117';
+    window.__APP_BUILD_VERSION__ = '20261228090425';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -101,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228084117" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228090425" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1038,7 +1038,6 @@
           <select id="cmpYearA" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-rose-200 font-bold text-rose-900 bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 cursor-pointer"></select>
           <span class="font-bold text-slate-400 px-0.5 shrink-0">vs</span>
           <select id="cmpYearB" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-sky-200 font-bold text-sky-900 bg-sky-50 focus:outline-none focus:ring-2 focus:ring-sky-300 cursor-pointer"></select>
-          <button type="button" onclick="copyCurrentShareUrl('比較画面')" class="share-url-btn shrink-0 py-1.5" title="現在の比較条件の共有URLをコピー" aria-label="比較画面のURLをコピー"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span class="hidden sm:inline">URLコピー</span></button>
         </div>
       </div>
 
@@ -1386,7 +1385,7 @@
           <div class="font-bold text-slate-800 text-xs pb-1 border-b border-slate-100">操作ヒント</div>
           <div>・<span class="font-bold text-purple-700">対象年・Result（右上）</span>：複数年の同時選択や全期間切替、活動まとめ画像のPNG保存</div>
           <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・一覧</span>：クリックで詳細・画像拡大を表示（凡例クリックで表示切替）</div>
-          <div>・<span class="font-bold text-purple-700">曲名・コラボ・クレジット</span>：クリックで各カルテへ直接移動（戻る操作・URL共有対応）</div>
+          <div>・<span class="font-bold text-purple-700">曲名・コラボ・クレジット</span>：クリックでインデックスの各カルテへ直接移動（戻る操作対応）</div>
           <div>・<span class="font-bold text-purple-700">登録・編集・管理（右下）</span>：新規登録（Ctrl+Vで画像貼付）、データ編集（表記ゆれ修正）、保存・読込</div>
         </div>
       </div>
@@ -1480,28 +1479,28 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228084117"></script>
-  <script src="./js/charts.js?v=20261228084117"></script>
-  <script src="./js/sample-data.js?v=20261228084117"></script>
-  <script src="./js/store.js?v=20261228084117"></script>
-  <script src="./js/parser.js?v=20261228084117"></script>
-  <script src="./js/core.js?v=20261228084117"></script>
-  <script src="./js/tabs/overview.js?v=20261228084117"></script>
-  <script src="./js/tabs/event.js?v=20261228084117"></script>
-  <script src="./js/tabs/music.js?v=20261228084117"></script>
-  <script src="./js/tabs/streaming.js?v=20261228084117"></script>
-  <script src="./js/tabs/singing.js?v=20261228084117"></script>
-  <script src="./js/tabs/release.js?v=20261228084117"></script>
-  <script src="./js/tabs/youtube.js?v=20261228084117"></script>
-  <script src="./js/tabs/archive.js?v=20261228084117"></script>
-  <script src="./js/modals.js?v=20261228084117"></script>
-  <script src="./js/tabs/calendar.js?v=20261228084117"></script>
-  <script src="./js/tabs/explorer.js?v=20261228084117"></script>
-  <script src="./js/wrapped.js?v=20261228084117"></script>
-  <script src="./js/wrapped-workload.js?v=20261228084117"></script>
-  <script src="./js/main.js?v=20261228084117"></script>
-  <script src="./js/create-entry.js?v=20261228084117"></script>
-  <script src="./js/router.js?v=20261228084117"></script>
+  <script src="./js/config.js?v=20261228090425"></script>
+  <script src="./js/charts.js?v=20261228090425"></script>
+  <script src="./js/sample-data.js?v=20261228090425"></script>
+  <script src="./js/store.js?v=20261228090425"></script>
+  <script src="./js/parser.js?v=20261228090425"></script>
+  <script src="./js/core.js?v=20261228090425"></script>
+  <script src="./js/tabs/overview.js?v=20261228090425"></script>
+  <script src="./js/tabs/event.js?v=20261228090425"></script>
+  <script src="./js/tabs/music.js?v=20261228090425"></script>
+  <script src="./js/tabs/streaming.js?v=20261228090425"></script>
+  <script src="./js/tabs/singing.js?v=20261228090425"></script>
+  <script src="./js/tabs/release.js?v=20261228090425"></script>
+  <script src="./js/tabs/youtube.js?v=20261228090425"></script>
+  <script src="./js/tabs/archive.js?v=20261228090425"></script>
+  <script src="./js/modals.js?v=20261228090425"></script>
+  <script src="./js/tabs/calendar.js?v=20261228090425"></script>
+  <script src="./js/tabs/explorer.js?v=20261228090425"></script>
+  <script src="./js/wrapped.js?v=20261228090425"></script>
+  <script src="./js/wrapped-workload.js?v=20261228090425"></script>
+  <script src="./js/main.js?v=20261228090425"></script>
+  <script src="./js/create-entry.js?v=20261228090425"></script>
+  <script src="./js/router.js?v=20261228090425"></script>
   <script>
     (function () {
       try {

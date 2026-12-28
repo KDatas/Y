@@ -1790,11 +1790,7 @@ function buildExplorerSongDetailHtml(song) {
           <h3 class="text-base sm:text-lg font-bold text-slate-900 break-words">${escapeHtml(song.displayTitle)}</h3>
           ${aliasTitles.length ? `<div class="text-[10.5px] text-slate-400 mt-0.5">関連表記：${escapeHtml(aliasTitles.join(' / '))}</div>` : ''}
         </div>
-        <div class="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
-          ${musicCreditHtml}
-          ${origUrlLinkHtml}
-          <button type="button" onclick="copyCurrentShareUrl('「${escapeJsAttr(song.displayTitle)}」')" class="share-url-btn" title="この楽曲カルテの共有URLをコピー"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>URLコピー</span></button>
-        </div>
+        ${(musicCreditHtml || origUrlLinkHtml) ? `<div class="flex flex-wrap items-center gap-2.5 shrink-0 ml-auto">${musicCreditHtml}${origUrlLinkHtml}</div>` : ''}
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
@@ -2176,17 +2172,14 @@ function buildExplorerCollabDetailHtml(partner) {
     <div class="pb-3 sec-divider-b space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(partner.name)}</h3>
-        <div class="flex flex-wrap items-center gap-2 ml-auto">
-          <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-            <span>初共演</span>
-            <span class="font-mono text-slate-600 font-semibold">${escapeHtml(partner.firstDateStr || '-')}</span>
-            ${partner.firstTypeLabel ? renderColoredBadge(partner.firstTypeLabel, partner.firstTypeColor || '#7c3aed') : ''}
-            <span class="mx-0.5">〜</span>
-            <span>最新</span>
-            <span class="font-mono text-slate-600 font-semibold">${escapeHtml(partner.latestDateStr || '-')}</span>
-            ${partner.latestTypeLabel ? renderColoredBadge(partner.latestTypeLabel, partner.latestTypeColor || '#7c3aed') : ''}
-          </div>
-          <button type="button" onclick="copyCurrentShareUrl('「${escapeJsAttr(partner.name)}」コラボ履歴')" class="share-url-btn" title="このコラボ相手カルテの共有URLをコピー"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>URLコピー</span></button>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+          <span>初共演</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(partner.firstDateStr || '-')}</span>
+          ${partner.firstTypeLabel ? renderColoredBadge(partner.firstTypeLabel, partner.firstTypeColor || '#7c3aed') : ''}
+          <span class="mx-0.5">〜</span>
+          <span>最新</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(partner.latestDateStr || '-')}</span>
+          ${partner.latestTypeLabel ? renderColoredBadge(partner.latestTypeLabel, partner.latestTypeColor || '#7c3aed') : ''}
         </div>
       </div>
 
@@ -2496,17 +2489,14 @@ function buildExplorerCreatorDetailHtml(creator) {
     <div class="pb-3.5 sec-divider-b space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-base sm:text-lg font-bold text-slate-900">${escapeHtml(creator.name)}</h3>
-        <div class="flex flex-wrap items-center gap-2 ml-auto">
-          <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-            <span>初担当</span>
-            <span class="font-mono text-slate-600 font-semibold">${escapeHtml(creator.firstDateStr || '-')}</span>
-            ${creator.firstTypeLabel ? renderColoredBadge(creator.firstTypeLabel, creator.firstTypeColor || '#7c3aed') : ''}
-            <span class="mx-0.5">〜</span>
-            <span>最新</span>
-            <span class="font-mono text-slate-600 font-semibold">${escapeHtml(creator.latestDateStr || '-')}</span>
-            ${creator.latestTypeLabel ? renderColoredBadge(creator.latestTypeLabel, creator.latestTypeColor || '#7c3aed') : ''}
-          </div>
-          <button type="button" onclick="copyCurrentShareUrl('「${escapeJsAttr(creator.name)}」担当作品')" class="share-url-btn" title="このクリエイターカルテの共有URLをコピー"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>URLコピー</span></button>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+          <span>初担当</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(creator.firstDateStr || '-')}</span>
+          ${creator.firstTypeLabel ? renderColoredBadge(creator.firstTypeLabel, creator.firstTypeColor || '#7c3aed') : ''}
+          <span class="mx-0.5">〜</span>
+          <span>最新</span>
+          <span class="font-mono text-slate-600 font-semibold">${escapeHtml(creator.latestDateStr || '-')}</span>
+          ${creator.latestTypeLabel ? renderColoredBadge(creator.latestTypeLabel, creator.latestTypeColor || '#7c3aed') : ''}
         </div>
       </div>
 

@@ -1982,39 +1982,6 @@ html:not(.dark) .theme-icon-sun {
   display: none !important;
 }
 
-/* 個別リンク共有（URLコピー）ボタン */
-.share-url-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: #6b4cb3;
-  background-color: #faf7ff;
-  border: 1px solid #ddd6fe;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-.share-url-btn:hover {
-  background-color: #f3e8ff;
-  border-color: #c4b5fd;
-  color: #581c87;
-}
-html.dark .share-url-btn {
-  color: #d8b4fe !important;
-  background-color: rgba(139, 92, 246, 0.12) !important;
-  border-color: rgba(167, 139, 250, 0.30) !important;
-}
-html.dark .share-url-btn:hover {
-  color: #f3e8ff !important;
-  background-color: rgba(139, 92, 246, 0.24) !important;
-  border-color: rgba(192, 132, 252, 0.50) !important;
-}
-
 /* 同月時点（1〜N月）フェア比較スイッチ＆月指定セレクト */
 .fair-cmp-btn-off {
   display: inline-flex;

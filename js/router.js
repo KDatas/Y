@@ -4,7 +4,6 @@
 //       軽量ハッシュ（#tab=explorer&song=... 等）と双方向同期
 //     - モーダル / ライトボックス / Result画像 / カレンダー全画面 / 歌唱履歴ドリルダウン表示中の
 //       スマホ「戻る」スワイプでサイトから離脱せず直前の状態へ段階的に復帰
-//     - ?exclude=1 等の管理用パラメータを除外したクリーンな共有URLコピー機能を提供
 // =========================================================================
 (function () {
   const VALID_TABS = ['overview', 'calendar', 'event', 'music', 'streaming', 'singing', 'release', 'youtube', 'archive', 'explorer'];
@@ -652,79 +651,6 @@
       _lastKnownHash = String(location.hash || '');
     }
   }
-
-  // -------------------------------------------------------------------------
-  // 共有用クリーンURL生成＆クリップボードコピー（?exclude=1 や _v 等を完全除去）
-  // -------------------------------------------------------------------------
-  function buildCleanShareUrl(overrideHash = null) {
-    const hashStr = overrideHash !== null ? overrideHash : buildHashFromCurrentState();
-    try {
-      const u = new URL(location.href);
-      ['exclude', '_v', '_cb', 't'].forEach(k => u.searchParams.delete(k));
-      u.hash = hashStr || '';
-      return u.toString();
-    } catch (e) {
-      const base = String(location.href || '').split('#')[0].split('?')[0];
-      return `${base}${hashStr || ''}`;
-    }
-  }
-
-  async function copyTextToClipboardSafe(text) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch (e) {}
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.top = '-9999px';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      ta.setSelectionRange(0, ta.value.length);
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return !!ok;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  window.copyCurrentShareUrl = async function (contextLabel = '') {
-    if (!_routerBooting && !_routerHandlingPop) {
-      writeBrowserHistory(false);
-    }
-    const cleanUrl = buildCleanShareUrl();
-    const ok = await copyTextToClipboardSafe(cleanUrl);
-    if (ok) {
-      showToast(contextLabel ? `🔗 ${contextLabel}の共有URLをコピーしました` : '🔗 共有用URLをコピーしました');
-    } else {
-      showToast('URLのコピーに失敗しました');
-    }
-  };
-
-  window.copyReleaseShareUrl = async function (relUid) {
-    const relObj = (Array.isArray(appData.releases) ? appData.releases : []).find(r => r && r._uid === relUid);
-    const token = getReleaseRouteToken(relObj);
-    const pairs = [['tab', 'release']];
-    if (token) pairs.push(['rel', token]);
-    const hashStr = serializeHashParams(pairs);
-    const cleanUrl = buildCleanShareUrl(hashStr);
-    const trs = relObj && typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(relObj) : [];
-    const dispName = relObj
-      ? ((trs.length === 1 && trs[0] && trs[0].title) ? cleanSingleLineField(trs[0].title) : cleanSingleLineField(relObj.title || ''))
-      : '';
-    const ok = await copyTextToClipboardSafe(cleanUrl);
-    if (ok) {
-      showToast(dispName ? `🔗 「${dispName}」の共有URLをコピーしました` : '🔗 リリースの共有URLをコピーしました');
-    } else {
-      showToast('URLのコピーに失敗しました');
-    }
-  };
 
   // -------------------------------------------------------------------------
   // 既存ナビゲーション関数・モーダル開閉関数への非侵襲ラッパー登録

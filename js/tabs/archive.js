@@ -582,7 +582,7 @@ function buildArchiveYearlyMatrix(yearsList, cutoffM = null) {
   });
 
   // 配信回数（リンク枠を常時合算）
-  const streamSessions = buildArchiveStreamSessions().filter(mOk);
+  const streamSessions = buildArchiveStreamSessions();
   streamSessions.forEach(sess => {
     if (!matrix[sess.year] || sess.month < 1 || sess.month > maxM) return;
     matrix[sess.year].streams[sess.month - 1] += 1;
@@ -1887,7 +1887,7 @@ function buildArchiveStyleDistribution(yearsAsc, cutoffM = null) {
   let unit = '件';
   let heading = 'スタイル比較';
 
-  const streamSessions = buildArchiveStreamSessions();
+  const streamSessions = buildArchiveStreamSessions().filter(mOk);
 
   if (mode === 'time') {
     heading = '配信時間帯の比較';
