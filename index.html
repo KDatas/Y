@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229001636" />
+  <meta name="app-build-version" content="20261229005005" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229001636';
+    window.__APP_BUILD_VERSION__ = '20261229005005';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229001636" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229005005" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -431,19 +431,19 @@
               <div class="seg-wrap-sm seg-wrap-nowrap">
                 <button type="button" id="arcInsightBtn-pace" onclick="setArchiveInsightMode('pace')" class="seg-sm-on" title="稼働頻度・1枠平均・投稿間隔・マルチ稼働日を対比">密度・テンポ</button>
                 <button type="button" id="arcInsightBtn-records" onclick="setArchiveInsightMode('records')" class="seg-sm-off" title="最長配信・連続配信日数・月間ピーク・1枠最多歌唱を対比">ピーク・継続</button>
-                <button type="button" id="arcInsightBtn-repertoire" onclick="setArchiveInsightMode('repertoire')" class="seg-sm-off" title="初披露曲・定番曲・初共演・配信シリーズ展開を対比">新規・定着</button>
+                <button type="button" id="arcInsightBtn-repertoire" onclick="setArchiveInsightMode('repertoire')" class="seg-sm-off" title="初披露曲・定番曲・初共演・継続共演を対比">新規・定着</button>
               </div>
             </div>
             <div id="archiveRecordDuelWrap"></div>
           </div>
 
           <div class="md:col-span-6 lg:col-span-7 min-w-0 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
               <div class="flex items-center gap-1.5">
                 <h3 id="styleShiftHeading" class="text-sm font-bold text-slate-800 whitespace-nowrap">スタイル比較</h3>
                 <span id="stylePairBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px] whitespace-nowrap"></span>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
                 <div id="styleSubModeBtnsPair" class="flex items-center"></div>
                 <div class="seg-wrap-sm">
                   <button type="button" id="styleUnitBtn-count" onclick="setStyleShiftUnitMode('count')" class="seg-sm-on">実数</button>
@@ -472,9 +472,9 @@
           </div>
 
           <div class="lg:col-span-6 min-w-0 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
               <h3 id="styleTrendSubTitle" class="text-sm sm:text-[15px] font-bold text-slate-800 whitespace-nowrap">年別スタイル推移</h3>
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
                 <div id="styleSubModeBtnsTrend" class="flex items-center"></div>
                 <div class="seg-wrap-sm">
                   <button type="button" id="styleUnitBtnTrend-count" onclick="setStyleShiftUnitMode('count')" class="seg-sm-on">実数</button>
@@ -1801,30 +1801,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229001636"></script>
-  <script src="./js/charts.js?v=20261229001636"></script>
-  <script src="./js/sample-data.js?v=20261229001636"></script>
-  <script src="./js/store.js?v=20261229001636"></script>
-  <script src="./js/parser.js?v=20261229001636"></script>
-  <script src="./js/core.js?v=20261229001636"></script>
-  <script src="./js/tabs/overview.js?v=20261229001636"></script>
-  <script src="./js/tabs/event.js?v=20261229001636"></script>
-  <script src="./js/tabs/music.js?v=20261229001636"></script>
-  <script src="./js/tabs/streaming.js?v=20261229001636"></script>
-  <script src="./js/tabs/singing.js?v=20261229001636"></script>
-  <script src="./js/tabs/release.js?v=20261229001636"></script>
-  <script src="./js/tabs/youtube.js?v=20261229001636"></script>
-  <script src="./js/tabs/archive.js?v=20261229001636"></script>
-  <script src="./js/modals.js?v=20261229001636"></script>
-  <script src="./js/tabs/calendar.js?v=20261229001636"></script>
-  <script src="./js/tabs/explorer.js?v=20261229001636"></script>
-  <script src="./js/wrapped.js?v=20261229001636"></script>
-  <script src="./js/wrapped-workload.js?v=20261229001636"></script>
-  <script src="./js/cal-export.js?v=20261229001636"></script>
-  <script src="./js/main.js?v=20261229001636"></script>
-  <script src="./js/stream-series.js?v=20261229001636"></script>
-  <script src="./js/create-entry.js?v=20261229001636"></script>
-  <script src="./js/router.js?v=20261229001636"></script>
+  <script src="./js/config.js?v=20261229005005"></script>
+  <script src="./js/charts.js?v=20261229005005"></script>
+  <script src="./js/sample-data.js?v=20261229005005"></script>
+  <script src="./js/store.js?v=20261229005005"></script>
+  <script src="./js/parser.js?v=20261229005005"></script>
+  <script src="./js/core.js?v=20261229005005"></script>
+  <script src="./js/tabs/overview.js?v=20261229005005"></script>
+  <script src="./js/tabs/event.js?v=20261229005005"></script>
+  <script src="./js/tabs/music.js?v=20261229005005"></script>
+  <script src="./js/tabs/streaming.js?v=20261229005005"></script>
+  <script src="./js/tabs/singing.js?v=20261229005005"></script>
+  <script src="./js/tabs/release.js?v=20261229005005"></script>
+  <script src="./js/tabs/youtube.js?v=20261229005005"></script>
+  <script src="./js/tabs/archive.js?v=20261229005005"></script>
+  <script src="./js/modals.js?v=20261229005005"></script>
+  <script src="./js/tabs/calendar.js?v=20261229005005"></script>
+  <script src="./js/tabs/explorer.js?v=20261229005005"></script>
+  <script src="./js/wrapped.js?v=20261229005005"></script>
+  <script src="./js/wrapped-workload.js?v=20261229005005"></script>
+  <script src="./js/cal-export.js?v=20261229005005"></script>
+  <script src="./js/main.js?v=20261229005005"></script>
+  <script src="./js/stream-series.js?v=20261229005005"></script>
+  <script src="./js/create-entry.js?v=20261229005005"></script>
+  <script src="./js/router.js?v=20261229005005"></script>
   <script>
     (function () {
       try {
