@@ -966,7 +966,7 @@ button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #logTagFilterBtn, #lo
 .mv-gallery-card > div:first-child span { border-radius: 2px !important; }
 .mv-gallery-card > div:last-child { padding: 6px 2px 4px 2px !important; }
 
-#detailModal > div, #wrappedModal > div, #calExportModal > div, #editModal > div {
+#detailModal > div, #wrappedModal > div, #editModal > div {
   border-radius: 6px !important;
 }
 

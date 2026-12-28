@@ -1,18 +1,26 @@
 // =========================================================================
-// 月間活動Report 書き出し（洗練ミニマルデザイン・可変JPG/PNG・A4固定PDF・テキスト）v155
-// - 一覧：1件のみの祝日でも日付下に祝日名を表示、均一幅の低彩度ティントバッジ＆4軸整列で視認性を向上
-// - ダークモード：ハレーション（チカチカ）を抑えたニュートラル深紺スレート配色＆半透明ティントピル
-// - PDF出力：カレンダー＝A4横 (297×210mm) 固定、一覧＝A4縦 (210×297mm) 固定
+// Result統合 月間カレンダー書き出し（洗練ミニマル・A4実寸10pt設計・JPG/PNG/PDF/TXT）v156
+// - Resultモーダル（#wrappedModal）内の3つ目のタブ「カレンダー」として統合
+// - 物理ポイント（1pt = 1/72 inch, A4縦=595.28×841.89pt, A4横=841.89×595.28pt）基準で描画し、
+//   A4印刷・閲覧時に見やすい約10pt（9.5〜10.5pt）の文字サイズを基準にレイアウト
 // =========================================================================
 (function () {
+  let isWrappedSchedulePage = false;
   let calExpMode = 'image';          // 'image' | 'text'
-  let calExpImgLayout = 'grid';      // 'grid' (カレンダー) | 'list' (一覧)
+  let calExpImgLayout = 'grid';      // 'grid' (カレンダー: A4横) | 'list' (一覧: A4縦)
   let calExpTheme = 'light';         // 'light' | 'dark'
-  let calExpPreviewSize = 'auto';    // 'auto' (内容に応じた可変サイズ) | 'a4' (A4固定比率プレビュー)
+  let calExpPreviewSize = 'auto';    // 'auto' (可変サイズ) | 'a4' (A4固定比率)
   let calExpTextFormat = 'chrono';   // 'chrono' | 'daily_sns' | 'category'
   let calExpYear = new Date().getFullYear();
   let calExpMonth = new Date().getMonth() + 1;
+  let hasInitializedPeriodOnce = false;
   const calExpOpts = { time: true, catTag: true, summary: true };
+
+  // ISO 216 A4 exact points (1 pt = 1/72 inch; 210mm = 595.28pt, 297mm = 841.89pt)
+  const A4_SHORT_PT = 595.28;
+  const A4_LONG_PT = 841.89;
+  const SCALE_PREVIEW = 2.6;
+  const SCALE_EXPORT_300DPI = 300 / 72; // 4.1666667 -> 2480 x 3508 px on A4
 
   const MONTH_EN_NAMES = [
     '', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
@@ -21,10 +29,10 @@
   const DOW_JA = ['日', '月', '火', '水', '木', '金', '土'];
   const DOW_EN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
-  // 低グレア・高視認性の洗練カラーパレット（Light / Dark）
   const CAL_EXP_PALETTES = {
     light: {
       pageBg: '#ffffff',
+      pageGapBg: '#e2e8f0',
       headerBg: '#f8f9fc',
       headerBorder: '#e2e8f0',
       headerBrandBar: '#6d28d9',
@@ -54,6 +62,7 @@
     },
     dark: {
       pageBg: '#141720',
+      pageGapBg: '#0b0d13',
       headerBg: '#1a1e2a',
       headerBorder: '#2a3042',
       headerBrandBar: '#8b5cf6',
@@ -83,7 +92,6 @@
     }
   };
 
-  // カテゴリ別の洗練ティントバッジ定義（ネオンベタ塗りを廃し、背景になじむ上品なピル表現）
   const EXPORT_CAT_BADGE_THEMES = {
     chat: {
       light: { accent: '#059669', fg: '#065f46', bgA: 0.10, bdA: 0.24 },
@@ -153,17 +161,14 @@
   function mixHexWithWhiteOrBlack(hex, toWhiteRatio) {
     const [r, g, b] = hexToRgbTuple(hex);
     if (toWhiteRatio >= 0) {
-      const nr = Math.round(r + (255 - r) * toWhiteRatio);
-      const ng = Math.round(g + (255 - g) * toWhiteRatio);
-      const nb = Math.round(b + (255 - b) * toWhiteRatio);
-      return `rgb(${nr}, ${ng}, ${nb})`;
+      return `rgb(${Math.round(r + (255 - r) * toWhiteRatio)}, ${Math.round(g + (255 - g) * toWhiteRatio)}, ${Math.round(b + (255 - b) * toWhiteRatio)})`;
     }
     const k = 1 + toWhiteRatio;
     return `rgb(${Math.round(r * k)}, ${Math.round(g * k)}, ${Math.round(b * k)})`;
   }
 
   // -------------------------------------------------------------------------
-  // 祝日名解決（API取得済み autoCalHolidays ＋ オフライン日本の祝日・振替休日・国民の休日フォールバック）
+  // 祝日名解決（API取得済み autoCalHolidays ＋ オフライン日本の祝日・振替休日・国民の休日算出）
   // -------------------------------------------------------------------------
   const _fallbackJpHolidaysCache = {};
 
@@ -215,7 +220,6 @@
     hols[fmtKey(11, 3)] = '文化の日';
     hols[fmtKey(11, 23)] = '勤労感謝の日';
 
-    // 国民の休日（祝日に挟まれた平日：2026/09/22 等）
     const baseKeys = new Set(Object.keys(hols));
     for (let m = 1; m <= 12; m++) {
       const dim = new Date(y, m, 0).getDate();
@@ -234,7 +238,6 @@
       }
     }
 
-    // 振替休日（祝日が日曜日の場合、翌以降の最初の非祝日）
     Array.from(baseKeys).sort().forEach(k => {
       const parts = k.split('-').map(Number);
       const dt = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -285,20 +288,20 @@
     ctx.closePath();
   }
 
-  function drawTintedCategoryPill(ctx, x, y, w, h, radius, badgeSpec, fontPx) {
+  function drawTintedCategoryPill(ctx, x, y, w, h, radius, badgeSpec, fontPt) {
     drawSharpRoundedRect(ctx, x, y, w, h, radius);
     ctx.fillStyle = badgeSpec.bg;
     ctx.fill();
     if (badgeSpec.border) {
       ctx.strokeStyle = badgeSpec.border;
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 0.7;
       ctx.stroke();
     }
     ctx.fillStyle = badgeSpec.fg;
-    ctx.font = `700 ${fontPx}px "Inter", "Noto Sans JP", sans-serif`;
+    ctx.font = `700 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(badgeSpec.badgeText, x + w / 2, y + h / 2 + 0.4);
+    ctx.fillText(badgeSpec.badgeText, x + w / 2, y + h / 2 + 0.3);
     ctx.textAlign = 'left';
   }
 
@@ -469,48 +472,54 @@
     return out;
   }
 
-  function drawExportHeaderBar(ctx, width, headerH, year, month, items, activeDaysCount, pal, isDark) {
-    ctx.fillStyle = pal.headerBg;
-    ctx.fillRect(0, 0, width, headerH);
+  // -------------------------------------------------------------------------
+  // ヘッダー描画（物理 pt 単位：A4上で見出し14pt・サブ9pt・集計ピル8.5pt）
+  // -------------------------------------------------------------------------
+  function drawExportHeaderBarPt(ctx, offsetY, widthPt, headerHPt, year, month, items, activeDaysCount, pal, isDark, pageInfoText) {
+    ctx.save();
+    ctx.translate(0, offsetY);
 
-    // 下端の繊細な1pxボーダー
+    ctx.fillStyle = pal.headerBg;
+    ctx.fillRect(0, 0, widthPt, headerHPt);
+
     ctx.strokeStyle = pal.headerBorder;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 0.75;
     ctx.beginPath();
-    ctx.moveTo(0, headerH - 0.5);
-    ctx.lineTo(width, headerH - 0.5);
+    ctx.moveTo(0, headerHPt - 0.4);
+    ctx.lineTo(widthPt, headerHPt - 0.4);
     ctx.stroke();
 
-    const padX = 28;
-    // 左端のミニマルなブランド縦アクセントバー
-    const barH = 38;
-    const barY = (headerH - barH) / 2;
-    drawSharpRoundedRect(ctx, padX, barY, 3.5, barH, 1.5);
+    const padX = 16;
+    const barH = 26;
+    const barY = (headerHPt - barH) / 2;
+    drawSharpRoundedRect(ctx, padX, barY, 2.6, barH, 1.2);
     ctx.fillStyle = pal.headerBrandBar;
     ctx.fill();
 
-    const monthX = padX + 14;
+    const monthX = padX + 9.5;
     const monthBig = `${month}月`;
-    ctx.font = '800 35px "Inter", "Noto Sans JP", sans-serif';
+    ctx.font = '800 22px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = pal.headerMonthFg;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText(monthBig, monthX, headerH / 2 + 1);
+    ctx.fillText(monthBig, monthX, headerHPt / 2 + 0.8);
     const bigW = ctx.measureText(monthBig).width;
 
-    const titleX = monthX + bigW + 18;
-    const heading = `${year}年${month}月 ${getEffectiveHeadingText()}`;
+    const titleX = monthX + bigW + 11;
+    const baseHeading = `${year}年${month}月 ${getEffectiveHeadingText()}`;
+    const heading = pageInfoText ? `${baseHeading} (${pageInfoText})` : baseHeading;
     const filterTxt = getCalExportFilterStatusText();
     const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  ${filterTxt}（計${items.length}件 / ${activeDaysCount}日）`;
 
     let rightReservedW = 0;
     if (calExpOpts.summary && items.length > 0) {
       const badges = buildSummaryBadgesData(items, isDark);
-      ctx.font = '700 11.5px "Inter", "Noto Sans JP", sans-serif';
-      const bPadX = 9;
-      const bGap = 6;
-      const bH = 22;
-      const maxBadgesRowW = Math.max(260, width * 0.48);
+      const bFont = 8.4;
+      ctx.font = `700 ${bFont}px "Inter", "Noto Sans JP", sans-serif`;
+      const bPadX = 6;
+      const bGap = 4;
+      const bH = 15.2;
+      const maxBadgesRowW = Math.max(180, widthPt * 0.47);
 
       const rows = [[]];
       let curRowW = 0;
@@ -525,36 +534,38 @@
         }
       });
 
-      const totalRowsH = rows.length * bH + (rows.length - 1) * 5;
-      let curY = (headerH - totalRowsH) / 2;
+      const totalRowsH = rows.length * bH + (rows.length - 1) * 3.2;
+      let curY = (headerHPt - totalRowsH) / 2;
       rows.forEach(row => {
         const rowW = row.reduce((acc, x) => acc + x.bw, 0) + (row.length - 1) * bGap;
         if (rowW > rightReservedW) rightReservedW = rowW;
-        let curX = width - padX - rowW;
+        let curX = widthPt - padX - rowW;
         row.forEach(b => {
-          drawTintedCategoryPill(ctx, curX, curY, b.bw, bH, 3, b, 11.5);
+          drawTintedCategoryPill(ctx, curX, curY, b.bw, bH, 2.2, b, bFont);
           curX += b.bw + bGap;
         });
-        curY += bH + 5;
+        curY += bH + 3.2;
       });
     }
 
-    const maxTitleW = Math.max(180, width - titleX - padX - (rightReservedW ? rightReservedW + 20 : 0));
-    ctx.font = '700 20px "Inter", "Noto Sans JP", sans-serif';
+    const maxTitleW = Math.max(120, widthPt - titleX - padX - (rightReservedW ? rightReservedW + 12 : 0));
+    ctx.font = '700 13.8px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = pal.headerFg;
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(truncateCanvasText(ctx, heading, maxTitleW), titleX, headerH / 2 - 3);
+    ctx.fillText(truncateCanvasText(ctx, heading, maxTitleW), titleX, headerHPt / 2 - 1.8);
 
-    ctx.font = '500 11.5px "Inter", "Noto Sans JP", sans-serif';
+    ctx.font = '500 8.5px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = pal.headerSub;
-    ctx.fillText(truncateCanvasText(ctx, subLine, maxTitleW), titleX, headerH / 2 + 15.5);
+    ctx.fillText(truncateCanvasText(ctx, subLine, maxTitleW), titleX, headerHPt / 2 + 11);
+
+    ctx.restore();
   }
 
   // -------------------------------------------------------------------------
-  // 1) 一覧レイアウト描画（1行祝日も祝日名表示・均一幅ティントピル・4軸整列ミニマルデザイン）
-  //    fixedA4 === true の場合は A4縦 (1240 x 1754 @ 2x = 2480 x 3508px) に1ページ固定
+  // 1) 一覧レイアウト描画（物理 pt 単位：A4縦 = 595.28 × 841.89 pt・本文約10pt基準）
+  //    returns Array<HTMLCanvasElement> (1ページ、または80件超の超高密度月のみ9.5pt維持で2ページ分割)
   // -------------------------------------------------------------------------
-  function renderListScheduleToCanvas(targetCanvas, year, month, items, isDark, fixedA4, scaleFactor) {
+  function buildListSchedulePages(year, month, items, isDark, fixedA4, renderScale) {
     const pal = isDark ? CAL_EXP_PALETTES.dark : CAL_EXP_PALETTES.light;
     const mmStr = String(month).padStart(2, '0');
     const byDay = new Map();
@@ -578,290 +589,358 @@
       };
     });
 
-    const logicalW = fixedA4 ? 1240 : 1520;
-    const headerH = fixedA4 ? 82 : 80;
-    const padX = fixedA4 ? 28 : 30;
-    const colGap = fixedA4 ? 32 : 38;
-    const padTop = fixedA4 ? 12 : 12;
-    const padBottom = fixedA4 ? 16 : 16;
+    const widthPt = fixedA4 ? A4_SHORT_PT : 680;
+    const headerHPt = 48;
+    const padX = fixedA4 ? 15 : 18;
+    const colGap = fixedA4 ? 15 : 20;
+    const padTop = 8;
+    const padBottom = 11;
 
     const colCount = activeDays.length >= 2 ? 2 : 1;
-    const colW = colCount === 2 ? Math.floor((logicalW - padX * 2 - colGap) / 2) : (logicalW - padX * 2);
+    const colW = colCount === 2 ? (widthPt - padX * 2 - colGap) / 2 : (widthPt - padX * 2);
 
-    let itemRowH = fixedA4 ? 23 : 23;
-    let itemGap = 3;
-    let dayPadY = fixedA4 ? 7 : 7;
-    let titleFont = fixedA4 ? 12.5 : 12.8;
-    let dateFont = fixedA4 ? 13 : 13.5;
-    let timeFont = fixedA4 ? 11 : 11.2;
-    let tagFont = fixedA4 ? 9.8 : 10;
-    let maxItemsPerDayCap = 999;
+    const measureCtx = document.createElement('canvas').getContext('2d');
 
-    const calcHolMetrics = (rH, dFont, tFont) => {
-      const hFont = Math.max(7.6, Math.round((tFont - 1.0) * 10) / 10);
-      const hGapY = Math.max(10.2, Math.round(dFont * 0.96 * 10) / 10);
-      const hMinContentH = Math.ceil(rH * 0.5 + hGapY + hFont * 0.55 + 1);
-      return { hFont, hGapY, hMinContentH };
+    const computeUniformTagW = (tagFontPt) => {
+      if (!calExpOpts.catTag) return 0;
+      measureCtx.font = `700 ${tagFontPt}px "Inter", "Noto Sans JP", sans-serif`;
+      let maxW = Math.round(tagFontPt * 3.9);
+      items.forEach(it => {
+        const lbl = resolveExportBadgeColors(it, isDark).badgeText;
+        const w = Math.ceil(measureCtx.measureText(lbl).width) + 7.5;
+        if (w > maxW) maxW = w;
+      });
+      return Math.min(Math.round(tagFontPt * 5.4), maxW);
     };
 
-    const estimateSplitAndHeight = (rH, iGap, dPad, dFont, tFont, cap) => {
-      if (!activeDays.length) return { splitIdx: 0, maxColH: 160 };
-      const { hMinContentH } = calcHolMetrics(rH, dFont, tFont);
-      const weights = activeDays.map(dEntry => {
-        const cnt = Math.min(dEntry.items.length, cap) + (dEntry.items.length > cap ? 1 : 0);
-        const itemsH = cnt * rH + Math.max(0, cnt - 1) * iGap;
-        const contentH = dEntry.holName ? Math.max(itemsH, hMinContentH) : itemsH;
-        return dPad * 2 + contentH;
+    const measureDayBlock = (dEntry, spec) => {
+      const holFont = Math.max(7.2, Math.round((spec.tagFont - 0.4) * 10) / 10);
+      const holGapY = Math.round(spec.dateFont * 1.02 * 10) / 10;
+      const firstRowH = spec.singleRowH;
+      const holMinH = Math.ceil(firstRowH * 0.5 + holGapY + holFont * 0.6 + 0.5);
+
+      measureCtx.font = `${pal.titleWeight} ${spec.titleFont}px "Noto Sans JP", "Inter", sans-serif`;
+      let itemsH = 0;
+      const preparedRows = dEntry.items.map((it, idx) => {
+        const cleanT = typeof cleanSingleLineField === 'function'
+          ? cleanSingleLineField(it.title || '(無題)')
+          : String(it.title || '(無題)').trim();
+        const lines = wrapCanvasTextLines(measureCtx, cleanT, spec.availTitleW, spec.maxLines);
+        const rH = lines.length > 1
+          ? (lines.length * spec.lineLead + 2.4)
+          : spec.singleRowH;
+        itemsH += rH + (idx > 0 ? spec.itemGap : 0);
+        return { it, lines, rowH: rH };
       });
-      if (colCount === 1) {
-        return { splitIdx: activeDays.length, maxColH: Math.ceil(weights[0] || 120) };
+      const contentH = dEntry.holName ? Math.max(itemsH, holMinH) : itemsH;
+      return {
+        dEntry,
+        preparedRows,
+        blockH: spec.dayPadY * 2 + contentH,
+        holFont,
+        holGapY
+      };
+    };
+
+    const buildSpec = (titlePt, maxLines, dayPadY, itemGap) => {
+      const dateFont = Math.round(titlePt * 10) / 10;
+      const timeFont = Math.max(8.4, Math.round((titlePt - 1.0) * 10) / 10);
+      const tagFont = Math.max(7.8, Math.round((titlePt - 1.7) * 10) / 10);
+      const dateColW = Math.round(dateFont * 4.75);
+      const timeColW = calExpOpts.time ? Math.round(timeFont * 3.05) : 0;
+      const uniformTagW = computeUniformTagW(tagFont);
+      const tagAdvance = calExpOpts.catTag ? (uniformTagW + 6.5) : 6.5;
+      const availTitleW = Math.max(40, colW - dateColW - timeColW - tagAdvance - 1);
+      const singleRowH = Math.round((titlePt + 4.4) * 10) / 10;
+      const lineLead = Math.round((titlePt * 1.22) * 10) / 10;
+      return {
+        titleFont: titlePt,
+        dateFont,
+        timeFont,
+        tagFont,
+        maxLines,
+        dayPadY,
+        itemGap,
+        dateColW,
+        timeColW,
+        uniformTagW,
+        availTitleW,
+        singleRowH,
+        lineLead
+      };
+    };
+
+    const splitIntoTwoCols = (measuredDays) => {
+      if (!measuredDays.length) return { left: [], right: [], maxColH: 120 };
+      if (colCount === 1 || measuredDays.length === 1) {
+        const h = measuredDays.reduce((a, b) => a + b.blockH, 0);
+        return { left: measuredDays, right: [], maxColH: Math.ceil(h) };
       }
-      const totalW = weights.reduce((a, b) => a + b, 0);
+      const totalH = measuredDays.reduce((a, b) => a + b.blockH, 0);
       let bestIdx = 1;
       let bestMax = Infinity;
       let leftSum = 0;
-      for (let i = 1; i < activeDays.length; i++) {
-        leftSum += weights[i - 1];
-        const rightSum = totalW - leftSum;
-        const m = Math.max(leftSum, rightSum) + (leftSum < rightSum ? 2 : 0);
-        if (m < bestMax) {
-          bestMax = m;
+      for (let i = 1; i < measuredDays.length; i++) {
+        leftSum += measuredDays[i - 1].blockH;
+        const rightSum = totalH - leftSum;
+        const score = Math.max(leftSum, rightSum) + (leftSum < rightSum ? 1.5 : 0);
+        if (score < bestMax) {
+          bestMax = score;
           bestIdx = i;
         }
       }
-      let hL = 0;
-      for (let i = 0; i < bestIdx; i++) hL += weights[i];
-      const hR = totalW - hL;
-      return { splitIdx: bestIdx, maxColH: Math.ceil(Math.max(hL, hR)) };
+      const left = measuredDays.slice(0, bestIdx);
+      const right = measuredDays.slice(bestIdx);
+      const hL = left.reduce((a, b) => a + b.blockH, 0);
+      const hR = right.reduce((a, b) => a + b.blockH, 0);
+      return { left, right, maxColH: Math.ceil(Math.max(hL, hR)) };
     };
 
-    let layoutEst = estimateSplitAndHeight(itemRowH, itemGap, dayPadY, dateFont, tagFont, maxItemsPerDayCap);
-    let logicalH;
+    let chosenSpec;
+    let pageSlices = []; // Array of { left: measured[], right: measured[], pageH: number }
 
-    if (fixedA4) {
-      logicalH = 1754; // A4縦固定 (1240 : 1754 = 1 : 1.4145)
-      const availH = logicalH - headerH - padTop - padBottom;
-      if (activeDays.length > 0) {
-        if (layoutEst.maxColH > availH) {
-          const ratio = Math.max(0.42, (availH - 4) / layoutEst.maxColH);
-          itemRowH = Math.max(11, Math.floor(itemRowH * ratio * 10) / 10);
-          itemGap = Math.max(1, Math.floor(itemGap * ratio * 10) / 10);
-          dayPadY = Math.max(2.2, Math.floor(dayPadY * ratio * 10) / 10);
-          titleFont = Math.max(8.8, Math.floor(titleFont * Math.max(0.68, ratio) * 10) / 10);
-          dateFont = Math.max(9.5, Math.floor(dateFont * Math.max(0.7, ratio) * 10) / 10);
-          timeFont = Math.max(8.5, Math.floor(timeFont * Math.max(0.72, ratio) * 10) / 10);
-          tagFont = Math.max(8.0, Math.floor(tagFont * Math.max(0.72, ratio) * 10) / 10);
-          layoutEst = estimateSplitAndHeight(itemRowH, itemGap, dayPadY, dateFont, tagFont, maxItemsPerDayCap);
+    if (!fixedA4) {
+      // 可変サイズ（JPG/PNG）：常に見やすい 10.2pt ＋ 長いタイトルは2行折り返し対応
+      chosenSpec = buildSpec(10.2, 2, 5.2, 2.2);
+      const measured = activeDays.map(d => measureDayBlock(d, chosenSpec));
+      const sp = splitIntoTwoCols(measured);
+      const pageH = Math.max(180, headerHPt + padTop + sp.maxColH + padBottom);
+      pageSlices.push({ left: sp.left, right: sp.right, pageH });
+    } else {
+      // A4縦固定（595.28 × 841.89 pt）：10.5pt -> 10.0pt -> 9.6pt -> 9.2pt の順で1ページ収容を探索
+      const availH = A4_LONG_PT - headerHPt - padTop - padBottom;
+      const candidates = [
+        buildSpec(10.5, 2, 5.2, 2.2),
+        buildSpec(10.0, 2, 4.4, 1.8),
+        buildSpec(10.4, 1, 5.0, 2.0),
+        buildSpec(10.0, 1, 4.2, 1.7),
+        buildSpec(9.6,  1, 3.6, 1.5),
+        buildSpec(9.2,  1, 3.0, 1.3)
+      ];
 
-          while (layoutEst.maxColH > availH && maxItemsPerDayCap > 3) {
-            maxItemsPerDayCap = Math.min(maxItemsPerDayCap - 1, 8);
-            layoutEst = estimateSplitAndHeight(itemRowH, itemGap, dayPadY, dateFont, tagFont, maxItemsPerDayCap);
+      let fitted = null;
+      for (let i = 0; i < candidates.length; i++) {
+        const spCand = candidates[i];
+        const measured = activeDays.map(d => measureDayBlock(d, spCand));
+        const split = splitIntoTwoCols(measured);
+        if (split.maxColH <= availH || !activeDays.length) {
+          // ゆとりがある場合は日間の縦パディングを自然に広げてA4紙面のバランスを整える
+          if (activeDays.length >= 6 && split.maxColH < availH * 0.78) {
+            const maxDaysInCol = Math.max(split.left.length, split.right.length);
+            const extraPad = Math.min(3.5, (availH * 0.88 - split.maxColH) / Math.max(1, maxDaysInCol * 2));
+            if (extraPad > 0.4) {
+              const relaxed = buildSpec(spCand.titleFont, spCand.maxLines, Math.round((spCand.dayPadY + extraPad) * 10) / 10, spCand.itemGap);
+              const m2 = activeDays.map(d => measureDayBlock(d, relaxed));
+              const s2 = splitIntoTwoCols(m2);
+              if (s2.maxColH <= availH) {
+                fitted = { spec: relaxed, split: s2 };
+                break;
+              }
+            }
           }
-        } else if (layoutEst.maxColH < availH * 0.72 && activeDays.length >= 8) {
-          const maxRowsInCol = Math.max(layoutEst.splitIdx, activeDays.length - layoutEst.splitIdx);
-          const extraPerDay = Math.min(5.5, (availH * 0.86 - layoutEst.maxColH) / Math.max(1, maxRowsInCol * 2));
-          if (extraPerDay > 0.5) {
-            dayPadY = Math.round((dayPadY + extraPerDay) * 10) / 10;
-            layoutEst = estimateSplitAndHeight(itemRowH, itemGap, dayPadY, dateFont, tagFont, maxItemsPerDayCap);
-          }
+          fitted = { spec: spCand, split };
+          break;
         }
       }
-    } else {
-      logicalH = Math.max(240, headerH + padTop + layoutEst.maxColH + padBottom);
+
+      if (fitted) {
+        chosenSpec = fitted.spec;
+        pageSlices.push({ left: fitted.split.left, right: fitted.split.right, pageH: A4_LONG_PT });
+      } else {
+        // 80件超の超高密度月：文字を9.2pt未満に潰さず、見やすい9.8ptのまま複数A4縦ページへ自動分割
+        chosenSpec = buildSpec(9.8, 1, 4.0, 1.6);
+        const allMeasured = activeDays.map(d => measureDayBlock(d, chosenSpec));
+        let cursor = 0;
+        while (cursor < allMeasured.length) {
+          const leftCol = [];
+          let hL = 0;
+          while (cursor < allMeasured.length && (hL + allMeasured[cursor].blockH <= availH || leftCol.length === 0)) {
+            leftCol.push(allMeasured[cursor]);
+            hL += allMeasured[cursor].blockH;
+            cursor += 1;
+          }
+          const rightCol = [];
+          let hR = 0;
+          while (cursor < allMeasured.length && hR + allMeasured[cursor].blockH <= availH) {
+            rightCol.push(allMeasured[cursor]);
+            hR += allMeasured[cursor].blockH;
+            cursor += 1;
+          }
+          pageSlices.push({ left: leftCol, right: rightCol, pageH: A4_LONG_PT });
+        }
+      }
     }
 
-    const dpr = scaleFactor || 2;
-    targetCanvas.width = Math.round(logicalW * dpr);
-    targetCanvas.height = Math.round(logicalH * dpr);
-    const ctx = targetCanvas.getContext('2d');
-    ctx.save();
-    ctx.scale(dpr, dpr);
+    const totalPages = pageSlices.length;
+    const pageCanvases = pageSlices.map((slice, pIdx) => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(widthPt * renderScale);
+      c.height = Math.round(slice.pageH * renderScale);
+      const ctx = c.getContext('2d');
+      ctx.save();
+      ctx.scale(renderScale, renderScale);
 
-    ctx.fillStyle = pal.pageBg;
-    ctx.fillRect(0, 0, logicalW, logicalH);
-    drawExportHeaderBar(ctx, logicalW, headerH, year, month, items, activeDays.length, pal, isDark);
+      ctx.fillStyle = pal.pageBg;
+      ctx.fillRect(0, 0, widthPt, slice.pageH);
 
-    if (!activeDays.length) {
-      ctx.font = '600 15px "Inter", "Noto Sans JP", sans-serif';
-      ctx.fillStyle = pal.textMuted;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('条件に一致するこの月の活動データはありません', logicalW / 2, headerH + (logicalH - headerH) / 2);
-      ctx.restore();
-      return;
-    }
+      const pageBadge = totalPages > 1 ? `${pIdx + 1} / ${totalPages}` : '';
+      drawExportHeaderBarPt(ctx, 0, widthPt, headerHPt, year, month, items, activeDays.length, pal, isDark, pageBadge);
 
-    const cols = colCount === 2
-      ? [activeDays.slice(0, layoutEst.splitIdx), activeDays.slice(layoutEst.splitIdx)]
-      : [activeDays];
-
-    // 左右2段を静かに区切る中央1px縦ライン
-    if (colCount === 2) {
-      const midX = Math.round(logicalW / 2) + 0.5;
-      const dividerBottom = fixedA4
-        ? (logicalH - padBottom)
-        : (headerH + padTop + layoutEst.maxColH);
-      ctx.strokeStyle = pal.colDivider;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(midX, headerH + padTop);
-      ctx.lineTo(midX, dividerBottom);
-      ctx.stroke();
-    }
-
-    const { hFont: holFont, hGapY: holGapY, hMinContentH: holMinContentH } = calcHolMetrics(itemRowH, dateFont, tagFont);
-    const dateColW = Math.round(dateFont * 5.8);
-    const timeColW = calExpOpts.time ? Math.round(timeFont * 3.85) : 0;
-
-    // バッジ幅を月内で均一化し、すべてのタイトル開始X座標を一直線に揃える
-    let uniformTagW = Math.round(tagFont * 5.0);
-    if (calExpOpts.catTag) {
-      ctx.font = `700 ${tagFont}px "Inter", "Noto Sans JP", sans-serif`;
-      let maxMeasured = 0;
-      items.forEach(it => {
-        const lbl = resolveExportBadgeColors(it, isDark).badgeText;
-        const w = Math.ceil(ctx.measureText(lbl).width) + 12;
-        if (w > maxMeasured) maxMeasured = w;
-      });
-      uniformTagW = Math.min(Math.round(tagFont * 6.4), Math.max(uniformTagW, maxMeasured));
-    }
-
-    cols.forEach((colDays, cIdx) => {
-      if (!colDays.length) return;
-      const colX = padX + cIdx * (colW + colGap);
-      let curY = headerH + padTop;
-
-      // カラム上端の1px水平バー
-      ctx.strokeStyle = pal.rowLine;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(colX, Math.round(curY) + 0.5);
-      ctx.lineTo(colX + colW, Math.round(curY) + 0.5);
-      ctx.stroke();
-
-      colDays.forEach((dEntry) => {
-        const visibleItems = dEntry.items.slice(0, maxItemsPerDayCap);
-        const hiddenCnt = dEntry.items.length - visibleItems.length;
-        const rowLinesCnt = visibleItems.length + (hiddenCnt > 0 ? 1 : 0);
-        const itemsH = rowLinesCnt * itemRowH + Math.max(0, rowLinesCnt - 1) * itemGap;
-        const contentH = dEntry.holName ? Math.max(itemsH, holMinContentH) : itemsH;
-        const blockH = dayPadY * 2 + contentH;
-
-        // 日付 (MM/DD) ＆ 曜日 ((曜)) ＆ 祝日名（1行のみの登録日でも必ず日付下に表示）
-        const dateColor = dEntry.isSunOrHol ? pal.sunText : (dEntry.isSat ? pal.satText : pal.textDate);
-        const dowColor = dEntry.isSunOrHol ? pal.sunSubText : (dEntry.isSat ? pal.satSubText : pal.textDow);
-        const dateTextY = curY + dayPadY + itemRowH / 2;
-
-        ctx.textAlign = 'left';
+      if (!activeDays.length) {
+        ctx.font = '600 11px "Inter", "Noto Sans JP", sans-serif';
+        ctx.fillStyle = pal.textMuted;
+        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = dateColor;
-        ctx.font = `700 ${dateFont}px "Inter", "Noto Sans JP", sans-serif`;
-        const mdTxt = `${mmStr}/${dEntry.ddStr}`;
-        ctx.fillText(mdTxt, colX + 2, dateTextY);
-        const mdW = ctx.measureText(mdTxt).width;
+        ctx.fillText('条件に一致するこの月の活動データはありません', widthPt / 2, headerHPt + (slice.pageH - headerHPt) / 2);
+        ctx.restore();
+        return c;
+      }
 
-        ctx.fillStyle = dowColor;
-        ctx.font = `600 ${Math.max(8.5, dateFont - 2.6)}px "Inter", "Noto Sans JP", sans-serif`;
-        ctx.fillText(`(${DOW_JA[dEntry.dow]})`, colX + 4.5 + mdW, dateTextY + 0.4);
+      const cols = colCount === 2 ? [slice.left, slice.right] : [slice.left];
 
-        if (dEntry.holName) {
-          ctx.font = `${isDark ? '500' : '600'} ${holFont}px "Noto Sans JP", "Inter", sans-serif`;
-          ctx.fillStyle = pal.sunSubText;
-          ctx.textBaseline = 'middle';
-          ctx.fillText(
-            truncateCanvasText(ctx, dEntry.holName, dateColW - 6),
-            colX + 2,
-            dateTextY + holGapY
-          );
-        }
-
-        // 各予定行（時刻・均一幅ティントバッジ・タイトルを4軸で整列）
-        let itemY = curY + dayPadY;
-        const itemStartX = colX + dateColW;
-
-        visibleItems.forEach(it => {
-          const midY = itemY + itemRowH / 2;
-          let curX = itemStartX;
-
-          if (calExpOpts.time) {
-            const tm = extractItemTimeHHMM(it);
-            ctx.font = `500 ${timeFont}px "Inter", monospace`;
-            ctx.textBaseline = 'middle';
-            if (tm) {
-              ctx.fillStyle = pal.textTime;
-              ctx.textAlign = 'left';
-              ctx.fillText(tm, curX, midY + 0.4);
-            } else {
-              // 時刻未指定枠は「--:--」のノイズを排し、控えめなセンターダッシュのみで列位置を維持
-              ctx.fillStyle = pal.textTimeDash;
-              ctx.textAlign = 'center';
-              ctx.fillText('–', curX + (timeColW - 8) / 2, midY + 0.4);
-              ctx.textAlign = 'left';
-            }
-            curX += timeColW;
-          }
-
-          const bCol = resolveExportBadgeColors(it, isDark);
-          if (calExpOpts.catTag) {
-            const tagH = Math.min(itemRowH - 3, Math.round(tagFont + 6.5));
-            const dispText = truncateCanvasText(ctx, bCol.badgeText, uniformTagW - 6);
-            drawTintedCategoryPill(
-              ctx,
-              curX,
-              midY - tagH / 2,
-              uniformTagW,
-              tagH,
-              2.5,
-              { ...bCol, badgeText: dispText },
-              tagFont
-            );
-            curX += uniformTagW + 10;
-          } else {
-            const barH = Math.max(9, itemRowH - 7);
-            ctx.fillStyle = bCol.barColor;
-            ctx.fillRect(curX, midY - barH / 2, 2.5, barH);
-            curX += 9;
-          }
-
-          const availTitleW = Math.max(40, colX + colW - curX - 2);
-          const cleanT = typeof cleanSingleLineField === 'function'
-            ? cleanSingleLineField(it.title || '(無題)')
-            : String(it.title || '(無題)').trim();
-          ctx.font = `${pal.titleWeight} ${titleFont}px "Noto Sans JP", "Inter", sans-serif`;
-          ctx.fillStyle = pal.textMain;
-          ctx.textBaseline = 'middle';
-          ctx.fillText(truncateCanvasText(ctx, cleanT, availTitleW), curX, midY + 0.4);
-
-          itemY += itemRowH + itemGap;
-        });
-
-        if (hiddenCnt > 0) {
-          ctx.font = `600 ${Math.max(8.5, tagFont)}px "Inter", "Noto Sans JP", sans-serif`;
-          ctx.fillStyle = pal.textMuted;
-          ctx.textBaseline = 'middle';
-          ctx.fillText(`＋ 他 ${hiddenCnt}件`, itemStartX, itemY + itemRowH / 2);
-        }
-
-        curY += blockH;
-
-        // 日付間の静かな1px水平ヘアライン
-        ctx.strokeStyle = pal.rowLine;
-        ctx.lineWidth = 1;
+      if (colCount === 2 && slice.right.length > 0) {
+        const midX = Math.round(widthPt / 2) + 0.35;
+        const maxUsedH = Math.max(
+          slice.left.reduce((a, b) => a + b.blockH, 0),
+          slice.right.reduce((a, b) => a + b.blockH, 0)
+        );
+        const divBottom = fixedA4 ? (slice.pageH - padBottom) : (headerHPt + padTop + maxUsedH);
+        ctx.strokeStyle = pal.colDivider;
+        ctx.lineWidth = 0.7;
         ctx.beginPath();
-        ctx.moveTo(colX, Math.round(curY) + 0.5);
-        ctx.lineTo(colX + colW, Math.round(curY) + 0.5);
+        ctx.moveTo(midX, headerHPt + padTop);
+        ctx.lineTo(midX, divBottom);
         ctx.stroke();
+      }
+
+      cols.forEach((colMeasured, cIdx) => {
+        if (!colMeasured.length) return;
+        const colX = padX + cIdx * (colW + colGap);
+        let curY = headerHPt + padTop;
+
+        ctx.strokeStyle = pal.rowLine;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(colX, curY);
+        ctx.lineTo(colX + colW, curY);
+        ctx.stroke();
+
+        colMeasured.forEach(mDay => {
+          const dEntry = mDay.dEntry;
+          const firstRowH = chosenSpec.singleRowH;
+          const dateTextY = curY + chosenSpec.dayPadY + firstRowH / 2;
+          const dateColor = dEntry.isSunOrHol ? pal.sunText : (dEntry.isSat ? pal.satText : pal.textDate);
+          const dowColor = dEntry.isSunOrHol ? pal.sunSubText : (dEntry.isSat ? pal.satSubText : pal.textDow);
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = dateColor;
+          ctx.font = `700 ${chosenSpec.dateFont}px "Inter", "Noto Sans JP", sans-serif`;
+          const mdTxt = `${mmStr}/${dEntry.ddStr}`;
+          ctx.fillText(mdTxt, colX + 1, dateTextY);
+          const mdW = ctx.measureText(mdTxt).width;
+
+          ctx.fillStyle = dowColor;
+          ctx.font = `600 ${Math.max(7.8, chosenSpec.dateFont - 1.5)}px "Inter", "Noto Sans JP", sans-serif`;
+          ctx.fillText(`(${DOW_JA[dEntry.dow]})`, colX + 2.5 + mdW, dateTextY + 0.3);
+
+          // 1行のみの祝日でも必ず日付の下に祝日名を表示
+          if (dEntry.holName) {
+            ctx.font = `${isDark ? '500' : '600'} ${mDay.holFont}px "Noto Sans JP", "Inter", sans-serif`;
+            ctx.fillStyle = pal.sunSubText;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(
+              truncateCanvasText(ctx, dEntry.holName, chosenSpec.dateColW - 4),
+              colX + 1,
+              dateTextY + mDay.holGapY
+            );
+          }
+
+          let itemY = curY + chosenSpec.dayPadY;
+          const itemStartX = colX + chosenSpec.dateColW;
+
+          mDay.preparedRows.forEach(pRow => {
+            const { it, lines, rowH } = pRow;
+            const firstLineMidY = itemY + chosenSpec.singleRowH / 2;
+            let curX = itemStartX;
+
+            if (calExpOpts.time) {
+              const tm = extractItemTimeHHMM(it);
+              ctx.font = `500 ${chosenSpec.timeFont}px "Inter", monospace`;
+              ctx.textBaseline = 'middle';
+              if (tm) {
+                ctx.fillStyle = pal.textTime;
+                ctx.textAlign = 'left';
+                ctx.fillText(tm, curX, firstLineMidY + 0.3);
+              } else {
+                ctx.fillStyle = pal.textTimeDash;
+                ctx.textAlign = 'center';
+                ctx.fillText('–', curX + (chosenSpec.timeColW - 5) / 2, firstLineMidY + 0.3);
+                ctx.textAlign = 'left';
+              }
+              curX += chosenSpec.timeColW;
+            }
+
+            const bCol = resolveExportBadgeColors(it, isDark);
+            if (calExpOpts.catTag) {
+              const tagH = Math.min(chosenSpec.singleRowH - 1.8, Math.round((chosenSpec.tagFont + 4.4) * 10) / 10);
+              const dispText = truncateCanvasText(ctx, bCol.badgeText, chosenSpec.uniformTagW - 4);
+              drawTintedCategoryPill(
+                ctx,
+                curX,
+                firstLineMidY - tagH / 2,
+                chosenSpec.uniformTagW,
+                tagH,
+                2.0,
+                { ...bCol, badgeText: dispText },
+                chosenSpec.tagFont
+              );
+              curX += chosenSpec.uniformTagW + 6.5;
+            } else {
+              const barH = Math.max(8, chosenSpec.singleRowH - 4.5);
+              ctx.fillStyle = bCol.barColor;
+              ctx.fillRect(curX, firstLineMidY - barH / 2, 2.0, barH);
+              curX += 6.5;
+            }
+
+            ctx.font = `${pal.titleWeight} ${chosenSpec.titleFont}px "Noto Sans JP", "Inter", sans-serif`;
+            ctx.fillStyle = pal.textMain;
+            if (lines.length === 1) {
+              ctx.textBaseline = 'middle';
+              ctx.fillText(lines[0], curX, firstLineMidY + 0.3);
+            } else {
+              ctx.textBaseline = 'top';
+              const topPad = Math.max(1, (rowH - lines.length * chosenSpec.lineLead) / 2);
+              lines.forEach((ln, lIdx) => {
+                ctx.fillText(ln, curX, itemY + topPad + lIdx * chosenSpec.lineLead);
+              });
+            }
+
+            itemY += rowH + chosenSpec.itemGap;
+          });
+
+          curY += mDay.blockH;
+
+          ctx.strokeStyle = pal.rowLine;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(colX, curY);
+          ctx.lineTo(colX + colW, curY);
+          ctx.stroke();
+        });
       });
+
+      ctx.restore();
+      return c;
     });
 
-    ctx.restore();
+    return pageCanvases;
   }
 
   // -------------------------------------------------------------------------
-  // 2) 7曜カレンダーレイアウト描画（洗練フラットグリッド＆低彩度ティントバー区分）
-  //    fixedA4 === true の場合は A4横 (1754 x 1240 @ 2x = 3508 x 2480px) に1ページ固定
+  // 2) 7曜カレンダーレイアウト描画（物理 pt 単位：A4横 = 841.89 × 595.28 pt・本文約10pt基準）
   // -------------------------------------------------------------------------
-  function renderGridScheduleToCanvas(targetCanvas, year, month, items, isDark, fixedA4, scaleFactor) {
+  function buildGridSchedulePages(year, month, items, isDark, fixedA4, renderScale) {
     const pal = isDark ? CAL_EXP_PALETTES.dark : CAL_EXP_PALETTES.light;
     const firstDow = new Date(year, month - 1, 1).getDay();
     const daysInMonth = new Date(year, month, 0).getDate();
@@ -874,67 +953,78 @@
     });
     const activeDaysCount = byDay.size;
 
-    const logicalW = fixedA4 ? 1754 : 1680;
-    const headerH = fixedA4 ? 82 : 80;
-    const padX = fixedA4 ? 22 : 24;
-    const padTop = 12;
-    const padBottom = 16;
-    const dowH = 28;
-    const gridW = logicalW - padX * 2;
-    const cellW = gridW / 7;
+    const widthPt = A4_LONG_PT; // 841.89 pt
+    const headerHPt = 48;
+    const padX = 14;
+    const padTop = 6;
+    const padBottom = 9;
+    const dowH = 18;
+    const gridW = widthPt - padX * 2;
+    const cellW = gridW / 7; // 116.27 pt per day cell
+    const dayHeadH = 16;
 
-    let weekHeights = [];
-    let logicalH;
-    const dayHeadH = 22;
-
-    if (fixedA4) {
-      logicalH = 1240; // A4横固定 (1754 : 1240 = 1.4145 : 1)
-      const availGridH = logicalH - headerH - padTop - dowH - padBottom;
-      const uniformH = availGridH / weekCount;
-      weekHeights = Array.from({ length: weekCount }, () => uniformH);
-    } else {
-      for (let w = 0; w < weekCount; w++) {
-        let maxCnt = 0;
-        for (let dIdx = 0; dIdx < 7; dIdx++) {
-          const cellNum = w * 7 + dIdx - firstDow + 1;
-          if (cellNum >= 1 && cellNum <= daysInMonth) {
-            const cnt = (byDay.get(cellNum) || []).length;
-            if (cnt > maxCnt) maxCnt = cnt;
-          }
+    const maxItemsPerWeek = [];
+    for (let w = 0; w < weekCount; w++) {
+      let maxCnt = 0;
+      for (let dIdx = 0; dIdx < 7; dIdx++) {
+        const dayNum = w * 7 + dIdx - firstDow + 1;
+        if (dayNum >= 1 && dayNum <= daysInMonth) {
+          const cnt = (byDay.get(dayNum) || []).length;
+          if (cnt > maxCnt) maxCnt = cnt;
         }
-        const needed = maxCnt <= 2 ? 138 : (dayHeadH + 10 + maxCnt * 25);
-        weekHeights.push(Math.max(138, Math.min(340, needed)));
       }
-      const totalWeeksH = weekHeights.reduce((a, b) => a + b, 0);
-      logicalH = headerH + padTop + dowH + totalWeeksH + padBottom;
+      maxItemsPerWeek.push(maxCnt);
     }
 
-    const dpr = scaleFactor || 2;
-    targetCanvas.width = Math.round(logicalW * dpr);
-    targetCanvas.height = Math.round(logicalH * dpr);
-    const ctx = targetCanvas.getContext('2d');
+    let weekHeights = [];
+    let heightPt;
+
+    if (fixedA4) {
+      heightPt = A4_SHORT_PT; // 595.28 pt (A4横固定)
+      const availWeeksH = heightPt - headerHPt - padTop - dowH - padBottom; // 514.28 pt
+      // 予定が多い週に高さを厚めに配分し、予定が少ない端の週を締めてA4横1枚の中で10pt表示領域を最大化
+      const rawWeights = maxItemsPerWeek.map(cnt => {
+        if (cnt <= 1) return 68;
+        if (cnt === 2) return 86;
+        if (cnt === 3) return 102;
+        return Math.min(132, 102 + (cnt - 3) * 14);
+      });
+      const weightSum = rawWeights.reduce((a, b) => a + b, 0) || 1;
+      weekHeights = rawWeights.map(w => (w / weightSum) * availWeeksH);
+    } else {
+      weekHeights = maxItemsPerWeek.map(cnt => {
+        if (cnt <= 2) return 96;
+        return Math.min(250, dayHeadH + 8 + cnt * 27);
+      });
+      heightPt = headerHPt + padTop + dowH + weekHeights.reduce((a, b) => a + b, 0) + padBottom;
+    }
+
+    const c = document.createElement('canvas');
+    c.width = Math.round(widthPt * renderScale);
+    c.height = Math.round(heightPt * renderScale);
+    const ctx = c.getContext('2d');
     ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.scale(renderScale, renderScale);
 
     ctx.fillStyle = pal.pageBg;
-    ctx.fillRect(0, 0, logicalW, logicalH);
-    drawExportHeaderBar(ctx, logicalW, headerH, year, month, items, activeDaysCount, pal, isDark);
+    ctx.fillRect(0, 0, widthPt, heightPt);
+    drawExportHeaderBarPt(ctx, 0, widthPt, headerHPt, year, month, items, activeDaysCount, pal, isDark, '');
 
     const gridX = padX;
-    const gridY = headerH + padTop;
+    const gridY = headerHPt + padTop;
     const totalWeeksH = weekHeights.reduce((a, b) => a + b, 0);
     const totalGridH = dowH + totalWeeksH;
 
     ctx.fillStyle = pal.dowBarBg;
     ctx.fillRect(gridX, gridY, gridW, dowH);
 
-    for (let c = 0; c < 7; c++) {
-      const cx = gridX + c * cellW + cellW / 2;
-      ctx.font = '700 11px "Inter", "Noto Sans JP", sans-serif';
-      ctx.fillStyle = c === 0 ? pal.sunText : (c === 6 ? pal.satText : pal.textDow);
+    for (let col = 0; col < 7; col++) {
+      const cx = gridX + col * cellW + cellW / 2;
+      ctx.font = '700 9px "Inter", "Noto Sans JP", sans-serif';
+      ctx.fillStyle = col === 0 ? pal.sunText : (col === 6 ? pal.satText : pal.textDow);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${DOW_JA[c]}  ${DOW_EN[c]}`, cx, gridY + dowH / 2 + 0.5);
+      ctx.fillText(`${DOW_JA[col]}  ${DOW_EN[col]}`, cx, gridY + dowH / 2 + 0.3);
     }
     ctx.textAlign = 'left';
 
@@ -942,9 +1032,9 @@
 
     for (let w = 0; w < weekCount; w++) {
       const rowH = weekHeights[w];
-      for (let c = 0; c < 7; c++) {
-        const cellX = gridX + c * cellW;
-        const dayNum = w * 7 + c - firstDow + 1;
+      for (let col = 0; col < 7; col++) {
+        const cellX = gridX + col * cellW;
+        const dayNum = w * 7 + col - firstDow + 1;
         const inMonth = dayNum >= 1 && dayNum <= daysInMonth;
 
         if (!inMonth) {
@@ -954,8 +1044,8 @@
         }
 
         const holName = resolveExportHolidayName(year, month, dayNum);
-        const isRed = c === 0 || !!holName;
-        const isBlue = !isRed && c === 6;
+        const isRed = col === 0 || !!holName;
+        const isBlue = !isRed && col === 6;
 
         if (isRed) {
           ctx.fillStyle = pal.sunCellBg;
@@ -965,31 +1055,43 @@
           ctx.fillRect(cellX, curRowY, cellW, rowH);
         }
 
+        // 日付番号 (10.5pt) ＆ 祝日名 (8.0pt)
         const numColor = isRed ? pal.sunText : (isBlue ? pal.satText : pal.textDate);
-        ctx.font = '700 12.5px "Inter", "Noto Sans JP", sans-serif';
+        ctx.font = '700 10.5px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = numColor;
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(dayNum), cellX + 7, curRowY + 12);
+        ctx.fillText(String(dayNum), cellX + 4.5, curRowY + 9);
 
         if (holName) {
           const numW = ctx.measureText(String(dayNum)).width;
-          ctx.font = `${isDark ? '500' : '600'} 9.2px "Noto Sans JP", sans-serif`;
+          ctx.font = `${isDark ? '500' : '600'} 8px "Noto Sans JP", sans-serif`;
           ctx.fillStyle = pal.sunSubText;
           ctx.textAlign = 'right';
-          ctx.fillText(truncateCanvasText(ctx, holName, cellW - numW - 18), cellX + cellW - 6, curRowY + 12);
+          ctx.fillText(truncateCanvasText(ctx, holName, cellW - numW - 11), cellX + cellW - 4, curRowY + 9);
           ctx.textAlign = 'left';
         }
 
         const dayItems = byDay.get(dayNum) || [];
         if (!dayItems.length) continue;
 
-        const availItemsH = rowH - dayHeadH - 4;
-        const innerX = cellX + 4;
-        const innerW = cellW - 8;
-        const canUseTwoLineBlock = dayItems.length <= 3 && availItemsH >= dayItems.length * 40;
+        const availItemsH = rowH - dayHeadH - 2.5;
+        const innerX = cellX + 3;
+        const innerW = cellW - 6; // ~110.3 pt
 
-        if (canUseTwoLineBlock) {
+        // モード選択：
+        // A) 1〜2件（または縦幅十分）：上段メタ（タグ8pt＋時刻8.4pt）＋ 下段タイトル 9.8pt（最大2行折り返し・横幅いっぱい）
+        // B) 3件（中密度）：上段メタ ＋ 下段タイトル 9.5pt（1行・横幅いっぱい）
+        // C) 4件以上（高密度日）：1行コンパクトバー（タイトル 9.0〜9.4pt）
+        const hasAnyMetaOpt = calExpOpts.catTag || calExpOpts.time;
+        const canStackedTwoLine = dayItems.length <= 2 && availItemsH >= dayItems.length * (hasAnyMetaOpt ? 34 : 24);
+        const canStackedOneLine = !canStackedTwoLine && dayItems.length <= 3 && availItemsH >= dayItems.length * (hasAnyMetaOpt ? 23.5 : 15);
+
+        if (canStackedTwoLine || canStackedOneLine) {
+          const titlePt = canStackedTwoLine ? 9.8 : 9.5;
+          const lineLead = canStackedTwoLine ? 11.4 : 11.0;
+          const maxWrap = canStackedTwoLine ? 2 : 1;
           let iy = curRowY + dayHeadH;
+
           for (let idx = 0; idx < dayItems.length; idx++) {
             const it = dayItems[idx];
             const bCol = resolveExportBadgeColors(it, isDark);
@@ -997,123 +1099,124 @@
               ? cleanSingleLineField(it.title || '(無題)')
               : String(it.title || '(無題)').trim();
 
-            ctx.font = `${pal.titleWeight} 10.5px "Noto Sans JP", "Inter", sans-serif`;
-            const wrappedLines = wrapCanvasTextLines(ctx, cleanT, innerW - 9, 2);
-            const hasMetaRow = calExpOpts.catTag || (calExpOpts.time && !!extractItemTimeHHMM(it));
-            const metaH = hasMetaRow ? 13.5 : 0;
-            const itemH = metaH + wrappedLines.length * 13.5 + 4;
-            if (iy + itemH > curRowY + rowH - 2 && idx > 0) {
+            ctx.font = `${pal.titleWeight} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
+            const wrappedLines = wrapCanvasTextLines(ctx, cleanT, innerW - 7.5, maxWrap);
+            const tm = calExpOpts.time ? extractItemTimeHHMM(it) : '';
+            const hasMetaRow = calExpOpts.catTag || !!tm;
+            const metaH = hasMetaRow ? 11.5 : 0;
+            const itemH = metaH + wrappedLines.length * lineLead + 3.0;
+
+            if (iy + itemH > curRowY + rowH - 1.2 && idx > 0) {
               const rem = dayItems.length - idx;
-              ctx.font = '600 9.5px "Inter", "Noto Sans JP", sans-serif';
+              ctx.font = '600 8.5px "Inter", "Noto Sans JP", sans-serif';
               ctx.fillStyle = pal.textMuted;
-              ctx.fillText(`＋ 他 ${rem}件`, innerX + 4, iy + 7);
+              ctx.textBaseline = 'top';
+              ctx.fillText(`＋ 他 ${rem}件`, innerX + 4, iy + 1);
               break;
             }
 
             ctx.fillStyle = hexToRgba(bCol.accent, pal.itemStripAlpha);
-            ctx.fillRect(innerX, iy, innerW, itemH - 2);
+            ctx.fillRect(innerX, iy, innerW, itemH - 1.2);
             ctx.fillStyle = bCol.barColor;
-            ctx.fillRect(innerX, iy, 2.5, itemH - 2);
+            ctx.fillRect(innerX, iy, 2.2, itemH - 1.2);
 
-            let textStartY = iy + 2;
+            let textY = iy + 1.4;
             if (hasMetaRow) {
-              let mx = innerX + 6.5;
+              let mx = innerX + 5.2;
               if (calExpOpts.catTag) {
-                ctx.font = '700 8.8px "Inter", "Noto Sans JP", sans-serif';
-                const tw = Math.ceil(ctx.measureText(bCol.badgeText).width) + 8;
-                drawTintedCategoryPill(ctx, mx, textStartY, tw, 12.5, 2, bCol, 8.8);
-                mx += tw + 5;
+                const tagPt = 7.8;
+                ctx.font = `700 ${tagPt}px "Inter", "Noto Sans JP", sans-serif`;
+                const tw = Math.min(innerW - 10, Math.ceil(ctx.measureText(bCol.badgeText).width) + 6.5);
+                drawTintedCategoryPill(ctx, mx, textY, tw, 10.6, 1.8, bCol, tagPt);
+                mx += tw + 4;
               }
-              if (calExpOpts.time) {
-                const tm = extractItemTimeHHMM(it);
-                if (tm) {
-                  ctx.font = '500 9.2px "Inter", monospace';
-                  ctx.fillStyle = pal.textTime;
-                  ctx.textBaseline = 'middle';
-                  ctx.fillText(tm, mx, textStartY + 6.5);
-                }
+              if (tm && mx + 22 <= innerX + innerW) {
+                ctx.font = '500 8.3px "Inter", monospace';
+                ctx.fillStyle = pal.textTime;
+                ctx.textBaseline = 'middle';
+                ctx.fillText(tm, mx, textY + 5.5);
               }
-              textStartY += 14;
+              textY += 11.8;
             }
 
-            ctx.font = `${pal.titleWeight} 10.5px "Noto Sans JP", "Inter", sans-serif`;
+            ctx.font = `${pal.titleWeight} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
             ctx.fillStyle = pal.textMain;
             ctx.textBaseline = 'top';
             wrappedLines.forEach((ln, lIdx) => {
-              ctx.fillText(ln, innerX + 6.5, textStartY + lIdx * 13);
+              ctx.fillText(ln, innerX + 5.2, textY + lIdx * lineLead);
             });
 
-            iy += itemH + 1.5;
+            iy += itemH + 1.0;
           }
         } else {
-          let slotH = Math.min(22, Math.floor(availItemsH / dayItems.length));
+          // 4件以上（高密度セル）：9.0〜9.4pt の1行バーで視認性を保ったまま整列
+          let slotH = Math.min(17.5, availItemsH / dayItems.length);
           let maxVis = dayItems.length;
-          if (slotH < 16.5) {
-            slotH = 17;
-            maxVis = Math.max(1, Math.floor((availItemsH - 15) / slotH));
+          if (slotH < 13.6) {
+            slotH = 13.8;
+            maxVis = Math.max(1, Math.floor((availItemsH - 11) / slotH));
           }
-          const fSize = slotH >= 20 ? 10.2 : 9.4;
-          const tSize = slotH >= 20 ? 9.2 : 8.6;
+          const titlePt = slotH >= 15.5 ? 9.4 : 9.0;
+          const subPt = slotH >= 15.5 ? 8.0 : 7.6;
           let iy = curRowY + dayHeadH;
 
           for (let idx = 0; idx < Math.min(dayItems.length, maxVis); idx++) {
             const it = dayItems[idx];
             const bCol = resolveExportBadgeColors(it, isDark);
-            const barH = slotH - 2;
+            const barH = slotH - 1.4;
             const midY = iy + barH / 2;
 
             ctx.fillStyle = hexToRgba(bCol.accent, pal.itemStripAlpha);
             ctx.fillRect(innerX, iy, innerW, barH);
             ctx.fillStyle = bCol.barColor;
-            ctx.fillRect(innerX, iy, 2.4, barH);
+            ctx.fillRect(innerX, iy, 2.0, barH);
 
-            let cx = innerX + 6;
-            if (calExpOpts.time) {
+            let cx = innerX + 4.5;
+            if (calExpOpts.catTag) {
+              ctx.font = `700 ${subPt}px "Inter", "Noto Sans JP", sans-serif`;
+              const tw = Math.min(36, Math.ceil(ctx.measureText(bCol.badgeText).width) + 5.5);
+              const th = Math.min(barH - 1.4, 10.8);
+              const shortLbl = truncateCanvasText(ctx, bCol.badgeText, tw - 3);
+              drawTintedCategoryPill(ctx, cx, midY - th / 2, tw, th, 1.5, { ...bCol, badgeText: shortLbl }, subPt);
+              cx += tw + 3.2;
+            } else if (calExpOpts.time) {
               const tm = extractItemTimeHHMM(it);
               if (tm) {
-                ctx.font = `500 ${tSize}px "Inter", monospace`;
+                ctx.font = `500 ${subPt}px "Inter", monospace`;
                 ctx.fillStyle = pal.textTime;
                 ctx.textBaseline = 'middle';
-                ctx.fillText(tm, cx, midY + 0.4);
-                cx += Math.ceil(ctx.measureText('00:00').width) + 4;
+                ctx.fillText(tm, cx, midY + 0.3);
+                cx += Math.ceil(ctx.measureText('00:00').width) + 3;
               }
-            }
-            if (calExpOpts.catTag) {
-              const tagFontPx = Math.max(8.0, tSize - 0.4);
-              ctx.font = `700 ${tagFontPx}px "Inter", "Noto Sans JP", sans-serif`;
-              const tw = Math.ceil(ctx.measureText(bCol.badgeText).width) + 7;
-              const th = Math.min(barH - 2, 12.5);
-              drawTintedCategoryPill(ctx, cx, midY - th / 2, tw, th, 1.8, bCol, tagFontPx);
-              cx += tw + 4.5;
             }
 
             const cleanT = typeof cleanSingleLineField === 'function'
               ? cleanSingleLineField(it.title || '(無題)')
               : String(it.title || '(無題)').trim();
-            ctx.font = `${pal.titleWeight} ${fSize}px "Noto Sans JP", "Inter", sans-serif`;
+            ctx.font = `${pal.titleWeight} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
             ctx.fillStyle = pal.textMain;
             ctx.textBaseline = 'middle';
-            ctx.fillText(truncateCanvasText(ctx, cleanT, Math.max(20, innerX + innerW - cx - 2)), cx, midY + 0.4);
+            ctx.fillText(truncateCanvasText(ctx, cleanT, Math.max(16, innerX + innerW - cx - 1.5)), cx, midY + 0.3);
 
             iy += slotH;
           }
 
           if (dayItems.length > maxVis) {
-            ctx.font = '600 9px "Inter", "Noto Sans JP", sans-serif';
+            ctx.font = '600 8.3px "Inter", "Noto Sans JP", sans-serif';
             ctx.fillStyle = pal.textMuted;
-            ctx.textBaseline = 'middle';
-            ctx.fillText(`＋ 他 ${dayItems.length - maxVis}件`, innerX + 5, iy + 6);
+            ctx.textBaseline = 'top';
+            ctx.fillText(`＋ 他 ${dayItems.length - maxVis}件`, innerX + 4.5, iy + 0.5);
           }
         }
       }
       curRowY += rowH;
     }
 
-    // グリッド直線（外枠＋縦横1pxバー）
+    // グリッド直線（0.7ptの繊細なヘアライン）
     ctx.strokeStyle = pal.gridLine;
-    ctx.lineWidth = 1;
-    for (let c = 1; c < 7; c++) {
-      const lx = Math.round(gridX + c * cellW) + 0.5;
+    ctx.lineWidth = 0.7;
+    for (let col = 1; col < 7; col++) {
+      const lx = gridX + col * cellW;
       ctx.beginPath();
       ctx.moveTo(lx, gridY);
       ctx.lineTo(lx, gridY + totalGridH);
@@ -1121,28 +1224,52 @@
     }
     let hy = gridY + dowH;
     for (let w = 0; w < weekCount; w++) {
-      const ly = Math.round(hy) + 0.5;
       ctx.strokeStyle = w === 0 ? pal.gridStrongLine : pal.gridLine;
       ctx.beginPath();
-      ctx.moveTo(gridX, ly);
-      ctx.lineTo(gridX + gridW, ly);
+      ctx.moveTo(gridX, hy);
+      ctx.lineTo(gridX + gridW, hy);
       ctx.stroke();
       hy += weekHeights[w];
     }
     ctx.strokeStyle = pal.gridStrongLine;
-    ctx.strokeRect(Math.round(gridX) + 0.5, Math.round(gridY) + 0.5, Math.round(gridW) - 1, Math.round(totalGridH) - 1);
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(gridX, gridY, gridW, totalGridH);
 
     ctx.restore();
+    return [c];
   }
 
-  function renderScheduleCanvasWithConfig(canvasEl, fixedA4, scaleFactor) {
+  function buildSchedulePageCanvases(fixedA4, renderScale) {
     const items = getFilteredMonthItems(calExpYear, calExpMonth);
     const isDark = calExpTheme === 'dark';
     if (calExpImgLayout === 'list') {
-      renderListScheduleToCanvas(canvasEl, calExpYear, calExpMonth, items, isDark, fixedA4, scaleFactor);
-    } else {
-      renderGridScheduleToCanvas(canvasEl, calExpYear, calExpMonth, items, isDark, fixedA4, scaleFactor);
+      return buildListSchedulePages(calExpYear, calExpMonth, items, isDark, fixedA4, renderScale);
     }
+    return buildGridSchedulePages(calExpYear, calExpMonth, items, isDark, fixedA4, renderScale);
+  }
+
+  function compositePagesToCanvas(targetCanvas, pageCanvases, isDark) {
+    if (!pageCanvases || !pageCanvases.length) return;
+    if (pageCanvases.length === 1) {
+      targetCanvas.width = pageCanvases[0].width;
+      targetCanvas.height = pageCanvases[0].height;
+      const ctx = targetCanvas.getContext('2d');
+      ctx.drawImage(pageCanvases[0], 0, 0);
+      return;
+    }
+    const gapPx = 28;
+    const maxW = Math.max(...pageCanvases.map(c => c.width));
+    const totH = pageCanvases.reduce((acc, c) => acc + c.height, 0) + gapPx * (pageCanvases.length - 1);
+    targetCanvas.width = maxW;
+    targetCanvas.height = totH;
+    const ctx = targetCanvas.getContext('2d');
+    ctx.fillStyle = isDark ? CAL_EXP_PALETTES.dark.pageGapBg : CAL_EXP_PALETTES.light.pageGapBg;
+    ctx.fillRect(0, 0, maxW, totH);
+    let y = 0;
+    pageCanvases.forEach(pc => {
+      ctx.drawImage(pc, Math.round((maxW - pc.width) / 2), y);
+      y += pc.height + gapPx;
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -1224,7 +1351,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 4) 純JS シングルページ A4 PDF 1.4 バイナリ生成（外部ライブラリ不要・300dpi）
+  // 4) 純JS シングル／マルチページ対応 A4 PDF 1.4 バイナリ生成（外部ライブラリ不要・300dpi）
   //    カレンダー = A4横 (297×210mm = 841.89×595.28pt)
   //    一覧       = A4縦 (210×297mm = 595.28×841.89pt)
   // -------------------------------------------------------------------------
@@ -1236,12 +1363,14 @@
     return out;
   }
 
-  function buildSinglePageA4PdfBlob(jpegBytes, imgW, imgH, isLandscape) {
+  function buildA4PdfBlobFromCanvases(pageCanvases, isLandscape) {
     const wPt = isLandscape ? '841.89' : '595.28';
     const hPt = isLandscape ? '595.28' : '841.89';
+    const nPages = pageCanvases.length;
+    const totalObjs = 3 + nPages * 3;
+    const offsets = new Array(totalObjs).fill(0);
     const enc = new TextEncoder();
     const chunks = [];
-    const offsets = [0, 0, 0, 0, 0, 0];
     let byteLen = 0;
 
     const pushBytes = (u8) => {
@@ -1255,35 +1384,44 @@
     offsets[1] = byteLen;
     pushAscii('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
 
+    const kidsRef = Array.from({ length: nPages }, (_, i) => `${3 + i * 3} 0 R`).join(' ');
     offsets[2] = byteLen;
-    pushAscii('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+    pushAscii(`2 0 obj\n<< /Type /Pages /Kids [${kidsRef}] /Count ${nPages} >>\nendobj\n`);
 
-    offsets[3] = byteLen;
-    pushAscii(
-      `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] ` +
-      `/Resources << /ProcSet [/PDF /ImageC] /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
-    );
+    pageCanvases.forEach((canvas, idx) => {
+      const jpegBytes = dataUrlToUint8Array(canvas.toDataURL('image/jpeg', 0.95));
+      const pId = 3 + idx * 3;
+      const imId = 4 + idx * 3;
+      const cId = 5 + idx * 3;
 
-    offsets[4] = byteLen;
-    pushAscii(
-      `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} ` +
-      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.byteLength} >>\nstream\n`
-    );
-    pushBytes(jpegBytes);
-    pushAscii('\nendstream\nendobj\n');
+      offsets[pId] = byteLen;
+      pushAscii(
+        `${pId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] ` +
+        `/Resources << /ProcSet [/PDF /ImageC] /XObject << /Im0 ${imId} 0 R >> >> ` +
+        `/Contents ${cId} 0 R >>\nendobj\n`
+      );
 
-    const contentBytes = enc.encode(`q\n${wPt} 0 0 ${hPt} 0 0 cm\n/Im0 Do\nQ\n`);
-    offsets[5] = byteLen;
-    pushAscii(`5 0 obj\n<< /Length ${contentBytes.byteLength} >>\nstream\n`);
-    pushBytes(contentBytes);
-    pushAscii('\nendstream\nendobj\n');
+      offsets[imId] = byteLen;
+      pushAscii(
+        `${imId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.byteLength} >>\nstream\n`
+      );
+      pushBytes(jpegBytes);
+      pushAscii('\nendstream\nendobj\n');
+
+      const contentBytes = enc.encode(`q\n${wPt} 0 0 ${hPt} 0 0 cm\n/Im0 Do\nQ\n`);
+      offsets[cId] = byteLen;
+      pushAscii(`${cId} 0 obj\n<< /Length ${contentBytes.byteLength} >>\nstream\n`);
+      pushBytes(contentBytes);
+      pushAscii('\nendstream\nendobj\n');
+    });
 
     const xrefPos = byteLen;
-    pushAscii('xref\n0 6\n0000000000 65535 f \n');
-    for (let id = 1; id <= 5; id++) {
+    pushAscii(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
+    for (let id = 1; id < totalObjs; id++) {
       pushAscii(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
     }
-    pushAscii(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+    pushAscii(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
 
     return new Blob(chunks, { type: 'application/pdf' });
   }
@@ -1306,12 +1444,46 @@
   }
 
   // -------------------------------------------------------------------------
-  // 5) モーダルUI操作＆公開グローバル関数
+  // 5) Resultモーダル統合UI同期＆公開関数
   // -------------------------------------------------------------------------
+  function populateCalExpYearMonthSelects() {
+    const ySel = el('calExpYearSelect');
+    const mSel = el('calExpMonthSelect');
+    if (ySel) {
+      const availYears = (typeof getAvailableYears === 'function' ? getAvailableYears() : [new Date().getFullYear()]).slice();
+      if (!availYears.includes(calExpYear)) availYears.push(calExpYear);
+      availYears.sort((a, b) => b - a);
+      ySel.innerHTML = availYears.map(y => `<option value="${y}">${y}年</option>`).join('');
+      ySel.value = String(calExpYear);
+    }
+    if (mSel) {
+      if (!mSel.options.length) {
+        mSel.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join('');
+      }
+      mSel.value = String(calExpMonth);
+    }
+  }
+
+  function syncScheduleVsAnnualPanesUI() {
+    el('wrAnnualHeaderControls')?.classList.toggle('hidden', isWrappedSchedulePage);
+    el('wrAnnualBodyPane')?.classList.toggle('hidden', isWrappedSchedulePage);
+    el('wrScheduleHeaderControls')?.classList.toggle('hidden', !isWrappedSchedulePage);
+    el('wrScheduleBodyPane')?.classList.toggle('hidden', !isWrappedSchedulePage);
+
+    const schBtn = el('wrPageBtn-schedule');
+    if (schBtn) schBtn.className = isWrappedSchedulePage ? 'seg-btn-on' : 'seg-btn-off';
+    if (isWrappedSchedulePage) {
+      if (el('wrPageBtn-summary')) el('wrPageBtn-summary').className = 'seg-btn-off';
+      if (el('wrPageBtn-workload')) el('wrPageBtn-workload').className = 'seg-btn-off';
+    }
+  }
+
   function syncCalExportControlsUI() {
+    populateCalExpYearMonthSelects();
+
     const isImg = calExpMode === 'image';
-    if (el('calExpModeBtn-image')) el('calExpModeBtn-image').className = isImg ? 'seg-btn-on' : 'seg-btn-off';
-    if (el('calExpModeBtn-text')) el('calExpModeBtn-text').className = !isImg ? 'seg-btn-on' : 'seg-btn-off';
+    if (el('calExpModeBtn-image')) el('calExpModeBtn-image').className = isImg ? 'seg-sm-on' : 'seg-sm-off';
+    if (el('calExpModeBtn-text')) el('calExpModeBtn-text').className = !isImg ? 'seg-sm-on' : 'seg-sm-off';
 
     el('calExpImageControls')?.classList.toggle('hidden', !isImg);
     el('calExpImageActionBtns')?.classList.toggle('hidden', !isImg);
@@ -1345,7 +1517,6 @@
     if (el('calExpOptTime')) el('calExpOptTime').checked = !!calExpOpts.time;
     if (el('calExpOptCatTag')) el('calExpOptCatTag').checked = !!calExpOpts.catTag;
     if (el('calExpOptSummary')) el('calExpOptSummary').checked = !!calExpOpts.summary;
-    if (el('calExpMonthLabel')) el('calExpMonthLabel').textContent = `${calExpYear}年${calExpMonth}月`;
   }
 
   window.renderCalExportOutput = function () {
@@ -1361,7 +1532,8 @@
     if (calExpMode === 'image') {
       const canvas = el('calExportCanvas');
       if (canvas) {
-        renderScheduleCanvasWithConfig(canvas, calExpPreviewSize === 'a4', 2);
+        const pages = buildSchedulePageCanvases(calExpPreviewSize === 'a4', SCALE_PREVIEW);
+        compositePagesToCanvas(canvas, pages, calExpTheme === 'dark');
       }
     } else {
       const ta = el('calExportTextarea');
@@ -1369,25 +1541,124 @@
     }
   };
 
-  window.openCalExportModal = async function () {
-    if (typeof autoCalYear !== 'undefined') calExpYear = autoCalYear;
-    if (typeof autoCalMonth !== 'undefined') calExpMonth = autoCalMonth;
-    calExpTheme = (typeof isDarkMode === 'function' && isDarkMode()) ? 'dark' : 'light';
-    if (typeof autoCalFetchHolidays === 'function') {
-      autoCalFetchHolidays(calExpYear).then(() => {
-        if (!el('calExportModal')?.classList.contains('hidden')) window.renderCalExportOutput();
-      }).catch(() => {});
+  function syncDefaultScheduleYearMonthFromContext() {
+    if (typeof activeTab !== 'undefined' && activeTab === 'calendar') {
+      if (typeof autoCalYear !== 'undefined') calExpYear = Number(autoCalYear) || calExpYear;
+      if (typeof autoCalMonth !== 'undefined') calExpMonth = Number(autoCalMonth) || calExpMonth;
+      hasInitializedPeriodOnce = true;
+      return;
     }
-    el('calExportModal')?.classList.remove('hidden');
-    window.renderCalExportOutput();
+    if (!hasInitializedPeriodOnce) {
+      hasInitializedPeriodOnce = true;
+      if (typeof isSingleYearSelected === 'function' && isSingleYearSelected()) {
+        const y = getSelectedYearsList()[0];
+        if (y) {
+          calExpYear = Number(y);
+          calExpMonth = typeof detectLatestRecordedMonthForYear === 'function'
+            ? detectLatestRecordedMonthForYear(calExpYear)
+            : calExpMonth;
+        }
+      } else if (typeof autoCalYear !== 'undefined' && typeof autoCalMonth !== 'undefined') {
+        calExpYear = Number(autoCalYear) || calExpYear;
+        calExpMonth = Number(autoCalMonth) || calExpMonth;
+      }
+    }
+  }
+
+  // Resultモーダル（wrapped.js）への統合フック
+  function attachResultModalIntegration() {
+    const origSetPage = window.setWrappedPage;
+    const origOpenWrapped = window.openWrappedModal;
+    const origSetTheme = window.setWrappedTheme;
+
+    if (typeof origSetTheme === 'function' && !origSetTheme.__calExpHooked) {
+      const wrappedSetTheme = function (theme) {
+        calExpTheme = theme === 'dark' ? 'dark' : 'light';
+        const res = origSetTheme.apply(this, arguments);
+        if (isWrappedSchedulePage) window.renderCalExportOutput();
+        return res;
+      };
+      wrappedSetTheme.__calExpHooked = true;
+      window.setWrappedTheme = wrappedSetTheme;
+    }
+
+    if (typeof origSetPage === 'function' && !origSetPage.__calExpHooked) {
+      const wrappedSetPage = function (page) {
+        if (page === 'schedule') {
+          isWrappedSchedulePage = true;
+          syncScheduleVsAnnualPanesUI();
+          if (typeof autoCalFetchHolidays === 'function') {
+            autoCalFetchHolidays(calExpYear).then(() => {
+              if (isWrappedSchedulePage && !el('wrappedModal')?.classList.contains('hidden')) {
+                window.renderCalExportOutput();
+              }
+            }).catch(() => {});
+          }
+          window.renderCalExportOutput();
+          return;
+        }
+        isWrappedSchedulePage = false;
+        syncScheduleVsAnnualPanesUI();
+        return origSetPage.apply(this, arguments);
+      };
+      wrappedSetPage.__calExpHooked = true;
+      window.setWrappedPage = wrappedSetPage;
+    }
+
+    if (typeof origOpenWrapped === 'function' && !origOpenWrapped.__calExpHooked) {
+      const wrappedOpenModal = function (forcePage) {
+        syncDefaultScheduleYearMonthFromContext();
+        calExpTheme = (typeof isDarkMode === 'function' && isDarkMode()) ? 'dark' : 'light';
+        const res = origOpenWrapped.apply(this, arguments);
+
+        const openOnSchedule = forcePage === 'schedule' || (typeof activeTab !== 'undefined' && activeTab === 'calendar');
+        if (openOnSchedule) {
+          window.setWrappedPage('schedule');
+        } else {
+          isWrappedSchedulePage = false;
+          syncScheduleVsAnnualPanesUI();
+        }
+        return res;
+      };
+      wrappedOpenModal.__calExpHooked = true;
+      window.openWrappedModal = wrappedOpenModal;
+    }
+  }
+
+  attachResultModalIntegration();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachResultModalIntegration);
+  }
+
+  // 互換エイリアス
+  window.openCalExportModal = function () {
+    if (typeof window.openWrappedModal === 'function') {
+      window.openWrappedModal('schedule');
+    }
   };
 
   window.closeCalExportModal = function () {
-    el('calExportModal')?.classList.add('hidden');
+    if (typeof window.closeWrappedModal === 'function') {
+      window.closeWrappedModal();
+    } else {
+      el('wrappedModal')?.classList.add('hidden');
+    }
   };
 
   window.setCalExpMode = function (mode) {
     calExpMode = mode === 'text' ? 'text' : 'image';
+    window.renderCalExportOutput();
+  };
+
+  window.onCalExpYearMonthSelectChange = async function () {
+    const ny = Number(el('calExpYearSelect')?.value);
+    const nm = Number(el('calExpMonthSelect')?.value);
+    const yearChanged = Number.isFinite(ny) && ny !== calExpYear;
+    if (Number.isFinite(ny) && ny >= 2000) calExpYear = ny;
+    if (Number.isFinite(nm) && nm >= 1 && nm <= 12) calExpMonth = nm;
+    if (yearChanged && typeof autoCalFetchHolidays === 'function') {
+      await autoCalFetchHolidays(calExpYear);
+    }
     window.renderCalExportOutput();
   };
 
@@ -1412,7 +1683,11 @@
 
   window.setCalExpTheme = function (theme) {
     calExpTheme = theme === 'dark' ? 'dark' : 'light';
-    window.renderCalExportOutput();
+    if (typeof window.setWrappedTheme === 'function') {
+      window.setWrappedTheme(calExpTheme);
+    } else {
+      window.renderCalExportOutput();
+    }
   };
 
   window.setCalExpPreviewSize = function (sz) {
@@ -1433,9 +1708,12 @@
   };
 
   window.downloadCalExportJpg = function () {
-    const offCanvas = document.createElement('canvas');
-    renderScheduleCanvasWithConfig(offCanvas, calExpPreviewSize === 'a4', 2);
-    offCanvas.toBlob(blob => {
+    const useA4 = calExpPreviewSize === 'a4';
+    const scale = useA4 ? SCALE_EXPORT_300DPI : 3.0;
+    const pages = buildSchedulePageCanvases(useA4, scale);
+    const outCanvas = document.createElement('canvas');
+    compositePagesToCanvas(outCanvas, pages, calExpTheme === 'dark');
+    outCanvas.toBlob(blob => {
       if (!blob) return;
       triggerBlobDownload(blob, `${buildExportFileBaseName('')}.jpg`);
       if (typeof showToast === 'function') showToast('🖼 JPG画像を保存しました');
@@ -1443,9 +1721,12 @@
   };
 
   window.downloadCalExportPng = function () {
-    const offCanvas = document.createElement('canvas');
-    renderScheduleCanvasWithConfig(offCanvas, calExpPreviewSize === 'a4', 2);
-    offCanvas.toBlob(blob => {
+    const useA4 = calExpPreviewSize === 'a4';
+    const scale = useA4 ? SCALE_EXPORT_300DPI : 3.0;
+    const pages = buildSchedulePageCanvases(useA4, scale);
+    const outCanvas = document.createElement('canvas');
+    compositePagesToCanvas(outCanvas, pages, calExpTheme === 'dark');
+    outCanvas.toBlob(blob => {
       if (!blob) return;
       triggerBlobDownload(blob, `${buildExportFileBaseName('')}.png`);
       if (typeof showToast === 'function') showToast('🖼 PNG画像を保存しました');
@@ -1454,12 +1735,9 @@
 
   window.downloadCalExportPdf = function () {
     try {
-      const pdfCanvas = document.createElement('canvas');
-      renderScheduleCanvasWithConfig(pdfCanvas, true, 2);
+      const pages = buildSchedulePageCanvases(true, SCALE_EXPORT_300DPI);
       const isLandscape = calExpImgLayout !== 'list';
-      const jpegDataUrl = pdfCanvas.toDataURL('image/jpeg', 0.95);
-      const jpegBytes = dataUrlToUint8Array(jpegDataUrl);
-      const pdfBlob = buildSinglePageA4PdfBlob(jpegBytes, pdfCanvas.width, pdfCanvas.height, isLandscape);
+      const pdfBlob = buildA4PdfBlobFromCanvases(pages, isLandscape);
       const orientTag = isLandscape ? 'A4-landscape' : 'A4-portrait';
       triggerBlobDownload(pdfBlob, `${buildExportFileBaseName(orientTag)}.pdf`);
       if (typeof showToast === 'function') {

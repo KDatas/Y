@@ -720,7 +720,7 @@ function renderStreamSeriesSection() {
   if (btnAllScope) btnAllScope.className = streamSeriesPeriodScope === 'all' ? 'seg-sm-on' : 'seg-sm-off';
   if (btnYrScope) {
     btnYrScope.textContent = (typeof isAllYearsSelected === 'function' && isAllYearsSelected())
-      ? '対象年'
+      ? '対象年連動'
       : `${formatSelectedYearsLabel(true)}のみ`;
     btnYrScope.className = streamSeriesPeriodScope === 'year' ? 'seg-sm-on' : 'seg-sm-off';
   }

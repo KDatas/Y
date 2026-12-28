@@ -73,9 +73,6 @@
     if (!isHiddenEl('wrappedModal')) {
       layers.push('wrapped');
     }
-    if (!isHiddenEl('calExportModal')) {
-      layers.push('calExport');
-    }
     if (!isHiddenEl('editModal')) {
       layers.push('edit');
     }
@@ -773,7 +770,6 @@
     'openDetailModal',
     'openImageLightbox',
     'openWrappedModal',
-    'openCalExportModal',
     'openCreateModal',
     'openManageEditModal',
     'openEditModal'
@@ -787,7 +783,6 @@
     'closeDetailModal',
     'closeImageLightbox',
     'closeWrappedModal',
-    'closeCalExportModal',
     'closeEditModal'
   ].forEach(fnName => {
     wrapGlobalFn(fnName, () => {
