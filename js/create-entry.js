@@ -64,7 +64,8 @@
     setlist: { label: 'Setlist',   short: 'セットリスト' },
     release: { label: 'Release',   short: 'リリース' },
     youtube: { label: 'Youtube',   short: 'Youtube' },
-    record:  { label: 'Record',    short: 'Record' }
+    record:  { label: 'Record',    short: 'Record' },
+    notice:  { label: 'メンテ・備考', short: 'メンテ・備考' }
   };
 
   function el(id) {
@@ -212,6 +213,7 @@
                 <button type="button" id="finderKindTab-release" onclick="setFinderKind('release')" class="seg-btn-off">Release</button>
                 <button type="button" id="finderKindTab-youtube" onclick="setFinderKind('youtube')" class="seg-btn-off">Youtube</button>
                 <button type="button" id="finderKindTab-record" onclick="setFinderKind('record')" class="seg-btn-off">Record</button>
+                <button type="button" id="finderKindTab-notice" onclick="setFinderKind('notice')" class="seg-btn-off">メンテ・備考</button>
                 <button type="button" id="finderKindTab-collab" onclick="setFinderKind('collab')" class="seg-btn-off">表記ゆれ修正</button>
               </div>
               <span id="finderCountBadge" class="text-[11px] font-bold text-slate-400 font-mono">0件</span>
@@ -375,6 +377,7 @@
               <button type="button" id="createKindTab-release" onclick="switchCreateModalKind('release')" class="seg-btn-off">Release</button>
               <button type="button" id="createKindTab-youtube" onclick="switchCreateModalKind('youtube')" class="seg-btn-off">Youtube</button>
               <button type="button" id="createKindTab-record" onclick="switchCreateModalKind('record')" class="seg-btn-off">Record</button>
+              <button type="button" id="createKindTab-notice" onclick="switchCreateModalKind('notice')" class="seg-btn-off">メンテ・備考</button>
             </div>
           </div>
 
@@ -1424,7 +1427,7 @@
 
   window.setFinderKind = function (kind) {
     finderKind = kind;
-    ['stream', 'full', 'short', 'event', 'setlist', 'release', 'youtube', 'record', 'collab'].forEach(k => {
+    ['stream', 'full', 'short', 'event', 'setlist', 'release', 'youtube', 'record', 'notice', 'collab'].forEach(k => {
       const b = el(`finderKindTab-${k}`);
       if (b) b.className = k === kind ? 'seg-btn-on' : 'seg-btn-off';
     });
@@ -3118,7 +3121,7 @@
 
   function hasRecordThumb(kind, item) {
     if (!item) return false;
-    if (kind === 'stream' || kind === 'event' || kind === 'release' || kind === 'record') return !!String(item.thumb || '').trim();
+    if (kind === 'stream' || kind === 'event' || kind === 'release' || kind === 'record' || kind === 'notice') return !!String(item.thumb || '').trim();
     if (kind === 'full' || kind === 'short' || kind === 'youtube') {
       if (String(item.thumbUrl || '').trim()) return true;
       const info = typeof getVideoThumbnailInfo === 'function' ? getVideoThumbnailInfo(item.url, '') : { thumbUrl: '' };
@@ -3515,7 +3518,7 @@
       return;
     }
 
-    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist', release: 'releases', youtube: 'youtubeVideos', record: 'records' }[finderKind];
+    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist', release: 'releases', youtube: 'youtubeVideos', record: 'records', notice: 'notices' }[finderKind];
     const rawArr = (appData && Array.isArray(appData[mapKey])) ? appData[mapKey] : [];
     const yVal = el('finderYearSelect')?.value || 'all';
     const q = (el('finderSearchInput')?.value || '').trim().toLowerCase();
@@ -3617,12 +3620,13 @@
         subBadge = escapeHtml(`${item.type || 'Album'}${trs.length ? ` · ${trs.length}曲` : ''}`);
         const rCols = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
         if (rCols.length) collabBadgeHtml = renderCollabPartnerBadge(rCols.join(', '));
-      } else if (finderKind === 'record') {
+      } else if (finderKind === 'record' || finderKind === 'notice') {
         const rangeTxt = (item.endDateStr && item.endDateStr !== String(item.dateStr || '').split(' ')[0])
           ? `→ ${item.endDateStr}${item.endTime ? ` ${item.endTime}` : ''}`
           : (item.endTime ? `→ ${item.endTime}` : '');
+        const tpPrefix = finderKind === 'notice' ? (item.type || 'メンテ') : '';
         const memoPreview = item.note ? `Memo: ${item.note}` : '';
-        subBadge = escapeHtml([rangeTxt, memoPreview].filter(Boolean).join(' · '));
+        subBadge = escapeHtml([tpPrefix, rangeTxt, memoPreview].filter(Boolean).join(' · '));
       } else if (finderKind === 'youtube') {
         const ch = normalizeYoutubeChannelName(item.channel);
         const dispLbl = getYoutubeDisplayBadgeLabel(item);
@@ -3638,7 +3642,8 @@
                    (finderKind === 'setlist' && isSetlistRowSessionExcluded(item)) ||
                    (finderKind === 'release' && !!item.isExcluded) ||
                    (finderKind === 'youtube' && !!item.isExcluded) ||
-                   (finderKind === 'record' && !!item.isExcluded);
+                   (finderKind === 'record' && !!item.isExcluded) ||
+                   (finderKind === 'notice' && !!item.isExcluded);
 
       const streamLinkBadgeHtml = finderKind === 'stream' ? renderStreamLinkBadge(item, true) : '';
       const durBadgeHtml = finderKind === 'stream' ? `<span class="text-slate-400">${formatSecondsHMS(getStreamSeconds(item))}</span>` : '';
@@ -4522,6 +4527,12 @@
       return [...base, ...Array.from(new Set(extra))];
     }
     if (kind === 'record') return [];
+    if (kind === 'notice') {
+      const base = ['メンテ', 'お知らせ', '休止', '予定', '障害', '備考'];
+      const extra = [];
+      (appData.notices || []).forEach(n => { if (n && n.type && !base.includes(n.type)) extra.push(n.type); });
+      return [...base, ...Array.from(new Set(extra))];
+    }
     return ['歌枠', 'カラオケ', 'LIVE (solo)', 'LIVE (Comp)', 'LIVE (Guest)'];
   }
 
@@ -4532,6 +4543,7 @@
     if (kind === 'event') return getEventTypeColor(label);
     if (kind === 'release') return getReleaseTypeColor(label);
     if (kind === 'youtube') return getYoutubeChannelColor(label);
+    if (kind === 'notice') return typeof getNoticeTypeColor === 'function' ? getNoticeTypeColor(label) : '#64748b';
     return getSetlistTypeColor(label);
   }
 
@@ -4826,7 +4838,7 @@
     setHidden('editFinderView', true);
     setHidden('editFormView', false);
 
-    ['stream', 'full', 'short', 'event', 'setlist', 'release', 'youtube', 'record'].forEach(k => {
+    ['stream', 'full', 'short', 'event', 'setlist', 'release', 'youtube', 'record', 'notice'].forEach(k => {
       const b = el(`createKindTab-${k}`);
       if (b) b.className = k === kind ? 'seg-btn-on' : 'seg-btn-off';
     });
@@ -4842,17 +4854,17 @@
     el('editSaveOnlyBtn').textContent = '反映のみ';
     el('editSaveExportBtn').textContent = 'JSON出力';
 
-    const showTimeCol = kind === 'stream' || kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record';
+    const showTimeCol = kind === 'stream' || kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record' || kind === 'notice';
     setHidden('editTimeCol', !showTimeCol);
     setHidden('editDurationCol', kind !== 'stream');
-    setHidden('editClearTimeBtn', !(kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record'));
+    setHidden('editClearTimeBtn', !(kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record' || kind === 'notice'));
     if (el('editFieldTimeLabel')) {
-      el('editFieldTimeLabel').textContent = kind === 'stream' ? '開始時刻' : (kind === 'record' ? '開始時刻（任意）' : '投稿時刻（任意）');
+      el('editFieldTimeLabel').textContent = kind === 'stream' ? '開始時刻' : ((kind === 'record' || kind === 'notice') ? '開始時刻（任意）' : '投稿時刻（任意）');
     }
     el('editTimeCol').className = kind === 'stream' ? 'sm:col-span-3' : (showTimeCol ? 'sm:col-span-4' : 'sm:col-span-3 hidden');
     el('editDateCol').className = kind === 'stream' ? 'sm:col-span-5' : 'sm:col-span-6';
     el('editFieldDateLabel').textContent =
-      kind === 'stream' ? '配信日' : (kind === 'event' ? '開催日' : (kind === 'release' ? 'リリース日' : ((kind === 'setlist' || kind === 'record') ? '日付' : '投稿日')));
+      kind === 'stream' ? '配信日' : (kind === 'event' ? '開催日' : (kind === 'release' ? 'リリース日' : (kind === 'notice' ? '開始日 / 日付' : ((kind === 'setlist' || kind === 'record') ? '日付' : '投稿日'))));
 
     const isSlSessionBuilder = kind === 'setlist' && (isCreate || !!editingSetlistSession);
     const useTrackBuilder = isSlSessionBuilder || kind === 'release';
@@ -4875,7 +4887,8 @@
       setlist: ['曲名', '例：少女レイ'],
       release: ['リリース名 / タイトル', '例：1st Full Album「シエレトワール」 / 少女レイ'],
       youtube: ['動画タイトル', '例：【雪見サブ】動画タイトル / ゲスト出演企画名'],
-      record:  ['Record名 / 記録内容', '例：チャンネル登録9万人 / サブチャンネル開始 / 誕生日']
+      record:  ['Record名 / 記録内容', '例：チャンネル登録9万人 / サブチャンネル開始 / 誕生日'],
+      notice:  ['内容 / タイトル', '例：ツイキャスメンテナンス / 配信休止期間 / お知らせ']
     };
     el('editFieldTitleLabel').textContent = titleLabels[kind][0];
     el('editFieldTitle').placeholder = titleLabels[kind][1];
@@ -4888,7 +4901,8 @@
       setlist: '種別（歌枠 / カラオケ / LIVE (solo) / LIVE (Comp) / LIVE (Guest)）',
       release: 'リリース種別（Album / Mini Album / EP / Single / Compilation 等）',
       youtube: 'チャンネル名（雪見サブ / モノパレ / モノパレサブ または出演先チャンネル名を自由入力）',
-      record:  '分類（Record / 記念・達成 / 開始・開設 / 誕生日・周年 / グッズ・企画 / お知らせ 等）'
+      record:  '分類（Record / 記念・達成 / 開始・開設 / 誕生日・周年 / グッズ・企画 等）',
+      notice:  '区分バッジ（メンテ / お知らせ / 休止 / 予定 / 障害 / 備考 等・自由入力可）'
     };
     setHidden('editTagSectionWrap', kind === 'record');
     setHidden('editYoutubeKindWrap', kind !== 'youtube');
@@ -4913,12 +4927,12 @@
     setHidden('editOrigUrlWrap', !(kind === 'full' || kind === 'short'));
     setHidden('editFullCreditsWrap', kind !== 'full');
     setHidden('editReleaseFieldsWrap', kind !== 'release');
-    setHidden('editRecordFieldsWrap', kind !== 'record');
+    setHidden('editRecordFieldsWrap', !(kind === 'record' || kind === 'notice'));
     setHidden('editNoteWrap', false);
     const noteLabelEl = el('editFieldNoteLabel');
     const noteInpEl = el('editFieldNote');
     if (noteLabelEl) {
-      noteLabelEl.textContent = kind === 'release' ? 'メモ・仕様（任意）' : (kind === 'record' ? 'Memo（任意・詳細モーダルに表示）' : 'メモ（任意）');
+      noteLabelEl.textContent = kind === 'release' ? 'メモ・仕様（任意）' : ((kind === 'record' || kind === 'notice') ? 'Memo（任意・詳細モーダルに表示）' : 'メモ（任意）');
     }
     if (noteInpEl) {
       const notePlaceholders = {
@@ -4929,7 +4943,8 @@
         setlist: '例：アカペラ・キー変更・枠メモなど',
         release: '例：初回限定盤 / 全8曲 / BOOTH通販・各種サブスク配信',
         youtube: '例：ゲスト出演企画・コラボメモ・特記事項など',
-        record:  '例：新企画スタート・達成記録の詳細・特記事項など'
+        record:  '例：新企画スタート・達成記録の詳細・特記事項など',
+        notice:  '例：メンテナンス時間帯の影響・代替配信場所・補足メモなど'
       };
       noteInpEl.placeholder = notePlaceholders[kind] || 'メモを入力（任意）';
     }
@@ -4970,7 +4985,8 @@
       setlist: '歌唱回数カウントから除外する',
       release: 'リリース作品数カウントから除外する（特典盤・再販等）',
       youtube: '一覧・カレンダー表示から除外する（他メンバー単独動画等）',
-      record:  'グレー表示にする（除外・参考記録）'
+      record:  'グレー表示にする（除外・参考記録）',
+      notice:  'グレー・斜線表示にする（無効化・終了済）'
     };
     if (flagLabels[kind]) el('editFieldFlagLabel').textContent = flagLabels[kind];
 
@@ -5602,7 +5618,7 @@
     if (el('editFieldStreamSeriesCat')) el('editFieldStreamSeriesCat').value = '';
     if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = false;
 
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: (typeof ytChannelFilter !== 'undefined' && ytChannelFilter !== 'all' && ytChannelFilter !== 'other') ? ytChannelFilter : '雪見サブ', record: 'Record' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: (typeof ytChannelFilter !== 'undefined' && ytChannelFilter !== 'all' && ytChannelFilter !== 'other') ? ytChannelFilter : '雪見サブ', record: 'Record', notice: 'メンテ' };
     el('editFieldTags').value = defaultTags[kind] || '';
     setEditEventChannel('リアル', false);
     setEditYoutubeKind(prefill.category || prefill.kind || '動画', false);
@@ -5624,7 +5640,7 @@
   window.switchCreateModalKind = function (kind) {
     if (modalMode !== 'create') return;
     editingSetlistSession = null;
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: (typeof ytChannelFilter !== 'undefined' && ytChannelFilter !== 'all' && ytChannelFilter !== 'other') ? ytChannelFilter : '雪見サブ', record: 'Record' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: (typeof ytChannelFilter !== 'undefined' && ytChannelFilter !== 'all' && ytChannelFilter !== 'other') ? ytChannelFilter : '雪見サブ', record: 'Record', notice: 'メンテ' };
     el('editFieldTags').value = defaultTags[kind] || '';
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
@@ -5637,7 +5653,7 @@
     }
     if (kind === 'stream' && !el('editFieldTime').value) {
       setEditTimeFieldValue('editFieldTime', '21:00');
-    } else if ((kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record') && el('editFieldTime').value === '21:00') {
+    } else if ((kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record' || kind === 'notice') && el('editFieldTime').value === '21:00') {
       setEditTimeFieldValue('editFieldTime', '');
     }
     configureModalFieldsForKind(kind);
@@ -5660,6 +5676,7 @@
     else if (kind === 'release') item = (appData.releases || []).find(x => x._uid === uid);
     else if (kind === 'youtube') item = (appData.youtubeVideos || []).find(x => x._uid === uid);
     else if (kind === 'record') item = (appData.records || []).find(x => x._uid === uid);
+    else if (kind === 'notice') item = (appData.notices || []).find(x => x._uid === uid);
     if (!item) return;
 
     modalMode = 'edit';
@@ -5691,7 +5708,7 @@
       el('editDurS').value = String(sec % 60);
     } else if (kind === 'full' || kind === 'short' || kind === 'youtube') {
       setEditTimeFieldValue('editFieldTime', typeof extractVideoTimePart === 'function' ? extractVideoTimePart(item) : '');
-    } else if (kind === 'record') {
+    } else if (kind === 'record' || kind === 'notice') {
       setEditTimeFieldValue('editFieldTime', item.time || '');
     }
 
@@ -5733,9 +5750,6 @@
 
     editingStreamLinkedUids.clear();
     if (el('editStreamLinkSearchInput')) el('editStreamLinkSearchInput').value = '';
-    if (el('editFieldStreamSeries')) el('editFieldStreamSeries').value = '';
-    if (el('editFieldStreamSeriesCat')) el('editFieldStreamSeriesCat').value = '';
-    if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = false;
     if (kind === 'stream') {
       const linkedGrp = getLinkedStreamGroup(item);
       linkedGrp.forEach(s => {
@@ -5794,6 +5808,11 @@
       updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
     } else if (kind === 'record') {
       el('editFieldTags').value = item.type || 'Record';
+      el('editFieldFlag').checked = !!item.isExcluded;
+      currentEditThumbValue = String(item.thumb || '').trim();
+      updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
+    } else if (kind === 'notice') {
+      el('editFieldTags').value = item.type || 'メンテ';
       el('editFieldFlag').checked = !!item.isExcluded;
       currentEditThumbValue = String(item.thumb || '').trim();
       updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
@@ -5889,9 +5908,10 @@
       appData.events = [];
       appData.releases = [];
       appData.records = [];
+      appData.notices = [];
       appData.youtubeVideos = [];
       appData.songMeta = {};
-      appData.loadedFlags = { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false, youtube: false };
+      appData.loadedFlags = { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false, notice: false, youtube: false };
       appData.isSample = false;
     }
 
@@ -6275,6 +6295,49 @@
         }
       }
       appData.loadedFlags.record = true;
+    } else if (kind === 'notice') {
+      if (!Array.isArray(appData.notices)) appData.notices = [];
+      const tStr = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldTime')?.value || '') : '';
+      const parsedEndDt = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(el('editFieldRecEndDate')?.value || '', year) : null;
+      const etStr = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldRecEndTime')?.value || '') : '';
+      const recUrlVal = (el('editFieldRecUrl')?.value || '').trim();
+      const noticeTypeVal = cleanSingleLineField(tagsVal || 'メンテ') || 'メンテ';
+
+      const fields = {
+        year, month, day,
+        dateStr: tStr ? `${year}/${mm}/${dd} ${tStr}` : `${year}/${mm}/${dd}`,
+        sortKey: tStr ? `${year}${mm}${dd}${tStr.replace(':', '')}` : `${year}${mm}${dd}`,
+        title: titleVal,
+        type: noticeTypeVal,
+        isExcluded: flagVal
+      };
+      if (tStr) fields.time = tStr;
+      if (parsedEndDt) {
+        const ey = parsedEndDt.year, em = parsedEndDt.month, ed = parsedEndDt.day;
+        if (Date.UTC(ey, em - 1, ed) >= Date.UTC(year, month - 1, day)) {
+          fields.endYear = ey;
+          fields.endMonth = em;
+          fields.endDay = ed;
+          fields.endDateStr = `${ey}/${String(em).padStart(2, '0')}/${String(ed).padStart(2, '0')}`;
+        }
+      }
+      if (etStr) fields.endTime = etStr;
+      if (recUrlVal) fields.url = recUrlVal;
+      if (noteVal) fields.note = noteVal;
+
+      if (isCreate) {
+        const rec = { _uid: makeUid('ntc'), ...fields };
+        applyThumbField(rec, 'thumb');
+        appData.notices.push(rec);
+      } else {
+        const item = appData.notices.find(x => x._uid === currentEditTarget.uid);
+        if (item) {
+          ['time', 'endYear', 'endMonth', 'endDay', 'endDateStr', 'endTime', 'url', 'note'].forEach(k => delete item[k]);
+          Object.assign(item, fields);
+          applyThumbField(item, 'thumb');
+        }
+      }
+      appData.loadedFlags.notice = true;
     } else if (kind === 'youtube') {
       if (!Array.isArray(appData.youtubeVideos)) appData.youtubeVideos = [];
       const vidTime = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(el('editFieldTime')?.value || '') : '';
@@ -6356,7 +6419,7 @@
       renderCollabQuickPills();
       el('editFieldUrl').value = '';
       if (el('editFieldOrigUrl')) el('editFieldOrigUrl').value = '';
-        if (kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record') setEditTimeFieldValue('editFieldTime', '');
+        if (kind === 'full' || kind === 'short' || kind === 'youtube' || kind === 'record' || kind === 'notice') setEditTimeFieldValue('editFieldTime', '');
       if (el('editFieldRelUrl')) el('editFieldRelUrl').value = '';
       clearEditRecordEndFields();
       if (el('editFieldRecUrl')) el('editFieldRecUrl').value = '';
@@ -6432,7 +6495,7 @@
     const titleVal = (el('editFieldTitle')?.value || '').trim();
     if (!window.confirm(`この${meta.short}データ「${titleVal}」を削除しますか？`)) return;
 
-    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist', release: 'releases', youtube: 'youtubeVideos', record: 'records' }[kind];
+    const mapKey = { stream: 'streams', full: 'fullVideos', short: 'shortVideos', event: 'events', setlist: 'setlist', release: 'releases', youtube: 'youtubeVideos', record: 'records', notice: 'notices' }[kind];
     if (mapKey && Array.isArray(appData[mapKey])) {
       appData[mapKey] = appData[mapKey].filter(x => x._uid !== uid);
       if (kind === 'stream') cleanupOrphanStreamLinks(appData.streams);

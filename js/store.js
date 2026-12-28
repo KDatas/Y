@@ -8,7 +8,7 @@ const sampleDefault = buildSampleData();
 
 let appData = {
   isSample: true,
-  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false, youtube: false },
+  loadedFlags: { streaming: false, song: false, short: false, setlist: false, event: false, release: false, record: false, notice: false, youtube: false },
   streams: sampleDefault.streams,
   fullVideos: sampleDefault.fullVideos,
   shortVideos: sampleDefault.shortVideos,
@@ -16,6 +16,7 @@ let appData = {
   events: sampleDefault.events,
   releases: sampleDefault.releases || [],
   records: sampleDefault.records || [],
+  notices: sampleDefault.notices || [],
   youtubeVideos: sampleDefault.youtubeVideos || [],
   songMeta: {},
   streamSeriesMeta: {},
@@ -105,7 +106,7 @@ function setHasUnexportedLocalEdits(flag) {
 
 function computeLoadedDataSignature(dataObj) {
   if (!dataObj || typeof dataObj !== 'object') return '';
-  const cols = ['streams', 'fullVideos', 'shortVideos', 'setlist', 'events', 'releases', 'records', 'youtubeVideos'];
+  const cols = ['streams', 'fullVideos', 'shortVideos', 'setlist', 'events', 'releases', 'records', 'notices', 'youtubeVideos'];
   const parts = cols.map(k => {
     const arr = Array.isArray(dataObj[k]) ? dataObj[k] : [];
     let maxSk = '';
@@ -168,6 +169,7 @@ function loadStateFromLocal() {
         events: parsed.events || [],
         releases: parsed.releases || [],
         records: parsed.records || [],
+        notices: parsed.notices || [],
         youtubeVideos: parsed.youtubeVideos || [],
         songMeta: parsed.songMeta || {},
         streamSeriesMeta: parsed.streamSeriesMeta || {},
@@ -394,6 +396,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       (parsed.events || []).length +
       (parsed.releases || []).length +
       (parsed.records || []).length +
+      (parsed.notices || []).length +
       (parsed.youtubeVideos || []).length;
 
     if (totalCount === 0) return false;
@@ -408,6 +411,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
         event: (parsed.events || []).length > 0,
         release: (parsed.releases || []).length > 0,
         record: (parsed.records || []).length > 0,
+        notice: (parsed.notices || []).length > 0,
         youtube: (parsed.youtubeVideos || []).length > 0
       },
       streams: parsed.streams || [],
@@ -420,6 +424,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       events: parsed.events || [],
       releases: parsed.releases || [],
       records: parsed.records || [],
+      notices: parsed.notices || [],
       youtubeVideos: parsed.youtubeVideos || [],
       songMeta: parsed.songMeta || {},
       streamSeriesMeta: parsed.streamSeriesMeta || {},
@@ -584,7 +589,7 @@ let cachedProjectDirHandle = null;
 
 function countEmbeddedThumbsInData(dataObj) {
   let cnt = 0;
-  ['streams', 'events', 'releases', 'records', 'youtubeVideos', 'fullVideos', 'shortVideos'].forEach(key => {
+  ['streams', 'events', 'releases', 'records', 'notices', 'youtubeVideos', 'fullVideos', 'shortVideos'].forEach(key => {
     (dataObj && Array.isArray(dataObj[key]) ? dataObj[key] : []).forEach(item => {
       if (!item || typeof item !== 'object') return;
       ['thumb', 'thumbUrl'].forEach(field => {
@@ -663,6 +668,7 @@ function buildSeparatedExportPlan(sourceData) {
   processAnyField(cloned.shortVideos, 'sv');
   processAnyField(cloned.releases, 'rel');
   processAnyField(cloned.records, 'rec');
+  processAnyField(cloned.notices, 'ntc');
   processAnyField(cloned.youtubeVideos, 'yt');
 
   const jsonStr = JSON.stringify(cloned);

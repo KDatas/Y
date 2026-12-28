@@ -31,7 +31,8 @@ const AUTO_CAL_BASE_CATS = [
   { key: 'event',   label: 'イベント', badge: 'Live',    color: '#e11d48', lightBg: '#fff0f3', darkBg: 'rgba(244, 63, 94, 0.20)' },
   { key: 'release', label: 'Release',  badge: 'Release', color: '#c026d3', lightBg: '#fdf4ff', darkBg: 'rgba(192, 38, 211, 0.20)' },
   { key: 'youtube', label: 'Youtube',  badge: 'Youtube', color: '#1e293b', darkColor: '#e2e8f0', badgeFgLight: '#ffffff', badgeFgDark: '#0f172a', metaColorLight: '#334155', metaColorDark: '#e2e8f0', lightBg: '#f1f5f9', darkBg: 'rgba(226, 232, 240, 0.15)' },
-  { key: 'record',  label: 'Record',   badge: 'Record',  color: '#ca8a04', darkColor: '#facc15', badgeFgLight: '#ffffff', badgeFgDark: '#1e1b2e', metaColorLight: '#854d0e', metaColorDark: '#fef08a', lightBg: '#fefce8', darkBg: 'rgba(250, 204, 21, 0.16)' }
+  { key: 'record',  label: 'Record',   badge: 'Record',  color: '#ca8a04', darkColor: '#facc15', badgeFgLight: '#ffffff', badgeFgDark: '#1e1b2e', metaColorLight: '#854d0e', metaColorDark: '#fef08a', lightBg: '#fefce8', darkBg: 'rgba(250, 204, 21, 0.16)' },
+  { key: 'notice',  label: 'メンテ・備考', badge: 'メンテ', color: '#64748b', darkColor: '#94a3b8', badgeFgLight: '#ffffff', badgeFgDark: '#0f172a', metaColorLight: '#475569', metaColorDark: '#cbd5e1', lightBg: '#f1f5f9', darkBg: 'rgba(148, 163, 184, 0.16)' }
 ];
 
 const AUTO_CAL_BASE_CAT_MAP = {};
@@ -94,10 +95,13 @@ function resolveCalCatThemeColor(cat) {
 function getCalItemUnifiedMeta(it) {
   const base = (it && AUTO_CAL_BASE_CAT_MAP[it.baseCat]) || AUTO_CAL_BASE_CAT_MAP.chat;
   const dark = isDarkMode();
-  const activeColor = (dark && base.darkColor) ? base.darkColor : base.color;
-  const badgeFg = dark
-    ? (base.badgeFgDark || '#ffffff')
-    : (base.badgeFgLight || '#ffffff');
+  const hasCustomNoticeColor = it && it.source === 'notice' && it.color && it.color !== base.color;
+  const activeColor = hasCustomNoticeColor
+    ? it.color
+    : ((dark && base.darkColor) ? base.darkColor : base.color);
+  const badgeFg = hasCustomNoticeColor
+    ? '#ffffff'
+    : (dark ? (base.badgeFgDark || '#ffffff') : (base.badgeFgLight || '#ffffff'));
   const metaTextColor = dark
     ? (base.metaColorDark || getReadableTagTextColor(activeColor))
     : (base.metaColorLight || getReadableTagTextColor(activeColor));
@@ -140,29 +144,32 @@ async function autoCalFetchHolidays(targetYear = null) {
 
 function updateAutoCalFsToolsBtnUI() {
   const toolsBtn = document.getElementById('autoCalFsToolsBtn');
-  const toolsTxt = document.getElementById('autoCalFsToolsBtnText');
   const toolsBadge = document.getElementById('autoCalFsToolsBadge');
   const toolsChev = document.getElementById('autoCalFsToolsChevron');
   const drawer = document.getElementById('autoCalToolsDrawer');
+  const thumbPanel = document.getElementById('autoCalThumbPanel');
 
   if (drawer) {
-    drawer.classList.toggle('cal-fs-drawer-open', autoCalFullscreen && autoCalFsToolsOpen);
+    drawer.classList.toggle('hidden', !autoCalFsToolsOpen);
+  }
+  if (thumbPanel) {
+    thumbPanel.classList.toggle('hidden', !!autoCalCompactMode);
   }
   if (toolsChev) {
     toolsChev.textContent = autoCalFsToolsOpen ? '▲' : '▼';
   }
-  if (toolsTxt) {
-    const viewLbl = autoCalViewMode === 'year' ? '年間' : '月間';
-    const styleLbl = autoCalCompactMode ? 'コンパクト' : '通常';
-    toolsTxt.textContent = `${viewLbl}・${styleLbl} ／ 検索・絞込`;
-  }
 
   const qVal = (document.getElementById('autoCalSearchInput')?.value || '').trim();
+  const clearBtn = document.getElementById('autoCalSearchClearBtn');
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !qVal);
+  }
+
   const fineOff = autoCalHiddenStreamTags.size + autoCalHiddenEventTypes.size + autoCalHiddenVideoTypes.size + autoCalHiddenReleaseTypes.size + autoCalHiddenYoutubeChannels.size;
   const filterOffCnt = autoCalHiddenBaseCats.size + fineOff;
   const activeIndicators = [];
-  if (qVal) activeIndicators.push('検索中');
-  if (filterOffCnt > 0) activeIndicators.push(`${filterOffCnt}件OFF`);
+  if (qVal) activeIndicators.push('検索');
+  if (filterOffCnt > 0) activeIndicators.push(`${filterOffCnt}OFF`);
 
   if (toolsBadge) {
     if (activeIndicators.length > 0) {
@@ -176,26 +183,23 @@ function updateAutoCalFsToolsBtnUI() {
   if (toolsBtn) {
     const hasHighlight = autoCalFsToolsOpen || activeIndicators.length > 0;
     toolsBtn.className = hasHighlight
-      ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0'
-      : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0';
+      ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0'
+      : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0';
+  }
+}
+
+function clearAutoCalSearchInput() {
+  const inp = document.getElementById('autoCalSearchInput');
+  if (inp) {
+    inp.value = '';
+    renderAutoCalBody();
+    inp.focus();
   }
 }
 
 function toggleAutoCalFsTools(evt) {
   if (evt) evt.stopPropagation();
   autoCalFsToolsOpen = !autoCalFsToolsOpen;
-  if (!autoCalFsToolsOpen) {
-    autoCalThumbPanelOpen = false;
-    autoCalFilterOpen = false;
-    const tp = document.getElementById('autoCalThumbPanel');
-    const tc = document.getElementById('autoCalThumbChevron');
-    const fp = document.getElementById('autoCalFilterPanel');
-    const fc = document.getElementById('autoCalFilterChevron');
-    if (tp) tp.classList.add('hidden');
-    if (tc) tc.textContent = '▼';
-    if (fp) fp.classList.add('hidden');
-    if (fc) fc.textContent = '▼';
-  }
   updateAutoCalFsToolsBtnUI();
 }
 
@@ -205,22 +209,18 @@ function syncAutoCalFullscreenUI() {
   const txt = document.getElementById('autoCalFullscreenText');
   const icExpand = document.getElementById('autoCalFsIconExpand');
   const icShrink = document.getElementById('autoCalFsIconShrink');
-  const fsRight = document.getElementById('autoCalFsRightActions');
 
   if (sec) sec.classList.toggle('cal-fullscreen-active', autoCalFullscreen);
   document.body.classList.toggle('cal-fs-body-lock', autoCalFullscreen);
 
-  if (fsRight) {
-    fsRight.classList.toggle('hidden', !autoCalFullscreen);
-    fsRight.classList.toggle('inline-flex', autoCalFullscreen);
-  }
-
   if (icExpand) icExpand.classList.toggle('hidden', autoCalFullscreen);
   if (icShrink) icShrink.classList.toggle('hidden', !autoCalFullscreen);
-  if (txt) txt.textContent = autoCalFullscreen ? '全画面終了' : '全画面';
+  if (txt) {
+    txt.textContent = autoCalFullscreen ? '終了' : '全画面';
+  }
   if (btn) {
     btn.className = autoCalFullscreen
-      ? 'hidden'
+      ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-700 bg-purple-700 hover:bg-purple-800 text-[11px] font-bold text-white cursor-pointer whitespace-nowrap shrink-0 shadow-sm'
       : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0';
   }
   updateAutoCalFsToolsBtnUI();
@@ -229,18 +229,6 @@ function syncAutoCalFullscreenUI() {
 function setAutoCalFullscreen(flag) {
   autoCalFullscreen = !!flag;
   autoCalFsToolsOpen = false;
-  if (autoCalFullscreen) {
-    autoCalThumbPanelOpen = false;
-    autoCalFilterOpen = false;
-    const tp = document.getElementById('autoCalThumbPanel');
-    const tc = document.getElementById('autoCalThumbChevron');
-    const fp = document.getElementById('autoCalFilterPanel');
-    const fc = document.getElementById('autoCalFilterChevron');
-    if (tp) tp.classList.add('hidden');
-    if (tc) tc.textContent = '▼';
-    if (fp) fp.classList.add('hidden');
-    if (fc) fc.textContent = '▼';
-  }
   syncAutoCalFullscreenUI();
 }
 
@@ -249,7 +237,7 @@ function toggleAutoCalFullscreen() {
 }
 
 document.addEventListener('click', (ev) => {
-  if (!autoCalFullscreen || !autoCalFsToolsOpen) return;
+  if (!autoCalFsToolsOpen) return;
   const headerOuter = document.getElementById('autoCalHeaderOuter');
   if (headerOuter && !headerOuter.contains(ev.target)) {
     autoCalFsToolsOpen = false;
@@ -258,7 +246,18 @@ document.addEventListener('click', (ev) => {
 });
 
 window.addEventListener('keydown', (ev) => {
-  if (ev.key !== 'Escape' || !autoCalFullscreen) return;
+  if (ev.key !== 'Escape') return;
+  const ce = document.getElementById('calExportModal');
+  if (ce && !ce.classList.contains('hidden')) {
+    if (typeof closeCalExportModal === 'function') closeCalExportModal();
+    return;
+  }
+  if (autoCalFsToolsOpen) {
+    autoCalFsToolsOpen = false;
+    updateAutoCalFsToolsBtnUI();
+    return;
+  }
+  if (!autoCalFullscreen) return;
   const lb = document.getElementById('imageLightboxOverlay');
   if (lb && !lb.classList.contains('hidden')) {
     if (typeof closeImageLightbox === 'function') closeImageLightbox();
@@ -274,32 +273,12 @@ window.addEventListener('keydown', (ev) => {
   if (em && !em.classList.contains('hidden')) return;
   const wm = document.getElementById('wrappedModal');
   if (wm && !wm.classList.contains('hidden')) return;
-  if (autoCalFsToolsOpen) {
-    autoCalFsToolsOpen = false;
-    updateAutoCalFsToolsBtnUI();
-    return;
-  }
   setAutoCalFullscreen(false);
 });
 
 // -------------------------------------------------------------------------
-// サムネイル表示制御（基本7分類 ＋ 細かい分類）
+// サムネイル表示制御（基本分類 ＋ 細かい分類）
 // -------------------------------------------------------------------------
-function toggleAutoCalThumbPanel() {
-  autoCalThumbPanelOpen = !autoCalThumbPanelOpen;
-  if (autoCalThumbPanelOpen && autoCalFilterOpen) {
-    autoCalFilterOpen = false;
-    const fp = document.getElementById('autoCalFilterPanel');
-    const fc = document.getElementById('autoCalFilterChevron');
-    if (fp) fp.classList.add('hidden');
-    if (fc) fc.textContent = '▼';
-  }
-  const panel = document.getElementById('autoCalThumbPanel');
-  const chev = document.getElementById('autoCalThumbChevron');
-  if (panel) panel.classList.toggle('hidden', !autoCalThumbPanelOpen);
-  if (chev) chev.textContent = autoCalThumbPanelOpen ? '▲' : '▼';
-}
-
 function toggleAutoCalThumbFinePanel() {
   autoCalThumbFineOpen = !autoCalThumbFineOpen;
   renderAutoCalThumbFilters();
@@ -458,7 +437,7 @@ function autoCalApplyThumbPreset(preset) {
 
 function getAutoCalItemThumbUrl(it) {
   if (!it || !it.raw) return '';
-  if (it.source === 'stream' || it.source === 'event' || it.source === 'release' || it.source === 'record') {
+  if (it.source === 'stream' || it.source === 'event' || it.source === 'release' || it.source === 'record' || it.source === 'notice') {
     return String(it.raw.thumb || '').trim();
   }
   if (it.source === 'full' || it.source === 'short' || it.source === 'youtube') {
@@ -608,26 +587,17 @@ function renderAutoCalThumbFilters() {
       : '<span class="text-[10px] text-slate-400">データなし</span>';
   }
 
-  const btnText = document.getElementById('autoCalThumbBtnText');
-  const toggleBtn = document.getElementById('autoCalThumbToggleBtn');
-  if (btnText) {
+  const thumbStatus = document.getElementById('autoCalThumbStatusSpan');
+  if (thumbStatus) {
     let onCount = 0;
     let offCount = 0;
     AUTO_CAL_BASE_CATS.forEach(c => {
       if (autoCalThumbHiddenBaseCats.has(c.key)) offCount += 1;
       else onCount += 1;
     });
-
-    if (offCount === 0 && fineOffCount === 0) btnText.textContent = 'サムネ (全ON)';
-    else if (onCount === 0) btnText.textContent = 'サムネ (全OFF)';
-    else btnText.textContent = `サムネ (ON ${onCount} / OFF ${offCount + fineOffCount})`;
-
-    if (toggleBtn) {
-      const hiddenCls = autoCalCompactMode ? 'hidden ' : '';
-      toggleBtn.className = hiddenCls + (onCount === 0
-        ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-slate-500 cursor-pointer whitespace-nowrap shrink-0'
-        : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-[11px] font-bold text-purple-800 cursor-pointer whitespace-nowrap shrink-0');
-    }
+    if (offCount === 0 && fineOffCount === 0) thumbStatus.textContent = '全ON';
+    else if (onCount === 0) thumbStatus.textContent = '全OFF';
+    else thumbStatus.textContent = `ON ${onCount} / OFF ${offCount + fineOffCount}`;
   }
 }
 
@@ -669,7 +639,7 @@ function buildAutoCalChipTopMetaText(it) {
       ? extractVideoTimePart(it.raw)
       : '';
   }
-  if (it.source === 'record') {
+  if (it.source === 'record' || it.source === 'notice') {
     return String(it.typeSub || '').trim();
   }
   // event / release 等はバッジのみで判別できるためカレンダー枠上に種別・形式は表示しない
@@ -749,13 +719,6 @@ function setAutoCalViewMode(mode) {
 function setAutoCalCompactMode(isCompact) {
   autoCalCompactModeManual = true;
   autoCalCompactMode = !!isCompact;
-  if (autoCalCompactMode && autoCalThumbPanelOpen) {
-    autoCalThumbPanelOpen = false;
-    const tp = document.getElementById('autoCalThumbPanel');
-    const tc = document.getElementById('autoCalThumbChevron');
-    if (tp) tp.classList.add('hidden');
-    if (tc) tc.textContent = '▼';
-  }
   renderAutoCalendarSection();
 }
 
@@ -787,21 +750,6 @@ function autoCalSelectMonth(m) {
 // -------------------------------------------------------------------------
 // 表示フィルター制御（基本7分類 ＋ 細かい分類）
 // -------------------------------------------------------------------------
-function toggleAutoCalFilterPanel() {
-  autoCalFilterOpen = !autoCalFilterOpen;
-  if (autoCalFilterOpen && autoCalThumbPanelOpen) {
-    autoCalThumbPanelOpen = false;
-    const tp = document.getElementById('autoCalThumbPanel');
-    const tc = document.getElementById('autoCalThumbChevron');
-    if (tp) tp.classList.add('hidden');
-    if (tc) tc.textContent = '▼';
-  }
-  const panel = document.getElementById('autoCalFilterPanel');
-  const chev = document.getElementById('autoCalFilterChevron');
-  if (panel) panel.classList.toggle('hidden', !autoCalFilterOpen);
-  if (chev) chev.textContent = autoCalFilterOpen ? '▲' : '▼';
-}
-
 function toggleAutoCalFinePanel() {
   autoCalFineFilterOpen = !autoCalFineFilterOpen;
   renderAutoCalFilters();
@@ -1063,6 +1011,65 @@ function getAutoCalYearRawItems(year) {
     }
   });
 
+  // 4.9 メンテ・備考（Recordとは独立したメンテナンス期間・休止・お知らせ登録）
+  (appData.notices || []).forEach(nt => {
+    if (!nt || !nt.year || !nt.month || !nt.day) return;
+    const baseMeta = AUTO_CAL_BASE_CAT_MAP.notice || { color: '#64748b' };
+    const startUtc = Date.UTC(nt.year, nt.month - 1, nt.day);
+    const hasEnd = !!(nt.endYear && nt.endMonth && nt.endDay);
+    const rawEndUtc = hasEnd ? Date.UTC(nt.endYear, nt.endMonth - 1, nt.endDay) : startUtc;
+    const endUtc = (rawEndUtc >= startUtc && (rawEndUtc - startUtc) <= 90 * 86400000) ? rawEndUtc : startUtc;
+
+    const yearStartUtc = Date.UTC(year, 0, 1);
+    const yearEndUtc = Date.UTC(year, 11, 31);
+    if (endUtc < yearStartUtc || startUtc > yearEndUtc) return;
+
+    const clampStart = Math.max(startUtc, yearStartUtc);
+    const clampEnd = Math.min(endUtc, yearEndUtc);
+    const isMultiDay = endUtc > startUtc;
+    const rangeShort = isMultiDay
+      ? `${nt.month}/${nt.day}〜${nt.endMonth}/${nt.endDay}`
+      : '';
+    const timeLabel = nt.time
+      ? (nt.endTime && !isMultiDay ? `${nt.time}〜${nt.endTime}` : `${nt.time}${isMultiDay ? '〜' : ''}`)
+      : '';
+    const memoStr = String(nt.note || '').trim();
+    const badgeLbl = String(nt.type || 'メンテ').trim() || 'メンテ';
+    const itemCol = typeof getNoticeTypeColor === 'function' ? getNoticeTypeColor(badgeLbl) : baseMeta.color;
+
+    for (let curUtc = clampStart, spanIdx = 0; curUtc <= clampEnd; curUtc += 86400000, spanIdx++) {
+      const dtObj = new Date(curUtc);
+      const cy = dtObj.getUTCFullYear();
+      const cm = dtObj.getUTCMonth() + 1;
+      const cd = dtObj.getUTCDate();
+      const mm = String(cm).padStart(2, '0');
+      const dd = String(cd).padStart(2, '0');
+      const isFirstDay = curUtc === startUtc;
+      const dayTimePart = isFirstDay ? timeLabel : (curUtc === endUtc && nt.endTime ? `〜${nt.endTime}` : '');
+      const metaParts = [dayTimePart, rangeShort].filter(Boolean);
+      const subParts = [...metaParts, memoStr ? `Memo: ${memoStr}` : ''].filter(Boolean);
+      registerItem({
+        uid: spanIdx === 0 ? nt._uid : `${nt._uid}__d${spanIdx}`,
+        source: 'notice',
+        baseCat: 'notice',
+        badgeLabel: badgeLbl,
+        isExcluded: !!nt.isExcluded,
+        dateKey: `${cy}-${mm}-${dd}`,
+        year: cy, month: cm, day: cd,
+        sortKey: (isFirstDay && nt.time) ? `${cy}${mm}${dd}${nt.time.replace(':', '')}` : `${cy}${mm}${dd}0001`,
+        title: nt.title,
+        typeSub: metaParts.join(' · '),
+        recordMemo: memoStr,
+        collabRaw: '',
+        sub: subParts.join(' · '),
+        tags: [badgeLbl],
+        color: itemCol,
+        raw: nt,
+        _collabSet: new Set()
+      });
+    }
+  });
+
   // 5. 同日の Setlist コラボ欄を該当する配信・イベント予定へ自動紐づけ（カレンダー検索ヒット用）
   const normMatchTitle = str => String(str || '').normalize('NFKC').replace(/[\s\u3000]+/g, '').toLowerCase();
   (appData.setlist || []).forEach(r => {
@@ -1275,7 +1282,7 @@ function autoCalApplyPreset(preset) {
   } else if (preset === 'works_events') {
     ['chat', 'game', 'singing', 'project'].forEach(k => autoCalHiddenBaseCats.add(k));
   } else if (preset === 'streams_only') {
-    ['full', 'short', 'event', 'release', 'youtube', 'record'].forEach(k => autoCalHiddenBaseCats.add(k));
+    ['full', 'short', 'event', 'release', 'youtube', 'record', 'notice'].forEach(k => autoCalHiddenBaseCats.add(k));
   }
   renderAutoCalFilters();
   renderAutoCalBody();
@@ -1303,15 +1310,8 @@ function renderAutoCalendarSection() {
   const monthNavWrap = document.getElementById('calMonthNavWrap');
   if (monthNavWrap) monthNavWrap.classList.toggle('hidden', !isMonthGrid);
 
-  if (autoCalCompactMode && autoCalThumbPanelOpen) {
-    autoCalThumbPanelOpen = false;
-    const tp = document.getElementById('autoCalThumbPanel');
-    const tc = document.getElementById('autoCalThumbChevron');
-    if (tp) tp.classList.add('hidden');
-    if (tc) tc.textContent = '▼';
-  }
-  const thumbToggleBtn = document.getElementById('autoCalThumbToggleBtn');
-  if (thumbToggleBtn) thumbToggleBtn.classList.toggle('hidden', autoCalCompactMode);
+  const tp = document.getElementById('autoCalThumbPanel');
+  if (tp) tp.classList.toggle('hidden', !!autoCalCompactMode);
 
   const monthPillsEl = document.getElementById('autoCalMonthPills');
   if (monthPillsEl) {
@@ -1452,10 +1452,10 @@ function renderAutoCalFilters() {
       : '<span class="text-[10px] text-slate-400">データなし</span>';
   }
 
-  const filterBtnText = document.getElementById('autoCalFilterBtnText');
-  if (filterBtnText) {
+  const filterStatus = document.getElementById('autoCalFilterStatusSpan');
+  if (filterStatus) {
     const hiddenCount = autoCalHiddenBaseCats.size + fineOffCount;
-    filterBtnText.textContent = hiddenCount > 0 ? `フィルター (${hiddenCount}件OFF)` : 'フィルター';
+    filterStatus.textContent = hiddenCount > 0 ? `${hiddenCount}件OFF` : '全ON';
   }
 }
 
@@ -1476,7 +1476,7 @@ function renderAutoCalBody() {
   Object.values(window._autoCalItemsByDate).forEach(arr => {
     arr.sort((a, b) => {
       // Record（節目・記念）と Release は同日セルの上段に表示
-      const prio = x => x.source === 'record' ? 0 : (x.source === 'release' ? 1 : 2);
+      const prio = x => x.source === 'record' ? 0 : (x.source === 'release' ? 1 : (x.source === 'notice' ? 2 : 3));
       const pA = prio(a);
       const pB = prio(b);
       if (pA !== pB) return pA - pB;
@@ -1624,7 +1624,7 @@ function openAutoCalDayModal(dateKey) {
           if (!isExcl) {
             if (it.source === 'release' && it.raw && String(it.raw.thumb || '').trim()) {
               thumbHtml = renderCalModalReleaseThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid, it.raw.url || '');
-            } else if ((it.source === 'stream' || it.source === 'event' || it.source === 'record') && it.raw && String(it.raw.thumb || '').trim()) {
+            } else if ((it.source === 'stream' || it.source === 'event' || it.source === 'record' || it.source === 'notice') && it.raw && String(it.raw.thumb || '').trim()) {
               thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid);
             } else if ((it.source === 'full' || it.source === 'short' || it.source === 'youtube') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {
               thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl, it.raw.thumbPos, it.raw._uid);
@@ -1638,7 +1638,7 @@ function openAutoCalDayModal(dateKey) {
                 <span class="cal-compact-badge mt-0.5" style="${badgeStyle}">${escapeHtml(meta.badge)}</span>
                 <div class="detail-title-clamp font-bold text-slate-800" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外')}</div>
               </div>
-              ${it.source === 'record'
+              ${(it.source === 'record' || it.source === 'notice')
                 ? `${it.typeSub ? `<div class="mt-0.5 text-[10.5px] font-mono font-semibold text-slate-500">${escapeHtml(it.typeSub)}</div>` : ''}${it.recordMemo ? `<div class="mt-1 flex items-baseline gap-1.5 text-[11px] text-slate-600 leading-relaxed"><span class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 text-slate-600 font-mono font-bold text-[9.5px] shrink-0">Memo</span><span class="break-words">${escapeHtml(it.recordMemo)}</span></div>` : ''}`
                 : `<div class="mt-1 flex flex-wrap items-center gap-1.5">
                 ${renderColoredBadge(it.typeSub || it.sub, meta.color)}
@@ -1662,7 +1662,7 @@ function openAutoCalDayModal(dateKey) {
                   }
                   return '';
                 })()}
-              ${it.source === 'record' ? '' : '</div>'}
+              ${(it.source === 'record' || it.source === 'notice') ? '' : '</div>'}
             </div>
             <span class="text-xs font-bold text-purple-600 shrink-0">詳細 ›</span>
           </div>`;

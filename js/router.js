@@ -73,6 +73,9 @@
     if (!isHiddenEl('wrappedModal')) {
       layers.push('wrapped');
     }
+    if (!isHiddenEl('calExportModal')) {
+      layers.push('calExport');
+    }
     if (!isHiddenEl('editModal')) {
       layers.push('edit');
     }
@@ -738,6 +741,7 @@
     'openDetailModal',
     'openImageLightbox',
     'openWrappedModal',
+    'openCalExportModal',
     'openCreateModal',
     'openManageEditModal',
     'openEditModal'
@@ -751,6 +755,7 @@
     'closeDetailModal',
     'closeImageLightbox',
     'closeWrappedModal',
+    'closeCalExportModal',
     'closeEditModal'
   ].forEach(fnName => {
     wrapGlobalFn(fnName, () => {
@@ -826,38 +831,6 @@
     };
   }
 
-  function renderOverviewRecordsTimelineBar(cutoffM) {
-    const wrap = document.getElementById('ovRecordsTimelineWrap');
-    if (!wrap) return;
-    const capM = (Number(cutoffM) >= 1 && Number(cutoffM) <= 11) ? Number(cutoffM) : null;
-    const selYears = typeof isAllYearsSelected === 'function' && isAllYearsSelected()
-      ? (typeof getAvailableYears === 'function' ? getAvailableYears() : [])
-      : (typeof getSelectedYearsList === 'function' ? getSelectedYearsList() : []);
-    const showYearInChip = selYears.length !== 1;
-
-    const allYearRecs = typeof getYearRecordMilestones === 'function' ? getYearRecordMilestones(selYears, null) : [];
-    const recs = capM
-      ? allYearRecs.filter(r => (Number(r.month) || 1) <= capM)
-      : allYearRecs;
-
-    if (!recs.length) {
-      wrap.innerHTML = '';
-      return;
-    }
-
-    const itemsHtml = recs.map(rec => {
-      const dRaw = String(rec.dateStr || '').split(' ')[0];
-      const dDisp = showYearInChip ? dRaw : dRaw.replace(/^\d{4}\//, '');
-      const memo = cleanSingleLineField(rec.note || '');
-      return `<button type="button" onclick="openRecordDetailByUid('${escapeJsAttr(rec._uid)}')" class="inline-flex items-baseline gap-1.5 text-[11px] text-slate-500 hover:text-purple-700 transition cursor-pointer" title="${escapeHtml(`${dRaw} ${rec.title}${memo ? ` (${memo})` : ''}`)}">
-        <span class="font-mono text-[10.5px] text-slate-400">${escapeHtml(dDisp)}</span>
-        <span>${escapeHtml(cleanSingleLineField(rec.title || '(無題)'))}</span>
-      </button>`;
-    }).join('<span class="text-slate-300 select-none text-[10px]">/</span>');
-
-    wrap.innerHTML = `<div class="pb-2.5 sec-divider-b flex flex-wrap items-center gap-x-3 gap-y-1">${itemsHtml}</div>`;
-  }
-
   function patchOverviewBadgesAndChipsForCutoff(cutoffM) {
     const capM = Number(cutoffM);
     if (!capM || capM < 1 || capM >= 12) return;
@@ -909,8 +882,6 @@
       const cutoffM = typeof getEffectiveFairCompareCutoffMonth === 'function'
         ? getEffectiveFairCompareCutoffMonth('overview')
         : null;
-
-      renderOverviewRecordsTimelineBar(cutoffM);
 
       if (!cutoffM || cutoffM >= 12) {
         window.__ovFairCutoffMonth = 0;

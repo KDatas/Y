@@ -730,6 +730,7 @@ function renderStreamSeriesDetailModal() {
     const wrappedHandleFiles = async function (fileList) {
       const files = Array.from(fileList || []);
       let importedSeriesMeta = null;
+      let importedNotices = null;
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
         if (f && String(f.name || '').toLowerCase().endsWith('.json')) {
@@ -738,18 +739,49 @@ function renderStreamSeriesDetailModal() {
             if (parsed && parsed.streamSeriesMeta && typeof parsed.streamSeriesMeta === 'object' && !Array.isArray(parsed.streamSeriesMeta)) {
               importedSeriesMeta = parsed.streamSeriesMeta;
             }
+            if (parsed && Array.isArray(parsed.notices)) {
+              importedNotices = parsed.notices;
+            }
           } catch (e) {}
         }
       }
       const res = await origHandleFiles.apply(this, arguments);
+      let touchedExtra = false;
       if (importedSeriesMeta && appData && typeof appData === 'object') {
         appData.streamSeriesMeta = importedSeriesMeta;
+        touchedExtra = true;
+      }
+      if (importedNotices && appData && typeof appData === 'object') {
+        appData.notices = importedNotices;
+        if (appData.loadedFlags) appData.loadedFlags.notice = importedNotices.length > 0;
+        sanitizeLoadedDataCollections(appData);
+        touchedExtra = true;
+      }
+      if (touchedExtra) {
         saveStateToLocal(false);
-        if (activeTab === 'streaming') renderStreamSeriesSection();
+        renderAll();
       }
       return res;
     };
     wrappedHandleFiles.__seriesHooked = true;
     window.handleFilesSelected = wrappedHandleFiles;
+  }
+
+  if (typeof window.updateLoadedStatusUI === 'function' && !window.updateLoadedStatusUI.__noticeHooked) {
+    const origUpdateStatus = window.updateLoadedStatusUI;
+    const wrappedUpdateStatus = function () {
+      const res = origUpdateStatus.apply(this, arguments);
+      const wrap = document.getElementById('loadedFilesStatus');
+      const cnt = (appData && Array.isArray(appData.notices)) ? appData.notices.length : 0;
+      if (wrap && cnt > 0 && !appData.isSample && !wrap.textContent.includes('メンテ・備考')) {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-ok font-bold';
+        chip.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>メンテ・備考</span><span class="font-mono font-normal opacity-80">読込済 (${cnt})</span>`;
+        wrap.appendChild(chip);
+      }
+      return res;
+    };
+    wrappedUpdateStatus.__noticeHooked = true;
+    window.updateLoadedStatusUI = wrappedUpdateStatus;
   }
 })();

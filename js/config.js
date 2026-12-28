@@ -804,6 +804,86 @@ function sanitizeLoadedDataCollections(dataObj) {
       }
     });
   }
+  const hadExplicitNoticesArray = Array.isArray(dataObj.notices);
+  if (!Array.isArray(dataObj.notices)) {
+    dataObj.notices = [];
+  }
+  // 旧データで Record に仮登録されていたメンテナンス項目（ツイキャスメンテナンス等）を専用カテゴリ「メンテ・備考」へ自動分離
+  if (!hadExplicitNoticesArray && dataObj.notices.length === 0 && Array.isArray(dataObj.records) && dataObj.records.length > 0) {
+    const keptRecords = [];
+    dataObj.records.forEach(rec => {
+      if (rec && (rec._uid === 'rec_my2qqo7c_iqh4j' || /メンテナンス/.test(String(rec.title || '')))) {
+        const migrated = { ...rec };
+        migrated.type = 'メンテ';
+        migrated.isExcluded = false;
+        if (migrated.note === 'お知らせ') delete migrated.note;
+        dataObj.notices.push(migrated);
+      } else {
+        keptRecords.push(rec);
+      }
+    });
+    dataObj.records = keptRecords;
+    if (dataObj.notices.length > 0 && dataObj.loadedFlags && typeof dataObj.loadedFlags === 'object') {
+      dataObj.loadedFlags.notice = true;
+    }
+  }
+  dataObj.notices.forEach(nt => {
+    if (!nt || typeof nt !== 'object') return;
+    ensureUniqueUid(nt, 'ntc');
+    cleanFields(nt, ['title', 'dateStr', 'sortKey', 'time', 'endDateStr', 'endTime', 'type', 'url', 'note']);
+    nt.type = nt.type || 'メンテ';
+    if (!nt.note) delete nt.note;
+    if (!nt.url) delete nt.url;
+    if (!nt.time) delete nt.time;
+    if (!nt.endTime) delete nt.endTime;
+    if (!nt.year || !nt.month || !nt.day) {
+      const m = String(nt.dateStr || '').match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (m) {
+        nt.year = Number(m[1]);
+        nt.month = Number(m[2]);
+        nt.day = Number(m[3]);
+      }
+    }
+    if (nt.year && nt.month && nt.day) {
+      const mm = String(nt.month).padStart(2, '0');
+      const dd = String(nt.day).padStart(2, '0');
+      const tm = (nt.time && /^\d{1,2}:\d{2}$/.test(nt.time))
+        ? nt.time.split(':').map(x => x.padStart(2, '0')).join(':')
+        : '';
+      if (tm) nt.time = tm;
+      nt.dateStr = tm ? `${nt.year}/${mm}/${dd} ${tm}` : `${nt.year}/${mm}/${dd}`;
+      nt.sortKey = tm ? `${nt.year}${mm}${dd}${tm.replace(':', '')}` : `${nt.year}${mm}${dd}`;
+    }
+    if (nt.endDateStr) {
+      const em = String(nt.endDateStr).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (em) {
+        nt.endYear = Number(em[1]);
+        nt.endMonth = Number(em[2]);
+        nt.endDay = Number(em[3]);
+        const emm = String(nt.endMonth).padStart(2, '0');
+        const edd = String(nt.endDay).padStart(2, '0');
+        const etm = (nt.endTime && /^\d{1,2}:\d{2}$/.test(nt.endTime))
+          ? nt.endTime.split(':').map(x => x.padStart(2, '0')).join(':')
+          : '';
+        if (etm) nt.endTime = etm;
+        nt.endDateStr = `${nt.endYear}/${emm}/${edd}`;
+      } else {
+        delete nt.endDateStr;
+        delete nt.endYear;
+        delete nt.endMonth;
+        delete nt.endDay;
+        delete nt.endTime;
+      }
+    } else if (nt.endYear && nt.endMonth && nt.endDay) {
+      nt.endDateStr = `${nt.endYear}/${String(nt.endMonth).padStart(2, '0')}/${String(nt.endDay).padStart(2, '0')}`;
+    } else {
+      delete nt.endYear;
+      delete nt.endMonth;
+      delete nt.endDay;
+      delete nt.endDateStr;
+    }
+  });
+
   if (!dataObj.songMeta || typeof dataObj.songMeta !== 'object' || Array.isArray(dataObj.songMeta)) {
     dataObj.songMeta = {};
   } else {
@@ -2412,4 +2492,13 @@ function openRecordDetailByUid(recUid) {
   if (typeof openDirectRecordDetail === 'function') {
     openDirectRecordDetail('record', rec);
   }
+}
+
+function getNoticeTypeColor(tp) {
+  const s = String(tp || '').trim();
+  if (/障害|不具合|緊急/.test(s)) return '#e11d48';
+  if (/休止|休み/.test(s)) return '#0284c7';
+  if (/予定/.test(s)) return '#0d9488';
+  if (/お知らせ/.test(s)) return '#6366f1';
+  return '#64748b';
 }
