@@ -1739,7 +1739,7 @@ html.dark .group:hover .group-hover\:text-purple-700 { color: #d8b4fe !important
 html.dark .group:hover .group-hover\:text-rose-600 { color: #fda4af !important; }
 html.dark .group:hover .group-hover\:text-sky-600 { color: #7dd3fc !important; }
 
-/* 10個のメインタブ＋右端のハイライト切替があらゆるPC幅・高DPI拡大表示でも重ならず1行に収まるよう調整 */
+/* 9個のメインタブ＋右端のハイライト切替があらゆるPC幅・高DPI拡大表示でも重ならず1行に収まるよう調整 */
 @media (min-width: 1060px) and (max-width: 1239px) {
   .nav-tab-on,
   .nav-tab-off {
@@ -1920,7 +1920,7 @@ html.dark .wl-cat-off {
   color: #94a3b8 !important;
 }
 
-html.dark #tab-archive .bg-purple-100 {
+html.dark #tab-overview .bg-purple-100 {
   background-color: #2f234f !important;
   color: #e9d5ff !important;
   border-color: #583c87 !important;

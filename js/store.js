@@ -25,6 +25,7 @@ let appData = {
 
 let selectedYear = '2026';
 let activeTab = 'overview';
+let overviewSubMode = 'monthly';     // 'monthly' (月別推移) | 'compare' (年度比較) | 'history' (歴代推移)
 let overviewChartMode = 'compare';
 let radarScaleMode = 'pair';
 let styleShiftMode = 'time';

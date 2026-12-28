@@ -6,7 +6,7 @@
 //       スマホ「戻る」スワイプでサイトから離脱せず直前の状態へ段階的に復帰
 // =========================================================================
 (function () {
-  const VALID_TABS = ['overview', 'calendar', 'event', 'music', 'streaming', 'singing', 'release', 'youtube', 'archive', 'explorer'];
+  const VALID_TABS = ['overview', 'calendar', 'event', 'music', 'streaming', 'singing', 'release', 'youtube', 'explorer'];
   const _initialBootHash = String((typeof location !== 'undefined' && location.hash) || '');
 
   let _routerBooting = true;
@@ -22,6 +22,53 @@
     const node = document.getElementById(id);
     return !node || node.classList.contains('hidden');
   }
+
+  const HIST_METRIC_KEYS = ['hours', 'full', 'short', 'events', 'collab', 'songs'];
+
+  function syncOverviewHistoryMetricBtnsUI() {
+    const curMetric = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? archiveSelectedMetric : 'hours';
+    HIST_METRIC_KEYS.forEach(k => {
+      const btn = document.getElementById(`histMetricBtn-${k}`);
+      if (btn) btn.className = k === curMetric ? 'seg-sm-on' : 'seg-sm-off';
+    });
+  }
+
+  function syncOverviewSubModeUI() {
+    const sub = (typeof overviewSubMode !== 'undefined' && (overviewSubMode === 'compare' || overviewSubMode === 'history'))
+      ? overviewSubMode
+      : 'monthly';
+    if (typeof overviewSubMode !== 'undefined') overviewSubMode = sub;
+
+    ['monthly', 'compare', 'history'].forEach(m => {
+      const btn = document.getElementById(`ovSubModeBtn-${m}`);
+      if (btn) btn.className = m === sub ? 'seg-btn-on' : 'seg-btn-off';
+      const topCtrl = document.getElementById(`ovTopControls-${m}`);
+      if (topCtrl) topCtrl.classList.toggle('hidden', m !== sub);
+      const pane = document.getElementById(`ovSubPane-${m}`);
+      if (pane) pane.classList.toggle('hidden', m !== sub);
+    });
+
+    syncOverviewHistoryMetricBtnsUI();
+    if (typeof syncFairCompareControlsUI === 'function') {
+      syncFairCompareControlsUI();
+    }
+  }
+
+  window.setOverviewSubMode = function (mode) {
+    const nextMode = (mode === 'compare' || mode === 'history') ? mode : 'monthly';
+    if (typeof overviewSubMode !== 'undefined') overviewSubMode = nextMode;
+    syncOverviewSubModeUI();
+    if (typeof window.renderOverviewSection === 'function') {
+      window.renderOverviewSection();
+    }
+  };
+
+  window.selectOverviewHistoryCategory = function (metricKey) {
+    if (typeof window.selectArchiveCategory === 'function') {
+      window.selectArchiveCategory(metricKey);
+    }
+    syncOverviewHistoryMetricBtnsUI();
+  };
 
   function decodeHashPart(str) {
     try {
@@ -208,36 +255,6 @@
           pairs.push(['filter', explorerSongFilter]);
         }
       }
-    } else if (tab === 'archive') {
-      const selA = document.getElementById('cmpYearA');
-      const selB = document.getElementById('cmpYearB');
-      if (selA && selA.value) pairs.push(['a', selA.value]);
-      if (selB && selB.value) pairs.push(['b', selB.value]);
-      if (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric && archiveSelectedMetric !== 'hours') {
-        pairs.push(['metric', archiveSelectedMetric]);
-      }
-      if (archiveCompareMode === 'cumulative') {
-        pairs.push(['mode', 'cumulative']);
-      }
-      if (archiveInsightMode && archiveInsightMode !== 'pace') {
-        pairs.push(['insight', archiveInsightMode]);
-      }
-      if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof archiveSelectedMetric !== 'undefined') {
-        const subList = ARCHIVE_STYLE_SUBMODES[archiveSelectedMetric] || [];
-        const defStyle = (subList[0] && subList[0].mode) || 'time';
-        if (styleShiftMode && styleShiftMode !== defStyle) {
-          pairs.push(['style', styleShiftMode]);
-        }
-      }
-      if (styleShiftUnitMode === 'percent') {
-        pairs.push(['unit', 'percent']);
-      }
-      if (radarScaleMode === 'all') {
-        pairs.push(['radar', 'all']);
-      }
-      if (typeof fairCompareEnabled !== 'undefined' && fairCompareEnabled) {
-        pairs.push(['upto', (Number(fairCompareMonth) >= 1 && Number(fairCompareMonth) <= 11) ? String(fairCompareMonth) : 'auto']);
-      }
     } else if (tab === 'calendar') {
       if (autoCalViewMode === 'year') {
         pairs.push(['y', String(autoCalYear)]);
@@ -279,7 +296,55 @@
       if (typeof streamBottomFrameMode !== 'undefined' && streamBottomFrameMode === 'series') pairs.push(['frame', 'series']);
       if (streamLogViewMode === 'list') pairs.push(['view', 'list']);
     } else if (tab === 'overview') {
-      if (overviewChartMode === 'cumulative') pairs.push(['mode', 'cumulative']);
+      const sub = (typeof overviewSubMode !== 'undefined' && (overviewSubMode === 'compare' || overviewSubMode === 'history'))
+        ? overviewSubMode
+        : 'monthly';
+      if (sub === 'compare') {
+        pairs.push(['frame', 'compare']);
+        const selA = document.getElementById('cmpYearA');
+        const selB = document.getElementById('cmpYearB');
+        if (selA && selA.value) pairs.push(['a', selA.value]);
+        if (selB && selB.value) pairs.push(['b', selB.value]);
+        if (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric && archiveSelectedMetric !== 'hours') {
+          pairs.push(['metric', archiveSelectedMetric]);
+        }
+        if (archiveCompareMode === 'cumulative') {
+          pairs.push(['mode', 'cumulative']);
+        }
+        if (archiveInsightMode && archiveInsightMode !== 'pace') {
+          pairs.push(['insight', archiveInsightMode]);
+        }
+        if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof archiveSelectedMetric !== 'undefined') {
+          const subList = ARCHIVE_STYLE_SUBMODES[archiveSelectedMetric] || [];
+          const defStyle = (subList[0] && subList[0].mode) || 'time';
+          if (styleShiftMode && styleShiftMode !== defStyle) {
+            pairs.push(['style', styleShiftMode]);
+          }
+        }
+        if (styleShiftUnitMode === 'percent') {
+          pairs.push(['unit', 'percent']);
+        }
+        if (radarScaleMode === 'all') {
+          pairs.push(['radar', 'all']);
+        }
+      } else if (sub === 'history') {
+        pairs.push(['frame', 'history']);
+        if (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric && archiveSelectedMetric !== 'hours') {
+          pairs.push(['metric', archiveSelectedMetric]);
+        }
+        if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof archiveSelectedMetric !== 'undefined') {
+          const subList = ARCHIVE_STYLE_SUBMODES[archiveSelectedMetric] || [];
+          const defStyle = (subList[0] && subList[0].mode) || 'time';
+          if (styleShiftMode && styleShiftMode !== defStyle) {
+            pairs.push(['style', styleShiftMode]);
+          }
+        }
+        if (styleShiftUnitMode === 'percent') {
+          pairs.push(['unit', 'percent']);
+        }
+      } else {
+        if (overviewChartMode === 'cumulative') pairs.push(['mode', 'cumulative']);
+      }
       if (typeof fairCompareEnabled !== 'undefined' && fairCompareEnabled) {
         pairs.push(['upto', (Number(fairCompareMonth) >= 1 && Number(fairCompareMonth) <= 11) ? String(fairCompareMonth) : 'auto']);
       }
@@ -432,11 +497,15 @@
     const targetLayers = Array.isArray(opts.targetLayers) ? opts.targetLayers : null;
     const params = parseHashParams(rawHash);
 
-    let targetTab = params.tab || '';
+    let requestedArchiveAlias = (params.tab === 'archive' || params.archive === '1');
+    let targetTab = requestedArchiveAlias ? 'overview' : (params.tab || '');
     if (!targetTab) {
       if (params.song || params.collab || params.credit) targetTab = 'explorer';
-      else if (params.a || params.b || params.insight || params.metric) targetTab = 'archive';
-      else if (params.ym || (params.y && params.view === 'year')) targetTab = 'calendar';
+      else if (params.frame === 'compare' || params.frame === 'history') targetTab = 'overview';
+      else if (params.a || params.b || params.insight || params.metric) {
+        targetTab = 'overview';
+        requestedArchiveAlias = true;
+      } else if (params.ym || (params.y && params.view === 'year')) targetTab = 'calendar';
       else if (params.rel) targetTab = 'release';
       else if (params.ch) targetTab = 'youtube';
     }
@@ -451,7 +520,7 @@
         const upM = Number(params.upto);
         fairCompareMonth = (Number.isFinite(upM) && upM >= 1 && upM <= 11) ? Math.floor(upM) : 0;
       }
-    } else if (fromPopState && (targetTab === 'archive' || targetTab === 'overview')) {
+    } else if (fromPopState && targetTab === 'overview') {
       fairCompareEnabled = false;
     }
 
@@ -516,28 +585,6 @@
             : pendingRawSongParam;
         }
       }
-    } else if (targetTab === 'archive') {
-      const selA = document.getElementById('cmpYearA');
-      const selB = document.getElementById('cmpYearB');
-      if (selA && params.a && Array.from(selA.options).some(o => o.value === String(params.a))) {
-        selA.value = String(params.a);
-      }
-      if (selB && params.b && Array.from(selB.options).some(o => o.value === String(params.b))) {
-        selB.value = String(params.b);
-      }
-      if (typeof ARCHIVE_METRIC_META !== 'undefined') {
-        archiveSelectedMetric = (params.metric && ARCHIVE_METRIC_META[params.metric]) ? params.metric : 'hours';
-      }
-      archiveCompareMode = params.mode === 'cumulative' ? 'cumulative' : 'monthly';
-      archiveInsightMode = (params.insight === 'records' || params.insight === 'repertoire' || params.insight === 'milestone') ? params.insight : 'pace';
-      if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof getDefaultStyleModeForCategory === 'function') {
-        const subModes = (ARCHIVE_STYLE_SUBMODES[archiveSelectedMetric] || []).map(s => s.mode);
-        styleShiftMode = (params.style && subModes.includes(params.style))
-          ? params.style
-          : getDefaultStyleModeForCategory(archiveSelectedMetric);
-      }
-      styleShiftUnitMode = params.unit === 'percent' ? 'percent' : 'count';
-      radarScaleMode = params.radar === 'all' ? 'all' : 'pair';
     } else if (targetTab === 'calendar') {
       if (params.view === 'year') {
         autoCalViewMode = 'year';
@@ -605,7 +652,42 @@
       }
       streamLogViewMode = params.view === 'list' ? 'list' : 'gallery';
     } else if (targetTab === 'overview') {
-      overviewChartMode = params.mode === 'cumulative' ? 'cumulative' : 'compare';
+      if (params.frame === 'history') {
+        overviewSubMode = 'history';
+      } else if (params.frame === 'compare' || requestedArchiveAlias) {
+        overviewSubMode = 'compare';
+      } else {
+        overviewSubMode = 'monthly';
+      }
+
+      if (overviewSubMode === 'compare' || overviewSubMode === 'history') {
+        const selA = document.getElementById('cmpYearA');
+        const selB = document.getElementById('cmpYearB');
+        if (selA && params.a && Array.from(selA.options).some(o => o.value === String(params.a))) {
+          selA.value = String(params.a);
+        }
+        if (selB && params.b && Array.from(selB.options).some(o => o.value === String(params.b))) {
+          selB.value = String(params.b);
+        }
+        if (typeof ARCHIVE_METRIC_META !== 'undefined') {
+          archiveSelectedMetric = (params.metric && ARCHIVE_METRIC_META[params.metric]) ? params.metric : 'hours';
+        }
+        if (overviewSubMode === 'compare') {
+          archiveCompareMode = params.mode === 'cumulative' ? 'cumulative' : 'monthly';
+          archiveInsightMode = (params.insight === 'records' || params.insight === 'repertoire' || params.insight === 'milestone') ? params.insight : 'pace';
+          radarScaleMode = params.radar === 'all' ? 'all' : 'pair';
+        }
+        if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof getDefaultStyleModeForCategory === 'function') {
+          const subModes = (ARCHIVE_STYLE_SUBMODES[archiveSelectedMetric] || []).map(s => s.mode);
+          styleShiftMode = (params.style && subModes.includes(params.style))
+            ? params.style
+            : getDefaultStyleModeForCategory(archiveSelectedMetric);
+        }
+        styleShiftUnitMode = params.unit === 'percent' ? 'percent' : 'count';
+      } else {
+        overviewChartMode = params.mode === 'cumulative' ? 'cumulative' : 'compare';
+      }
+      syncOverviewSubModeUI();
     }
 
     if (targetTab !== 'calendar' && typeof autoCalFullscreen !== 'undefined' && autoCalFullscreen && typeof setAutoCalFullscreen === 'function') {
@@ -618,6 +700,22 @@
       applyTabDomSelectionOnly(targetTab);
       if (typeof renderAll === 'function') {
         renderAll();
+      }
+      if (targetTab === 'overview' && overviewSubMode === 'compare' && (params.a || params.b)) {
+        const selA = document.getElementById('cmpYearA');
+        const selB = document.getElementById('cmpYearB');
+        let pairAdjusted = false;
+        if (selA && params.a && selA.value !== String(params.a) && Array.from(selA.options).some(o => o.value === String(params.a))) {
+          selA.value = String(params.a);
+          pairAdjusted = true;
+        }
+        if (selB && params.b && selB.value !== String(params.b) && Array.from(selB.options).some(o => o.value === String(params.b))) {
+          selB.value = String(params.b);
+          pairAdjusted = true;
+        }
+        if (pairAdjusted && typeof window.renderArchiveSection === 'function') {
+          window.renderArchiveSection();
+        }
       }
       if (targetTab === 'explorer') {
         // カタログ構築後に表記ゆれ・部分一致フォールバックがあれば再選択して再描画
@@ -723,6 +821,35 @@
     };
   }
 
+  // 旧「比較（archive）」タブ呼び出しを統合後の「年間推移 → 年度比較」へ透過転送
+  if (typeof window.switchTab === 'function' && !window.switchTab.__ovUnifiedHooked) {
+    const origSwitchTab = window.switchTab;
+    const bridgedSwitchTab = function (tabId) {
+      if (tabId === 'archive') {
+        if (typeof overviewSubMode !== 'undefined') overviewSubMode = 'compare';
+        syncOverviewSubModeUI();
+        return origSwitchTab.call(this, 'overview');
+      }
+      return origSwitchTab.apply(this, arguments);
+    };
+    bridgedSwitchTab.__ovUnifiedHooked = true;
+    window.switchTab = bridgedSwitchTab;
+  }
+
+  // 「年間推移 → 年度比較」表示中はフェア比較（同月時点）の基準年を cmpYearA に自動連動
+  if (typeof window.getFairCompareReferenceYear === 'function' && !window.getFairCompareReferenceYear.__ovUnifiedHooked) {
+    const origGetRefYear = window.getFairCompareReferenceYear;
+    const bridgedGetRefYear = function (contextTab = null) {
+      const useArchiveRef =
+        (contextTab === null || contextTab === 'overview') &&
+        typeof activeTab !== 'undefined' && activeTab === 'overview' &&
+        typeof overviewSubMode !== 'undefined' && overviewSubMode === 'compare';
+      return origGetRefYear.call(this, useArchiveRef ? 'archive' : contextTab);
+    };
+    bridgedGetRefYear.__ovUnifiedHooked = true;
+    window.getFairCompareReferenceYear = bridgedGetRefYear;
+  }
+
   // 1) pushState対象の主要画面遷移（タブ切替・カルテ選択・横断ジャンプ・比較年変更）
   [
     'switchTab',
@@ -780,6 +907,8 @@
     'setMusicGalleryScope',
     'setStreamLogViewMode',
     'setStreamBottomFrameMode',
+    'setOverviewSubMode',
+    'selectOverviewHistoryCategory',
     'setOverviewChartMode',
     'toggleFairCompareMode',
     'setFairCompareMonth'
@@ -926,10 +1055,44 @@
     });
   }
 
+  let _inUnifiedRenderAll = false;
+  let _archiveRenderedDuringAll = false;
+
+  if (typeof window.renderArchiveSection === 'function') {
+    const origRenderArchive = window.renderArchiveSection;
+    window.renderArchiveSection = function () {
+      if (_inUnifiedRenderAll && _archiveRenderedDuringAll) return;
+      if (_inUnifiedRenderAll) _archiveRenderedDuringAll = true;
+      const res = origRenderArchive.apply(this, arguments);
+      syncOverviewHistoryMetricBtnsUI();
+      if (typeof syncFairCompareControlsUI === 'function') syncFairCompareControlsUI();
+      return res;
+    };
+  }
+
+  wrapGlobalFn('selectArchiveCategory', () => {
+    syncOverviewHistoryMetricBtnsUI();
+  });
+
+  wrapGlobalFn('onArchiveYearPairChange', () => {
+    if (typeof syncFairCompareControlsUI === 'function') syncFairCompareControlsUI();
+  });
+
   if (typeof window.renderOverviewSection === 'function') {
     const origRenderOverview = window.renderOverviewSection;
     window.renderOverviewSection = function () {
-      if (typeof syncFairCompareControlsUI === 'function') syncFairCompareControlsUI();
+      syncOverviewSubModeUI();
+      const sub = (typeof overviewSubMode !== 'undefined' && (overviewSubMode === 'compare' || overviewSubMode === 'history'))
+        ? overviewSubMode
+        : 'monthly';
+
+      if (sub !== 'monthly') {
+        if (typeof window.renderArchiveSection === 'function') {
+          return window.renderArchiveSection();
+        }
+        return;
+      }
+
       const cutoffM = typeof getEffectiveFairCompareCutoffMonth === 'function'
         ? getEffectiveFairCompareCutoffMonth('overview')
         : null;
@@ -981,6 +1144,32 @@
       return res;
     };
   }
+
+  if (typeof window.renderAll === 'function' && !window.renderAll.__ovUnifiedHooked) {
+    const origRenderAll = window.renderAll;
+    const bridgedRenderAll = function () {
+      _inUnifiedRenderAll = true;
+      _archiveRenderedDuringAll = false;
+      syncOverviewSubModeUI();
+      try {
+        return origRenderAll.apply(this, arguments);
+      } finally {
+        const needArchive =
+          typeof activeTab !== 'undefined' && activeTab === 'overview' &&
+          typeof overviewSubMode !== 'undefined' && overviewSubMode !== 'monthly' &&
+          !_archiveRenderedDuringAll;
+        _inUnifiedRenderAll = false;
+        _archiveRenderedDuringAll = false;
+        if (needArchive && typeof window.renderArchiveSection === 'function') {
+          window.renderArchiveSection();
+        }
+      }
+    };
+    bridgedRenderAll.__ovUnifiedHooked = true;
+    window.renderAll = bridgedRenderAll;
+  }
+
+  syncOverviewSubModeUI();
 
   if (typeof window.openWrappedModal === 'function') {
     const origOpenWrapped = window.openWrappedModal;
