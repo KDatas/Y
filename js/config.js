@@ -554,14 +554,21 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.streams.forEach(s => {
       if (!s || typeof s !== 'object') return;
       ensureUniqueUid(s, 'st');
-      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab', 'linkId', 'note']);
+      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab', 'linkId', 'note', 'series', 'seriesCat']);
       if (!s.note) delete s.note;
       if (!s.linkId) delete s.linkId;
+      if (!s.series) delete s.series;
+      if (s.seriesCat !== 'game' && s.seriesCat !== 'project') delete s.seriesCat;
+      if (s.seriesExcluded) s.seriesExcluded = true;
+      else delete s.seriesExcluded;
       if (Array.isArray(s.tags)) {
         s.tags = s.tags.map(cleanSingleLineField).filter(Boolean);
       }
     });
     cleanupOrphanStreamLinks(dataObj.streams);
+  }
+  if (!dataObj.streamSeriesMeta || typeof dataObj.streamSeriesMeta !== 'object' || Array.isArray(dataObj.streamSeriesMeta)) {
+    dataObj.streamSeriesMeta = {};
   }
   const rawIv = (dataObj.ignoredVariants && typeof dataObj.ignoredVariants === 'object') ? dataObj.ignoredVariants : {};
   dataObj.ignoredVariants = {

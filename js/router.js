@@ -841,40 +841,21 @@
       : allYearRecs;
 
     if (!recs.length) {
-      if (capM && allYearRecs.length > 0) {
-        const spanTxt = formatFairCompareSpanBadge(capM);
-        wrap.innerHTML = `<div class="ov-records-bar flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div class="flex items-center gap-2 text-slate-500">
-            <span class="px-1.5 py-0.5 rounded-[2px] bg-amber-400/90 text-slate-900 font-mono text-[10px] font-black">Record</span>
-            <span>選択年の <strong>${escapeHtml(spanTxt)}</strong> に該当する出来事記録はありません（通年 ${allYearRecs.length}件）</span>
-          </div>
-        </div>`;
-      } else {
-        wrap.innerHTML = '';
-      }
+      wrap.innerHTML = '';
       return;
     }
 
-    const spanBadge = capM
-      ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-100 text-purple-800 text-[10px] font-bold">${escapeHtml(formatFairCompareSpanBadge(capM))}</span>`
-      : '';
-
-    const chipsHtml = recs.map(rec => {
+    const itemsHtml = recs.map(rec => {
       const dRaw = String(rec.dateStr || '').split(' ')[0];
       const dDisp = showYearInChip ? dRaw : dRaw.replace(/^\d{4}\//, '');
       const memo = cleanSingleLineField(rec.note || '');
-      return `<button type="button" onclick="openRecordDetailByUid('${escapeJsAttr(rec._uid)}')" class="rec-milestone-chip" title="${escapeHtml(`${dRaw} ${rec.title}${memo ? ` (${memo})` : ''}`)}">
-        <span class="font-mono font-bold opacity-80">${escapeHtml(dDisp)}</span>
-        <span class="font-bold">${escapeHtml(cleanSingleLineField(rec.title || '(無題)'))}</span>
-        ${memo ? `<span class="opacity-70 text-[9.5px]">· ${escapeHtml(memo)}</span>` : ''}
+      return `<button type="button" onclick="openRecordDetailByUid('${escapeJsAttr(rec._uid)}')" class="inline-flex items-baseline gap-1.5 text-[11px] text-slate-500 hover:text-purple-700 transition cursor-pointer" title="${escapeHtml(`${dRaw} ${rec.title}${memo ? ` (${memo})` : ''}`)}">
+        <span class="font-mono text-[10.5px] text-slate-400">${escapeHtml(dDisp)}</span>
+        <span>${escapeHtml(cleanSingleLineField(rec.title || '(無題)'))}</span>
       </button>`;
-    }).join('');
+    }).join('<span class="text-slate-300 select-none text-[10px]">/</span>');
 
-    wrap.innerHTML = `<div class="ov-records-bar flex flex-wrap items-center gap-1.5">
-      <span class="px-1.5 py-0.5 rounded-[2px] bg-amber-400/90 text-slate-900 font-mono text-[10px] font-black shrink-0">Record</span>
-      ${spanBadge}
-      <div class="flex flex-wrap items-center gap-1.5">${chipsHtml}</div>
-    </div>`;
+    wrap.innerHTML = `<div class="pb-2.5 sec-divider-b flex flex-wrap items-center gap-x-3 gap-y-1">${itemsHtml}</div>`;
   }
 
   function patchOverviewBadgesAndChipsForCutoff(cutoffM) {

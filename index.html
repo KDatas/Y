@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228090425" />
+  <meta name="app-build-version" content="20261228092242" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228090425';
+    window.__APP_BUILD_VERSION__ = '20261228092242';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -101,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228090425" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228092242" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -714,6 +714,42 @@
           </div>
           <div id="streamTopDurationWrap" class="max-h-64 overflow-y-auto custom-scroll space-y-1 pr-1"></div>
         </div>
+      </div>
+
+      <!-- 3.5段目：ゲームタイトル・企画シリーズ一覧（自動集約 ＋ データ編集で手動調整可） -->
+      <div class="pt-5 sec-divider-t space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">ゲーム・企画シリーズ</h3>
+            <div class="seg-wrap-sm" title="集計対象期間（年をまたぐシリーズも全期間で通算話数を確認できます）">
+              <button type="button" id="stSerScopeBtn-all" onclick="setStreamSeriesPeriodScope('all')" class="seg-sm-on">全期間</button>
+              <button type="button" id="stSerScopeBtn-year" onclick="setStreamSeriesPeriodScope('year')" class="seg-sm-off">対象年のみ</button>
+            </div>
+            <div class="seg-wrap-sm">
+              <button type="button" id="stSerCatBtn-all" onclick="setStreamSeriesCatFilter('all')" class="seg-sm-on">すべて</button>
+              <button type="button" id="stSerCatBtn-game" onclick="setStreamSeriesCatFilter('game')" class="seg-sm-off">ゲーム</button>
+              <button type="button" id="stSerCatBtn-project" onclick="setStreamSeriesCatFilter('project')" class="seg-sm-off">企画</button>
+            </div>
+            <span id="streamSeriesCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10.5px] font-bold font-mono">0シリーズ</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+            <label class="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-500 cursor-pointer select-none mr-1" title="1枠のみの単発ゲーム配信も一覧に含めます">
+              <input id="stSerIncludeSingleChk" type="checkbox" onchange="toggleStreamSeriesIncludeSingle(this.checked)" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+              <span>単発ゲームも含む</span>
+            </label>
+            <input id="stSerSearchInput" type="text" oninput="renderStreamSeriesSection()" placeholder="シリーズ・タイトル検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
+            <select id="stSerSortSelect" onchange="onStreamSeriesSortChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 cursor-pointer focus:outline-none">
+              <option value="hours">合計時間：長い順</option>
+              <option value="count">枠数：多い順</option>
+              <option value="latest">最終配信：新しい順</option>
+              <option value="first">初回配信：古い順</option>
+              <option value="name">シリーズ名順</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="streamSeriesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-96 overflow-y-auto custom-scroll pr-1"></div>
       </div>
 
       <!-- 4段目：配信ログ（検索・ソートを表の右上へ配置） -->
@@ -1338,25 +1374,10 @@
           <span id="embeddedThumbCountBadge" class="hidden px-2 py-0.5 rounded-[3px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-bold"></span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" id="impYoutubeSyncToggleBtn" onclick="toggleImporterYoutubeSyncPanel()" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">YouTube同期</button>
           <button type="button" onclick="saveToProjectFolder()" class="bg-purple-700 hover:bg-purple-800 text-white px-2.5 py-1 rounded-[3px] text-[11px] font-bold shadow-sm cursor-pointer">フォルダ保存（画像分離）</button>
           <button type="button" onclick="exportStateJson()" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">JSON出力</button>
           <button type="button" onclick="reloadHostedDefaultData()" class="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">再読込</button>
         </div>
-      </div>
-
-      <div id="impYoutubeSyncPanel" class="hidden mb-3 p-3 rounded-[4px] bg-purple-50/60 border border-purple-200 space-y-2 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="font-bold text-slate-800">YouTube 3チャンネル一括同期（雪見サブ ／ モノパレ ／ モノパレサブ）</span>
-          <span class="text-[10.5px] text-slate-500">※キー不要の全件一括取得は <span class="font-mono font-bold">YouTubeチャンネル動画を取得.bat</span> を実行</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <input id="ytTabApiKeyInput" type="password" autocomplete="off" placeholder="YouTube Data APIキー（ブラウザ上で全過去動画を取得する場合）" class="flex-1 min-w-[200px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
-          <button type="button" onclick="saveYoutubeTabApiKey()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">キー保存</button>
-          <button type="button" onclick="syncYoutubeChannelsInBrowser('api_all')" class="px-3 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap">3チャンネル全件同期 (API)</button>
-          <button type="button" onclick="syncYoutubeChannelsInBrowser('rss_latest')" class="px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-100/70 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap">新着のみ取得 (RSS)</button>
-        </div>
-        <div id="ytSyncStatusText" class="hidden"></div>
       </div>
 
       <div id="dropZone" class="border border-dashed border-purple-200 rounded-[4px] p-3 text-center cursor-pointer hover:bg-purple-50/40" onclick="document.getElementById('fileInput').click()">
@@ -1479,28 +1500,29 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228090425"></script>
-  <script src="./js/charts.js?v=20261228090425"></script>
-  <script src="./js/sample-data.js?v=20261228090425"></script>
-  <script src="./js/store.js?v=20261228090425"></script>
-  <script src="./js/parser.js?v=20261228090425"></script>
-  <script src="./js/core.js?v=20261228090425"></script>
-  <script src="./js/tabs/overview.js?v=20261228090425"></script>
-  <script src="./js/tabs/event.js?v=20261228090425"></script>
-  <script src="./js/tabs/music.js?v=20261228090425"></script>
-  <script src="./js/tabs/streaming.js?v=20261228090425"></script>
-  <script src="./js/tabs/singing.js?v=20261228090425"></script>
-  <script src="./js/tabs/release.js?v=20261228090425"></script>
-  <script src="./js/tabs/youtube.js?v=20261228090425"></script>
-  <script src="./js/tabs/archive.js?v=20261228090425"></script>
-  <script src="./js/modals.js?v=20261228090425"></script>
-  <script src="./js/tabs/calendar.js?v=20261228090425"></script>
-  <script src="./js/tabs/explorer.js?v=20261228090425"></script>
-  <script src="./js/wrapped.js?v=20261228090425"></script>
-  <script src="./js/wrapped-workload.js?v=20261228090425"></script>
-  <script src="./js/main.js?v=20261228090425"></script>
-  <script src="./js/create-entry.js?v=20261228090425"></script>
-  <script src="./js/router.js?v=20261228090425"></script>
+  <script src="./js/config.js?v=20261228092242"></script>
+  <script src="./js/charts.js?v=20261228092242"></script>
+  <script src="./js/sample-data.js?v=20261228092242"></script>
+  <script src="./js/store.js?v=20261228092242"></script>
+  <script src="./js/parser.js?v=20261228092242"></script>
+  <script src="./js/core.js?v=20261228092242"></script>
+  <script src="./js/tabs/overview.js?v=20261228092242"></script>
+  <script src="./js/tabs/event.js?v=20261228092242"></script>
+  <script src="./js/tabs/music.js?v=20261228092242"></script>
+  <script src="./js/tabs/streaming.js?v=20261228092242"></script>
+  <script src="./js/tabs/singing.js?v=20261228092242"></script>
+  <script src="./js/tabs/release.js?v=20261228092242"></script>
+  <script src="./js/tabs/youtube.js?v=20261228092242"></script>
+  <script src="./js/tabs/archive.js?v=20261228092242"></script>
+  <script src="./js/modals.js?v=20261228092242"></script>
+  <script src="./js/tabs/calendar.js?v=20261228092242"></script>
+  <script src="./js/tabs/explorer.js?v=20261228092242"></script>
+  <script src="./js/wrapped.js?v=20261228092242"></script>
+  <script src="./js/wrapped-workload.js?v=20261228092242"></script>
+  <script src="./js/main.js?v=20261228092242"></script>
+  <script src="./js/stream-series.js?v=20261228092242"></script>
+  <script src="./js/create-entry.js?v=20261228092242"></script>
+  <script src="./js/router.js?v=20261228092242"></script>
   <script>
     (function () {
       try {

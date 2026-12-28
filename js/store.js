@@ -18,6 +18,7 @@ let appData = {
   records: sampleDefault.records || [],
   youtubeVideos: sampleDefault.youtubeVideos || [],
   songMeta: {},
+  streamSeriesMeta: {},
   ignoredVariants: { song: [], collab: [], credit: [] }
 };
 
@@ -67,7 +68,6 @@ let ytMonthFilter = 'all';
 let ytViewMode = 'gallery';          // 'gallery' | 'list'
 let ytGalleryCols = 5;               // 4 (大) | 5 (中) | 6 (小)
 let ytShowExcluded = false;          // 除外チェック済み動画も表示するか
-let ytSyncPanelOpen = false;         // データ管理内のYouTube同期パネル開閉
 let archiveInsightMode = 'pace';     // 'pace' | 'records' | 'repertoire' | 'milestone'
 let fairCompareEnabled = false;      // 同月時点（1〜N月）フェア比較スイッチ（比較・年間推移・Record連動）
 let fairCompareMonth = 0;            // 0 = 自動（基準年の最新記録月 / 全12ヶ月記録済時は上半期6月）, 1〜11 = 指定月
@@ -120,7 +120,8 @@ function computeLoadedDataSignature(dataObj) {
     return `${k}:${arr.length}:${exclCnt}:${maxSk}`;
   });
   const smCnt = (dataObj.songMeta && typeof dataObj.songMeta === 'object') ? Object.keys(dataObj.songMeta).length : 0;
-  return `${parts.join('|')}|sm:${smCnt}`;
+  const ssmCnt = (dataObj.streamSeriesMeta && typeof dataObj.streamSeriesMeta === 'object') ? Object.keys(dataObj.streamSeriesMeta).length : 0;
+  return `${parts.join('|')}|sm:${smCnt}|ssm:${ssmCnt}`;
 }
 
 function saveStateToLocal(isUserEdit = false) {
@@ -169,6 +170,7 @@ function loadStateFromLocal() {
         records: parsed.records || [],
         youtubeVideos: parsed.youtubeVideos || [],
         songMeta: parsed.songMeta || {},
+        streamSeriesMeta: parsed.streamSeriesMeta || {},
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
@@ -420,6 +422,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       records: parsed.records || [],
       youtubeVideos: parsed.youtubeVideos || [],
       songMeta: parsed.songMeta || {},
+      streamSeriesMeta: parsed.streamSeriesMeta || {},
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);
