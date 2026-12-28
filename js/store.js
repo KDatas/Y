@@ -129,8 +129,25 @@ function computeLoadedDataSignature(dataObj) {
     return `${k}:${arr.length}:${exclCnt}:${urlCnt}:${urlChecksum.toString(36)}:${maxSk}`;
   });
   const smCnt = (dataObj.songMeta && typeof dataObj.songMeta === 'object') ? Object.keys(dataObj.songMeta).length : 0;
-  const ssmCnt = (dataObj.streamSeriesMeta && typeof dataObj.streamSeriesMeta === 'object') ? Object.keys(dataObj.streamSeriesMeta).length : 0;
-  return `${parts.join('|')}|sm:${smCnt}|ssm:${ssmCnt}`;
+  let ssmSig = '0';
+  if (dataObj.streamSeriesMeta && typeof dataObj.streamSeriesMeta === 'object') {
+    const keys = Object.keys(dataObj.streamSeriesMeta).sort();
+    let h = keys.length;
+    keys.forEach(k => {
+      const m = dataObj.streamSeriesMeta[k] || {};
+      const s = `${k}:${m.hidden ? 1 : 0}:${m.category || ''}:${m.renamedTo || ''}`;
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    });
+    ssmSig = `${keys.length}_${h.toString(36)}`;
+  }
+  let serExclCnt = 0;
+  let serManualCnt = 0;
+  (Array.isArray(dataObj.streams) ? dataObj.streams : []).forEach(s => {
+    if (!s) return;
+    if (s.seriesExcluded) serExclCnt += 1;
+    if (s.series) serManualCnt += 1;
+  });
+  return `${parts.join('|')}|sm:${smCnt}|ssm:${ssmSig}:${serExclCnt}:${serManualCnt}`;
 }
 
 function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {

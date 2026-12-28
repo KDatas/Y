@@ -452,6 +452,221 @@ function renameOrUpdateStreamSeriesGroup(oldName, newName, newCategory) {
   return Math.max(1, updatedCount);
 }
 
+// 複数シリーズの一括削除（シリーズ一覧からの除外・配信ログ自体は保持）
+function excludeStreamSeriesGroups(seriesNames, yearLimit = 'all') {
+  const names = Array.isArray(seriesNames)
+    ? seriesNames.map(cleanSingleLineField).filter(Boolean)
+    : [];
+  if (!names.length) return { seriesCount: 0, streamCount: 0 };
+
+  const targetKeys = new Set(names.map(n => normalizeSeriesCompareKey(n) || n));
+  const metaStore = ensureStreamSeriesMetaStore();
+  const fullCatalog = buildStreamSeriesCatalog({ scope: 'all', includeSingle: true });
+
+  let affectedSeries = 0;
+  let affectedStreams = 0;
+  const limitYearNum = (yearLimit && yearLimit !== 'all') ? Number(yearLimit) : null;
+
+  fullCatalog.forEach(grp => {
+    const gk = grp.key || normalizeSeriesCompareKey(grp.name) || grp.name;
+    if (!targetKeys.has(gk) && !names.includes(grp.name)) return;
+
+    const targetStreams = limitYearNum
+      ? (grp.rawStreams || []).filter(s => s && Number(s.year) === limitYearNum)
+      : (grp.rawStreams || []);
+    if (!targetStreams.length) return;
+
+    affectedSeries += 1;
+    // 全期間対象（またはグループ全枠が対象）の場合はシリーズ名メタ自体も hidden にして再発を防止
+    if (!limitYearNum || targetStreams.length === (grp.rawStreams || []).length) {
+      if (!metaStore[grp.name]) metaStore[grp.name] = {};
+      metaStore[grp.name].hidden = true;
+      Object.keys(metaStore).forEach(k => {
+        const m = metaStore[k];
+        if (m && (normalizeSeriesCompareKey(k) === gk || (m.renamedTo && normalizeSeriesCompareKey(m.renamedTo) === gk))) {
+          m.hidden = true;
+        }
+      });
+    }
+
+    targetStreams.forEach(s => {
+      if (!s) return;
+      const cand = inferAutoStreamSeriesCandidate(s);
+      if (!limitYearNum && cand && cand.name) {
+        if (!metaStore[cand.name]) metaStore[cand.name] = {};
+        metaStore[cand.name].hidden = true;
+      }
+      delete s.series;
+      delete s.seriesCat;
+      if (!s.seriesExcluded) {
+        s.seriesExcluded = true;
+      }
+      affectedStreams += 1;
+    });
+  });
+
+  // カタログ外の名前指定があった場合のフォールバック
+  names.forEach(nm => {
+    if (!metaStore[nm]) metaStore[nm] = {};
+    if (!limitYearNum) metaStore[nm].hidden = true;
+  });
+
+  return { seriesCount: affectedSeries || names.length, streamCount: affectedStreams };
+}
+
+// 複数シリーズの1シリーズへの一括統合・改名
+function mergeMultipleStreamSeriesGroups(sourceNames, targetName, targetCategory = '') {
+  const dst = cleanSingleLineField(targetName || '');
+  const srcs = Array.isArray(sourceNames) ? sourceNames.map(cleanSingleLineField).filter(Boolean) : [];
+  if (!dst || !srcs.length) return 0;
+  const metaStore = ensureStreamSeriesMetaStore();
+  if (!metaStore[dst]) metaStore[dst] = {};
+  delete metaStore[dst].hidden;
+  if (targetCategory === 'game' || targetCategory === 'project') {
+    metaStore[dst].category = targetCategory;
+  }
+  let totalUpdated = 0;
+  srcs.forEach(src => {
+    totalUpdated += renameOrUpdateStreamSeriesGroup(src, dst, targetCategory);
+  });
+  return Math.max(1, totalUpdated);
+}
+
+// 複数シリーズの区分（ゲーム ⇄ 企画）一括変更
+function bulkUpdateStreamSeriesCategory(seriesNames, newCategory) {
+  if (newCategory !== 'game' && newCategory !== 'project') return 0;
+  const srcs = Array.isArray(seriesNames) ? seriesNames.map(cleanSingleLineField).filter(Boolean) : [];
+  if (!srcs.length) return 0;
+  let totalUpdated = 0;
+  srcs.forEach(nm => {
+    totalUpdated += renameOrUpdateStreamSeriesGroup(nm, nm, newCategory);
+  });
+  return Math.max(1, totalUpdated);
+}
+
+// 削除・除外済みのシリーズ／単発固定枠を一覧化（復元用）
+function buildExcludedStreamSeriesSummaryList(yearFilter = 'all') {
+  const rawStreams = (appData && Array.isArray(appData.streams)) ? appData.streams : [];
+  const metaStore = ensureStreamSeriesMetaStore();
+  const limitYear = (yearFilter && yearFilter !== 'all') ? Number(yearFilter) : null;
+  const groupsMap = new Map();
+
+  const ensureGrp = (key, name, cat) => {
+    if (!groupsMap.has(key)) {
+      groupsMap.set(key, {
+        key,
+        name,
+        category: cat === 'game' ? 'game' : 'project',
+        streams: [],
+        metaKeys: new Set(),
+        latestSortKey: '',
+        latestDateStr: '',
+        firstDateStr: ''
+      });
+    }
+    return groupsMap.get(key);
+  };
+
+  // 1) hidden フラグ付きの streamSeriesMeta エントリ
+  const hiddenNormToName = new Map();
+  Object.keys(metaStore).forEach(k => {
+    const m = metaStore[k];
+    if (m && m.hidden) {
+      const disp = cleanSingleLineField(m.renamedTo || k) || k;
+      const nk = normalizeSeriesCompareKey(disp) || disp;
+      hiddenNormToName.set(nk, disp);
+      const g = ensureGrp(nk, disp, m.category || 'project');
+      g.metaKeys.add(k);
+      g.metaKeys.add(disp);
+    }
+  });
+
+  // 2) seriesExcluded === true または hidden メタに該当する配信枠
+  rawStreams.forEach(s => {
+    if (!s || s.isError) return;
+    if (limitYear && Number(s.year) !== limitYear) return;
+    const cand = inferAutoStreamSeriesCandidate(s);
+    const manualName = cleanSingleLineField(s.series || '');
+    const baseName = manualName || (cand && cand.name) || '';
+    const baseMeta = baseName ? (metaStore[baseName] || {}) : {};
+    const effName = cleanSingleLineField(baseMeta.renamedTo || baseName) || baseName;
+    const effKey = effName ? (normalizeSeriesCompareKey(effName) || effName) : '';
+    const isMetaHidden = !!(
+      (baseName && metaStore[baseName] && metaStore[baseName].hidden) ||
+      (effName && metaStore[effName] && metaStore[effName].hidden) ||
+      (effKey && hiddenNormToName.has(effKey))
+    );
+
+    if (!s.seriesExcluded && !isMetaHidden) return;
+
+    const dispName = effName || cleanSingleLineField(s.title || '(無題)');
+    const gk = effKey || `uid_${s._uid}`;
+    const defCat = (cand && cand.category) || ((Array.isArray(s.tags) && s.tags.includes('ゲーム')) ? 'game' : 'project');
+    const g = ensureGrp(gk, dispName, baseMeta.category || defCat);
+    if (baseName) g.metaKeys.add(baseName);
+    if (effName) g.metaKeys.add(effName);
+    g.streams.push(s);
+  });
+
+  const out = [];
+  groupsMap.forEach(g => {
+    if (limitYear && g.streams.length === 0) return;
+    if (g.streams.length === 0 && g.metaKeys.size === 0) return;
+    g.streams.sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+    if (g.streams.length > 0) {
+      g.firstDateStr = String(g.streams[0].dateStr || '').split(' ')[0];
+      const last = g.streams[g.streams.length - 1];
+      g.latestDateStr = String(last.dateStr || '').split(' ')[0];
+      g.latestSortKey = String(last.sortKey || '');
+    }
+    g.episodeCount = g.streams.length;
+    g.totalSeconds = g.streams.reduce((acc, s) => acc + getStreamSeconds(s), 0);
+    g.searchHay = `${g.name} ${g.streams.map(s => `${s.title || ''} ${s.dateStr || ''}`).join(' ')}`.normalize('NFKC').toLowerCase();
+    out.push(g);
+  });
+
+  out.sort((a, b) => String(b.latestSortKey || '').localeCompare(String(a.latestSortKey || '')) || a.name.localeCompare(b.name, 'ja'));
+  return out;
+}
+
+// 削除・除外済みシリーズの復元
+function restoreExcludedStreamSeriesGroups(groupKeys, yearFilter = 'all') {
+  const keySet = new Set(Array.isArray(groupKeys) ? groupKeys : []);
+  if (!keySet.size) return 0;
+  const metaStore = ensureStreamSeriesMetaStore();
+  const list = buildExcludedStreamSeriesSummaryList(yearFilter);
+  let restoredStreams = 0;
+
+  list.forEach(g => {
+    if (!keySet.has(g.key)) return;
+    g.metaKeys.forEach(mk => {
+      if (metaStore[mk]) delete metaStore[mk].hidden;
+    });
+    Object.keys(metaStore).forEach(k => {
+      const m = metaStore[k];
+      if (!m || !m.hidden) return;
+      const disp = cleanSingleLineField(m.renamedTo || k) || k;
+      if ((normalizeSeriesCompareKey(disp) || disp) === g.key || (normalizeSeriesCompareKey(k) || k) === g.key) {
+        delete m.hidden;
+      }
+    });
+    g.streams.forEach(s => {
+      if (s && s.seriesExcluded) {
+        delete s.seriesExcluded;
+      }
+      restoredStreams += 1;
+    });
+  });
+
+  return Math.max(1, restoredStreams);
+}
+
+function openStreamSeriesBulkManager() {
+  if (typeof window.openManageEditModal === 'function') {
+    window.openManageEditModal('stream', false, { openSeriesManager: true });
+  }
+}
+
 // -------------------------------------------------------------------------
 // 配信タブ内「ゲーム・企画シリーズ」UI描画＆話数一覧モーダル
 // -------------------------------------------------------------------------
