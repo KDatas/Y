@@ -580,7 +580,8 @@ html.dark .mv-thumb-fallback {
   border-radius: 1rem;
   box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
 }
-#calExportCanvas {
+#calExportCanvas,
+.cal-exp-page-canvas {
   max-width: 100%;
   max-height: 70vh;
   width: auto;
@@ -2204,4 +2205,95 @@ html.dark .cal-today-num-pill {
 }
 td.cal-cell-today-pulse {
   animation: calTodayPulseAnim 1.25s ease-out;
+}
+
+/* Result 一括出力（複数月・年一括・出力項目チェックピル） */
+.cal-exp-type-chk-on,
+.cal-exp-type-chk-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  padding: 4px 8.5px;
+  border-radius: 3px !important;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.cal-exp-type-chk-on {
+  color: #ffffff;
+  background-color: #7c5cc4;
+  border: 1px solid #6b4cb3;
+}
+.cal-exp-type-chk-on:hover {
+  background-color: #6848b0;
+}
+.cal-exp-type-chk-off {
+  color: #475569;
+  background-color: #ffffff;
+  border: 1px solid #ddd6fe;
+}
+.cal-exp-type-chk-off:hover {
+  color: #5b21b6;
+  background-color: #f5f3ff;
+}
+html.dark .cal-exp-type-chk-on {
+  color: #ffffff !important;
+  background-color: #7e22ce !important;
+  border-color: #a855f7 !important;
+}
+html.dark .cal-exp-type-chk-off {
+  color: #cbd5e1 !important;
+  background-color: #1e1836 !important;
+  border-color: #3f3163 !important;
+}
+html.dark .cal-exp-type-chk-off:hover {
+  color: #f3e8ff !important;
+  background-color: #2a214a !important;
+}
+
+.cal-exp-batch-btn-on,
+.cal-exp-batch-btn-off {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
+  border-radius: 4px !important;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+.cal-exp-batch-btn-on {
+  color: #ffffff;
+  background-color: #7c5cc4;
+  border: 1px solid #6b4cb3;
+}
+.cal-exp-batch-btn-on:hover {
+  background-color: #6848b0;
+}
+.cal-exp-batch-btn-off {
+  color: #5b21b6;
+  background-color: #ffffff;
+  border: 1px solid #d8b4fe;
+}
+.cal-exp-batch-btn-off:hover {
+  background-color: #f3e8ff;
+}
+html.dark .cal-exp-batch-btn-on {
+  color: #ffffff !important;
+  background-color: #7e22ce !important;
+  border-color: #a855f7 !important;
+}
+html.dark .cal-exp-batch-btn-off {
+  color: #e9d5ff !important;
+  background-color: #1e1836 !important;
+  border-color: #4c3a75 !important;
+}
+html.dark .cal-exp-batch-btn-off:hover {
+  background-color: #2c224f !important;
 }

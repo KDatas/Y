@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228204218" />
+  <meta name="app-build-version" content="20261228205732" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228204218';
+    window.__APP_BUILD_VERSION__ = '20261228205732';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228204218" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228205732" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1488,18 +1488,44 @@
             </select>
           </div>
 
-          <!-- カレンダー書き出し選択時の上部年月・形式切替 -->
+          <!-- カレンダー・一括書き出し選択時の上部年月（複数月・年一括対応）・形式切替 -->
           <div id="wrScheduleHeaderControls" class="hidden inline-flex flex-wrap items-center gap-2">
             <div class="seg-wrap-sm">
               <button type="button" id="calExpModeBtn-image" onclick="setCalExpMode('image')" class="seg-sm-on">画像 / PDF</button>
               <button type="button" id="calExpModeBtn-text" onclick="setCalExpMode('text')" class="seg-sm-off">テキスト</button>
             </div>
-            <div class="inline-flex items-center gap-0.5 bg-white border border-purple-200 rounded-[4px] px-1 py-0.5">
-              <button type="button" onclick="calExpChangeMonth(-1)" class="w-6 h-6 rounded hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="前月">◀</button>
-              <select id="calExpYearSelect" onchange="onCalExpYearMonthSelectChange()" class="px-1 py-0.5 bg-transparent text-xs font-bold text-purple-900 cursor-pointer focus:outline-none"></select>
-              <select id="calExpMonthSelect" onchange="onCalExpYearMonthSelectChange()" class="px-1 py-0.5 bg-transparent text-xs font-bold text-purple-900 cursor-pointer focus:outline-none"></select>
-              <button type="button" onclick="calExpChangeMonth(1)" class="w-6 h-6 rounded hover:bg-purple-50 text-purple-800 font-bold text-xs flex items-center justify-center cursor-pointer" title="翌月">▶</button>
+
+            <div class="inline-flex items-center gap-1 bg-white border border-purple-200 rounded-[4px] px-1.5 py-0.5">
+              <select id="calExpYearSelect" onchange="onCalExpYearSelectChange()" class="px-1 py-0.5 bg-transparent text-xs font-bold text-purple-900 cursor-pointer focus:outline-none"></select>
+              <span class="text-slate-300 text-xs select-none">|</span>
+              <button type="button" onclick="calExpChangeMonth(-1)" class="w-5 h-5 rounded hover:bg-purple-50 text-purple-800 font-bold text-[11px] flex items-center justify-center cursor-pointer" title="前月（単月選択へ切替）">◀</button>
+              <div id="calExpMonthPickerWrap" class="relative">
+                <button type="button" id="calExpMonthPickerBtn" onclick="toggleCalExpMonthMenu(event)" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-purple-50 text-xs font-bold text-purple-900 cursor-pointer whitespace-nowrap" title="出力する月を選択（複数月の同時選択可）">
+                  <span id="calExpMonthPickerBtnText">12月</span>
+                  <span class="text-[9px] opacity-70">▾</span>
+                </button>
+                <div id="calExpMonthPickerMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-white border border-purple-200 rounded-xl shadow-2xl z-50 p-2.5 text-slate-800" onclick="event.stopPropagation()">
+                  <div class="flex flex-wrap items-center justify-between gap-1 pb-2 mb-2 border-b border-slate-100 text-[10.5px]">
+                    <span class="font-bold text-slate-400">複数月を選択可</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onclick="selectCalExpRecordedMonths()" class="font-bold text-purple-700 hover:underline cursor-pointer">記録月すべて</button>
+                      <button type="button" onclick="selectAllCalExpMonths()" class="font-bold text-purple-700 hover:underline cursor-pointer">全12ヶ月</button>
+                      <button type="button" onclick="resetCalExpToSingleMonth()" class="font-bold text-slate-500 hover:text-rose-600 cursor-pointer">単月</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 pb-2 mb-2 border-b border-slate-100 text-[10px]">
+                    <span class="font-bold text-slate-400">期間プリセット:</span>
+                    <button type="button" onclick="selectCalExpHalfYear(1)" class="px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold cursor-pointer">上半期 (1〜6月)</button>
+                    <button type="button" onclick="selectCalExpHalfYear(2)" class="px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold cursor-pointer">下半期 (7〜12月)</button>
+                  </div>
+                  <div id="calExpMonthCheckGrid" class="grid grid-cols-3 gap-1 text-[11px]"></div>
+                </div>
+              </div>
+              <button type="button" onclick="calExpChangeMonth(1)" class="w-5 h-5 rounded hover:bg-purple-50 text-purple-800 font-bold text-[11px] flex items-center justify-center cursor-pointer" title="翌月（単月選択へ切替）">▶</button>
             </div>
+
+            <button type="button" id="calExpFullYearBtn" onclick="toggleCalExpFullYearBatch()" class="cal-exp-batch-btn-off" title="その年の記録がある全月を一括選択／単月表示に切り替え">年一括</button>
+
             <span id="calExpFilterStatusBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-100 text-purple-800 border border-purple-200/80 text-[10.5px] font-bold"></span>
             <span id="calExpItemCountText" class="font-mono text-[11px] font-bold text-slate-500">0件</span>
           </div>
@@ -1534,18 +1560,22 @@
         </div>
       </div>
 
-      <!-- ペイン2：月間カレンダー書き出し（カレンダーA4横 ／ 一覧A4縦 ／ JPG・PNG・PDF・テキスト） -->
+      <!-- ペイン2：月別・一括出力（カレンダー ／ 一覧 ／ 年間推移 の同時・複数月一括出力対応） -->
       <div id="wrScheduleBodyPane" class="hidden flex-1 min-h-0 flex flex-col">
         <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
           <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+            <!-- 出力項目（複数同時選択可：カレンダー / 一覧 / 年間推移） -->
+            <div class="inline-flex flex-wrap items-center gap-1" title="出力する項目を選択（複数チェックしてまとめて一括出力できます）">
+              <button type="button" id="calExpTypeBtn-grid" onclick="toggleCalExpContentType('grid')" class="cal-exp-type-chk-on"><span id="calExpTypeMark-grid">☑</span><span>カレンダー</span></button>
+              <button type="button" id="calExpTypeBtn-list" onclick="toggleCalExpContentType('list')" class="cal-exp-type-chk-off"><span id="calExpTypeMark-list">☐</span><span>一覧</span></button>
+              <button type="button" id="calExpTypeBtn-trend" onclick="toggleCalExpContentType('trend')" class="cal-exp-type-chk-off"><span id="calExpTypeMark-trend">☐</span><span>年間推移</span></button>
+              <button type="button" id="calExpTypeAllBtn" onclick="selectAllCalExpContentTypes()" class="px-1.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="カレンダー・一覧・年間推移をすべて選択">全種</button>
+            </div>
+
             <div id="calExpImageControls" class="flex flex-wrap items-center gap-2">
-              <div class="seg-wrap">
-                <button type="button" id="calExpLayoutBtn-grid" onclick="setCalExpImgLayout('grid')" class="seg-btn-on">カレンダー</button>
-                <button type="button" id="calExpLayoutBtn-list" onclick="setCalExpImgLayout('list')" class="seg-btn-off">一覧</button>
-              </div>
-              <div class="seg-wrap">
-                <button type="button" id="calExpThemeBtn-light" onclick="setCalExpTheme('light')" class="seg-btn-on">Light</button>
-                <button type="button" id="calExpThemeBtn-dark" onclick="setCalExpTheme('dark')" class="seg-btn-off">Dark</button>
+              <div class="seg-wrap-sm">
+                <button type="button" id="calExpThemeBtn-light" onclick="setCalExpTheme('light')" class="seg-sm-on">Light</button>
+                <button type="button" id="calExpThemeBtn-dark" onclick="setCalExpTheme('dark')" class="seg-sm-off">Dark</button>
               </div>
               <div class="seg-wrap-sm" title="画像出力・プレビュー比率の切替（可変 ／ A4 ／ 16:9ワイド。PDF保存時は常にA4固定で出力）">
                 <button type="button" id="calExpSizeBtn-auto" onclick="setCalExpPreviewSize('auto')" class="seg-sm-on">可変</button>
@@ -1562,7 +1592,7 @@
               </div>
             </div>
 
-            <div class="inline-flex flex-wrap items-center gap-2.5 text-[11px] font-bold text-slate-600 pl-1">
+            <div class="inline-flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600 pl-0.5">
               <label class="inline-flex items-center gap-1 cursor-pointer select-none">
                 <input id="calExpOptTime" type="checkbox" checked onchange="toggleCalExpOption('time', this.checked)" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>時刻</span>
@@ -1577,14 +1607,14 @@
               </label>
             </div>
 
-            <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="カスタム見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-40 sm:w-52" />
+            <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
           </div>
 
           <div id="calExpImageActionBtns" class="flex flex-wrap items-center gap-1.5 shrink-0">
-            <button type="button" onclick="copyCalExportImage()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap">コピー</button>
-            <button type="button" onclick="downloadCalExportJpg()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="JPG画像として保存（可変プレビュー時は内容に応じたサイズ）">JPG保存</button>
-            <button type="button" onclick="downloadCalExportPng()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="PNG画像として保存（可変プレビュー時は内容に応じたサイズ）">PNG保存</button>
-            <button type="button" onclick="downloadCalExportPdf()" class="px-3 py-1.5 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap" title="カレンダーはA4横・一覧はA4縦の固定サイズでPDF出力"><span id="calExpPdfBtnText">PDF保存 (A4横)</span></button>
+            <button type="button" onclick="copyCalExportImage()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="先頭ページの画像をクリップボードにコピー">コピー</button>
+            <button type="button" onclick="downloadCalExportJpg()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="JPG画像として保存（複数ページ時はZIPで一括保存）"><span id="calExpJpgBtnText">JPG保存</span></button>
+            <button type="button" onclick="downloadCalExportPng()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="PNG画像として保存（複数ページ時はZIPで一括保存）"><span id="calExpPngBtnText">PNG保存</span></button>
+            <button type="button" onclick="downloadCalExportPdf()" class="px-3 py-1.5 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap" title="選択した全ページを1つのPDFファイルにまとめて保存（カレンダー・年間推移＝A4横、一覧＝A4縦）"><span id="calExpPdfBtnText">PDF保存 (A4横)</span></button>
           </div>
 
           <div id="calExpTextActionBtns" class="hidden flex items-center gap-1.5 shrink-0">
@@ -1594,7 +1624,9 @@
         </div>
 
         <div id="calExpImagePreviewWrap" class="p-3 sm:p-4 overflow-auto custom-scroll flex-1 flex bg-slate-900/5">
-          <canvas id="calExportCanvas" class="m-auto"></canvas>
+          <div id="calExpPagesListWrap" class="m-auto w-full flex flex-col items-center gap-5">
+            <canvas id="calExportCanvas" class="m-auto"></canvas>
+          </div>
         </div>
 
         <div id="calExpTextPreviewWrap" class="hidden p-3 sm:p-4 flex-1 flex flex-col bg-slate-50/50">
@@ -1624,30 +1656,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228204218"></script>
-  <script src="./js/charts.js?v=20261228204218"></script>
-  <script src="./js/sample-data.js?v=20261228204218"></script>
-  <script src="./js/store.js?v=20261228204218"></script>
-  <script src="./js/parser.js?v=20261228204218"></script>
-  <script src="./js/core.js?v=20261228204218"></script>
-  <script src="./js/tabs/overview.js?v=20261228204218"></script>
-  <script src="./js/tabs/event.js?v=20261228204218"></script>
-  <script src="./js/tabs/music.js?v=20261228204218"></script>
-  <script src="./js/tabs/streaming.js?v=20261228204218"></script>
-  <script src="./js/tabs/singing.js?v=20261228204218"></script>
-  <script src="./js/tabs/release.js?v=20261228204218"></script>
-  <script src="./js/tabs/youtube.js?v=20261228204218"></script>
-  <script src="./js/tabs/archive.js?v=20261228204218"></script>
-  <script src="./js/modals.js?v=20261228204218"></script>
-  <script src="./js/tabs/calendar.js?v=20261228204218"></script>
-  <script src="./js/tabs/explorer.js?v=20261228204218"></script>
-  <script src="./js/wrapped.js?v=20261228204218"></script>
-  <script src="./js/wrapped-workload.js?v=20261228204218"></script>
-  <script src="./js/cal-export.js?v=20261228204218"></script>
-  <script src="./js/main.js?v=20261228204218"></script>
-  <script src="./js/stream-series.js?v=20261228204218"></script>
-  <script src="./js/create-entry.js?v=20261228204218"></script>
-  <script src="./js/router.js?v=20261228204218"></script>
+  <script src="./js/config.js?v=20261228205732"></script>
+  <script src="./js/charts.js?v=20261228205732"></script>
+  <script src="./js/sample-data.js?v=20261228205732"></script>
+  <script src="./js/store.js?v=20261228205732"></script>
+  <script src="./js/parser.js?v=20261228205732"></script>
+  <script src="./js/core.js?v=20261228205732"></script>
+  <script src="./js/tabs/overview.js?v=20261228205732"></script>
+  <script src="./js/tabs/event.js?v=20261228205732"></script>
+  <script src="./js/tabs/music.js?v=20261228205732"></script>
+  <script src="./js/tabs/streaming.js?v=20261228205732"></script>
+  <script src="./js/tabs/singing.js?v=20261228205732"></script>
+  <script src="./js/tabs/release.js?v=20261228205732"></script>
+  <script src="./js/tabs/youtube.js?v=20261228205732"></script>
+  <script src="./js/tabs/archive.js?v=20261228205732"></script>
+  <script src="./js/modals.js?v=20261228205732"></script>
+  <script src="./js/tabs/calendar.js?v=20261228205732"></script>
+  <script src="./js/tabs/explorer.js?v=20261228205732"></script>
+  <script src="./js/wrapped.js?v=20261228205732"></script>
+  <script src="./js/wrapped-workload.js?v=20261228205732"></script>
+  <script src="./js/cal-export.js?v=20261228205732"></script>
+  <script src="./js/main.js?v=20261228205732"></script>
+  <script src="./js/stream-series.js?v=20261228205732"></script>
+  <script src="./js/create-entry.js?v=20261228205732"></script>
+  <script src="./js/router.js?v=20261228205732"></script>
   <script>
     (function () {
       try {
