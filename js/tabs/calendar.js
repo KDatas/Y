@@ -1648,16 +1648,28 @@ function openAutoCalDayModal(dateKey) {
                 ${renderColoredBadge(it.typeSub || it.sub, meta.color)}
                 ${it.collabRaw ? renderCollabPartnerBadge(it.collabRaw) : ''}`}
                 ${(() => {
-                  if (it.source === 'stream' && it.raw && typeof getStreamLinkedSetlist === 'function') {
-                    const sl = getStreamLinkedSetlist(it.raw);
-                    if (sl.length > 0) {
-                      return `<button type="button" onclick="event.stopPropagation(); openStreamSetlistModal('${escapeJsAttr(it.raw._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`;
+                  const btns = [];
+                  if (it.source === 'stream' && it.raw) {
+                    const arcUrl = typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(it.raw) : String(it.raw.url || '').trim();
+                    if (arcUrl) {
+                      btns.push(`<a href="${escapeHtml(arcUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition whitespace-nowrap">アーカイブ ↗</a>`);
                     }
+                    if (typeof getStreamLinkedSetlist === 'function') {
+                      const sl = getStreamLinkedSetlist(it.raw);
+                      if (sl.length > 0) {
+                        btns.push(`<button type="button" onclick="event.stopPropagation(); openStreamSetlistModal('${escapeJsAttr(it.raw._uid)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`);
+                      }
+                    }
+                    return btns.join('');
                   } else if (it.source === 'event' && it.raw && typeof getEventLinkedSetlistByDate === 'function') {
+                    if (String(it.raw.url || '').trim()) {
+                      btns.push(`<a href="${escapeHtml(String(it.raw.url).trim())}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition whitespace-nowrap">詳細リンク ↗</a>`);
+                    }
                     const sl = getEventLinkedSetlistByDate(it.raw.dateStr, it.raw);
                     if (sl.length > 0) {
-                      return `<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${escapeJsAttr(it.raw.dateStr)}', '${escapeJsAttr(cleanTitle)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`;
+                      btns.push(`<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${escapeJsAttr(it.raw.dateStr)}', '${escapeJsAttr(cleanTitle)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`);
                     }
+                    return btns.join('');
                   } else if (it.source === 'release' && it.raw && typeof openSingleReleaseModal === 'function') {
                     const trs = getReleaseEffectiveTracks(it.raw);
                     if (trs.length > 0) {

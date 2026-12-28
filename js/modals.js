@@ -69,6 +69,10 @@ function findRecordForLightbox(recordUid, src, linkUrl) {
     if (sv) return { kind: 'short', item: sv };
     const yv = (appData.youtubeVideos || []).find(x => x && String(x.url || '').trim() === linkUrl);
     if (yv) return { kind: 'youtube', item: yv };
+    const st = (appData.streams || []).find(x => x && String(x.url || '').trim() === linkUrl);
+    if (st) return { kind: 'stream', item: st };
+    const ev = (appData.events || []).find(x => x && String(x.url || '').trim() === linkUrl);
+    if (ev) return { kind: 'event', item: ev };
   }
   if (src) {
     const st = (appData.streams || []).find(x => x && String(x.thumb || '').trim() === src);
@@ -168,10 +172,17 @@ function buildLightboxCreditsHtml(found) {
       extraHtml = `<div class="pt-2 border-t border-white/10 space-y-1 text-[11px]">
         <div class="font-bold text-purple-300">🔗 リンク配信（${grp.length}枠連結 ／ 合計 ${formatSecondsHMS(totSec)}）</div>
         <div class="space-y-0.5 text-slate-300">
-          ${grp.map((s, idx) => `<div class="flex items-center justify-between gap-2 ${s._uid === item._uid ? 'text-white font-semibold' : 'opacity-80'}">
-            <span class="truncate">${idx + 1}. ${escapeHtml(s.dateStr)} ${escapeHtml(normalizeOneLineText(s.title))}${s.isError ? ' (回数除外)' : ''}</span>
-            <span class="font-mono shrink-0">${formatSecondsHMS(getStreamSeconds(s))}</span>
-          </div>`).join('')}
+          ${grp.map((s, idx) => {
+            const pUrl = String((s && s.url) || '').trim();
+            const pLabel = `${idx + 1}. ${escapeHtml(s.dateStr)} ${escapeHtml(normalizeOneLineText(s.title))}${s.isError ? ' (回数除外)' : ''}`;
+            const pInner = pUrl
+              ? `<a href="${escapeHtml(pUrl)}" target="_blank" rel="noopener noreferrer" class="truncate text-purple-200 hover:text-white hover:underline">${pLabel} <span class="text-[10px]">↗</span></a>`
+              : `<span class="truncate">${pLabel}</span>`;
+            return `<div class="flex items-center justify-between gap-2 ${s._uid === item._uid ? 'text-white font-semibold' : 'opacity-85'}">
+              ${pInner}
+              <span class="font-mono shrink-0">${formatSecondsHMS(getStreamSeconds(s))}</span>
+            </div>`;
+          }).join('')}
         </div>
       </div>`;
     }
@@ -335,11 +346,27 @@ function openImageLightbox(src, caption = '', linkUrl = '', recordUid = '') {
     extraEl.classList.toggle('hidden', !extraHtml);
   }
 
+  let effectiveLinkUrl = String(linkUrl || '').trim();
+  if (!effectiveLinkUrl && found && found.item) {
+    if (found.kind === 'stream' && typeof resolveStreamArchiveUrl === 'function') {
+      effectiveLinkUrl = resolveStreamArchiveUrl(found.item);
+    } else if (found.item.url) {
+      effectiveLinkUrl = String(found.item.url).trim();
+    }
+  }
   const linkEl = document.getElementById('imageLightboxLink');
   if (linkEl) {
-    if (linkUrl) {
-      linkEl.href = linkUrl;
-      linkEl.textContent = (found && found.kind === 'release') ? '特設・配信を開く ↗' : ((found && (found.kind === 'record' || found.kind === 'notice')) ? '関連リンクを開く ↗' : '動画を開く ↗');
+    if (effectiveLinkUrl) {
+      linkEl.href = effectiveLinkUrl;
+      if (found && found.kind === 'stream') {
+        linkEl.textContent = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(effectiveLinkUrl) : '配信を開く ↗';
+      } else if (found && found.kind === 'release') {
+        linkEl.textContent = '特設・配信を開く ↗';
+      } else if (found && (found.kind === 'record' || found.kind === 'notice' || found.kind === 'event')) {
+        linkEl.textContent = '関連リンクを開く ↗';
+      } else {
+        linkEl.textContent = '動画を開く ↗';
+      }
       linkEl.classList.remove('hidden');
     } else {
       linkEl.classList.add('hidden');
@@ -360,7 +387,9 @@ function openDirectRecordDetail(sourceKind, rawItem) {
     openImageLightbox(src, cleanTitle, linkUrl, rawItem._uid || '');
   } else if (sourceKind === 'stream' || sourceKind === 'event' || sourceKind === 'release' || sourceKind === 'record' || sourceKind === 'notice') {
     const src = String(rawItem.thumb || '').trim();
-    const linkUrl = String(rawItem.url || '').trim();
+    const linkUrl = sourceKind === 'stream' && typeof resolveStreamArchiveUrl === 'function'
+      ? resolveStreamArchiveUrl(rawItem)
+      : String(rawItem.url || '').trim();
     let dispTitle = cleanTitle;
     if (sourceKind === 'release' && typeof getReleaseEffectiveTracks === 'function') {
       const trs = getReleaseEffectiveTracks(rawItem);
@@ -504,7 +533,14 @@ function renderCurrentDetailModal(skipAutoScroll = false) {
               return `<tr class="hover:bg-purple-50/40 ${s.isError ? 'bg-slate-50/80 text-slate-400' : ''}">
                 ${hasAnyThumb ? `<td class="py-1.5 px-2 w-24 sm:w-28 whitespace-nowrap">${renderStreamThumbHtml(s.thumb, cleanTitle, s.thumbPos, s._uid)}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(s.dateStr)}</td>
-                <td class="py-1.5 px-2 detail-title-cell"><div class="flex items-center gap-1.5 flex-wrap"><div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>${renderCollabPartnerBadge(s.collab)}${renderStreamLinkBadge(s, false)}</div>${s.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(s.note))}</div>` : ''}</td>
+                <td class="py-1.5 px-2 detail-title-cell">${(() => {
+                  const stUrl = String(s.url || '').trim();
+                  const titleInner = renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外');
+                  const titleHtml = stUrl
+                    ? `<a href="${escapeHtml(stUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline block" title="${escapeHtml(cleanTitle)}"><div class="detail-title-clamp">${titleInner} <span class="text-[10px] text-purple-500">↗</span></div></a>`
+                    : `<div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${titleInner}</div>`;
+                  return `<div class="flex items-center gap-1.5 flex-wrap">${titleHtml}${renderCollabPartnerBadge(s.collab)}${renderStreamLinkBadge(s, false)}</div>${s.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(normalizeOneLineText(s.note))}</div>` : ''}`;
+                })()}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap"><div class="flex flex-nowrap gap-1">${(s.tags || []).map(t => renderColoredBadge(t, getStreamCatColor(t))).join('')}</div></td>
                 ${hasAnySetlist ? `<td class="py-1.5 px-2 whitespace-nowrap">${slBtnHtml}</td>` : ''}
                 <td class="py-1.5 px-2 font-mono text-right whitespace-nowrap text-slate-600">${formatSecondsHMS(getStreamSeconds(s))}</td>

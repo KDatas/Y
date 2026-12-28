@@ -2012,7 +2012,13 @@ function buildExplorerCollabDetailHtml(partner) {
                   <td class="${rowPyCls} px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(s.dateStr)}</td>
                   <td class="${rowPyCls} px-2.5 detail-title-cell">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外')}</div>
+                      ${(() => {
+                        const stUrl = typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(s) : String(s.url || '').trim();
+                        const tInner = renderExcludedTitleHtml(cleanTitle, !!s.isError, '回数除外');
+                        return stUrl
+                          ? `<a href="${escapeHtml(stUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline detail-title-clamp" title="${escapeHtml(cleanTitle)}">${tInner} <span class="text-[10px] text-purple-500">↗</span></a>`
+                          : `<div class="detail-title-clamp" title="${escapeHtml(cleanTitle)}">${tInner}</div>`;
+                      })()}
                       ${renderStreamLinkBadge(s, true)}
                       ${(() => {
                         const sl = getStreamLinkedSetlist(s);

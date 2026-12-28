@@ -674,7 +674,14 @@ function renderStreamSeriesDetailModal() {
               <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(sess.dateStr)}</td>
               <td class="py-1.5 px-2 detail-title-cell">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="font-bold text-slate-800 detail-title-clamp" title="${escapeHtml(sess.title)}">${escapeHtml(sess.title)}</span>
+                  ${(() => {
+                    const epUrl = typeof resolveStreamArchiveUrl === 'function'
+                      ? resolveStreamArchiveUrl(sess.primary)
+                      : String((sess.primary && sess.primary.url) || '').trim();
+                    return epUrl
+                      ? `<a href="${escapeHtml(epUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="font-bold text-slate-800 hover:text-purple-700 hover:underline detail-title-clamp" title="${escapeHtml(sess.title)}">${escapeHtml(sess.title)} <span class="text-[10px] text-purple-500">↗</span></a>`
+                      : `<span class="font-bold text-slate-800 detail-title-clamp" title="${escapeHtml(sess.title)}">${escapeHtml(sess.title)}</span>`;
+                  })()}
                   ${colBadge}${linkBadge}
                 </div>
               </td>
@@ -693,13 +700,135 @@ function renderStreamSeriesDetailModal() {
   );
 }
 
+function enhanceStreamDomWithArchiveLinks() {
+  if (!appData || !Array.isArray(appData.streams)) return;
+  const byUid = new Map();
+  appData.streams.forEach(s => {
+    if (s && s._uid) byUid.set(s._uid, s);
+  });
+  const resolveUrlByUid = (uid) => {
+    const st = byUid.get(uid);
+    if (!st) return '';
+    return typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(st) : String(st.url || '').trim();
+  };
+  const findUidInNode = (node) => {
+    if (!node) return '';
+    const selfOc = node.getAttribute && (node.getAttribute('onclick') || '');
+    const mSelf = selfOc.match(/['"](st_[a-zA-Z0-9_-]+)['"]/);
+    if (mSelf) return mSelf[1];
+    const sub = node.querySelector && node.querySelector('[onclick*="st_"]');
+    if (sub) {
+      const mSub = (sub.getAttribute('onclick') || '').match(/['"](st_[a-zA-Z0-9_-]+)['"]/);
+      if (mSub) return mSub[1];
+    }
+    return '';
+  };
+
+  // 1) 配信ログ（リスト表示 #streamLogsTableBody）
+  const tbody = document.getElementById('streamLogsTableBody');
+  if (tbody) {
+    Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+      if (tr.dataset.arcUrlEnhanced === '1') return;
+      tr.dataset.arcUrlEnhanced = '1';
+      const uid = findUidInNode(tr);
+      const url = uid ? resolveUrlByUid(uid) : '';
+      if (!url) return;
+      const titleCell = tr.cells && tr.cells.length > 1 ? tr.cells[1] : tr.querySelector('td');
+      if (!titleCell || titleCell.querySelector('a[data-stream-arc-link]')) return;
+      const clamp = titleCell.querySelector('.log-title-clamp, .detail-title-clamp');
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.dataset.streamArcLink = '1';
+      a.className = 'stream-ext-link-pill ml-1.5 shrink-0';
+      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く';
+      a.textContent = '↗';
+      a.addEventListener('click', ev => ev.stopPropagation());
+      if (clamp && clamp.parentElement) {
+        clamp.parentElement.insertBefore(a, clamp.nextSibling);
+      } else {
+        titleCell.appendChild(a);
+      }
+    });
+  }
+
+  // 2) 配信ログ（ギャラリー表示 #streamLogGalleryViewWrap）
+  const galWrap = document.getElementById('streamLogGalleryViewWrap');
+  if (galWrap) {
+    Array.from(galWrap.querySelectorAll('[onclick*="st_"]')).forEach(card => {
+      if (card.tagName === 'BUTTON' && card.closest('[data-arc-url-card="1"]')) return;
+      if (card.dataset.arcUrlCard === '1') return;
+      card.dataset.arcUrlCard = '1';
+      const uid = findUidInNode(card);
+      const url = uid ? resolveUrlByUid(uid) : '';
+      if (!url || card.querySelector('a[data-stream-arc-link]')) return;
+      const thumbBox = card.querySelector('.aspect-video');
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.dataset.streamArcLink = '1';
+      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く';
+      a.addEventListener('click', ev => ev.stopPropagation());
+      if (thumbBox) {
+        a.className = 'stream-gal-url-btn';
+        a.textContent = '↗';
+        thumbBox.appendChild(a);
+      } else {
+        a.className = 'stream-ext-link-pill ml-1 shrink-0';
+        a.textContent = '↗';
+        const titleNode = card.querySelector('.log-title-clamp') || card;
+        titleNode.appendChild(a);
+      }
+    });
+  }
+
+  // 3) 配信ランキング TOP10（#streamTopDurationWrap）
+  const topWrap = document.getElementById('streamTopDurationWrap');
+  if (topWrap) {
+    Array.from(topWrap.querySelectorAll('[onclick*="st_"]')).forEach(row => {
+      if (row.dataset.arcUrlTop === '1') return;
+      row.dataset.arcUrlTop = '1';
+      const uid = findUidInNode(row);
+      const url = uid ? resolveUrlByUid(uid) : '';
+      if (!url || row.querySelector('a[data-stream-arc-link]')) return;
+      const titleEl = row.querySelector('.truncate, .font-bold');
+      if (!titleEl) return;
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.dataset.streamArcLink = '1';
+      a.className = 'stream-ext-link-pill ml-1 shrink-0';
+      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く';
+      a.textContent = '↗';
+      a.addEventListener('click', ev => ev.stopPropagation());
+      if (titleEl.parentElement) {
+        titleEl.parentElement.insertBefore(a, titleEl.nextSibling);
+      }
+    });
+  }
+}
+
 (function bindStreamSeriesRenderHook() {
   function attach() {
+    if (typeof window.renderStreamLogsTable === 'function' && !window.renderStreamLogsTable.__arcLinkHooked) {
+      const origLogs = window.renderStreamLogsTable;
+      const wrappedLogs = function () {
+        const res = origLogs.apply(this, arguments);
+        try { enhanceStreamDomWithArchiveLinks(); } catch (e) { console.warn(e); }
+        return res;
+      };
+      wrappedLogs.__arcLinkHooked = true;
+      window.renderStreamLogsTable = wrappedLogs;
+    }
     if (typeof window.renderStreamingSection === 'function' && !window.renderStreamingSection.__seriesHooked) {
       const orig = window.renderStreamingSection;
       const wrapped = function () {
         const res = orig.apply(this, arguments);
         try { renderStreamSeriesSection(); } catch (e) { console.warn(e); }
+        try { enhanceStreamDomWithArchiveLinks(); } catch (e) { console.warn(e); }
         return res;
       };
       wrapped.__seriesHooked = true;
@@ -739,8 +868,9 @@ function renderStreamSeriesDetailModal() {
           const ser = cleanSingleLineField(s.series || '');
           const cat = cleanSingleLineField(s.seriesCat || '');
           const excl = !!s.seriesExcluded;
-          if (!ser && !cat && !excl) return;
-          const payload = { series: ser, seriesCat: cat, seriesExcluded: excl };
+          const u = cleanSingleLineField(s.url || '');
+          if (!ser && !cat && !excl && !u) return;
+          const payload = { series: ser, seriesCat: cat, seriesExcluded: excl, url: u };
           const sk = String(s.sortKey || '');
           const nt = normalizeSeriesCompareKey(s.title || '');
           if (sk && nt) bySkTitle.set(`${sk}__${nt}`, payload);
@@ -758,6 +888,7 @@ function renderStreamSeriesDetailModal() {
           if (!s.series && hit.series) s.series = hit.series;
           if (!s.seriesCat && (hit.seriesCat === 'game' || hit.seriesCat === 'project')) s.seriesCat = hit.seriesCat;
           if (hit.seriesExcluded) s.seriesExcluded = true;
+          if (!s.url && hit.url) s.url = hit.url;
         });
       }
       return res;
@@ -824,5 +955,57 @@ function renderStreamSeriesDetailModal() {
     };
     wrappedUpdateStatus.__noticeHooked = true;
     window.updateLoadedStatusUI = wrappedUpdateStatus;
+  }
+
+  if (typeof window.parseStreamingRows === 'function' && !window.parseStreamingRows.__urlHooked) {
+    const origParseSt = window.parseStreamingRows;
+    const wrappedParseSt = function (rows, ws) {
+      const parsed = origParseSt.apply(this, arguments);
+      if (!Array.isArray(parsed) || !parsed.length || !Array.isArray(rows) || rows.length < 2) return parsed;
+      const hdr = (rows[0] || []).map(h => String(h || '').trim().toLowerCase());
+      const urlColIdx = hdr.findIndex(h => /^(url|リンク|アーカイブ|アーカイブurl|配信url|録画url)$/i.test(h));
+      const titleColIdx = hdr.findIndex(h => /タイトル|title/i.test(h));
+      if (urlColIdx < 0 && !ws) return parsed;
+
+      const byRowUrl = new Map();
+      for (let rIdx = 1; rIdx < rows.length; rIdx++) {
+        const row = rows[rIdx] || [];
+        let u = urlColIdx >= 0 ? cleanSingleLineField(row[urlColIdx] || '') : '';
+        if (!u && ws && typeof XLSX !== 'undefined' && XLSX.utils) {
+          const checkCols = [urlColIdx, titleColIdx].filter(c => c >= 0);
+          for (let ci = 0; ci < checkCols.length; ci++) {
+            const addr = XLSX.utils.encode_cell({ r: rIdx, c: checkCols[ci] });
+            const cell = ws[addr];
+            if (cell && cell.l && cell.l.Target) {
+              u = cleanSingleLineField(cell.l.Target);
+              if (u) break;
+            }
+          }
+        }
+        if (u && /^https?:\/\//i.test(u)) {
+          const tRaw = titleColIdx >= 0 ? normalizeSeriesCompareKey(row[titleColIdx] || '') : '';
+          if (tRaw) byRowUrl.set(`${rIdx}__${tRaw}`, u);
+          byRowUrl.set(`idx__${rIdx - 1}`, u);
+        }
+      }
+      if (byRowUrl.size > 0) {
+        if (parsed.length === rows.length - 1) {
+          parsed.forEach((st, idx) => {
+            const u = byRowUrl.get(`idx__${idx}`);
+            if (st && u && !st.url) st.url = u;
+          });
+        } else {
+          for (const [k, u] of byRowUrl.entries()) {
+            if (!k.includes('__') || k.startsWith('idx__')) continue;
+            const nt = k.split('__')[1];
+            const hit = parsed.find(st => st && !st.url && normalizeSeriesCompareKey(st.title || '') === nt);
+            if (hit) hit.url = u;
+          }
+        }
+      }
+      return parsed;
+    };
+    wrappedParseSt.__urlHooked = true;
+    window.parseStreamingRows = wrappedParseSt;
   }
 })();

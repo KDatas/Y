@@ -243,6 +243,10 @@
                 <input id="finderNoThumbOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>サムネ未設定</span>
               </label>
+              <label id="finderNoStreamUrlWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="配信アーカイブURLが未設定の枠のみ表示">
+                <input id="finderNoStreamUrlOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+                <span>URL未設定</span>
+              </label>
               <label id="finderNoVideoTimeWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="投稿時刻（HH:MM）が未設定の動画のみ表示">
                 <input id="finderNoVideoTimeOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>時刻未設定</span>
@@ -526,7 +530,7 @@
             <!-- Full / Short 専用：URL・媒体・クレジット -->
             <div id="editVideoFieldsWrap" class="hidden space-y-2.5 pt-2 border-t border-slate-100">
               <div>
-                <label class="block font-bold text-slate-600 mb-1">動画URL（YouTube / ニコニコはサムネ自動取得・未入力の投稿時刻はbat実行時に自動追加）</label>
+                <label id="editFieldUrlLabel" class="block font-bold text-slate-600 mb-1">動画URL（YouTube / ニコニコはサムネ自動取得・未入力の投稿時刻はbat実行時に自動追加）</label>
                 <input id="editFieldUrl" type="url" oninput="onEditVideoUrlInput()" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
               </div>
 
@@ -1436,6 +1440,7 @@
     if (!isVariantMode) setHidden('creditVariantRoleWrap', true);
     setHidden('finderYearSelect', isVariantMode);
     setHidden('finderNoThumbWrap', kind === 'setlist' || isVariantMode);
+    setHidden('finderNoStreamUrlWrap', kind !== 'stream');
     setHidden('finderNoOrderWrap', kind !== 'setlist');
     setHidden('finderNoVideoTimeWrap', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
     setHidden('finderYtChannelSelect', kind !== 'youtube');
@@ -3523,6 +3528,7 @@
     const yVal = el('finderYearSelect')?.value || 'all';
     const q = (el('finderSearchInput')?.value || '').trim().toLowerCase();
     const noThumbOnly = finderKind !== 'setlist' && !!el('finderNoThumbOnly')?.checked;
+    const noStreamUrlOnly = finderKind === 'stream' && !!el('finderNoStreamUrlOnly')?.checked;
     const noVideoTimeOnly = (finderKind === 'full' || finderKind === 'short' || finderKind === 'youtube') && !!el('finderNoVideoTimeOnly')?.checked;
 
     const ytChVal = finderKind === 'youtube' ? (el('finderYtChannelSelect')?.value || 'all') : 'all';
@@ -3565,6 +3571,7 @@
         }
       }
       if (noThumbOnly && hasRecordThumb(finderKind, item)) return false;
+      if (noStreamUrlOnly && String(item.url || '').trim() !== '') return false;
       if (noVideoTimeOnly && extractVideoTimePart(item) !== '') return false;
       if (q) {
         const sInfoForQ = (finderKind === 'stream' && typeof resolveEffectiveStreamSeriesInfo === 'function')
@@ -3572,7 +3579,7 @@
           : null;
         const hay = [
           item.title, item.dateStr, item.streamTitle, item.type, item.category, item.channel, item.kind, (finderKind === 'youtube' ? getYoutubeDisplayBadgeLabel(item) : ''),
-          item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab, item.endDateStr, item.series, (sInfoForQ ? sInfoForQ.name : ''),
+          item.url, item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab, item.endDateStr, item.series, (sInfoForQ ? sInfoForQ.name : ''),
           Array.isArray(item.tags) ? item.tags.join(' ') : '',
           Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.comment || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'}`).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
@@ -3741,7 +3748,10 @@
           <div class="font-bold text-slate-800 truncate mt-0.5 ${excl ? 'line-through opacity-60' : ''}">${title}</div>
           ${item.note ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">メモ: ${escapeHtml(item.note)}</div>` : ''}
         </div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${(finderKind === 'stream' && String(item.url || '').trim())
+            ? `<a href="${escapeHtml(String(item.url).trim())}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold" title="登録済みの配信アーカイブURLを別タブで開く">URL済 ↗</a>`
+            : ''}
           ${finderKind !== 'setlist' ? (thumbOk
             ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold">サムネ済</span>`
             : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 text-[10px] font-bold">未設定</span>`
@@ -4922,9 +4932,19 @@
     setHidden('editSingleOneChorusWrap', !(kind === 'setlist' && !isSlSessionBuilder));
 
     setHidden('editChannelWrap', kind !== 'event');
-    setHidden('editVideoFieldsWrap', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
+    setHidden('editVideoFieldsWrap', !(kind === 'stream' || kind === 'full' || kind === 'short' || kind === 'youtube'));
     setHidden('editMusicPlatformGrid', !(kind === 'full' || kind === 'short'));
     setHidden('editOrigUrlWrap', !(kind === 'full' || kind === 'short'));
+    if (el('editFieldUrlLabel')) {
+      el('editFieldUrlLabel').textContent = kind === 'stream'
+        ? '配信・アーカイブURL（任意・「ツイキャスURLを取得.bat」で過去枠も一括自動反映可）'
+        : '動画URL（YouTube / ニコニコはサムネ自動取得・未入力の投稿時刻はbat実行時に自動追加）';
+    }
+    if (el('editFieldUrl')) {
+      el('editFieldUrl').placeholder = kind === 'stream'
+        ? 'https://twitcasting.tv/yukimin_2525/movie/... / https://www.youtube.com/watch?v=...'
+        : 'https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm...';
+    }
     setHidden('editFullCreditsWrap', kind !== 'full');
     setHidden('editReleaseFieldsWrap', kind !== 'release');
     setHidden('editRecordFieldsWrap', !(kind === 'record' || kind === 'notice'));
@@ -5961,10 +5981,12 @@
         hours,
         isError: flagVal
       };
+      const streamUrlVal = cleanSingleLineField(el('editFieldUrl')?.value || '');
       const manualSeriesName = cleanSingleLineField(el('editFieldStreamSeries')?.value || '');
       const manualSeriesCat = el('editFieldStreamSeriesCat')?.value || '';
       const manualSeriesExcl = !!el('editFieldStreamSeriesExcl')?.checked;
 
+      if (streamUrlVal) fields.url = streamUrlVal;
       if (streamCollabVal) fields.collab = streamCollabVal;
       if (noteVal) fields.note = noteVal;
       if (manualSeriesExcl) {
@@ -5990,6 +6012,7 @@
         const item = appData.streams.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
+          if (!streamUrlVal) delete item.url;
           if (!streamCollabVal) delete item.collab;
           if (!noteVal) delete item.note;
           if (manualSeriesExcl) {

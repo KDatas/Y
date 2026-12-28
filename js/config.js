@@ -554,9 +554,10 @@ function sanitizeLoadedDataCollections(dataObj) {
     dataObj.streams.forEach(s => {
       if (!s || typeof s !== 'object') return;
       ensureUniqueUid(s, 'st');
-      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab', 'linkId', 'note', 'series', 'seriesCat']);
+      cleanFields(s, ['title', 'dateStr', 'sortKey', 'collab', 'linkId', 'note', 'series', 'seriesCat', 'url']);
       if (!s.note) delete s.note;
       if (!s.linkId) delete s.linkId;
+      if (!s.url) delete s.url;
       if (!s.series) delete s.series;
       if (s.seriesCat !== 'game' && s.seriesCat !== 'project') delete s.seriesCat;
       if (s.seriesExcluded) s.seriesExcluded = true;
@@ -2501,4 +2502,28 @@ function getNoticeTypeColor(tp) {
   if (/予定/.test(s)) return '#0d9488';
   if (/お知らせ/.test(s)) return '#6366f1';
   return '#64748b';
+}
+
+function resolveStreamArchiveUrl(streamOrUid) {
+  const st = typeof streamOrUid === 'string'
+    ? (appData && Array.isArray(appData.streams) ? appData.streams : []).find(x => x && x._uid === streamOrUid)
+    : streamOrUid;
+  if (!st) return '';
+  const direct = String(st.url || '').trim();
+  if (direct) return direct;
+  if (st.linkId && typeof getLinkedStreamGroup === 'function') {
+    const grp = getLinkedStreamGroup(st);
+    const withUrl = grp.find(x => x && String(x.url || '').trim());
+    if (withUrl) return String(withUrl.url).trim();
+  }
+  return '';
+}
+
+function getStreamArchiveOpenLabel(urlStr) {
+  const u = String(urlStr || '').toLowerCase();
+  if (u.includes('twitcasting.tv')) return 'ツイキャスを開く ↗';
+  if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YouTubeを開く ↗';
+  if (u.includes('nicovideo.jp') || u.includes('nico.ms')) return 'ニコ生を開く ↗';
+  if (u.includes('x.com') || u.includes('twitter.com')) return 'スペースを開く ↗';
+  return '配信を開く ↗';
 }
