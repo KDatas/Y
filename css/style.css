@@ -559,14 +559,21 @@ html.dark .mv-thumb-fallback {
 .mv-gallery-card:hover {
   transform: translateY(-2px);
 }
-#wrappedCanvas,
-#calExportCanvas {
+#wrappedCanvas {
   max-width: 100%;
   max-height: 70vh;
   width: auto;
   height: auto;
   border-radius: 1rem;
   box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
+}
+#calExportCanvas {
+  max-width: 100%;
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  border-radius: 2px;
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.38);
 }
 
 /* =========================================================================

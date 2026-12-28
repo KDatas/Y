@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228180140" />
+  <meta name="app-build-version" content="20261228182746" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228180140';
+    window.__APP_BUILD_VERSION__ = '20261228182746';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -100,7 +100,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228180140" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228182746" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1513,14 +1513,14 @@
     </div>
   </div>
 
-  <!-- 月間活動Report 画像／テキスト書き出しモーダル -->
+  <!-- 月間活動Report 画像／PDF／テキスト書き出しモーダル -->
   <div id="calExportModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeCalExportModal()">
     <div class="bg-white rounded-2xl max-w-6xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-purple-50/70">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm sm:text-base font-bold text-slate-900">月間活動Report書き出し</h3>
           <div class="seg-wrap">
-            <button type="button" id="calExpModeBtn-image" onclick="setCalExpMode('image')" class="seg-btn-on">画像 (PNG)</button>
+            <button type="button" id="calExpModeBtn-image" onclick="setCalExpMode('image')" class="seg-btn-on">画像 / PDF</button>
             <button type="button" id="calExpModeBtn-text" onclick="setCalExpMode('text')" class="seg-btn-off">テキスト</button>
           </div>
           <div class="inline-flex items-center gap-0.5 bg-white border border-purple-200 rounded-xl px-1.5 py-0.5">
@@ -1544,6 +1544,10 @@
             <div class="seg-wrap">
               <button type="button" id="calExpThemeBtn-light" onclick="setCalExpTheme('light')" class="seg-btn-on">Light</button>
               <button type="button" id="calExpThemeBtn-dark" onclick="setCalExpTheme('dark')" class="seg-btn-off">Dark</button>
+            </div>
+            <div class="seg-wrap-sm" title="プレビュー比率の切替（PDF保存時は常にカレンダー＝A4横・一覧＝A4縦の固定サイズで出力されます）">
+              <button type="button" id="calExpSizeBtn-auto" onclick="setCalExpPreviewSize('auto')" class="seg-sm-on">可変</button>
+              <button type="button" id="calExpSizeBtn-a4" onclick="setCalExpPreviewSize('a4')" class="seg-sm-off">A4</button>
             </div>
           </div>
 
@@ -1570,17 +1574,19 @@
             </label>
           </div>
 
-          <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="カスタム見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-44 sm:w-56" />
+          <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="カスタム見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-40 sm:w-52" />
         </div>
 
-        <div id="calExpImageActionBtns" class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="copyCalExportImage()" class="px-3 py-1.5 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap">画像をコピー</button>
-          <button type="button" onclick="downloadCalExportPng()" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap">PNG画像として保存</button>
+        <div id="calExpImageActionBtns" class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button type="button" onclick="copyCalExportImage()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap">コピー</button>
+          <button type="button" onclick="downloadCalExportJpg()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="JPG画像として保存（可変プレビュー時は内容に応じたサイズ）">JPG保存</button>
+          <button type="button" onclick="downloadCalExportPng()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="PNG画像として保存（可変プレビュー時は内容に応じたサイズ）">PNG保存</button>
+          <button type="button" onclick="downloadCalExportPdf()" class="px-3 py-1.5 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap" title="カレンダーはA4横・一覧はA4縦の1ページ固定サイズでPDF出力"><span id="calExpPdfBtnText">PDF保存 (A4横)</span></button>
         </div>
 
         <div id="calExpTextActionBtns" class="hidden flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="downloadCalExportTxt()" class="px-3 py-1.5 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap">TXT保存</button>
-          <button type="button" onclick="copyCalExportText()" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap">テキストをコピー</button>
+          <button type="button" onclick="downloadCalExportTxt()" class="px-3 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap">TXT保存</button>
+          <button type="button" onclick="copyCalExportText()" class="px-3.5 py-1.5 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap">テキストをコピー</button>
         </div>
       </div>
 
@@ -1614,30 +1620,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228180140"></script>
-  <script src="./js/charts.js?v=20261228180140"></script>
-  <script src="./js/sample-data.js?v=20261228180140"></script>
-  <script src="./js/store.js?v=20261228180140"></script>
-  <script src="./js/parser.js?v=20261228180140"></script>
-  <script src="./js/core.js?v=20261228180140"></script>
-  <script src="./js/tabs/overview.js?v=20261228180140"></script>
-  <script src="./js/tabs/event.js?v=20261228180140"></script>
-  <script src="./js/tabs/music.js?v=20261228180140"></script>
-  <script src="./js/tabs/streaming.js?v=20261228180140"></script>
-  <script src="./js/tabs/singing.js?v=20261228180140"></script>
-  <script src="./js/tabs/release.js?v=20261228180140"></script>
-  <script src="./js/tabs/youtube.js?v=20261228180140"></script>
-  <script src="./js/tabs/archive.js?v=20261228180140"></script>
-  <script src="./js/modals.js?v=20261228180140"></script>
-  <script src="./js/tabs/calendar.js?v=20261228180140"></script>
-  <script src="./js/cal-export.js?v=20261228180140"></script>
-  <script src="./js/tabs/explorer.js?v=20261228180140"></script>
-  <script src="./js/wrapped.js?v=20261228180140"></script>
-  <script src="./js/wrapped-workload.js?v=20261228180140"></script>
-  <script src="./js/main.js?v=20261228180140"></script>
-  <script src="./js/stream-series.js?v=20261228180140"></script>
-  <script src="./js/create-entry.js?v=20261228180140"></script>
-  <script src="./js/router.js?v=20261228180140"></script>
+  <script src="./js/config.js?v=20261228182746"></script>
+  <script src="./js/charts.js?v=20261228182746"></script>
+  <script src="./js/sample-data.js?v=20261228182746"></script>
+  <script src="./js/store.js?v=20261228182746"></script>
+  <script src="./js/parser.js?v=20261228182746"></script>
+  <script src="./js/core.js?v=20261228182746"></script>
+  <script src="./js/tabs/overview.js?v=20261228182746"></script>
+  <script src="./js/tabs/event.js?v=20261228182746"></script>
+  <script src="./js/tabs/music.js?v=20261228182746"></script>
+  <script src="./js/tabs/streaming.js?v=20261228182746"></script>
+  <script src="./js/tabs/singing.js?v=20261228182746"></script>
+  <script src="./js/tabs/release.js?v=20261228182746"></script>
+  <script src="./js/tabs/youtube.js?v=20261228182746"></script>
+  <script src="./js/tabs/archive.js?v=20261228182746"></script>
+  <script src="./js/modals.js?v=20261228182746"></script>
+  <script src="./js/tabs/calendar.js?v=20261228182746"></script>
+  <script src="./js/cal-export.js?v=20261228182746"></script>
+  <script src="./js/tabs/explorer.js?v=20261228182746"></script>
+  <script src="./js/wrapped.js?v=20261228182746"></script>
+  <script src="./js/wrapped-workload.js?v=20261228182746"></script>
+  <script src="./js/main.js?v=20261228182746"></script>
+  <script src="./js/stream-series.js?v=20261228182746"></script>
+  <script src="./js/create-entry.js?v=20261228182746"></script>
+  <script src="./js/router.js?v=20261228182746"></script>
   <script>
     (function () {
       try {
