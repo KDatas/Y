@@ -834,6 +834,24 @@ function enhanceStreamDomWithArchiveLinks() {
       wrapped.__seriesHooked = true;
       window.renderStreamingSection = wrapped;
     }
+    [
+      'setStreamLogViewMode',
+      'setStreamGalleryCols',
+      'toggleStreamGalleryThumbOnly',
+      'setStreamTop10Mode',
+      'toggleStreamTop10LinkMerge'
+    ].forEach(fnName => {
+      if (typeof window[fnName] === 'function' && !window[fnName].__arcLinkSubHooked) {
+        const origSub = window[fnName];
+        const wrappedSub = function () {
+          const res = origSub.apply(this, arguments);
+          try { enhanceStreamDomWithArchiveLinks(); } catch (e) {}
+          return res;
+        };
+        wrappedSub.__arcLinkSubHooked = true;
+        window[fnName] = wrappedSub;
+      }
+    });
     ['applyStreamPreset', 'setStreamLogMonthFilter'].forEach(fnName => {
       if (typeof window[fnName] === 'function' && !window[fnName].__seriesLogRevealHooked) {
         const origFn = window[fnName];
