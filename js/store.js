@@ -57,6 +57,7 @@ let musicGalleryCols = 5;            // 4 (大) | 5 (中・デフォ) | 6 (小)
 let musicGallerySort = 'desc';       // 'desc' | 'asc'
 let setlistAnalyticsScope = 'stream';
 let setlistDisplayMode = 'unique';
+let setlistBottomFrameMode = 'songs'; // 'songs' (楽曲一覧) | 'logs' (歌唱ログ)
 let selectedSetlistTypes = new Set();
 let releasePeriodScope = 'year';     // 'year' (上部の対象年と連動) | 'all' (全期間ディスコグラフィ)
 let releaseViewMode = 'card';        // 'card' | 'jacket' | 'list'

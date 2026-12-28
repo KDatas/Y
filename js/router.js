@@ -266,8 +266,12 @@
       }
       if (ytViewMode === 'list') pairs.push(['view', 'list']);
     } else if (tab === 'singing') {
+      if (typeof setlistBottomFrameMode !== 'undefined' && setlistBottomFrameMode === 'logs') pairs.push(['frame', 'logs']);
       if (setlistAnalyticsScope && setlistAnalyticsScope !== 'stream') pairs.push(['scope', setlistAnalyticsScope]);
       if (setlistDisplayMode && setlistDisplayMode !== 'unique') pairs.push(['mode', setlistDisplayMode]);
+      if (typeof selectedSetlistTypes !== 'undefined' && selectedSetlistTypes.size > 0) {
+        pairs.push(['type', Array.from(selectedSetlistTypes).join(',')]);
+      }
     } else if (tab === 'music') {
       if (musicViewMode === 'list') pairs.push(['view', 'list']);
       else if (musicGalleryScope && musicGalleryScope !== 'all') pairs.push(['scope', musicGalleryScope]);
@@ -581,8 +585,17 @@
       }
       ytViewMode = params.view === 'list' ? 'list' : 'gallery';
     } else if (targetTab === 'singing') {
+      if (typeof setlistBottomFrameMode !== 'undefined') {
+        setlistBottomFrameMode = params.frame === 'logs' ? 'logs' : 'songs';
+      }
       setlistAnalyticsScope = ['stream', 'live_all', 'live_solo', 'live_comp', 'all'].includes(params.scope) ? params.scope : 'stream';
       setlistDisplayMode = ['unique', 'all', 'unsung'].includes(params.mode) ? params.mode : 'unique';
+      if (typeof selectedSetlistTypes !== 'undefined') {
+        selectedSetlistTypes.clear();
+        if (params.type && params.type !== 'all') {
+          String(params.type).split(',').map(s => s.trim()).filter(Boolean).forEach(t => selectedSetlistTypes.add(t));
+        }
+      }
     } else if (targetTab === 'music') {
       musicViewMode = params.view === 'list' ? 'list' : 'gallery';
       musicGalleryScope = ['full', 'short', 'all'].includes(params.scope) ? params.scope : 'all';
@@ -759,6 +772,10 @@
     'clearYoutubeKinds',
     'setSetlistAnalyticsScope',
     'setSetlistMode',
+    'setSetlistBottomFrameMode',
+    'onToggleSetlistTypeCheckbox',
+    'selectAllSetlistTypeOptions',
+    'clearAllSetlistTypeOptions',
     'setMusicViewMode',
     'setMusicGalleryScope',
     'setStreamLogViewMode',

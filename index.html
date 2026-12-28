@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261228213051" />
+  <meta name="app-build-version" content="20261228221559" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261228213051';
+    window.__APP_BUILD_VERSION__ = '20261228221559';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261228213051" />
+  <link rel="stylesheet" href="./css/style.css?v=20261228221559" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -897,56 +897,106 @@
         </div>
       </div>
 
-      <!-- Setlist 一覧（検索・ソートを一覧の右上へ配置） -->
-      <div class="pt-5 sec-divider-t space-y-2">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <h3 id="setlistSectionTitle" class="text-sm font-bold text-slate-800">Setlist 一覧</h3>
-          <div class="seg-wrap">
-            <button type="button" id="slModeBtn-unique" onclick="setSetlistMode('unique')" class="seg-btn-on">重複を除く</button>
-            <button type="button" id="slModeBtn-all" onclick="setSetlistMode('all')" class="seg-btn-off">すべて</button>
-            <button type="button" id="slModeBtn-unsung" onclick="setSetlistMode('unsung')" class="seg-btn-off">未歌唱（過去曲）</button>
-          </div>
-          <span id="setlistCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10px] font-bold">0曲</span>
-        </div>
-
+      <!-- 4段目：楽曲一覧 ⇄ 歌唱ログ（1フレーム切替 ＋ 種別チェックボックス複数選択） -->
+      <div class="pt-5 sec-divider-t space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 mr-1">種別：</span>
-            <div id="setlistTypeFilterBar" class="flex flex-wrap gap-1.5"></div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 ml-auto">
-            <input id="setlistSearchInput" type="text" oninput="filterSetlistDisplay()" placeholder="曲名・タイトル検索..." class="px-2.5 py-1 rounded-xl border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-40 sm:w-48" />
-            <select id="setlistSortSelect" onchange="onSetlistSortSelectChange(this.value)" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+            <div class="seg-wrap" title="楽曲一覧と歌唱ログを1フレームで切り替え">
+              <button type="button" id="slBottomModeBtn-songs" onclick="setSetlistBottomFrameMode('songs')" class="seg-btn-on">楽曲一覧</button>
+              <button type="button" id="slBottomModeBtn-logs" onclick="setSetlistBottomFrameMode('logs')" class="seg-btn-off">歌唱ログ</button>
+            </div>
+            <span id="setlistSectionTitle" class="hidden"></span>
+
+            <!-- 楽曲一覧 選択時の上部操作バー -->
+            <div id="setlistSongsTopSubBar" class="flex flex-wrap items-center justify-between gap-2 flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="seg-wrap">
+                  <button type="button" id="slModeBtn-unique" onclick="setSetlistMode('unique')" class="seg-btn-on">重複を除く</button>
+                  <button type="button" id="slModeBtn-all" onclick="setSetlistMode('all')" class="seg-btn-off">すべて</button>
+                  <button type="button" id="slModeBtn-unsung" onclick="setSetlistMode('unsung')" class="seg-btn-off">未歌唱（過去曲）</button>
+                </div>
+                <span id="setlistCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10.5px] font-bold font-mono">0曲</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+                <div id="slSongsTypeFilterWrap" class="relative">
+                  <button type="button" id="slSongsTypeFilterBtn" onclick="toggleSetlistTypeDropdown('songs', event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap">
+                    <span id="slSongsTypeFilterBtnText">すべての種別</span><span class="text-[9px] opacity-70">▾</span>
+                  </button>
+                  <div id="slSongsTypeFilterMenu" class="hidden absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-52 bg-white border border-purple-200 rounded-xl shadow-xl z-30 p-2">
+                    <div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-100 text-[10px]">
+                      <span class="font-bold text-slate-400">複数選択可</span>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="selectAllSetlistTypeOptions()" class="font-bold text-purple-700 hover:underline cursor-pointer">全選択</button>
+                        <button type="button" onclick="clearAllSetlistTypeOptions()" class="font-bold text-slate-500 hover:text-rose-600 cursor-pointer">クリア</button>
+                      </div>
+                    </div>
+                    <div id="slSongsTypeFilterList" class="max-h-56 overflow-y-auto custom-scroll space-y-0.5 text-[11px]"></div>
+                  </div>
+                </div>
+
+                <input id="setlistSearchInput" type="text" oninput="filterSetlistDisplay()" placeholder="曲名・タイトル検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-48" />
+                <select id="setlistSortSelect" onchange="onSetlistSortSelectChange(this.value)" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer"></select>
+              </div>
+            </div>
+
+            <!-- 歌唱ログ 選択時の上部件数バッジ -->
+            <div id="setlistLogsTopSubBar" class="hidden flex flex-wrap items-center gap-2">
+              <span id="setlistLogCountBadge" class="px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10.5px] font-bold font-mono">0枠</span>
+            </div>
           </div>
         </div>
 
-        <div id="setlistCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 max-h-80 overflow-y-auto custom-scroll pr-1"></div>
-      </div>
+        <!-- singing.js 既存の種別ピル描画受け口（非表示） -->
+        <div id="setlistTypeFilterBar" class="hidden"></div>
 
-      <!-- Setlist ログ（検索・ソートを表の右上へ配置） -->
-      <div class="pt-5 sec-divider-t space-y-2">
-        <h3 class="text-sm font-bold text-slate-800">Setlist ログ</h3>
-        <div class="flex flex-wrap items-end justify-between gap-2">
-          <div id="setlistLogMonthPills" class="flex flex-wrap items-center gap-1"></div>
-          <div class="flex flex-wrap items-center gap-1.5 ml-auto">
-            <button type="button" id="setlistLogNoOrderBtn" onclick="toggleSetlistLogNoOrderOnly()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-600 hover:bg-purple-50 cursor-pointer whitespace-nowrap" title="曲順が未入力のセットリスト枠のみ表示">曲順未入力のみ</button>
-            <input id="setlistLogSearchInput" type="text" oninput="renderSetlistLogsTable()" placeholder="タイトル・曲名検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-40 sm:w-52" />
-            <button type="button" id="sortBtn-setlistLog" onclick="toggleSortOrder('setlistLog')" class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
-          </div>
+        <!-- ペインA：楽曲一覧本体 -->
+        <div id="setlistSongsFramePane">
+          <div id="setlistCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 max-h-[68vh] overflow-y-auto custom-scroll pr-1"></div>
         </div>
-        <div class="sec-table-wrap">
-          <div class="overflow-x-auto max-h-80 custom-scroll">
-            <table class="w-full text-[11px] text-left">
-              <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
-                <tr>
-                  <th class="py-2 px-3 cursor-pointer hover:bg-purple-100" onclick="toggleSortOrder('setlistLog')">日付 ⇅</th>
-                  <th class="py-2 px-3">配信 / LIVE</th>
-                  <th class="py-2 px-3">種別</th>
-                  <th class="py-2 px-3 text-right">曲数</th>
-                </tr>
-              </thead>
-              <tbody id="setlistLogsTableBody" class="divide-y divide-slate-100"></tbody>
-            </table>
+
+        <!-- ペインB：歌唱ログ本体 -->
+        <div id="setlistLogsFramePane" class="hidden space-y-2">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div id="setlistLogMonthPills" class="flex flex-wrap items-center gap-1"></div>
+
+            <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+              <div id="slLogsTypeFilterWrap" class="relative">
+                <button type="button" id="slLogsTypeFilterBtn" onclick="toggleSetlistTypeDropdown('logs', event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap">
+                  <span id="slLogsTypeFilterBtnText">すべての種別</span><span class="text-[9px] opacity-70">▾</span>
+                </button>
+                <div id="slLogsTypeFilterMenu" class="hidden absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-52 bg-white border border-purple-200 rounded-xl shadow-xl z-30 p-2">
+                  <div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-100 text-[10px]">
+                    <span class="font-bold text-slate-400">複数選択可</span>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="selectAllSetlistTypeOptions()" class="font-bold text-purple-700 hover:underline cursor-pointer">全選択</button>
+                      <button type="button" onclick="clearAllSetlistTypeOptions()" class="font-bold text-slate-500 hover:text-rose-600 cursor-pointer">クリア</button>
+                    </div>
+                  </div>
+                  <div id="slLogsTypeFilterList" class="max-h-56 overflow-y-auto custom-scroll space-y-0.5 text-[11px]"></div>
+                </div>
+              </div>
+
+              <button type="button" id="setlistLogNoOrderBtn" onclick="toggleSetlistLogNoOrderOnly()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-600 hover:bg-purple-50 cursor-pointer whitespace-nowrap" title="曲順が未入力のセットリスト枠のみ表示">曲順未入力のみ</button>
+              <input id="setlistLogSearchInput" type="text" oninput="renderSetlistLogsTable()" placeholder="タイトル・曲名検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-48" />
+              <button type="button" id="sortBtn-setlistLog" onclick="toggleSortOrder('setlistLog')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
+            </div>
+          </div>
+
+          <div class="sec-table-wrap">
+            <div class="overflow-x-auto max-h-[68vh] custom-scroll">
+              <table class="w-full text-[11px] text-left">
+                <thead class="bg-purple-50 text-purple-950 sticky top-0 z-10 whitespace-nowrap">
+                  <tr>
+                    <th class="py-2 px-3 cursor-pointer hover:bg-purple-100" onclick="toggleSortOrder('setlistLog')">日付 ⇅</th>
+                    <th class="py-2 px-3">配信 / LIVE</th>
+                    <th class="py-2 px-3">種別</th>
+                    <th class="py-2 px-3 text-right">曲数</th>
+                  </tr>
+                </thead>
+                <tbody id="setlistLogsTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -1660,30 +1710,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261228213051"></script>
-  <script src="./js/charts.js?v=20261228213051"></script>
-  <script src="./js/sample-data.js?v=20261228213051"></script>
-  <script src="./js/store.js?v=20261228213051"></script>
-  <script src="./js/parser.js?v=20261228213051"></script>
-  <script src="./js/core.js?v=20261228213051"></script>
-  <script src="./js/tabs/overview.js?v=20261228213051"></script>
-  <script src="./js/tabs/event.js?v=20261228213051"></script>
-  <script src="./js/tabs/music.js?v=20261228213051"></script>
-  <script src="./js/tabs/streaming.js?v=20261228213051"></script>
-  <script src="./js/tabs/singing.js?v=20261228213051"></script>
-  <script src="./js/tabs/release.js?v=20261228213051"></script>
-  <script src="./js/tabs/youtube.js?v=20261228213051"></script>
-  <script src="./js/tabs/archive.js?v=20261228213051"></script>
-  <script src="./js/modals.js?v=20261228213051"></script>
-  <script src="./js/tabs/calendar.js?v=20261228213051"></script>
-  <script src="./js/tabs/explorer.js?v=20261228213051"></script>
-  <script src="./js/wrapped.js?v=20261228213051"></script>
-  <script src="./js/wrapped-workload.js?v=20261228213051"></script>
-  <script src="./js/cal-export.js?v=20261228213051"></script>
-  <script src="./js/main.js?v=20261228213051"></script>
-  <script src="./js/stream-series.js?v=20261228213051"></script>
-  <script src="./js/create-entry.js?v=20261228213051"></script>
-  <script src="./js/router.js?v=20261228213051"></script>
+  <script src="./js/config.js?v=20261228221559"></script>
+  <script src="./js/charts.js?v=20261228221559"></script>
+  <script src="./js/sample-data.js?v=20261228221559"></script>
+  <script src="./js/store.js?v=20261228221559"></script>
+  <script src="./js/parser.js?v=20261228221559"></script>
+  <script src="./js/core.js?v=20261228221559"></script>
+  <script src="./js/tabs/overview.js?v=20261228221559"></script>
+  <script src="./js/tabs/event.js?v=20261228221559"></script>
+  <script src="./js/tabs/music.js?v=20261228221559"></script>
+  <script src="./js/tabs/streaming.js?v=20261228221559"></script>
+  <script src="./js/tabs/singing.js?v=20261228221559"></script>
+  <script src="./js/tabs/release.js?v=20261228221559"></script>
+  <script src="./js/tabs/youtube.js?v=20261228221559"></script>
+  <script src="./js/tabs/archive.js?v=20261228221559"></script>
+  <script src="./js/modals.js?v=20261228221559"></script>
+  <script src="./js/tabs/calendar.js?v=20261228221559"></script>
+  <script src="./js/tabs/explorer.js?v=20261228221559"></script>
+  <script src="./js/wrapped.js?v=20261228221559"></script>
+  <script src="./js/wrapped-workload.js?v=20261228221559"></script>
+  <script src="./js/cal-export.js?v=20261228221559"></script>
+  <script src="./js/main.js?v=20261228221559"></script>
+  <script src="./js/stream-series.js?v=20261228221559"></script>
+  <script src="./js/create-entry.js?v=20261228221559"></script>
+  <script src="./js/router.js?v=20261228221559"></script>
   <script>
     (function () {
       try {

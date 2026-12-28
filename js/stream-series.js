@@ -1312,3 +1312,371 @@ function enhanceStreamDomWithArchiveLinks() {
     window.parseStreamingRows = wrappedParseSt;
   }
 })();
+
+// =========================================================================
+// セットリスト下部 1フレーム切替（楽曲一覧 ⇄ 歌唱ログ）＆ 種別チェックボックス複数選択 (v161)
+// =========================================================================
+const SETLIST_TYPE_STANDARD_ORDER = [
+  '歌枠', 'カラオケ', '弾き語り', 'コラボ歌枠', '記念歌枠',
+  'LIVE (solo)', 'LIVE (Comp)', 'LIVE (Guest)', 'LIVE'
+];
+
+function syncSetlistBottomFrameModeUI() {
+  const isLogs = typeof setlistBottomFrameMode !== 'undefined' && setlistBottomFrameMode === 'logs';
+  const btnSongs = document.getElementById('slBottomModeBtn-songs');
+  const btnLogs = document.getElementById('slBottomModeBtn-logs');
+  if (btnSongs) btnSongs.className = !isLogs ? 'seg-btn-on' : 'seg-btn-off';
+  if (btnLogs) btnLogs.className = isLogs ? 'seg-btn-on' : 'seg-btn-off';
+
+  const songsTop = document.getElementById('setlistSongsTopSubBar');
+  const logsTop = document.getElementById('setlistLogsTopSubBar');
+  const songsPane = document.getElementById('setlistSongsFramePane');
+  const logsPane = document.getElementById('setlistLogsFramePane');
+  if (songsTop) songsTop.classList.toggle('hidden', isLogs);
+  if (logsTop) logsTop.classList.toggle('hidden', !isLogs);
+  if (songsPane) songsPane.classList.toggle('hidden', isLogs);
+  if (logsPane) logsPane.classList.toggle('hidden', !isLogs);
+}
+
+function closeSetlistTypeDropdownMenus() {
+  document.getElementById('slSongsTypeFilterMenu')?.classList.add('hidden');
+  document.getElementById('slLogsTypeFilterMenu')?.classList.add('hidden');
+}
+
+function setSetlistBottomFrameMode(mode) {
+  setlistBottomFrameMode = mode === 'logs' ? 'logs' : 'songs';
+  closeSetlistTypeDropdownMenus();
+  syncSetlistBottomFrameModeUI();
+  refreshSetlistTypeDropdownsAndCountsUI();
+}
+
+function toggleSetlistTypeDropdown(target, ev) {
+  if (ev) ev.stopPropagation();
+  const songsMenu = document.getElementById('slSongsTypeFilterMenu');
+  const logsMenu = document.getElementById('slLogsTypeFilterMenu');
+  if (target === 'logs') {
+    songsMenu?.classList.add('hidden');
+    logsMenu?.classList.toggle('hidden');
+  } else {
+    logsMenu?.classList.add('hidden');
+    songsMenu?.classList.toggle('hidden');
+  }
+}
+
+document.addEventListener('click', (ev) => {
+  const sWrap = document.getElementById('slSongsTypeFilterWrap');
+  const sMenu = document.getElementById('slSongsTypeFilterMenu');
+  if (sMenu && !sMenu.classList.contains('hidden') && sWrap && !sWrap.contains(ev.target)) {
+    sMenu.classList.add('hidden');
+  }
+  const lWrap = document.getElementById('slLogsTypeFilterWrap');
+  const lMenu = document.getElementById('slLogsTypeFilterMenu');
+  if (lMenu && !lMenu.classList.contains('hidden') && lWrap && !lWrap.contains(ev.target)) {
+    lMenu.classList.add('hidden');
+  }
+});
+
+function extractSetlistTypesFromHiddenBar() {
+  const bar = document.getElementById('setlistTypeFilterBar');
+  if (!bar) return [];
+  const out = [];
+  const seen = new Set();
+  bar.querySelectorAll('button').forEach(btn => {
+    const oc = String(btn.getAttribute('onclick') || '');
+    const m = oc.match(/toggleSetlistTypeFilter\(\s*(['"])([\s\S]*?)\1\s*\)/);
+    if (!m) return;
+    const tp = m[2].replace(/\\(['"\\])/g, '$1').trim();
+    if (!tp || seen.has(tp)) return;
+    seen.add(tp);
+    const txt = String(btn.textContent || '').trim();
+    let cnt = null;
+    if (txt.startsWith(tp)) {
+      const rest = txt.slice(tp.length).trim();
+      const cm = rest.match(/^\(?(\d+)\)?$/);
+      if (cm) cnt = Number(cm[1]);
+    }
+    out.push({ type: tp, barCount: cnt });
+  });
+  return out;
+}
+
+function computeSetlistTypeCountsByPane() {
+  const allRows = (typeof appData !== 'undefined' && appData && Array.isArray(appData.setlist)) ? appData.setlist : [];
+  const yearRows = typeof filterBySelectedYear === 'function' ? filterBySelectedYear(allRows) : allRows;
+  const scope = typeof setlistAnalyticsScope !== 'undefined' ? setlistAnalyticsScope : 'stream';
+  const dispMode = typeof setlistDisplayMode !== 'undefined' ? setlistDisplayMode : 'unique';
+
+  const isFullOnly = !!document.getElementById('slChorusBtn-full')?.classList.contains('seg-sm-on');
+  const isOneOnly = !!document.getElementById('slChorusBtn-one')?.classList.contains('seg-sm-on');
+  const matchesChorus = (r) => {
+    if (!r) return false;
+    if (isFullOnly && r.isOneChorus) return false;
+    if (isOneOnly && !r.isOneChorus) return false;
+    return true;
+  };
+  const getSongKey = (r) => {
+    const clean = cleanSingleLineField((r && r.title) || '');
+    if (!clean) return '';
+    return (typeof normalizeSongCrossKey === 'function' && normalizeSongCrossKey(clean)) || clean.normalize('NFKC').toLowerCase();
+  };
+
+  // 1) 楽曲一覧側の種別ごと件数
+  const songCounts = {};
+  if (dispMode === 'unsung') {
+    const sungInTarget = new Set();
+    yearRows.forEach(r => {
+      if (!r || !matchesSetlistScope(r, scope) || !matchesChorus(r)) return;
+      const k = getSongKey(r);
+      if (k) sungInTarget.add(k);
+    });
+    const perTypeSets = {};
+    allRows.forEach(r => {
+      if (!r || !matchesSetlistScope(r, scope) || !matchesChorus(r)) return;
+      const k = getSongKey(r);
+      if (!k || sungInTarget.has(k)) return;
+      const tp = normalizeSetlistType(r.type || '歌枠');
+      if (!perTypeSets[tp]) perTypeSets[tp] = new Set();
+      perTypeSets[tp].add(k);
+    });
+    Object.keys(perTypeSets).forEach(tp => { songCounts[tp] = perTypeSets[tp].size; });
+  } else if (dispMode === 'all') {
+    yearRows.forEach(r => {
+      if (!r || !matchesSetlistScope(r, scope) || !matchesChorus(r)) return;
+      const tp = normalizeSetlistType(r.type || '歌枠');
+      songCounts[tp] = (songCounts[tp] || 0) + 1;
+    });
+  } else {
+    const perTypeSets = {};
+    yearRows.forEach(r => {
+      if (!r || !matchesSetlistScope(r, scope) || !matchesChorus(r)) return;
+      const k = getSongKey(r);
+      if (!k) return;
+      const tp = normalizeSetlistType(r.type || '歌枠');
+      if (!perTypeSets[tp]) perTypeSets[tp] = new Set();
+      perTypeSets[tp].add(k);
+    });
+    Object.keys(perTypeSets).forEach(tp => { songCounts[tp] = perTypeSets[tp].size; });
+  }
+
+  // 2) 歌唱ログ側の種別ごと枠数（セッション数）
+  const logSessionsByType = {};
+  yearRows.forEach(r => {
+    if (!r || !matchesSetlistScopeRaw(r, scope)) return;
+    const tp = normalizeSetlistType(r.type || '歌枠');
+    const sessKey = `${String(r.dateStr || '').trim()}__${cleanSingleLineField(r.streamTitle || '')}__${tp}`;
+    if (!logSessionsByType[tp]) logSessionsByType[tp] = new Set();
+    logSessionsByType[tp].add(sessKey);
+  });
+  const logCounts = {};
+  Object.keys(logSessionsByType).forEach(tp => {
+    logCounts[tp] = logSessionsByType[tp].size;
+  });
+
+  return { songCounts, logCounts };
+}
+
+function getOrderedAvailableSetlistTypes(barItems, songCounts, logCounts) {
+  const seen = new Set();
+  const ordered = [];
+  const pushType = (tp) => {
+    const s = String(tp || '').trim();
+    if (!s || seen.has(s)) return;
+    seen.add(s);
+    ordered.push(s);
+  };
+
+  barItems.forEach(it => pushType(it.type));
+
+  const dataTypes = Array.from(new Set([...Object.keys(songCounts), ...Object.keys(logCounts)]));
+  SETLIST_TYPE_STANDARD_ORDER.forEach(tp => {
+    if (dataTypes.includes(tp)) pushType(tp);
+  });
+  dataTypes
+    .filter(tp => !seen.has(tp))
+    .sort((a, b) => ((songCounts[b] || 0) - (songCounts[a] || 0)) || ((logCounts[b] || 0) - (logCounts[a] || 0)) || a.localeCompare(b, 'ja'))
+    .forEach(pushType);
+
+  if (typeof selectedSetlistTypes !== 'undefined') {
+    selectedSetlistTypes.forEach(pushType);
+  }
+  return ordered;
+}
+
+function refreshSetlistTypeDropdownsAndCountsUI() {
+  syncSetlistBottomFrameModeUI();
+
+  // 歌唱ログ件数バッジを実際のテーブル行数と同期
+  const logTbody = document.getElementById('setlistLogsTableBody');
+  const logBadge = document.getElementById('setlistLogCountBadge');
+  if (logTbody && logBadge) {
+    const validRows = Array.from(logTbody.querySelectorAll('tr')).filter(tr => !tr.querySelector('td[colspan]'));
+    logBadge.textContent = `${validRows.length}枠`;
+  }
+
+  const selSet = typeof selectedSetlistTypes !== 'undefined' ? selectedSetlistTypes : new Set();
+  const barItems = extractSetlistTypesFromHiddenBar();
+  const barCountMap = {};
+  barItems.forEach(it => {
+    if (it.barCount !== null) barCountMap[it.type] = it.barCount;
+  });
+
+  const { songCounts, logCounts } = computeSetlistTypeCountsByPane();
+  const availableTypes = getOrderedAvailableSetlistTypes(barItems, songCounts, logCounts);
+
+  const selCnt = selSet.size;
+  const btnTextStr = selCnt === 0
+    ? 'すべての種別'
+    : (selCnt === 1 ? `種別: ${Array.from(selSet)[0]}` : `種別 (${selCnt}件)`);
+  const btnClassStr = selCnt > 0
+    ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-600 text-[11px] font-bold text-white bg-purple-600 hover:bg-purple-700 cursor-pointer whitespace-nowrap'
+    : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap';
+
+  [
+    { btnId: 'slSongsTypeFilterBtn', txtId: 'slSongsTypeFilterBtnText', listId: 'slSongsTypeFilterList', isLog: false },
+    { btnId: 'slLogsTypeFilterBtn',  txtId: 'slLogsTypeFilterBtnText',  listId: 'slLogsTypeFilterList',  isLog: true }
+  ].forEach(({ btnId, txtId, listId, isLog }) => {
+    const btnEl = document.getElementById(btnId);
+    const txtEl = document.getElementById(txtId);
+    const listEl = document.getElementById(listId);
+    if (txtEl) txtEl.textContent = btnTextStr;
+    if (btnEl) btnEl.className = btnClassStr;
+    if (!listEl) return;
+
+    if (!availableTypes.length) {
+      listEl.innerHTML = '<div class="py-2 px-2 text-center text-[10.5px] text-slate-400">該当する種別がありません</div>';
+      return;
+    }
+
+    listEl.innerHTML = availableTypes.map(tp => {
+      const checked = selSet.has(tp);
+      const rawCol = typeof getSetlistTypeColor === 'function' ? getSetlistTypeColor(tp) : '#7c5cc4';
+      const dotCol = typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(rawCol) : rawCol;
+      const cnt = isLog
+        ? (logCounts[tp] || 0)
+        : (Object.prototype.hasOwnProperty.call(barCountMap, tp) ? barCountMap[tp] : (songCounts[tp] || 0));
+      return `<label class="flex items-center justify-between gap-2 px-2 py-1 rounded-md hover:bg-purple-50 cursor-pointer select-none">
+        <span class="inline-flex items-center gap-1.5 min-w-0">
+          <input type="checkbox" data-sl-type="${escapeHtml(tp)}" ${checked ? 'checked' : ''} onchange="onToggleSetlistTypeCheckbox('${escapeJsAttr(tp)}')" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+          <span class="w-2 h-2 rounded-[1.5px] shrink-0" style="background-color:${dotCol};"></span>
+          <span class="font-bold text-slate-700 truncate">${escapeHtml(tp)}</span>
+        </span>
+        <span class="font-mono text-[10px] text-slate-400 shrink-0">${cnt}</span>
+      </label>`;
+    }).join('');
+  });
+}
+
+function triggerSetlistViewsRefreshAfterTypeChange() {
+  if (typeof window.filterSetlistDisplay === 'function') window.filterSetlistDisplay();
+  if (typeof window.renderSetlistLogsTable === 'function') window.renderSetlistLogsTable();
+  refreshSetlistTypeDropdownsAndCountsUI();
+}
+
+function onToggleSetlistTypeCheckbox(tp) {
+  if (!tp || typeof selectedSetlistTypes === 'undefined') return;
+  if (selectedSetlistTypes.has(tp)) selectedSetlistTypes.delete(tp);
+  else selectedSetlistTypes.add(tp);
+  triggerSetlistViewsRefreshAfterTypeChange();
+}
+
+function selectAllSetlistTypeOptions() {
+  if (typeof selectedSetlistTypes === 'undefined') return;
+  const barItems = extractSetlistTypesFromHiddenBar();
+  const { songCounts, logCounts } = computeSetlistTypeCountsByPane();
+  const allTypes = getOrderedAvailableSetlistTypes(barItems, songCounts, logCounts);
+  selectedSetlistTypes.clear();
+  allTypes.forEach(tp => selectedSetlistTypes.add(tp));
+  triggerSetlistViewsRefreshAfterTypeChange();
+}
+
+function clearAllSetlistTypeOptions() {
+  if (typeof selectedSetlistTypes !== 'undefined') selectedSetlistTypes.clear();
+  if (typeof window.clearSetlistTypeFilter === 'function') {
+    window.clearSetlistTypeFilter();
+  } else if (typeof window.filterSetlistDisplay === 'function') {
+    window.filterSetlistDisplay();
+  }
+  if (typeof window.renderSetlistLogsTable === 'function') window.renderSetlistLogsTable();
+  refreshSetlistTypeDropdownsAndCountsUI();
+}
+
+(function bindSetlistBottomFrameHooks() {
+  function attachSetlistHooks() {
+    if (typeof window.renderSetlistLogsTable === 'function' && !window.renderSetlistLogsTable.__slFrameHooked) {
+      const origLogs = window.renderSetlistLogsTable;
+      const wrappedLogs = function () {
+        const hasTypeFilter = typeof selectedSetlistTypes !== 'undefined' && selectedSetlistTypes.size > 0;
+        if (!hasTypeFilter || typeof appData === 'undefined' || !appData || !Array.isArray(appData.setlist)) {
+          const res = origLogs.apply(this, arguments);
+          try { refreshSetlistTypeDropdownsAndCountsUI(); } catch (e) {}
+          return res;
+        }
+        const savedSetlist = appData.setlist;
+        try {
+          appData.setlist = savedSetlist.filter(r => {
+            if (!r) return false;
+            const tp = typeof normalizeSetlistType === 'function'
+              ? normalizeSetlistType(r.type || '歌枠')
+              : String(r.type || '歌枠').trim();
+            return selectedSetlistTypes.has(tp);
+          });
+          return origLogs.apply(this, arguments);
+        } finally {
+          appData.setlist = savedSetlist;
+          try { refreshSetlistTypeDropdownsAndCountsUI(); } catch (e) {}
+        }
+      };
+      wrappedLogs.__slFrameHooked = true;
+      window.renderSetlistLogsTable = wrappedLogs;
+    }
+
+    [
+      'renderSingingSection',
+      'filterSetlistDisplay',
+      'setSetlistAnalyticsScope',
+      'setSetlistChorusFilter',
+      'setSetlistMode',
+      'setSetlistDisplayMode',
+      'toggleSetlistTypeFilter',
+      'clearSetlistTypeFilter',
+      'toggleSetlistLogNoOrderOnly'
+    ].forEach(fnName => {
+      if (typeof window[fnName] === 'function' && !window[fnName].__slFrameSyncHooked) {
+        const origFn = window[fnName];
+        const wrappedFn = function () {
+          const res = origFn.apply(this, arguments);
+          if ((fnName === 'toggleSetlistTypeFilter' || fnName === 'clearSetlistTypeFilter') && typeof window.renderSetlistLogsTable === 'function') {
+            try { window.renderSetlistLogsTable(); } catch (e) {}
+          }
+          try { refreshSetlistTypeDropdownsAndCountsUI(); } catch (e) {}
+          return res;
+        };
+        wrappedFn.__slFrameSyncHooked = true;
+        window[fnName] = wrappedFn;
+      }
+    });
+
+    if (typeof window.setSetlistLogMonthFilter === 'function' && !window.setSetlistLogMonthFilter.__slRevealLogsHooked) {
+      const origMonthFn = window.setSetlistLogMonthFilter;
+      const wrappedMonthFn = function () {
+        if (typeof setlistBottomFrameMode !== 'undefined' && setlistBottomFrameMode !== 'logs') {
+          setlistBottomFrameMode = 'logs';
+          syncSetlistBottomFrameModeUI();
+        }
+        const res = origMonthFn.apply(this, arguments);
+        try { refreshSetlistTypeDropdownsAndCountsUI(); } catch (e) {}
+        return res;
+      };
+      wrappedMonthFn.__slRevealLogsHooked = true;
+      window.setSetlistLogMonthFilter = wrappedMonthFn;
+    }
+
+    try { refreshSetlistTypeDropdownsAndCountsUI(); } catch (e) {}
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachSetlistHooks);
+  } else {
+    attachSetlistHooks();
+  }
+})();
