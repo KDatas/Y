@@ -275,7 +275,7 @@
                 <option value="excluded">除外済のみ</option>
               </select>
               <button type="button" id="finderStreamLinkModeBtn" onclick="toggleFinderStreamLinkMode()" class="px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="取り直し枠・接続エラーつなぎ直し枠を複数選択してリンク付けします">🔗 枠リンク</button>
-              <button type="button" id="finderStreamSeriesModeBtn" onclick="toggleFinderStreamSeriesMode()" class="px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="ゲームタイトル・企画シリーズの手動割り当て・統合・改名を行います">📚 シリーズ編集</button>
+              <button type="button" id="finderStreamSeriesModeBtn" onclick="toggleFinderStreamSeriesMode()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="ゲームタイトル・企画シリーズの手動割り当て・統合・改名を行います"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>シリーズ編集</span></button>
             </div>
 
             <!-- Youtube 専用：データ編集内での除外一括チェック操作バー -->
@@ -660,7 +660,7 @@
             <!-- Streaming 専用：ゲーム・企画シリーズ手動設定（空欄時は自動判定） -->
             <div id="editStreamSeriesWrap" class="hidden pt-2 border-t border-slate-100 space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-1">
-                <label for="editFieldStreamSeries" class="font-bold text-slate-600">📚 ゲーム・企画シリーズ（空欄で自動判定）</label>
+                <label for="editFieldStreamSeries" class="inline-flex items-center gap-1.5 font-bold text-slate-600"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>ゲーム・企画シリーズ（空欄で自動判定）</span></label>
                 <span id="editStreamSeriesAutoHint" class="text-[10.5px] font-bold text-purple-600"></span>
               </div>
               <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
@@ -1205,7 +1205,7 @@
     const showBtn = finderKind === 'stream';
     if (btn) {
       btn.classList.toggle('hidden', !showBtn);
-      btn.className = (!showBtn ? 'hidden ' : '') + (isStreamFinderSeriesMode
+      btn.className = (!showBtn ? 'hidden ' : 'inline-flex items-center gap-1 ') + (isStreamFinderSeriesMode
         ? 'px-2.5 py-1.5 rounded-[3px] border border-purple-700 bg-purple-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap'
         : 'px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap');
     }
@@ -1233,7 +1233,7 @@
       '<option value="__excluded__">単発除外済のみ</option>',
       ...catalog.map(g => {
         const val = `ser:${g.name}`;
-        const catMark = g.category === 'game' ? '🎮' : '📋';
+        const catMark = g.category === 'game' ? '[ゲーム]' : '[企画]';
         return `<option value="${escapeHtml(val)}">${catMark} ${escapeHtml(g.name)} (${g.episodeCount}枠)</option>`;
       })
     ];
@@ -1355,7 +1355,7 @@
     markPendingChanges(targets.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`📚 ${targets.length}枠を「${seriesName}」に設定しました`);
+    showToast(`${targets.length}枠を「${seriesName}」に設定しました`);
   };
 
   window.excludeSelectedFinderStreamsFromSeries = function () {
@@ -1421,8 +1421,8 @@
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
     showToast(oldName === newName
-      ? `📚 「${newName}」の区分を${newCat === 'game' ? 'ゲーム' : '企画'}に更新しました`
-      : `📚 「${oldName}」を「${newName}」へ変更・統合しました`);
+      ? `「${newName}」の区分を${newCat === 'game' ? 'ゲーム' : '企画'}に更新しました`
+      : `「${oldName}」を「${newName}」へ変更・統合しました`);
   };
 
   window.setFinderKind = function (kind) {
@@ -3654,7 +3654,7 @@
         ? (item.seriesExcluded
             ? '<span class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 text-slate-500 text-[9.5px] font-sans font-bold">単発固定</span>'
             : (streamSeriesInfo
-                ? `<span class="px-1.5 py-0.5 rounded-[2px] ${streamSeriesInfo.isManual ? 'bg-purple-100 text-purple-800 border border-purple-300' : 'bg-cyan-50 text-cyan-800 border border-cyan-200/80'} text-[9.5px] font-sans font-bold">📚 ${escapeHtml(streamSeriesInfo.name)}${streamSeriesInfo.isManual ? ' (手動)' : ''}</span>`
+                ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] ${streamSeriesInfo.isManual ? 'bg-purple-100 text-purple-800 border border-purple-300' : 'bg-cyan-50 text-cyan-800 border border-cyan-200/80'} text-[9.5px] font-sans font-bold"><svg class="w-2.5 h-2.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>${escapeHtml(streamSeriesInfo.name)}</span></span>`
                 : ''))
         : '';
 

@@ -24,7 +24,7 @@ let autoCalHolidaysLoaded = false;
 const AUTO_CAL_BASE_CATS = [
   { key: 'chat',    label: '雑談',     badge: '雑談',    color: '#059669', darkColor: '#10b981', badgeBgDark: '#059669', badgeFgLight: '#ffffff', badgeFgDark: '#ffffff', lightBg: '#ecfdf5', darkBg: 'rgba(16, 185, 129, 0.18)' },
   { key: 'game',    label: 'ゲーム',   badge: 'ゲーム',  color: '#0891b2', darkColor: '#06b6d4', badgeBgDark: '#0891b2', badgeFgLight: '#ffffff', badgeFgDark: '#ffffff', lightBg: '#ecfeff', darkBg: 'rgba(6, 182, 212, 0.18)' },
-  { key: 'singing', label: '歌枠',     badge: '歌枠',    color: '#f59e0b', darkColor: '#fbbf24', badgeFgLight: '#1c1505', badgeFgDark: '#1c1505', metaColorLight: '#b45309', metaColorDark: '#fcd34d', lightBg: '#fffbeb', darkBg: 'rgba(245, 158, 11, 0.18)' },
+  { key: 'singing', label: '歌枠',     badge: '歌枠',    color: '#eb8f07', darkColor: '#f59e0b', badgeBgDark: '#eb8f07', badgeFgLight: '#ffffff', badgeFgDark: '#ffffff', metaColorLight: '#b45309', metaColorDark: '#fcd34d', lightBg: '#fffbeb', darkBg: 'rgba(245, 158, 11, 0.18)' },
   { key: 'project', label: '企画',     badge: '企画',    color: '#db2777', darkColor: '#ec4899', badgeBgDark: '#db2777', badgeFgLight: '#ffffff', badgeFgDark: '#ffffff', lightBg: '#fdf2f8', darkBg: 'rgba(236, 72, 153, 0.18)' },
   { key: 'full',    label: 'Full',     badge: 'Full',    color: '#7c3aed', lightBg: '#f4f0ff', darkBg: 'rgba(139, 92, 246, 0.20)' },
   { key: 'short',   label: 'Short',    badge: 'Short',   color: '#2563eb', lightBg: '#ecf3ff', darkBg: 'rgba(59, 130, 246, 0.20)' },
