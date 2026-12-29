@@ -2863,130 +2863,38 @@ html.dark .modal-thumb-release-sq {
   background-color: #1e1933 !important;
 }
 
-/* インデックス（楽曲から探す）：楽曲リスト＆楽曲カルテからの本家URL登録・編集UI（Light / Dark 対応） */
-.exp-dir-orig-pill-add,
-.exp-dir-orig-pill-ok {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 5.5px;
-  border-radius: 3px;
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.35;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
-}
-.exp-dir-orig-pill-add {
-  color: #7c89a3;
-  background-color: #f8fafc;
-  border: 1px dashed #cbd5e1;
-}
-.exp-dir-orig-pill-add:hover {
-  color: #6b21a8;
-  background-color: #f5f3ff;
-  border-style: solid;
-  border-color: #c4b5fd;
-}
-.exp-dir-orig-pill-ok {
-  color: #047857;
-  background-color: #ecfdf5;
-  border: 1px solid #a7f3d0;
-}
-.exp-dir-orig-pill-ok:hover {
-  color: #065f46;
-  background-color: #d1fae5;
-  border-color: #6ee7b7;
-}
-html.dark .exp-dir-orig-pill-add {
-  color: #94a3b8 !important;
-  background-color: #17132a !important;
-  border-color: #352b54 !important;
-}
-html.dark .exp-dir-orig-pill-add:hover {
-  color: #e9d5ff !important;
-  background-color: #281f45 !important;
-  border-color: #7c3aed !important;
-}
-html.dark .exp-dir-orig-pill-ok {
-  color: #6ee7b7 !important;
-  background-color: rgba(16, 185, 129, 0.14) !important;
-  border-color: rgba(52, 211, 153, 0.35) !important;
-}
-html.dark .exp-dir-orig-pill-ok:hover {
-  background-color: rgba(16, 185, 129, 0.24) !important;
-}
-
+/* インデックス楽曲カルテ（未登録時の本家URL登録ボタン）＆ データ編集内インライン本家URL登録フォーム（Light / Dark 対応） */
 .exp-detail-orig-add-btn {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 8px;
+  padding: 2px 7.5px;
   border-radius: 3px;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.35;
-  color: #6d28d9;
-  background-color: #faf5ff;
-  border: 1px dashed #c4b5fd;
+  color: #64748b;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
 }
 .exp-detail-orig-add-btn:hover {
-  color: #5b21b6;
-  background-color: #f3e8ff;
-  border-style: solid;
-  border-color: #a78bfa;
-}
-html.dark .exp-detail-orig-add-btn {
-  color: #d8b4fe !important;
-  background-color: rgba(139, 92, 246, 0.13) !important;
-  border-color: rgba(167, 139, 250, 0.42) !important;
-}
-html.dark .exp-detail-orig-add-btn:hover {
-  color: #f3e8ff !important;
-  background-color: rgba(139, 92, 246, 0.24) !important;
-  border-color: #a78bfa !important;
-}
-
-.modal-discreet-ext-link.exp-orig-link-joined {
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
-  border-right: none !important;
-}
-.exp-orig-edit-joined-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 6px;
-  border-top-right-radius: 3px;
-  border-bottom-right-radius: 3px;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: #64748b;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  cursor: pointer;
-  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
-}
-.exp-orig-edit-joined-btn:hover {
   color: #6b21a8;
   background-color: #f5f3ff;
+  border-style: solid;
   border-color: #c4b5fd;
 }
-html.dark .exp-orig-edit-joined-btn {
+html.dark .exp-detail-orig-add-btn {
   color: #94a3b8 !important;
   background-color: #1a152b !important;
-  border-color: #322850 !important;
+  border-color: #3b305e !important;
 }
-html.dark .exp-orig-edit-joined-btn:hover {
+html.dark .exp-detail-orig-add-btn:hover {
   color: #e9d5ff !important;
   background-color: #281f45 !important;
-  border-color: #6d28d9 !important;
+  border-color: #7c3aed !important;
 }
 
 .exp-inline-orig-editor {

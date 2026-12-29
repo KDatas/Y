@@ -3487,20 +3487,17 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// インデックス（楽曲から探す）：楽曲リスト＆楽曲カルテからの「本家URL」直接登録・編集機能 (v194)
-// - 左ペインの楽曲リスト（#expDirectoryList）各行に「＋本家」/「本家✓」ボタンを付与し、その場でインライン登録・編集可能
-// - 右ペインの楽曲カルテ（#expDetailPane）右上にも未登録時「＋ 本家URL」・登録済時「本家 (...) ↗ | ✎」を表示
-// - 絞り込みピル（#expFilterPillsWrap）に「本家未登録」フィルターを追加
+// インデックス楽曲カルテ（未登録時のみ本家リンク箇所に「＋ 本家URL」登録ボタンを表示）＆ 共通本家URL保存ヘルパー (v195)
+// - 左ペインの楽曲リスト（#expDirectoryList）や絞り込みバー（#expFilterPillsWrap）には一切ボタンを追加せずスッキリ維持
+// - 本家URLの一括絞り込み・既存URLの編集・削除は「データ編集」側に集約
 // =========================================================================
-(function bindExplorerSongOrigUrlQuickEditor() {
-  let _expOrigEditorState = {
+(function bindExplorerDetailUnregisteredOrigUrlBtn() {
+  let _detailOrigEditorState = {
     open: false,
-    location: 'list', // 'list' (#expDirectoryList 直下) | 'detail' (#expDetailPane 見出し直下)
     songKey: '',
     songTitle: ''
   };
-  let _expMissingOrigOnly = false;
-  let _syncingExpOrigDom = false;
+  let _syncingDetailOrigDom = false;
 
   if (typeof window !== 'undefined' && !(window.__clearedSongMetaKeys instanceof Set)) {
     window.__clearedSongMetaKeys = new Set();
@@ -3568,18 +3565,24 @@ function clearAllSetlistTypeOptions() {
     const catEntry = findCatalogSongEntry(songKeyHint || cleanT);
     const effTitle = (catEntry && catEntry.displayTitle) || cleanT;
     const normK = (catEntry && catEntry.key) || toSongLookupKey(effTitle);
+    if (!effTitle && !normK) return '';
 
-    if (effTitle && typeof getSongOrigUrl === 'function') {
-      try {
-        const direct = String(getSongOrigUrl(effTitle) || '').trim();
-        if (direct) return direct;
-      } catch (e) {}
-    }
-    if (cleanT && cleanT !== effTitle && typeof getSongOrigUrl === 'function') {
-      try {
-        const direct2 = String(getSongOrigUrl(cleanT) || '').trim();
-        if (direct2) return direct2;
-      } catch (e) {}
+    const cleared = (window.__clearedSongMetaKeys instanceof Set) ? window.__clearedSongMetaKeys : null;
+    const isExplicitlyCleared = !!(cleared && (cleared.has(effTitle) || (normK && cleared.has(normK))));
+
+    if (!isExplicitlyCleared) {
+      if (effTitle && typeof getSongOrigUrl === 'function') {
+        try {
+          const direct = String(getSongOrigUrl(effTitle) || '').trim();
+          if (direct) return direct;
+        } catch (e) {}
+      }
+      if (cleanT && cleanT !== effTitle && typeof getSongOrigUrl === 'function') {
+        try {
+          const direct2 = String(getSongOrigUrl(cleanT) || '').trim();
+          if (direct2) return direct2;
+        } catch (e) {}
+      }
     }
 
     if (typeof appData === 'object' && appData) {
@@ -3629,7 +3632,6 @@ function clearAllSetlistTypeOptions() {
       if (!appData.songMeta || typeof appData.songMeta !== 'object' || Array.isArray(appData.songMeta)) {
         appData.songMeta = {};
       }
-      // songMeta 内の既存一致キーを更新または削除
       let matchedMetaKey = '';
       Object.keys(appData.songMeta).forEach(mk => {
         if (mk === effTitle || mk === normK || toSongLookupKey(mk) === normK) {
@@ -3665,7 +3667,6 @@ function clearAllSetlistTypeOptions() {
         if (normK) window.__clearedSongMetaKeys.add(normK);
       }
 
-      // 同曲の Full動画・Short動画に origUrl が設定されている場合も同期更新
       (Array.isArray(appData.fullVideos) ? appData.fullVideos : []).forEach(v => {
         if (!v || toSongLookupKey(v.title) !== normK) return;
         if (trimmed) {
@@ -3705,36 +3706,9 @@ function clearAllSetlistTypeOptions() {
     return true;
   }
 
-  function extractDirectoryRowSongInfo(rowEl) {
-    if (!rowEl || rowEl.id === 'expDirInlineOrigEditor') return null;
-    if (rowEl.dataset.expSongTitle && rowEl.dataset.expSongKey) {
-      return {
-        title: rowEl.dataset.expSongTitle,
-        key: rowEl.dataset.expSongKey
-      };
-    }
-    // 1行目左側の曲名テキストを取得（「×66」などの回数表示やピルを除外）
-    const boldNodes = Array.from(rowEl.querySelectorAll('.font-bold, .font-semibold'));
-    let titleTxt = '';
-    for (const n of boldNodes) {
-      if (n.dataset && n.dataset.expOrigBtn) continue;
-      const t = String(n.textContent || '').trim();
-      if (!t || /^[×x]\s*\d+$/i.test(t) || /^(?:＋本家|本家✓)$/.test(t)) continue;
-      titleTxt = t;
-      break;
-    }
-    if (!titleTxt) return null;
-    const cat = findCatalogSongEntry(titleTxt);
-    const effTitle = (cat && catEntryTitle(cat)) || titleTxt;
-    const effKey = (cat && cat.key) || toSongLookupKey(effTitle);
-    rowEl.dataset.expSongTitle = effTitle;
-    rowEl.dataset.expSongKey = effKey;
-    return { title: effTitle, key: effKey };
-  }
-
-  function catEntryTitle(cat) {
-    return (cat && cat.displayTitle) ? String(cat.displayTitle).trim() : '';
-  }
+  window.__resolveEffectiveSongOrigUrl = resolveEffectiveSongOrigUrl;
+  window.__persistSongOrigUrlEverywhere = persistSongOrigUrlEverywhere;
+  window.__extractValidHttpOrigUrl = extractValidHttpUrl;
 
   function resolveCurrentSelectedSongInfo() {
     if (typeof explorerSelectedSongKey !== 'undefined' && explorerSelectedSongKey) {
@@ -3758,64 +3732,23 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
-  function buildInlineOrigEditorHtml(songTitle, curUrl, compactForList) {
-    const safeVal = escapeHtml(curUrl || '');
-    const safeTitle = escapeHtml(songTitle || '');
-    return `
-      <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
-        <span class="text-[10.5px] font-bold text-purple-900 truncate">🔗 「${safeTitle}」の本家URL</span>
-        <span class="text-[10px] text-slate-400">${compactForList ? 'Enterで保存' : 'YouTube / ニコニコ動画 等（Enterで保存・Escで閉じる）'}</span>
-      </div>
-      <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-        <input id="expActiveOrigUrlInput" type="url" value="${safeVal}" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." onkeydown="onExplorerOrigUrlInputKey(event)" class="min-w-0 flex-1 w-full px-2.5 py-1 rounded-[3px] border border-purple-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
-        <div class="flex items-center gap-1 ml-auto shrink-0">
-          <button type="button" onclick="pasteExplorerOrigUrlFromClipboard()" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="クリップボードのURLを貼り付け">貼付</button>
-          <button type="button" onclick="saveExplorerActiveOrigUrl()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">保存</button>
-          ${curUrl ? `<button type="button" onclick="clearExplorerActiveOrigUrl()" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer whitespace-nowrap" title="登録済みの本家URLを削除">削除</button>` : ''}
-          <button type="button" onclick="closeExplorerOrigUrlEditor()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-[10.5px] font-bold text-slate-500 cursor-pointer whitespace-nowrap" title="閉じる">×</button>
-        </div>
-      </div>
-    `;
-  }
-
-  function rerenderExplorerPreservingListScroll() {
-    const dirList = document.getElementById('expDirectoryList');
-    const savedScroll = dirList ? dirList.scrollTop : 0;
-    if (typeof window.renderExplorerDirectoryAndDetail === 'function') {
-      window.renderExplorerDirectoryAndDetail(false);
-    } else if (typeof window.renderExplorerSection === 'function') {
-      window.renderExplorerSection();
-    }
-    const dirListAfter = document.getElementById('expDirectoryList');
-    if (dirListAfter) {
-      dirListAfter.scrollTop = savedScroll;
-    }
-    enhanceExplorerSongOrigUrlDOM();
-  }
-
-  window.openExplorerOrigUrlEditor = function (locationMode, songTitle, songKey) {
-    const loc = locationMode === 'detail' ? 'detail' : 'list';
+  window.openExplorerOrigUrlEditor = function (songTitle, songKey) {
     const info = (songTitle || songKey)
       ? { title: songTitle || songKey, key: songKey || toSongLookupKey(songTitle) }
       : resolveCurrentSelectedSongInfo();
     if (!info || !info.title) return;
 
-    if (
-      _expOrigEditorState.open &&
-      _expOrigEditorState.location === loc &&
-      _expOrigEditorState.songKey === info.key
-    ) {
+    if (_detailOrigEditorState.open && _detailOrigEditorState.songKey === info.key) {
       window.closeExplorerOrigUrlEditor();
       return;
     }
 
-    _expOrigEditorState = {
+    _detailOrigEditorState = {
       open: true,
-      location: loc,
       songKey: info.key,
       songTitle: info.title
     };
-    enhanceExplorerSongOrigUrlDOM();
+    syncExplorerDetailOrigUrlUI();
 
     requestAnimationFrame(() => {
       const inp = document.getElementById('expActiveOrigUrlInput');
@@ -3827,8 +3760,7 @@ function clearAllSetlistTypeOptions() {
   };
 
   window.closeExplorerOrigUrlEditor = function () {
-    _expOrigEditorState.open = false;
-    document.getElementById('expDirInlineOrigEditor')?.remove();
+    _detailOrigEditorState.open = false;
     document.getElementById('expDetailInlineOrigEditor')?.remove();
   };
 
@@ -3859,40 +3791,36 @@ function clearAllSetlistTypeOptions() {
   };
 
   window.saveExplorerActiveOrigUrl = function () {
-    if (!_expOrigEditorState.open || !_expOrigEditorState.songTitle) return;
+    if (!_detailOrigEditorState.open || !_detailOrigEditorState.songTitle) return;
     const inp = document.getElementById('expActiveOrigUrlInput');
     const rawVal = inp ? inp.value : '';
     const parsedUrl = extractValidHttpUrl(rawVal);
-    if (parsedUrl === null) {
-      if (typeof showToast === 'function') showToast('⚠️ URLは http:// または https:// から入力してください');
+    if (!parsedUrl) {
+      if (typeof showToast === 'function') {
+        showToast(String(rawVal || '').trim() ? '⚠️ URLは http:// または https:// から入力してください' : '登録する本家URLを入力してください');
+      }
       if (inp) inp.focus();
       return;
     }
 
-    const targetTitle = _expOrigEditorState.songTitle;
-    const targetKey = _expOrigEditorState.songKey;
+    const targetTitle = _detailOrigEditorState.songTitle;
+    const targetKey = _detailOrigEditorState.songKey;
     const changed = persistSongOrigUrlEverywhere(targetTitle, targetKey, parsedUrl);
-    _expOrigEditorState.open = false;
-    rerenderExplorerPreservingListScroll();
+    _detailOrigEditorState.open = false;
 
-    if (typeof showToast === 'function') {
-      if (changed) {
-        showToast(parsedUrl ? `🔗 「${targetTitle}」の本家URLを登録しました` : `「${targetTitle}」の本家URLを削除しました`);
-      } else {
-        showToast('変更はありません');
-      }
+    const dirList = document.getElementById('expDirectoryList');
+    const savedScroll = dirList ? dirList.scrollTop : 0;
+    if (typeof window.renderExplorerDirectoryAndDetail === 'function') {
+      window.renderExplorerDirectoryAndDetail(false);
+    } else if (typeof window.renderExplorerSection === 'function') {
+      window.renderExplorerSection();
     }
-  };
+    const dirListAfter = document.getElementById('expDirectoryList');
+    if (dirListAfter) dirListAfter.scrollTop = savedScroll;
+    syncExplorerDetailOrigUrlUI();
 
-  window.clearExplorerActiveOrigUrl = function () {
-    if (!_expOrigEditorState.open || !_expOrigEditorState.songTitle) return;
-    const targetTitle = _expOrigEditorState.songTitle;
-    const targetKey = _expOrigEditorState.songKey;
-    const changed = persistSongOrigUrlEverywhere(targetTitle, targetKey, '');
-    _expOrigEditorState.open = false;
-    rerenderExplorerPreservingListScroll();
     if (changed && typeof showToast === 'function') {
-      showToast(`「${targetTitle}」の本家URLを削除しました`);
+      showToast(`🔗 「${targetTitle}」の本家URLを登録しました`);
     }
   };
 
@@ -3908,189 +3836,59 @@ function clearAllSetlistTypeOptions() {
     }
   };
 
-  window.toggleExplorerMissingOrigFilter = function () {
-    _expMissingOrigOnly = !_expMissingOrigOnly;
-    enhanceExplorerSongOrigUrlDOM();
-  };
-
-  function enhanceExplorerFilterPills(missingCount, totalVisibleBeforeMissingFilter) {
-    const pillsWrap = document.getElementById('expFilterPillsWrap');
-    if (!pillsWrap) return;
-
-    let btn = document.getElementById('expOrigMissingFilterBtn');
-    if (!isExplorerSongModeActive()) {
-      if (btn) btn.remove();
-      return;
-    }
-
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'expOrigMissingFilterBtn';
-      btn.onclick = () => window.toggleExplorerMissingOrigFilter();
-      pillsWrap.appendChild(btn);
-    }
-
-    // 既存の非選択ピルのクラス構造に合わせて統一感のある見た目に設定
-    btn.className = _expMissingOrigOnly
-      ? 'px-2 py-0.5 rounded-[3px] bg-purple-700 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap transition'
-      : 'px-2 py-0.5 rounded-[3px] border border-dashed border-purple-300 bg-white/80 hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap transition';
-    btn.title = '本家URLがまだ登録されていない楽曲のみに絞り込みます';
-    btn.textContent = _expMissingOrigOnly ? `本家未登録 (${missingCount})` : '本家未登録';
-
-    const totalBadge = document.getElementById('expTotalCountBadge');
-    if (totalBadge && totalVisibleBeforeMissingFilter > 0) {
-      if (_expMissingOrigOnly) {
-        if (!totalBadge.dataset.origBaseText) {
-          totalBadge.dataset.origBaseText = totalBadge.textContent || '';
-        }
-        totalBadge.textContent = `未登録 ${missingCount} / ${totalVisibleBeforeMissingFilter}曲`;
-      } else if (totalBadge.dataset.origBaseText) {
-        totalBadge.textContent = totalBadge.dataset.origBaseText;
-        delete totalBadge.dataset.origBaseText;
-      }
-    }
-  }
-
-  function enhanceExplorerDirectorySongRows() {
-    const dirList = document.getElementById('expDirectoryList');
-    if (!dirList) return { missingCount: 0, totalRows: 0 };
-
-    const existingEditor = document.getElementById('expDirInlineOrigEditor');
-    if (existingEditor) existingEditor.remove();
-
-    const rows = Array.from(dirList.children).filter(el => el.id !== 'expDirInlineOrigEditor');
-    let missingCount = 0;
-    let validSongRows = 0;
-    let editorAnchorRow = null;
-
-    rows.forEach(row => {
-      const info = extractDirectoryRowSongInfo(row);
-      if (!info) return;
-      validSongRows += 1;
-
-      const curOrig = resolveEffectiveSongOrigUrl(info.title, info.key);
-      const hasOrig = !!curOrig;
-      if (!hasOrig) missingCount += 1;
-
-      // 「本家未登録」フィルター適用時は登録済み行を非表示化（selectExplorerItemByIdx のインデックスを壊さない）
-      if (_expMissingOrigOnly && hasOrig) {
-        row.classList.add('hidden');
-      } else {
-        row.classList.remove('hidden');
-      }
-
-      let pill = row.querySelector('[data-exp-orig-btn="1"]');
-      if (!pill) {
-        pill = document.createElement('span');
-        pill.setAttribute('role', 'button');
-        pill.setAttribute('tabindex', '0');
-        pill.dataset.expOrigBtn = '1';
-
-        const onTrigger = (ev) => {
-          ev.stopPropagation();
-          ev.preventDefault();
-          // まだ選択されていない曲なら先に選択して右ペインも同期させる
-          const savedScroll = dirList.scrollTop;
-          const oc = String(row.getAttribute('onclick') || '');
-          const idxMatch = oc.match(/selectExplorerItemByIdx\s*\(\s*(\d+)\s*\)/);
-          if (
-            idxMatch &&
-            typeof window.selectExplorerItemByIdx === 'function' &&
-            (typeof explorerSelectedSongKey === 'undefined' || explorerSelectedSongKey !== info.key)
-          ) {
-            window.selectExplorerItemByIdx(Number(idxMatch[1]));
-            dirList.scrollTop = savedScroll;
-          }
-          window.openExplorerOrigUrlEditor('list', info.title, info.key);
-        };
-        pill.addEventListener('click', onTrigger);
-        pill.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') onTrigger(ev);
-        });
-
-        // 2段目（種別内訳＋最終日の行）の右端（最終日の手前）に配置
-        const subRows = Array.from(row.children);
-        const bottomLine = subRows.length >= 2 ? subRows[subRows.length - 1] : row;
-        if (bottomLine && bottomLine !== row && bottomLine.children.length >= 2) {
-          const rightDateEl = bottomLine.lastElementChild;
-          let rightGroup = bottomLine.querySelector('[data-exp-dir-right-grp="1"]');
-          if (!rightGroup) {
-            rightGroup = document.createElement('span');
-            rightGroup.dataset.expDirRightGrp = '1';
-            rightGroup.className = 'inline-flex items-center gap-1.5 ml-auto shrink-0';
-            bottomLine.insertBefore(rightGroup, rightDateEl);
-            rightGroup.appendChild(pill);
-            if (rightDateEl) rightGroup.appendChild(rightDateEl);
-          } else {
-            rightGroup.insertBefore(pill, rightGroup.firstChild);
-          }
-        } else {
-          bottomLine.appendChild(pill);
-        }
-      }
-
-      pill.className = hasOrig ? 'exp-dir-orig-pill-ok' : 'exp-dir-orig-pill-add';
-      pill.textContent = hasOrig ? '本家✓' : '＋本家';
-      pill.title = hasOrig
-        ? `本家URL登録済: ${curOrig}（クリックで変更・削除）`
-        : `「${info.title}」の本家URLを登録`;
-
-      if (
-        _expOrigEditorState.open &&
-        _expOrigEditorState.location === 'list' &&
-        _expOrigEditorState.songKey === info.key &&
-        !row.classList.contains('hidden')
-      ) {
-        editorAnchorRow = row;
-      }
-    });
-
-    if (editorAnchorRow) {
-      const curOrig = resolveEffectiveSongOrigUrl(_expOrigEditorState.songTitle, _expOrigEditorState.songKey);
-      const edDiv = document.createElement('div');
-      edDiv.id = 'expDirInlineOrigEditor';
-      edDiv.className = 'exp-inline-orig-editor my-1';
-      edDiv.addEventListener('click', ev => ev.stopPropagation());
-      edDiv.innerHTML = buildInlineOrigEditorHtml(_expOrigEditorState.songTitle, curOrig, true);
-      editorAnchorRow.insertAdjacentElement('afterend', edDiv);
-    }
-
-    return { missingCount, totalRows: validSongRows };
-  }
-
-  function enhanceExplorerDetailPaneOrigUrl() {
+  function syncExplorerDetailOrigUrlUI() {
+    if (_syncingDetailOrigDom) return;
     const detailPane = document.getElementById('expDetailPane');
     if (!detailPane) return;
 
-    document.getElementById('expDetailInlineOrigEditor')?.remove();
-    const songInfo = resolveCurrentSelectedSongInfo();
-    if (!songInfo || !songInfo.title) return;
-
-    const curOrig = resolveEffectiveSongOrigUrl(songInfo.title, songInfo.key);
-    const existingWidget = detailPane.querySelector('[data-exp-orig-widget="1"]');
-    const nativeOrigAnchor = Array.from(detailPane.querySelectorAll('a[href]')).find(a =>
-      !a.closest('table, tbody, tr, [data-exp-orig-widget="1"]') && /^本家/.test(String(a.textContent || '').trim())
-    );
-
-    const widget = document.createElement('span');
-    widget.dataset.expOrigWidget = '1';
-    widget.className = 'inline-flex items-center shrink-0';
-
-    if (curOrig) {
-      const lbl = `${formatOrigUrlBadgeLabel(curOrig)} ↗`;
-      widget.innerHTML = `
-        <a href="${escapeHtml(curOrig)}" target="_blank" rel="noopener noreferrer" data-exp-orig-managed="1" class="modal-discreet-ext-link exp-orig-link-joined" title="${escapeHtml(curOrig)}">${escapeHtml(lbl)}</a>
-        <button type="button" class="exp-orig-edit-joined-btn" title="本家URLを編集・削除">✎</button>
-      `;
-      const editBtn = widget.querySelector('button');
-      if (editBtn) {
-        editBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          window.openExplorerOrigUrlEditor('detail', songInfo.title, songInfo.key);
-        });
+    _syncingDetailOrigDom = true;
+    try {
+      document.getElementById('expDetailInlineOrigEditor')?.remove();
+      if (!isExplorerSongModeActive()) {
+        _detailOrigEditorState.open = false;
+        return;
       }
-    } else {
+
+      const songInfo = resolveCurrentSelectedSongInfo();
+      if (!songInfo || !songInfo.title) return;
+
+      const curOrig = resolveEffectiveSongOrigUrl(songInfo.title, songInfo.key);
+      const existingAddSlot = detailPane.querySelector('[data-exp-orig-slot="1"]');
+      const nativeOrigAnchor = Array.from(detailPane.querySelectorAll('a[href]')).find(a =>
+        !a.closest('table, tbody, tr, [data-exp-orig-slot="1"]') && /^本家/.test(String(a.textContent || '').trim())
+      );
+
+      // 既に本家URLが登録されている場合：ネイティブの「本家 (...) ↗」リンクのみをスッキリ表示（余計な編集ボタン等は出さない）
+      if (curOrig) {
+        if (nativeOrigAnchor) {
+          if (existingAddSlot) existingAddSlot.remove();
+          nativeOrigAnchor.className = 'modal-discreet-ext-link';
+          return;
+        }
+        const link = document.createElement('a');
+        link.href = curOrig;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.dataset.expOrigSlot = '1';
+        link.dataset.expOrigManaged = '1';
+        link.className = 'modal-discreet-ext-link';
+        link.textContent = `${formatOrigUrlBadgeLabel(curOrig)} ↗`;
+        link.title = curOrig;
+        if (existingAddSlot) {
+          existingAddSlot.replaceWith(link);
+        } else {
+          mountNodeAtDetailOrigSpot(detailPane, link);
+        }
+        return;
+      }
+
+      // 未登録の場合のみ：本来の「本家 (...) ↗」が表示される右上の位置に「＋ 本家URL」登録ボタンを配置
+      if (nativeOrigAnchor) nativeOrigAnchor.remove();
+
+      const slotWrap = document.createElement('span');
+      slotWrap.dataset.expOrigSlot = '1';
+      slotWrap.className = 'inline-flex items-center shrink-0';
+
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'exp-detail-orig-add-btn';
@@ -4098,87 +3896,70 @@ function clearAllSetlistTypeOptions() {
       addBtn.title = `「${songInfo.title}」の本家動画・原曲URLを登録`;
       addBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        window.openExplorerOrigUrlEditor('detail', songInfo.title, songInfo.key);
+        window.openExplorerOrigUrlEditor(songInfo.title, songInfo.key);
       });
-      widget.appendChild(addBtn);
-    }
+      slotWrap.appendChild(addBtn);
 
-    let headerRowEl = null;
-    if (existingWidget) {
-      headerRowEl = existingWidget.closest('.sec-divider-b, .border-b') || existingWidget.parentElement;
-      existingWidget.replaceWith(widget);
-    } else if (nativeOrigAnchor) {
-      headerRowEl = nativeOrigAnchor.closest('.sec-divider-b, .border-b') || nativeOrigAnchor.parentElement;
-      nativeOrigAnchor.replaceWith(widget);
-    } else {
-      const titleHeading = detailPane.querySelector('h2, h3');
-      if (titleHeading) {
-        headerRowEl = titleHeading.closest('.sec-divider-b, .border-b') ||
-          (titleHeading.parentElement && titleHeading.parentElement !== detailPane ? titleHeading.parentElement : null);
-        if (headerRowEl) {
-          // 右側の「Music: ...」グループがあればその隣へ追加、なければ右寄せグループを作成
-          const directKids = Array.from(headerRowEl.children);
-          const rightContainer = directKids.length >= 2 ? directKids[directKids.length - 1] : null;
-          if (rightContainer && !rightContainer.contains(titleHeading)) {
-            rightContainer.classList.add('flex', 'flex-wrap', 'items-center', 'gap-2');
-            rightContainer.appendChild(widget);
-          } else {
-            headerRowEl.classList.add('flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-2');
-            const rightWrap = document.createElement('div');
-            rightWrap.className = 'flex flex-wrap items-center gap-2 ml-auto';
-            rightWrap.appendChild(widget);
-            headerRowEl.appendChild(rightWrap);
-          }
-        }
-      }
-    }
-
-    if (
-      _expOrigEditorState.open &&
-      _expOrigEditorState.location === 'detail' &&
-      _expOrigEditorState.songKey === songInfo.key
-    ) {
-      const edDiv = document.createElement('div');
-      edDiv.id = 'expDetailInlineOrigEditor';
-      edDiv.className = 'exp-inline-orig-editor mt-2';
-      edDiv.innerHTML = buildInlineOrigEditorHtml(songInfo.title, curOrig, false);
-      if (headerRowEl && headerRowEl.parentElement) {
-        headerRowEl.insertAdjacentElement('afterend', edDiv);
+      let headerRowEl = null;
+      if (existingAddSlot) {
+        headerRowEl = existingAddSlot.closest('.sec-divider-b, .border-b') || existingAddSlot.parentElement;
+        existingAddSlot.replaceWith(slotWrap);
       } else {
-        detailPane.insertBefore(edDiv, detailPane.firstChild);
+        headerRowEl = mountNodeAtDetailOrigSpot(detailPane, slotWrap);
       }
-    }
-  }
 
-  function enhanceExplorerSongOrigUrlDOM() {
-    if (_syncingExpOrigDom) return;
-    const tabExp = document.getElementById('tab-explorer');
-    if (!tabExp) return;
-
-    _syncingExpOrigDom = true;
-    try {
-      if (!isExplorerSongModeActive()) {
-        _expMissingOrigOnly = false;
-        _expOrigEditorState.open = false;
-        document.getElementById('expOrigMissingFilterBtn')?.remove();
-        document.getElementById('expDirInlineOrigEditor')?.remove();
-        document.getElementById('expDetailInlineOrigEditor')?.remove();
-        const totalBadge = document.getElementById('expTotalCountBadge');
-        if (totalBadge && totalBadge.dataset.origBaseText) {
-          delete totalBadge.dataset.origBaseText;
+      if (_detailOrigEditorState.open && _detailOrigEditorState.songKey === songInfo.key) {
+        const edDiv = document.createElement('div');
+        edDiv.id = 'expDetailInlineOrigEditor';
+        edDiv.className = 'exp-inline-orig-editor mt-2';
+        edDiv.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+            <span class="text-[10.5px] font-bold text-purple-900 truncate">🔗 「${escapeHtml(songInfo.title)}」の本家URLを登録</span>
+            <span class="text-[10px] text-slate-400">Enterで保存 · 変更や削除は「データ編集」から行えます</span>
+          </div>
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+            <input id="expActiveOrigUrlInput" type="url" value="" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." onkeydown="onExplorerOrigUrlInputKey(event)" class="min-w-0 flex-1 w-full px-2.5 py-1 rounded-[3px] border border-purple-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+            <div class="flex items-center gap-1 ml-auto shrink-0">
+              <button type="button" onclick="pasteExplorerOrigUrlFromClipboard()" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="クリップボードのURLを貼り付け">貼付</button>
+              <button type="button" onclick="saveExplorerActiveOrigUrl()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">保存</button>
+              <button type="button" onclick="closeExplorerOrigUrlEditor()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-[10.5px] font-bold text-slate-500 cursor-pointer whitespace-nowrap" title="閉じる">×</button>
+            </div>
+          </div>
+        `;
+        if (headerRowEl && headerRowEl.parentElement) {
+          headerRowEl.insertAdjacentElement('afterend', edDiv);
+        } else {
+          detailPane.insertBefore(edDiv, detailPane.firstChild);
         }
-        return;
       }
-
-      const { missingCount, totalRows } = enhanceExplorerDirectorySongRows();
-      enhanceExplorerFilterPills(missingCount, totalRows);
-      enhanceExplorerDetailPaneOrigUrl();
     } finally {
-      _syncingExpOrigDom = false;
+      _syncingDetailOrigDom = false;
     }
   }
 
-  function attachExplorerOrigUrlHooks() {
+  function mountNodeAtDetailOrigSpot(detailPane, nodeToMount) {
+    const titleHeading = detailPane.querySelector('h2, h3');
+    if (!titleHeading) return null;
+    const headerRowEl = titleHeading.closest('.sec-divider-b, .border-b') ||
+      (titleHeading.parentElement && titleHeading.parentElement !== detailPane ? titleHeading.parentElement : null);
+    if (!headerRowEl) return null;
+
+    const directKids = Array.from(headerRowEl.children);
+    const rightContainer = directKids.length >= 2 ? directKids[directKids.length - 1] : null;
+    if (rightContainer && !rightContainer.contains(titleHeading)) {
+      rightContainer.classList.add('flex', 'flex-wrap', 'items-center', 'gap-2');
+      rightContainer.appendChild(nodeToMount);
+    } else {
+      headerRowEl.classList.add('flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-2');
+      const rightWrap = document.createElement('div');
+      rightWrap.className = 'flex flex-wrap items-center gap-2 ml-auto';
+      rightWrap.appendChild(nodeToMount);
+      headerRowEl.appendChild(rightWrap);
+    }
+    return headerRowEl;
+  }
+
+  function attachExplorerDetailOrigHooks() {
     [
       'renderExplorerSection',
       'renderExplorerDirectoryAndDetail',
@@ -4186,43 +3967,30 @@ function clearAllSetlistTypeOptions() {
       'setExplorerMode',
       'setExplorerPeriodScope',
       'setExplorerSubFilter',
-      'onExplorerSearchInput',
-      'onExplorerSortChange',
-      'clearExplorerSearch',
       'jumpExplorerToSong'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v194ExpOrigHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v195ExpDetailOrigHooked) return;
       const orig = window[fnName];
       const wrapped = function () {
-        if (fnName === 'setExplorerSubFilter' && arguments[0] === 'all') {
-          _expMissingOrigOnly = false;
-        }
-        if (fnName === 'setExplorerMode' && arguments[0] !== 'song') {
-          _expMissingOrigOnly = false;
-          _expOrigEditorState.open = false;
-        }
-        if (fnName === 'renderExplorerSection' || fnName === 'renderExplorerDirectoryAndDetail') {
-          const totalBadge = document.getElementById('expTotalCountBadge');
-          if (totalBadge && totalBadge.dataset.origBaseText) {
-            delete totalBadge.dataset.origBaseText;
-          }
+        if (fnName === 'selectExplorerItemByIdx' || fnName === 'setExplorerMode' || fnName === 'jumpExplorerToSong') {
+          _detailOrigEditorState.open = false;
         }
         const res = orig.apply(this, arguments);
-        try { enhanceExplorerSongOrigUrlDOM(); } catch (e) {}
+        try { syncExplorerDetailOrigUrlUI(); } catch (e) {}
         return res;
       };
-      wrapped.__v194ExpOrigHooked = true;
+      wrapped.__v195ExpDetailOrigHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
       window[fnName] = wrapped;
     });
 
-    try { enhanceExplorerSongOrigUrlDOM(); } catch (e) {}
+    try { syncExplorerDetailOrigUrlUI(); } catch (e) {}
   }
 
-  attachExplorerOrigUrlHooks();
+  attachExplorerDetailOrigHooks();
   if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', attachExplorerOrigUrlHooks, { once: true });
+    window.addEventListener('DOMContentLoaded', attachExplorerDetailOrigHooks, { once: true });
   }
 })();

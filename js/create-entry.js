@@ -93,11 +93,7 @@
     if (activeTab === 'youtube') return 'youtube';
     if (activeTab === 'calendar') return 'record';
     if (activeTab === 'explorer') {
-      if (typeof explorerMode !== 'undefined') {
-        if (explorerMode === 'collab') return 'stream';
-        if (explorerMode === 'credit') return 'full';
-      }
-      return 'setlist';
+      return 'collab';
     }
     return 'stream';
   }
@@ -251,6 +247,10 @@
               <label id="finderNoOrderWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="曲順が入っていない曲を含むセットリスト枠のみ表示">
                 <input id="finderNoOrderOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>曲順未入力</span>
+              </label>
+              <label id="finderNoOrigUrlWrap" class="hidden inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="本家URLが未登録の楽曲・動画のみに絞り込みます">
+                <input id="finderNoOrigUrlOnly" type="checkbox" onchange="renderEditFinderList()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+                <span id="finderNoOrigUrlLabel">本家未登録</span>
               </label>
               <select id="finderYtChannelSelect" onchange="renderEditFinderList()" class="hidden px-2 py-1.5 rounded-xl border border-purple-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
                 <option value="all">全チャンネル</option>
@@ -1708,6 +1708,11 @@
     setHidden('finderNoStreamUrlWrap', kind !== 'stream');
     setHidden('finderNoOrderWrap', kind !== 'setlist');
     setHidden('finderNoVideoTimeWrap', !(kind === 'full' || kind === 'short' || kind === 'youtube'));
+    const showNoOrigChk = (kind === 'full' || kind === 'short') || (isVariantMode && getVf() && getVf().getSubMode() === 'song');
+    setHidden('finderNoOrigUrlWrap', !showNoOrigChk);
+    if ((kind === 'full' || kind === 'short') && el('finderNoOrigUrlLabel')) {
+      el('finderNoOrigUrlLabel').textContent = '本家未登録';
+    }
     setHidden('finderYtChannelSelect', kind !== 'youtube');
     setHidden('finderYtCategorySelect', kind !== 'youtube');
     setHidden('finderYtExclSelect', kind !== 'youtube');
@@ -1942,6 +1947,19 @@
     const noThumbOnly = finderKind !== 'setlist' && !!el('finderNoThumbOnly')?.checked;
     const noStreamUrlOnly = finderKind === 'stream' && !!el('finderNoStreamUrlOnly')?.checked;
     const noVideoTimeOnly = (finderKind === 'full' || finderKind === 'short' || finderKind === 'youtube') && !!el('finderNoVideoTimeOnly')?.checked;
+    const noOrigUrlOnly = (finderKind === 'full' || finderKind === 'short') && !!el('finderNoOrigUrlOnly')?.checked;
+    const hasVideoOrigUrl = (it) => {
+      if (!it) return false;
+      if (String(it.origUrl || '').trim()) return true;
+      const lookupT = finderKind === 'short' ? extractCleanShortSongTitle(it.title) : cleanSingleLineField(it.title || '');
+      if (typeof window.__resolveEffectiveSongOrigUrl === 'function') {
+        return !!window.__resolveEffectiveSongOrigUrl(lookupT || it.title || '');
+      }
+      if (typeof getSongOrigUrl === 'function') {
+        return !!(getSongOrigUrl(lookupT) || getSongOrigUrl(it.title || ''));
+      }
+      return false;
+    };
 
     const ytChVal = finderKind === 'youtube' ? (el('finderYtChannelSelect')?.value || 'all') : 'all';
     const ytCatVal = finderKind === 'youtube' ? (el('finderYtCategorySelect')?.value || 'all') : 'all';
@@ -1984,6 +2002,7 @@
       if (noThumbOnly && hasRecordThumb(finderKind, item)) return false;
       if (noStreamUrlOnly && String(item.url || '').trim() !== '') return false;
       if (noVideoTimeOnly && extractVideoTimePart(item) !== '') return false;
+      if (noOrigUrlOnly && hasVideoOrigUrl(item)) return false;
       if (q) {
         const sInfoForQ = (finderKind === 'stream' && typeof resolveEffectiveStreamSeriesInfo === 'function')
           ? resolveEffectiveStreamSeriesInfo(item, seriesFreqMap)
@@ -2159,6 +2178,10 @@
           ${(finderKind === 'stream' && String(item.url || '').trim())
             ? `<a href="${escapeHtml(String(item.url).trim())}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold" title="登録済みの配信アーカイブURLを別タブで開く">URL済 ↗</a>`
             : ''}
+          ${(finderKind === 'full' || finderKind === 'short') ? (hasVideoOrigUrl(item)
+            ? `<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/80 text-[10px] font-bold">本家済</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 text-[10px] font-bold">本家未</span>`
+          ) : ''}
           ${finderKind !== 'setlist' ? (thumbOk
             ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold">サムネ済</span>`
             : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 text-[10px] font-bold">未設定</span>`

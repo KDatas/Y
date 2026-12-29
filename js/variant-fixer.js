@@ -25,6 +25,7 @@
   let isSongTargetManual = false;
   let songCatalogCache = [];
   let songVariantGroupsCache = [];
+  let finderEditingOrigSongName = '';
   let creditMergeSelectedSet = new Set();
   let isCreditTargetManual = false;
   let creditCatalogCache = [];
@@ -55,8 +56,13 @@
     if (el('varSubBtn-song')) el('varSubBtn-song').className = isSong ? 'seg-sm-on' : 'seg-sm-off';
     if (el('varSubBtn-credit')) el('varSubBtn-credit').className = isCredit ? 'seg-sm-on' : 'seg-sm-off';
 
-    const showCreditRoles = (getBridge() ? getBridge().getContext().finderKind : 'stream') === 'collab' && isCredit;
+    const curFinderKind = getBridge() ? getBridge().getContext().finderKind : 'stream';
+    const showCreditRoles = curFinderKind === 'collab' && isCredit;
     setHidden('creditVariantRoleWrap', !showCreditRoles);
+    if (curFinderKind === 'collab') {
+      setHidden('finderNoOrigUrlWrap', !isSong);
+      if (!isSong) finderEditingOrigSongName = '';
+    }
     if (showCreditRoles) {
       ['all', 'music', 'illustration', 'movie', 'mix'].forEach(rk => {
         const b = el(`crVarRoleBtn-${rk}`);
@@ -87,13 +93,13 @@
       const sInp = el('finderSearchInput');
       if (sInp) {
         sInp.placeholder = isSong
-          ? '曲名で絞り込み（Setlist・Release）...'
+          ? '曲名で絞り込み（本家URL登録・表記ゆれ修正）...'
           : (isCredit ? 'クリエイター名・曲名で絞り込み...' : 'コラボ名で絞り込み...');
       }
       const footHint = el('finderFooterHintText');
       if (footHint) {
         footHint.textContent = isSong
-          ? 'Setlist・Release 内の曲名の表記ゆれを一括で統一します（内訳クリックで該当一覧へ移動）'
+          ? '全楽曲の本家URL登録・編集（「本家未登録」で絞込可）および Setlist・Release 曲名の表記ゆれ統一が行えます'
           : (isCredit
               ? 'Full・Short・Release の制作クレジット（Music / Illust / Movie / MIX）を一括で名寄せします'
               : '配信・Full・Short・Setlist・Release を一括で名寄せします（内訳クリックで該当一覧へ移動）');
@@ -551,6 +557,8 @@
           normKey: normalizeSongVariantGroupKey(title),
           setlistCount: 0,
           releaseTrackCount: 0,
+          fullVideoCount: 0,
+          shortVideoCount: 0,
           totalRecords: 0,
           sessions: new Set(),
           releaseUids: new Set(),
@@ -607,12 +615,49 @@
       });
     });
 
+    // Setlist・Release には未登場で Full動画 / Short動画 のみに存在する楽曲も登録（本家URL管理の網羅性確保・表記ゆれ誤検知なし）
+    const existingNormKeys = new Set(Object.values(map).map(e => e.normKey).filter(Boolean));
+    (appData.fullVideos || []).forEach(v => {
+      if (!v || (typeof isFullVideoExcluded === 'function' ? isFullVideoExcluded(v) : v.isExcluded)) return;
+      const title = cleanSingleLineField(v.title || '');
+      if (!title) return;
+      const vk = normalizeSongVariantGroupKey(title);
+      if (map[title] || (vk && !existingNormKeys.has(vk))) {
+        const rec = ensureEntry(title);
+        rec.fullVideoCount += 1;
+        rec.totalRecords += 1;
+        if (vk) existingNormKeys.add(vk);
+        const sk = String(v.sortKey || '').slice(0, 8);
+        if (sk && sk >= rec.latestSortKey) {
+          rec.latestSortKey = sk;
+          rec.latestDateStr = String(v.dateStr || '').split(' ')[0];
+        }
+      }
+    });
+    (appData.shortVideos || []).forEach(v => {
+      if (!v || v.isExcluded) return;
+      const title = extractCleanShortSongTitle(v.title || '');
+      if (!title) return;
+      const vk = normalizeSongVariantGroupKey(title);
+      if (map[title] || (vk && !existingNormKeys.has(vk))) {
+        const rec = ensureEntry(title);
+        rec.shortVideoCount += 1;
+        rec.totalRecords += 1;
+        if (vk) existingNormKeys.add(vk);
+        const sk = String(v.sortKey || '').slice(0, 8);
+        if (sk && sk >= rec.latestSortKey) {
+          rec.latestSortKey = sk;
+          rec.latestDateStr = String(v.dateStr || '').split(' ')[0];
+        }
+      }
+    });
+
     const entries = Object.values(map).map(e => ({
       ...e,
       sessionCount: e.sessions.size,
       releaseCount: e.releaseUids.size,
       releaseNamesList: Array.from(e.releaseNames),
-      activityWeight: e.setlistCount + e.releaseUids.size
+      activityWeight: e.setlistCount + e.releaseUids.size + e.fullVideoCount + e.shortVideoCount
     }));
 
     const byNorm = {};
@@ -1928,9 +1973,23 @@
           }
         }
 
+        const resolveEntryOrig = (songName) => {
+          if (typeof window.__resolveEffectiveSongOrigUrl === 'function') {
+            return window.__resolveEffectiveSongOrigUrl(songName);
+          }
+          return typeof getSongOrigUrl === 'function' ? String(getSongOrigUrl(songName) || '').trim() : '';
+        };
+        const missingOrigTotal = entries.filter(e => !resolveEntryOrig(e.name)).length;
+        const noOrigLbl = el('finderNoOrigUrlLabel');
+        if (noOrigLbl) {
+          noOrigLbl.textContent = `本家未登録 (${missingOrigTotal})`;
+        }
+        const noOrigOnly = !!el('finderNoOrigUrlOnly')?.checked;
+
         const q = (el('finderSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
         const qNorm = normalizeSongVariantGroupKey(q);
         const filtered = entries.filter(e => {
+          if (noOrigOnly && !!resolveEntryOrig(e.name)) return false;
           if (!q) return true;
           const relHay = (e.releaseNamesList || []).join(' ').normalize('NFKC').toLowerCase();
           return e.name.normalize('NFKC').toLowerCase().includes(q) || relHay.includes(q) || (qNorm && e.normKey.includes(qNorm));
@@ -1989,6 +2048,8 @@
                 <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-slate-400">
                   ${entry.setlistCount > 0 ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'setlist', event)" class="px-1.5 py-0.5 rounded-[2px] bg-slate-100 hover:bg-purple-100 text-slate-600 text-[10px] font-mono cursor-pointer" title="クリックでこの曲を含むSetlistを検索">Setlist ${entry.sessionCount}枠 (${entry.setlistCount}回)</button>` : ''}
                   ${entry.releaseCount > 0 ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'release', event)" class="px-1.5 py-0.5 rounded-[2px] bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200/70 text-[10px] font-mono cursor-pointer" title="クリックでこの曲を収録したRelease（${escapeHtml((entry.releaseNamesList || []).join(' / '))}）を検索">Release ${entry.releaseCount}作${entry.releaseNamesList && entry.releaseNamesList.length ? ` (${escapeHtml(entry.releaseNamesList[0])}${entry.releaseNamesList.length > 1 ? '…' : ''})` : ''}</button>` : ''}
+                  ${entry.fullVideoCount > 0 ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'full', event)" class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/70 text-[10px] font-mono cursor-pointer" title="クリックでFull動画を検索">Full ${entry.fullVideoCount}本</button>` : ''}
+                  ${entry.shortVideoCount > 0 ? `<button type="button" onclick="jumpFinderToCollabSource(${idx}, 'short', event)" class="px-1.5 py-0.5 rounded-[2px] bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/70 text-[10px] font-mono cursor-pointer" title="クリックでShort動画を検索">Short ${entry.shortVideoCount}本</button>` : ''}
                   ${typeBreakStr ? `<span>${escapeHtml(typeBreakStr)}</span>` : ''}
                   ${entry.latestDateStr ? `<span class="font-mono">最終: ${escapeHtml(entry.latestDateStr)}</span>` : ''}
                 </div>
@@ -1996,13 +2057,36 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               ${(() => {
-                const hasOrig = typeof getSongOrigUrl === 'function' && !!getSongOrigUrl(entry.name);
-                return `<button type="button" onclick="promptEditSongOrigUrlByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${hasOrig ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-500 hover:bg-purple-50 hover:text-purple-700'} text-[10px] font-bold cursor-pointer whitespace-nowrap" title="この曲の本家動画・原曲URLを登録・編集">${hasOrig ? '本家URL済 ✓' : '＋本家URL'}</button>`;
+                const curOrig = resolveEntryOrig(entry.name);
+                const hasOrig = !!curOrig;
+                const isEditingOrig = finderEditingOrigSongName === entry.name;
+                return `<button type="button" onclick="promptEditSongOrigUrlByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isEditingOrig ? 'border-purple-700 bg-purple-700 text-white' : (hasOrig ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-500 hover:bg-purple-50 hover:text-purple-700')} text-[10px] font-bold cursor-pointer whitespace-nowrap" title="${hasOrig ? `本家URL: ${escapeHtml(curOrig)}（クリックで編集・削除）` : 'この曲の本家動画・原曲URLを登録'}">${hasOrig ? '本家URL済 ✓' : '＋本家URL'}</button>`;
               })()}
               ${entry.inVariantGroup && entry.variantGroupSig ? `<button type="button" onclick="ignoreVariantByEntryIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10px] font-bold cursor-pointer whitespace-nowrap" title="別アレンジ等のため表記ゆれ候補から除く">候補除外</button>` : ''}
               <button type="button" onclick="setCollabMergeCanonicalByIdx(${idx}, event)" class="px-2 py-1 rounded-[3px] border ${isTarget ? 'border-purple-700 bg-purple-700 text-white' : 'border-purple-200 bg-white hover:bg-purple-50 text-purple-700'} text-[10.5px] font-bold cursor-pointer whitespace-nowrap" title="この曲名を「統一後の曲名」欄にセット">基準にする</button>
             </div>
-          </div>`;
+          </div>
+          ${finderEditingOrigSongName === entry.name ? (() => {
+            const curOrig = resolveEntryOrig(entry.name);
+            return `<div onclick="event.stopPropagation()" class="exp-inline-orig-editor mx-2 mb-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                <span class="text-[10.5px] font-bold text-purple-900 truncate">🔗 「${escapeHtml(entry.name)}」の本家URL</span>
+                <div class="flex items-center gap-2">
+                  ${curOrig ? `<a href="${escapeHtml(curOrig)}" target="_blank" rel="noopener noreferrer" class="modal-discreet-ext-link" title="${escapeHtml(curOrig)}">開いて確認 ↗</a>` : ''}
+                  <span class="text-[10px] text-slate-400">Enterで保存 · Escで閉じる</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                <input id="finderInlineOrigUrlInput" type="url" value="${escapeHtml(curOrig)}" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." onkeydown="onFinderInlineOrigUrlKey(event)" class="min-w-0 flex-1 w-full px-2.5 py-1 rounded-[3px] border border-purple-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                <div class="flex items-center gap-1 ml-auto shrink-0">
+                  <button type="button" onclick="pasteFinderInlineOrigUrl()" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">貼付</button>
+                  <button type="button" onclick="saveFinderInlineOrigUrl()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">保存</button>
+                  ${curOrig ? `<button type="button" onclick="clearFinderInlineOrigUrl()" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer whitespace-nowrap">削除</button>` : ''}
+                  <button type="button" onclick="closeFinderInlineOrigUrl()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-[10.5px] font-bold text-slate-500 cursor-pointer whitespace-nowrap">×</button>
+                </div>
+              </div>
+            </div>`;
+          })() : ''}`;
         }).join('');
         return;
       }
@@ -2096,25 +2180,130 @@
       return;
   }
 
+  function rerenderFinderPreservingScroll() {
+    const listEl = el('finderResultsList');
+    const savedTop = listEl ? listEl.scrollTop : 0;
+    renderEditFinderList();
+    const listAfter = el('finderResultsList');
+    if (listAfter) listAfter.scrollTop = savedTop;
+  }
+
   window.promptEditSongOrigUrlByIdx = function (idx, ev) {
     if (ev) ev.stopPropagation();
     const entry = songCatalogCache && songCatalogCache[idx];
     if (!entry) return;
-    const curUrl = typeof getSongOrigUrl === 'function' ? getSongOrigUrl(entry.name) : '';
-    const nextRaw = window.prompt(`「${entry.name}」の本家URLを入力してください（空欄にしてOKで削除）：`, curUrl || '');
-    if (nextRaw === null) return;
-    const trimmed = nextRaw.trim();
-    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
-      showToast('⚠️ URLは http:// または https:// から入力してください');
+    if (finderEditingOrigSongName === entry.name) {
+      finderEditingOrigSongName = '';
+      rerenderFinderPreservingScroll();
       return;
     }
-    const changed = typeof setSongOrigUrl === 'function' ? setSongOrigUrl(entry.name, trimmed) : false;
+    finderEditingOrigSongName = entry.name;
+    rerenderFinderPreservingScroll();
+    requestAnimationFrame(() => {
+      const inp = el('finderInlineOrigUrlInput');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    });
+  };
+
+  window.closeFinderInlineOrigUrl = function () {
+    finderEditingOrigSongName = '';
+    rerenderFinderPreservingScroll();
+  };
+
+  window.pasteFinderInlineOrigUrl = async function () {
+    const inp = el('finderInlineOrigUrlInput');
+    if (!inp) return;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+        const txt = await navigator.clipboard.readText();
+        const extracted = typeof window.__extractValidHttpOrigUrl === 'function'
+          ? window.__extractValidHttpOrigUrl(txt)
+          : (String(txt || '').trim().match(/https?:\/\/[^\s"'<>]+/i)?.[0] || '');
+        if (extracted) {
+          inp.value = extracted;
+          inp.focus();
+          return;
+        }
+        if (String(txt || '').trim()) {
+          inp.value = String(txt).trim();
+          inp.focus();
+          return;
+        }
+      }
+      showToast('入力欄で Ctrl+V（または長押し貼付）してください');
+      inp.focus();
+    } catch (e) {
+      showToast('入力欄で Ctrl+V（または長押し貼付）してください');
+      inp.focus();
+    }
+  };
+
+  window.saveFinderInlineOrigUrl = function () {
+    const targetName = finderEditingOrigSongName;
+    if (!targetName) return;
+    const inp = el('finderInlineOrigUrlInput');
+    const rawVal = String(inp ? inp.value : '').trim();
+    let nextUrl = '';
+    if (rawVal) {
+      const extracted = typeof window.__extractValidHttpOrigUrl === 'function'
+        ? window.__extractValidHttpOrigUrl(rawVal)
+        : (/^https?:\/\/\S+$/i.test(rawVal) ? rawVal : null);
+      if (!extracted) {
+        showToast('⚠️ URLは http:// または https:// から入力してください');
+        if (inp) inp.focus();
+        return;
+      }
+      nextUrl = extracted;
+    }
+
+    const changed = typeof window.__persistSongOrigUrlEverywhere === 'function'
+      ? window.__persistSongOrigUrlEverywhere(targetName, '', nextUrl)
+      : (typeof setSongOrigUrl === 'function' ? setSongOrigUrl(targetName, nextUrl) : false);
+
+    finderEditingOrigSongName = '';
     if (changed) {
-      saveStateToLocal();
+      if (typeof window.__persistSongOrigUrlEverywhere !== 'function') {
+        saveStateToLocal(true);
+        markPendingChanges(1);
+      }
       renderAll();
-      markPendingChanges(1);
-      renderEditFinderList();
-      showToast(trimmed ? `「${entry.name}」の本家URLを保存しました` : `「${entry.name}」の本家URLを削除しました`);
+      rerenderFinderPreservingScroll();
+      showToast(nextUrl ? `🔗 「${targetName}」の本家URLを保存しました` : `「${targetName}」の本家URLを削除しました`);
+    } else {
+      rerenderFinderPreservingScroll();
+    }
+  };
+
+  window.clearFinderInlineOrigUrl = function () {
+    const targetName = finderEditingOrigSongName;
+    if (!targetName) return;
+    const changed = typeof window.__persistSongOrigUrlEverywhere === 'function'
+      ? window.__persistSongOrigUrlEverywhere(targetName, '', '')
+      : (typeof setSongOrigUrl === 'function' ? setSongOrigUrl(targetName, '') : false);
+    finderEditingOrigSongName = '';
+    if (changed) {
+      if (typeof window.__persistSongOrigUrlEverywhere !== 'function') {
+        saveStateToLocal(true);
+        markPendingChanges(1);
+      }
+      renderAll();
+      showToast(`「${targetName}」の本家URLを削除しました`);
+    }
+    rerenderFinderPreservingScroll();
+  };
+
+  window.onFinderInlineOrigUrlKey = function (ev) {
+    if (!ev) return;
+    ev.stopPropagation();
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      window.saveFinderInlineOrigUrl();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      window.closeFinderInlineOrigUrl();
     }
   };
 
