@@ -2738,23 +2738,23 @@
 
   function drawHighlightSectionTitle(ctx, x, y, widthPt, titleText, countBadgeText, pal, isDark) {
     ctx.save();
-    drawSharpRoundedRect(ctx, x, y + 1.5, 2.8, 12.5, 1.2);
+    drawSharpRoundedRect(ctx, x, y + 1.5, 2.6, 12.2, 1.0);
     ctx.fillStyle = pal.headerBrandBar;
     ctx.fill();
 
-    ctx.font = '700 10.6px "Inter", "Noto Sans JP", sans-serif';
+    ctx.font = '700 10.5px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = pal.headerFg;
     ctx.textBaseline = 'middle';
-    const tx = x + 7.5;
-    const midY = y + 7.8;
+    const tx = x + 7.2;
+    const midY = y + 7.6;
     ctx.fillText(titleText, tx, midY);
 
     if (countBadgeText) {
       const tw = ctx.measureText(titleText).width;
-      ctx.font = '700 8.4px "Inter", "Noto Sans JP", sans-serif';
+      ctx.font = '700 8.3px "Inter", "Noto Sans JP", sans-serif';
       const bw = Math.ceil(ctx.measureText(countBadgeText).width) + 9;
       const bx = tx + tw + 6;
-      drawSharpRoundedRect(ctx, bx, midY - 6.2, bw, 12.2, 2.2);
+      drawSharpRoundedRect(ctx, bx, midY - 6.0, bw, 12.0, 2.0);
       ctx.fillStyle = isDark ? 'rgba(139, 92, 246, 0.18)' : 'rgba(109, 40, 217, 0.08)';
       ctx.fill();
       ctx.fillStyle = isDark ? '#c4b5fd' : '#6d28d9';
@@ -2763,22 +2763,23 @@
       ctx.textAlign = 'left';
     }
 
-    ctx.strokeStyle = pal.rowLine;
-    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = pal.gridStrongLine;
+    ctx.lineWidth = 0.75;
     ctx.beginPath();
     ctx.moveTo(x, y + 16.5);
     ctx.lineTo(x + widthPt, y + 16.5);
     ctx.stroke();
     ctx.restore();
-    return 20.5;
+    return 16.5;
   }
 
-  function resolveHighlightTopicGridLayout(tCnt, contentW, availBodyH, isFixedPage) {
+  function resolveHighlightTopicGridLayout(tCnt, contentW, availBodyH, isFixedPage, expandToFill) {
     if (tCnt <= 0) {
       return {
-        cols: 1, rows: 0, gapX: 8, gapY: 7,
-        cardW: contentW, cardH: 0, imgW: 0, imgH: 0,
-        padX: 7, padY: 5, innerGap: 8
+        cols: 1, rows: 0, colGap: 14, colW: contentW,
+        rowH: 0, rowPadY: 4, imgW: 0, imgH: 0, innerGap: 7,
+        pillPt: 7.4, pillH: 10.5, datePt: 8.0,
+        titlePt: 8.8, titleLead: 10.6, subPt: 7.8, subLead: 9.6, hdrGap: 1.8
       };
     }
 
@@ -2790,53 +2791,131 @@
       tCnt <= 28 ? 4 :
       tCnt <= 42 ? 5 : 6;
 
+    const resolveTypoForBudget = (cols, availInnerH) => {
+      if (availInnerH >= 54 && cols <= 3) {
+        const titlePt = cols === 1 ? 10.4 : 9.2;
+        const titleLead = cols === 1 ? 12.8 : 11.3;
+        return {
+          pillPt: 7.8, pillH: 11.2, datePt: 8.3,
+          titlePt, titleLead, subPt: 8.1, subLead: 10.0, hdrGap: 2.2,
+          needText3H: 11.2 + 2.2 + 3 * titleLead
+        };
+      }
+      if (availInnerH >= 45 && cols <= 4) {
+        return {
+          pillPt: 7.3, pillH: 10.4, datePt: 7.9,
+          titlePt: 8.6, titleLead: 10.4, subPt: 7.7, subLead: 9.5, hdrGap: 1.8,
+          needText3H: 10.4 + 1.8 + 3 * 10.4
+        };
+      }
+      if (availInnerH >= 39) {
+        return {
+          pillPt: 7.0, pillH: 9.8, datePt: 7.5,
+          titlePt: 8.2, titleLead: 9.6, subPt: 7.4, subLead: 8.9, hdrGap: 1.5,
+          needText3H: 9.8 + 1.5 + 3 * 9.6
+        };
+      }
+      const scaleK = Math.max(0.62, Math.min(1.0, availInnerH / 39.0));
+      const pillH = Math.round(9.6 * scaleK * 10) / 10;
+      const hdrGap = Math.round(1.4 * scaleK * 10) / 10;
+      const titleLead = Math.round(9.4 * scaleK * 10) / 10;
+      return {
+        pillPt: Math.round(6.9 * scaleK * 10) / 10,
+        pillH,
+        datePt: Math.round(7.4 * scaleK * 10) / 10,
+        titlePt: Math.round(8.0 * scaleK * 10) / 10,
+        titleLead,
+        subPt: Math.round(7.2 * scaleK * 10) / 10,
+        subLead: Math.round(8.6 * scaleK * 10) / 10,
+        hdrGap,
+        needText3H: pillH + hdrGap + 3 * titleLead
+      };
+    };
+
     const computeMetricsForCols = (cols) => {
       const rows = Math.ceil(tCnt / cols);
-      const gapX = cols >= 5 ? 5.5 : (cols === 4 ? 6.5 : 8.5);
-      const gapY = rows >= 8 ? 4.5 : (rows >= 5 ? 5.5 : 7.5);
-      const cardW = (contentW - gapX * (cols - 1)) / cols;
-      const padX = cols >= 5 ? 4.2 : (cols === 4 ? 5.5 : 7.0);
-      const innerGap = cols >= 5 ? 5.5 : (cols === 4 ? 6.5 : 8.5);
-      const thumbShare = cols >= 5 ? 0.41 : (cols >= 3 ? 0.42 : (cols === 2 ? 0.40 : 0.34));
-      const targetImgW = cardW * thumbShare;
+      const colGap = cols >= 5 ? 11.0 : (cols === 4 ? 13.0 : (cols === 3 ? 15.0 : 18.0));
+      const colW = (contentW - colGap * (cols - 1)) / cols;
+      const innerGap = cols >= 5 ? 5.5 : (cols === 4 ? 6.5 : 8.0);
+      const thumbShare = cols >= 5 ? 0.40 : (cols >= 3 ? 0.41 : (cols === 2 ? 0.38 : 0.32));
+      const targetImgW = colW * thumbShare;
 
       if (!isFixedPage) {
         const imgW = targetImgW;
-        const imgH = imgW * (9 / 16); // サムネイル枠は常に完全 16:9 固定
-        const padY = cols >= 5 ? 4.5 : 6.0;
-        const cardH = Math.max(46, imgH + padY * 2);
-        return { cols, rows, gapX, gapY, cardW, cardH, imgW, imgH, padX, padY, innerGap };
+        const imgH = imgW * (9 / 16); // 完全 16:9 固定
+        const typo = resolveTypoForBudget(cols, Math.max(imgH, 48));
+        const rowPadY = cols >= 5 ? 4.8 : 5.8;
+        const rowH = Math.max(imgH, typo.needText3H) + rowPadY * 2;
+        return { cols, rows, colGap, colW, rowH, rowPadY, imgW, imgH, innerGap, ...typo };
       }
 
-      const maxFitCardH = Math.max(22, (availBodyH - gapY * (rows - 1)) / rows);
-      const padY = maxFitCardH < 42 ? 2.8 : (maxFitCardH < 58 ? 4.0 : 5.8);
-      const maxImgH = Math.max(12, maxFitCardH - padY * 2);
+      const maxFitRowH = Math.max(24, availBodyH / rows);
+      const basePadY = maxFitRowH < 42 ? 2.4 : (maxFitRowH < 54 ? 3.4 : (maxFitRowH < 68 ? 4.4 : 5.4));
+      const availInnerH = Math.max(16, maxFitRowH - basePadY * 2);
+      const typo = resolveTypoForBudget(cols, availInnerH);
 
-      // 横幅上限と縦幅上限の両方に収まる最大の「完全 16:9」サイズを算出
-      const imgW = Math.min(targetImgW, maxImgH * (16 / 9));
+      // 横幅上限と縦幅上限の両方に収まる最大の「完全 16:9」サイズ
+      const imgW = Math.min(targetImgW, availInnerH * (16 / 9));
       const imgH = imgW * (9 / 16);
 
-      // カード高さが16:9サムネイルに対して不自然に間延びしないよう調整
-      const idealCardH = imgH + padY * 2;
-      const cardH = Math.min(maxFitCardH, Math.max(idealCardH, Math.min(maxFitCardH, idealCardH + 6)));
-      return { cols, rows, gapX, gapY, cardW, cardH, imgW, imgH, padX, padY, innerGap };
+      const contentNeedH = Math.max(imgH, typo.needText3H);
+      const naturalRowH = contentNeedH + basePadY * 2;
+      // 下部に別セクションがない固定ページで縦に余裕がある場合は適度に余白を配分しつつ、文字と画像は常に上詰め維持
+      const maxStretchAdd = expandToFill && rows >= 3 ? 12.0 : 5.0;
+      const rowH = Math.min(maxFitRowH, Math.max(naturalRowH, Math.min(maxFitRowH, naturalRowH + maxStretchAdd)));
+      return { cols, rows, colGap, colW, rowH, rowPadY: basePadY, imgW, imgH, innerGap, ...typo };
     };
 
     if (!isFixedPage) {
       return computeMetricsForCols(Math.min(tCnt, baseColsByCount));
     }
 
-    // 固定ページ（A4 / 16:9）では項目数ベースの基本列数を基準とし、備考や自由文章で縦幅が狭い場合は自動で列数を増やして16:9サムネサイズを確保
     const minCols = Math.min(tCnt, baseColsByCount);
     const maxCols = Math.min(tCnt, 6);
     let chosen = computeMetricsForCols(minCols);
     for (let c = minCols + 1; c <= maxCols; c++) {
       const cand = computeMetricsForCols(c);
-      if (chosen.cardH < 40 || cand.imgH > chosen.imgH * 1.10) {
+      const chosenInner = chosen.rowH - chosen.rowPadY * 2;
+      if (chosenInner + 0.5 < chosen.needText3H || chosen.rowH < 42 || cand.imgH > chosen.imgH * 1.08) {
         chosen = cand;
       }
     }
     return chosen;
+  }
+
+  function buildTopicThreeLinesLayout(ctx, card, availW, titleFontSpec, subFontSpec) {
+    const rawTitle = String(card.title || '(無題)').trim() || '(無題)';
+    const rawMeta = String(card.metaText || '').trim();
+    const rawNote = String(card.noteText || '').trim();
+    const hasMeta = rawMeta.length > 0;
+    const hasNote = rawNote.length > 0;
+
+    // サブ情報がない項目はタイトルだけで最大3行、サブ情報がある項目はタイトル最大2行＋残り行数でサブ情報を表示（計3行）
+    const maxTitleAllowed = (hasMeta || hasNote) ? 2 : 3;
+    ctx.font = titleFontSpec;
+    const titleLines = wrapCanvasTextLines(ctx, rawTitle, availW, maxTitleAllowed);
+
+    const remLines = Math.max(0, 3 - titleLines.length);
+    let metaLines = [];
+    let noteLines = [];
+
+    if (remLines > 0 && (hasMeta || hasNote)) {
+      ctx.font = subFontSpec;
+      if (hasMeta && hasNote) {
+        if (remLines >= 2) {
+          metaLines = wrapCanvasTextLines(ctx, rawMeta, availW, 1);
+          noteLines = wrapCanvasTextLines(ctx, rawNote, availW, 1);
+        } else {
+          metaLines = wrapCanvasTextLines(ctx, `${rawMeta} · ${rawNote}`, availW, 1);
+        }
+      } else if (hasMeta) {
+        metaLines = wrapCanvasTextLines(ctx, rawMeta, availW, remLines);
+      } else if (hasNote) {
+        noteLines = wrapCanvasTextLines(ctx, rawNote, availW, remLines);
+      }
+    }
+
+    return { titleLines, metaLines, noteLines };
   }
 
   function buildHighlightSchedulePage(year, month, isDark, sizeMode, renderScale) {
@@ -2851,10 +2930,10 @@
     const fixedHeightPt = isWide ? WIDE_16_9_H_PT : A4_SHORT_PT;
     const headerHPt = isWide ? 46 : 48;
     const padX = 16;
-    const padTop = isWide ? 9 : 10;
-    const padBottom = isWide ? 10 : 11;
+    const padTop = isWide ? 8.5 : 9.5;
+    const padBottom = isWide ? 9.5 : 10.5;
     const contentW = widthPt - padX * 2;
-    const secHeadH = 20.5;
+    const secHeadH = 16.5;
     const fitMode = calExpHlOpts.imgFit || 'smart';
 
     const mCtx = document.createElement('canvas').getContext('2d');
@@ -2867,75 +2946,74 @@
     const hasCustomSec = hasCustomText || hasCustomImgs;
 
     const tCnt = topics.length;
-    const blockGap = 9.5;
+    const blockGap = 10.0;
     const activeBlocksCount =
       (tCnt > 0 ? 1 : 0) +
       (records.length > 0 ? 1 : 0) +
       (hasCustomSec ? 1 : 0);
 
-    let recRowH = 20.5;
+    let recRowH = 19.5;
     let recCols = records.length >= 2 ? 2 : 1;
     let recRows = records.length > 0 ? Math.ceil(records.length / recCols) : 0;
     let customBodyH = 0;
     let noteFontPt = 9.6;
     let noteLeadPt = 14.2;
-    let topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, 9999, false);
+    const onlyTopicsOnPage = tCnt > 0 && records.length === 0 && !hasCustomSec;
+    let topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, 9999, false, false);
 
     if (!isFixedPage) {
-      // 可変サイズ：項目数に応じた列数と 16:9 固定サムネイルサイズから自然な高さを算出
       if (hasCustomSec) {
         mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
-        const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 20) : (contentW - 22);
+        const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 14) : (contentW - 6);
         const lines = hasCustomText ? wrapMultilineParagraphs(mCtx, payload.customText, textBoxW, 28) : [];
-        const textNeedH = lines.length > 0 ? (lines.length * noteLeadPt + 16) : 0;
+        const textNeedH = lines.length > 0 ? (lines.length * noteLeadPt + 12) : 0;
         const imgNeedH = hasCustomImgs
-          ? (customImgs.length === 1 ? 185 : (customImgs.length <= 2 ? 155 : (customImgs.length <= 4 ? 215 : 225)))
+          ? (customImgs.length === 1 ? 180 : (customImgs.length <= 2 ? 150 : (customImgs.length <= 4 ? 210 : 220)))
           : 0;
-        customBodyH = Math.max(textNeedH, imgNeedH, 68);
+        customBodyH = Math.max(textNeedH, imgNeedH, 60);
       }
     } else {
-      // 固定1枚ページ (A4 / 16:9)：利用可能な縦幅に全アクティブブロックをはみ出しゼロで収容
       let remH = fixedHeightPt - headerHPt - padTop - padBottom - Math.max(0, activeBlocksCount - 1) * blockGap;
 
       if (records.length > 0) {
         if (records.length >= 5) recCols = 3;
         recRows = Math.min(4, Math.ceil(records.length / recCols));
-        recRowH = recRows >= 3 ? 18.5 : 20.5;
-        remH -= (secHeadH + recRows * recRowH + (recRows - 1) * 4.5);
+        recRowH = recRows >= 3 ? 17.5 : 19.5;
+        remH -= (secHeadH + recRows * recRowH);
       }
 
       if (tCnt > 0 && hasCustomSec) {
-        const preGrid = resolveHighlightTopicGridLayout(tCnt, contentW, remH * 0.65 - secHeadH, false);
-        const topicNatural = secHeadH + preGrid.rows * preGrid.cardH + (preGrid.rows - 1) * preGrid.gapY;
+        const preGrid = resolveHighlightTopicGridLayout(tCnt, contentW, remH * 0.68 - secHeadH, false, false);
+        const topicNatural = secHeadH + preGrid.rows * preGrid.rowH;
         mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
-        const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 20) : (contentW - 22);
+        const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 14) : (contentW - 6);
         const estLines = hasCustomText ? wrapMultilineParagraphs(mCtx, payload.customText, textBoxW, 20) : [];
-        const customNatural = secHeadH + Math.max(estLines.length * 13.8 + 14, hasCustomImgs ? (customImgs.length <= 2 ? 136 : 170) : 62);
+        const customNatural = secHeadH + Math.max(estLines.length * 13.6 + 10, hasCustomImgs ? (customImgs.length <= 2 ? 132 : 165) : 56);
 
-        const minCustomBudget = secHeadH + 46;
-        const weightTopic = Math.max(85, topicNatural);
-        const weightCustom = Math.max(75, customNatural);
-        let topicBudget = Math.min(topicNatural + 18, remH * (weightTopic / (weightTopic + weightCustom)));
+        const minCustomBudget = secHeadH + 44;
+        const weightTopic = Math.max(90, topicNatural);
+        const weightCustom = Math.max(70, customNatural);
+        let topicBudget = Math.min(topicNatural + 16, remH * (weightTopic / (weightTopic + weightCustom)));
         topicBudget = Math.min(remH - minCustomBudget, Math.max(secHeadH + 44, topicBudget));
 
-        topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, Math.max(36, topicBudget - secHeadH), true);
-        const actualTopicUsed = secHeadH + topicGrid.rows * topicGrid.cardH + (topicGrid.rows - 1) * topicGrid.gapY;
+        topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, Math.max(36, topicBudget - secHeadH), true, false);
+        const actualTopicUsed = secHeadH + topicGrid.rows * topicGrid.rowH;
         const customBudget = Math.max(minCustomBudget, remH - actualTopicUsed);
-        customBodyH = Math.max(44, customBudget - secHeadH);
+        customBodyH = Math.max(42, customBudget - secHeadH);
       } else if (tCnt > 0) {
-        topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, Math.max(48, remH - secHeadH), true);
+        topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, Math.max(48, remH - secHeadH), true, onlyTopicsOnPage);
       } else if (hasCustomSec) {
         customBodyH = Math.max(70, remH - secHeadH);
       }
 
-      if (customBodyH > 0 && customBodyH < 105) {
+      if (customBodyH > 0 && customBodyH < 100) {
         noteFontPt = 8.9;
         noteLeadPt = 12.6;
       }
     }
 
-    const topicsBlockH = tCnt > 0 ? (secHeadH + topicGrid.rows * topicGrid.cardH + (topicGrid.rows - 1) * topicGrid.gapY) : 0;
-    const recordsBlockH = records.length > 0 ? (secHeadH + recRows * recRowH + (recRows - 1) * 4.5) : 0;
+    const topicsBlockH = tCnt > 0 ? (secHeadH + topicGrid.rows * topicGrid.rowH) : 0;
+    const recordsBlockH = records.length > 0 ? (secHeadH + recRows * recRowH) : 0;
     const customBlockH = hasCustomSec ? (secHeadH + customBodyH) : 0;
 
     let emptyBlockH = 0;
@@ -2954,7 +3032,7 @@
 
     const heightPt = isFixedPage
       ? fixedHeightPt
-      : Math.max(380, Math.ceil(headerHPt + padTop + sumBlocks + gapsTotal + padBottom));
+      : Math.max(360, Math.ceil(headerHPt + padTop + sumBlocks + gapsTotal + padBottom));
 
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(widthPt * renderScale);
@@ -2983,7 +3061,7 @@
 
     let curY = headerHPt + padTop;
 
-    // A) イベント・主要活動トピック（全サムネイル 16:9 完全固定 ＆ 項目数に応じた列数で各列を上から下へ縦配置）
+    // A) イベント・主要活動トピック（箱囲いを廃止して縦横の細線で区分・全サムネイル16:9固定・上詰め＋最大3行表示）
     if (tCnt > 0) {
       const onlyEvents = topics.every(t => t.kind === 'event');
       const hasAnyEvent = topics.some(t => t.kind === 'event');
@@ -2992,143 +3070,149 @@
         : (hasAnyEvent ? 'イベント・主要活動トピック' : '主要活動トピック');
       curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, topicSecTitle, `${tCnt}件`, pal, isDark);
 
-      const { cols: topicCols, rows: topicRows, gapX: tGapX, gapY: tGapY, cardW, cardH: topicCardH, imgW, imgH, padX: cPadX, innerGap } = topicGrid;
-      const isCompactH = topicCardH < 54;
-      const isDenseCols = topicCols >= 5;
+      const {
+        cols: topicCols, rows: topicRows, colGap, colW,
+        rowH: topicRowH, rowPadY, imgW, imgH, innerGap,
+        pillPt, pillH, datePt, titlePt, titleLead, subPt, subLead, hdrGap
+      } = topicGrid;
+
+      const usedTopicCols = Math.min(topicCols, Math.ceil(tCnt / Math.max(1, topicRows)));
+      const gridTopY = curY;
+      const gridBottomY = gridTopY + topicRows * topicRowH;
+
+      // 列間の縦区切り線（一覧・タブと同様の細線セパレーター）
+      if (usedTopicCols >= 2) {
+        ctx.strokeStyle = pal.colDivider;
+        ctx.lineWidth = 0.7;
+        for (let cIdx = 1; cIdx < usedTopicCols; cIdx++) {
+          const divX = padX + cIdx * colW + (cIdx - 0.5) * colGap;
+          ctx.beginPath();
+          ctx.moveTo(divX, gridTopY);
+          ctx.lineTo(divX, gridBottomY);
+          ctx.stroke();
+        }
+      }
+
+      const titleFontSpec = `700 ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
+      const metaFontSpec = `600 ${subPt}px "Noto Sans JP", "Inter", sans-serif`;
+      const noteFontSpec = `500 ${subPt}px "Noto Sans JP", "Inter", sans-serif`;
 
       topics.forEach((card, idx) => {
         const colIdx = Math.floor(idx / topicRows);
         const rowIdx = idx % topicRows;
-        const cx = padX + colIdx * (cardW + tGapX);
-        const cy = curY + rowIdx * (topicCardH + tGapY);
+        const colX = padX + colIdx * (colW + colGap);
+        const rowY = gridTopY + rowIdx * topicRowH;
+        const topY = rowY + rowPadY;
 
         const bSpec = card.isExcluded
           ? resolveCatThemeSpec('notice', isDark, '#64748b')
           : resolveCatThemeSpec(card.catKey || 'event', isDark, card.customHex || '');
 
-        drawSharpRoundedRect(ctx, cx, cy, cardW, topicCardH, 3.6);
-        ctx.fillStyle = pal.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = card.isExcluded ? hexToRgba('#94a3b8', 0.32) : pal.headerBorder;
-        ctx.lineWidth = 0.75;
-        ctx.stroke();
-
-        // 左端アクセントライン（Event種別はリリイベ・特典会・Liveすべて共通のEventカラー）
-        drawSharpRoundedRect(ctx, cx, cy, 2.8, topicCardH, 1.5);
-        ctx.fillStyle = card.isExcluded ? '#94a3b8' : bSpec.accent;
-        ctx.fill();
-
         const loadedImg = card.imgSrc ? (_exportImageCache.get(card.imgSrc) || null) : null;
         const hasImgSlot = !!card.imgSrc;
 
-        let tx = cx + cPadX + 2.5;
-        let availW = cardW - cPadX * 2 - 3;
+        let tx = colX;
+        let availW = colW;
 
         if (hasImgSlot && imgW > 6 && imgH > 4) {
-          // 常に完全 16:9 (imgW : imgH = 16 : 9) で上下中央に配置
-          const imgX = cx + cPadX + 1.5;
-          const imgY = cy + (topicCardH - imgH) / 2;
-          drawCanvasFittedImage(ctx, loadedImg, imgX, imgY, imgW, imgH, 2.6, fitMode, card.thumbPos, isDark, bSpec.accent);
-          tx = imgX + imgW + innerGap;
-          availW = Math.max(36, cx + cardW - cPadX - tx);
+          // 16:9 固定サムネイルを上端揃え (topY) で描画
+          drawCanvasFittedImage(ctx, loadedImg, colX, topY, imgW, imgH, 1.8, fitMode, card.thumbPos, isDark, bSpec.accent);
+          tx = colX + imgW + innerGap;
+          availW = Math.max(36, colX + colW - tx);
         }
 
-        // 右側テキストブロック（バッジ＋日付 ／ タイトル ／ サブ情報）の高さを計測して上下バランスよく配置
-        const pillPt = isDenseCols ? 6.8 : (isCompactH ? 7.1 : 7.8);
-        const pillH = isDenseCols ? 10.0 : (isCompactH ? 10.5 : 11.8);
-        const datePt = isDenseCols ? 7.2 : (isCompactH ? 7.6 : 8.4);
-        const titlePt = isDenseCols ? 8.1 : (isCompactH ? 8.5 : (topicCols === 1 ? 11.4 : (topicCardH >= 92 ? 10.0 : 9.1)));
-        const titleLead = titlePt + (isCompactH || isDenseCols ? 1.7 : 2.5);
-        const maxTitleLines = topicCardH >= 78 ? 2 : 1;
-
-        ctx.font = `700 ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
-        const tLines = wrapCanvasTextLines(ctx, card.title, availW, maxTitleLines);
-
-        const row1H = pillH + (isCompactH ? 1.8 : 2.8);
-        const titleBlockH = tLines.length * titleLead;
-        const canFitMeta = !!(card.metaText && (row1H + titleBlockH + 10.5 <= topicCardH - 4));
-        const metaPt = isDenseCols ? 7.1 : (isCompactH ? 7.4 : 8.2);
-        const metaBlockH = canFitMeta ? (metaPt + 2.2) : 0;
-
-        const remForNotes = topicCardH - 6 - (row1H + titleBlockH + metaBlockH);
-        const canFitNote = !!(card.noteText && remForNotes >= 10.5);
-        const noteLines = canFitNote
-          ? (() => {
-              ctx.font = '500 8.0px "Noto Sans JP", "Inter", sans-serif';
-              return wrapCanvasTextLines(ctx, card.noteText, availW, Math.min(2, Math.max(1, Math.floor(remForNotes / 10.8))));
-            })()
-          : [];
-        const noteBlockH = noteLines.length * 10.8;
-
-        const totalTextH = row1H + titleBlockH + (canFitMeta ? metaBlockH + 1.0 : 0) + (noteLines.length ? noteBlockH + 1.0 : 0);
-        let ty = cy + Math.max(2.5, (topicCardH - totalTextH) / 2);
+        // 右側テキスト：常に上端揃え (topY) で開始し、バッジ＋日付の下に最大3行まで文字を表示
+        let ty = topY;
 
         ctx.font = `700 ${pillPt}px "Inter", "Noto Sans JP", sans-serif`;
-        const pillW = Math.min(availW * 0.56, Math.ceil(ctx.measureText(card.badgeText).width) + (isDenseCols ? 7 : 8.5));
-        drawTintedCategoryPill(ctx, tx, ty, pillW, pillH, 2.0, { ...bSpec, badgeText: truncateCanvasText(ctx, card.badgeText, pillW - 3.5) }, pillPt);
+        const pillPadW = topicCols >= 5 ? 6.5 : 8.0;
+        const pillW = Math.min(availW * 0.56, Math.ceil(ctx.measureText(card.badgeText).width) + pillPadW);
+        drawTintedCategoryPill(ctx, tx, ty, pillW, pillH, 1.8, { ...bSpec, badgeText: truncateCanvasText(ctx, card.badgeText, pillW - 3.2) }, pillPt);
 
         ctx.font = `600 ${datePt}px "Inter", "Noto Sans JP", sans-serif`;
         ctx.fillStyle = pal.textTime;
         ctx.textBaseline = 'middle';
-        ctx.fillText(truncateCanvasText(ctx, card.dateText, Math.max(12, availW - pillW - 4.5)), tx + pillW + 4.5, ty + pillH / 2 + 0.2);
-        ty += row1H;
+        ctx.fillText(truncateCanvasText(ctx, card.dateText, Math.max(12, availW - pillW - 4.2)), tx + pillW + 4.2, ty + pillH / 2 + 0.2);
 
-        ctx.font = `700 ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
+        ty += pillH + hdrGap;
+
+        const { titleLines, metaLines, noteLines } = buildTopicThreeLinesLayout(ctx, card, availW, titleFontSpec, metaFontSpec);
+
+        ctx.font = titleFontSpec;
         ctx.fillStyle = card.isExcluded ? pal.textMuted : pal.textMain;
         ctx.textBaseline = 'top';
-        tLines.forEach((ln, lIdx) => {
-          ctx.fillText(ln, tx, ty + lIdx * titleLead);
+        const strikeCol = hexToRgba(pal.textMuted, isDark ? 0.55 : 0.52);
+        titleLines.forEach((ln, lIdx) => {
+          const lineY = ty + lIdx * titleLead;
+          ctx.fillText(ln, tx, lineY);
+          if (card.isExcluded && ln) {
+            drawExcludedStrikethrough(ctx, tx, lineY + titlePt * 0.54, ctx.measureText(ln).width, strikeCol);
+          }
         });
-        ty += titleBlockH + 1.2;
+        ty += titleLines.length * titleLead;
 
-        if (canFitMeta) {
-          ctx.font = `600 ${metaPt}px "Noto Sans JP", "Inter", sans-serif`;
-          ctx.fillStyle = isDark ? '#c4b5fd' : '#5b21b6';
-          ctx.fillText(truncateCanvasText(ctx, card.metaText, availW), tx, ty);
-          ty += metaBlockH + 0.8;
+        if (metaLines.length > 0 || noteLines.length > 0) {
+          ty += 0.5;
+          if (metaLines.length > 0) {
+            ctx.font = metaFontSpec;
+            ctx.fillStyle = card.isExcluded ? pal.textMuted : (isDark ? '#c4b5fd' : '#5b21b6');
+            metaLines.forEach((ln, lIdx) => {
+              ctx.fillText(ln, tx, ty + lIdx * subLead);
+            });
+            ty += metaLines.length * subLead;
+          }
+          if (noteLines.length > 0) {
+            ctx.font = noteFontSpec;
+            ctx.fillStyle = pal.textMuted;
+            noteLines.forEach((ln, lIdx) => {
+              ctx.fillText(ln, tx, ty + lIdx * subLead);
+            });
+          }
         }
 
-        if (noteLines.length > 0) {
-          ctx.font = '500 8.0px "Noto Sans JP", "Inter", sans-serif';
-          ctx.fillStyle = pal.textMuted;
-          noteLines.forEach((ln, lIdx) => {
-            ctx.fillText(ln, tx, ty + lIdx * 10.8);
-          });
-        }
+        // 各行の下端区切り線
+        ctx.strokeStyle = pal.rowLine;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(colX, rowY + topicRowH);
+        ctx.lineTo(colX + colW, rowY + topicRowH);
+        ctx.stroke();
       });
 
-      curY += topicRows * topicCardH + (topicRows - 1) * tGapY + blockGap;
+      curY = gridBottomY + blockGap;
     }
 
-    // B) 備考（Record・メンテ・備考をサムネ有無にかかわらず集約、細かい分類バッジなし・縦並び順）
+    // B) 備考（箱囲いを廃止し、縦横の細線で区分・縦並び順）
     if (records.length > 0) {
       curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, '備考', `${records.length}件`, pal, isDark);
-      const rGapX = 8;
-      const rGapY = 4.5;
+      const rColGap = 14;
       const maxShowRec = recRows * recCols;
       const visibleRecs = records.slice(0, maxShowRec);
       const effRecCols = visibleRecs.length <= 1 ? 1 : Math.min(recCols, Math.ceil(visibleRecs.length / Math.max(1, recRows)));
-      const rColW = (contentW - rGapX * (effRecCols - 1)) / effRecCols;
+      const rColW = (contentW - rColGap * (effRecCols - 1)) / effRecCols;
+      const recTopY = curY;
+      const recBottomY = recTopY + recRows * recRowH;
+
+      if (effRecCols >= 2) {
+        ctx.strokeStyle = pal.colDivider;
+        ctx.lineWidth = 0.7;
+        for (let cIdx = 1; cIdx < effRecCols; cIdx++) {
+          const divX = padX + cIdx * rColW + (cIdx - 0.5) * rColGap;
+          ctx.beginPath();
+          ctx.moveTo(divX, recTopY);
+          ctx.lineTo(divX, recBottomY);
+          ctx.stroke();
+        }
+      }
 
       visibleRecs.forEach((rec, idx) => {
         const cIdx = Math.floor(idx / recRows);
         const rIdx = idx % recRows;
-        const rx = padX + cIdx * (rColW + rGapX);
-        const ry = curY + rIdx * (recRowH + rGapY);
-
-        drawSharpRoundedRect(ctx, rx, ry, rColW, recRowH, 3.0);
-        ctx.fillStyle = pal.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = pal.headerBorder;
-        ctx.lineWidth = 0.65;
-        ctx.stroke();
-
-        drawSharpRoundedRect(ctx, rx, ry, 2.4, recRowH, 1.2);
-        ctx.fillStyle = rec.isExcluded ? '#94a3b8' : pal.headerBrandBar;
-        ctx.fill();
+        const rx = padX + cIdx * (rColW + rColGap);
+        const ry = recTopY + rIdx * recRowH;
 
         const midY = ry + recRowH / 2;
-        let curX = rx + 8;
+        let curX = rx + 1;
 
         ctx.font = '600 8.2px "Inter", monospace';
         ctx.fillStyle = pal.textTime;
@@ -3136,7 +3220,7 @@
         ctx.fillText(rec.dateText, curX, midY + 0.2);
         curX += Math.ceil(ctx.measureText(rec.dateText).width) + 7;
 
-        const availTxtW = Math.max(20, rx + rColW - 7 - curX);
+        const availTxtW = Math.max(20, rx + rColW - 2 - curX);
         ctx.font = '600 8.8px "Noto Sans JP", "Inter", sans-serif';
         ctx.fillStyle = rec.isExcluded ? pal.textMuted : pal.textMain;
 
@@ -3153,12 +3237,19 @@
         } else {
           ctx.fillText(truncateCanvasText(ctx, rec.title, availTxtW), curX, midY + 0.2);
         }
+
+        ctx.strokeStyle = pal.rowLine;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry + recRowH);
+        ctx.lineTo(rx + rColW, ry + recRowH);
+        ctx.stroke();
       });
 
-      curY += recRows * recRowH + (recRows - 1) * rGapY + blockGap;
+      curY = recBottomY + blockGap;
     }
 
-    // C) その他文章 ＆ 追加画像セクション
+    // C) その他文章 ＆ 追加画像セクション（箱囲いを廃止し、上詰め＆縦線区切りで配置）
     if (hasCustomSec) {
       curY += drawHighlightSectionTitle(
         ctx,
@@ -3171,17 +3262,10 @@
         isDark
       );
 
-      const drawNoteBox = (bx, by, bw, bh) => {
-        drawSharpRoundedRect(ctx, bx, by, bw, bh, 4.0);
-        ctx.fillStyle = pal.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = pal.headerBorder;
-        ctx.lineWidth = 0.75;
-        ctx.stroke();
-
-        const inPadX = 10.5;
-        const inPadY = 8.5;
-        const maxLines = Math.max(1, Math.floor((bh - inPadY * 2 + 2) / noteLeadPt));
+      const drawNoteLinesFlat = (bx, by, bw, bh) => {
+        const inPadX = 2.0;
+        const inPadY = 5.5;
+        const maxLines = Math.max(1, Math.floor((bh - inPadY - 2) / noteLeadPt));
         ctx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
         const pLines = wrapMultilineParagraphs(ctx, payload.customText, bw - inPadX * 2, maxLines);
 
@@ -3191,7 +3275,7 @@
             ly += noteLeadPt * 0.52;
             return;
           }
-          if (ly + noteFontPt > by + bh - 3) return;
+          if (ly + noteFontPt > by + bh - 1) return;
           ctx.textBaseline = 'top';
           if (ln.kind === 'heading') {
             ctx.font = `700 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
@@ -3201,7 +3285,7 @@
             if (ln.kind === 'bullet') {
               ctx.fillStyle = pal.headerBrandBar;
               ctx.beginPath();
-              ctx.arc(bx + inPadX + 3.8, ly + noteFontPt * 0.55, 1.8, 0, Math.PI * 2);
+              ctx.arc(bx + inPadX + 3.5, ly + noteFontPt * 0.55, 1.8, 0, Math.PI * 2);
               ctx.fill();
             }
             ctx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
@@ -3212,38 +3296,47 @@
         });
       };
 
-      const drawCustomGallery = (gx, gy, gw, gh) => {
+      const drawCustomGalleryFlat = (gx, gy, gw, gh) => {
         const n = customImgs.length;
-        const gCols = n === 1 ? 1 : (n === 2 ? (gw >= gh * 1.35 ? 2 : 1) : (n <= 4 ? 2 : 3));
+        const topPad = 5.0;
+        const effH = Math.max(24, gh - topPad);
+        const gCols = n === 1 ? 1 : (n === 2 ? (gw >= effH * 1.35 ? 2 : 1) : (n <= 4 ? 2 : 3));
         const gRows = Math.ceil(n / gCols);
-        const gGap = 7;
-        const cellW = (gw - gGap * (gCols - 1)) / gCols;
-        const cellH = (gh - gGap * (gRows - 1)) / gRows;
+        const gGapX = 10;
+        const gGapY = 6;
+        const cellW = (gw - gGapX * (gCols - 1)) / gCols;
+        const cellH = (effH - gGapY * (gRows - 1)) / gRows;
+
+        if (gCols >= 2) {
+          const usedGCols = Math.min(gCols, Math.ceil(n / Math.max(1, gRows)));
+          ctx.strokeStyle = pal.colDivider;
+          ctx.lineWidth = 0.7;
+          for (let cIdx = 1; cIdx < usedGCols; cIdx++) {
+            const divX = gx + cIdx * cellW + (cIdx - 0.5) * gGapX;
+            ctx.beginPath();
+            ctx.moveTo(divX, gy + topPad);
+            ctx.lineTo(divX, gy + topPad + effH);
+            ctx.stroke();
+          }
+        }
 
         customImgs.forEach((imObj, idx) => {
           const cIdx = Math.floor(idx / gRows);
           const rIdx = idx % gRows;
-          const ix = gx + cIdx * (cellW + gGap);
-          const iy = gy + rIdx * (cellH + gGap);
+          const ix = gx + cIdx * (cellW + gGapX);
+          const iy = gy + topPad + rIdx * (cellH + gGapY);
           const cap = String(imObj.caption || '').trim();
-          const capH = cap ? 15.5 : 0;
-
-          drawSharpRoundedRect(ctx, ix, iy, cellW, cellH, 3.5);
-          ctx.fillStyle = pal.cardBg;
-          ctx.fill();
-          ctx.strokeStyle = pal.headerBorder;
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
+          const capH = cap ? 13.5 : 0;
 
           const loaded = _exportImageCache.get(imObj.src) || null;
           drawCanvasFittedImage(
             ctx,
             loaded,
-            ix + 3,
-            iy + 3,
-            cellW - 6,
-            Math.max(16, cellH - 6 - capH),
-            2.5,
+            ix,
+            iy,
+            cellW,
+            Math.max(16, cellH - capH),
+            1.8,
             fitMode,
             '50% 50%',
             isDark,
@@ -3251,38 +3344,47 @@
           );
 
           if (cap && capH > 0) {
-            ctx.font = '600 8.0px "Noto Sans JP", "Inter", sans-serif';
+            ctx.font = '600 7.9px "Noto Sans JP", "Inter", sans-serif';
             ctx.fillStyle = pal.textMain;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(truncateCanvasText(ctx, cap, cellW - 10), ix + cellW / 2, iy + cellH - capH / 2 - 1);
+            ctx.fillText(truncateCanvasText(ctx, cap, cellW - 4), ix + cellW / 2, iy + cellH - capH / 2 + 0.5);
             ctx.textAlign = 'left';
           }
         });
       };
 
       if (hasCustomText && hasCustomImgs) {
-        const splitGap = 10;
+        const splitGap = 16;
         const leftW = Math.round(contentW * 0.54);
         const rightW = contentW - leftW - splitGap;
-        drawNoteBox(padX, curY, leftW, customBodyH);
-        drawCustomGallery(padX + leftW + splitGap, curY, rightW, customBodyH);
+        drawNoteLinesFlat(padX, curY, leftW, customBodyH);
+
+        const divX = padX + leftW + splitGap / 2;
+        ctx.strokeStyle = pal.colDivider;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(divX, curY);
+        ctx.lineTo(divX, curY + customBodyH);
+        ctx.stroke();
+
+        drawCustomGalleryFlat(padX + leftW + splitGap, curY, rightW, customBodyH);
       } else if (hasCustomText) {
-        drawNoteBox(padX, curY, contentW, customBodyH);
+        drawNoteLinesFlat(padX, curY, contentW, customBodyH);
       } else if (hasCustomImgs) {
-        drawCustomGallery(padX, curY, contentW, customBodyH);
+        drawCustomGalleryFlat(padX, curY, contentW, customBodyH);
       }
 
       curY += customBodyH;
     }
 
-    // D) イベントも備考も自由文章も空の月向けの案内カード
+    // D) イベントも備考も自由文章も空の月向けの案内（箱囲いなし）
     if (emptyBlockH > 0) {
-      drawSharpRoundedRect(ctx, padX, curY, contentW, emptyBlockH, 4.0);
-      ctx.fillStyle = pal.cardBg;
-      ctx.fill();
-      ctx.strokeStyle = pal.headerBorder;
-      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = pal.rowLine;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(padX, curY);
+      ctx.lineTo(padX + contentW, curY);
       ctx.stroke();
 
       ctx.textAlign = 'center';
