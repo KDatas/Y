@@ -20,6 +20,7 @@ let appData = {
   youtubeVideos: sampleDefault.youtubeVideos || [],
   songMeta: {},
   streamSeriesMeta: {},
+  monthlyHighlights: {},
   ignoredVariants: { song: [], collab: [], credit: [] }
 };
 
@@ -400,6 +401,7 @@ function loadStateFromLocal() {
         youtubeVideos: parsed.youtubeVideos || [],
         songMeta: parsed.songMeta || {},
         streamSeriesMeta: parsed.streamSeriesMeta || {},
+        monthlyHighlights: parsed.monthlyHighlights || {},
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
@@ -696,6 +698,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       youtubeVideos: parsed.youtubeVideos || [],
       songMeta: parsed.songMeta || {},
       streamSeriesMeta: parsed.streamSeriesMeta || {},
+      monthlyHighlights: parsed.monthlyHighlights || {},
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);
@@ -871,6 +874,13 @@ function countEmbeddedThumbsInData(dataObj) {
       });
     });
   });
+  if (dataObj && dataObj.monthlyHighlights && typeof dataObj.monthlyHighlights === 'object') {
+    Object.values(dataObj.monthlyHighlights).forEach(entry => {
+      (entry && Array.isArray(entry.images) ? entry.images : []).forEach(im => {
+        if (im && typeof im.src === 'string' && im.src.startsWith('data:image/')) cnt += 1;
+      });
+    });
+  }
   return cnt;
 }
 
@@ -942,6 +952,32 @@ function buildSeparatedExportPlan(sourceData) {
   processAnyField(cloned.records, 'rec');
   processAnyField(cloned.notices, 'ntc');
   processAnyField(cloned.youtubeVideos, 'yt');
+
+  if (cloned.monthlyHighlights && typeof cloned.monthlyHighlights === 'object') {
+    Object.entries(cloned.monthlyHighlights).forEach(([ymKey, entry]) => {
+      if (!entry || !Array.isArray(entry.images)) return;
+      const yearStr = String(ymKey.split('-')[0] || 'unknown').replace(/[^0-9A-Za-z_-]/g, '') || 'unknown';
+      const cleanYm = String(ymKey).replace(/[^0-9A-Za-z_-]/g, '') || 'ym';
+      entry.images.forEach((im, idx) => {
+        if (!im || typeof im.src !== 'string' || !im.src.startsWith('data:image/')) return;
+        const parsed = parseImageDataUrlToBytes(im.src);
+        if (!parsed) return;
+        let relPath = `images/thumbs/${yearStr}/hl_${cleanYm}_${idx + 1}.${parsed.ext}`;
+        let seq = 2;
+        while (usedPaths.has(relPath)) {
+          relPath = `images/thumbs/${yearStr}/hl_${cleanYm}_${idx + 1}_${seq}.${parsed.ext}`;
+          seq += 1;
+        }
+        usedPaths.add(relPath);
+        im.src = `./${relPath}`;
+        imageFiles.push({
+          relPath,
+          parts: ['images', 'thumbs', yearStr, relPath.split('/').pop()],
+          bytes: parsed.bytes
+        });
+      });
+    });
+  }
 
   const jsonStr = JSON.stringify(cloned);
   const jsonBytes = new TextEncoder().encode(jsonStr);

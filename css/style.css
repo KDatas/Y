@@ -2440,3 +2440,19 @@ html.dark .arc-ins-row {
 html.dark .arc-ins-side-btn:not(:disabled):hover {
   background-color: rgba(168, 85, 247, 0.15);
 }
+
+/* Result カレンダー書き出し：活動ハイライト編集パネル（Light / Dark 対応） */
+html.dark #calExpHighlightEditorBar {
+  background-color: rgba(43, 33, 74, 0.55) !important;
+  border-color: #3b2d63 !important;
+}
+html.dark #calExpHighlightEditorBar #calExpHighlightEditorBody {
+  border-color: rgba(139, 92, 246, 0.22) !important;
+}
+html.dark #calExpHighlightEditorBar input[type="text"],
+html.dark #calExpHighlightEditorBar textarea,
+html.dark #calExpHighlightEditorBar select {
+  background-color: #161224 !important;
+  border-color: #3f3163 !important;
+  color: #f1f5f9 !important;
+}
