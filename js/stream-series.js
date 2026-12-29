@@ -1097,9 +1097,17 @@ function enhanceStreamDomWithArchiveLinks() {
       }
     };
 
+    if (typeof streamGalleryThumbOnly !== 'undefined') {
+      streamGalleryThumbOnly = false;
+    }
+    window.toggleStreamGalleryThumbOnly = function () {
+      if (typeof streamGalleryThumbOnly !== 'undefined') streamGalleryThumbOnly = false;
+    };
+
     if (typeof window.renderStreamLogsTable === 'function' && !window.renderStreamLogsTable.__arcLinkHooked) {
       const origLogs = window.renderStreamLogsTable;
       const wrappedLogs = function () {
+        if (typeof streamGalleryThumbOnly !== 'undefined') streamGalleryThumbOnly = false;
         const res = origLogs.apply(this, arguments);
         try { enhanceStreamDomWithArchiveLinks(); } catch (e) { console.warn(e); }
         return res;

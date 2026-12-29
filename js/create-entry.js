@@ -599,7 +599,7 @@
             <!-- Full / Short 専用：URL・媒体・クレジット -->
             <div id="editVideoFieldsWrap" class="hidden space-y-2.5 pt-2 border-t border-slate-100">
               <div>
-                <label id="editFieldUrlLabel" class="block font-bold text-slate-600 mb-1">動画URL（YouTube / ニコニコはサムネ自動取得・未入力の投稿時刻はbat実行時に自動追加）</label>
+                <label id="editFieldUrlLabel" class="block font-bold text-slate-600 mb-1">動画URL</label>
                 <input id="editFieldUrl" type="url" oninput="onEditVideoUrlInput()" placeholder="https://www.youtube.com/watch?v=... / https://www.nicovideo.jp/watch/sm..." class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono text-[11px]" />
               </div>
 
@@ -5402,7 +5402,7 @@
     if ((el('editFieldUrl')?.value || '').trim() !== expectedRawUrl) return;
 
     if (!mediaThumbUrl) {
-      updateEditThumbPreviewUI('', 'XのURLから直接取得できませんでした。「XのShortサムネを自動取得.bat」を実行するか、Ctrl+V で画像を貼り付けできます。');
+      updateEditThumbPreviewUI('', 'XのURLから直接取得できませんでした。Ctrl+V で画像を貼り付けできます。');
       return;
     }
 
@@ -5418,7 +5418,7 @@
       }
     } catch (e) {}
 
-    updateEditThumbPreviewUI('', 'X画像の読込がブラウザに制限されました。「XのShortサムネを自動取得.bat」を実行するか、Ctrl+V で画像を貼り付けできます。');
+    updateEditThumbPreviewUI('', 'X画像の読込がブラウザに制限されました。Ctrl+V で画像を貼り付けできます。');
   }
 
   window.refreshVideoUrlAutoPreview = function () {
@@ -5449,7 +5449,7 @@
     }
 
     _xThumbFetchSeq += 1;
-    updateEditThumbPreviewUI('', 'YouTube / ニコニコ / X はURL入力で自動取得を試みます（一括取得は「XのShortサムネを自動取得.bat」、手動は Ctrl+V 貼付）。');
+    updateEditThumbPreviewUI('', 'YouTube / ニコニコ / X はURL入力でサムネイルを自動取得します（Ctrl+V で画像の貼り付けも可）。');
   };
 
   window.clearEditVideoTime = function () {
@@ -5578,8 +5578,8 @@
     setHidden('editOrigUrlWrap', !(kind === 'full' || kind === 'short'));
     if (el('editFieldUrlLabel')) {
       el('editFieldUrlLabel').textContent = kind === 'stream'
-        ? '配信・アーカイブURL（任意・「ツイキャスURLを取得.bat」で過去枠も一括自動反映可）'
-        : '動画URL（YouTube / ニコニコはサムネ自動取得・未入力の投稿時刻はbat実行時に自動追加）';
+        ? '配信・アーカイブURL（任意）'
+        : '動画URL';
     }
     if (el('editFieldUrl')) {
       el('editFieldUrl').placeholder = kind === 'stream'
