@@ -21,12 +21,15 @@
     '{month}月の活動についてご連絡失礼いたします。フル動画本数{full}本、ショート動画{short}本、配信回数{streams}回、配信時間{duration}でした。{month}月もありがとうございました、お疲れさまでした。';
 
   const SPLIT_GRID_PRESETS = {
-    12: { cols: 3, rows: 4, cap: 12 },
     15: { cols: 3, rows: 5, cap: 15 },
-    16: { cols: 4, rows: 4, cap: 16 },
-    20: { cols: 4, rows: 5, cap: 20 },
     24: { cols: 4, rows: 6, cap: 24 }
   };
+
+  function normalizeSplitLimitPreset(val) {
+    const n = Number(val);
+    if (n === 15 || n === 12) return 15;
+    return 24;
+  }
 
   const DEFAULT_HL_OPTS = {
     streams: false,
@@ -36,8 +39,8 @@
     releases: true,
     records: true,
     imgFit: 'smart',    // 'smart' (全体表示・文字切れなし) | 'cover' (枠いっぱい)
-    pageMode: 'single', // 'single' (1枚に収める) | 'split' (列×行を埋めて自動分割)
-    splitLimit: 20,     // 12 (3x4) | 15 (3x5) | 16 (4x4) | 20 (4x5) | 24 (4x6)
+    pageMode: 'split',  // 'single' (1枚に収める) | 'split' (1P目が埋まったら2P目へ移る自動分割)
+    splitLimit: 24,     // 15 (3x5) | 24 (4x6)
     collapsed: true
   };
   const calExpHlOpts = { ...DEFAULT_HL_OPTS };
@@ -68,8 +71,8 @@
       if (saved.hlOpts.pageMode === 'single' || saved.hlOpts.pageMode === 'split') {
         calExpHlOpts.pageMode = saved.hlOpts.pageMode;
       }
-      if ([12, 15, 16, 20, 24].includes(Number(saved.hlOpts.splitLimit))) {
-        calExpHlOpts.splitLimit = Number(saved.hlOpts.splitLimit);
+      if (saved.hlOpts.splitLimit !== undefined) {
+        calExpHlOpts.splitLimit = normalizeSplitLimitPreset(saved.hlOpts.splitLimit);
       }
     }
     if (typeof saved.phraseTemplate === 'string' && saved.phraseTemplate.trim()) {
@@ -893,7 +896,7 @@
 
     const contentNeedH = Math.max(imgH, typo.needText3H);
     const naturalRowH = contentNeedH + basePadY * 2;
-    const maxStretchAdd = expandToFill && safeRows >= 3 ? 12.0 : 5.0;
+    const maxStretchAdd = expandToFill ? (safeRows >= 5 ? 36.0 : (safeRows >= 3 ? 16.0 : 6.0)) : 5.0;
     const rowH = Math.min(maxFitRowH, Math.max(naturalRowH, Math.min(maxFitRowH, naturalRowH + maxStretchAdd)));
     return { cols: safeCols, rows: safeRows, colGap, colW, rowH, rowPadY: basePadY, imgW, imgH, innerGap, ...typo };
   }
@@ -1071,24 +1074,23 @@
     const trailInfo = measureHighlightTrailingLayout(fullPayload, frame, cohabMaxCustomSecH);
     const hasTrailing = trailInfo.totalTrailingH > 0;
 
-    const makeSinglePagePlan = () => [{
-      payload: fullPayload,
-      rangeStart: tTotal > 0 ? 1 : 0,
-      rangeEnd: tTotal,
-      totalTopicsCount: tTotal,
-      totalTopicPages: tTotal > 0 ? 1 : 0,
-      sharedTopicGrid: null,
-      unifiedAutoHeightPt: null
-    }];
-
     if (calExpHlOpts.pageMode !== 'split' || tTotal === 0) {
-      return makeSinglePagePlan();
+      return [{
+        payload: fullPayload,
+        rangeStart: tTotal > 0 ? 1 : 0,
+        rangeEnd: tTotal,
+        totalTopicsCount: tTotal,
+        totalTopicPages: tTotal > 0 ? 1 : 0,
+        sharedTopicGrid: null,
+        unifiedAutoHeightPt: null
+      }];
     }
 
-    const preset = SPLIT_GRID_PRESETS[Number(calExpHlOpts.splitLimit)] || SPLIT_GRID_PRESETS[20];
-    const fullCap = preset.cols * preset.rows; // 列×行の完全矩形件数（3×4=12, 3×5=15, 4×4=16, 4×5=20, 4×6=24）
+    const limitKey = normalizeSplitLimitPreset(calExpHlOpts.splitLimit);
+    const preset = SPLIT_GRID_PRESETS[limitKey] || SPLIT_GRID_PRESETS[24];
+    const fullCap = preset.cols * preset.rows; // 3×5 = 15件 または 4×6 = 24件
 
-    // 全ページ共通のマスターグリッド（列幅・行高・16:9サムネサイズ・フォントサイズを全ページで100%統一）
+    // 全ページ共通のマスターグリッド（3×5 または 4×6 でページ縦幅をしっかり埋め切り、全ページでカード寸法を統一）
     const masterGrid = resolveExactHighlightGridMetrics(
       preset.cols,
       preset.rows,
@@ -1098,59 +1100,7 @@
       frame.isFixedPage
     );
 
-    // 1枚分の格子上限（fullCap）以内に収まる場合
-    if (tTotal <= fullCap) {
-      if (!hasTrailing || !frame.isFixedPage) {
-        return makeSinglePagePlan();
-      }
-      const needRows = Math.ceil(tTotal / preset.cols);
-      const usedTopicsH = frame.secHeadH + needRows * masterGrid.rowH;
-      if (usedTopicsH + frame.blockGap + trailInfo.totalTrailingH <= frame.fullInnerH + 0.5) {
-        return [{
-          payload: fullPayload,
-          rangeStart: 1,
-          rangeEnd: tTotal,
-          totalTopicsCount: tTotal,
-          totalTopicPages: 1,
-          sharedTopicGrid: masterGrid,
-          unifiedAutoHeightPt: null
-        }];
-      }
-      // 固定ページで備考・自由文章が大きく同居できない場合：
-      // 1ページ目に入る最大行数 (fitRows) × 列数 (preset.cols) の倍数できっちり埋めて、残りを2ページ目へ送る
-      const availForP1Topics = frame.fullInnerH - frame.secHeadH;
-      const fitRowsP1 = Math.min(preset.rows, Math.max(1, Math.floor((availForP1Topics + 0.5) / masterGrid.rowH)));
-      const p1Cap = fitRowsP1 * preset.cols;
-      if (tTotal <= p1Cap) {
-        // トピックは全件1ページ目に載せ、備考・自由文章のみ2ページ目へ配置
-        return [
-          {
-            payload: { topicCards: allTopics, recordCards: [], customHeading: fullPayload.customHeading, customText: '', customImages: [] },
-            rangeStart: 1,
-            rangeEnd: tTotal,
-            totalTopicsCount: tTotal,
-            totalTopicPages: 1,
-            sharedTopicGrid: masterGrid,
-            unifiedAutoHeightPt: null
-          },
-          {
-            payload: { topicCards: [], recordCards: fullPayload.recordCards, customHeading: fullPayload.customHeading, customText: fullPayload.customText, customImages: fullPayload.customImages },
-            rangeStart: 0,
-            rangeEnd: 0,
-            totalTopicsCount: tTotal,
-            totalTopicPages: 1,
-            sharedTopicGrid: masterGrid,
-            unifiedAutoHeightPt: null
-          }
-        ];
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // 複数ページ自動分割：
-    //   先頭から非最終ページまでは必ず fullCap (= preset.cols × preset.rows、列の倍数かつ行の倍数) で
-    //   右下の空きマスなく100%きっちり埋めてから次のページへ進め、最後のページのみ端数を同じグリッド寸法で描画
-    // -----------------------------------------------------------------------
+    // 1ページ目が満杯 (fullCap) になったら2ページ目へ順送り
     const chosenCounts = [];
     let rem = tTotal;
     while (rem > 0) {
@@ -1161,16 +1111,16 @@
 
     const totalTopicPages = chosenCounts.length;
     const lastCnt = chosenCounts[chosenCounts.length - 1];
-    const lastRows = Math.ceil(lastCnt / preset.cols);
-    const lastTopicsH = frame.secHeadH + lastRows * masterGrid.rowH;
+    // 縦列優先で埋めるため、1列目（最長列）が使用する行数は Math.min(lastCnt, preset.rows)
+    const lastActualRows = lastCnt > 0 ? Math.min(lastCnt, preset.rows) : 0;
+    const lastTopicsH = lastActualRows > 0 ? (frame.secHeadH + lastActualRows * masterGrid.rowH) : 0;
     const fullPageTopicsH = frame.secHeadH + preset.rows * masterGrid.rowH;
 
     let separateTrailingPage = false;
     if (hasTrailing) {
       if (frame.isFixedPage) {
         separateTrailingPage = (lastTopicsH + frame.blockGap + trailInfo.totalTrailingH > frame.fullInnerH + 0.5);
-      } else {
-        // 可変（auto）モードでは、最終ページに備考・文章を足しても1ページ目の満杯高さ（fullPageTopicsH）を大きく超えないなら同居、超えるなら別ページへ分離して外寸高さを揃える
+      } else if (chosenCounts.length >= 2) {
         separateTrailingPage = (lastTopicsH + frame.blockGap + trailInfo.totalTrailingH > fullPageTopicsH + 18);
       }
     }
@@ -1217,18 +1167,19 @@
       });
     }
 
-    // 可変（auto）モードで複数ページに分割された場合、全ページのシート外寸高さも統一
+    // 可変（auto）モードで複数ページに分割された場合、全ページのシート外寸高さも1ページ目の満杯高さ基準で統一
     if (!frame.isFixedPage && slices.length >= 2) {
+      const fullAutoPageH = Math.max(360, Math.ceil(frame.headerHPt + frame.padTop + fullPageTopicsH + frame.padBottom));
       const naturalHeights = slices.map(sl => {
         const scCnt = sl.payload.topicCards.length;
-        const scRows = scCnt > 0 ? Math.ceil(scCnt / masterGrid.cols) : 0;
+        const scRows = scCnt > 0 ? Math.min(scCnt, masterGrid.rows) : 0;
         const scTopicsH = scCnt > 0 ? (frame.secHeadH + scRows * masterGrid.rowH) : 0;
         const scTrail = measureHighlightTrailingLayout(sl.payload, frame, Infinity);
         let bodySum = scTopicsH + scTrail.totalTrailingH;
         if (scTopicsH > 0 && scTrail.totalTrailingH > 0) bodySum += frame.blockGap;
         return Math.max(360, Math.ceil(frame.headerHPt + frame.padTop + bodySum + frame.padBottom));
       });
-      const unifiedH = Math.max(...naturalHeights);
+      const unifiedH = Math.max(fullAutoPageH, ...naturalHeights);
       slices.forEach(sl => { sl.unifiedAutoHeightPt = unifiedH; });
     }
 
@@ -1272,12 +1223,13 @@
     let topicGrid;
 
     if (sharedGrid) {
-      // 分割出力時：全ページ共通の masterGrid をそのまま使用し、このページの行数のみ算出
-      const sliceRows = tCnt > 0 ? Math.ceil(tCnt / sharedGrid.cols) : 0;
-      topicGrid = { ...sharedGrid, rows: sliceRows };
+      // 分割出力時：全ページ共通の masterGrid を使用し、縦列優先（1列目を上から preset.rows 行まで埋めてから2列目へ進む）で配置
+      const maxRowsPerCol = Math.max(1, Number(sharedGrid.rows) || 6);
+      const actualUsedRows = tCnt > 0 ? Math.min(tCnt, maxRowsPerCol) : 0;
+      topicGrid = { ...sharedGrid, maxRowsPerCol, rows: actualUsedRows };
 
       const usedByTopicsAndRec =
-        (tCnt > 0 ? (secHeadH + sliceRows * topicGrid.rowH) : 0) +
+        (tCnt > 0 ? (secHeadH + actualUsedRows * topicGrid.rowH) : 0) +
         (records.length > 0 ? (secHeadH + recRows * recRowH) : 0) +
         Math.max(0, activeBlocksCount - 1) * blockGap;
       const maxCustomSecH = isFixedPage
@@ -1412,19 +1364,20 @@
         pillPt, pillH, datePt, titlePt, titleLead, subPt, subLead, hdrGap
       } = topicGrid;
 
-      const usedTopicCols = Math.min(topicCols, tCnt);
-      const basePerCol = Math.floor(tCnt / Math.max(1, usedTopicCols));
-      const extraCols = tCnt % Math.max(1, usedTopicCols);
+      // 日付順（縦方向）に合わせ、2ページ目以降の端数ページでも左の列から maxRowsPerCol 行ずつ縦列優先で埋める
+      const maxRowsPerCol = Math.max(1, Number(topicGrid.maxRowsPerCol) || Number(topicRows) || 1);
+      const actualUsedRows = Math.min(tCnt, maxRowsPerCol);
+      const usedTopicCols = Math.min(topicCols, Math.ceil(tCnt / maxRowsPerCol));
       const colPositions = [];
-      for (let c = 0; c < usedTopicCols; c++) {
-        const cntInCol = basePerCol + (c < extraCols ? 1 : 0);
-        for (let r = 0; r < cntInCol; r++) {
-          colPositions.push({ colIdx: c, rowIdx: r });
-        }
+      for (let idx = 0; idx < tCnt; idx++) {
+        colPositions.push({
+          colIdx: Math.floor(idx / maxRowsPerCol),
+          rowIdx: idx % maxRowsPerCol
+        });
       }
 
       const gridTopY = curY;
-      const gridBottomY = gridTopY + topicRows * topicRowH;
+      const gridBottomY = gridTopY + actualUsedRows * topicRowH;
 
       // 列間の縦区切り線
       if (usedTopicCols >= 2) {
@@ -1996,7 +1949,8 @@
     const limSel = el('calExpHlSplitLimitSelect');
     if (limSel) {
       limSel.classList.toggle('hidden', calExpHlOpts.pageMode !== 'split');
-      limSel.value = String(calExpHlOpts.splitLimit || 20);
+      calExpHlOpts.splitLimit = normalizeSplitLimitPreset(calExpHlOpts.splitLimit);
+      limSel.value = String(calExpHlOpts.splitLimit);
     }
 
     ['smart', 'cover'].forEach(k => {
@@ -2145,7 +2099,7 @@
 
   window.setCalExpHlSplitLimit = function (val) {
     const n = Number(val);
-    if ([12, 15, 16, 20, 24].includes(n)) {
+    if (n === 15 || n === 24) {
       calExpHlOpts.splitLimit = n;
       persistHighlightPrefsToShared();
       window.renderCalExportOutput();

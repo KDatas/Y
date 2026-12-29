@@ -2628,3 +2628,8 @@ html.dark #calExpDisplayOptsMenu input[type="text"] {
   border-color: #3f3163 !important;
   color: #f8fafc !important;
 }
+
+/* 上部ハイライト（#kpiSection）非表示時はヘッダーとタブバーの間の余白をゼロにする */
+#kpiSection.hidden + #mainTabNav {
+  margin-top: 0 !important;
+}

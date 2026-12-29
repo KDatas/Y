@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229191803" />
+  <meta name="app-build-version" content="20261229193150" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229191803';
+    window.__APP_BUILD_VERSION__ = '20261229193150';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229191803" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229193150" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -148,10 +148,10 @@
   </header>
 
   <!-- メインコンテンツ -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
 
     <!-- 上部ハイライト（年間推移・Resultと完全統一：配信回数 → 総配信時間 → 歌枠回数 → イベント → Full動画 → Short動画） -->
-    <section id="kpiSection" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4 pb-1">
+    <section id="kpiSection" class="pt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4 pb-1">
       <div class="pb-2.5 border-b-2 border-purple-500">
         <div class="text-[11px] font-bold text-purple-600">配信回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
@@ -211,7 +211,7 @@
     </section>
 
     <!-- タブナビゲーション（下線で区分・右端にハイライト切替を同一行配置） -->
-    <nav class="sec-divider-b flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+    <nav id="mainTabNav" class="sec-divider-b flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
       <div class="nav-tabs-bar flex flex-wrap md:flex-nowrap items-center md:flex-1 min-w-0">
         <button type="button" id="tabBtn-overview" onclick="switchTab('overview')" class="nav-tab-on" title="月別推移・年度比較・歴代推移">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>
@@ -1861,12 +1861,9 @@
                   <button type="button" id="calExpHlPageModeBtn-single" onclick="setCalExpHlPageMode('single')" class="seg-sm-on">1枚</button>
                   <button type="button" id="calExpHlPageModeBtn-split" onclick="setCalExpHlPageMode('split')" class="seg-sm-off">分割</button>
                 </div>
-                <select id="calExpHlSplitLimitSelect" onchange="setCalExpHlSplitLimit(this.value)" class="hidden px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-900 cursor-pointer focus:outline-none" title="1ページあたりの格子サイズ（非最終ページは列×行を隙間なく埋めてから次ページへ進みます）">
-                  <option value="12">12件 (3×4)</option>
+                <select id="calExpHlSplitLimitSelect" onchange="setCalExpHlSplitLimit(this.value)" class="hidden px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-900 cursor-pointer focus:outline-none" title="1ページを隙間なく埋められる格子サイズ（1ページ目が満杯になったら2ページ目へ移り、縦列優先で配置します）">
                   <option value="15">15件 (3×5)</option>
-                  <option value="16">16件 (4×4)</option>
-                  <option value="20" selected>20件 (4×5)</option>
-                  <option value="24">24件 (4×6)</option>
+                  <option value="24" selected>24件 (4×6)</option>
                 </select>
               </div>
               <div class="seg-wrap-sm" title="フライヤーや添付画像の枠内表示方法（全体＝縦長画像も文字切れなし）">
@@ -2027,35 +2024,35 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229191803"></script>
-  <script src="./js/charts.js?v=20261229191803"></script>
-  <script src="./js/sample-data.js?v=20261229191803"></script>
-  <script src="./js/store.js?v=20261229191803"></script>
-  <script src="./js/parser.js?v=20261229191803"></script>
-  <script src="./js/core.js?v=20261229191803"></script>
-  <script src="./js/tabs/overview.js?v=20261229191803"></script>
-  <script src="./js/tabs/event.js?v=20261229191803"></script>
-  <script src="./js/tabs/music.js?v=20261229191803"></script>
-  <script src="./js/tabs/streaming.js?v=20261229191803"></script>
-  <script src="./js/tabs/singing.js?v=20261229191803"></script>
-  <script src="./js/tabs/release.js?v=20261229191803"></script>
-  <script src="./js/tabs/youtube.js?v=20261229191803"></script>
-  <script src="./js/tabs/archive.js?v=20261229191803"></script>
-  <script src="./js/modals.js?v=20261229191803"></script>
-  <script src="./js/tabs/calendar.js?v=20261229191803"></script>
-  <script src="./js/tabs/explorer.js?v=20261229191803"></script>
-  <script src="./js/wrapped.js?v=20261229191803"></script>
-  <script src="./js/wrapped-workload.js?v=20261229191803"></script>
-  <script src="./js/cal-export.js?v=20261229191803"></script>
-  <script src="./js/cal-export-highlight.js?v=20261229191803"></script>
-  <script src="./js/main.js?v=20261229191803"></script>
-  <script src="./js/stream-series.js?v=20261229191803"></script>
-  <script src="./js/quick-search.js?v=20261229191803"></script>
-  <script src="./js/archive-insights.js?v=20261229191803"></script>
-  <script src="./js/variant-fixer.js?v=20261229191803"></script>
-  <script src="./js/create-entry.js?v=20261229191803"></script>
-  <script src="./js/url-autofill.js?v=20261229191803"></script>
-  <script src="./js/router.js?v=20261229191803"></script>
+  <script src="./js/config.js?v=20261229193150"></script>
+  <script src="./js/charts.js?v=20261229193150"></script>
+  <script src="./js/sample-data.js?v=20261229193150"></script>
+  <script src="./js/store.js?v=20261229193150"></script>
+  <script src="./js/parser.js?v=20261229193150"></script>
+  <script src="./js/core.js?v=20261229193150"></script>
+  <script src="./js/tabs/overview.js?v=20261229193150"></script>
+  <script src="./js/tabs/event.js?v=20261229193150"></script>
+  <script src="./js/tabs/music.js?v=20261229193150"></script>
+  <script src="./js/tabs/streaming.js?v=20261229193150"></script>
+  <script src="./js/tabs/singing.js?v=20261229193150"></script>
+  <script src="./js/tabs/release.js?v=20261229193150"></script>
+  <script src="./js/tabs/youtube.js?v=20261229193150"></script>
+  <script src="./js/tabs/archive.js?v=20261229193150"></script>
+  <script src="./js/modals.js?v=20261229193150"></script>
+  <script src="./js/tabs/calendar.js?v=20261229193150"></script>
+  <script src="./js/tabs/explorer.js?v=20261229193150"></script>
+  <script src="./js/wrapped.js?v=20261229193150"></script>
+  <script src="./js/wrapped-workload.js?v=20261229193150"></script>
+  <script src="./js/cal-export.js?v=20261229193150"></script>
+  <script src="./js/cal-export-highlight.js?v=20261229193150"></script>
+  <script src="./js/main.js?v=20261229193150"></script>
+  <script src="./js/stream-series.js?v=20261229193150"></script>
+  <script src="./js/quick-search.js?v=20261229193150"></script>
+  <script src="./js/archive-insights.js?v=20261229193150"></script>
+  <script src="./js/variant-fixer.js?v=20261229193150"></script>
+  <script src="./js/create-entry.js?v=20261229193150"></script>
+  <script src="./js/url-autofill.js?v=20261229193150"></script>
+  <script src="./js/router.js?v=20261229193150"></script>
   <script>
     (function () {
       try {
