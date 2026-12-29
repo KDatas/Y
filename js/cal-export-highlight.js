@@ -961,12 +961,10 @@
     return { titleLines, metaLines, noteLines };
   }
 
-  function renderHighlightScheduleSliceCanvas(year, month, isDark, sizeMode, renderScale, st, payload, sliceMeta) {
-    const pal = isDark ? CAL_EXP_PALETTES.dark : CAL_EXP_PALETTES.light;
+  function getHighlightPageFrameMetrics(sizeMode) {
     const isWide = sizeMode === '16_9';
     const isA4 = sizeMode === 'a4';
     const isFixedPage = isWide || isA4;
-
     const widthPt = isWide ? WIDE_16_9_W_PT : A4_LONG_PT;
     const fixedHeightPt = isWide ? WIDE_16_9_H_PT : A4_SHORT_PT;
     const headerHPt = isWide ? 46 : 48;
@@ -975,61 +973,416 @@
     const padBottom = isWide ? 9.5 : 10.5;
     const contentW = widthPt - padX * 2;
     const secHeadH = 16.5;
+    const blockGap = 10.0;
+    const fullInnerH = fixedHeightPt - headerHPt - padTop - padBottom;
+    const fullTopicBodyH = fullInnerH - secHeadH;
+    return {
+      isWide, isA4, isFixedPage,
+      widthPt, fixedHeightPt, headerHPt,
+      padX, padTop, padBottom, contentW,
+      secHeadH, blockGap, fullInnerH, fullTopicBodyH
+    };
+  }
+
+  function measureHighlightTrailingLayout(payload, frame, maxAllowedCustomSectionH) {
+    const records = (payload && payload.recordCards) || [];
+    const customText = String((payload && payload.customText) || '');
+    const customImgs = (payload && payload.customImages) || [];
+    const hasCustomText = customText.length > 0;
+    const hasCustomImgs = customImgs.length > 0;
+    const hasCustomSec = hasCustomText || hasCustomImgs;
+
+    let recCols = records.length >= 5 ? 3 : (records.length >= 2 ? 2 : 1);
+    let recRows = records.length > 0
+      ? (frame.isFixedPage ? Math.min(4, Math.ceil(records.length / recCols)) : Math.ceil(records.length / recCols))
+      : 0;
+    let recRowH = recRows >= 3 ? 17.5 : 19.5;
+    const recordsBlockH = records.length > 0 ? (frame.secHeadH + recRows * recRowH) : 0;
+
+    let noteFontPt = 9.6;
+    let noteLeadPt = 14.2;
+    let customBodyH = 0;
+
+    if (hasCustomSec) {
+      const mCtx = document.createElement('canvas').getContext('2d');
+      mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
+      const textBoxW = (hasCustomText && hasCustomImgs) ? (frame.contentW * 0.54 - 14) : (frame.contentW - 6);
+      const maxProbeLines = frame.isFixedPage ? 22 : 28;
+      const lines = hasCustomText ? wrapMultilineParagraphs(mCtx, customText, textBoxW, maxProbeLines) : [];
+      const textNeedH = lines.length > 0 ? (lines.length * noteLeadPt + 12) : 0;
+      const imgNeedH = hasCustomImgs
+        ? (customImgs.length === 1 ? 180 : (customImgs.length <= 2 ? 150 : (customImgs.length <= 4 ? 210 : 220)))
+        : 0;
+      const naturalBodyH = Math.max(textNeedH, imgNeedH, frame.isFixedPage ? 56 : 60);
+
+      if (frame.isFixedPage && Number.isFinite(maxAllowedCustomSectionH)) {
+        const capBodyH = Math.max(42, maxAllowedCustomSectionH - frame.secHeadH);
+        customBodyH = Math.min(naturalBodyH, capBodyH);
+      } else {
+        customBodyH = naturalBodyH;
+      }
+
+      if (customBodyH > 0 && customBodyH < 100) {
+        noteFontPt = 8.9;
+        noteLeadPt = 12.6;
+      }
+    }
+
+    const customBlockH = hasCustomSec ? (frame.secHeadH + customBodyH) : 0;
+    let totalTrailingH = 0;
+    if (recordsBlockH > 0 && customBlockH > 0) {
+      totalTrailingH = recordsBlockH + frame.blockGap + customBlockH;
+    } else {
+      totalTrailingH = recordsBlockH + customBlockH;
+    }
+
+    return {
+      recCols,
+      recRows,
+      recRowH,
+      recordsBlockH,
+      hasCustomText,
+      hasCustomImgs,
+      hasCustomSec,
+      customBodyH,
+      customBlockH,
+      noteFontPt,
+      noteLeadPt,
+      totalTrailingH
+    };
+  }
+
+  function buildEvenCountsArray(totalItems, numPages) {
+    const p = Math.max(1, numPages);
+    const base = Math.floor(totalItems / p);
+    const rem = totalItems % p;
+    return Array.from({ length: p }, (_, i) => base + (i < rem ? 1 : 0));
+  }
+
+  function planHighlightPageSlices(fullPayload, sizeMode) {
+    const effSize = ['auto', 'a4', '16_9'].includes(sizeMode) ? sizeMode : 'auto';
+    const frame = getHighlightPageFrameMetrics(effSize);
+    const allTopics = (fullPayload && fullPayload.topicCards) || [];
+    const tTotal = allTopics.length;
+
+    // 固定ページでトピックと共存する際の備考＋自由文章セクション上限（全体の約46%までを基準に測定）
+    const cohabMaxCustomSecH = frame.isFixedPage ? Math.max(60, frame.fullInnerH * 0.46) : Infinity;
+    const trailInfo = measureHighlightTrailingLayout(fullPayload, frame, cohabMaxCustomSecH);
+    const hasTrailing = trailInfo.totalTrailingH > 0;
+
+    // 単一ページヘルパー
+    const makeSinglePagePlan = () => [{
+      payload: fullPayload,
+      rangeStart: tTotal > 0 ? 1 : 0,
+      rangeEnd: tTotal,
+      totalTopicsCount: tTotal,
+      totalTopicPages: tTotal > 0 ? 1 : 0,
+      sharedTopicGrid: null,
+      unifiedAutoHeightPt: null
+    }];
+
+    if (calExpHlOpts.pageMode !== 'split' || tTotal === 0) {
+      return makeSinglePagePlan();
+    }
+
+    const limit = Math.max(8, Number(calExpHlOpts.splitLimit) || 20);
+
+    // 1ページ上限以内の場合：無理なく1枚に収まるなら1枚、固定ページで備考・文章が多く窮屈になる場合のみ2枚へ均等分割
+    if (tTotal <= limit) {
+      if (!hasTrailing || !frame.isFixedPage) {
+        return makeSinglePagePlan();
+      }
+      const availTopicBody1P = frame.fullInnerH - (frame.blockGap + trailInfo.totalTrailingH) - frame.secHeadH;
+      if (availTopicBody1P >= 60) {
+        const g1 = resolveHighlightTopicGridLayout(tTotal, frame.contentW, availTopicBody1P, true, false);
+        const inner1 = g1.rowH - g1.rowPadY * 2;
+        if (g1.rowH >= 46 && inner1 + 0.5 >= g1.needText3H) {
+          return makeSinglePagePlan();
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 複数ページ自動分割：
+    //   1) 1ページ目だけ詰まって2ページ目がスカスカ（24件＋8件など）にならないよう件数を均等・容量比例で自動配分
+    //   2) 全ページで列数・列幅・16:9サムネイル寸法・行高・文字サイズ（sharedTopicGrid）を完全統一
+    //   3) 可変サイズ（auto）でも分割ページ間のシート外寸高さを統一し、プレビュー・出力サイズ差をゼロにする
+    // -----------------------------------------------------------------------
+    let P = Math.max(2, Math.ceil(tTotal / limit));
+    let chosenCounts = null;
+    let separateTrailingPage = false;
+    let masterGrid = null;
+
+    while (P <= 24) {
+      if (!hasTrailing) {
+        const counts = buildEvenCountsArray(tTotal, P);
+        const maxCnt = Math.max(...counts);
+        masterGrid = resolveHighlightTopicGridLayout(maxCnt, frame.contentW, frame.fullTopicBodyH, frame.isFixedPage, frame.isFixedPage);
+        chosenCounts = counts;
+        separateTrailingPage = false;
+        break;
+      }
+
+      const trailingWithGapH = frame.blockGap + trailInfo.totalTrailingH;
+
+      if (!frame.isFixedPage) {
+        // 可変（auto）モード：末尾セクションの高さを「トピック行換算」して全ページの見た目の高さも揃える
+        const estMaxCnt = Math.min(limit, Math.max(1, Math.ceil(tTotal / P) + 2));
+        const g0 = resolveHighlightTopicGridLayout(estMaxCnt, frame.contentW, frame.fullTopicBodyH, false, false);
+        const trailRowsEq = Math.max(1, Math.round(trailingWithGapH / Math.max(36, g0.rowH)));
+        const trailItemsEq = trailRowsEq * g0.cols;
+        const virtTotal = tTotal + trailItemsEq;
+
+        if (Math.ceil(virtTotal / P) > limit && P < 16) {
+          P += 1;
+          continue;
+        }
+
+        const otherP = P - 1;
+        const perPageVirt = virtTotal / P;
+        let lastCnt = Math.max(0, Math.min(tTotal - otherP, Math.round(perPageVirt - trailItemsEq)));
+
+        if (lastCnt <= 0) {
+          const tpPages = (P > 1 && Math.ceil(tTotal / (P - 1)) <= limit) ? (P - 1) : P;
+          chosenCounts = buildEvenCountsArray(tTotal, tpPages);
+          masterGrid = resolveHighlightTopicGridLayout(Math.max(...chosenCounts), frame.contentW, frame.fullTopicBodyH, false, false);
+          separateTrailingPage = true;
+          break;
+        }
+
+        const remTopics = tTotal - lastCnt;
+        if (Math.ceil(remTopics / otherP) > limit) {
+          P += 1;
+          continue;
+        }
+
+        chosenCounts = [...buildEvenCountsArray(remTopics, otherP), lastCnt];
+        masterGrid = resolveHighlightTopicGridLayout(Math.max(...chosenCounts), frame.contentW, frame.fullTopicBodyH, false, false);
+        separateTrailingPage = false;
+        break;
+      } else {
+        // 固定ページ（A4 / 16:9）モード：最終ページの残り縦幅に同じ masterGrid.rowH のまま綺麗に収まる件数を算出
+        const lastAvailBodyH = frame.fullInnerH - trailingWithGapH - frame.secHeadH;
+        if (lastAvailBodyH < 52) {
+          chosenCounts = buildEvenCountsArray(tTotal, P);
+          masterGrid = resolveHighlightTopicGridLayout(Math.max(...chosenCounts), frame.contentW, frame.fullTopicBodyH, true, true);
+          separateTrailingPage = true;
+          break;
+        }
+
+        const capRatio = Math.max(0.15, Math.min(1.0, lastAvailBodyH / frame.fullTopicBodyH));
+        const totalUnits = (P - 1) + capRatio;
+        const idealFullCnt = tTotal / totalUnits;
+        if (idealFullCnt > limit + 0.01) {
+          P += 1;
+          continue;
+        }
+
+        const estFullCnt = Math.min(limit, Math.max(1, Math.ceil(idealFullCnt)));
+        let candGrid = resolveHighlightTopicGridLayout(estFullCnt, frame.contentW, frame.fullTopicBodyH, true, false);
+        const maxLastRows = Math.floor((lastAvailBodyH + 0.5) / candGrid.rowH);
+        if (maxLastRows <= 0) {
+          chosenCounts = buildEvenCountsArray(tTotal, P);
+          masterGrid = resolveHighlightTopicGridLayout(Math.max(...chosenCounts), frame.contentW, frame.fullTopicBodyH, true, true);
+          separateTrailingPage = true;
+          break;
+        }
+
+        const otherP = P - 1;
+        const maxLastItems = maxLastRows * candGrid.cols;
+        let targetLast = Math.min(maxLastItems, tTotal - otherP, Math.max(1, Math.round(idealFullCnt * capRatio)));
+        let remTopics = tTotal - targetLast;
+
+        if (Math.ceil(remTopics / otherP) > limit) {
+          const neededLast = tTotal - otherP * limit;
+          if (neededLast <= maxLastItems) {
+            targetLast = neededLast;
+            remTopics = tTotal - targetLast;
+          } else {
+            P += 1;
+            continue;
+          }
+        }
+
+        let counts = [...buildEvenCountsArray(remTopics, otherP), targetLast];
+        candGrid = resolveHighlightTopicGridLayout(Math.max(...counts), frame.contentW, frame.fullTopicBodyH, true, false);
+
+        if (Math.ceil(counts[counts.length - 1] / candGrid.cols) * candGrid.rowH > lastAvailBodyH + 0.5) {
+          const fitRows = Math.floor((lastAvailBodyH + 0.5) / candGrid.rowH);
+          if (fitRows <= 0) {
+            chosenCounts = buildEvenCountsArray(tTotal, P);
+            masterGrid = resolveHighlightTopicGridLayout(Math.max(...chosenCounts), frame.contentW, frame.fullTopicBodyH, true, true);
+            separateTrailingPage = true;
+            break;
+          }
+          const maxFitLast = Math.min(tTotal - otherP, fitRows * candGrid.cols);
+          if (maxFitLast >= 1 && Math.ceil((tTotal - maxFitLast) / otherP) <= limit) {
+            counts = [...buildEvenCountsArray(tTotal - maxFitLast, otherP), maxFitLast];
+            candGrid = resolveHighlightTopicGridLayout(Math.max(...counts), frame.contentW, frame.fullTopicBodyH, true, false);
+            if (Math.ceil(counts[counts.length - 1] / candGrid.cols) * candGrid.rowH > lastAvailBodyH + 0.5) {
+              P += 1;
+              continue;
+            }
+          } else {
+            P += 1;
+            continue;
+          }
+        }
+
+        chosenCounts = counts;
+        masterGrid = candGrid;
+        separateTrailingPage = false;
+        break;
+      }
+    }
+
+    if (!chosenCounts || !masterGrid) {
+      chosenCounts = buildEvenCountsArray(tTotal, Math.max(2, Math.ceil(tTotal / limit)));
+      masterGrid = resolveHighlightTopicGridLayout(Math.max(...chosenCounts), frame.contentW, frame.fullTopicBodyH, frame.isFixedPage, frame.isFixedPage);
+      separateTrailingPage = hasTrailing;
+    }
+
+    const totalTopicPages = chosenCounts.length;
+    let cursor = 0;
+    const slices = chosenCounts.map((cnt, idx) => {
+      const subItems = allTopics.slice(cursor, cursor + cnt);
+      const startNo = cursor + 1;
+      const endNo = cursor + subItems.length;
+      cursor = endNo;
+      const attachTrailingHere = (idx === chosenCounts.length - 1) && hasTrailing && !separateTrailingPage;
+      return {
+        payload: {
+          topicCards: subItems,
+          recordCards: attachTrailingHere ? fullPayload.recordCards : [],
+          customHeading: fullPayload.customHeading,
+          customText: attachTrailingHere ? fullPayload.customText : '',
+          customImages: attachTrailingHere ? fullPayload.customImages : []
+        },
+        rangeStart: startNo,
+        rangeEnd: endNo,
+        totalTopicsCount: tTotal,
+        totalTopicPages,
+        sharedTopicGrid: masterGrid,
+        unifiedAutoHeightPt: null
+      };
+    });
+
+    if (hasTrailing && separateTrailingPage) {
+      slices.push({
+        payload: {
+          topicCards: [],
+          recordCards: fullPayload.recordCards,
+          customHeading: fullPayload.customHeading,
+          customText: fullPayload.customText,
+          customImages: fullPayload.customImages
+        },
+        rangeStart: 0,
+        rangeEnd: 0,
+        totalTopicsCount: tTotal,
+        totalTopicPages,
+        sharedTopicGrid: masterGrid,
+        unifiedAutoHeightPt: null
+      });
+    }
+
+    // 可変（auto）モードで複数ページに分割された場合、全ページのシート高さ（heightPt）も最大ページに合わせて統一
+    if (!frame.isFixedPage && slices.length >= 2) {
+      const naturalHeights = slices.map(sl => {
+        const scCnt = sl.payload.topicCards.length;
+        const scRows = scCnt > 0 ? Math.ceil(scCnt / masterGrid.cols) : 0;
+        const scTopicsH = scCnt > 0 ? (frame.secHeadH + scRows * masterGrid.rowH) : 0;
+        const scTrail = measureHighlightTrailingLayout(sl.payload, frame, Infinity);
+        let bodySum = scTopicsH + scTrail.totalTrailingH;
+        if (scTopicsH > 0 && scTrail.totalTrailingH > 0) bodySum += frame.blockGap;
+        return Math.max(360, Math.ceil(frame.headerHPt + frame.padTop + bodySum + frame.padBottom));
+      });
+      const unifiedH = Math.max(...naturalHeights);
+      slices.forEach(sl => { sl.unifiedAutoHeightPt = unifiedH; });
+    }
+
+    return slices;
+  }
+
+  function renderHighlightScheduleSliceCanvas(year, month, isDark, sizeMode, renderScale, st, payload, sliceMeta) {
+    const pal = isDark ? CAL_EXP_PALETTES.dark : CAL_EXP_PALETTES.light;
+    const effSize = ['auto', 'a4', '16_9'].includes(sizeMode) ? sizeMode : 'auto';
+    const frame = getHighlightPageFrameMetrics(effSize);
+    const {
+      isFixedPage, widthPt, fixedHeightPt, headerHPt,
+      padX, padTop, padBottom, contentW, secHeadH, blockGap
+    } = frame;
     const fitMode = calExpHlOpts.imgFit || 'smart';
 
-    const mCtx = document.createElement('canvas').getContext('2d');
-
-    const topics = payload.topicCards;
-    const records = payload.recordCards;
-    const hasCustomText = payload.customText.length > 0;
-    const customImgs = payload.customImages;
+    const topics = payload.topicCards || [];
+    const records = payload.recordCards || [];
+    const customImgs = payload.customImages || [];
+    const hasCustomText = String(payload.customText || '').length > 0;
     const hasCustomImgs = customImgs.length > 0;
     const hasCustomSec = hasCustomText || hasCustomImgs;
 
     const tCnt = topics.length;
-    const blockGap = 10.0;
     const activeBlocksCount =
       (tCnt > 0 ? 1 : 0) +
       (records.length > 0 ? 1 : 0) +
       (hasCustomSec ? 1 : 0);
 
-    let recRowH = 19.5;
-    let recCols = records.length >= 2 ? 2 : 1;
-    let recRows = records.length > 0 ? Math.ceil(records.length / recCols) : 0;
+    const sharedGrid = sliceMeta && sliceMeta.sharedTopicGrid;
+    const onlyTopicsOnPage = tCnt > 0 && records.length === 0 && !hasCustomSec;
+
+    let recCols = records.length >= 5 ? 3 : (records.length >= 2 ? 2 : 1);
+    let recRows = records.length > 0
+      ? (isFixedPage ? Math.min(4, Math.ceil(records.length / recCols)) : Math.ceil(records.length / recCols))
+      : 0;
+    let recRowH = recRows >= 3 ? 17.5 : 19.5;
     let customBodyH = 0;
     let noteFontPt = 9.6;
     let noteLeadPt = 14.2;
-    const onlyTopicsOnPage = tCnt > 0 && records.length === 0 && !hasCustomSec;
-    let topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, 9999, false, false);
+    let topicGrid;
 
-    if (!isFixedPage) {
-      if (hasCustomSec) {
-        mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
-        const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 14) : (contentW - 6);
-        const lines = hasCustomText ? wrapMultilineParagraphs(mCtx, payload.customText, textBoxW, 28) : [];
-        const textNeedH = lines.length > 0 ? (lines.length * noteLeadPt + 12) : 0;
-        const imgNeedH = hasCustomImgs
-          ? (customImgs.length === 1 ? 180 : (customImgs.length <= 2 ? 150 : (customImgs.length <= 4 ? 210 : 220)))
-          : 0;
-        customBodyH = Math.max(textNeedH, imgNeedH, 60);
-      }
+    if (sharedGrid) {
+      // 分割出力時：全ページ共通の masterGrid をそのまま使用し、このページの行数のみ算出
+      const sliceRows = tCnt > 0 ? Math.ceil(tCnt / sharedGrid.cols) : 0;
+      topicGrid = { ...sharedGrid, rows: sliceRows };
+
+      const usedByTopicsAndRec =
+        (tCnt > 0 ? (secHeadH + sliceRows * topicGrid.rowH) : 0) +
+        (records.length > 0 ? (secHeadH + recRows * recRowH) : 0) +
+        Math.max(0, activeBlocksCount - 1) * blockGap;
+      const maxCustomSecH = isFixedPage
+        ? Math.max(secHeadH + 42, frame.fullInnerH - usedByTopicsAndRec)
+        : Infinity;
+      const trailM = measureHighlightTrailingLayout(payload, frame, maxCustomSecH);
+      recCols = trailM.recCols;
+      recRows = trailM.recRows;
+      recRowH = trailM.recRowH;
+      customBodyH = trailM.customBodyH;
+      noteFontPt = trailM.noteFontPt;
+      noteLeadPt = trailM.noteLeadPt;
+    } else if (!isFixedPage) {
+      topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, 9999, false, false);
+      const trailM = measureHighlightTrailingLayout(payload, frame, Infinity);
+      recCols = trailM.recCols;
+      recRows = trailM.recRows;
+      recRowH = trailM.recRowH;
+      customBodyH = trailM.customBodyH;
+      noteFontPt = trailM.noteFontPt;
+      noteLeadPt = trailM.noteLeadPt;
     } else {
-      let remH = fixedHeightPt - headerHPt - padTop - padBottom - Math.max(0, activeBlocksCount - 1) * blockGap;
-
+      // 「1枚に収める」固定ページモード
+      let remH = frame.fullInnerH - Math.max(0, activeBlocksCount - 1) * blockGap;
       if (records.length > 0) {
-        if (records.length >= 5) recCols = 3;
-        recRows = Math.min(4, Math.ceil(records.length / recCols));
-        recRowH = recRows >= 3 ? 17.5 : 19.5;
         remH -= (secHeadH + recRows * recRowH);
       }
 
       if (tCnt > 0 && hasCustomSec) {
         const preGrid = resolveHighlightTopicGridLayout(tCnt, contentW, remH * 0.68 - secHeadH, false, false);
         const topicNatural = secHeadH + preGrid.rows * preGrid.rowH;
-        mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
-        const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 14) : (contentW - 6);
-        const estLines = hasCustomText ? wrapMultilineParagraphs(mCtx, payload.customText, textBoxW, 20) : [];
-        const customNatural = secHeadH + Math.max(estLines.length * 13.6 + 10, hasCustomImgs ? (customImgs.length <= 2 ? 132 : 165) : 56);
+        const trailProbe = measureHighlightTrailingLayout(
+          { recordCards: [], customText: payload.customText, customImages: customImgs },
+          frame,
+          Infinity
+        );
+        const customNatural = Math.max(secHeadH + 56, trailProbe.customBlockH);
 
         const minCustomBudget = secHeadH + 44;
         const weightTopic = Math.max(90, topicNatural);
@@ -1044,7 +1397,10 @@
       } else if (tCnt > 0) {
         topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, Math.max(48, remH - secHeadH), true, onlyTopicsOnPage);
       } else if (hasCustomSec) {
+        topicGrid = resolveHighlightTopicGridLayout(0, contentW, 9999, true, false);
         customBodyH = Math.max(70, remH - secHeadH);
+      } else {
+        topicGrid = resolveHighlightTopicGridLayout(0, contentW, 9999, true, false);
       }
 
       if (customBodyH > 0 && customBodyH < 100) {
@@ -1071,9 +1427,12 @@
       (emptyBlockH > 0 ? emptyBlockH : 0);
     const gapsTotal = Math.max(0, (activeBlocksCount + (emptyBlockH > 0 ? 1 : 0)) - 1) * blockGap;
 
+    const naturalAutoH = Math.max(360, Math.ceil(headerHPt + padTop + sumBlocks + gapsTotal + padBottom));
     const heightPt = isFixedPage
       ? fixedHeightPt
-      : Math.max(360, Math.ceil(headerHPt + padTop + sumBlocks + gapsTotal + padBottom));
+      : ((sliceMeta && Number(sliceMeta.unifiedAutoHeightPt) > 0)
+          ? Math.max(naturalAutoH, Number(sliceMeta.unifiedAutoHeightPt))
+          : naturalAutoH);
 
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(widthPt * renderScale);
@@ -1103,7 +1462,7 @@
 
     let curY = headerHPt + padTop;
 
-    // A) イベント・主要活動トピック（箱囲いを廃止して縦横の細線で区分・全サムネイル16:9固定・上詰め＋最大3行表示）
+    // A) イベント・主要活動トピック（全ページ共通グリッド・箱囲いなし細線区分・16:9固定・上詰め＋最大3行表示）
     if (tCnt > 0) {
       const onlyEvents = topics.every(t => t.kind === 'event');
       const hasAnyEvent = topics.some(t => t.kind === 'event');
@@ -1125,7 +1484,7 @@
       const gridTopY = curY;
       const gridBottomY = gridTopY + topicRows * topicRowH;
 
-      // 列間の縦区切り線（一覧・タブと同様の細線セパレーター）
+      // 列間の縦区切り線
       if (usedTopicCols >= 2) {
         ctx.strokeStyle = pal.colDivider;
         ctx.lineWidth = 0.7;
@@ -1160,13 +1519,11 @@
         let availW = colW;
 
         if (hasImgSlot && imgW > 6 && imgH > 4) {
-          // 16:9 固定サムネイルを上端揃え (topY) で描画
           drawCanvasFittedImage(ctx, loadedImg, colX, topY, imgW, imgH, 1.8, fitMode, card.thumbPos, isDark, bSpec.accent);
           tx = colX + imgW + innerGap;
           availW = Math.max(36, colX + colW - tx);
         }
 
-        // 右側テキスト：常に上端揃え (topY) で開始し、バッジ＋日付の下に最大3行まで文字を表示
         let ty = topY;
 
         ctx.font = `700 ${pillPt}px "Inter", "Noto Sans JP", sans-serif`;
@@ -1215,7 +1572,6 @@
           }
         }
 
-        // 各行の下端区切り線
         ctx.strokeStyle = pal.rowLine;
         ctx.lineWidth = 0.7;
         ctx.beginPath();
@@ -1447,109 +1803,6 @@
     return canvas;
   }
 
-  function planHighlightPageSlices(fullPayload, sizeMode) {
-    const allTopics = fullPayload.topicCards || [];
-    const tTotal = allTopics.length;
-    const isFixedPage = sizeMode === 'a4' || sizeMode === '16_9';
-    const hasTrailingSections =
-      (fullPayload.recordCards && fullPayload.recordCards.length > 0) ||
-      !!fullPayload.customText ||
-      (fullPayload.customImages && fullPayload.customImages.length > 0);
-
-    if (calExpHlOpts.pageMode !== 'split') {
-      return [{
-        payload: fullPayload,
-        rangeStart: tTotal > 0 ? 1 : 0,
-        rangeEnd: tTotal,
-        totalTopicsCount: tTotal,
-        totalTopicPages: tTotal > 0 ? 1 : 0
-      }];
-    }
-
-    const limit = Math.max(8, Number(calExpHlOpts.splitLimit) || 20);
-    if (tTotal <= limit) {
-      // トピックが1枚上限以内でも、固定ページで備考・自由文章が多く窮屈な場合は備考・自由文章を2枚目へ分離
-      if (isFixedPage && tTotal > Math.floor(limit * 0.65) && (!!fullPayload.customText || (fullPayload.customImages && fullPayload.customImages.length > 0))) {
-        return [
-          {
-            payload: { topicCards: allTopics, recordCards: [], customHeading: fullPayload.customHeading, customText: '', customImages: [] },
-            rangeStart: 1,
-            rangeEnd: tTotal,
-            totalTopicsCount: tTotal,
-            totalTopicPages: 1
-          },
-          {
-            payload: { topicCards: [], recordCards: fullPayload.recordCards, customHeading: fullPayload.customHeading, customText: fullPayload.customText, customImages: fullPayload.customImages },
-            rangeStart: 0,
-            rangeEnd: 0,
-            totalTopicsCount: tTotal,
-            totalTopicPages: 1
-          }
-        ];
-      }
-      return [{
-        payload: fullPayload,
-        rangeStart: tTotal > 0 ? 1 : 0,
-        rangeEnd: tTotal,
-        totalTopicsCount: tTotal,
-        totalTopicPages: tTotal > 0 ? 1 : 0
-      }];
-    }
-
-    const chunks = [];
-    for (let i = 0; i < tTotal; i += limit) {
-      chunks.push({
-        items: allTopics.slice(i, i + limit),
-        start: i + 1,
-        end: Math.min(tTotal, i + limit)
-      });
-    }
-
-    const totalTopicPages = chunks.length;
-    const lastChunk = chunks[chunks.length - 1];
-    const separateTrailingPage =
-      isFixedPage &&
-      hasTrailingSections &&
-      lastChunk.items.length > Math.floor(limit * 0.6) &&
-      (!!fullPayload.customText || (fullPayload.customImages && fullPayload.customImages.length > 0) || (fullPayload.recordCards && fullPayload.recordCards.length >= 3));
-
-    const slices = chunks.map((ch, idx) => {
-      const isLastTopicChunk = idx === chunks.length - 1;
-      const attachTrailingHere = isLastTopicChunk && !separateTrailingPage;
-      return {
-        payload: {
-          topicCards: ch.items,
-          recordCards: attachTrailingHere ? fullPayload.recordCards : [],
-          customHeading: fullPayload.customHeading,
-          customText: attachTrailingHere ? fullPayload.customText : '',
-          customImages: attachTrailingHere ? fullPayload.customImages : []
-        },
-        rangeStart: ch.start,
-        rangeEnd: ch.end,
-        totalTopicsCount: tTotal,
-        totalTopicPages
-      };
-    });
-
-    if (separateTrailingPage) {
-      slices.push({
-        payload: {
-          topicCards: [],
-          recordCards: fullPayload.recordCards,
-          customHeading: fullPayload.customHeading,
-          customText: fullPayload.customText,
-          customImages: fullPayload.customImages
-        },
-        rangeStart: 0,
-        rangeEnd: 0,
-        totalTopicsCount: tTotal,
-        totalTopicPages
-      });
-    }
-
-    return slices;
-  }
-
   function estimateHighlightPagesForMonth(year, month) {
     const fullPayload = collectMonthHighlightPayload(year, month);
     const sizeMode = (shared.getState && shared.getState().calExpPreviewSize) || 'auto';
@@ -1568,7 +1821,9 @@
         rangeStart: sl.rangeStart,
         rangeEnd: sl.rangeEnd,
         totalTopicsCount: sl.totalTopicsCount,
-        totalTopicPages: sl.totalTopicPages
+        totalTopicPages: sl.totalTopicPages,
+        sharedTopicGrid: sl.sharedTopicGrid,
+        unifiedAutoHeightPt: sl.unifiedAutoHeightPt
       })
     );
   }
@@ -1577,8 +1832,6 @@
     const pages = buildHighlightSchedulePages(year, month, isDark, sizeMode, renderScale);
     return pages[0];
   }
-
-  // 選択された全コンテンツ（年間推移 ＋ 複数月のカレンダー・一覧）のページ仕様リストを一括生成
 
   function matchesStreamPickerCategory(s, catKey) {
     if (!s || catKey === 'all') return true;
