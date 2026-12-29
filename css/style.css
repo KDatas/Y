@@ -574,7 +574,7 @@ html.dark .mv-thumb-fallback {
 }
 #wrappedCanvas {
   max-width: 100%;
-  max-height: 70vh;
+  max-height: calc(100dvh - 118px);
   width: auto;
   height: auto;
   border-radius: 1rem;
@@ -582,12 +582,17 @@ html.dark .mv-thumb-fallback {
 }
 #calExportCanvas,
 .cal-exp-page-canvas {
-  max-width: 100%;
-  max-height: 70vh;
+  max-width: min(100%, 1380px);
+  max-height: calc(100dvh - 126px);
   width: auto;
   height: auto;
   border-radius: 2px;
   box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.38);
+}
+#calExportCanvas.is-tall-auto,
+.cal-exp-page-canvas.is-tall-auto {
+  max-width: min(100%, 1240px);
+  max-height: none;
 }
 
 /* =========================================================================
@@ -965,8 +970,20 @@ button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #evGalThumbOnlyBtn, #
 .mv-gallery-card > div:first-child span { border-radius: 2px !important; }
 .mv-gallery-card > div:last-child { padding: 6px 2px 4px 2px !important; }
 
-#detailModal > div, #wrappedModal > div, #editModal > div, #quickSearchModal > div {
+#detailModal > div, #editModal > div, #quickSearchModal > div {
   border-radius: 6px !important;
+}
+#wrappedModal > div {
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+html.dark #wrappedModal > div {
+  background-color: #131022 !important;
 }
 
 .sl-suggest-dropdown {
@@ -2459,9 +2476,6 @@ html.dark #calExpHighlightEditorBar select {
 html.dark #calExpHlStreamPickerPanel {
   background-color: #1a152b !important;
   border-color: #3f3163 !important;
-}
-html.dark #calExpHlSelectedStreamsBar {
-  border-color: rgba(139, 92, 246, 0.22) !important;
 }
 html.dark .hl-st-chip {
   background-color: #211a38 !important;

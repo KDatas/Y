@@ -2177,8 +2177,21 @@
     return appData.monthlyHighlights;
   }
 
+  function resolveStreamEffectiveThumb(s) {
+    if (!s) return '';
+    const direct = String(s.thumb || '').trim();
+    if (direct) return direct;
+    if (s.url && typeof getVideoThumbnailInfo === 'function') {
+      const info = getVideoThumbnailInfo(s.url, '');
+      if (info && info.thumbUrl) return String(info.thumbUrl).trim();
+    }
+    return '';
+  }
+
   function getHighlightStreamKey(s) {
     if (!s || typeof s !== 'object') return '';
+    const lid = String(s.linkId || '').trim();
+    if (lid) return `lnk:${lid}`;
     const u = String(s.url || '').trim();
     if (u) return `u:${u}`;
     const sk = String(s.sortKey || '').trim();
@@ -2191,9 +2204,10 @@
 
   function isDefaultNotableStream(s) {
     if (!s) return false;
-    const thumb = String(s.thumb || '').trim();
+    const hasThumb = !!resolveStreamEffectiveThumb(s);
     const tags = Array.isArray(s.tags) ? s.tags : [];
-    return !!(thumb && tags.some(t => /企画|コラボ|記念|誕生日|凸待ち|カメラ/.test(t)));
+    // サムネイル付きの「企画・コラボ・ゲーム・記念・誕生日・凸待ち・カメラ」配信をデフォルト対象とする
+    return !!(hasThumb && tags.some(t => /企画|コラボ|ゲーム|記念|誕生日|凸待ち|カメラ/.test(t)));
   }
 
   function getMonthHighlightEntry(year, month) {
@@ -2211,11 +2225,12 @@
   function isStreamSelectedForHighlight(s, hlEntry) {
     if (!s) return false;
     const key = getHighlightStreamKey(s);
+    const legacyUrlKey = String(s.url || '').trim() ? `u:${String(s.url || '').trim()}` : '';
     const entry = hlEntry || {};
     const added = Array.isArray(entry.addedStreamKeys) ? entry.addedStreamKeys : [];
     const removed = Array.isArray(entry.removedStreamKeys) ? entry.removedStreamKeys : [];
-    if (key && removed.includes(key)) return false;
-    if (key && added.includes(key)) return true;
+    if ((key && removed.includes(key)) || (legacyUrlKey && removed.includes(legacyUrlKey))) return false;
+    if ((key && added.includes(key)) || (legacyUrlKey && added.includes(legacyUrlKey))) return true;
     return isDefaultNotableStream(s);
   }
 
@@ -2223,10 +2238,46 @@
     const y = Number(year);
     const m = Number(month);
     const includeExcl = !!calExpOpts.showExcluded;
-    return (appData.streams || [])
+    const rawList = (appData.streams || [])
       .filter(s => s && Number(s.year) === y && Number(s.month) === m && (includeExcl || !s.isError))
       .slice()
       .sort((a, b) => (Number(a.day) - Number(b.day)) || String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+
+    // つなぎ直し・分割枠（同一 linkId）が二重に掲載されないよう1枠へ統合
+    const byLinkId = new Map();
+    rawList.forEach(s => {
+      const lid = String(s.linkId || '').trim();
+      if (lid) {
+        if (!byLinkId.has(lid)) byLinkId.set(lid, []);
+        byLinkId.get(lid).push(s);
+      }
+    });
+
+    const seenLinks = new Set();
+    const merged = [];
+    rawList.forEach(s => {
+      const lid = String(s.linkId || '').trim();
+      if (!lid || !byLinkId.has(lid) || byLinkId.get(lid).length <= 1) {
+        merged.push(s);
+        return;
+      }
+      if (seenLinks.has(lid)) return;
+      seenLinks.add(lid);
+      const grp = byLinkId.get(lid);
+      const prim = grp[0];
+      const thumbHolder = grp.find(p => String(p.thumb || '').trim()) || grp.find(p => resolveStreamEffectiveThumb(p)) || prim;
+      const unionTags = Array.from(new Set(grp.flatMap(p => Array.isArray(p.tags) ? p.tags : [])));
+      const unionCollab = Array.from(new Set(grp.map(p => String(p.collab || '').trim()).filter(Boolean))).join(', ');
+      merged.push({
+        ...prim,
+        thumb: thumbHolder.thumb || prim.thumb || '',
+        thumbPos: thumbHolder.thumbPos || prim.thumbPos || '',
+        url: prim.url || thumbHolder.url || '',
+        tags: unionTags.length ? unionTags : prim.tags,
+        collab: unionCollab || prim.collab || ''
+      });
+    });
+    return merged;
   }
 
   function persistMonthlyHighlightsStore() {
@@ -3706,43 +3757,13 @@
 
     const pickBtn = el('calExpHlStreamPickBtn');
     if (pickBtn) {
-      pickBtn.textContent = `枠を選択 (${selectedStreams.length}${hasCustomStreamDiff ? '*' : ''})`;
+      const countSuffix = `(${selectedStreams.length}${hasCustomStreamDiff ? '*' : ''})`;
+      pickBtn.textContent = calExpHlStreamPickerOpen
+        ? `枠選択を閉じる ${countSuffix} ▲`
+        : `枠を選択 ${countSuffix} ▾`;
       pickBtn.className = calExpHlStreamPickerOpen
-        ? 'px-1.5 py-0.5 rounded-[3px] border border-purple-700 bg-purple-700 text-[10px] font-bold text-white cursor-pointer whitespace-nowrap'
+        ? 'px-2 py-0.5 rounded-[3px] border border-purple-700 bg-purple-700 hover:bg-purple-800 text-[10px] font-bold text-white cursor-pointer whitespace-nowrap'
         : 'px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10px] font-bold text-purple-700 cursor-pointer whitespace-nowrap';
-    }
-
-    // 注目配信ON時の選択中チップバー（×で即削除 ＆ ＋配信を追加・変更）
-    const chipBar = el('calExpHlSelectedStreamsBar');
-    if (chipBar) {
-      const showChips = !!calExpHlOpts.streams;
-      chipBar.classList.toggle('hidden', !showChips);
-      if (showChips) {
-        const chipsHtml = selectedStreams.length
-          ? selectedStreams.map(s => {
-              const dd = String(s.day || 1).padStart(2, '0');
-              const cleanT = typeof cleanSingleLineField === 'function' ? cleanSingleLineField(s.title || '(無題)') : String(s.title || '(無題)').trim();
-              const shortT = cleanT.length > 18 ? `${cleanT.slice(0, 18)}…` : cleanT;
-              const uidAttr = typeof escapeJsAttr === 'function' ? escapeJsAttr(s._uid) : String(s._uid || '');
-              return `<span class="hl-st-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-semibold text-slate-700" title="${escapeHtml(`${month}/${dd} ${cleanT}`)}">
-                <span class="font-mono text-[10px] text-purple-700">${month}/${dd}</span>
-                <span>${escapeHtml(shortT)}</span>
-                <button type="button" onclick="toggleCalExpHlStreamItem('${uidAttr}')" class="ml-0.5 text-slate-400 hover:text-rose-600 font-bold leading-none cursor-pointer" title="この配信をハイライトから外す">×</button>
-              </span>`;
-            }).join('')
-          : '<span class="text-[10.5px] text-slate-400">選択中の配信はありません（「＋配信を追加・選択」から選べます）</span>';
-
-        const resetBtnHtml = hasCustomStreamDiff
-          ? `<button type="button" onclick="resetCalExpHlStreamsToDefault()" class="px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold text-slate-500 hover:text-purple-700 hover:underline cursor-pointer whitespace-nowrap">デフォルトに戻す</button>`
-          : '';
-
-        chipBar.innerHTML = `
-          <span class="font-bold text-purple-900 whitespace-nowrap">注目配信 (${selectedStreams.length}件)：</span>
-          ${chipsHtml}
-          <button type="button" onclick="toggleCalExpHlStreamPicker()" class="px-2 py-0.5 rounded-[3px] border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer whitespace-nowrap">${calExpHlStreamPickerOpen ? '一覧を閉じる ▲' : '＋配信を追加・選択 ▾'}</button>
-          ${resetBtnHtml}
-        `;
-      }
     }
 
     const panel = el('calExpHlStreamPickerPanel');
@@ -3754,10 +3775,16 @@
     if (pTitle) {
       pTitle.textContent = `${year}年${month}月の配信から追加・削除（選択中: ${selectedStreams.length} / 全${cands.length}枠）`;
     }
-    ['all', 'selected'].forEach(k => {
-      const b = el(`calExpHlStFilterBtn-${k}`);
-      if (b) b.className = calExpHlStreamPickerFilter === k ? 'seg-sm-on' : 'seg-sm-off';
-    });
+    const btnAll = el('calExpHlStFilterBtn-all');
+    const btnSel = el('calExpHlStFilterBtn-selected');
+    if (btnAll) {
+      btnAll.textContent = `すべて (${cands.length})`;
+      btnAll.className = calExpHlStreamPickerFilter === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+    }
+    if (btnSel) {
+      btnSel.textContent = `選択中のみ (${selectedStreams.length})`;
+      btnSel.className = calExpHlStreamPickerFilter === 'selected' ? 'seg-sm-on' : 'seg-sm-off';
+    }
 
     window.renderCalExpHlStreamPickerList();
   }
@@ -3794,7 +3821,7 @@
       const tags = Array.isArray(s.tags) && s.tags.length ? s.tags : ['雑談'];
       const mainTag = tags[0] || '配信';
       const tagCol = typeof getStreamCatColor === 'function' ? getStreamCatColor(mainTag) : '#46a382';
-      const hasThumb = !!(String(s.thumb || '').trim() || (s.url && typeof getVideoThumbnailInfo === 'function' && getVideoThumbnailInfo(s.url, '').thumbUrl));
+      const hasThumb = !!resolveStreamEffectiveThumb(s);
       const cleanT = typeof cleanSingleLineField === 'function' ? cleanSingleLineField(s.title || '(無題)') : String(s.title || '(無題)').trim();
       const uidAttr = typeof escapeJsAttr === 'function' ? escapeJsAttr(s._uid) : String(s._uid || '');
 
@@ -3984,6 +4011,8 @@
       if (primary && pageSpecs[0]) {
         primary.width = pageSpecs[0].canvas.width;
         primary.height = pageSpecs[0].canvas.height;
+        const isTallAuto = calExpPreviewSize === 'auto' && primary.height > primary.width * 0.80;
+        primary.classList.toggle('is-tall-auto', isTallAuto);
         primary.getContext('2d').drawImage(pageSpecs[0].canvas, 0, 0);
       }
       return;
@@ -3995,7 +4024,7 @@
       card.className = 'w-full flex flex-col items-center gap-1.5';
 
       const bar = document.createElement('div');
-      bar.className = 'w-full max-w-4xl flex items-center justify-between gap-2 px-2.5 py-1 rounded-md bg-white/90 border border-purple-200/80 text-xs shadow-2xs';
+      bar.className = 'w-full max-w-[1380px] flex items-center justify-between gap-2 px-3 py-1 rounded-md bg-white/90 border border-purple-200/80 text-xs shadow-2xs';
       bar.innerHTML = `<span class="font-bold text-slate-700"><span class="font-mono text-purple-700 mr-1.5">${idx + 1} / ${pageSpecs.length}</span>${escapeHtml(spec.titleLabel)}</span>
         <span class="inline-flex items-center gap-1">
           <button type="button" onclick="copySingleCalExpPage(${idx})" class="px-2 py-0.5 rounded border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer">コピー</button>
@@ -4007,7 +4036,8 @@
       if (idx === 0) {
         spec.canvas.id = 'calExportCanvas';
       }
-      spec.canvas.className = 'cal-exp-page-canvas mx-auto block';
+      const isTallAuto = calExpPreviewSize === 'auto' && spec.canvas.height > spec.canvas.width * 0.80;
+      spec.canvas.className = `cal-exp-page-canvas mx-auto block${isTallAuto ? ' is-tall-auto' : ''}`;
 
       card.appendChild(bar);
       card.appendChild(spec.canvas);
@@ -4335,6 +4365,7 @@
   // -------------------------------------------------------------------------
   window.setCalExpMode = function (mode) {
     calExpMode = mode === 'text' ? 'text' : 'image';
+    if (calExpMode !== 'image') calExpHlStreamPickerOpen = false;
     window.renderCalExportOutput();
   };
 
@@ -4851,6 +4882,9 @@
 
   window.toggleCalExpHlEditorCollapse = function () {
     calExpHlOpts.collapsed = !calExpHlOpts.collapsed;
+    if (calExpHlOpts.collapsed) {
+      calExpHlStreamPickerOpen = false;
+    }
     syncHighlightEditorPanelUI();
   };
 
@@ -4971,4 +5005,16 @@
       appendHighlightCustomImageBlobs(imgBlobs);
     }
   });
+
+  // 枠選択パネル展開中に Esc キーを押した際は、Result全体を閉じる前に枠選択パネルのみを閉じる
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    if (!calExpHlStreamPickerOpen) return;
+    if (!isWrappedSchedulePage || calExpMode !== 'image' || !selectedCalExpTypes.has('highlight')) return;
+    if (el('wrappedModal')?.classList.contains('hidden')) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    calExpHlStreamPickerOpen = false;
+    syncHighlightEditorPanelUI();
+  }, true);
 })();

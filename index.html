@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229132112" />
+  <meta name="app-build-version" content="20261229133826" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229132112';
+    window.__APP_BUILD_VERSION__ = '20261229133826';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229132112" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229133826" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1575,10 +1575,10 @@
     </div>
   </footer>
 
-  <!-- Result 統合出力モーダル（活動サマリー ／ 作業量・時間換算 ／ 月間カレンダー） -->
-  <div id="wrappedModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeWrappedModal()">
-    <div class="bg-white rounded-2xl max-w-6xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-purple-50/70">
+  <!-- Result 統合出力（全画面ワークスペース：活動サマリー ／ 作業量・時間換算 ／ 月間カレンダー・ハイライト） -->
+  <div id="wrappedModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-stretch justify-stretch p-0">
+    <div id="wrappedModalPanel" class="bg-white w-screen h-screen max-w-none max-h-none rounded-none border-0 flex flex-col overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 bg-purple-50/70 shrink-0">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm sm:text-base font-bold text-slate-900">Result</h3>
           <div class="seg-wrap">
@@ -1648,7 +1648,7 @@
             <span id="calExpItemCountText" class="font-mono text-[11px] font-bold text-slate-500">0件</span>
           </div>
         </div>
-        <button type="button" onclick="closeWrappedModal()" class="w-8 h-8 rounded-full hover:bg-purple-100 text-slate-500 hover:text-purple-800 font-bold text-lg flex items-center justify-center cursor-pointer">×</button>
+        <button type="button" onclick="closeWrappedModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-100 text-slate-600 hover:text-purple-900 font-bold text-xs cursor-pointer shrink-0" title="Resultを閉じる (Esc)"><span>✕</span><span>閉じる</span></button>
       </div>
 
       <!-- ペイン1：活動サマリー ／ 作業量・時間換算 -->
@@ -1780,11 +1780,11 @@
                   <span>Short動画</span>
                 </label>
                 <span class="inline-flex items-center gap-1">
-                  <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="企画・コラボ等の注目配信を掲載します（右の「枠を選択」から自由に追加・削除できます）">
+                  <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="企画・コラボ・ゲーム等の注目配信を掲載します（右の「枠を選択」から自由に追加・削除・開閉できます）">
                     <input id="calExpHlOptStreams" type="checkbox" onchange="toggleCalExpHlOpt('streams', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
                     <span>注目配信</span>
                   </label>
-                  <button type="button" id="calExpHlStreamPickBtn" onclick="toggleCalExpHlStreamPicker()" class="px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="この月に掲載する注目配信を個別に追加・削除します">枠を選択</button>
+                  <button type="button" id="calExpHlStreamPickBtn" onclick="toggleCalExpHlStreamPicker()" class="px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="配信枠の選択パネルを開閉します">枠を選択 ▾</button>
                 </span>
               </div>
             </div>
@@ -1798,10 +1798,7 @@
             </div>
           </div>
 
-          <!-- 注目配信ON時の選択中チップバー（×で1クリック除外 ＆ ＋追加・変更） -->
-          <div id="calExpHlSelectedStreamsBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-purple-200/40 text-[11px]"></div>
-
-          <!-- 注目配信の追加・削除パネル（その月の全配信からチェック選択） -->
+          <!-- 注目配信の追加・削除パネル（開閉式：閉じている時は高さゼロでプレビュー領域を圧迫しません） -->
           <div id="calExpHlStreamPickerPanel" class="hidden p-2.5 rounded-lg border border-purple-200 bg-white/95 space-y-2 shadow-xs">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <div class="flex flex-wrap items-center gap-1.5">
@@ -1813,12 +1810,12 @@
                 <input id="calExpHlStreamSearchInput" type="text" oninput="renderCalExpHlStreamPickerList()" placeholder="配信タイトル・タグ・日付で検索..." class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-purple-300 w-44 sm:w-56" />
               </div>
               <div class="flex items-center gap-1 ml-auto">
-                <button type="button" onclick="resetCalExpHlStreamsToDefault()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="サムネ付きの企画・コラボ等の自動抽出状態に戻します">デフォルトに戻す</button>
+                <button type="button" onclick="resetCalExpHlStreamsToDefault()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="サムネ付きの企画・コラボ・ゲーム等の自動抽出状態に戻します">デフォルトに戻す</button>
                 <button type="button" onclick="clearAllCalExpHlStreams()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap">全解除</button>
-                <button type="button" onclick="toggleCalExpHlStreamPicker(false)" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 cursor-pointer whitespace-nowrap">閉じる ▲</button>
+                <button type="button" onclick="toggleCalExpHlStreamPicker(false)" class="px-2.5 py-0.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-[10.5px] font-bold text-white cursor-pointer whitespace-nowrap" title="枠の選択画面を閉じます">枠選択を閉じる ▲</button>
               </div>
             </div>
-            <div id="calExpHlStreamPickerList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 max-h-40 overflow-y-auto custom-scroll pr-0.5"></div>
+            <div id="calExpHlStreamPickerList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 max-h-40 overflow-y-auto custom-scroll pr-0.5"></div>
           </div>
 
           <div id="calExpHighlightEditorBody" class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1 border-t border-purple-200/50">
@@ -1909,30 +1906,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229132112"></script>
-  <script src="./js/charts.js?v=20261229132112"></script>
-  <script src="./js/sample-data.js?v=20261229132112"></script>
-  <script src="./js/store.js?v=20261229132112"></script>
-  <script src="./js/parser.js?v=20261229132112"></script>
-  <script src="./js/core.js?v=20261229132112"></script>
-  <script src="./js/tabs/overview.js?v=20261229132112"></script>
-  <script src="./js/tabs/event.js?v=20261229132112"></script>
-  <script src="./js/tabs/music.js?v=20261229132112"></script>
-  <script src="./js/tabs/streaming.js?v=20261229132112"></script>
-  <script src="./js/tabs/singing.js?v=20261229132112"></script>
-  <script src="./js/tabs/release.js?v=20261229132112"></script>
-  <script src="./js/tabs/youtube.js?v=20261229132112"></script>
-  <script src="./js/tabs/archive.js?v=20261229132112"></script>
-  <script src="./js/modals.js?v=20261229132112"></script>
-  <script src="./js/tabs/calendar.js?v=20261229132112"></script>
-  <script src="./js/tabs/explorer.js?v=20261229132112"></script>
-  <script src="./js/wrapped.js?v=20261229132112"></script>
-  <script src="./js/wrapped-workload.js?v=20261229132112"></script>
-  <script src="./js/cal-export.js?v=20261229132112"></script>
-  <script src="./js/main.js?v=20261229132112"></script>
-  <script src="./js/stream-series.js?v=20261229132112"></script>
-  <script src="./js/create-entry.js?v=20261229132112"></script>
-  <script src="./js/router.js?v=20261229132112"></script>
+  <script src="./js/config.js?v=20261229133826"></script>
+  <script src="./js/charts.js?v=20261229133826"></script>
+  <script src="./js/sample-data.js?v=20261229133826"></script>
+  <script src="./js/store.js?v=20261229133826"></script>
+  <script src="./js/parser.js?v=20261229133826"></script>
+  <script src="./js/core.js?v=20261229133826"></script>
+  <script src="./js/tabs/overview.js?v=20261229133826"></script>
+  <script src="./js/tabs/event.js?v=20261229133826"></script>
+  <script src="./js/tabs/music.js?v=20261229133826"></script>
+  <script src="./js/tabs/streaming.js?v=20261229133826"></script>
+  <script src="./js/tabs/singing.js?v=20261229133826"></script>
+  <script src="./js/tabs/release.js?v=20261229133826"></script>
+  <script src="./js/tabs/youtube.js?v=20261229133826"></script>
+  <script src="./js/tabs/archive.js?v=20261229133826"></script>
+  <script src="./js/modals.js?v=20261229133826"></script>
+  <script src="./js/tabs/calendar.js?v=20261229133826"></script>
+  <script src="./js/tabs/explorer.js?v=20261229133826"></script>
+  <script src="./js/wrapped.js?v=20261229133826"></script>
+  <script src="./js/wrapped-workload.js?v=20261229133826"></script>
+  <script src="./js/cal-export.js?v=20261229133826"></script>
+  <script src="./js/main.js?v=20261229133826"></script>
+  <script src="./js/stream-series.js?v=20261229133826"></script>
+  <script src="./js/create-entry.js?v=20261229133826"></script>
+  <script src="./js/router.js?v=20261229133826"></script>
   <script>
     (function () {
       try {
