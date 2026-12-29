@@ -110,19 +110,52 @@
     return `<span class="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold ${cls}">${escapeHtml(formattedText)}</span>`;
   }
 
+  function safeSplitPersonList(rawVal) {
+    if (!rawVal) return [];
+    if (Array.isArray(rawVal)) return rawVal.map(x => cleanSingleLineField(x)).filter(Boolean);
+    if (typeof splitPersonNames === 'function') {
+      try {
+        return safeSplitPersonList(String(rawVal)).map(x => cleanSingleLineField(x)).filter(Boolean);
+      } catch (e) {}
+    }
+    return String(rawVal).split(/[,、/／・&＆+＋]+/).map(x => cleanSingleLineField(x)).filter(Boolean);
+  }
+
   function computeElapsedDaysForYear(yearNum, cutoffM) {
     const y = Number(yearNum);
     const capM = (cutoffM && cutoffM >= 1 && cutoffM <= 11) ? Number(cutoffM) : 12;
-    if (typeof computeUnifiedPeriodSpan === 'function') {
-      const sp = computeUnifiedPeriodSpan(String(y), capM);
-      if (sp && Number(sp.totalDays) > 0) return Number(sp.totalDays);
-    }
+    try {
+      if (typeof computeUnifiedPeriodSpan === 'function') {
+        const sp = computeUnifiedPeriodSpan(String(y), capM);
+        if (sp && Number(sp.totalDays) > 0) return Number(sp.totalDays);
+      }
+    } catch (e) {}
     const now = new Date();
     const start = new Date(y, 0, 1);
     const endOfCap = new Date(y, capM, 0);
     const effEnd = (y === now.getFullYear() && now < endOfCap) ? now : endOfCap;
     if (effEnd < start) return 1;
     return Math.max(1, Math.floor((effEnd - start) / 86400000) + 1);
+  }
+
+  function computeSafeMonthDivisor(yearNum, cutoffM) {
+    const y = Number(yearNum);
+    const capM = (cutoffM && cutoffM >= 1 && cutoffM <= 11) ? Number(cutoffM) : 12;
+    if (capM < 12) return Math.max(1, capM);
+    try {
+      if (typeof computeUnifiedPeriodSpan === 'function') {
+        const sp = computeUnifiedPeriodSpan(String(y), 12);
+        if (sp && Number(sp.activeMonthsDiv) > 0) return Math.max(1, Number(sp.activeMonthsDiv));
+      }
+    } catch (e) {}
+    try {
+      if (typeof getSingleYearMonthDivisor === 'function') {
+        const d = Number(getSingleYearMonthDivisor(String(y)));
+        if (Number.isFinite(d) && d > 0) return Math.max(1, d);
+      }
+    } catch (e) {}
+    const now = new Date();
+    return y === now.getFullYear() ? Math.max(1, now.getMonth() + 1) : 12;
   }
 
   function findPeakMonthInfo(byMonthLists, capM) {
@@ -321,7 +354,7 @@
       byMonthEvents[mIdx].push(e);
       const ps = typeof getEventCollabPartners === 'function'
         ? getEventCollabPartners(e)
-        : splitPersonNames(e.collab || '').filter(n => !isSelfPersonName(n));
+        : safeSplitPersonList(e.collab || '').filter(n => !isSelfPersonName(n));
       const cleanPs = ps.map(p => cleanSingleLineField(p)).filter(p => !isSelfPersonName(p));
       if (cleanPs.length > 0) {
         collabEvents.push(e);
@@ -348,7 +381,7 @@
       const mIdx = Math.max(0, Math.min(11, (Number(v.month) || 1) - 1));
       byMonthFull[mIdx].push(v);
       const tp = String(v.type || 'Solo').trim();
-      const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.vocal || ''))
+      const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.vocal || ''))
         .map(p => cleanSingleLineField(p)).filter(p => !isSelfPersonName(p));
       if (/original|オリジナル/i.test(tp)) origFullVids.push(v);
       if (ps.length > 0 || /collab|コラボ/i.test(tp)) {
@@ -357,10 +390,10 @@
       } else {
         soloFullVids.push(v);
       }
-      splitPersonNames(v.composer || '').map(p => cleanSingleLineField(p)).filter(p => p && !/^(-|－)$/.test(p)).forEach(c => {
+      safeSplitPersonList(v.composer || '').map(p => cleanSingleLineField(p)).filter(p => p && !/^(-|－)$/.test(p)).forEach(c => {
         fullComposerCounts[c] = (fullComposerCounts[c] || 0) + 1;
       });
-      splitPersonNames(v.mix || '').map(p => cleanSingleLineField(p)).filter(p => p && !/^(-|－)$/.test(p)).forEach(c => {
+      safeSplitPersonList(v.mix || '').map(p => cleanSingleLineField(p)).filter(p => p && !/^(-|－)$/.test(p)).forEach(c => {
         fullMixerCounts[c] = (fullMixerCounts[c] || 0) + 1;
       });
     });
@@ -383,7 +416,7 @@
     shortVids.forEach(v => {
       const mIdx = Math.max(0, Math.min(11, (Number(v.month) || 1) - 1));
       byMonthShort[mIdx].push(v);
-      const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.collab || ''))
+      const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.collab || ''))
         .map(p => cleanSingleLineField(p)).filter(p => !isSelfPersonName(p));
       if (ps.length > 0) {
         collabShortVids.push(v);
@@ -425,19 +458,19 @@
     };
 
     effectiveStreams.forEach(g => {
-      const ps = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(g.primary) : splitPersonNames(g.primary.collab || '');
+      const ps = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(g.primary) : safeSplitPersonList(g.primary.collab || '');
       registerCollabWork(ps, '配信', 'stream', g.primary);
     });
     fullVids.forEach(v => {
-      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.vocal || '');
+      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.vocal || '');
       registerCollabWork(ps, 'Full', 'video', v);
     });
     shortVids.forEach(v => {
-      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.collab || '');
+      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.collab || '');
       registerCollabWork(ps, 'Short', 'video', v);
     });
     events.forEach(e => {
-      const ps = typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : splitPersonNames(e.collab || '');
+      const ps = typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : safeSplitPersonList(e.collab || '');
       registerCollabWork(ps, 'イベント', 'event', e);
     });
     releases.forEach(rel => {
@@ -445,7 +478,7 @@
       registerCollabWork(ps, 'Release', 'release', rel);
     });
     ytVids.forEach(v => {
-      const ps = typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || '');
+      const ps = typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : safeSplitPersonList(v.collab || '');
       registerCollabWork(ps, 'YouTube', 'youtube', v);
     });
 
@@ -453,12 +486,12 @@
 
     const priorCollabs = new Set();
     const addPriorNames = (arr) => (arr || []).forEach(n => { const c = cleanSingleLineField(n); if (!isSelfPersonName(c)) priorCollabs.add(c); });
-    (appData.streams || []).forEach(s => { if (s && Number(s.year) < y && !s.isError) addPriorNames(typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(s) : splitPersonNames(s.collab || '')); });
-    (appData.fullVideos || []).forEach(v => { if (v && Number(v.year) < y && !(typeof isFullVideoExcluded === 'function' ? isFullVideoExcluded(v) : v.isExcluded)) addPriorNames(typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.vocal || '')); });
-    (appData.shortVideos || []).forEach(v => { if (v && Number(v.year) < y && !v.isExcluded) addPriorNames(typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.collab || '')); });
-    (appData.events || []).forEach(e => { if (e && Number(e.year) < y && !e.isExcluded) addPriorNames(typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : splitPersonNames(e.collab || '')); });
+    (appData.streams || []).forEach(s => { if (s && Number(s.year) < y && !s.isError) addPriorNames(typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(s) : safeSplitPersonList(s.collab || '')); });
+    (appData.fullVideos || []).forEach(v => { if (v && Number(v.year) < y && !(typeof isFullVideoExcluded === 'function' ? isFullVideoExcluded(v) : v.isExcluded)) addPriorNames(typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.vocal || '')); });
+    (appData.shortVideos || []).forEach(v => { if (v && Number(v.year) < y && !v.isExcluded) addPriorNames(typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.collab || '')); });
+    (appData.events || []).forEach(e => { if (e && Number(e.year) < y && !e.isExcluded) addPriorNames(typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : safeSplitPersonList(e.collab || '')); });
     (appData.releases || []).forEach(rel => { if (rel && Number(rel.year) < y && !rel.isExcluded) addPriorNames(typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : []); });
-    (appData.youtubeVideos || []).forEach(v => { if (v && Number(v.year) < y && !v.isExcluded) addPriorNames(typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || '')); });
+    (appData.youtubeVideos || []).forEach(v => { if (v && Number(v.year) < y && !v.isExcluded) addPriorNames(typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : safeSplitPersonList(v.collab || '')); });
 
     const collabPartnersSorted = Array.from(collabMap.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
     const debutCollabPartners = collabPartnersSorted.filter(rec => !priorCollabs.has(rec.name));
@@ -827,7 +860,6 @@
     // =======================================================================
     if (mode === 'events') {
       const mainDiff = stA.mainStageEvents.length - stB.mainStageEvents.length;
-      const realDiff = stA.realEvents.length - stB.realEvents.length;
       const evPartnerCntA = stA.eventPartnersSorted.length;
       const evPartnerCntB = stB.eventPartnersSorted.length;
       const evPartnerDiff = evPartnerCntA - evPartnerCntB;
@@ -851,16 +883,6 @@
           diffHtml: renderDiffPillHtml(mainDiff, `${mainDiff > 0 ? '+' : ''}${mainDiff}回`, true, 0.4),
           actA: stA.mainStageEvents.length ? "openArcInsightDrill('events_main', 'A')" : (stA.events.length ? "openArcInsightDrill('events_all', 'A')" : ''),
           actB: stB.mainStageEvents.length ? "openArcInsightDrill('events_main', 'B')" : (stB.events.length ? "openArcInsightDrill('events_all', 'B')" : '')
-        },
-        {
-          label: 'リアル現地開催',
-          valA: `${stA.realEvents.length}回`,
-          subA: stA.events.length ? `現地率 ${Math.round((stA.realEvents.length / stA.events.length) * 100)}% (Online ${stA.onlineEvents.length})` : '記録なし',
-          valB: `${stB.realEvents.length}回`,
-          subB: stB.events.length ? `現地率 ${Math.round((stB.realEvents.length / stB.events.length) * 100)}% (Online ${stB.onlineEvents.length})` : '記録なし',
-          diffHtml: renderDiffPillHtml(realDiff, `${realDiff > 0 ? '+' : ''}${realDiff}回`, true, 0.4),
-          actA: stA.realEvents.length ? "openArcInsightDrill('events_real', 'A')" : '',
-          actB: stB.realEvents.length ? "openArcInsightDrill('events_real', 'B')" : ''
         },
         {
           label: 'イベント共演人数',
@@ -916,8 +938,8 @@
       const creatorDiff = creatorCntA - creatorCntB;
       const peakFullDiff = stA.peakFullMonth.count - stB.peakFullMonth.count;
 
-      const divMA = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yA) : 12));
-      const divMB = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yB) : 12));
+      const divMA = computeSafeMonthDivisor(yA, effCutoff);
+      const divMB = computeSafeMonthDivisor(yB, effCutoff);
 
       const rows = [
         {
@@ -957,8 +979,8 @@
           valB: `${creatorCntB}組`,
           subB: stB.fullMixersSorted.length ? `最多MIX: ${stB.fullMixersSorted[0][0]} (${stB.fullMixersSorted[0][1]})` : (stB.fullComposersSorted[0] ? `最多: ${stB.fullComposersSorted[0][0]}` : '-'),
           diffHtml: renderDiffPillHtml(creatorDiff, `${creatorDiff > 0 ? '+' : ''}${creatorDiff}組`, true, 0.4),
-          actA: stA.fullVids.length ? "openArcInsightDrill('full_all', 'A')" : '',
-          actB: stB.fullVids.length ? "openArcInsightDrill('full_all', 'B')" : ''
+          actA: creatorCntA > 0 ? "openArcInsightDrill('full_creators', 'A')" : '',
+          actB: creatorCntB > 0 ? "openArcInsightDrill('full_creators', 'B')" : ''
         },
         {
           label: '月間ピーク投稿数',
@@ -992,8 +1014,8 @@
       const colShortDiff = stA.collabShortVids.length - stB.collabShortVids.length;
       const peakShortDiff = stA.peakShortMonth.count - stB.peakShortMonth.count;
 
-      const divMA = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yA) : 12));
-      const divMB = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yB) : 12));
+      const divMA = computeSafeMonthDivisor(yA, effCutoff);
+      const divMB = computeSafeMonthDivisor(yB, effCutoff);
 
       const rows = [
         {
@@ -1146,6 +1168,53 @@
       </div>`;
   }
 
+  function openInsightVideoListModal(modalTitle, list, videoKind) {
+    const items = Array.isArray(list) ? [...list].sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || ''))) : [];
+    if (typeof showVideoDetailModal === 'function') {
+      try {
+        showVideoDetailModal(modalTitle, items, videoKind);
+        const dm = document.getElementById('detailModal');
+        if (dm && !dm.classList.contains('hidden')) return;
+      } catch (e) {}
+    }
+    if (typeof openDetailModal !== 'function') return;
+    const isFull = videoKind === 'full';
+    const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+      <table class="detail-modal-table w-full text-left">
+        <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+          <tr>
+            <th class="py-1.5 px-2.5">投稿日</th>
+            <th class="py-1.5 px-2.5">区分</th>
+            <th class="py-1.5 px-2.5">タイトル</th>
+            <th class="py-1.5 px-2.5">Music / 共演</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${items.map(v => {
+            const uid = escapeJsAttr(v._uid || '');
+            const badge = isFull ? (v.type || 'Solo') : (v.category === 'Full関連' ? 'Full関連' : 'Shortのみ');
+            const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(isFull ? v.vocal : v.collab))
+              .filter(p => !isSelfPersonName(p));
+            const subParts = [
+              v.composer ? `Music: ${cleanSingleLineField(v.composer)}` : '',
+              ps.length ? `共演: ${ps.join(', ')}` : ''
+            ].filter(Boolean).join(' · ');
+            const rowAct = (uid && typeof openSingleVideoModal === 'function')
+              ? `onclick="openSingleVideoModal('${videoKind}', '${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`
+              : '';
+            return `<tr ${rowAct}>
+              <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(v.dateStr || '').split(' ')[0])}</td>
+              <td class="py-1.5 px-2.5 font-bold ${isFull ? 'text-purple-700' : 'text-blue-600'} whitespace-nowrap">${escapeHtml(badge)}</td>
+              <td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(cleanSingleLineField(v.title || '(無題)'))}</td>
+              <td class="py-1.5 px-2.5 text-slate-500 text-[11px]">${escapeHtml(subParts || '-')}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+    openDetailModal(modalTitle, `${items.length}本`, html);
+  }
+
   function openPartnerListModal(modalTitle, list, yA, yB, singleSide = '') {
     if (typeof openDetailModal !== 'function') return;
     const isSingle = singleSide === 'A' || singleSide === 'B';
@@ -1248,7 +1317,37 @@
       }
 
     // 4) Full動画
-    } else if (kind.startsWith('full_') && typeof showVideoDetailModal === 'function') {
+    } else if (kind === 'full_creators' && typeof openDetailModal === 'function') {
+      const cMap = new Map();
+      (st.fullVids || []).forEach(v => {
+        safeSplitPersonList(v.composer || '').filter(c => c && !/^(-|－)$/.test(c)).forEach(c => {
+          if (!cMap.has(c)) cMap.set(c, []);
+          cMap.get(c).push(cleanSingleLineField(v.title || '(無題)'));
+        });
+      });
+      const rows = Array.from(cMap.entries()).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ja'));
+      const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+        <table class="detail-modal-table w-full text-left">
+          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2.5">Musicクリエイター</th>
+              <th class="py-1.5 px-2.5 text-center">作品数</th>
+              <th class="py-1.5 px-2.5">対象楽曲</th>
+              <th class="py-1.5 px-2.5 text-right">カルテ</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(([cName, titles]) => `<tr onclick="closeDetailModal(); jumpExplorerToCreator('${escapeJsAttr(cName)}')" class="hover:bg-purple-50/40 cursor-pointer">
+              <td class="py-1.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(cName)}</td>
+              <td class="py-1.5 px-2.5 text-center font-mono font-bold text-purple-700">${titles.length}本</td>
+              <td class="py-1.5 px-2.5 text-slate-600 text-[11px]">${escapeHtml(titles.join(' / '))}</td>
+              <td class="py-1.5 px-2.5 text-right font-bold text-purple-700 text-[11px] whitespace-nowrap">制作カルテ ▸</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+      openDetailModal(`${yr}年${spanTxt} Full動画 Musicクリエイター一覧`, `${rows.length}組`, html);
+    } else if (kind.startsWith('full_')) {
       const fList =
         kind === 'full_solo' ? st.soloFullVids :
         kind === 'full_collab' ? st.collabFullVids :
@@ -1259,10 +1358,10 @@
         kind === 'full_collab' ? `${yr}年${spanTxt} コラボ Full動画` :
         kind === 'full_peak' ? `${yr}年${st.peakFullMonth.monthIdx + 1}月 Full動画` :
         `${yr}年${spanTxt} Full動画一覧`;
-      showVideoDetailModal(fTitle, fList, 'full');
+      openInsightVideoListModal(fTitle, fList, 'full');
 
     // 5) Short動画
-    } else if (kind.startsWith('short_') && typeof showVideoDetailModal === 'function') {
+    } else if (kind.startsWith('short_')) {
       const sList =
         kind === 'short_only' ? st.shortOnlyVids :
         kind === 'short_fullrel' ? st.shortFullRelVids :
@@ -1275,7 +1374,7 @@
         kind === 'short_collab' ? `${yr}年${spanTxt} コラボ Short動画` :
         kind === 'short_peak' ? `${yr}年${st.peakShortMonth.monthIdx + 1}月 Short動画` :
         `${yr}年${spanTxt} Short動画一覧`;
-      showVideoDetailModal(sTitle, sList, 'short');
+      openInsightVideoListModal(sTitle, sList, 'short');
 
     // 6) コラボ
     } else if (kind === 'collab_works' && typeof openDetailModal === 'function') {
@@ -1317,24 +1416,46 @@
     }
   };
 
+  let _syncingCategoryState = false;
+
   function attachArchiveEnhancementHooks() {
+    // 比較インサイト側の6ボタン（配信〜コラボ）クリック時も、活動バランス・月別比較・スタイル比較を双方向連動で同時に切り替える
     window.setArchiveInsightMode = function (mode) {
-      archiveInsightMode = normalizeInsightCategoryKey(mode);
-      renderReconstructedArchiveInsightPanel();
+      const nextCat = normalizeInsightCategoryKey(mode);
+      archiveInsightMode = nextCat;
+      if (!_syncingCategoryState && typeof window.selectArchiveCategory === 'function') {
+        _syncingCategoryState = true;
+        try {
+          window.selectArchiveCategory(nextCat);
+        } catch (e) {
+          console.warn('selectArchiveCategory sync error:', e);
+        } finally {
+          _syncingCategoryState = false;
+        }
+      }
+      try {
+        renderReconstructedArchiveInsightPanel();
+      } catch (e) {
+        console.error('renderReconstructedArchiveInsightPanel error:', e);
+      }
     };
 
-    // 上部チャート（活動バランス／月別比較の6ボタン）でカテゴリを切り替えた際、比較インサイトも同じ分類へ連動
-    if (typeof window.selectArchiveCategory === 'function' && !window.selectArchiveCategory.__v183InsSyncHooked) {
+    // 上部チャート（活動バランス／月別比較／歴代推移の6ボタン）でカテゴリを切り替えた際も、比較インサイトを同じ分類へ連動
+    if (typeof window.selectArchiveCategory === 'function' && !window.selectArchiveCategory.__v185InsSyncHooked) {
       const origSelCat = window.selectArchiveCategory;
       const wrappedSelCat = function (catKey) {
         if (INSIGHT_CATEGORY_KEYS.includes(catKey)) {
           archiveInsightMode = catKey;
         }
         const res = origSelCat.apply(this, arguments);
-        try { renderReconstructedArchiveInsightPanel(); } catch (e) {}
+        try {
+          renderReconstructedArchiveInsightPanel();
+        } catch (e) {
+          console.error('Insight sync render error:', e);
+        }
         return res;
       };
-      wrappedSelCat.__v183InsSyncHooked = true;
+      wrappedSelCat.__v185InsSyncHooked = true;
       Object.keys(origSelCat).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedSelCat)) wrappedSelCat[k] = origSelCat[k];
       });
@@ -1342,19 +1463,22 @@
     }
 
     ['renderArchiveSection', 'onArchiveYearPairChange', 'toggleFairCompareMode', 'setFairCompareMonth'].forEach(fnName => {
-      if (typeof window[fnName] === 'function' && !window[fnName].__v183ArcHooked) {
+      if (typeof window[fnName] === 'function' && !window[fnName].__v185ArcHooked) {
         const orig = window[fnName];
         const wrapped = function () {
+          if (typeof archiveSelectedMetric !== 'undefined' && INSIGHT_CATEGORY_KEYS.includes(archiveSelectedMetric)) {
+            archiveInsightMode = archiveSelectedMetric;
+          }
           const res = orig.apply(this, arguments);
           try {
             normalizeYearlySummaryTableFit();
             renderReconstructedArchiveInsightPanel();
           } catch (e) {
-            console.warn('Archive v183 hook error:', e);
+            console.warn('Archive v185 hook error:', e);
           }
           return res;
         };
-        wrapped.__v183ArcHooked = true;
+        wrapped.__v185ArcHooked = true;
         Object.keys(orig).forEach(k => {
           if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
         });
@@ -1363,7 +1487,11 @@
     });
 
     try {
-      archiveInsightMode = normalizeInsightCategoryKey(typeof archiveInsightMode !== 'undefined' ? archiveInsightMode : '');
+      if (typeof archiveSelectedMetric !== 'undefined' && INSIGHT_CATEGORY_KEYS.includes(archiveSelectedMetric)) {
+        archiveInsightMode = archiveSelectedMetric;
+      } else {
+        archiveInsightMode = normalizeInsightCategoryKey(typeof archiveInsightMode !== 'undefined' ? archiveInsightMode : '');
+      }
       normalizeYearlySummaryTableFit();
       renderReconstructedArchiveInsightPanel();
     } catch (e) {}
@@ -1594,6 +1722,36 @@
     return -1;
   }
 
+  function applyRadarActiveLabelStyleToOptions(optionsObj, fallbackLabelsGetter) {
+    if (!optionsObj) return;
+    if (!optionsObj.scales) optionsObj.scales = {};
+    if (!optionsObj.scales.r) optionsObj.scales.r = {};
+    const pl = optionsObj.scales.r.pointLabels || (optionsObj.scales.r.pointLabels = {});
+    const baseFontObj = (typeof pl.font === 'object' && pl.font && !Array.isArray(pl.font)) ? { ...pl.font } : {};
+
+    pl.color = function (ctx) {
+      const lbls = (ctx && ctx.chart && ctx.chart.data && ctx.chart.data.labels) ||
+        (typeof fallbackLabelsGetter === 'function' ? fallbackLabelsGetter() : []) || [];
+      const curAct = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? archiveSelectedMetric : 'hours';
+      const isAct = resolveMetricKeyFromRadarLabel(lbls[ctx.index]) === curAct;
+      const dark = typeof isDarkMode === 'function' && isDarkMode();
+      if (isAct) return dark ? '#d8b4fe' : '#7e22ce';
+      return dark ? '#cbd5e1' : '#475569';
+    };
+
+    pl.font = function (ctx) {
+      const lbls = (ctx && ctx.chart && ctx.chart.data && ctx.chart.data.labels) ||
+        (typeof fallbackLabelsGetter === 'function' ? fallbackLabelsGetter() : []) || [];
+      const curAct = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? archiveSelectedMetric : 'hours';
+      const isAct = resolveMetricKeyFromRadarLabel(lbls[ctx.index]) === curAct;
+      return {
+        family: baseFontObj.family || "'Inter', 'Noto Sans JP', sans-serif",
+        size: isAct ? 12 : (Number(baseFontObj.size) || 11),
+        weight: isAct ? '700' : '600'
+      };
+    };
+  }
+
   function permuteRadarChartToKpiOrder(config) {
     if (!config || !config.data || !Array.isArray(config.data.labels)) return;
     const labels = config.data.labels;
@@ -1639,8 +1797,18 @@
       }
     }
 
-    // 旧配列インデックス依存を完全に断ち切り、クリックされた表示ラベル名から直接 selectArchiveCategory(metricKey) を呼び出す
+    // 選択中カテゴリと外周ラベルの「▸ 」マーカー・紫太字ハイライトを表示ラベル名ベースで完全一致させる
+    const activeKey = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? archiveSelectedMetric : 'hours';
+    config.data.labels = config.data.labels.map(rawLbl => {
+      const baseTxt = String(Array.isArray(rawLbl) ? rawLbl.join(' ') : (rawLbl || '')).replace(/^\s*[▸▶►]\s*/, '').trim();
+      const k = resolveMetricKeyFromRadarLabel(baseTxt);
+      return k === activeKey ? `▸ ${baseTxt}` : baseTxt;
+    });
+
     if (!config.options) config.options = {};
+    applyRadarActiveLabelStyleToOptions(config.options, () => config.data.labels);
+
+    // 旧配列インデックス依存を完全に断ち切り、クリックされた表示ラベル名から直接 selectArchiveCategory(metricKey) を呼び出す
     config.options.onClick = function (evt, elements, chart) {
       const targetChart = chart || this;
       const axisIdx = detectRadarAxisIndexFromEvent(evt, elements, targetChart);
@@ -1788,7 +1956,17 @@
             }
           }
         } catch (e) {}
-        return origCreateChart.apply(this, arguments);
+        const created = origCreateChart.apply(this, arguments);
+        if (canvasId === 'chartArchiveRadar') {
+          try {
+            const ch = created || (typeof chartInstances === 'object' && chartInstances && chartInstances[key]);
+            if (ch && ch.options) {
+              applyRadarActiveLabelStyleToOptions(ch.options, () => (ch.data && ch.data.labels) || []);
+              ch.update('none');
+            }
+          } catch (e) {}
+        }
+        return created;
       };
       wrappedCreateChart.__v183ArcCollabHooked = true;
       window.createChart = wrappedCreateChart;
@@ -1808,6 +1986,26 @@
       };
       wrappedOpenDetail.__v172CollabCountHooked = true;
       window.openDetailModal = wrappedOpenDetail;
+    }
+
+    if (typeof window.refreshAllChartThemes === 'function' && !window.refreshAllChartThemes.__v185RadarStyleHooked) {
+      const origRefreshThemes = window.refreshAllChartThemes;
+      const wrappedRefreshThemes = function () {
+        const res = origRefreshThemes.apply(this, arguments);
+        try {
+          if (typeof chartInstances === 'object' && chartInstances) {
+            Object.values(chartInstances).forEach(ch => {
+              if (ch && ch.canvas && ch.canvas.id === 'chartArchiveRadar' && ch.options) {
+                applyRadarActiveLabelStyleToOptions(ch.options, () => (ch.data && ch.data.labels) || []);
+                ch.update('none');
+              }
+            });
+          }
+        } catch (e) {}
+        return res;
+      };
+      wrappedRefreshThemes.__v185RadarStyleHooked = true;
+      window.refreshAllChartThemes = wrappedRefreshThemes;
     }
   }
 

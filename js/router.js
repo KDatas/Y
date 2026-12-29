@@ -689,16 +689,16 @@
         if (selB && params.b && Array.from(selB.options).some(o => o.value === String(params.b))) {
           selB.value = String(params.b);
         }
+        const legacyInsightMap = { pace: 'hours', records: 'hours', repertoire: 'songs' };
+        const mappedIns = legacyInsightMap[params.insight] || params.insight || '';
+        const validCatFromIns = ['hours', 'songs', 'events', 'full', 'short', 'collab'].includes(mappedIns) ? mappedIns : '';
         if (typeof ARCHIVE_METRIC_META !== 'undefined') {
-          archiveSelectedMetric = (params.metric && ARCHIVE_METRIC_META[params.metric]) ? params.metric : 'hours';
+          const reqMetric = params.metric || validCatFromIns || 'hours';
+          archiveSelectedMetric = ARCHIVE_METRIC_META[reqMetric] ? reqMetric : 'hours';
         }
         if (overviewSubMode === 'compare') {
           archiveCompareMode = params.mode === 'cumulative' ? 'cumulative' : 'monthly';
-          const legacyInsightMap = { pace: 'hours', records: 'hours', repertoire: 'songs' };
-          const mappedIns = legacyInsightMap[params.insight] || params.insight || '';
-          archiveInsightMode = ['hours', 'songs', 'events', 'full', 'short', 'collab'].includes(mappedIns)
-            ? mappedIns
-            : ((typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) || 'hours');
+          archiveInsightMode = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) || 'hours';
           radarScaleMode = params.radar === 'all' ? 'all' : 'pair';
         }
         if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof getDefaultStyleModeForCategory === 'function') {
