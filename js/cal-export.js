@@ -28,11 +28,12 @@
     records: true,
     fullVideos: false,
     streams: false,
-    showGreeting: true,
     imgFit: 'smart', // 'smart' (全体表示・文字切れなし) | 'cover' (枠いっぱい)
     collapsed: false
   };
   let calExpHlEditingMonth = null;
+  let calExpHlStreamPickerOpen = false;
+  let calExpHlStreamPickerFilter = 'all'; // 'all' | 'selected'
   let _hlNoteDebounceTimer = null;
   let _hlPreloadGen = 0;
   const _exportImageCache = new Map(); // src -> HTMLImageElement | null
@@ -2175,14 +2176,56 @@
     return appData.monthlyHighlights;
   }
 
+  function getHighlightStreamKey(s) {
+    if (!s || typeof s !== 'object') return '';
+    const u = String(s.url || '').trim();
+    if (u) return `u:${u}`;
+    const sk = String(s.sortKey || '').trim();
+    const t = typeof cleanSingleLineField === 'function'
+      ? cleanSingleLineField(s.title || '')
+      : String(s.title || '').trim();
+    if (sk || t) return `st:${sk}__${t}`;
+    return s._uid ? `id:${s._uid}` : '';
+  }
+
+  function isDefaultNotableStream(s) {
+    if (!s) return false;
+    const thumb = String(s.thumb || '').trim();
+    const tags = Array.isArray(s.tags) ? s.tags : [];
+    return !!(thumb && tags.some(t => /企画|コラボ|記念|誕生日|凸待ち|カメラ/.test(t)));
+  }
+
   function getMonthHighlightEntry(year, month) {
     const store = ensureMonthlyHighlightsStore();
     const key = getHighlightYmKey(year, month);
     if (!store[key] || typeof store[key] !== 'object') {
-      store[key] = { heading: '', text: '', images: [] };
+      store[key] = { heading: '', text: '', images: [], addedStreamKeys: [], removedStreamKeys: [] };
     }
     if (!Array.isArray(store[key].images)) store[key].images = [];
+    if (!Array.isArray(store[key].addedStreamKeys)) store[key].addedStreamKeys = [];
+    if (!Array.isArray(store[key].removedStreamKeys)) store[key].removedStreamKeys = [];
     return store[key];
+  }
+
+  function isStreamSelectedForHighlight(s, hlEntry) {
+    if (!s) return false;
+    const key = getHighlightStreamKey(s);
+    const entry = hlEntry || {};
+    const added = Array.isArray(entry.addedStreamKeys) ? entry.addedStreamKeys : [];
+    const removed = Array.isArray(entry.removedStreamKeys) ? entry.removedStreamKeys : [];
+    if (key && removed.includes(key)) return false;
+    if (key && added.includes(key)) return true;
+    return isDefaultNotableStream(s);
+  }
+
+  function getMonthCandidateStreamsForHighlight(year, month) {
+    const y = Number(year);
+    const m = Number(month);
+    const includeExcl = !!calExpOpts.showExcluded;
+    return (appData.streams || [])
+      .filter(s => s && Number(s.year) === y && Number(s.month) === m && (includeExcl || !s.isError))
+      .slice()
+      .sort((a, b) => (Number(a.day) - Number(b.day)) || String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
   }
 
   function persistMonthlyHighlightsStore() {
@@ -2194,8 +2237,13 @@
         const hd = String(v.heading || '').trim();
         const tx = String(v.text || '').trim();
         const imgs = Array.isArray(v.images) ? v.images.filter(im => im && String(im.src || '').trim()) : [];
-        if (hd || tx || imgs.length > 0) {
-          compact[k] = { heading: hd, text: v.text || '', images: imgs };
+        const addSk = Array.isArray(v.addedStreamKeys) ? Array.from(new Set(v.addedStreamKeys.filter(Boolean))) : [];
+        const remSk = Array.isArray(v.removedStreamKeys) ? Array.from(new Set(v.removedStreamKeys.filter(Boolean))) : [];
+        if (hd || tx || imgs.length > 0 || addSk.length > 0 || remSk.length > 0) {
+          const rec = { heading: hd, text: v.text || '', images: imgs };
+          if (addSk.length > 0) rec.addedStreamKeys = addSk;
+          if (remSk.length > 0) rec.removedStreamKeys = remSk;
+          compact[k] = rec;
         }
       });
       localStorage.setItem(HL_LOCAL_STORAGE_KEY, JSON.stringify(compact));
@@ -2374,13 +2422,19 @@
     }
 
     if (calExpHlOpts.streams) {
-      (appData.streams || []).forEach(s => {
-        if (!s || Number(s.year) !== y || Number(s.month) !== m) return;
-        if (!includeExcl && s.isError) return;
-        const thumb = String(s.thumb || '').trim();
-        const tags = Array.isArray(s.tags) ? s.tags : [];
-        const isNotable = thumb && tags.some(t => /企画|コラボ|記念|誕生日|凸待ち|カメラ/.test(t));
-        if (!isNotable) return;
+      getMonthCandidateStreamsForHighlight(y, m).forEach(s => {
+        if (!isStreamSelectedForHighlight(s, hlEntry)) return;
+        let thumb = String(s.thumb || '').trim();
+        if (!thumb && s.url && typeof getVideoThumbnailInfo === 'function') {
+          const vInfo = getVideoThumbnailInfo(s.url, '');
+          if (vInfo && vInfo.thumbUrl) thumb = String(vInfo.thumbUrl).trim();
+        }
+        const tags = Array.isArray(s.tags) && s.tags.length ? s.tags : ['配信'];
+        const mainTag = tags[0] || '配信';
+        const tagHex = typeof getStreamCatColor === 'function' ? getStreamCatColor(mainTag) : '#d65f82';
+        const partners = typeof getStreamCollabPartners === 'function'
+          ? getStreamCollabPartners(s)
+          : (typeof splitPersonNames === 'function' ? splitPersonNames(s.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim())) : []);
         const ddStr = String(s.day || 1).padStart(2, '0');
         const dow = DOW_JA[new Date(y, m - 1, s.day || 1).getDay()];
         topicCards.push({
@@ -2388,10 +2442,13 @@
           day: Number(s.day) || 1,
           sortKey: String(s.sortKey || ''),
           dateText: `${mmStr}/${ddStr}(${dow})`,
-          badgeText: tags[0] || '企画配信',
-          accentHex: '#db2777',
+          badgeText: mainTag,
+          accentHex: tagHex,
           title: typeof cleanSingleLineField === 'function' ? cleanSingleLineField(s.title || '(無題)') : String(s.title || '(無題)').trim(),
-          metaText: tags.join(' / '),
+          metaText: [
+            tags.length > 1 ? tags.slice(1).join(' / ') : '',
+            partners.length ? `共演: ${partners.join(', ')}` : ''
+          ].filter(Boolean).join('  ·  '),
           noteText: String(s.note || '').trim(),
           imgSrc: thumb,
           thumbPos: s.thumbPos || '50% 50%',
@@ -2404,6 +2461,7 @@
     if (calExpHlOpts.records) {
       const mStartUtc = Date.UTC(y, m - 1, 1);
       const mEndUtc = Date.UTC(y, m, 0);
+      // Record・メンテ・備考はサムネイルの有無にかかわらず全て備考欄に配置（細かい分類バッジなし）
       const collectSpanEntries = (arr, isNotice) => {
         (arr || []).forEach(item => {
           if (!item || !item.year || !item.month || !item.day) return;
@@ -2416,31 +2474,20 @@
           const dateRange = eUtc > sUtc
             ? `${item.month}/${item.day}〜${item.endMonth}/${item.endDay}`
             : `${mmStr}/${String(item.day).padStart(2, '0')}`;
-          const bLbl = isNotice ? (String(item.type || '備考').trim() || '備考') : 'Record';
-          const thumbSrc = String(item.thumb || '').trim();
-          const cardObj = {
+          recordCards.push({
             kind: isNotice ? 'notice' : 'record',
             day: Number(item.day) || 1,
             sortKey: String(item.sortKey || ''),
             dateText: dateRange,
-            badgeText: bLbl,
-            accentHex: isNotice ? '#64748b' : '#b45309',
             title: typeof cleanSingleLineField === 'function' ? cleanSingleLineField(item.title || '(無題)') : String(item.title || '(無題)').trim(),
-            metaText: '',
             noteText: String(item.note || '').trim(),
-            imgSrc: thumbSrc,
-            thumbPos: item.thumbPos || '50% 50%',
-            isSquare: false,
             isExcluded: !!item.isExcluded
-          };
-          // 画像付きのRecord・備考はビジュアルカード側へ昇格し、テキストのみのものはコンパクト一覧へ配置
-          if (thumbSrc) topicCards.push(cardObj);
-          else recordCards.push(cardObj);
+          });
         });
       };
       collectSpanEntries(appData.records, false);
       collectSpanEntries(appData.notices, true);
-      recordCards.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+      recordCards.sort((a, b) => (a.day - b.day) || a.sortKey.localeCompare(b.sortKey));
     }
 
     topicCards.sort((a, b) => (a.day - b.day) || a.sortKey.localeCompare(b.sortKey));
@@ -2636,7 +2683,7 @@
     const widthPt = isWide ? WIDE_16_9_W_PT : A4_LONG_PT;
     const fixedHeightPt = isWide ? WIDE_16_9_H_PT : A4_SHORT_PT;
     const headerHPt = isWide ? 46 : 48;
-    const padX = isWide ? 16 : 16;
+    const padX = 16;
     const padTop = isWide ? 9 : 10;
     const padBottom = isWide ? 10 : 11;
     const contentW = widthPt - padX * 2;
@@ -2645,7 +2692,6 @@
 
     const mCtx = document.createElement('canvas').getContext('2d');
 
-    const hasGreeting = !!calExpHlOpts.showGreeting;
     const topics = payload.topicCards;
     const records = payload.recordCards;
     const hasCustomText = payload.customText.length > 0;
@@ -2653,37 +2699,26 @@
     const hasCustomImgs = customImgs.length > 0;
     const hasCustomSec = hasCustomText || hasCustomImgs;
 
-    // 1) 挨拶・定型報告文ブロック計測
-    const fixedPhrase = buildMonthlyFixedPhraseText(year, month);
-    let greetingLines = [];
-    let greetingH = 0;
-    if (hasGreeting) {
-      mCtx.font = '600 9.6px "Noto Sans JP", "Inter", sans-serif';
-      greetingLines = wrapCanvasTextLines(mCtx, fixedPhrase, contentW - 22, 3);
-      greetingH = greetingLines.length * 13.6 + 11.5;
-    }
-
-    // 2) トピックカード列数決定
+    // 1) トピックカード列数決定（一覧と同じく左上→下へ縦方向に並べる）
     const tCnt = topics.length;
     const anyTopicHasImg = topics.some(t => !!t.imgSrc);
     let topicCols = 1;
     if (tCnt === 2) topicCols = 2;
-    else if (tCnt === 3) topicCols = isWide ? 3 : 3;
+    else if (tCnt === 3) topicCols = 3;
     else if (tCnt === 4) topicCols = 2;
     else if (tCnt >= 5) topicCols = 3;
     const topicRows = tCnt > 0 ? Math.ceil(tCnt / topicCols) : 0;
 
-    // 3) 固定ページ (A4 / 16:9) vs 可変 (auto) の高さ配分計算
+    // 2) 固定ページ (A4 / 16:9) vs 可変 (auto) の高さ配分計算（報告定型文バナーは非表示）
     const blockGap = 9.5;
     const activeBlocksCount =
-      (hasGreeting ? 1 : 0) +
       (tCnt > 0 ? 1 : 0) +
       (records.length > 0 ? 1 : 0) +
       (hasCustomSec ? 1 : 0);
 
     let topicCardH = 0;
     const topicGap = 8.5;
-    let recRowH = 21;
+    let recRowH = 20.5;
     let recCols = records.length >= 2 ? 2 : 1;
     let recRows = records.length > 0 ? Math.ceil(records.length / recCols) : 0;
     let customBodyH = 0;
@@ -2695,7 +2730,7 @@
       if (tCnt === 1) {
         topicCardH = topics[0].imgSrc ? 152 : 76;
       } else if (tCnt > 1) {
-        topicCardH = anyTopicHasImg ? (topicCols >= 3 ? 174 : 142) : 74;
+        topicCardH = anyTopicHasImg ? (topicCols >= 3 ? 172 : 140) : 74;
       }
       if (hasCustomSec) {
         mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
@@ -2709,19 +2744,18 @@
       }
     } else {
       // 固定1枚ページ (A4 / 16:9)：利用可能な縦幅に全アクティブブロックを確実に1ページ収容
-      const totalAvailH = fixedHeightPt - headerHPt - padTop - padBottom - Math.max(0, activeBlocksCount - 1) * blockGap;
-      let remH = totalAvailH - greetingH;
+      let remH = fixedHeightPt - headerHPt - padTop - padBottom - Math.max(0, activeBlocksCount - 1) * blockGap;
 
-      // Record行高を先に確保（最大3行分まで、超過時は2〜3列化）
+      // 備考（Record・メンテ等）行高を先に確保（最大4行分まで、件数が多い時は2〜3列化）
       if (records.length > 0) {
         if (records.length >= 5) recCols = 3;
-        recRows = Math.min(3, Math.ceil(records.length / recCols));
+        recRows = Math.min(4, Math.ceil(records.length / recCols));
         recRowH = recRows >= 3 ? 18.5 : 20.5;
-        remH -= (secHeadH + recRows * recRowH + (recRows - 1) * 4);
+        remH -= (secHeadH + recRows * recRowH + (recRows - 1) * 4.5);
       }
 
       if (tCnt > 0 && hasCustomSec) {
-        const topicNatural = secHeadH + topicRows * (tCnt === 1 ? (topics[0].imgSrc ? 142 : 70) : (anyTopicHasImg ? (topicCols >= 3 ? 162 : 128) : 68)) + (topicRows - 1) * topicGap;
+        const topicNatural = secHeadH + topicRows * (tCnt === 1 ? (topics[0].imgSrc ? 142 : 70) : (anyTopicHasImg ? (topicCols >= 3 ? 160 : 128) : 68)) + (topicRows - 1) * topicGap;
         mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
         const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 20) : (contentW - 22);
         const estLines = hasCustomText ? wrapMultilineParagraphs(mCtx, payload.customText, textBoxW, 20) : [];
@@ -2729,14 +2763,14 @@
 
         const weightTopic = Math.max(85, topicNatural);
         const weightCustom = Math.max(80, customNatural);
-        const topicBudget = Math.max(secHeadH + 62, Math.min(topicNatural + 18, remH * (weightTopic / (weightTopic + weightCustom))));
+        const topicBudget = Math.max(secHeadH + 62, Math.min(topicNatural + 20, remH * (weightTopic / (weightTopic + weightCustom))));
         const customBudget = Math.max(secHeadH + 54, remH - topicBudget);
 
         topicCardH = Math.max(54, (topicBudget - secHeadH - (topicRows - 1) * topicGap) / topicRows);
         customBodyH = Math.max(48, customBudget - secHeadH);
       } else if (tCnt > 0) {
         const availForCards = Math.max(64, remH - secHeadH - (topicRows - 1) * topicGap);
-        const maxPerRow = tCnt === 1 ? 235 : (topicCols === 2 ? 185 : 195);
+        const maxPerRow = tCnt === 1 ? 240 : (topicCols === 2 ? 190 : 198);
         topicCardH = Math.min(maxPerRow, availForCards / topicRows);
       } else if (hasCustomSec) {
         customBodyH = Math.max(70, remH - secHeadH);
@@ -2753,15 +2787,13 @@
     const customBlockH = hasCustomSec ? (secHeadH + customBodyH) : 0;
 
     let emptyBlockH = 0;
-    const hasNothingBelowGreeting = tCnt === 0 && records.length === 0 && !hasCustomSec;
-    if (hasNothingBelowGreeting) {
+    if (tCnt === 0 && records.length === 0 && !hasCustomSec) {
       emptyBlockH = isFixedPage
-        ? Math.max(120, fixedHeightPt - headerHPt - padTop - padBottom - (hasGreeting ? greetingH + blockGap : 0))
+        ? Math.max(120, fixedHeightPt - headerHPt - padTop - padBottom)
         : 150;
     }
 
     const sumBlocks =
-      (hasGreeting ? greetingH : 0) +
       (topicsBlockH > 0 ? topicsBlockH : 0) +
       (recordsBlockH > 0 ? recordsBlockH : 0) +
       (customBlockH > 0 ? customBlockH : 0) +
@@ -2770,7 +2802,7 @@
 
     const heightPt = isFixedPage
       ? fixedHeightPt
-      : Math.max(430, Math.ceil(headerHPt + padTop + sumBlocks + gapsTotal + padBottom));
+      : Math.max(380, Math.ceil(headerHPt + padTop + sumBlocks + gapsTotal + padBottom));
 
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(widthPt * renderScale);
@@ -2784,7 +2816,7 @@
     ctx.fillStyle = pal.pageBg;
     ctx.fillRect(0, 0, widthPt, heightPt);
 
-    // 上部ヘッダーバー描画
+    // 上部ヘッダーバー描画（KPI順バッジ）
     const heading = `${year}年${month}月 ${getEffectiveHeadingText()} · 活動ハイライト`;
     const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  配信 ${st.streamCount}回 (${st.durationJa}) / 歌枠 ${st.singingCount}回 / Event ${st.eventCount}回 / Full ${st.fullCount}本 / Short ${st.shortCount}本`;
     const headerBadges = [
@@ -2799,33 +2831,9 @@
 
     let curY = headerHPt + padTop;
 
-    // A) 報告定型文バナー
-    if (hasGreeting && greetingLines.length > 0) {
-      drawSharpRoundedRect(ctx, padX, curY, contentW, greetingH, 3.5);
-      ctx.fillStyle = isDark ? 'rgba(139, 92, 246, 0.11)' : '#f7f4ff';
-      ctx.fill();
-      ctx.strokeStyle = isDark ? 'rgba(167, 139, 250, 0.28)' : '#e4dcfa';
-      ctx.lineWidth = 0.75;
-      ctx.stroke();
-
-      drawSharpRoundedRect(ctx, padX, curY, 3.0, greetingH, 1.5);
-      ctx.fillStyle = pal.headerBrandBar;
-      ctx.fill();
-
-      ctx.font = '600 9.6px "Noto Sans JP", "Inter", sans-serif';
-      ctx.fillStyle = pal.textMain;
-      ctx.textBaseline = 'top';
-      const topOffset = (greetingH - greetingLines.length * 13.6) / 2 + 1.2;
-      greetingLines.forEach((ln, idx) => {
-        ctx.fillText(ln, padX + 11, curY + topOffset + idx * 13.6);
-      });
-
-      curY += greetingH + blockGap;
-    }
-
-    // B) イベント・主要トピック（画像付きカード群）
+    // A) イベント・主要活動トピック（一覧と同じく各列を上から下へ縦方向に配置）
     if (tCnt > 0) {
-      const topicSecTitle = calExpHlOpts.events && !calExpHlOpts.releases && !calExpHlOpts.fullVideos
+      const topicSecTitle = calExpHlOpts.events && !calExpHlOpts.releases && !calExpHlOpts.fullVideos && !calExpHlOpts.streams
         ? 'イベント・出演トピック'
         : 'イベント・主要活動トピック';
       curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, topicSecTitle, `${tCnt}件`, pal, isDark);
@@ -2833,8 +2841,8 @@
       const cardW = (contentW - topicGap * (topicCols - 1)) / topicCols;
 
       topics.forEach((card, idx) => {
-        const colIdx = idx % topicCols;
-        const rowIdx = Math.floor(idx / topicCols);
+        const colIdx = Math.floor(idx / topicRows);
+        const rowIdx = idx % topicRows;
         const cx = padX + colIdx * (cardW + topicGap);
         const cy = curY + rowIdx * (topicCardH + topicGap);
 
@@ -2845,7 +2853,6 @@
         ctx.lineWidth = 0.75;
         ctx.stroke();
 
-        // 左端アクセントライン
         drawSharpRoundedRect(ctx, cx, cy, 2.8, topicCardH, 1.5);
         ctx.fillStyle = card.isExcluded ? '#94a3b8' : card.accentHex;
         ctx.fill();
@@ -2855,7 +2862,6 @@
         const isVerticalCard = topicCols >= 3 && hasImgSlot && topicCardH >= 122;
 
         if (isVerticalCard) {
-          // 3列カード：上段画像 ＋ 下段テキスト
           const padIn = 6.5;
           const imgH = Math.max(52, Math.min(topicCardH * 0.56, topicCardH - 56));
           const imgW = card.isSquare ? Math.min(cardW - padIn * 2, imgH) : (cardW - padIn * 2);
@@ -2866,7 +2872,6 @@
           const tx = cx + padIn + 1.5;
           const availW = cardW - padIn * 2 - 2;
 
-          // 日付＋種別ピル
           const bSpec = card.isExcluded
             ? resolveCatThemeSpec('notice', isDark, '#64748b')
             : resolveCatThemeSpec('event', isDark, card.accentHex);
@@ -2880,7 +2885,6 @@
           ctx.fillText(truncateCanvasText(ctx, card.dateText, availW - pillW - 5), tx + pillW + 4.5, ty + 5.8);
           ty += 14.2;
 
-          // タイトル
           const titleFont = topicCardH >= 158 ? 9.6 : 9.0;
           ctx.font = `700 ${titleFont}px "Noto Sans JP", "Inter", sans-serif`;
           ctx.fillStyle = card.isExcluded ? pal.textMuted : pal.textMain;
@@ -2899,7 +2903,6 @@
             ctx.fillText(truncateCanvasText(ctx, subCombined, availW), tx, ty);
           }
         } else {
-          // 1〜2列横長カード（または画像なしカード）：左＝画像、右＝日付・種別・タイトル・共演/メモ
           const padIn = 7.5;
           let tx = cx + padIn + 2.5;
           let availW = cardW - padIn * 2 - 3;
@@ -2963,17 +2966,19 @@
       curY += topicRows * topicCardH + (topicRows - 1) * topicGap + blockGap;
     }
 
-    // C) Record・備考（画像なしのコンパクト記録行）
+    // B) 備考（Record・メンテ・備考をサムネ有無にかかわらず集約、細かい分類バッジなし・縦並び順）
     if (records.length > 0) {
-      curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, '主な出来事・Record・備考', `${records.length}件`, pal, isDark);
+      curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, '備考', `${records.length}件`, pal, isDark);
       const rGapX = 8;
       const rGapY = 4.5;
-      const rColW = (contentW - rGapX * (recCols - 1)) / recCols;
       const maxShowRec = recRows * recCols;
+      const visibleRecs = records.slice(0, maxShowRec);
+      const effRecCols = visibleRecs.length <= 1 ? 1 : Math.min(recCols, Math.ceil(visibleRecs.length / Math.max(1, recRows)));
+      const rColW = (contentW - rGapX * (effRecCols - 1)) / effRecCols;
 
-      records.slice(0, maxShowRec).forEach((rec, idx) => {
-        const cIdx = idx % recCols;
-        const rIdx = Math.floor(idx / recCols);
+      visibleRecs.forEach((rec, idx) => {
+        const cIdx = Math.floor(idx / recRows);
+        const rIdx = idx % recRows;
         const rx = padX + cIdx * (rColW + rGapX);
         const ry = curY + rIdx * (recRowH + rGapY);
 
@@ -2984,31 +2989,42 @@
         ctx.lineWidth = 0.65;
         ctx.stroke();
 
-        const bSpec = resolveCatThemeSpec(rec.kind === 'notice' ? 'notice' : 'record', isDark, rec.accentHex);
+        drawSharpRoundedRect(ctx, rx, ry, 2.4, recRowH, 1.2);
+        ctx.fillStyle = rec.isExcluded ? '#94a3b8' : pal.headerBrandBar;
+        ctx.fill();
+
         const midY = ry + recRowH / 2;
-        let curX = rx + 6;
+        let curX = rx + 8;
 
-        ctx.font = '700 7.4px "Inter", "Noto Sans JP", sans-serif';
-        const pw = Math.min(54, Math.ceil(ctx.measureText(rec.badgeText).width) + 8);
-        drawTintedCategoryPill(ctx, curX, midY - 5.6, pw, 11.2, 1.8, { ...bSpec, badgeText: truncateCanvasText(ctx, rec.badgeText, pw - 3) }, 7.4);
-        curX += pw + 5;
-
-        ctx.font = '600 8.0px "Inter", monospace';
+        ctx.font = '600 8.2px "Inter", monospace';
         ctx.fillStyle = pal.textTime;
         ctx.textBaseline = 'middle';
         ctx.fillText(rec.dateText, curX, midY + 0.2);
-        curX += Math.ceil(ctx.measureText(rec.dateText).width) + 5.5;
+        curX += Math.ceil(ctx.measureText(rec.dateText).width) + 7;
 
-        const fullTxt = rec.noteText ? `${rec.title}  —  ${rec.noteText}` : rec.title;
-        ctx.font = '600 8.6px "Noto Sans JP", "Inter", sans-serif';
+        const availTxtW = Math.max(20, rx + rColW - 7 - curX);
+        ctx.font = '600 8.8px "Noto Sans JP", "Inter", sans-serif';
         ctx.fillStyle = rec.isExcluded ? pal.textMuted : pal.textMain;
-        ctx.fillText(truncateCanvasText(ctx, fullTxt, Math.max(20, rx + rColW - 6 - curX)), curX, midY + 0.2);
+
+        if (rec.noteText) {
+          const titleW = ctx.measureText(rec.title).width;
+          if (titleW + 24 < availTxtW) {
+            ctx.fillText(rec.title, curX, midY + 0.2);
+            ctx.font = '500 8.2px "Noto Sans JP", "Inter", sans-serif';
+            ctx.fillStyle = pal.textMuted;
+            ctx.fillText(truncateCanvasText(ctx, `—  ${rec.noteText}`, availTxtW - titleW - 6), curX + titleW + 6, midY + 0.2);
+          } else {
+            ctx.fillText(truncateCanvasText(ctx, `${rec.title}  —  ${rec.noteText}`, availTxtW), curX, midY + 0.2);
+          }
+        } else {
+          ctx.fillText(truncateCanvasText(ctx, rec.title, availTxtW), curX, midY + 0.2);
+        }
       });
 
       curY += recRows * recRowH + (recRows - 1) * rGapY + blockGap;
     }
 
-    // D) その他文章 ＆ 追加画像セクション
+    // C) その他文章 ＆ 追加画像セクション
     if (hasCustomSec) {
       curY += drawHighlightSectionTitle(
         ctx,
@@ -3071,8 +3087,8 @@
         const cellH = (gh - gGap * (gRows - 1)) / gRows;
 
         customImgs.forEach((imObj, idx) => {
-          const cIdx = idx % gCols;
-          const rIdx = Math.floor(idx / gCols);
+          const cIdx = Math.floor(idx / gRows);
+          const rIdx = idx % gRows;
           const ix = gx + cIdx * (cellW + gGap);
           const iy = gy + rIdx * (cellH + gGap);
           const cap = String(imObj.caption || '').trim();
@@ -3126,7 +3142,7 @@
       curY += customBodyH;
     }
 
-    // E) イベントも自由文章も空の月向けの案内カード
+    // D) イベントも備考も自由文章も空の月向けの案内カード
     if (emptyBlockH > 0) {
       drawSharpRoundedRect(ctx, padX, curY, contentW, emptyBlockH, 4.0);
       ctx.fillStyle = pal.cardBg;
@@ -3139,10 +3155,10 @@
       ctx.textBaseline = 'middle';
       ctx.font = '700 11px "Noto Sans JP", "Inter", sans-serif';
       ctx.fillStyle = pal.textMain;
-      ctx.fillText(`${year}年${month}月のイベント・特記事項はまだ登録されていません`, padX + contentW / 2, curY + emptyBlockH / 2 - 9);
+      ctx.fillText(`${year}年${month}月のイベント・備考はまだ登録されていません`, padX + contentW / 2, curY + emptyBlockH / 2 - 9);
       ctx.font = '500 9.0px "Noto Sans JP", "Inter", sans-serif';
       ctx.fillStyle = pal.textMuted;
-      ctx.fillText('上部の「活動ハイライト設定」からその他文章や追加画像（Ctrl+V 貼付）を入力すると、このシートに掲載されます', padX + contentW / 2, curY + emptyBlockH / 2 + 10);
+      ctx.fillText('上部の「活動ハイライト設定」から注目配信の選択やその他文章・追加画像（Ctrl+V 貼付）を設定できます', padX + contentW / 2, curY + emptyBlockH / 2 + 10);
       ctx.textAlign = 'left';
     }
 
@@ -3619,6 +3635,118 @@
     }
   }
 
+  function renderCalExpHlStreamPickerUI(year, month, entry) {
+    const cands = getMonthCandidateStreamsForHighlight(year, month);
+    const selectedStreams = cands.filter(s => isStreamSelectedForHighlight(s, entry));
+    const hasCustomStreamDiff =
+      (Array.isArray(entry.addedStreamKeys) && entry.addedStreamKeys.length > 0) ||
+      (Array.isArray(entry.removedStreamKeys) && entry.removedStreamKeys.length > 0);
+
+    const pickBtn = el('calExpHlStreamPickBtn');
+    if (pickBtn) {
+      pickBtn.textContent = `枠を選択 (${selectedStreams.length}${hasCustomStreamDiff ? '*' : ''})`;
+      pickBtn.className = calExpHlStreamPickerOpen
+        ? 'px-1.5 py-0.5 rounded-[3px] border border-purple-700 bg-purple-700 text-[10px] font-bold text-white cursor-pointer whitespace-nowrap'
+        : 'px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10px] font-bold text-purple-700 cursor-pointer whitespace-nowrap';
+    }
+
+    // 注目配信ON時の選択中チップバー（×で即削除 ＆ ＋配信を追加・変更）
+    const chipBar = el('calExpHlSelectedStreamsBar');
+    if (chipBar) {
+      const showChips = !!calExpHlOpts.streams;
+      chipBar.classList.toggle('hidden', !showChips);
+      if (showChips) {
+        const chipsHtml = selectedStreams.length
+          ? selectedStreams.map(s => {
+              const dd = String(s.day || 1).padStart(2, '0');
+              const cleanT = typeof cleanSingleLineField === 'function' ? cleanSingleLineField(s.title || '(無題)') : String(s.title || '(無題)').trim();
+              const shortT = cleanT.length > 18 ? `${cleanT.slice(0, 18)}…` : cleanT;
+              const uidAttr = typeof escapeJsAttr === 'function' ? escapeJsAttr(s._uid) : String(s._uid || '');
+              return `<span class="hl-st-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-semibold text-slate-700" title="${escapeHtml(`${month}/${dd} ${cleanT}`)}">
+                <span class="font-mono text-[10px] text-purple-700">${month}/${dd}</span>
+                <span>${escapeHtml(shortT)}</span>
+                <button type="button" onclick="toggleCalExpHlStreamItem('${uidAttr}')" class="ml-0.5 text-slate-400 hover:text-rose-600 font-bold leading-none cursor-pointer" title="この配信をハイライトから外す">×</button>
+              </span>`;
+            }).join('')
+          : '<span class="text-[10.5px] text-slate-400">選択中の配信はありません（「＋配信を追加・選択」から選べます）</span>';
+
+        const resetBtnHtml = hasCustomStreamDiff
+          ? `<button type="button" onclick="resetCalExpHlStreamsToDefault()" class="px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold text-slate-500 hover:text-purple-700 hover:underline cursor-pointer whitespace-nowrap">デフォルトに戻す</button>`
+          : '';
+
+        chipBar.innerHTML = `
+          <span class="font-bold text-purple-900 whitespace-nowrap">注目配信 (${selectedStreams.length}件)：</span>
+          ${chipsHtml}
+          <button type="button" onclick="toggleCalExpHlStreamPicker()" class="px-2 py-0.5 rounded-[3px] border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer whitespace-nowrap">${calExpHlStreamPickerOpen ? '一覧を閉じる ▲' : '＋配信を追加・選択 ▾'}</button>
+          ${resetBtnHtml}
+        `;
+      }
+    }
+
+    const panel = el('calExpHlStreamPickerPanel');
+    if (!panel) return;
+    panel.classList.toggle('hidden', !calExpHlStreamPickerOpen);
+    if (!calExpHlStreamPickerOpen) return;
+
+    const pTitle = el('calExpHlStreamPickerTitle');
+    if (pTitle) {
+      pTitle.textContent = `${year}年${month}月の配信から追加・削除（選択中: ${selectedStreams.length} / 全${cands.length}枠）`;
+    }
+    ['all', 'selected'].forEach(k => {
+      const b = el(`calExpHlStFilterBtn-${k}`);
+      if (b) b.className = calExpHlStreamPickerFilter === k ? 'seg-sm-on' : 'seg-sm-off';
+    });
+
+    window.renderCalExpHlStreamPickerList();
+  }
+
+  window.renderCalExpHlStreamPickerList = function () {
+    const listEl = el('calExpHlStreamPickerList');
+    if (!listEl) return;
+    const editM = getActiveHlEditMonth();
+    const entry = getMonthHighlightEntry(calExpYear, editM);
+    const cands = getMonthCandidateStreamsForHighlight(calExpYear, editM);
+    const q = String(el('calExpHlStreamSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
+
+    const filtered = cands.filter(s => {
+      const sel = isStreamSelectedForHighlight(s, entry);
+      if (calExpHlStreamPickerFilter === 'selected' && !sel) return false;
+      if (q) {
+        const hay = `${s.dateStr || ''} ${(s.tags || []).join(' ')} ${s.title || ''} ${s.collab || ''}`.normalize('NFKC').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="col-span-full py-4 text-center text-[11px] text-slate-400">${cands.length ? '条件に一致する配信枠がありません' : 'この月の配信データがありません'}</div>`;
+      return;
+    }
+
+    const mmStr = String(editM).padStart(2, '0');
+    listEl.innerHTML = filtered.map(s => {
+      const sel = isStreamSelectedForHighlight(s, entry);
+      const isDef = isDefaultNotableStream(s);
+      const ddStr = String(s.day || 1).padStart(2, '0');
+      const tm = extractItemTimeHHMM(s);
+      const tags = Array.isArray(s.tags) && s.tags.length ? s.tags : ['雑談'];
+      const mainTag = tags[0] || '配信';
+      const tagCol = typeof getStreamCatColor === 'function' ? getStreamCatColor(mainTag) : '#46a382';
+      const hasThumb = !!(String(s.thumb || '').trim() || (s.url && typeof getVideoThumbnailInfo === 'function' && getVideoThumbnailInfo(s.url, '').thumbUrl));
+      const cleanT = typeof cleanSingleLineField === 'function' ? cleanSingleLineField(s.title || '(無題)') : String(s.title || '(無題)').trim();
+      const uidAttr = typeof escapeJsAttr === 'function' ? escapeJsAttr(s._uid) : String(s._uid || '');
+
+      return `<label class="hl-st-pick-row ${sel ? 'is-selected bg-purple-50/90 border-purple-300 text-slate-900' : 'bg-white border-slate-200/80 text-slate-600 hover:bg-purple-50/40'} flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer select-none min-w-0">
+        <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleCalExpHlStreamItem('${uidAttr}')" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer shrink-0" />
+        <span class="font-mono text-[10px] text-slate-400 shrink-0">${mmStr}/${ddStr}${tm ? ` ${tm}` : ''}</span>
+        <span class="px-1.5 py-0.2 rounded-[2px] text-[9.5px] font-bold text-white shrink-0" style="background-color:${tagCol};">${escapeHtml(mainTag)}</span>
+        <span class="text-[11px] font-semibold truncate flex-1 min-w-0" title="${escapeHtml(cleanT)}">${escapeHtml(cleanT)}</span>
+        ${hasThumb ? '<span class="text-[9.5px] text-purple-600 font-bold shrink-0" title="サムネイル画像あり">🖼</span>' : ''}
+        ${isDef ? '<span class="px-1 py-0.2 rounded bg-amber-50 border border-amber-200 text-[9px] font-bold text-amber-700 shrink-0" title="デフォルト抽出対象">自動</span>' : ''}
+      </label>`;
+    }).join('');
+  };
+
   function syncHighlightEditorPanelUI() {
     const bar = el('calExpHighlightEditorBar');
     if (!bar) return;
@@ -3643,7 +3771,12 @@
         sel.classList.remove('hidden');
         sel.innerHTML = months.map(m => {
           const ent = getMonthHighlightEntry(calExpYear, m);
-          const hasCustom = !!(String(ent.text || '').trim() || (ent.images && ent.images.length));
+          const hasCustom = !!(
+            String(ent.text || '').trim() ||
+            (ent.images && ent.images.length) ||
+            (ent.addedStreamKeys && ent.addedStreamKeys.length) ||
+            (ent.removedStreamKeys && ent.removedStreamKeys.length)
+          );
           return `<option value="${m}">${calExpYear}年${m}月を編集${hasCustom ? ' ★' : ''}</option>`;
         }).join('');
         sel.value = String(editM);
@@ -3655,19 +3788,20 @@
     if (el('calExpHlOptRecords')) el('calExpHlOptRecords').checked = !!calExpHlOpts.records;
     if (el('calExpHlOptFullVideos')) el('calExpHlOptFullVideos').checked = !!calExpHlOpts.fullVideos;
     if (el('calExpHlOptStreams')) el('calExpHlOptStreams').checked = !!calExpHlOpts.streams;
-    if (el('calExpHlOptGreeting')) el('calExpHlOptGreeting').checked = !!calExpHlOpts.showGreeting;
 
     ['smart', 'cover'].forEach(k => {
       const b = el(`calExpHlFitBtn-${k}`);
       if (b) b.className = calExpHlOpts.imgFit === k ? 'seg-sm-on' : 'seg-sm-off';
     });
 
+    const entry = getMonthHighlightEntry(calExpYear, editM);
+    renderCalExpHlStreamPickerUI(calExpYear, editM, entry);
+
     const bodyEl = el('calExpHighlightEditorBody');
     const colBtn = el('calExpHlCollapseBtn');
     if (bodyEl) bodyEl.classList.toggle('hidden', !!calExpHlOpts.collapsed);
     if (colBtn) colBtn.textContent = calExpHlOpts.collapsed ? '文章・画像を入力 ▼' : '入力欄を隠す ▲';
 
-    const entry = getMonthHighlightEntry(calExpYear, editM);
     const titleInp = el('calExpHlSecTitleInput');
     if (titleInp && document.activeElement !== titleInp) {
       titleInp.value = entry.heading || '';
@@ -4571,8 +4705,80 @@
   window.toggleCalExpHlOpt = function (key, checked) {
     if (Object.prototype.hasOwnProperty.call(calExpHlOpts, key)) {
       calExpHlOpts[key] = !!checked;
+      if (key === 'streams' && !checked) {
+        calExpHlStreamPickerOpen = false;
+      }
       window.renderCalExportOutput();
     }
+  };
+
+  window.toggleCalExpHlStreamPicker = function (forceState) {
+    calExpHlStreamPickerOpen = typeof forceState === 'boolean' ? forceState : !calExpHlStreamPickerOpen;
+    if (calExpHlStreamPickerOpen && !calExpHlOpts.streams) {
+      calExpHlOpts.streams = true;
+      window.renderCalExportOutput();
+      return;
+    }
+    syncHighlightEditorPanelUI();
+  };
+
+  window.setCalExpHlStreamPickerFilter = function (mode) {
+    calExpHlStreamPickerFilter = mode === 'selected' ? 'selected' : 'all';
+    syncHighlightEditorPanelUI();
+  };
+
+  window.toggleCalExpHlStreamItem = function (streamUid) {
+    const editM = getActiveHlEditMonth();
+    const cands = getMonthCandidateStreamsForHighlight(calExpYear, editM);
+    const target = cands.find(s => String(s._uid) === String(streamUid));
+    if (!target) return;
+
+    const entry = getMonthHighlightEntry(calExpYear, editM);
+    const key = getHighlightStreamKey(target);
+    if (!key) return;
+    const isDef = isDefaultNotableStream(target);
+    const currentlySelected = isStreamSelectedForHighlight(target, entry);
+
+    if (currentlySelected) {
+      entry.addedStreamKeys = entry.addedStreamKeys.filter(k => k !== key);
+      if (isDef && !entry.removedStreamKeys.includes(key)) {
+        entry.removedStreamKeys.push(key);
+      }
+    } else {
+      entry.removedStreamKeys = entry.removedStreamKeys.filter(k => k !== key);
+      if (!isDef && !entry.addedStreamKeys.includes(key)) {
+        entry.addedStreamKeys.push(key);
+      }
+      if (!calExpHlOpts.streams) {
+        calExpHlOpts.streams = true;
+      }
+    }
+
+    persistMonthlyHighlightsStore();
+    window.renderCalExportOutput();
+  };
+
+  window.resetCalExpHlStreamsToDefault = function () {
+    const editM = getActiveHlEditMonth();
+    const entry = getMonthHighlightEntry(calExpYear, editM);
+    entry.addedStreamKeys = [];
+    entry.removedStreamKeys = [];
+    persistMonthlyHighlightsStore();
+    window.renderCalExportOutput();
+    if (typeof showToast === 'function') showToast('注目配信の選択をデフォルトに戻しました');
+  };
+
+  window.clearAllCalExpHlStreams = function () {
+    const editM = getActiveHlEditMonth();
+    const entry = getMonthHighlightEntry(calExpYear, editM);
+    const cands = getMonthCandidateStreamsForHighlight(calExpYear, editM);
+    entry.addedStreamKeys = [];
+    entry.removedStreamKeys = cands
+      .filter(s => isDefaultNotableStream(s))
+      .map(s => getHighlightStreamKey(s))
+      .filter(Boolean);
+    persistMonthlyHighlightsStore();
+    window.renderCalExportOutput();
   };
 
   window.setCalExpHlImgFit = function (mode) {

@@ -2456,3 +2456,25 @@ html.dark #calExpHighlightEditorBar select {
   border-color: #3f3163 !important;
   color: #f1f5f9 !important;
 }
+html.dark #calExpHlStreamPickerPanel {
+  background-color: #1a152b !important;
+  border-color: #3f3163 !important;
+}
+html.dark #calExpHlSelectedStreamsBar {
+  border-color: rgba(139, 92, 246, 0.22) !important;
+}
+html.dark .hl-st-chip {
+  background-color: #211a38 !important;
+  border-color: #4c3a78 !important;
+  color: #e2e8f0 !important;
+}
+html.dark .hl-st-pick-row {
+  background-color: #161224 !important;
+  border-color: #2f254d !important;
+  color: #cbd5e1 !important;
+}
+html.dark .hl-st-pick-row.is-selected {
+  background-color: rgba(126, 34, 206, 0.24) !important;
+  border-color: #9333ea !important;
+  color: #f8fafc !important;
+}
