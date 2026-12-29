@@ -5261,6 +5261,76 @@
     syncShortXOnlyFlag();
   };
 
+  let _xThumbFetchSeq = 0;
+
+  function extractXStatusIdFromUrl(rawUrl) {
+    const m = String(rawUrl || '').trim().match(/(?:x\.com|twitter\.com)\/(?:[^/\s]+\/status|i\/status|i\/web\/status)\/(\d+)/i);
+    return m ? m[1] : '';
+  }
+
+  async function tryAutoFetchXPostThumbIntoModal(tweetId, expectedRawUrl, reqSeq) {
+    const endpoints = [
+      {
+        url: `https://api.fxtwitter.com/status/${tweetId}`,
+        pick: (d) => {
+          const media = d && d.tweet && d.tweet.media;
+          if (!media) return '';
+          if (Array.isArray(media.videos) && media.videos[0] && media.videos[0].thumbnail_url) return media.videos[0].thumbnail_url;
+          if (Array.isArray(media.all) && media.all[0]) return media.all[0].thumbnail_url || media.all[0].url || '';
+          if (Array.isArray(media.photos) && media.photos[0] && media.photos[0].url) return media.photos[0].url;
+          return '';
+        }
+      },
+      {
+        url: `https://api.vxtwitter.com/Twitter/status/${tweetId}`,
+        pick: (d) => {
+          if (!d) return '';
+          if (Array.isArray(d.media_extended) && d.media_extended[0]) {
+            return d.media_extended[0].thumbnail_url || (d.media_extended[0].type === 'image' ? d.media_extended[0].url : '') || '';
+          }
+          if (Array.isArray(d.mediaURLs) && d.mediaURLs[0] && /\.(?:jpe?g|png|webp)/i.test(d.mediaURLs[0])) return d.mediaURLs[0];
+          return '';
+        }
+      }
+    ];
+
+    let mediaThumbUrl = '';
+    for (const ep of endpoints) {
+      try {
+        const res = await fetch(ep.url, { mode: 'cors', credentials: 'omit' });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const picked = String(ep.pick(data) || '').trim();
+        if (picked) {
+          mediaThumbUrl = picked;
+          break;
+        }
+      } catch (e) {}
+    }
+
+    if (reqSeq !== _xThumbFetchSeq || currentEditThumbValue) return;
+    if ((el('editFieldUrl')?.value || '').trim() !== expectedRawUrl) return;
+
+    if (!mediaThumbUrl) {
+      updateEditThumbPreviewUI('', 'XのURLから直接取得できませんでした。「XのShortサムネを自動取得.bat」を実行するか、Ctrl+V で画像を貼り付けできます。');
+      return;
+    }
+
+    try {
+      const imgRes = await fetch(mediaThumbUrl, { mode: 'cors', credentials: 'omit' });
+      if (!imgRes.ok) throw new Error('img fetch failed');
+      const blob = await imgRes.blob();
+      if (reqSeq !== _xThumbFetchSeq || currentEditThumbValue) return;
+      if ((el('editFieldUrl')?.value || '').trim() !== expectedRawUrl) return;
+      if (blob && blob.size > 0 && typeof processEditThumbBlob === 'function') {
+        processEditThumbBlob(blob, 'X投稿サムネ');
+        return;
+      }
+    } catch (e) {}
+
+    updateEditThumbPreviewUI('', 'X画像の読込がブラウザに制限されました。「XのShortサムネを自動取得.bat」を実行するか、Ctrl+V で画像を貼り付けできます。');
+  }
+
   window.refreshVideoUrlAutoPreview = function () {
     if (currentModalKind !== 'full' && currentModalKind !== 'short' && currentModalKind !== 'youtube') return;
     if (currentEditThumbValue) return;
@@ -5270,15 +5340,26 @@
     if (!box) return;
     const info = typeof getVideoThumbnailInfo === 'function' ? getVideoThumbnailInfo(rawUrl, '') : { thumbUrl: '' };
     if (info && info.thumbUrl) {
+      _xThumbFetchSeq += 1;
       box.classList.remove('hidden');
       box.innerHTML = `
         <img src="${escapeHtml(info.thumbUrl)}" alt="auto preview" referrerpolicy="no-referrer" class="w-full h-full object-cover select-none" />
         <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold">URLから自動取得</span>
       `;
       if (infoEl) infoEl.textContent = '動画URLからサムネイルを自動取得します（独自画像にする場合のみ Ctrl+V で貼付）。';
-    } else {
-      updateEditThumbPreviewUI('', 'YouTube / ニコニコはURL入力で自動取得されます。X / TikTok等は Ctrl+V で画像を貼り付けできます。');
+      return;
     }
+
+    const xTweetId = extractXStatusIdFromUrl(rawUrl);
+    if (xTweetId) {
+      const seq = ++_xThumbFetchSeq;
+      updateEditThumbPreviewUI('', 'X（旧Twitter）の投稿URLからサムネイルを自動取得しています...');
+      tryAutoFetchXPostThumbIntoModal(xTweetId, rawUrl, seq);
+      return;
+    }
+
+    _xThumbFetchSeq += 1;
+    updateEditThumbPreviewUI('', 'YouTube / ニコニコ / X はURL入力で自動取得を試みます（一括取得は「XのShortサムネを自動取得.bat」、手動は Ctrl+V 貼付）。');
   };
 
   window.clearEditVideoTime = function () {

@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229095132" />
+  <meta name="app-build-version" content="20261229103112" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229095132';
+    window.__APP_BUILD_VERSION__ = '20261229103112';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229095132" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229103112" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1726,6 +1726,10 @@
                 <input id="calExpOptSummary" type="checkbox" checked onchange="toggleCalExpOption('summary', this.checked)" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>件数集計</span>
               </label>
+              <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="接続エラー枠や回数除外（Xのみ投稿のShort・XFD等）に設定された項目も書き出しに含めて表示します">
+                <input id="calExpOptShowExcluded" type="checkbox" onchange="toggleCalExpOption('showExcluded', this.checked)" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+                <span id="calExpOptShowExcludedLabel">エラー・除外も表示</span>
+              </label>
             </div>
 
             <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
@@ -1801,30 +1805,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229095132"></script>
-  <script src="./js/charts.js?v=20261229095132"></script>
-  <script src="./js/sample-data.js?v=20261229095132"></script>
-  <script src="./js/store.js?v=20261229095132"></script>
-  <script src="./js/parser.js?v=20261229095132"></script>
-  <script src="./js/core.js?v=20261229095132"></script>
-  <script src="./js/tabs/overview.js?v=20261229095132"></script>
-  <script src="./js/tabs/event.js?v=20261229095132"></script>
-  <script src="./js/tabs/music.js?v=20261229095132"></script>
-  <script src="./js/tabs/streaming.js?v=20261229095132"></script>
-  <script src="./js/tabs/singing.js?v=20261229095132"></script>
-  <script src="./js/tabs/release.js?v=20261229095132"></script>
-  <script src="./js/tabs/youtube.js?v=20261229095132"></script>
-  <script src="./js/tabs/archive.js?v=20261229095132"></script>
-  <script src="./js/modals.js?v=20261229095132"></script>
-  <script src="./js/tabs/calendar.js?v=20261229095132"></script>
-  <script src="./js/tabs/explorer.js?v=20261229095132"></script>
-  <script src="./js/wrapped.js?v=20261229095132"></script>
-  <script src="./js/wrapped-workload.js?v=20261229095132"></script>
-  <script src="./js/cal-export.js?v=20261229095132"></script>
-  <script src="./js/main.js?v=20261229095132"></script>
-  <script src="./js/stream-series.js?v=20261229095132"></script>
-  <script src="./js/create-entry.js?v=20261229095132"></script>
-  <script src="./js/router.js?v=20261229095132"></script>
+  <script src="./js/config.js?v=20261229103112"></script>
+  <script src="./js/charts.js?v=20261229103112"></script>
+  <script src="./js/sample-data.js?v=20261229103112"></script>
+  <script src="./js/store.js?v=20261229103112"></script>
+  <script src="./js/parser.js?v=20261229103112"></script>
+  <script src="./js/core.js?v=20261229103112"></script>
+  <script src="./js/tabs/overview.js?v=20261229103112"></script>
+  <script src="./js/tabs/event.js?v=20261229103112"></script>
+  <script src="./js/tabs/music.js?v=20261229103112"></script>
+  <script src="./js/tabs/streaming.js?v=20261229103112"></script>
+  <script src="./js/tabs/singing.js?v=20261229103112"></script>
+  <script src="./js/tabs/release.js?v=20261229103112"></script>
+  <script src="./js/tabs/youtube.js?v=20261229103112"></script>
+  <script src="./js/tabs/archive.js?v=20261229103112"></script>
+  <script src="./js/modals.js?v=20261229103112"></script>
+  <script src="./js/tabs/calendar.js?v=20261229103112"></script>
+  <script src="./js/tabs/explorer.js?v=20261229103112"></script>
+  <script src="./js/wrapped.js?v=20261229103112"></script>
+  <script src="./js/wrapped-workload.js?v=20261229103112"></script>
+  <script src="./js/cal-export.js?v=20261229103112"></script>
+  <script src="./js/main.js?v=20261229103112"></script>
+  <script src="./js/stream-series.js?v=20261229103112"></script>
+  <script src="./js/create-entry.js?v=20261229103112"></script>
+  <script src="./js/router.js?v=20261229103112"></script>
   <script>
     (function () {
       try {

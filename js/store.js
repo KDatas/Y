@@ -377,12 +377,19 @@ async function syncYoutubeFromHostedJsonIfRicher() {
     const hosted = await res.json();
     if (!hosted || typeof hosted !== 'object' || !appData || appData.isSample) return;
 
+    const extractXPostId = rawUrl => {
+      const m = String(rawUrl || '').match(/(?:x\.com|twitter\.com)\/(?:[^/\s]+\/status|i\/status|i\/web\/status)\/(\d+)/i);
+      return m ? m[1] : '';
+    };
+
     const getVideoIdentityKey = v => {
       if (!v || typeof v !== 'object') return '';
       const ytId = typeof extractYouTubeVideoId === 'function' ? extractYouTubeVideoId(v.url || '') : '';
       if (ytId) return `yt:${ytId}`;
       const nicoId = typeof extractNicoVideoIdWithPrefix === 'function' ? extractNicoVideoIdWithPrefix(v.url || '') : '';
       if (nicoId) return `nc:${nicoId}`;
+      const xId = extractXPostId(v.url || '');
+      if (xId) return `x:${xId}`;
       if (v._uid) return `uid:${v._uid}`;
       return `${String(v.sortKey || '').slice(0, 8)}__${v.title || ''}`;
     };
@@ -429,6 +436,11 @@ async function syncYoutubeFromHostedJsonIfRicher() {
         }
         if (hv.origUrl && !loc.origUrl) {
           loc.origUrl = hv.origUrl;
+          changed += 1;
+        }
+        if (hv.thumbUrl && !String(loc.thumbUrl || '').trim()) {
+          loc.thumbUrl = hv.thumbUrl;
+          if (hv.thumbPos && !loc.thumbPos) loc.thumbPos = hv.thumbPos;
           changed += 1;
         }
       });
@@ -478,6 +490,11 @@ async function syncYoutubeFromHostedJsonIfRicher() {
               loc.kind = hv.kind;
               changed += 1;
             }
+          }
+          if (hv.thumbUrl && !String(loc.thumbUrl || '').trim()) {
+            loc.thumbUrl = hv.thumbUrl;
+            if (hv.thumbPos && !loc.thumbPos) loc.thumbPos = hv.thumbPos;
+            changed += 1;
           }
           if (!loc.manualExclude) {
             if (hv.manualExclude) {
@@ -918,13 +935,30 @@ async function saveToProjectFolder() {
             const dArr = Array.isArray(diskJson[colKey]) ? diskJson[colKey] : [];
             if (!dArr.length) return;
             if (!Array.isArray(appData[colKey])) appData[colKey] = [];
-            const existIds = new Set(appData[colKey].map(v => (typeof extractYouTubeVideoId === 'function' && extractYouTubeVideoId(v && v.url)) || (v && v._uid) || '').filter(Boolean));
+            const getDiskMergeKey = v => {
+              if (!v) return '';
+              const yt = typeof extractYouTubeVideoId === 'function' && extractYouTubeVideoId(v.url);
+              if (yt) return `yt:${yt}`;
+              const xm = String(v.url || '').match(/(?:x\.com|twitter\.com)\/(?:[^/\s]+\/status|i\/status|i\/web\/status)\/(\d+)/i);
+              if (xm) return `x:${xm[1]}`;
+              return v._uid ? `uid:${v._uid}` : '';
+            };
+            const existMap = new Map();
+            appData[colKey].forEach(v => {
+              const k = getDiskMergeKey(v);
+              if (k) existMap.set(k, v);
+              if (v && v._uid) existMap.set(`uid:${v._uid}`, v);
+            });
             dArr.forEach(dv => {
-              const key = (typeof extractYouTubeVideoId === 'function' && extractYouTubeVideoId(dv && dv.url)) || (dv && dv._uid) || '';
-              if (dv && key && !existIds.has(key)) {
+              const key = getDiskMergeKey(dv);
+              const existing = (key && existMap.get(key)) || (dv && dv._uid && existMap.get(`uid:${dv._uid}`)) || null;
+              if (dv && key && !existing) {
                 appData[colKey].push(dv);
-                existIds.add(key);
+                existMap.set(key, dv);
                 if (appData.loadedFlags) appData.loadedFlags[flagKey] = true;
+              } else if (existing && dv && dv.thumbUrl && !String(existing.thumbUrl || '').trim()) {
+                existing.thumbUrl = dv.thumbUrl;
+                if (dv.thumbPos && !existing.thumbPos) existing.thumbPos = dv.thumbPos;
               }
             });
           });

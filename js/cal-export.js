@@ -19,7 +19,7 @@
   let _origWrappedSetPage = null;
   let _origWrappedSetTheme = null;
   let _lastRenderedPreviewSpecs = [];
-  const calExpOpts = { time: true, catTag: true, summary: true };
+  const calExpOpts = { time: true, catTag: true, summary: true, showExcluded: false };
 
   // ISO 216 A4 exact points (1 pt = 1/72 inch; 210mm = 595.28pt, 297mm = 841.89pt)
   const A4_SHORT_PT = 595.28;
@@ -451,17 +451,43 @@
     };
   }
 
+  function drawExcludedStrikethrough(ctx, x, midY, widthPt, strokeColor) {
+    if (!widthPt || widthPt <= 1) return;
+    ctx.save();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 0.65;
+    ctx.beginPath();
+    ctx.moveTo(x, midY);
+    ctx.lineTo(x + widthPt, midY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function resolveExportBadgeColors(it, isDark) {
     const catKey = (it && it.baseCat) || 'chat';
     const base = (typeof AUTO_CAL_BASE_CAT_MAP !== 'undefined' && AUTO_CAL_BASE_CAT_MAP[catKey]) || {
       label: '雑談', badge: '雑談', color: '#059669'
     };
+    if (it && it.isExcluded) {
+      const exAccent = isDark ? '#94a3b8' : '#64748b';
+      return {
+        accent: exAccent,
+        bg: hexToRgba(exAccent, isDark ? 0.12 : 0.09),
+        border: hexToRgba(exAccent, isDark ? 0.24 : 0.22),
+        fg: isDark ? '#94a3b8' : '#64748b',
+        barColor: hexToRgba(exAccent, isDark ? 0.45 : 0.45),
+        badgeText: (it && it.badgeLabel) || base.badge || '除外',
+        catLabel: base.label || '活動',
+        isExcluded: true
+      };
+    }
     const hasCustomNotice = it && it.source === 'notice' && it.color && it.color !== base.color;
     const spec = resolveCatThemeSpec(catKey, isDark, hasCustomNotice ? it.color : '');
     return {
       ...spec,
       badgeText: (it && it.badgeLabel) || base.badge || '活動',
-      catLabel: base.label || '活動'
+      catLabel: base.label || '活動',
+      isExcluded: false
     };
   }
 
@@ -488,16 +514,18 @@
     return parts.join('＋') || 'フィルター適用中';
   }
 
-  function getFilteredYearAllMonthsMap(year) {
+  function getFilteredYearAllMonthsMap(year, forceIncludeExcluded) {
     const byMonth = new Map();
     for (let m = 1; m <= 12; m++) byMonth.set(m, []);
     if (typeof getAutoCalYearRawItems !== 'function') return byMonth;
 
+    const includeExcl = forceIncludeExcluded === true || !!calExpOpts.showExcluded;
     const rawYear = getAutoCalYearRawItems(Number(year));
     const filteredYear = typeof filterAutoCalItems === 'function' ? filterAutoCalItems(rawYear) : rawYear;
 
     filteredYear.forEach(it => {
-      if (!it || Number(it.year) !== Number(year) || it.isExcluded) return;
+      if (!it || Number(it.year) !== Number(year)) return;
+      if (!includeExcl && it.isExcluded) return;
       const m = Number(it.month);
       if (m >= 1 && m <= 12) byMonth.get(m).push(it);
     });
@@ -526,7 +554,13 @@
 
   function buildSummaryBadgesData(items, isDark) {
     const counts = {};
+    let exclCnt = 0;
     items.forEach(it => {
+      if (!it) return;
+      if (it.isExcluded) {
+        exclCnt += 1;
+        return;
+      }
       const k = it.baseCat || 'chat';
       counts[k] = (counts[k] || 0) + 1;
     });
@@ -547,6 +581,19 @@
         fg: spec.fg
       });
     });
+    if (exclCnt > 0) {
+      const exSpec = resolveCatThemeSpec('notice', isDark, '');
+      out.push({
+        key: '_excluded',
+        badgeText: `除外 ${exclCnt}`,
+        label: `除外 ${exclCnt}`,
+        rawLabel: '除外',
+        count: exclCnt,
+        bg: exSpec.bg,
+        border: exSpec.border,
+        fg: exSpec.fg
+      });
+    }
     return out;
   }
 
@@ -637,7 +684,13 @@
     const baseHeading = `${year}年${month}月 ${getEffectiveHeadingText()}`;
     const heading = pageInfoText ? `${baseHeading} (${pageInfoText})` : baseHeading;
     const filterTxt = getCalExportFilterStatusText();
-    const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  ${filterTxt}（計${items.length}件 / ${activeDaysCount}日）`;
+    const validItems = items.filter(it => it && !it.isExcluded);
+    const exclCnt = items.length - validItems.length;
+    const validDaysCnt = exclCnt > 0 ? new Set(validItems.map(it => it.day)).size : activeDaysCount;
+    const countPart = exclCnt > 0
+      ? `計${validItems.length}件＋除外${exclCnt}件 / ${validDaysCnt}日`
+      : `計${items.length}件 / ${activeDaysCount}日`;
+    const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  ${filterTxt}（${countPart}）`;
     const badges = buildSummaryBadgesData(items, isDark);
     drawExportHeaderBarPt(ctx, offsetY, widthPt, headerHPt, `${month}月`, heading, subLine, badges, pal);
   }
@@ -1624,16 +1677,25 @@
               curX += 6.5;
             }
 
-            ctx.font = `${pal.titleWeight} ${chosenSpec.titleFont}px "Noto Sans JP", "Inter", sans-serif`;
-            ctx.fillStyle = pal.textMain;
+            const isExclItem = !!(it && it.isExcluded);
+            const strikeCol = hexToRgba(pal.textMuted, isDark ? 0.55 : 0.52);
+            ctx.font = `${isExclItem ? '500' : pal.titleWeight} ${chosenSpec.titleFont}px "Noto Sans JP", "Inter", sans-serif`;
+            ctx.fillStyle = isExclItem ? pal.textMuted : pal.textMain;
             if (lines.length === 1) {
               ctx.textBaseline = 'middle';
               ctx.fillText(lines[0], curX, firstLineMidY + 0.3);
+              if (isExclItem && lines[0]) {
+                drawExcludedStrikethrough(ctx, curX, firstLineMidY + 0.3, ctx.measureText(lines[0]).width, strikeCol);
+              }
             } else {
               ctx.textBaseline = 'top';
               const topPad = Math.max(1, (rowH - lines.length * chosenSpec.lineLead) / 2);
               lines.forEach((ln, lIdx) => {
-                ctx.fillText(ln, curX, itemY + topPad + lIdx * chosenSpec.lineLead);
+                const ly = itemY + topPad + lIdx * chosenSpec.lineLead;
+                ctx.fillText(ln, curX, ly);
+                if (isExclItem && ln) {
+                  drawExcludedStrikethrough(ctx, curX, ly + chosenSpec.titleFont * 0.54, ctx.measureText(ln).width, strikeCol);
+                }
               });
             }
 
@@ -1843,7 +1905,8 @@
               break;
             }
 
-            ctx.fillStyle = hexToRgba(bCol.accent, pal.itemStripAlpha);
+            const isExclItem = !!(it && it.isExcluded);
+            ctx.fillStyle = hexToRgba(bCol.accent, isExclItem ? (isDark ? 0.055 : 0.045) : pal.itemStripAlpha);
             ctx.fillRect(innerX, iy, innerW, itemH - 1.2);
             ctx.fillStyle = bCol.barColor;
             ctx.fillRect(innerX, iy, 2.2, itemH - 1.2);
@@ -1867,11 +1930,16 @@
               textY += 11.7;
             }
 
-            ctx.font = `${pal.titleWeight} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
-            ctx.fillStyle = pal.textMain;
+            const strikeCol = hexToRgba(pal.textMuted, isDark ? 0.55 : 0.52);
+            ctx.font = `${isExclItem ? '500' : pal.titleWeight} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
+            ctx.fillStyle = isExclItem ? pal.textMuted : pal.textMain;
             ctx.textBaseline = 'top';
             wrappedLines.forEach((ln, lIdx) => {
-              ctx.fillText(ln, innerX + 5.2, textY + lIdx * lineLead);
+              const ly = textY + lIdx * lineLead;
+              ctx.fillText(ln, innerX + 5.2, ly);
+              if (isExclItem && ln) {
+                drawExcludedStrikethrough(ctx, innerX + 5.2, ly + titlePt * 0.54, ctx.measureText(ln).width, strikeCol);
+              }
             });
 
             iy += itemH + 1.0;
@@ -1899,7 +1967,8 @@
             const barH = Math.max(6.5, slotH - gapV);
             const midY = iy + barH / 2;
 
-            ctx.fillStyle = hexToRgba(bCol.accent, pal.itemStripAlpha);
+            const isExclItem = !!(it && it.isExcluded);
+            ctx.fillStyle = hexToRgba(bCol.accent, isExclItem ? (isDark ? 0.055 : 0.045) : pal.itemStripAlpha);
             ctx.fillRect(innerX, iy, innerW, barH);
             ctx.fillStyle = bCol.barColor;
             ctx.fillRect(innerX, iy, 2.0, barH);
@@ -1927,10 +1996,14 @@
             const cleanT = typeof cleanSingleLineField === 'function'
               ? cleanSingleLineField(it.title || '(無題)')
               : String(it.title || '(無題)').trim();
-            ctx.font = `${pal.titleWeight} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
-            ctx.fillStyle = pal.textMain;
+            ctx.font = `${isExclItem ? '500' : pal.titleWeight} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
+            ctx.fillStyle = isExclItem ? pal.textMuted : pal.textMain;
             ctx.textBaseline = 'middle';
-            ctx.fillText(truncateCanvasText(ctx, cleanT, Math.max(14, innerX + innerW - cx - 1.5)), cx, midY + 0.3);
+            const dispOneLineT = truncateCanvasText(ctx, cleanT, Math.max(14, innerX + innerW - cx - 1.5));
+            ctx.fillText(dispOneLineT, cx, midY + 0.3);
+            if (isExclItem && dispOneLineT) {
+              drawExcludedStrikethrough(ctx, cx, midY + 0.3, ctx.measureText(dispOneLineT).width, hexToRgba(pal.textMuted, isDark ? 0.55 : 0.52));
+            }
 
             iy += slotH;
           }
@@ -2051,14 +2124,19 @@
 
   function buildSingleMonthExportText(year, month, items) {
     const mm = String(month).padStart(2, '0');
-    const activeDaySet = new Set(items.map(it => it.day));
+    const validItems = items.filter(it => it && !it.isExcluded);
+    const exclCnt = items.length - validItems.length;
+    const validDaySet = new Set(validItems.map(it => it.day));
     const heading = `${year}年${month}月 ${getEffectiveHeadingText()}`;
     const lines = [heading];
 
     if (calExpOpts.summary) {
       const badges = buildSummaryBadgesData(items, false);
       const sumParts = badges.map(b => `${b.rawLabel}:${b.count}`);
-      lines.push(`計${items.length}件（活動日:${activeDaySet.size}日）${sumParts.length ? ` ／ ${sumParts.join(' · ')}` : ''}`);
+      const cntHead = exclCnt > 0
+        ? `計${validItems.length}件＋除外${exclCnt}件（活動日:${validDaySet.size}日）`
+        : `計${items.length}件（活動日:${validDaySet.size}日）`;
+      lines.push(`${cntHead}${sumParts.length ? ` ／ ${sumParts.join(' · ')}` : ''}`);
     }
     lines.push('────────────────────────────────────────');
 
@@ -2067,13 +2145,17 @@
       return lines.join('\n');
     }
 
+    const formatTitleWithExcl = (it) => {
+      const rawT = typeof cleanSingleLineField === 'function'
+        ? cleanSingleLineField(it.title || '(無題)')
+        : String(it.title || '(無題)').trim();
+      return it && it.isExcluded ? `(除外) ${rawT}` : rawT;
+    };
+
     const formatItemPart = (it) => {
       const tm = calExpOpts.time ? extractItemTimeHHMM(it) : '';
       const tag = calExpOpts.catTag ? `[${resolveExportBadgeColors(it, false).badgeText}]` : '';
-      const cleanT = typeof cleanSingleLineField === 'function'
-        ? cleanSingleLineField(it.title || '(無題)')
-        : String(it.title || '(無題)').trim();
-      return [tm, tag, cleanT].filter(Boolean).join(' ');
+      return [tm, tag, formatTitleWithExcl(it)].filter(Boolean).join(' ');
     };
 
     if (calExpTextFormat === 'category') {
@@ -2081,13 +2163,15 @@
       cats.forEach(c => {
         const sub = items.filter(it => it.baseCat === c.key);
         if (!sub.length) return;
-        lines.push(`\n■ ${c.label}（${sub.length}件）`);
+        const subExcl = sub.filter(it => it.isExcluded).length;
+        const subValid = sub.length - subExcl;
+        const subCntLbl = subExcl > 0 ? `${subValid}件＋除外${subExcl}件` : `${sub.length}件`;
+        lines.push(`\n■ ${c.label}（${subCntLbl}）`);
         sub.forEach(it => {
           const dd = String(it.day).padStart(2, '0');
           const dow = DOW_JA[new Date(year, month - 1, it.day).getDay()];
           const tm = calExpOpts.time ? extractItemTimeHHMM(it) : '';
-          const cleanT = typeof cleanSingleLineField === 'function' ? cleanSingleLineField(it.title || '(無題)') : String(it.title || '');
-          lines.push(`  ${mm}/${dd}(${dow})${tm ? ` ${tm}` : ''}  ${cleanT}`);
+          lines.push(`  ${mm}/${dd}(${dow})${tm ? ` ${tm}` : ''}  ${formatTitleWithExcl(it)}`);
         });
       });
       return lines.join('\n');
@@ -2118,8 +2202,7 @@
       const dow = DOW_JA[new Date(year, month - 1, it.day).getDay()];
       const tm = calExpOpts.time ? (extractItemTimeHHMM(it) || '--:--') : '';
       const tag = calExpOpts.catTag ? `[${resolveExportBadgeColors(it, false).badgeText}]` : '';
-      const cleanT = typeof cleanSingleLineField === 'function' ? cleanSingleLineField(it.title || '(無題)') : String(it.title || '');
-      lines.push([`${mm}/${dd}(${dow})`, tm, tag, cleanT].filter(Boolean).join(' '));
+      lines.push([`${mm}/${dd}(${dow})`, tm, tag, formatTitleWithExcl(it)].filter(Boolean).join(' '));
     });
     return lines.join('\n');
   }
@@ -2455,6 +2538,20 @@
     if (el('calExpOptTime')) el('calExpOptTime').checked = !!calExpOpts.time;
     if (el('calExpOptCatTag')) el('calExpOptCatTag').checked = !!calExpOpts.catTag;
     if (el('calExpOptSummary')) el('calExpOptSummary').checked = !!calExpOpts.summary;
+    if (el('calExpOptShowExcluded')) el('calExpOptShowExcluded').checked = !!calExpOpts.showExcluded;
+
+    const exclLbl = el('calExpOptShowExcludedLabel');
+    if (exclLbl) {
+      const months = getSortedSelectedMonths();
+      const allIncMap = getFilteredYearAllMonthsMap(calExpYear, true);
+      let availExclCnt = 0;
+      months.forEach(m => {
+        (allIncMap.get(m) || []).forEach(it => {
+          if (it && it.isExcluded) availExclCnt += 1;
+        });
+      });
+      exclLbl.textContent = availExclCnt > 0 ? `エラー・除外も表示 (${availExclCnt})` : 'エラー・除外も表示';
+    }
   }
 
   function renderPreviewPagesIntoDOM(pageSpecs) {
@@ -2502,13 +2599,20 @@
   window.renderCalExportOutput = function () {
     const months = getSortedSelectedMonths();
     const byMonthMap = getFilteredYearAllMonthsMap(calExpYear);
-    let totalItems = 0;
-    let totalActiveDays = 0;
+    let totalValidItems = 0;
+    let totalExclItems = 0;
+    let totalValidDays = 0;
     months.forEach(m => {
       const arr = byMonthMap.get(m) || [];
-      totalItems += arr.length;
-      totalActiveDays += new Set(arr.map(it => it.day)).size;
+      const validArr = arr.filter(it => it && !it.isExcluded);
+      totalValidItems += validArr.length;
+      totalExclItems += (arr.length - validArr.length);
+      totalValidDays += new Set(validArr.map(it => it.day)).size;
     });
+
+    const baseCntTxt = totalExclItems > 0
+      ? `${totalValidItems}件＋除外${totalExclItems}件（${totalValidDays}日）`
+      : `${totalValidItems}件（${totalValidDays}日）`;
 
     const statusBadge = el('calExpFilterStatusBadge');
     if (statusBadge) statusBadge.textContent = getCalExportFilterStatusText();
@@ -2524,13 +2628,13 @@
       const cntEl = el('calExpItemCountText');
       if (cntEl) {
         cntEl.textContent = pageSpecs.length >= 2
-          ? `${totalItems}件（${totalActiveDays}日）· 全${pageSpecs.length}枚`
-          : `${totalItems}件（${totalActiveDays}日）`;
+          ? `${baseCntTxt} · 全${pageSpecs.length}枚`
+          : baseCntTxt;
       }
     } else {
       syncCalExportControlsUI(byMonthMap, 1);
       const cntEl = el('calExpItemCountText');
-      if (cntEl) cntEl.textContent = `${totalItems}件（${totalActiveDays}日）`;
+      if (cntEl) cntEl.textContent = baseCntTxt;
       const ta = el('calExportTextarea');
       if (ta) ta.value = buildFullBatchExportText();
     }
