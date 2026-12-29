@@ -2505,3 +2505,19 @@ html.dark #unusedThumbCountBadge {
   border-color: rgba(244, 63, 94, 0.42) !important;
   color: #fda4af !important;
 }
+
+/* 重複URLアラート（Dark対応） */
+html.dark #editFieldUrlDupAlert,
+html.dark #editFieldRelUrlDupAlert,
+html.dark #editFieldRecUrlDupAlert {
+  background-color: rgba(120, 53, 15, 0.28) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  color: #fde68a !important;
+}
+html.dark #editFieldUrlDupAlert button,
+html.dark #editFieldRelUrlDupAlert button,
+html.dark #editFieldRecUrlDupAlert button {
+  background-color: #1f172f !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+  color: #fef3c7 !important;
+}
