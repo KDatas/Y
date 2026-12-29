@@ -219,10 +219,10 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div id="finderKindTabsBar" class="seg-wrap">
                 <button type="button" id="finderKindTab-stream" onclick="setFinderKind('stream')" class="seg-btn-on">Streaming</button>
+                <button type="button" id="finderKindTab-setlist" onclick="setFinderKind('setlist')" class="seg-btn-off">Setlist</button>
+                <button type="button" id="finderKindTab-event" onclick="setFinderKind('event')" class="seg-btn-off">Event</button>
                 <button type="button" id="finderKindTab-full" onclick="setFinderKind('full')" class="seg-btn-off">Full</button>
                 <button type="button" id="finderKindTab-short" onclick="setFinderKind('short')" class="seg-btn-off">Short</button>
-                <button type="button" id="finderKindTab-event" onclick="setFinderKind('event')" class="seg-btn-off">Event</button>
-                <button type="button" id="finderKindTab-setlist" onclick="setFinderKind('setlist')" class="seg-btn-off">Setlist</button>
                 <button type="button" id="finderKindTab-release" onclick="setFinderKind('release')" class="seg-btn-off">Release</button>
                 <button type="button" id="finderKindTab-youtube" onclick="setFinderKind('youtube')" class="seg-btn-off">Youtube</button>
                 <button type="button" id="finderKindTab-record" onclick="setFinderKind('record')" class="seg-btn-off">Record</button>
@@ -443,10 +443,10 @@
           <div id="createKindTabsWrap" class="px-4 py-2.5 border-b border-slate-100 shrink-0">
             <div id="createKindTabsBar" class="seg-wrap">
               <button type="button" id="createKindTab-stream" onclick="switchCreateModalKind('stream')" class="seg-btn-on">Streaming</button>
+              <button type="button" id="createKindTab-setlist" onclick="switchCreateModalKind('setlist')" class="seg-btn-off">Setlist</button>
+              <button type="button" id="createKindTab-event" onclick="switchCreateModalKind('event')" class="seg-btn-off">Event</button>
               <button type="button" id="createKindTab-full" onclick="switchCreateModalKind('full')" class="seg-btn-off">Full</button>
               <button type="button" id="createKindTab-short" onclick="switchCreateModalKind('short')" class="seg-btn-off">Short</button>
-              <button type="button" id="createKindTab-event" onclick="switchCreateModalKind('event')" class="seg-btn-off">Event</button>
-              <button type="button" id="createKindTab-setlist" onclick="switchCreateModalKind('setlist')" class="seg-btn-off">Setlist</button>
               <button type="button" id="createKindTab-release" onclick="switchCreateModalKind('release')" class="seg-btn-off">Release</button>
               <button type="button" id="createKindTab-youtube" onclick="switchCreateModalKind('youtube')" class="seg-btn-off">Youtube</button>
               <button type="button" id="createKindTab-record" onclick="switchCreateModalKind('record')" class="seg-btn-off">Record</button>

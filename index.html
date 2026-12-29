@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229124200" />
+  <meta name="app-build-version" content="20261229130103" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229124200';
+    window.__APP_BUILD_VERSION__ = '20261229130103';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229124200" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229130103" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -221,14 +221,6 @@
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
           <span>カレンダー</span>
         </button>
-        <button type="button" id="tabBtn-event" onclick="switchTab('event')" class="nav-tab-off">
-          <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span>イベント</span>
-        </button>
-        <button type="button" id="tabBtn-music" onclick="switchTab('music')" class="nav-tab-off" title="歌ってみた・カバー曲・オリジナルMV">
-          <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-          <span>動画</span>
-        </button>
         <button type="button" id="tabBtn-streaming" onclick="switchTab('streaming')" class="nav-tab-off">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>
           <span>配信</span>
@@ -236,6 +228,14 @@
         <button type="button" id="tabBtn-singing" onclick="switchTab('singing')" class="nav-tab-off">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
           <span>セットリスト</span>
+        </button>
+        <button type="button" id="tabBtn-event" onclick="switchTab('event')" class="nav-tab-off">
+          <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>イベント</span>
+        </button>
+        <button type="button" id="tabBtn-music" onclick="switchTab('music')" class="nav-tab-off" title="歌ってみた・カバー曲・オリジナルMV">
+          <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          <span>動画</span>
         </button>
         <button type="button" id="tabBtn-release" onclick="switchTab('release')" class="nav-tab-off">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/></svg>
@@ -304,11 +304,11 @@
           <span class="text-[11px] font-bold text-slate-500">スタイル項目：</span>
           <div class="seg-wrap-sm">
             <button type="button" id="histMetricBtn-hours" onclick="selectOverviewHistoryCategory('hours')" class="seg-sm-on">配信時間</button>
+            <button type="button" id="histMetricBtn-songs" onclick="selectOverviewHistoryCategory('songs')" class="seg-sm-off">歌唱曲数</button>
+            <button type="button" id="histMetricBtn-events" onclick="selectOverviewHistoryCategory('events')" class="seg-sm-off">イベント</button>
             <button type="button" id="histMetricBtn-full" onclick="selectOverviewHistoryCategory('full')" class="seg-sm-off">Full動画</button>
             <button type="button" id="histMetricBtn-short" onclick="selectOverviewHistoryCategory('short')" class="seg-sm-off">Short動画</button>
-            <button type="button" id="histMetricBtn-events" onclick="selectOverviewHistoryCategory('events')" class="seg-sm-off">イベント</button>
             <button type="button" id="histMetricBtn-collab" onclick="selectOverviewHistoryCategory('collab')" class="seg-sm-off">コラボ</button>
-            <button type="button" id="histMetricBtn-songs" onclick="selectOverviewHistoryCategory('songs')" class="seg-sm-off">歌唱曲数</button>
           </div>
         </div>
       </div>
@@ -406,11 +406,11 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <div class="seg-wrap-sm">
                   <button type="button" id="cmpMetricBtn-hours" onclick="selectArchiveCategory('hours')" class="seg-sm-on">配信時間</button>
+                  <button type="button" id="cmpMetricBtn-songs" onclick="selectArchiveCategory('songs')" class="seg-sm-off">歌唱曲数</button>
+                  <button type="button" id="cmpMetricBtn-events" onclick="selectArchiveCategory('events')" class="seg-sm-off">イベント</button>
                   <button type="button" id="cmpMetricBtn-full" onclick="selectArchiveCategory('full')" class="seg-sm-off">Full動画</button>
                   <button type="button" id="cmpMetricBtn-short" onclick="selectArchiveCategory('short')" class="seg-sm-off">Short動画</button>
-                  <button type="button" id="cmpMetricBtn-events" onclick="selectArchiveCategory('events')" class="seg-sm-off">イベント</button>
                   <button type="button" id="cmpMetricBtn-collab" onclick="selectArchiveCategory('collab')" class="seg-sm-off">コラボ</button>
-                  <button type="button" id="cmpMetricBtn-songs" onclick="selectArchiveCategory('songs')" class="seg-sm-off">歌唱曲数</button>
                 </div>
                 <div class="seg-wrap-sm">
                   <button type="button" id="cmpModeBtn-monthly" onclick="setArchiveCompareMode('monthly')" class="seg-sm-on">月別</button>
@@ -1539,10 +1539,10 @@
       <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
         <div id="loadedFilesStatus" class="flex flex-wrap gap-1.5 text-[11px]">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Streaming</span><span class="font-mono">未読込</span></span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Song</span><span class="font-mono">未読込</span></span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Short</span><span class="font-mono">未読込</span></span>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Setlist</span><span class="font-mono">未読込</span></span>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Event</span><span class="font-mono">未読込</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Song</span><span class="font-mono">未読込</span></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] loaded-chip-idle font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Short</span><span class="font-mono">未読込</span></span>
         </div>
         <span id="autoSaveStatus" class="text-[11px] text-emerald-600 font-semibold"></span>
       </div>
@@ -1846,7 +1846,7 @@
     <div class="qs-modal-panel bg-white rounded-xl max-w-2xl w-full max-h-[82vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden">
       <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
         <svg class="w-4 h-4 text-purple-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
-        <input id="quickSearchInput" type="text" autocomplete="off" oninput="onQuickSearchInput()" onkeydown="onQuickSearchKeyDown(event)" placeholder="配信・動画・セトリ・イベント・リリース・Recordを横断検索..." class="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+        <input id="quickSearchInput" type="text" autocomplete="off" oninput="onQuickSearchInput()" onkeydown="onQuickSearchKeyDown(event)" placeholder="配信・セトリ・イベント・動画・リリース・Recordを横断検索..." class="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none" />
         <button type="button" id="quickSearchClearBtn" onclick="clearQuickSearchInput()" class="hidden px-1.5 py-0.5 rounded text-slate-400 hover:text-purple-700 text-xs font-bold cursor-pointer" title="入力をクリア">×</button>
         <button type="button" onclick="closeQuickSearchModal()" class="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-mono font-bold text-slate-500 cursor-pointer shrink-0" title="閉じる (Esc)">ESC</button>
       </div>
@@ -1885,30 +1885,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229124200"></script>
-  <script src="./js/charts.js?v=20261229124200"></script>
-  <script src="./js/sample-data.js?v=20261229124200"></script>
-  <script src="./js/store.js?v=20261229124200"></script>
-  <script src="./js/parser.js?v=20261229124200"></script>
-  <script src="./js/core.js?v=20261229124200"></script>
-  <script src="./js/tabs/overview.js?v=20261229124200"></script>
-  <script src="./js/tabs/event.js?v=20261229124200"></script>
-  <script src="./js/tabs/music.js?v=20261229124200"></script>
-  <script src="./js/tabs/streaming.js?v=20261229124200"></script>
-  <script src="./js/tabs/singing.js?v=20261229124200"></script>
-  <script src="./js/tabs/release.js?v=20261229124200"></script>
-  <script src="./js/tabs/youtube.js?v=20261229124200"></script>
-  <script src="./js/tabs/archive.js?v=20261229124200"></script>
-  <script src="./js/modals.js?v=20261229124200"></script>
-  <script src="./js/tabs/calendar.js?v=20261229124200"></script>
-  <script src="./js/tabs/explorer.js?v=20261229124200"></script>
-  <script src="./js/wrapped.js?v=20261229124200"></script>
-  <script src="./js/wrapped-workload.js?v=20261229124200"></script>
-  <script src="./js/cal-export.js?v=20261229124200"></script>
-  <script src="./js/main.js?v=20261229124200"></script>
-  <script src="./js/stream-series.js?v=20261229124200"></script>
-  <script src="./js/create-entry.js?v=20261229124200"></script>
-  <script src="./js/router.js?v=20261229124200"></script>
+  <script src="./js/config.js?v=20261229130103"></script>
+  <script src="./js/charts.js?v=20261229130103"></script>
+  <script src="./js/sample-data.js?v=20261229130103"></script>
+  <script src="./js/store.js?v=20261229130103"></script>
+  <script src="./js/parser.js?v=20261229130103"></script>
+  <script src="./js/core.js?v=20261229130103"></script>
+  <script src="./js/tabs/overview.js?v=20261229130103"></script>
+  <script src="./js/tabs/event.js?v=20261229130103"></script>
+  <script src="./js/tabs/music.js?v=20261229130103"></script>
+  <script src="./js/tabs/streaming.js?v=20261229130103"></script>
+  <script src="./js/tabs/singing.js?v=20261229130103"></script>
+  <script src="./js/tabs/release.js?v=20261229130103"></script>
+  <script src="./js/tabs/youtube.js?v=20261229130103"></script>
+  <script src="./js/tabs/archive.js?v=20261229130103"></script>
+  <script src="./js/modals.js?v=20261229130103"></script>
+  <script src="./js/tabs/calendar.js?v=20261229130103"></script>
+  <script src="./js/tabs/explorer.js?v=20261229130103"></script>
+  <script src="./js/wrapped.js?v=20261229130103"></script>
+  <script src="./js/wrapped-workload.js?v=20261229130103"></script>
+  <script src="./js/cal-export.js?v=20261229130103"></script>
+  <script src="./js/main.js?v=20261229130103"></script>
+  <script src="./js/stream-series.js?v=20261229130103"></script>
+  <script src="./js/create-entry.js?v=20261229130103"></script>
+  <script src="./js/router.js?v=20261229130103"></script>
   <script>
     (function () {
       try {

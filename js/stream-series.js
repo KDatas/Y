@@ -1254,6 +1254,23 @@ function enhanceStreamDomWithArchiveLinks() {
         chip.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>メンテ・備考</span><span class="font-mono font-normal opacity-80">読込済 (${cnt})</span>`;
         wrap.appendChild(chip);
       }
+      if (wrap && wrap.children.length > 1) {
+        const chipRank = (node) => {
+          const t = String(node.textContent || '');
+          if (/Streaming|配信/i.test(t)) return 1;
+          if (/Setlist|セットリスト/i.test(t)) return 2;
+          if (/Event|イベント/i.test(t)) return 3;
+          if (/Song|Full/i.test(t)) return 4;
+          if (/Short/i.test(t)) return 5;
+          if (/Release|リリース/i.test(t)) return 6;
+          if (/Youtube/i.test(t)) return 7;
+          if (/Record/i.test(t)) return 8;
+          if (/メンテ|備考/.test(t)) return 9;
+          return 99;
+        };
+        const sortedChips = Array.from(wrap.children).sort((a, b) => chipRank(a) - chipRank(b));
+        sortedChips.forEach(ch => wrap.appendChild(ch));
+      }
       return res;
     };
     wrappedUpdateStatus.__noticeHooked = true;
@@ -2700,9 +2717,9 @@ function clearAllSetlistTypeOptions() {
   const QS_CATEGORIES = [
     { key: 'all',     label: 'すべて' },
     { key: 'stream',  label: '配信' },
-    { key: 'video',   label: '動画' },
     { key: 'setlist', label: 'セトリ' },
     { key: 'event',   label: 'イベント' },
+    { key: 'video',   label: '動画' },
     { key: 'release', label: 'リリース' },
     { key: 'record',  label: 'Record' }
   ];
@@ -3441,6 +3458,39 @@ function clearAllSetlistTypeOptions() {
         }
       });
     });
+
+    // KPIと同じ並び（年度 → 総配信時間 → 1回平均 → 歌唱曲数 → イベント* → Full動画 → Short動画）に列順を整列
+    const tbl = wrap.querySelector('table');
+    const headRow = tbl && tbl.querySelector('thead tr');
+    if (tbl && headRow && headRow.children.length >= 5) {
+      const ths = Array.from(headRow.children);
+      const getColPriority = (th, origIdx) => {
+        const txt = String(th.textContent || '').replace(/\s+/g, '');
+        if (/^年度|^年$/.test(txt)) return 0;
+        if (/配信回数/.test(txt)) return 1;
+        if (/総配信時間|配信時間/.test(txt)) return 2;
+        if (/1回平均|平均/.test(txt)) return 3;
+        if (/歌唱曲数|歌枠|セットリスト/.test(txt)) return 4;
+        if (/イベント/.test(txt)) return 5;
+        if (/Full/i.test(txt)) return 6;
+        if (/Short/i.test(txt)) return 7;
+        if (/コラボ/.test(txt)) return 8;
+        return 20 + origIdx;
+      };
+      const colOrder = ths
+        .map((th, idx) => ({ idx, prio: getColPriority(th, idx) }))
+        .sort((a, b) => (a.prio - b.prio) || (a.idx - b.idx))
+        .map(x => x.idx);
+
+      const isChanged = colOrder.some((srcIdx, dstIdx) => srcIdx !== dstIdx);
+      if (isChanged) {
+        tbl.querySelectorAll('tr').forEach(tr => {
+          if (tr.children.length !== ths.length) return;
+          const cells = Array.from(tr.children);
+          colOrder.forEach(srcIdx => tr.appendChild(cells[srcIdx]));
+        });
+      }
+    }
   }
 
   function isSelfPersonName(name) {
@@ -3710,11 +3760,7 @@ function clearAllSetlistTypeOptions() {
     events.forEach(e => registerCollab(typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : splitPersonNames(e.collab || ''), 'イベント'));
     releases.forEach(rel => registerCollab(typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [], 'Release'));
     ytVids.forEach(v => registerCollab(typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || ''), 'YouTube'));
-    allSessionsMap.forEach(sess => {
-      const sessPartners = new Set();
-      sess.rows.forEach(r => splitPersonNames(r.collab || '').forEach(p => { if (!isSelfPersonName(p)) sessPartners.add(cleanSingleLineField(p)); }));
-      registerCollab(Array.from(sessPartners), 'セトリ');
-    });
+    // Setlist のコラボは配信（歌枠）やイベント（Live）と重複するため年度比較では集計しない
 
     const priorCollabs = new Set();
     const addPriorNames = (arr) => (arr || []).forEach(n => { const c = cleanSingleLineField(n); if (!isSelfPersonName(c)) priorCollabs.add(c); });
@@ -3724,7 +3770,6 @@ function clearAllSetlistTypeOptions() {
     (appData.events || []).forEach(e => { if (e && Number(e.year) < y && !e.isExcluded) addPriorNames(typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : splitPersonNames(e.collab || '')); });
     (appData.releases || []).forEach(rel => { if (rel && Number(rel.year) < y && !rel.isExcluded) addPriorNames(typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : []); });
     (appData.youtubeVideos || []).forEach(v => { if (v && Number(v.year) < y && !v.isExcluded) addPriorNames(typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || '')); });
-    (appData.setlist || []).forEach(r => { if (r && Number(r.year) < y && !(typeof isSetlistRowExcluded === 'function' ? isSetlistRowExcluded(r) : r.isExcluded)) addPriorNames(splitPersonNames(r.collab || '')); });
 
     return {
       year: y,
@@ -3864,16 +3909,6 @@ function clearAllSetlistTypeOptions() {
           actB: "openArcInsightDrill('all_streams', 'B')"
         },
         {
-          label: '動画投稿テンポ',
-          valA: stA.videoIntervalDays !== null ? `${stA.videoIntervalDays.toFixed(1)}日に1本` : '投稿なし',
-          subA: stA.fullIntervalDays !== null ? `Full: ${stA.fullIntervalDays.toFixed(1)}日おき` : 'Full: 0本',
-          valB: stB.videoIntervalDays !== null ? `${stB.videoIntervalDays.toFixed(1)}日に1本` : '投稿なし',
-          subB: stB.fullIntervalDays !== null ? `Full: ${stB.fullIntervalDays.toFixed(1)}日おき` : 'Full: 0本',
-          diffHtml: vidDiffHtml,
-          actA: "openArcInsightDrill('videos', 'A')",
-          actB: "openArcInsightDrill('videos', 'B')"
-        },
-        {
           label: '歌枠1回あたり曲数',
           valA: stA.avgSongsPerSingingStream !== null ? `${stA.avgSongsPerSingingStream.toFixed(1)}曲/枠` : (stA.hasSetlistRecord ? '-' : '未記録'),
           subA: stA.singSessionCnt > 0 ? `歌枠セトリ ${stA.singSessionCnt}枠` : '対象枠なし',
@@ -3882,6 +3917,16 @@ function clearAllSetlistTypeOptions() {
           diffHtml: singDiffHtml,
           actA: stA.singSessionCnt > 0 ? "openArcInsightDrill('sing_sessions', 'A')" : '',
           actB: stB.singSessionCnt > 0 ? "openArcInsightDrill('sing_sessions', 'B')" : ''
+        },
+        {
+          label: '動画投稿テンポ',
+          valA: stA.videoIntervalDays !== null ? `${stA.videoIntervalDays.toFixed(1)}日に1本` : '投稿なし',
+          subA: stA.fullIntervalDays !== null ? `Full: ${stA.fullIntervalDays.toFixed(1)}日おき` : 'Full: 0本',
+          valB: stB.videoIntervalDays !== null ? `${stB.videoIntervalDays.toFixed(1)}日に1本` : '投稿なし',
+          subB: stB.fullIntervalDays !== null ? `Full: ${stB.fullIntervalDays.toFixed(1)}日おき` : 'Full: 0本',
+          diffHtml: vidDiffHtml,
+          actA: "openArcInsightDrill('videos', 'A')",
+          actB: "openArcInsightDrill('videos', 'B')"
         },
         {
           label: 'マルチ稼働日 (1日2件+)',
@@ -4261,5 +4306,291 @@ function clearAllSetlistTypeOptions() {
   attachArchiveEnhancementHooks();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attachArchiveEnhancementHooks, { once: true });
+  }
+})();
+
+// =========================================================================
+// 年度比較・歴代推移のKPI順整列 ＆ コラボ集計からのSetlist重複除外 (v172)
+// - Setlist（歌枠・LIVE）のコラボは配信やイベント(Live)と重複するため、年度比較・歴代推移のコラボから除外
+// - 活動バランス(レーダーチャート)の軸順もKPI順（配信時間→歌唱曲数→イベント→Full動画→Short動画→コラボ）に統一
+// =========================================================================
+(function bindArchiveKpiOrderAndNoSetlistCollab() {
+  const KPI_METRIC_KEY_ORDER = ['hours', 'songs', 'events', 'full', 'short', 'collab'];
+  const ARCHIVE_CHART_CANVAS_IDS = new Set([
+    'chartArchiveRadar',
+    'chartArchiveCompare',
+    'chartStyleComparePair',
+    'chartStyleYearlyTrend'
+  ]);
+
+  let _maskDepth = 0;
+  let _savedRealSetlist = null;
+
+  function reorderArchiveMetricMetaKeysInPlace() {
+    if (typeof ARCHIVE_METRIC_META !== 'object' || !ARCHIVE_METRIC_META) return;
+    const curKeys = Object.keys(ARCHIVE_METRIC_META);
+    const ordered = [
+      ...KPI_METRIC_KEY_ORDER.filter(k => Object.prototype.hasOwnProperty.call(ARCHIVE_METRIC_META, k)),
+      ...curKeys.filter(k => !KPI_METRIC_KEY_ORDER.includes(k))
+    ];
+    const changed = ordered.some((k, idx) => curKeys[idx] !== k);
+    if (!changed) return;
+    const snap = {};
+    ordered.forEach(k => {
+      snap[k] = ARCHIVE_METRIC_META[k];
+      delete ARCHIVE_METRIC_META[k];
+    });
+    ordered.forEach(k => {
+      ARCHIVE_METRIC_META[k] = snap[k];
+    });
+  }
+
+  function runWithSetlistCollabCleared(fn, thisArg, args) {
+    if (typeof appData === 'undefined' || !appData || !Array.isArray(appData.setlist)) {
+      return fn.apply(thisArg, args);
+    }
+    if (_maskDepth === 0) {
+      _savedRealSetlist = appData.setlist;
+      // 歌唱曲数（曲数・形態・フル/ワンコーラス）は完全に保ったまま、collab のみ空にしてコラボ重複集計を防止
+      appData.setlist = _savedRealSetlist.map(r => (r && r.collab) ? { ...r, collab: '' } : r);
+    }
+    _maskDepth += 1;
+    try {
+      return fn.apply(thisArg, args);
+    } finally {
+      _maskDepth -= 1;
+      if (_maskDepth === 0 && _savedRealSetlist) {
+        appData.setlist = _savedRealSetlist;
+        _savedRealSetlist = null;
+      }
+    }
+  }
+
+  function wrapFnWithNoSetlistCollab(fnName) {
+    if (typeof window[fnName] !== 'function' || window[fnName].__v172NoSlCollabWrapped) return;
+    const orig = window[fnName];
+    const wrapped = function () {
+      reorderArchiveMetricMetaKeysInPlace();
+      return runWithSetlistCollabCleared(orig, this, arguments);
+    };
+    wrapped.__v172NoSlCollabWrapped = true;
+    // 既存のカスタムフラグを引き継ぐ
+    Object.keys(orig).forEach(k => {
+      if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+    });
+    window[fnName] = wrapped;
+  }
+
+  function discoverAndWrapArchiveCollabGlobals() {
+    reorderArchiveMetricMetaKeysInPlace();
+
+    // 1) archive.js の主要公開エントリ関数をラップ
+    [
+      'renderArchiveSection',
+      'selectArchiveCategory',
+      'setArchiveCompareMode',
+      'setStyleShiftMode',
+      'setStyleShiftUnitMode',
+      'setRadarScaleMode',
+      'onArchiveYearPairChange'
+    ].forEach(wrapFnWithNoSetlistCollab);
+
+    // 2) archive.js 内のコラボ収集・コラボ詳細モーダル描画・モーダル内ソート関数を自動検出してラップ
+    //    （「コラボ・共演一覧」「イベント共演」等を含み、インデックス(explorer)ではないトップレベル関数）
+    let propNames = [];
+    try {
+      propNames = Object.getOwnPropertyNames(window);
+    } catch (e) {
+      propNames = Object.keys(window);
+    }
+
+    propNames.forEach(name => {
+      if (!name || /^(?:webkit|moz|ms|on[a-z])/.test(name)) return;
+      if (/Explorer|QuickSearch|CalExp|AutoCal|Wrapped|CreateModal|EditModal|Finder/i.test(name)) return;
+      let val;
+      try { val = window[name]; } catch (e) { return; }
+      if (typeof val !== 'function' || val.__v172NoSlCollabWrapped) return;
+
+      let src = '';
+      try { src = Function.prototype.toString.call(val); } catch (e) { return; }
+      if (!src || src.includes('[native code]') || src.includes('__v172NoSlCollabWrapped')) return;
+      if (src.includes('expDetailPane') || src.includes('explorerCollabFilter') || src.includes('bindArchiveKpiOrderAndNoSetlistCollab')) return;
+
+      const isArchiveCollabFn =
+        src.includes('コラボ・共演一覧') ||
+        src.includes('イベント共演') ||
+        (src.includes('歌枠・LIVE') && (src.includes('appData.setlist') || src.includes('コラボ歌唱') || src.includes('detailModal')));
+
+      if (isArchiveCollabFn) {
+        wrapFnWithNoSetlistCollab(name);
+      } else if (
+        // 歌唱曲数（songs）専用のスタイル内訳描画関数が別関数として存在し、ソロ/コラボ歌唱内訳を描画する場合は本来のsetlistを参照可能にする
+        /Style/i.test(name) &&
+        (src.includes('chartStyleComparePair') || src.includes('chartStyleYearlyTrend')) &&
+        !val.__v172SongsStyleRestorer
+      ) {
+        const origStyleFn = val;
+        const styleRestorer = function () {
+          const isSongsCollabSub =
+            typeof archiveSelectedMetric !== 'undefined' &&
+            archiveSelectedMetric === 'songs' &&
+            typeof styleShiftMode !== 'undefined' &&
+            /collab|コラボ|solo|ソロ/i.test(String(styleShiftMode || ''));
+          if (isSongsCollabSub && _maskDepth > 0 && _savedRealSetlist) {
+            const curMasked = appData.setlist;
+            appData.setlist = _savedRealSetlist;
+            try {
+              return origStyleFn.apply(this, arguments);
+            } finally {
+              appData.setlist = curMasked;
+            }
+          }
+          return origStyleFn.apply(this, arguments);
+        };
+        styleRestorer.__v172SongsStyleRestorer = true;
+        window[name] = styleRestorer;
+      }
+    });
+  }
+
+  function getRadarLabelKpiRank(rawLabel) {
+    const s = String(Array.isArray(rawLabel) ? rawLabel.join(' ') : (rawLabel || '')).replace(/\s+/g, '');
+    if (/配信時間|配信/.test(s)) return 0;
+    if (/歌唱曲数|歌枠|セットリスト/.test(s)) return 1;
+    if (/イベント/.test(s)) return 2;
+    if (/Full/i.test(s)) return 3;
+    if (/Short/i.test(s)) return 4;
+    if (/コラボ/.test(s)) return 5;
+    return 99;
+  }
+
+  function permuteRadarChartToKpiOrder(config) {
+    if (!config || !config.data || !Array.isArray(config.data.labels)) return;
+    const labels = config.data.labels;
+    const n = labels.length;
+    if (n < 5) return;
+
+    const perm = labels
+      .map((lbl, oldIdx) => ({ oldIdx, rank: getRadarLabelKpiRank(lbl) }))
+      .sort((a, b) => (a.rank - b.rank) || (a.oldIdx - b.oldIdx))
+      .map(x => x.oldIdx);
+
+    const isMoved = perm.some((oldIdx, newIdx) => oldIdx !== newIdx);
+    if (!isMoved) return;
+
+    config.data.labels = perm.map(i => labels[i]);
+    (config.data.datasets || []).forEach(ds => {
+      if (!ds || typeof ds !== 'object') return;
+      Object.keys(ds).forEach(prop => {
+        if (Array.isArray(ds[prop]) && ds[prop].length === n) {
+          const origArr = ds[prop];
+          ds[prop] = perm.map(i => origArr[i]);
+        }
+      });
+    });
+
+    if (config.options && typeof config.options.onClick === 'function' && !config.options.onClick.__v172RadarPermuted) {
+      const origClick = config.options.onClick;
+      const permutedClick = function (evt, elements, chart) {
+        const mappedEls = Array.isArray(elements)
+          ? elements.map(el => (el && typeof el.index === 'number' && perm[el.index] !== undefined)
+              ? Object.assign(Object.create(Object.getPrototypeOf(el)), el, { index: perm[el.index] })
+              : el)
+          : elements;
+        return origClick.call(this, evt, mappedEls, chart);
+      };
+      permutedClick.__v172RadarPermuted = true;
+      config.options.onClick = permutedClick;
+    }
+
+    const cbObj = config.options && config.options.plugins && config.options.plugins.tooltip && config.options.plugins.tooltip.callbacks;
+    if (cbObj && typeof cbObj === 'object') {
+      const remapCtx = (ctx) => {
+        if (!ctx || typeof ctx.dataIndex !== 'number' || perm[ctx.dataIndex] === undefined) return ctx;
+        return Object.create(ctx, {
+          dataIndex: { value: perm[ctx.dataIndex], enumerable: true }
+        });
+      };
+      ['label', 'afterLabel', 'beforeLabel'].forEach(cbKey => {
+        if (typeof cbObj[cbKey] === 'function' && !cbObj[cbKey].__v172RadarPermuted) {
+          const origCb = cbObj[cbKey];
+          const wrappedCb = function (ctx) {
+            return origCb.call(this, remapCtx(ctx));
+          };
+          wrappedCb.__v172RadarPermuted = true;
+          cbObj[cbKey] = wrappedCb;
+        }
+      });
+    }
+  }
+
+  function attachChartAndModalCollabHooks() {
+    if (typeof window.createChart === 'function' && !window.createChart.__v172ArcCollabHooked) {
+      const origCreateChart = window.createChart;
+      const wrappedCreateChart = function (key, canvasId, config) {
+        try {
+          if (canvasId === 'chartArchiveRadar') {
+            permuteRadarChartToKpiOrder(config);
+          }
+
+          // 年度比較・歴代推移のコラボ内訳グラフから 0件の「歌枠・LIVE / Setlist」凡例を除外
+          if (
+            (canvasId === 'chartStyleComparePair' || canvasId === 'chartStyleYearlyTrend') &&
+            typeof archiveSelectedMetric !== 'undefined' &&
+            archiveSelectedMetric === 'collab' &&
+            config && config.data && Array.isArray(config.data.datasets)
+          ) {
+            config.data.datasets = config.data.datasets.filter(ds => {
+              const lbl = String((ds && ds.label) || '').trim();
+              if (!/^(歌枠・LIVE|歌枠|セットリスト|セトリ|Setlist)$/i.test(lbl)) return true;
+              const sum = (Array.isArray(ds.data) ? ds.data : []).reduce((a, v) => a + (Number(v) || 0), 0);
+              return sum > 0;
+            });
+          }
+
+          // 4つの比較・歴代グラフ上のクリック操作（詳細モーダル起動）でも Setlist コラボを集計外に保つ
+          if (ARCHIVE_CHART_CANVAS_IDS.has(canvasId) && config && config.options && typeof config.options.onClick === 'function') {
+            if (!config.options.onClick.__v172NoSlClickWrapped) {
+              const origOnClick = config.options.onClick;
+              const wrappedOnClick = function () {
+                return runWithSetlistCollabCleared(origOnClick, this, arguments);
+              };
+              wrappedOnClick.__v172NoSlClickWrapped = true;
+              config.options.onClick = wrappedOnClick;
+            }
+          }
+        } catch (e) {}
+        return origCreateChart.apply(this, arguments);
+      };
+      wrappedCreateChart.__v172ArcCollabHooked = true;
+      window.createChart = wrappedCreateChart;
+    }
+
+    // 「コラボ・共演一覧」モーダルの件数内訳テキストに「歌枠・LIVE 0」が残る場合は綺麗に整形
+    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v172CollabCountHooked) {
+      const origOpenDetail = window.openDetailModal;
+      const wrappedOpenDetail = function (title, countText, bodyHtml) {
+        let nextCount = countText;
+        if (typeof title === 'string' && title.includes('コラボ・共演') && typeof nextCount === 'string') {
+          nextCount = nextCount
+            .replace(/\s*\/\s*歌枠・LIVE\s*0(?=[)\s/])/g, '')
+            .replace(/(?<=[(])\s*歌枠・LIVE\s*0\s*\/\s*/g, '')
+            .replace(/\(\s*歌枠・LIVE\s*0\s*\)/g, '');
+        }
+        return origOpenDetail.call(this, title, nextCount, bodyHtml);
+      };
+      wrappedOpenDetail.__v172CollabCountHooked = true;
+      window.openDetailModal = wrappedOpenDetail;
+    }
+  }
+
+  discoverAndWrapArchiveCollabGlobals();
+  attachChartAndModalCollabHooks();
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => {
+      discoverAndWrapArchiveCollabGlobals();
+      attachChartAndModalCollabHooks();
+    }, { once: true });
   }
 })();

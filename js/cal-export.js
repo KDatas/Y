@@ -2786,12 +2786,13 @@
 
     // 上部ヘッダーバー描画
     const heading = `${year}年${month}月 ${getEffectiveHeadingText()} · 活動ハイライト`;
-    const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  配信 ${st.streamCount}回 (${st.durationJa}) / Full ${st.fullCount}本 / Short ${st.shortCount}本 / Event ${st.eventCount}回`;
+    const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  配信 ${st.streamCount}回 (${st.durationJa}) / 歌枠 ${st.singingCount}回 / Event ${st.eventCount}回 / Full ${st.fullCount}本 / Short ${st.shortCount}本`;
     const headerBadges = [
       st.streamCount > 0 ? { ...resolveCatThemeSpec('chat', isDark, '#6d28d9'), badgeText: `配信 ${st.streamCount}回` } : null,
+      st.singingCount > 0 ? { ...resolveCatThemeSpec('singing', isDark, ''), badgeText: `歌枠 ${st.singingCount}回` } : null,
+      st.eventCount > 0 ? { ...resolveCatThemeSpec('event', isDark, ''), badgeText: `Event ${st.eventCount}回` } : null,
       st.fullCount > 0 ? { ...resolveCatThemeSpec('full', isDark, ''), badgeText: `Full ${st.fullCount}本` } : null,
       st.shortCount > 0 ? { ...resolveCatThemeSpec('short', isDark, ''), badgeText: `Short ${st.shortCount}本` } : null,
-      st.eventCount > 0 ? { ...resolveCatThemeSpec('event', isDark, ''), badgeText: `Event ${st.eventCount}回` } : null,
       st.releaseCount > 0 ? { ...resolveCatThemeSpec('release', isDark, ''), badgeText: `Release ${st.releaseCount}作` } : null
     ].filter(Boolean);
     drawExportHeaderBarPt(ctx, 0, widthPt, headerHPt, `${month}月`, heading, subLine, headerBadges, pal);

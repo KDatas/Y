@@ -6,7 +6,7 @@
 //       スマホ「戻る」スワイプでサイトから離脱せず直前の状態へ段階的に復帰
 // =========================================================================
 (function () {
-  const VALID_TABS = ['overview', 'calendar', 'event', 'music', 'streaming', 'singing', 'release', 'youtube', 'explorer'];
+  const VALID_TABS = ['overview', 'calendar', 'streaming', 'singing', 'event', 'music', 'release', 'youtube', 'explorer'];
   const _initialBootHash = String((typeof location !== 'undefined' && location.hash) || '');
 
   let _routerBooting = true;
@@ -23,7 +23,7 @@
     return !node || node.classList.contains('hidden');
   }
 
-  const HIST_METRIC_KEYS = ['hours', 'full', 'short', 'events', 'collab', 'songs'];
+  const HIST_METRIC_KEYS = ['hours', 'songs', 'events', 'full', 'short', 'collab'];
 
   function syncOverviewHistoryMetricBtnsUI() {
     const curMetric = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? archiveSelectedMetric : 'hours';
