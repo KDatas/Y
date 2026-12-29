@@ -970,7 +970,7 @@ button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #evGalThumbOnlyBtn, #
 .mv-gallery-card > div:first-child span { border-radius: 2px !important; }
 .mv-gallery-card > div:last-child { padding: 6px 2px 4px 2px !important; }
 
-#detailModal > div, #editModal > div, #quickSearchModal > div {
+#detailModal > div, #editModal > div, #quickSearchModal > div, #unusedThumbsModal > div {
   border-radius: 6px !important;
 }
 #wrappedModal > div {
@@ -2491,4 +2491,17 @@ html.dark .hl-st-pick-row.is-selected {
   background-color: rgba(126, 34, 206, 0.24) !important;
   border-color: #9333ea !important;
   color: #f8fafc !important;
+}
+
+/* 未使用サムネイル整理モーダル（Dark対応） */
+html.dark #unusedThumbsModal .unused-thumbs-panel {
+  background-color: #161224 !important;
+  border-color: #3f3163 !important;
+  color: #f1f5f9 !important;
+}
+html.dark #unusedThumbsCountBadge,
+html.dark #unusedThumbCountBadge {
+  background-color: rgba(225, 29, 72, 0.18) !important;
+  border-color: rgba(244, 63, 94, 0.42) !important;
+  color: #fda4af !important;
 }

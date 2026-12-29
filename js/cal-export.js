@@ -2300,7 +2300,7 @@
       });
       localStorage.setItem(HL_LOCAL_STORAGE_KEY, JSON.stringify(compact));
       if (typeof saveStateToLocal === 'function' && !appData.isSample) {
-        saveStateToLocal(false);
+        saveStateToLocal(true);
       }
       if (typeof updateEmbeddedThumbCountBadge === 'function') {
         updateEmbeddedThumbCountBadge();

@@ -1001,6 +1001,655 @@ async function writeBytesToSubPath(rootDirHandle, pathParts, bytes) {
   await writable.close();
 }
 
+// -------------------------------------------------------------------------
+// 4-C. SHA-256 ハッシュ計算 ＆ data/version.json 自動更新
+// -------------------------------------------------------------------------
+function sha256HexPureJsFallback(bytes) {
+  const K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ]);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const msgLen = bytes.length;
+  const bitLenHi = Math.floor((msgLen * 8) / 0x100000000);
+  const bitLenLo = (msgLen * 8) >>> 0;
+  const padLen = ((msgLen + 9 + 63) & ~63);
+  const buf = new Uint8Array(padLen);
+  buf.set(bytes);
+  buf[msgLen] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(padLen - 8, bitLenHi, false);
+  dv.setUint32(padLen - 4, bitLenLo, false);
+
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const W = new Uint32Array(64);
+
+  for (let off = 0; off < padLen; off += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+      const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ ((~e) & g);
+      const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map(v => v.toString(16).padStart(8, '0')).join('');
+}
+
+async function computeSha256Hex(uint8Bytes) {
+  const bytes = uint8Bytes instanceof Uint8Array ? uint8Bytes : new Uint8Array(uint8Bytes);
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+    try {
+      const digestBuf = await crypto.subtle.digest('SHA-256', bytes);
+      const arr = new Uint8Array(digestBuf);
+      let hex = '';
+      for (let i = 0; i < arr.length; i++) hex += arr[i].toString(16).padStart(2, '0');
+      return hex;
+    } catch (e) {}
+  }
+  return sha256HexPureJsFallback(bytes);
+}
+
+function formatCurrentJstVersionMeta() {
+  const nowJstMs = Date.now() + 9 * 3600 * 1000;
+  const d = new Date(nowJstMs);
+  const Y = d.getUTCFullYear();
+  const M = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const D = String(d.getUTCDate()).padStart(2, '0');
+  const h = String(d.getUTCHours()).padStart(2, '0');
+  const m = String(d.getUTCMinutes()).padStart(2, '0');
+  const s = String(d.getUTCSeconds()).padStart(2, '0');
+  return {
+    stamp14: `${Y}${M}${D}${h}${m}${s}`,
+    isoJst: `${Y}-${M}-${D}T${h}:${m}:${s}+09:00`
+  };
+}
+
+async function readTextFileFromDirHandleIfPresent(rootDirHandle, pathParts) {
+  try {
+    let dir = rootDirHandle;
+    for (let i = 0; i < pathParts.length - 1; i++) {
+      dir = await dir.getDirectoryHandle(pathParts[i], { create: false });
+    }
+    const fh = await dir.getFileHandle(pathParts[pathParts.length - 1], { create: false });
+    const file = await fh.getFile();
+    return await file.text();
+  } catch (e) {
+    return '';
+  }
+}
+
+async function computeProjectCodeHashFromDirHandle(rootDirHandle) {
+  const chunks = [];
+  let totalLen = 0;
+  const enc = new TextEncoder();
+
+  async function walkCodeDir(dirHandle, relPrefix) {
+    const entries = [];
+    for await (const [name, handle] of dirHandle.entries()) {
+      entries.push([name, handle]);
+    }
+    entries.sort((a, b) => (a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0)));
+
+    for (const [name, handle] of entries) {
+      if (name.startsWith('.') || name === '_unused_thumbs' || name === 'images' || name === 'data' || name === 'node_modules') {
+        continue;
+      }
+      const rel = relPrefix ? `${relPrefix}/${name}` : name;
+      if (handle.kind === 'directory') {
+        await walkCodeDir(handle, rel);
+      } else if (handle.kind === 'file' && /\.(?:html|css|js)$/i.test(name)) {
+        const f = await handle.getFile();
+        const relBytes = enc.encode(rel);
+        const fBytes = new Uint8Array(await f.arrayBuffer());
+        chunks.push(relBytes, fBytes);
+        totalLen += relBytes.length + fBytes.length;
+      }
+    }
+  }
+
+  try {
+    await walkCodeDir(rootDirHandle, '');
+    if (!totalLen) return '';
+    const merged = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const c of chunks) {
+      merged.set(c, offset);
+      offset += c.length;
+    }
+    return (await computeSha256Hex(merged)).slice(0, 12);
+  } catch (e) {
+    return '';
+  }
+}
+
+async function buildAndWriteUpdatedVersionJson(dirHandle, dataJsonBytes) {
+  const dataHash = (await computeSha256Hex(dataJsonBytes)).slice(0, 12);
+  const jstNow = formatCurrentJstVersionMeta();
+
+  let existingVerObj = {};
+  const rawVerTxt = await readTextFileFromDirHandleIfPresent(dirHandle, ['data', 'version.json']);
+  if (rawVerTxt) {
+    try { existingVerObj = JSON.parse(rawVerTxt) || {}; } catch (e) {}
+  } else if (/^https?:$/i.test(String((typeof location !== 'undefined' && location.protocol) || ''))) {
+    try {
+      const vr = await fetch(`./data/version.json?_cb=${Date.now()}`, { cache: 'no-store' });
+      if (vr.ok) existingVerObj = (await vr.json()) || {};
+    } catch (e) {}
+  }
+
+  // index.html 側の app-build-version と一致させておくことで、データのみ更新時の不要なHTMLハードリロードを防止しつつ dataHash で即時データ更新を検知させる
+  let diskHtmlBuildVer = '';
+  const indexHtmlTxt = await readTextFileFromDirHandleIfPresent(dirHandle, ['index.html']);
+  if (indexHtmlTxt) {
+    const m = indexHtmlTxt.match(/<meta\s+name="app-build-version"\s+content="([^"]+)"/i) ||
+              indexHtmlTxt.match(/window\.__APP_BUILD_VERSION__\s*=\s*'([^']+)'/);
+    if (m && m[1]) diskHtmlBuildVer = String(m[1]).trim();
+  }
+
+  const versionStr =
+    diskHtmlBuildVer ||
+    String(existingVerObj.version || '').trim() ||
+    String((typeof window !== 'undefined' && window.__APP_BUILD_VERSION__) || '').trim() ||
+    jstNow.stamp14;
+
+  let codeHash = String(existingVerObj.codeHash || '').trim();
+  if (!codeHash) {
+    codeHash = (await computeProjectCodeHashFromDirHandle(dirHandle)) || '000000000000';
+  }
+
+  const contentHashInput = new TextEncoder().encode(`${dataHash}:${codeHash}`);
+  const contentHash = (await computeSha256Hex(contentHashInput)).slice(0, 12);
+
+  const verObj = {
+    version: versionStr,
+    dataHash,
+    codeHash,
+    contentHash,
+    updatedAt: jstNow.isoJst
+  };
+
+  const verBytes = new TextEncoder().encode(JSON.stringify(verObj) + '\n');
+  await writeBytesToSubPath(dirHandle, ['data', 'version.json'], verBytes);
+  return verObj;
+}
+
+// -------------------------------------------------------------------------
+// 4-D. 未使用サムネイル画像（孤立ファイル）の自動診断・一覧確認・退避／削除
+// -------------------------------------------------------------------------
+const THUMB_IMAGE_EXT_RE = /\.(?:webp|jpe?g|png|gif|avif|svg)$/i;
+let _lastUnusedThumbsScan = null; // { dirHandle, unusedItems: [...], usedCount, usedBytes, totalUnusedBytes }
+const _unusedThumbsSelectedPaths = new Set();
+let _unusedThumbsPreviewUrls = [];
+
+function normalizeThumbRelPathForMatch(rawVal) {
+  if (!rawVal || typeof rawVal !== 'string') return '';
+  let s = rawVal.trim();
+  if (!s || s.startsWith('data:')) return '';
+  s = s.replace(/\\/g, '/');
+  try { s = decodeURIComponent(s); } catch (e) {}
+  s = s.split('?')[0].split('#')[0].trim();
+  while (s.startsWith('./')) s = s.slice(2);
+  s = s.replace(/^\/+/, '');
+  if (/^images\/thumbs\//i.test(s)) {
+    const parts = s.split('/').filter(p => p && p !== '.');
+    if (parts.length >= 3) return `images/thumbs/${parts.slice(2).join('/')}`;
+  }
+  const m = s.match(/images\/thumbs\/[^?#"'\s\\]+/i);
+  if (m) {
+    const parts = m[0].replace(/\\/g, '/').split('/').filter(p => p && p !== '.');
+    if (parts.length >= 3) return `images/thumbs/${parts.slice(2).join('/')}`;
+  }
+  return '';
+}
+
+function collectReferencedThumbRelPathsSet(dataObj) {
+  const lowerSet = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (typeof node === 'string') {
+      const norm = normalizeThumbRelPathForMatch(node);
+      if (norm) lowerSet.add(norm.toLowerCase());
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) walk(node[i]);
+      return;
+    }
+    if (typeof node === 'object') {
+      const vals = Object.values(node);
+      for (let i = 0; i < vals.length; i++) walk(vals[i]);
+    }
+  };
+  walk(dataObj);
+  return lowerSet;
+}
+
+function formatBytesCompactLabel(bytes) {
+  const b = Math.max(0, Number(bytes) || 0);
+  if (b === 0) return '0 KB';
+  if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  return `${Math.max(1, Math.round(b / 1024)).toLocaleString('ja-JP')} KB`;
+}
+
+function updateUnusedThumbCountBadgeUI() {
+  const badge = document.getElementById('unusedThumbCountBadge');
+  if (!badge) return;
+  if (_lastUnusedThumbsScan && _lastUnusedThumbsScan.unusedItems.length > 0) {
+    const n = _lastUnusedThumbsScan.unusedItems.length;
+    const sz = formatBytesCompactLabel(_lastUnusedThumbsScan.totalUnusedBytes);
+    badge.textContent = `未使用サムネ：${n}枚 (${sz}) · 整理`;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+async function ensureProjectDirectoryHandle() {
+  const canUseDirPicker = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
+  if (!canUseDirPicker) {
+    showToast('⚠️ この開き方ではフォルダ操作に対応していません（localhost または「未使用サムネを整理.bat」をご利用ください）');
+    return null;
+  }
+  let dirHandle = cachedProjectDirHandle;
+  if (dirHandle) {
+    try {
+      let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') dirHandle = null;
+    } catch (e) {
+      dirHandle = null;
+    }
+  }
+  if (!dirHandle) {
+    dirHandle = await window.showDirectoryPicker({
+      id: 'yukimi-report-project-dir',
+      mode: 'readwrite'
+    });
+    let looksLikeProject = false;
+    try { await dirHandle.getFileHandle('index.html'); looksLikeProject = true; } catch (e) {}
+    if (!looksLikeProject) {
+      try { await dirHandle.getDirectoryHandle('data'); looksLikeProject = true; } catch (e) {}
+    }
+    if (!looksLikeProject) {
+      const ok = window.confirm(`選択されたフォルダ「${dirHandle.name}」には index.html や data フォルダが見当たりません。\nこのまま続行しますか？`);
+      if (!ok) return null;
+    }
+    cachedProjectDirHandle = dirHandle;
+  }
+  return dirHandle;
+}
+
+async function scanUnusedThumbsInProjectDir(dirHandle, primaryDataObj, extraDataObj = null) {
+  const refsLower = collectReferencedThumbRelPathsSet(primaryDataObj);
+  if (extraDataObj) {
+    collectReferencedThumbRelPathsSet(extraDataObj).forEach(p => refsLower.add(p));
+  }
+
+  const unusedItems = [];
+  let usedCount = 0;
+  let usedBytes = 0;
+  let totalUnusedBytes = 0;
+
+  let thumbsDir = null;
+  try {
+    const imgDir = await dirHandle.getDirectoryHandle('images', { create: false });
+    thumbsDir = await imgDir.getDirectoryHandle('thumbs', { create: false });
+  } catch (e) {
+    thumbsDir = null;
+  }
+
+  async function walkThumbs(curDirHandle, subParts) {
+    for await (const [name, handle] of curDirHandle.entries()) {
+      if (!name || name.startsWith('.') || /^(?:thumbs\.db|desktop\.ini)$/i.test(name)) continue;
+      if (handle.kind === 'directory') {
+        await walkThumbs(handle, [...subParts, name]);
+      } else if (handle.kind === 'file' && THUMB_IMAGE_EXT_RE.test(name)) {
+        const relUnderThumbs = [...subParts, name].join('/');
+        const relPath = `images/thumbs/${relUnderThumbs}`;
+        const file = await handle.getFile();
+        const sz = file.size || 0;
+        if (refsLower.has(relPath.toLowerCase())) {
+          usedCount += 1;
+          usedBytes += sz;
+        } else {
+          totalUnusedBytes += sz;
+          unusedItems.push({
+            relPath,
+            relUnderThumbs,
+            subParts: [...subParts],
+            fileName: name,
+            parentDirHandle: curDirHandle,
+            fileHandle: handle,
+            sizeBytes: sz,
+            lastModified: file.lastModified || 0
+          });
+        }
+      }
+    }
+  }
+
+  if (thumbsDir) {
+    await walkThumbs(thumbsDir, []);
+  }
+
+  unusedItems.sort((a, b) => a.relPath.localeCompare(b.relPath));
+  _lastUnusedThumbsScan = {
+    dirHandle,
+    thumbsDir,
+    unusedItems,
+    usedCount,
+    usedBytes,
+    totalUnusedBytes
+  };
+  _unusedThumbsSelectedPaths.clear();
+  unusedItems.forEach(it => _unusedThumbsSelectedPaths.add(it.relPath));
+  updateUnusedThumbCountBadgeUI();
+  return _lastUnusedThumbsScan;
+}
+
+function revokeUnusedThumbsPreviewUrls() {
+  _unusedThumbsPreviewUrls.forEach(u => {
+    try { URL.revokeObjectURL(u); } catch (e) {}
+  });
+  _unusedThumbsPreviewUrls = [];
+}
+
+function updateUnusedThumbsSelectionHeaderUI() {
+  const stEl = document.getElementById('unusedThumbsSelectedStatus');
+  const qBtn = document.getElementById('unusedThumbsQuarantineBtn');
+  const dBtn = document.getElementById('unusedThumbsDeleteBtn');
+  const scan = _lastUnusedThumbsScan;
+  if (!scan) return;
+
+  let selCnt = 0;
+  let selBytes = 0;
+  scan.unusedItems.forEach(it => {
+    if (_unusedThumbsSelectedPaths.has(it.relPath)) {
+      selCnt += 1;
+      selBytes += it.sizeBytes;
+    }
+  });
+
+  if (stEl) {
+    stEl.textContent = scan.unusedItems.length > 0
+      ? `選択中: ${selCnt} / ${scan.unusedItems.length}枚 (${formatBytesCompactLabel(selBytes)})`
+      : '孤立ファイルなし';
+  }
+  const disabled = selCnt === 0;
+  [qBtn, dBtn].forEach(btn => {
+    if (!btn) return;
+    btn.disabled = disabled;
+    btn.classList.toggle('opacity-40', disabled);
+    btn.classList.toggle('pointer-events-none', disabled);
+  });
+}
+
+async function renderUnusedThumbsModalContent() {
+  revokeUnusedThumbsPreviewUrls();
+  const sumEl = document.getElementById('unusedThumbsModalSummary');
+  const listEl = document.getElementById('unusedThumbsListBody');
+  const scan = _lastUnusedThumbsScan;
+  if (!listEl || !scan) return;
+
+  if (sumEl) {
+    sumEl.textContent = `フォルダ: ${scan.dirHandle.name} ／ 使用中: ${scan.usedCount}枚 (${formatBytesCompactLabel(scan.usedBytes)}) ／ 未使用: ${scan.unusedItems.length}枚 (${formatBytesCompactLabel(scan.totalUnusedBytes)})`;
+  }
+
+  updateUnusedThumbsSelectionHeaderUI();
+
+  if (scan.unusedItems.length === 0) {
+    listEl.innerHTML = `
+      <div class="py-12 text-center space-y-1.5">
+        <div class="text-sm font-bold text-emerald-600">✓ 未使用のサムネイル画像はありません</div>
+        <div class="text-[11px] text-slate-400">images/thumbs/ 内の全 ${scan.usedCount}枚の画像はすべて現在のデータから参照されています。</div>
+      </div>`;
+    return;
+  }
+
+  const rowsHtml = [];
+  for (let idx = 0; idx < scan.unusedItems.length; idx++) {
+    const it = scan.unusedItems[idx];
+    let previewUrl = '';
+    try {
+      const f = await it.fileHandle.getFile();
+      previewUrl = URL.createObjectURL(f);
+      _unusedThumbsPreviewUrls.push(previewUrl);
+    } catch (e) {}
+    const checked = _unusedThumbsSelectedPaths.has(it.relPath);
+    const dtTxt = it.lastModified ? new Date(it.lastModified).toLocaleDateString('ja-JP') : '';
+    const safePathAttr = it.relPath.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    rowsHtml.push(`
+      <label class="flex items-center gap-3 py-2 px-1.5 hover:bg-purple-50/50 cursor-pointer select-none rounded">
+        <input type="checkbox" data-unused-rel="${escapeHtml(it.relPath)}" ${checked ? 'checked' : ''} onchange="toggleUnusedThumbSelection('${safePathAttr}', this.checked)" class="rounded border-purple-300 text-purple-600 w-4 h-4 cursor-pointer shrink-0" />
+        <div class="w-16 h-9 rounded-[2px] bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+          ${previewUrl ? `<img src="${escapeHtml(previewUrl)}" alt="" class="w-full h-full object-cover" />` : '<span class="text-[9px] text-slate-400">No Img</span>'}
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="font-mono text-[11px] font-bold text-slate-800 truncate" title="${escapeHtml(it.relPath)}">${escapeHtml(it.relPath)}</div>
+          <div class="text-[10.5px] text-slate-400 font-mono">${formatBytesCompactLabel(it.sizeBytes)}${dtTxt ? ` · 更新: ${escapeHtml(dtTxt)}` : ''}</div>
+        </div>
+      </label>
+    `);
+  }
+  listEl.innerHTML = rowsHtml.join('');
+}
+
+window.toggleUnusedThumbSelection = function (relPath, checked) {
+  if (!relPath) return;
+  if (checked) _unusedThumbsSelectedPaths.add(relPath);
+  else _unusedThumbsSelectedPaths.delete(relPath);
+  updateUnusedThumbsSelectionHeaderUI();
+};
+
+window.selectAllUnusedThumbs = function (selectAll) {
+  const scan = _lastUnusedThumbsScan;
+  if (!scan) return;
+  _unusedThumbsSelectedPaths.clear();
+  if (selectAll) {
+    scan.unusedItems.forEach(it => _unusedThumbsSelectedPaths.add(it.relPath));
+  }
+  const listEl = document.getElementById('unusedThumbsListBody');
+  if (listEl) {
+    listEl.querySelectorAll('input[type="checkbox"][data-unused-rel]').forEach(cb => {
+      cb.checked = !!selectAll;
+    });
+  }
+  updateUnusedThumbsSelectionHeaderUI();
+};
+
+window.closeUnusedThumbsModal = function () {
+  revokeUnusedThumbsPreviewUrls();
+  document.getElementById('unusedThumbsModal')?.classList.add('hidden');
+};
+
+window.openUnusedThumbsCleanup = async function (forceRescan = false) {
+  try {
+    let dirHandle = (_lastUnusedThumbsScan && _lastUnusedThumbsScan.dirHandle) || cachedProjectDirHandle;
+    if (!dirHandle || forceRescan) {
+      dirHandle = await ensureProjectDirectoryHandle();
+      if (!dirHandle) return;
+    }
+
+    if (!_lastUnusedThumbsScan || forceRescan || _lastUnusedThumbsScan.dirHandle !== dirHandle) {
+      let diskData = null;
+      const diskJsonTxt = await readTextFileFromDirHandleIfPresent(dirHandle, ['data', 'default_data.json']);
+      if (diskJsonTxt) {
+        try { diskData = JSON.parse(diskJsonTxt); } catch (e) {}
+      }
+      // ディスク上の default_data.json と現在のメモリ内 appData の両方を参照元として保護（未保存画像も誤検出しない）
+      await scanUnusedThumbsInProjectDir(dirHandle, diskData || appData, appData);
+    }
+
+    await renderUnusedThumbsModalContent();
+    document.getElementById('unusedThumbsModal')?.classList.remove('hidden');
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    console.error('Unused thumbs scan failed:', err);
+    showToast('⚠️ 未使用サムネイルのスキャンに失敗しました');
+  }
+};
+
+async function cleanupEmptyYearDirsInThumbs(thumbsDirHandle) {
+  if (!thumbsDirHandle) return;
+  try {
+    const subDirs = [];
+    for await (const [name, handle] of thumbsDirHandle.entries()) {
+      if (handle.kind === 'directory') subDirs.push([name, handle]);
+    }
+    for (const [dirName, subHandle] of subDirs) {
+      let hasAnyVisible = false;
+      for await (const [childName] of subHandle.entries()) {
+        if (!/^(?:thumbs\.db|desktop\.ini)$/i.test(childName)) {
+          hasAnyVisible = true;
+          break;
+        }
+      }
+      if (!hasAnyVisible) {
+        try { await thumbsDirHandle.removeEntry(dirName, { recursive: true }); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
+
+window.executeUnusedThumbsCleanup = async function (mode) {
+  const scan = _lastUnusedThumbsScan;
+  if (!scan || !scan.dirHandle) return;
+  const targets = scan.unusedItems.filter(it => _unusedThumbsSelectedPaths.has(it.relPath));
+  if (!targets.length) return;
+
+  const totalBytes = targets.reduce((acc, it) => acc + it.sizeBytes, 0);
+  const sizeLbl = formatBytesCompactLabel(totalBytes);
+
+  if (mode === 'delete') {
+    const ok = window.confirm(`選択した ${targets.length}枚（${sizeLbl}）の未使用サムネイル画像を images/thumbs/ から完全に削除しますか？\n※元に戻す可能性が少しでもある場合は「_unused_thumbs へ退避」を推奨します。`);
+    if (!ok) return;
+  }
+
+  try {
+    const jstStamp = formatCurrentJstVersionMeta().stamp14;
+    const quarantineFolderStamp = `${jstStamp.slice(0, 8)}_${jstStamp.slice(8)}`;
+
+    if (mode === 'quarantine') {
+      // Git公開リポジトリを肥大化させないよう _unused_thumbs/.gitignore (*) を自動生成
+      await writeBytesToSubPath(scan.dirHandle, ['_unused_thumbs', '.gitignore'], new TextEncoder().encode('*\n'));
+    }
+
+    let processed = 0;
+    for (const it of targets) {
+      if (mode === 'quarantine') {
+        const f = await it.fileHandle.getFile();
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        await writeBytesToSubPath(
+          scan.dirHandle,
+          ['_unused_thumbs', quarantineFolderStamp, ...it.subParts, it.fileName],
+          bytes
+        );
+      }
+      await it.parentDirHandle.removeEntry(it.fileName);
+      processed += 1;
+    }
+
+    await cleanupEmptyYearDirsInThumbs(scan.thumbsDir);
+
+    // 再スキャンして表示と件数バッジを最新化
+    let diskData = null;
+    const diskJsonTxt = await readTextFileFromDirHandleIfPresent(scan.dirHandle, ['data', 'default_data.json']);
+    if (diskJsonTxt) {
+      try { diskData = JSON.parse(diskJsonTxt); } catch (e) {}
+    }
+    await scanUnusedThumbsInProjectDir(scan.dirHandle, diskData || appData, appData);
+    await renderUnusedThumbsModalContent();
+
+    if (mode === 'quarantine') {
+      showToast(`📁 ${processed}枚（${sizeLbl}）を _unused_thumbs/${quarantineFolderStamp}/ へ退避しました`);
+    } else {
+      showToast(`🗑 ${processed}枚（${sizeLbl}）の未使用サムネイルを削除しました`);
+    }
+
+    if (_lastUnusedThumbsScan && _lastUnusedThumbsScan.unusedItems.length === 0) {
+      closeUnusedThumbsModal();
+    }
+  } catch (err) {
+    console.error('Unused thumbs cleanup error:', err);
+    showToast('⚠️ 未使用サムネイルの整理中にエラーが発生しました');
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      const m = document.getElementById('unusedThumbsModal');
+      if (m && !m.classList.contains('hidden')) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        closeUnusedThumbsModal();
+      }
+    }
+  }, true);
+}
+
+function syncSeparatedThumbPathsIntoLiveAppData(cleanedData) {
+  if (!appData || !cleanedData) return;
+  ['streams', 'events', 'releases', 'records', 'notices', 'youtubeVideos', 'fullVideos', 'shortVideos'].forEach(colKey => {
+    const liveArr = appData[colKey];
+    const cleanArr = cleanedData[colKey];
+    if (!Array.isArray(liveArr) || !Array.isArray(cleanArr) || liveArr.length !== cleanArr.length) return;
+    for (let i = 0; i < liveArr.length; i++) {
+      const lv = liveArr[i];
+      const cv = cleanArr[i];
+      if (!lv || !cv) continue;
+      ['thumb', 'thumbUrl'].forEach(f => {
+        if (typeof lv[f] === 'string' && lv[f].startsWith('data:image/') && typeof cv[f] === 'string' && !cv[f].startsWith('data:image/')) {
+          lv[f] = cv[f];
+        }
+      });
+    }
+  });
+
+  if (cleanedData.monthlyHighlights && typeof cleanedData.monthlyHighlights === 'object') {
+    appData.monthlyHighlights = JSON.parse(JSON.stringify(cleanedData.monthlyHighlights));
+    try {
+      const compactHl = {};
+      Object.entries(appData.monthlyHighlights).forEach(([k, v]) => {
+        if (!v || typeof v !== 'object') return;
+        const hd = String(v.heading || '').trim();
+        const tx = String(v.text || '').trim();
+        const imgs = Array.isArray(v.images) ? v.images.filter(im => im && String(im.src || '').trim()) : [];
+        const addSk = Array.isArray(v.addedStreamKeys) ? v.addedStreamKeys.filter(Boolean) : [];
+        const remSk = Array.isArray(v.removedStreamKeys) ? v.removedStreamKeys.filter(Boolean) : [];
+        if (hd || tx || imgs.length > 0 || addSk.length > 0 || remSk.length > 0) {
+          const rec = { heading: hd, text: v.text || '', images: imgs };
+          if (addSk.length > 0) rec.addedStreamKeys = addSk;
+          if (remSk.length > 0) rec.removedStreamKeys = remSk;
+          compactHl[k] = rec;
+        }
+      });
+      localStorage.setItem('yukimi_cal_exp_highlights_v1', JSON.stringify(compactHl));
+    } catch (e) {}
+  }
+  updateEmbeddedThumbCountBadge();
+}
+
 async function saveToProjectFolder() {
   const canUseDirPicker = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
   if (!canUseDirPicker) {
@@ -1009,32 +1658,26 @@ async function saveToProjectFolder() {
   }
 
   try {
-    let dirHandle = cachedProjectDirHandle;
-    if (dirHandle) {
-      let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
-      if (perm !== 'granted') {
-        perm = await dirHandle.requestPermission({ mode: 'readwrite' });
-      }
-      if (perm !== 'granted') dirHandle = null;
-    }
+    const dirHandle = await ensureProjectDirectoryHandle();
+    if (!dirHandle) return;
 
-    if (!dirHandle) {
-      dirHandle = await window.showDirectoryPicker({
-        id: 'yukimi-report-project-dir',
-        mode: 'readwrite'
-      });
-      // 作業フォルダらしさチェック（index.html または data フォルダの有無）
-      let looksLikeProject = false;
-      try { await dirHandle.getFileHandle('index.html'); looksLikeProject = true; } catch (e) {}
-      if (!looksLikeProject) {
-        try { await dirHandle.getDirectoryHandle('data'); looksLikeProject = true; } catch (e) {}
+    // Result画面を開いていないセッションでも localStorage 内の月次ハイライト編集分を確実に統合
+    try {
+      const rawHl = localStorage.getItem('yukimi_cal_exp_highlights_v1');
+      if (rawHl) {
+        const parsedHl = JSON.parse(rawHl);
+        if (parsedHl && typeof parsedHl === 'object' && !Array.isArray(parsedHl)) {
+          if (!appData.monthlyHighlights || typeof appData.monthlyHighlights !== 'object') {
+            appData.monthlyHighlights = {};
+          }
+          Object.entries(parsedHl).forEach(([k, val]) => {
+            if (!appData.monthlyHighlights[k] && val && typeof val === 'object') {
+              appData.monthlyHighlights[k] = val;
+            }
+          });
+        }
       }
-      if (!looksLikeProject) {
-        const ok = window.confirm(`選択されたフォルダ「${dirHandle.name}」には index.html や data フォルダが見当たりません。\nこのまま data/default_data.json と images/thumbs/ を作成して保存しますか？`);
-        if (!ok) return;
-      }
-      cachedProjectDirHandle = dirHandle;
-    }
+    } catch (e) {}
 
     if (/^https?:$/i.test(String(location.protocol || ''))) {
       try {
@@ -1042,6 +1685,16 @@ async function saveToProjectFolder() {
         if (hRes.ok) {
           const diskJson = await hRes.json();
           mergeStreamAndRecordUrlsFromHosted(appData, diskJson);
+          if (diskJson && diskJson.monthlyHighlights && typeof diskJson.monthlyHighlights === 'object') {
+            if (!appData.monthlyHighlights || typeof appData.monthlyHighlights !== 'object') {
+              appData.monthlyHighlights = {};
+            }
+            Object.entries(diskJson.monthlyHighlights).forEach(([k, val]) => {
+              if (!appData.monthlyHighlights[k] && val && typeof val === 'object') {
+                appData.monthlyHighlights[k] = val;
+              }
+            });
+          }
           [['fullVideos', 'song'], ['shortVideos', 'short'], ['youtubeVideos', 'youtube']].forEach(([colKey, flagKey]) => {
             const dArr = Array.isArray(diskJson[colKey]) ? diskJson[colKey] : [];
             if (!dArr.length) return;
@@ -1094,20 +1747,53 @@ async function saveToProjectFolder() {
     // 2. 軽量化された data/default_data.json を直接書き出し
     await writeBytesToSubPath(dirHandle, ['data', 'default_data.json'], plan.jsonBytes);
 
-    const kb = Math.round(plan.jsonBytes.length / 1024);
-    const logEl = document.getElementById('importDebugLog');
-    if (logEl) {
-      logEl.innerHTML = `<div>📂 フォルダ「${escapeHtml(dirHandle.name)}」へ直接保存完了！</div>` +
-        `<div>・画像分離書き出し：${plan.imageFiles.length}枚（images/thumbs/）</div>` +
-        `<div>・軽量JSON上書き：data/default_data.json（約${kb}KB）</div>` +
-        `<div class="text-slate-400">※ 公開サイトへ反映するには「更新して公開.bat」をダブルクリック（または git push）してください。</div>`;
-      logEl.classList.remove('hidden');
+    // 3. data/version.json の dataHash / contentHash / updatedAt を自動計算して同時更新
+    const verObj = await buildAndWriteUpdatedVersionJson(dirHandle, plan.jsonBytes);
+
+    // 4. メモリ上の埋め込み画像パスとキャッシュハッシュ状態を同期
+    if (isLocalEnvironment()) {
+      syncSeparatedThumbPathsIntoLiveAppData(plan.cleanedData);
+    }
+    if (typeof window !== 'undefined') {
+      window.__REMOTE_DATA_HASH__ = verObj.dataHash;
+      window.__LOADED_DATA_HASH__ = verObj.dataHash;
+      window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
     }
     setHasUnexportedLocalEdits(false);
     if (isLocalEnvironment()) {
-      try { localStorage.setItem(STORAGE_KEY, plan.jsonStr); } catch (e) {}
+      try {
+        localStorage.setItem(LOCAL_SYNCED_DATA_HASH_KEY, verObj.dataHash);
+        localStorage.setItem(STORAGE_KEY, plan.jsonStr);
+      } catch (e) {}
     }
-    showToast(`📂 保存完了！画像${plan.imageFiles.length}枚を分離＋軽量JSONを書き込みました`);
+
+    // 5. images/thumbs/ 内の未使用サムネイル（孤立ファイル）を自動診断
+    const orphanScan = await scanUnusedThumbsInProjectDir(dirHandle, plan.cleanedData);
+    const unusedCnt = orphanScan.unusedItems.length;
+    const unusedSz = formatBytesCompactLabel(orphanScan.totalUnusedBytes);
+
+    const kb = Math.round(plan.jsonBytes.length / 1024);
+    const logEl = document.getElementById('importDebugLog');
+    if (logEl) {
+      const orphanLogLine = unusedCnt > 0
+        ? `<div class="text-rose-600 font-bold">・未使用サムネイル検出：${unusedCnt}枚（${unusedSz}） <button type="button" onclick="openUnusedThumbsCleanup()" class="ml-1.5 px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-sans text-[10px] font-bold cursor-pointer">一覧確認・整理</button></div>`
+        : `<div class="text-emerald-600">・サムネイル診断：孤立ファイルなし（使用中 ${orphanScan.usedCount}枚）</div>`;
+
+      logEl.innerHTML =
+        `<div>📂 フォルダ「${escapeHtml(dirHandle.name)}」へ直接保存完了！</div>` +
+        `<div>・画像分離書き出し：${plan.imageFiles.length}枚（images/thumbs/）</div>` +
+        `<div>・軽量JSON上書き：data/default_data.json（約${kb}KB）</div>` +
+        `<div>・バージョン更新：data/version.json（dataHash: ${escapeHtml(verObj.dataHash)}）</div>` +
+        orphanLogLine +
+        `<div class="text-slate-400">※ 公開サイトへ反映するには「更新して公開.bat」をダブルクリック（または git push）してください。</div>`;
+      logEl.classList.remove('hidden');
+    }
+
+    if (unusedCnt > 0) {
+      showToast(`📂 保存＋version.json更新完了！（未使用サムネ ${unusedCnt}枚あり → データ管理から整理可）`);
+    } else {
+      showToast(`📂 保存完了！画像${plan.imageFiles.length}枚を分離＋JSON・version.jsonを更新しました`);
+    }
   } catch (err) {
     if (err && err.name === 'AbortError') return; // ユーザーがキャンセル
     console.error('Direct folder save failed:', err);
