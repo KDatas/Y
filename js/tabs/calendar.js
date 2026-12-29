@@ -1627,7 +1627,7 @@ function openAutoCalDayModal(dateKey) {
           let thumbHtml = '';
           if (!isExcl) {
             if (it.source === 'release' && it.raw && String(it.raw.thumb || '').trim()) {
-              thumbHtml = renderCalModalReleaseThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid, it.raw.url || '');
+              thumbHtml = renderCalModalReleaseThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid, '');
             } else if ((it.source === 'stream' || it.source === 'event' || it.source === 'record' || it.source === 'notice') && it.raw && String(it.raw.thumb || '').trim()) {
               thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid);
             } else if ((it.source === 'full' || it.source === 'short' || it.source === 'youtube') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {
@@ -1650,10 +1650,6 @@ function openAutoCalDayModal(dateKey) {
                 ${(() => {
                   const btns = [];
                   if (it.source === 'stream' && it.raw) {
-                    const arcUrl = typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(it.raw) : String(it.raw.url || '').trim();
-                    if (arcUrl) {
-                      btns.push(`<a href="${escapeHtml(arcUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition whitespace-nowrap">アーカイブ ↗</a>`);
-                    }
                     if (typeof getStreamLinkedSetlist === 'function') {
                       const sl = getStreamLinkedSetlist(it.raw);
                       if (sl.length > 0) {
@@ -1662,9 +1658,6 @@ function openAutoCalDayModal(dateKey) {
                     }
                     return btns.join('');
                   } else if (it.source === 'event' && it.raw && typeof getEventLinkedSetlistByDate === 'function') {
-                    if (String(it.raw.url || '').trim()) {
-                      btns.push(`<a href="${escapeHtml(String(it.raw.url).trim())}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition whitespace-nowrap">詳細リンク ↗</a>`);
-                    }
                     const sl = getEventLinkedSetlistByDate(it.raw.dateStr, it.raw);
                     if (sl.length > 0) {
                       btns.push(`<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${escapeJsAttr(it.raw.dateStr)}', '${escapeJsAttr(cleanTitle)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${sl.length}) ›</button>`);

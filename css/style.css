@@ -2640,3 +2640,52 @@ html.dark #calExpDisplayOptsMenu input[type="text"] {
 #mainTabNav ~ section[id^="tab-"] {
   margin-top: 11px !important;
 }
+
+/* 詳細モーダル右下：控えめな小サイズ外部リンクバー（Light / Dark 対応） */
+.modal-bottom-right-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(196, 181, 253, 0.32);
+}
+html.dark .modal-bottom-right-links {
+  border-top-color: rgba(139, 92, 246, 0.18);
+}
+.modal-discreet-ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7.5px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #64748b;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  text-decoration: none !important;
+  white-space: nowrap;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.modal-discreet-ext-link:hover {
+  color: #6b21a8;
+  background-color: #f5f3ff;
+  border-color: #c4b5fd;
+}
+html.dark .modal-discreet-ext-link {
+  color: #94a3b8 !important;
+  background-color: #1a152b !important;
+  border-color: #322850 !important;
+}
+html.dark .modal-discreet-ext-link:hover {
+  color: #e9d5ff !important;
+  background-color: #281f45 !important;
+  border-color: #6d28d9 !important;
+}
+main .stream-ext-link-pill {
+  display: none !important;
+}

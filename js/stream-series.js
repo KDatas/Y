@@ -877,14 +877,7 @@ function renderStreamSeriesDetailModal() {
               <td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${renderModalTwoLineDateTimeHtml(sess.dateStr)}</td>
               <td class="py-1.5 px-2 detail-title-cell">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  ${(() => {
-                    const epUrl = typeof resolveStreamArchiveUrl === 'function'
-                      ? resolveStreamArchiveUrl(sess.primary)
-                      : String((sess.primary && sess.primary.url) || '').trim();
-                    return epUrl
-                      ? `<a href="${escapeHtml(epUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="font-bold text-slate-800 hover:text-purple-700 hover:underline detail-title-clamp" title="${escapeHtml(sess.title)}">${escapeHtml(sess.title)} <span class="text-[10px] text-purple-500">↗</span></a>`
-                      : `<span class="font-bold text-slate-800 detail-title-clamp" title="${escapeHtml(sess.title)}">${escapeHtml(sess.title)}</span>`;
-                  })()}
+                  <span class="font-bold text-slate-800 detail-title-clamp" title="${escapeHtml(sess.title)}">${escapeHtml(sess.title)}</span>
                   ${colBadge}${linkBadge}
                 </div>
               </td>
@@ -1012,9 +1005,10 @@ function enhanceStreamDomWithArchiveLinks() {
       const st = resolveStreamFromDomParts(tr, dateCell.textContent || '', rawTitle);
       if (!st) return;
 
+      // 一覧上には外部リンク（ツイキャス等）を出さず、行クリックで詳細モーダルを開く動作に統一
       if (!tr.getAttribute('onclick') && !tr.dataset.rowClickBound && st._uid) {
         tr.dataset.rowClickBound = '1';
-        tr.classList.add('cursor-pointer');
+        tr.classList.add('cursor-pointer', 'hover:bg-purple-50/40');
         tr.addEventListener('click', (ev) => {
           if (ev.target && ev.target.closest && ev.target.closest('a, button')) return;
           if (typeof window.openSingleStreamModal === 'function') {
@@ -1022,67 +1016,26 @@ function enhanceStreamDomWithArchiveLinks() {
           }
         });
       }
-
-      if (titleCell.querySelector('a[data-stream-arc-link]')) return;
-      const url = resolveUrlForStream(st);
-      if (!url) return;
-
-      const openLbl = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く ↗';
-      const pill = document.createElement('a');
-      pill.href = url;
-      pill.target = '_blank';
-      pill.rel = 'noopener noreferrer';
-      pill.dataset.streamArcLink = '1';
-      pill.className = 'stream-ext-link-pill ml-1.5 shrink-0';
-      pill.title = openLbl;
-      pill.textContent = '↗';
-      pill.addEventListener('click', ev => ev.stopPropagation());
-
-      if (clamp && !clamp.querySelector('a')) {
-        const titleLink = document.createElement('a');
-        titleLink.href = url;
-        titleLink.target = '_blank';
-        titleLink.rel = 'noopener noreferrer';
-        titleLink.className = 'hover:underline hover:text-purple-700 transition-colors';
-        titleLink.title = openLbl;
-        titleLink.addEventListener('click', ev => ev.stopPropagation());
-        while (clamp.firstChild) {
-          titleLink.appendChild(clamp.firstChild);
-        }
-        clamp.appendChild(titleLink);
-      }
-
-      if (clamp && clamp.parentElement) {
-        clamp.parentElement.insertBefore(pill, clamp.nextSibling);
-      } else {
-        titleCell.appendChild(pill);
-      }
     });
   }
 
-  // 2) 配信ランキング TOP10（#streamTopDurationWrap：最長・最短モードの各枠）
+  // 2) 配信ランキング TOP10（#streamTopDurationWrap：最長・最短モードの各枠もクリックで詳細モーダルを開く）
   const topWrap = document.getElementById('streamTopDurationWrap');
   if (topWrap && (typeof streamTop10Mode === 'undefined' || streamTop10Mode === 'longest' || streamTop10Mode === 'shortest')) {
     Array.from(topWrap.children).forEach(row => {
-      if (!row || row.querySelector('a[data-stream-arc-link]')) return;
+      if (!row || row.getAttribute('onclick') || row.dataset.rowClickBound) return;
       const titleEl = row.querySelector('.truncate, .log-title-clamp, .font-bold');
       const rawTitle = titleEl ? (titleEl.getAttribute('title') || titleEl.textContent || '') : '';
       const st = resolveStreamFromDomParts(row, row.textContent || '', rawTitle);
-      const url = st ? resolveUrlForStream(st) : '';
-      if (!url || !titleEl) return;
-
-      const a = document.createElement('a');
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.dataset.streamArcLink = '1';
-      a.className = 'stream-ext-link-pill ml-1 shrink-0';
-      a.title = typeof getStreamArchiveOpenLabel === 'function' ? getStreamArchiveOpenLabel(url) : '配信を開く ↗';
-      a.textContent = '↗';
-      a.addEventListener('click', ev => ev.stopPropagation());
-      if (titleEl.parentElement) {
-        titleEl.parentElement.insertBefore(a, titleEl.nextSibling);
-      }
+      if (!st || !st._uid) return;
+      row.dataset.rowClickBound = '1';
+      row.classList.add('cursor-pointer');
+      row.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest('a, button')) return;
+        if (typeof window.openSingleStreamModal === 'function') {
+          window.openSingleStreamModal(st._uid);
+        }
+      });
     });
   }
 }
@@ -2592,9 +2545,7 @@ function clearAllSetlistTypeOptions() {
         </td>
         <td class="py-2 px-3 log-title-cell">
           <div class="flex items-center gap-1.5 flex-wrap">
-            ${evUrl
-              ? `<a href="${escapeHtml(evUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:underline inline-block"><span class="log-title-clamp">${titleInner} <span class="text-[10px] text-purple-500">↗</span></span></a>`
-              : `<span class="log-title-clamp">${titleInner}</span>`}
+            <span class="log-title-clamp">${titleInner}</span>
             ${partners.length ? renderCollabPartnerBadge(partners.join(', ')) : ''}
           </div>
           ${e.note ? `<div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-xl">${escapeHtml(cleanSingleLineField(e.note))}</div>` : ''}
@@ -2714,5 +2665,507 @@ function clearAllSetlistTypeOptions() {
   attachEventTabHooks();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attachEventTabHooks, { once: true });
+  }
+})();
+
+// =========================================================================
+// 外部リンク（ツイキャス・YouTube・ニコニコ・X等）のモーダル限定表示 ＆ 右下小サイズ配置 (v189)
+// - メイン画面（各タブの一覧・ギャラリー・ランキング・インデックス履歴行）からは直接外部リンクを出さずモーダル起動に統一
+// - 個別詳細モーダル（#detailModal）では外部リンクを右下に小さめ（.modal-discreet-ext-link）に集約表示
+// =========================================================================
+(function bindModalOnlyBottomRightDiscreetLinks() {
+  let _activeSingleRecordCtx = null; // { kind, item }
+
+  function compactExternalLinkBaseLabel(rawUrl, fallbackText) {
+    const u = String(rawUrl || '').trim();
+    const fb = String(fallbackText || '').replace(/[↗＞>›]+/g, '').trim();
+    if (/本家|原曲/.test(fb)) {
+      if (/nicovideo\.jp|nico\.ms/i.test(u)) return '本家 (ニコニコ)';
+      if (/youtu\.be|youtube\.com/i.test(u)) return '本家 (YouTube)';
+      return '本家リンク';
+    }
+    if (/twitcasting\.tv/i.test(u)) return 'ツイキャス';
+    if (/youtu\.be|youtube\.com/i.test(u)) return 'YouTube';
+    if (/nicovideo\.jp|nico\.ms/i.test(u)) return 'ニコニコ動画';
+    if (/(?:x\.com|twitter\.com)\//i.test(u)) return 'X (Twitter)';
+    if (/特設|配信|販売/.test(fb)) return '特設・配信リンク';
+    if (fb && fb.length <= 14 && !/^https?:/i.test(fb)) {
+      return fb.replace(/(?:で開く|を開く|で見る|を見る|で視聴|を視聴)$/g, '').trim() || '外部リンク';
+    }
+    return '外部リンク';
+  }
+
+  function normalizeLookupUrl(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (!s || !/^https?:\/\//i.test(s)) return '';
+    if (typeof extractYouTubeVideoId === 'function') {
+      const yt = extractYouTubeVideoId(s);
+      if (yt) return `yt:${yt}`;
+    } else {
+      const ym = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?.*?v=|shorts\/|live\/|embed\/))([A-Za-z0-9_-]{11})/);
+      if (ym) return `yt:${ym[1]}`;
+    }
+    if (typeof extractNicoVideoIdWithPrefix === 'function') {
+      const nc = extractNicoVideoIdWithPrefix(s);
+      if (nc) return `nc:${nc.toLowerCase()}`;
+    } else {
+      const nm = s.match(/(?:nicovideo\.jp\/watch\/|nico\.ms\/)((?:sm|nm|so)\d+)/i);
+      if (nm) return `nc:${nm[1].toLowerCase()}`;
+    }
+    const xm = s.match(/(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com)\/(?:[^/\s?#]+\/status|i\/status|i\/web\/status)\/(\d+)/i);
+    if (xm) return `x:${xm[1]}`;
+    const tcm = s.match(/twitcasting\.tv\/([^/\s?#]+)\/movie\/(\d+)/i);
+    if (tcm) return `tc:${tcm[1].toLowerCase()}/${tcm[2]}`;
+    return s.replace(/\/+$/, '').toLowerCase();
+  }
+
+  function findRecordByExternalUrl(rawUrl) {
+    const key = normalizeLookupUrl(rawUrl);
+    if (!key || typeof appData !== 'object' || !appData) return null;
+    const defs = [
+      ['full', 'fullVideos'],
+      ['short', 'shortVideos'],
+      ['stream', 'streams'],
+      ['youtube', 'youtubeVideos'],
+      ['event', 'events'],
+      ['release', 'releases'],
+      ['record', 'records'],
+      ['notice', 'notices']
+    ];
+    for (const [kind, colKey] of defs) {
+      const arr = Array.isArray(appData[colKey]) ? appData[colKey] : [];
+      for (let i = 0; i < arr.length; i++) {
+        const it = arr[i];
+        if (!it) continue;
+        const itUrl = (kind === 'stream' && typeof resolveStreamArchiveUrl === 'function')
+          ? resolveStreamArchiveUrl(it)
+          : String(it.url || '').trim();
+        if (itUrl && normalizeLookupUrl(itUrl) === key) {
+          return { kind, item: it };
+        }
+      }
+    }
+    return null;
+  }
+
+  function findRecordByUidOrRowText(rowEl) {
+    if (!rowEl || typeof appData !== 'object' || !appData) return null;
+    const innerAction = rowEl.querySelector('[onclick*="openStreamSetlistModal"], [onclick*="st_"], [onclick*="fv_"], [onclick*="sv_"], [onclick*="yt_"], [onclick*="ev_"], [onclick*="rel_"]');
+    if (innerAction) {
+      const oc = innerAction.getAttribute('onclick') || '';
+      const um = oc.match(/['"]((st|fv|sv|yt|ev|rel)_[A-Za-z0-9_-]+)['"]/);
+      if (um) {
+        const uid = um[1];
+        const prefixMap = {
+          st: ['stream', 'streams'],
+          fv: ['full', 'fullVideos'],
+          sv: ['short', 'shortVideos'],
+          yt: ['youtube', 'youtubeVideos'],
+          ev: ['event', 'events'],
+          rel: ['release', 'releases']
+        };
+        const pair = prefixMap[um[2]];
+        if (pair && Array.isArray(appData[pair[1]])) {
+          const hit = appData[pair[1]].find(x => x && x._uid === uid);
+          if (hit) return { kind: pair[0], item: hit };
+        }
+      }
+    }
+
+    const rowTxt = String(rowEl.textContent || '');
+    const { sk12, sk8 } = extractSortKeyFromDomText(rowTxt);
+    if (!sk8) return null;
+    const titleNode = rowEl.querySelector('.detail-title-clamp, .log-title-clamp, .font-bold');
+    const normT = normalizeStreamDomMatchTitle(titleNode ? (titleNode.getAttribute('title') || titleNode.textContent || '') : '');
+
+    const scanCols = [
+      ['stream', 'streams'],
+      ['full', 'fullVideos'],
+      ['short', 'shortVideos'],
+      ['youtube', 'youtubeVideos'],
+      ['event', 'events'],
+      ['release', 'releases']
+    ];
+    for (const [kind, colKey] of scanCols) {
+      const arr = Array.isArray(appData[colKey]) ? appData[colKey] : [];
+      if (sk12 && normT) {
+        const exact = arr.find(x => x && String(x.sortKey || '') === sk12 && normalizeStreamDomMatchTitle(x.title) === normT);
+        if (exact) return { kind, item: exact };
+      }
+      if (normT) {
+        const dayHit = arr.find(x => x && String(x.sortKey || '').slice(0, 8) === sk8 && normalizeStreamDomMatchTitle(x.title) === normT);
+        if (dayHit) return { kind, item: dayHit };
+      }
+    }
+    return null;
+  }
+
+  function openModalForMatchedRecord(match) {
+    if (!match || !match.item) return;
+    const { kind, item } = match;
+    if (kind === 'stream' && item._uid && typeof window.openSingleStreamModal === 'function') {
+      window.openSingleStreamModal(item._uid);
+    } else if ((kind === 'full' || kind === 'short') && item._uid && typeof window.openSingleVideoModal === 'function') {
+      window.openSingleVideoModal(kind, item._uid);
+    } else if (kind === 'youtube' && item._uid && typeof window.openSingleYoutubeModal === 'function') {
+      window.openSingleYoutubeModal(item._uid);
+    } else if (kind === 'event' && item._uid && typeof window.openSingleEventModal === 'function') {
+      window.openSingleEventModal(item._uid);
+    } else if (kind === 'release' && item._uid && typeof window.openSingleReleaseModal === 'function') {
+      window.openSingleReleaseModal(item._uid);
+    } else if (typeof window.openDirectRecordDetail === 'function') {
+      window.openDirectRecordDetail(kind, item);
+    }
+  }
+
+  function hasMediaChild(anchorEl) {
+    return !!(anchorEl && anchorEl.querySelector && anchorEl.querySelector('img, canvas, video, .cal-thumb-box, .rel-jacket-box, .modal-thumb-sharp'));
+  }
+
+  function isStandaloneLinkActionAnchor(anchorEl, rawTxt) {
+    if (hasMediaChild(anchorEl)) return false;
+    const clean = String(rawTxt || '').replace(/\s+/g, '').trim();
+    if (!clean || clean === '↗') return true;
+    if (/^https?:\/\//i.test(clean)) return true;
+    if (anchorEl.classList && (anchorEl.classList.contains('stream-ext-link-pill') || anchorEl.classList.contains('ev-setlist-btn'))) {
+      return true;
+    }
+    return /^(?:アーカイブ|録画|ツイキャス|TwitCasting|YouTube|ニコニコ(?:動画)?|X(?:\(Twitter\))?|Twitter|配信(?:を開く|で見る|リンク|アーカイブ)?|動画(?:を開く|で見る|を見る|を視聴)?|視聴(?:する)?|開く|詳細(?:リンク|ページ|を見る|を開く)?|関連(?:リンク|URL|ページ)|特設(?:サイト|ページ|・配信.*)?|販売(?:ページ|サイト)?|配信・特設.*|本家.*|原曲.*|外部リンク|公式(?:サイト|ページ)?|リンク|URL)(?:を開く|で見る|を見る|で視聴|へ)?[↗›>]*$/i.test(clean);
+  }
+
+  function unwrapAnchorPreservingChildren(anchorEl) {
+    const isBlockLike = hasMediaChild(anchorEl) || /\bblock\b|\bflex\b|\bgrid\b/.test(anchorEl.className || '');
+    const repl = document.createElement(isBlockLike ? 'div' : 'span');
+    if (anchorEl.className) {
+      repl.className = anchorEl.className
+        .replace(/\bhover:underline\b/g, '')
+        .replace(/\bunderline\b/g, '')
+        .trim();
+    }
+    if (anchorEl.getAttribute('style')) repl.setAttribute('style', anchorEl.getAttribute('style'));
+    if (anchorEl.getAttribute('title')) repl.setAttribute('title', anchorEl.getAttribute('title'));
+
+    while (anchorEl.firstChild) {
+      repl.appendChild(anchorEl.firstChild);
+    }
+    Array.from(repl.querySelectorAll('span')).forEach(s => {
+      if (!s.children.length && String(s.textContent || '').trim() === '↗') {
+        s.remove();
+      }
+    });
+    Array.from(repl.childNodes).forEach(n => {
+      if (n.nodeType === Node.TEXT_NODE) {
+        n.nodeValue = n.nodeValue.replace(/\s*↗\s*$/g, '');
+      }
+    });
+    anchorEl.replaceWith(repl);
+    return repl;
+  }
+
+  function removeAnchorAndEmptyWrapper(anchorEl, stopBoundaryEl) {
+    const parent = anchorEl.parentElement;
+    anchorEl.remove();
+    if (
+      parent &&
+      parent !== stopBoundaryEl &&
+      !/^(?:TD|TH|TR|TBODY|TABLE|MAIN|SECTION)$/i.test(parent.tagName) &&
+      parent.children.length === 0 &&
+      !String(parent.textContent || '').trim()
+    ) {
+      parent.remove();
+    }
+  }
+
+  function bindClickableContainerIfNeeded(containerEl, matched) {
+    if (!containerEl || !matched || containerEl.getAttribute('onclick') || containerEl.dataset.modalRowBound) return;
+    if (containerEl.querySelector && containerEl.querySelector('[onclick*="openSingleReleaseModal"]')) return;
+    containerEl.dataset.modalRowBound = '1';
+    containerEl.classList.add('cursor-pointer');
+    if (containerEl.tagName === 'TR') containerEl.classList.add('hover:bg-purple-50/40');
+    containerEl.addEventListener('click', (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest('button, input, select, textarea, a')) return;
+      openModalForMatchedRecord(matched);
+    });
+  }
+
+  // 1) メイン画面（<main> 内すべてのタブ）：直接外部へ飛ぶリンクを廃止し、モーダル表示へ統一
+  function stripMainTabExternalLinks(rootNode) {
+    const mainEl = rootNode || document.querySelector('main');
+    if (!mainEl) return;
+
+    const anchors = Array.from(mainEl.querySelectorAll('a[href]'));
+    anchors.forEach(a => {
+      const href = String(a.getAttribute('href') || '').trim();
+      if (!/^https?:\/\//i.test(href)) return;
+
+      const rawTxt = String(a.textContent || '').trim();
+      // インデックス（#expDetailPane）楽曲カルテ最上部の「本家」参照リンク（個別モーダルを持たない曲単位参照）のみ控えめ小ピルで残す
+      const inExplorerSongHeader = !!a.closest('#expDetailPane') && !a.closest('table, tbody, tr') && /^本家/.test(rawTxt);
+      if (inExplorerSongHeader) {
+        a.className = 'modal-discreet-ext-link';
+        return;
+      }
+
+      const rowOrCard = a.closest('tr, .mv-gallery-card, [onclick]');
+      const matched = findRecordByExternalUrl(href) || (rowOrCard ? findRecordByUidOrRowText(rowOrCard) : null);
+      if (rowOrCard && matched) {
+        bindClickableContainerIfNeeded(rowOrCard, matched);
+      }
+
+      if (isStandaloneLinkActionAnchor(a, rawTxt)) {
+        // リリースカード等で他に詳細モーダルを開くボタンが無い場合は「詳細」ボタンへ変換、ある場合は除去
+        const cardWrap = a.closest('#releaseBodyContainer > div > div');
+        if (
+          matched &&
+          matched.kind === 'release' &&
+          cardWrap &&
+          !cardWrap.getAttribute('onclick') &&
+          !cardWrap.querySelector('[onclick*="openSingleReleaseModal"]')
+        ) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10.5px] font-bold text-purple-800 cursor-pointer whitespace-nowrap';
+          btn.textContent = '詳細 ›';
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openModalForMatchedRecord(matched);
+          });
+          a.replaceWith(btn);
+          return;
+        }
+        removeAnchorAndEmptyWrapper(a, mainEl);
+        return;
+      }
+
+      const unwrapped = unwrapAnchorPreservingChildren(a);
+      if (!rowOrCard && matched) {
+        bindClickableContainerIfNeeded(unwrapped, matched);
+      }
+    });
+
+    // URL未登録の行でもクリックで個別詳細モーダルが開くよう主要リストテーブルを補完
+    ['fullTableBody', 'shortTableBody'].forEach(tbId => {
+      const tb = document.getElementById(tbId);
+      if (!tb) return;
+      const vKind = tbId === 'shortTableBody' ? 'short' : 'full';
+      const arr = (typeof appData === 'object' && appData && Array.isArray(appData[vKind === 'short' ? 'shortVideos' : 'fullVideos']))
+        ? appData[vKind === 'short' ? 'shortVideos' : 'fullVideos']
+        : [];
+      Array.from(tb.querySelectorAll('tr')).forEach(tr => {
+        if (tr.getAttribute('onclick') || tr.dataset.modalRowBound || !tr.cells || tr.cells.length < 2) return;
+        const { sk8 } = extractSortKeyFromDomText(tr.cells[0].textContent || '');
+        const titleEl = tr.cells[1].querySelector('.log-title-clamp, .detail-title-clamp') || tr.cells[1];
+        const nt = normalizeStreamDomMatchTitle(titleEl.getAttribute('title') || titleEl.textContent || '');
+        if (!sk8 || !nt) return;
+        const hit = arr.find(v => v && String(v.sortKey || '').slice(0, 8) === sk8 && normalizeStreamDomMatchTitle(v.title) === nt);
+        if (hit) bindClickableContainerIfNeeded(tr, { kind: vKind, item: hit });
+      });
+    });
+  }
+
+  // 2) 詳細モーダル（#detailModalBody）：
+  //    - 一覧テーブル型モーダルでは行内の直接リンクを解除し、行クリック→個別詳細モーダルへ統一
+  //    - 個別詳細モーダルでは全ての外部リンクを右下（.modal-bottom-right-links）に小さく集約表示
+  function relocateDetailModalLinksToBottomRight() {
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!bodyEl) return;
+
+    const prevFooters = bodyEl.querySelectorAll('.modal-bottom-right-links');
+    prevFooters.forEach(f => f.remove());
+
+    // A) モーダル内に一覧テーブル（table.detail-modal-table）や日別予定行がある場合：行内の直接外部リンクを解除
+    const listRowSelector = 'table.detail-modal-table tbody tr, [onclick*="openAutoCalItemDetail"], .rel-track-row';
+    Array.from(bodyEl.querySelectorAll('table.detail-modal-table a[href], [onclick*="openAutoCalItemDetail"] a[href], .rel-track-grid a[href]')).forEach(a => {
+      const href = String(a.getAttribute('href') || '').trim();
+      if (!/^https?:\/\//i.test(href)) return;
+      const row = a.closest(listRowSelector);
+      const matched = findRecordByExternalUrl(href) || (row ? findRecordByUidOrRowText(row) : null);
+      if (row && matched) {
+        bindClickableContainerIfNeeded(row, matched);
+      }
+      const rawTxt = String(a.textContent || '').trim();
+      if (isStandaloneLinkActionAnchor(a, rawTxt)) {
+        removeAnchorAndEmptyWrapper(a, row || bodyEl);
+      } else {
+        unwrapAnchorPreservingChildren(a);
+      }
+    });
+
+    // URLなし行も含め、一覧テーブルモーダル内の各行クリックで個別詳細モーダルを開けるよう補完
+    if (!_activeSingleRecordCtx) {
+      Array.from(bodyEl.querySelectorAll('table.detail-modal-table tbody tr')).forEach(tr => {
+        if (tr.getAttribute('onclick') || tr.dataset.modalRowBound) return;
+        const matched = findRecordByUidOrRowText(tr);
+        if (matched) bindClickableContainerIfNeeded(tr, matched);
+      });
+    }
+
+    // B) 個別詳細モーダル本体（および単一セトリモーダル上部等、一覧テーブル外のリンク）を回収して右下へ小さく配置
+    const collectedEntries = []; // { url, normKey, baseLabel }
+    const seenNormKeys = new Set();
+    const pushCollected = (rawUrl, hintLabel) => {
+      const u = String(rawUrl || '').trim();
+      if (!/^https?:\/\//i.test(u)) return;
+      const nk = normalizeLookupUrl(u) || u;
+      if (seenNormKeys.has(nk)) return;
+      seenNormKeys.add(nk);
+      collectedEntries.push({
+        url: u,
+        normKey: nk,
+        baseLabel: compactExternalLinkBaseLabel(u, hintLabel)
+      });
+    };
+
+    Array.from(bodyEl.querySelectorAll('a[href]')).forEach(a => {
+      if (a.closest('table.detail-modal-table, [onclick*="openAutoCalItemDetail"], .rel-track-grid')) return;
+      const href = String(a.getAttribute('href') || '').trim();
+      if (!/^https?:\/\//i.test(href)) return;
+      const rawTxt = String(a.textContent || '').trim();
+      pushCollected(href, rawTxt);
+
+      if (isStandaloneLinkActionAnchor(a, rawTxt)) {
+        removeAnchorAndEmptyWrapper(a, bodyEl);
+      } else {
+        unwrapAnchorPreservingChildren(a);
+      }
+    });
+
+    // レコード情報からリンクを確実に補完（連結された複数枠のツイキャスURLや本家URLにも対応）
+    if (_activeSingleRecordCtx && _activeSingleRecordCtx.item) {
+      const { kind, item } = _activeSingleRecordCtx;
+      if (kind === 'stream') {
+        const linkedGrp = typeof getLinkedStreamGroup === 'function' ? getLinkedStreamGroup(item) : [item];
+        (Array.isArray(linkedGrp) && linkedGrp.length ? linkedGrp : [item]).forEach(stPart => {
+          if (!stPart) return;
+          const u = typeof resolveStreamArchiveUrl === 'function'
+            ? resolveStreamArchiveUrl(stPart)
+            : String(stPart.url || '').trim();
+          if (u) pushCollected(u, '');
+        });
+      } else {
+        const mainUrl = String(item.url || '').trim();
+        if (mainUrl) pushCollected(mainUrl, kind === 'release' ? '特設・配信リンク' : '');
+      }
+
+      if (kind === 'full' || kind === 'short') {
+        const origUrl = String(
+          item.origUrl ||
+          (typeof getSongOrigUrl === 'function' ? getSongOrigUrl(item.title || '') : '') ||
+          ''
+        ).trim();
+        if (origUrl) pushCollected(origUrl, '本家');
+      }
+    }
+
+    if (!collectedEntries.length) return;
+
+    // 同一ラベルが複数ある場合（枠取り直しによるツイキャス2枠など）は (1), (2) を付与
+    const labelTotals = {};
+    collectedEntries.forEach(e => {
+      labelTotals[e.baseLabel] = (labelTotals[e.baseLabel] || 0) + 1;
+    });
+    const labelSeq = {};
+
+    const footer = document.createElement('div');
+    footer.className = 'modal-bottom-right-links';
+    collectedEntries.forEach(e => {
+      let disp = e.baseLabel;
+      if (labelTotals[e.baseLabel] > 1) {
+        labelSeq[e.baseLabel] = (labelSeq[e.baseLabel] || 0) + 1;
+        disp = `${e.baseLabel} (${labelSeq[e.baseLabel]})`;
+      }
+      const link = document.createElement('a');
+      link.href = e.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'modal-discreet-ext-link';
+      link.textContent = `${disp} ↗`;
+      link.title = e.url;
+      footer.appendChild(link);
+    });
+    bodyEl.appendChild(footer);
+  }
+
+  function attachModalAndMainLinkHooks() {
+    const wrapSingleOpener = (fnName, resolveCtxFn) => {
+      if (typeof window[fnName] !== 'function' || window[fnName].__v189DiscreetLinkHooked) return;
+      const orig = window[fnName];
+      const wrapped = function () {
+        const prevCtx = _activeSingleRecordCtx;
+        _activeSingleRecordCtx = resolveCtxFn.apply(this, arguments) || prevCtx || null;
+        try {
+          const res = orig.apply(this, arguments);
+          relocateDetailModalLinksToBottomRight();
+          return res;
+        } finally {
+          _activeSingleRecordCtx = prevCtx;
+        }
+      };
+      wrapped.__v189DiscreetLinkHooked = true;
+      Object.keys(orig).forEach(k => {
+        if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+      });
+      window[fnName] = wrapped;
+    };
+
+    wrapSingleOpener('openDirectRecordDetail', (kind, item) => (item ? { kind, item } : null));
+    wrapSingleOpener('openSingleStreamModal', (uid) => ({
+      kind: 'stream',
+      item: (appData && Array.isArray(appData.streams) ? appData.streams : []).find(x => x && x._uid === uid) || null
+    }));
+    wrapSingleOpener('openSingleVideoModal', (kind, uid) => ({
+      kind: kind === 'short' ? 'short' : 'full',
+      item: ((appData && Array.isArray(kind === 'short' ? appData.shortVideos : appData.fullVideos))
+        ? (kind === 'short' ? appData.shortVideos : appData.fullVideos)
+        : []).find(x => x && x._uid === uid) || null
+    }));
+    wrapSingleOpener('openSingleYoutubeModal', (uid) => ({
+      kind: 'youtube',
+      item: (appData && Array.isArray(appData.youtubeVideos) ? appData.youtubeVideos : []).find(x => x && x._uid === uid) || null
+    }));
+    wrapSingleOpener('openSingleEventModal', (uid) => ({
+      kind: 'event',
+      item: (appData && Array.isArray(appData.events) ? appData.events : []).find(x => x && x._uid === uid) || null
+    }));
+    wrapSingleOpener('openSingleReleaseModal', (uid) => ({
+      kind: 'release',
+      item: (appData && Array.isArray(appData.releases) ? appData.releases : []).find(x => x && x._uid === uid) || null
+    }));
+
+    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v189DiscreetLinkHooked) {
+      const origOpen = window.openDetailModal;
+      const wrappedOpen = function () {
+        const res = origOpen.apply(this, arguments);
+        try { relocateDetailModalLinksToBottomRight(); } catch (e) {}
+        return res;
+      };
+      wrappedOpen.__v189DiscreetLinkHooked = true;
+      Object.keys(origOpen).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedOpen)) wrappedOpen[k] = origOpen[k];
+      });
+      window.openDetailModal = wrappedOpen;
+    }
+
+    const mainEl = document.querySelector('main');
+    if (mainEl && typeof MutationObserver === 'function' && !mainEl.__v189LinkObserverAttached) {
+      mainEl.__v189LinkObserverAttached = true;
+      let scheduled = false;
+      const obs = new MutationObserver(() => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(() => {
+          scheduled = false;
+          try { stripMainTabExternalLinks(mainEl); } catch (e) {}
+        });
+      });
+      obs.observe(mainEl, { childList: true, subtree: true });
+    }
+
+    try { stripMainTabExternalLinks(mainEl); } catch (e) {}
+  }
+
+  attachModalAndMainLinkHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachModalAndMainLinkHooks, { once: true });
   }
 })();
