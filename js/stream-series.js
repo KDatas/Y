@@ -2797,14 +2797,14 @@ function clearAllSetlistTypeOptions() {
         v.movie ? `Movie:${cleanSingleLineField(v.movie)}` : '',
         v.mix ? `MIX:${cleanSingleLineField(v.mix)}` : ''
       ].filter(Boolean);
-      const dateOnly = String(v.dateStr || '').split(' ')[0];
+      const dateDispStr = String(v.dateStr || '').trim();
       entries.push({
         cat: 'video',
         badge: `Full · ${tp}`,
         badgeColor: typeof getFullTypeColor === 'function' ? getFullTypeColor(tp) : '#7c3aed',
         title,
         isExcluded: isExcl,
-        dateDisp: dateOnly,
+        dateDisp: dateDispStr,
         sortKey: String(v.sortKey || '').padEnd(12, '0'),
         subText: [partners.length ? `共演:${partners.join(', ')}` : '', ...credits, cleanSingleLineField(v.note || '')].filter(Boolean).join(' · '),
         titleNorm: toHiraNormalized(title),
@@ -2820,14 +2820,14 @@ function clearAllSetlistTypeOptions() {
       const title = cleanSingleLineField(v.title || '(無題)');
       const tp = cleanSingleLineField(v.category || v.type || 'Short') || 'Short';
       const partners = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : [];
-      const dateOnly = String(v.dateStr || '').split(' ')[0];
+      const dateDispStr = String(v.dateStr || '').trim();
       entries.push({
         cat: 'video',
         badge: 'Short',
         badgeColor: '#2563eb',
         title,
         isExcluded: !!v.isExcluded,
-        dateDisp: dateOnly,
+        dateDisp: dateDispStr,
         sortKey: String(v.sortKey || '').padEnd(12, '0'),
         subText: [tp, v.composer ? `Music:${cleanSingleLineField(v.composer)}` : '', partners.length ? `共演:${partners.join(', ')}` : '', cleanSingleLineField(v.note || '')].filter(Boolean).join(' · '),
         titleNorm: toHiraNormalized(title),
@@ -2844,13 +2844,13 @@ function clearAllSetlistTypeOptions() {
       const ch = typeof normalizeYoutubeChannelName === 'function' ? normalizeYoutubeChannelName(v.channel) : cleanSingleLineField(v.channel || 'YouTube');
       const dispKind = typeof getYoutubeDisplayBadgeLabel === 'function' ? getYoutubeDisplayBadgeLabel(v) : cleanSingleLineField(v.category || v.kind || '動画');
       const partners = typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : [];
-      const dateOnly = String(v.dateStr || '').split(' ')[0];
+      const dateDispStr = String(v.dateStr || '').trim();
       entries.push({
         cat: 'video',
         badge: ch,
         badgeColor: typeof getYoutubeChannelColor === 'function' ? getYoutubeChannelColor(ch) : '#475569',
         title,
-        dateDisp: dateOnly,
+        dateDisp: dateDispStr,
         sortKey: String(v.sortKey || '').padEnd(12, '0'),
         subText: [dispKind, partners.length ? `共演:${partners.join(', ')}` : '', cleanSingleLineField(v.note || '')].filter(Boolean).join(' · '),
         titleNorm: toHiraNormalized(title),

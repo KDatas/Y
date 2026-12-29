@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Yukimi Report - X（旧Twitter）投稿のShort動画サムネイル自動取得スクリプト (v169)
+Yukimi Report - X（旧Twitter）投稿のShort動画サムネイル＆投稿時刻 自動取得スクリプト (v170)
 
-改善点 (v169):
-  1. X公式 Embed Syndication API のトークン算出を V8 JavaScript (IEEE-754 DoubleToRadixCString) と完全一致に修正
-  2. Windows標準の curl.exe (Schannel TLS / OS証明書ストア) を優先通信に使用し、
-     Python urllib 特有の Cloudflare 403 ブロックおよび SSL証明書エラーを回避
-  3. URL内のユーザー名 (@screen_name) を保持して FxTwitter / VxTwitter JSON API・
-     OpenGraph メタタグ (Discordbot互換)・yt-dlp (syndication / GraphQL) の多段階フォールバックで取得
-  4. プロフィールアイコン誤取得や .mp4?tag=12 動画URL誤判定を防止し、失敗時は原因ステータスを表示
+役割:
+  data/default_data.json 内の shortVideos / fullVideos / youtubeVideos / records / notices（およびサムネ用に events / streams）のうち、
+  URLが X（x.com / twitter.com の /status/<ID>）である項目を検索し、
+    1) サムネイル画像が未設定（または欠損）なら高画質サムネイルを取得して images/thumbs/<年>/ へ保存
+    2) 投稿時刻（HH:MM・日本時間 JST）が未設定なら API の投稿日時（＋X Snowflake ID フォールバック）から
+       time / dateStr / sortKey を自動反映
+  します。既にサムネイル画像が取得済みの項目でも、投稿時刻が未設定であれば画像再ダウンロードなしで投稿時刻のみ高速に反映します。
 
 使い方:
-  python tools/fetch_x_short_thumbs.py            # サムネ未設定のX投稿のみ自動取得（通常実行）
-  python tools/fetch_x_short_thumbs.py --force    # 既にサムネ設定済みのX投稿も再取得して上書き
-  python tools/fetch_x_short_thumbs.py --dry-run  # 保存せず対象件数と取得URLのみ確認
-  python tools/fetch_x_short_thumbs.py --verbose  # 各段階の通信詳細を表示
+  python tools/fetch_x_short_thumbs.py               # 未設定のサムネ＆投稿時刻を自動取得（通常実行）
+  python tools/fetch_x_short_thumbs.py --force       # 設定済みのサムネ＆投稿時刻もすべて再取得して上書き
+  python tools/fetch_x_short_thumbs.py --force-time  # サムネは維持したまま投稿時刻のみ全件再取得して上書き
+  python tools/fetch_x_short_thumbs.py --sync-date   # 投稿日(JST)と登録日が異なる場合に日付(year/month/day)も投稿日に合わせる
+  python tools/fetch_x_short_thumbs.py --dry-run     # 保存せず対象件数と取得結果のみ確認
 """
 
 import argparse
 import datetime
+import email.utils
 import glob
 import gzip
 import hashlib
@@ -53,6 +55,10 @@ try:
 except ImportError:
     CERTIFI_CAFILE = None
 
+JST = datetime.timezone(datetime.timedelta(hours=9))
+TWITTER_SNOWFLAKE_EPOCH_MS = 1288834974657
+MIN_SNOWFLAKE_ID = 29700859247640576  # 2010-11-04 以降の Snowflake ID 下限
+
 X_STATUS_RE = re.compile(
     r'(?:https?://)?(?:www\.|mobile\.)?'
     r'(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)/'
@@ -72,7 +78,9 @@ OG_IMAGE_META_PATTERNS = [
     re.compile(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|og:image:secure_url|twitter:image|twitter:image:src)["\']', re.I),
 ]
 
-API_USER_AGENT = "Mozilla/5.0 (compatible; YukimiReportThumbFetcher/1.1; +https://github.com/dodyodyoshsh/FxEmbed)"
+HHMM_RE = re.compile(r'(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)(?:$|:\d{2})')
+
+API_USER_AGENT = "Mozilla/5.0 (compatible; YukimiReportThumbFetcher/1.2; +https://github.com/dodyodyoshsh/FxEmbed)"
 DISCORD_BOT_USER_AGENT = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -90,6 +98,127 @@ def parse_x_post_url(raw_url: str):
     if user.lower() in ("", "i", "web", "intent", "share"):
         user = ""
     return user, m.group("id")
+
+def decode_x_snowflake_to_jst(tweet_id: str):
+    """
+    X (Twitter) の 64bit Snowflake Post ID から正確な投稿日時 (JST, UTC+9) を算出。
+    API側で削除済み・制限済みになっているポストでも投稿時刻を復元できる。
+    """
+    try:
+        tid = int(str(tweet_id or "").strip())
+    except ValueError:
+        return None
+    if tid < MIN_SNOWFLAKE_ID:
+        return None
+    ts_ms = (tid >> 22) + TWITTER_SNOWFLAKE_EPOCH_MS
+    try:
+        dt = datetime.datetime.fromtimestamp(ts_ms / 1000.0, tz=JST)
+        if 2010 <= dt.year <= 2100:
+            return dt
+    except Exception:
+        pass
+    return None
+
+def parse_any_tweet_timestamp_to_jst(val):
+    """
+    APIレスポンス内の日時値（Unix秒 / Unixミリ秒 / ISO-8601文字列 / Twitter RFC-2822文字列）を JST datetime に変換。
+    """
+    if val is None or val == "":
+        return None
+
+    if isinstance(val, (int, float)):
+        num = float(val)
+        if num > 1e12:
+            num /= 1000.0
+        if 1262304000 <= num <= 4102444800:  # 2010-01-01 .. 2100-01-01
+            return datetime.datetime.fromtimestamp(num, tz=JST)
+        return None
+
+    s = str(val).strip()
+    if not s:
+        return None
+
+    if re.fullmatch(r"\d{10,13}", s):
+        num = float(s)
+        if len(s) >= 13:
+            num /= 1000.0
+        if 1262304000 <= num <= 4102444800:
+            return datetime.datetime.fromtimestamp(num, tz=JST)
+
+    # ISO-8601 (e.g. "2023-05-01T11:34:30.000Z")
+    try:
+        iso_s = s[:-1] + "+00:00" if s.endswith(("Z", "z")) else s
+        dt = datetime.datetime.fromisoformat(iso_s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.astimezone(JST)
+    except Exception:
+        pass
+
+    # Twitter RFC-2822 / ctime format (e.g. "Mon May 01 11:34:30 +0000 2023")
+    try:
+        dt = email.utils.parsedate_to_datetime(s)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=datetime.timezone.utc)
+            return dt.astimezone(JST)
+    except Exception:
+        pass
+
+    try:
+        dt = datetime.datetime.strptime(s, "%a %b %d %H:%M:%S %z %Y")
+        return dt.astimezone(JST)
+    except Exception:
+        pass
+
+    return None
+
+def extract_existing_hhmm(item: dict) -> str:
+    """既に item に設定されている HH:MM 時刻を抽出（未設定なら空文字）"""
+    if not isinstance(item, dict):
+        return ""
+    for raw in (item.get("time"), item.get("dateStr")):
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        m = HHMM_RE.search(s)
+        if m:
+            return f"{int(m.group(1)):02d}:{int(m.group(2)):02d}"
+    return ""
+
+def apply_jst_time_to_item(item: dict, col_key: str, dt_jst: datetime.datetime, sync_date: bool = False) -> str:
+    """
+    取得した JST 投稿日時を item の time / dateStr / sortKey（および日付未設定時や --sync-date 時は year/month/day）へ反映し、
+    反映した 'HH:MM' を返す。
+    """
+    hh_mm = dt_jst.strftime("%H:%M")
+
+    cur_y = int(item.get("year") or 0) if str(item.get("year") or "").isdigit() else 0
+    cur_m = int(item.get("month") or 0) if str(item.get("month") or "").isdigit() else 0
+    cur_d = int(item.get("day") or 0) if str(item.get("day") or "").isdigit() else 0
+
+    has_valid_cur_date = False
+    if 2000 <= cur_y <= 2100 and 1 <= cur_m <= 12 and 1 <= cur_d <= 31:
+        try:
+            datetime.date(cur_y, cur_m, cur_d)
+            has_valid_cur_date = True
+        except ValueError:
+            has_valid_cur_date = False
+
+    if not has_valid_cur_date or sync_date:
+        y, m, d = dt_jst.year, dt_jst.month, dt_jst.day
+        item["year"] = y
+        item["month"] = m
+        item["day"] = d
+    else:
+        y, m, d = cur_y, cur_m, cur_d
+
+    item["time"] = hh_mm
+    item.pop("manualNoTime", None)
+    if col_key in ("shortVideos", "fullVideos", "youtubeVideos", "records", "notices"):
+        item["dateStr"] = f"{y:04d}/{m:02d}/{d:02d} {hh_mm}"
+        item["sortKey"] = f"{y:04d}{m:02d}{d:02d}{hh_mm.replace(':', '')}"
+    return hh_mm
 
 def v8_double_to_base36(value: float) -> str:
     """
@@ -302,7 +431,6 @@ def http_fetch_via_urllib(url: str, headers: dict, timeout: float = 14.0):
         except urllib.error.URLError as ue:
             reason_str = str(getattr(ue, "reason", ue))
             last_err = f"URLError({reason_str[:60]})"
-            # SSL証明書系エラーなら次のコンテキスト（最終的にunverified）でリトライ
             if "SSL" in reason_str.upper() or "CERT" in reason_str.upper() or idx < len(contexts) - 1:
                 continue
             break
@@ -321,10 +449,8 @@ def http_fetch_bytes(url: str, headers: dict = None, timeout: float = 14.0):
         st, body, err = http_fetch_via_curl(url, hdrs, timeout=timeout)
         if st == 200 and body:
             return st, body, ""
-        # 404 は確定なのでそのまま返す
         if st == 404:
             return st, body, "HTTP 404"
-        # 0 や 403 等の場合は念のため urllib も試行
         st2, body2, err2 = http_fetch_via_urllib(url, hdrs, timeout=timeout)
         if st2 == 200 and body2:
             return st2, body2, ""
@@ -353,13 +479,11 @@ def is_valid_tweet_media_image_url(raw_url: str) -> bool:
     host = (parsed.netloc or "").lower()
     path = (parsed.path or "").lower()
 
-    # 動画ストリームURLを除外
     if "video.twimg.com" in host:
         return False
     if path.endswith((".mp4", ".m3u8", ".webm", ".mov", ".mp3", ".m4a")):
         return False
 
-    # ユーザーアイコン・ヘッダー・絵文字・サイト共通アイコンを除外
     banned_fragments = (
         "/profile_images/",
         "/profile_banners/",
@@ -392,7 +516,7 @@ def scan_pbs_media_url_from_text(raw_text: str) -> str:
     return ""
 
 def resolve_via_syndication(tweet_id: str):
-    """Stage 1: X公式 Embed Syndication API (V8完全互換トークン)"""
+    """Stage 1: X公式 Embed Syndication API -> (thumb_url, dt_jst, err)"""
     token = compute_syndication_token(tweet_id)
     url = (
         "https://cdn.syndication.twimg.com/tweet-result"
@@ -406,38 +530,40 @@ def resolve_via_syndication(tweet_id: str):
     }
     data, err = http_fetch_json(url, headers=headers)
     if not isinstance(data, dict):
-        return "", f"Syndication:{err or 'no-dict'}"
+        return "", None, f"Syndication:{err or 'no-dict'}"
 
     tname = str(data.get("__typename") or "")
     if tname == "TweetTombstone" or not data:
-        return "", f"Syndication:{tname or 'empty'}"
+        return "", None, f"Syndication:{tname or 'empty'}"
+
+    dt_jst = parse_any_tweet_timestamp_to_jst(data.get("created_at"))
 
     for m in data.get("mediaDetails") or []:
         if isinstance(m, dict):
             u = clean_media_url(m.get("media_url_https") or m.get("media_url") or "")
             if is_valid_tweet_media_image_url(u):
-                return u, ""
+                return u, dt_jst, ""
 
     video_obj = data.get("video")
     if isinstance(video_obj, dict):
         u = clean_media_url(video_obj.get("poster") or "")
         if is_valid_tweet_media_image_url(u):
-            return u, ""
+            return u, dt_jst, ""
 
     for p in data.get("photos") or []:
         if isinstance(p, dict):
             u = clean_media_url(p.get("url") or "")
             if is_valid_tweet_media_image_url(u):
-                return u, ""
+                return u, dt_jst, ""
 
     fallback_u = scan_pbs_media_url_from_text(json.dumps(data, ensure_ascii=False))
     if fallback_u:
-        return fallback_u, ""
+        return fallback_u, dt_jst, ""
 
-    return "", "Syndication:no-media"
+    return "", dt_jst, "Syndication:no-media"
 
 def resolve_via_fxtwitter_api(screen_name: str, tweet_id: str):
-    """Stage 2: FxTwitter JSON API"""
+    """Stage 2: FxTwitter JSON API -> (thumb_url, dt_jst, err)"""
     user_seg = screen_name or "i"
     url = f"https://api.fxtwitter.com/{user_seg}/status/{tweet_id}"
     headers = {
@@ -446,49 +572,53 @@ def resolve_via_fxtwitter_api(screen_name: str, tweet_id: str):
     }
     data, err = http_fetch_json(url, headers=headers)
     if not isinstance(data, dict):
-        return "", f"FxAPI:{err or 'no-dict'}"
+        return "", None, f"FxAPI:{err or 'no-dict'}"
 
     code = data.get("code")
     if code and int(code) != 200:
-        return "", f"FxAPI:{code}"
+        return "", None, f"FxAPI:{code}"
 
     tweet = data.get("tweet") if isinstance(data.get("tweet"), dict) else {}
+    dt_jst = (
+        parse_any_tweet_timestamp_to_jst(tweet.get("created_timestamp"))
+        or parse_any_tweet_timestamp_to_jst(tweet.get("created_at"))
+    )
     media = tweet.get("media") if isinstance(tweet.get("media"), dict) else {}
 
     for v in media.get("videos") or []:
         if isinstance(v, dict):
             u = clean_media_url(v.get("thumbnail_url") or v.get("poster") or "")
             if is_valid_tweet_media_image_url(u):
-                return u, ""
+                return u, dt_jst, ""
 
     for m in media.get("all") or []:
         if isinstance(m, dict):
             for key in ("thumbnail_url", "poster", "url"):
                 u = clean_media_url(m.get(key) or "")
                 if is_valid_tweet_media_image_url(u):
-                    return u, ""
+                    return u, dt_jst, ""
 
     for p in media.get("photos") or []:
         if isinstance(p, dict):
             u = clean_media_url(p.get("url") or "")
             if is_valid_tweet_media_image_url(u):
-                return u, ""
+                return u, dt_jst, ""
 
     mosaic = media.get("mosaic")
     if isinstance(mosaic, dict):
         fmts = mosaic.get("formats") if isinstance(mosaic.get("formats"), dict) else {}
         u = clean_media_url(fmts.get("jpeg") or fmts.get("webp") or "")
         if is_valid_tweet_media_image_url(u):
-            return u, ""
+            return u, dt_jst, ""
 
     fallback_u = scan_pbs_media_url_from_text(json.dumps(tweet, ensure_ascii=False))
     if fallback_u:
-        return fallback_u, ""
+        return fallback_u, dt_jst, ""
 
-    return "", "FxAPI:no-media"
+    return "", dt_jst, "FxAPI:no-media"
 
 def resolve_via_vxtwitter_api(screen_name: str, tweet_id: str):
-    """Stage 3: VxTwitter JSON API"""
+    """Stage 3: VxTwitter JSON API -> (thumb_url, dt_jst, err)"""
     user_seg = screen_name or "Twitter"
     url = f"https://api.vxtwitter.com/{user_seg}/status/{tweet_id}"
     headers = {
@@ -497,25 +627,30 @@ def resolve_via_vxtwitter_api(screen_name: str, tweet_id: str):
     }
     data, err = http_fetch_json(url, headers=headers)
     if not isinstance(data, dict):
-        return "", f"VxAPI:{err or 'no-dict'}"
+        return "", None, f"VxAPI:{err or 'no-dict'}"
+
+    dt_jst = (
+        parse_any_tweet_timestamp_to_jst(data.get("date_epoch"))
+        or parse_any_tweet_timestamp_to_jst(data.get("date"))
+    )
 
     for m in data.get("media_extended") or []:
         if isinstance(m, dict):
             for key in ("thumbnail_url", "image", "url"):
                 u = clean_media_url(m.get(key) or "")
                 if is_valid_tweet_media_image_url(u):
-                    return u, ""
+                    return u, dt_jst, ""
 
     for raw_u in data.get("mediaURLs") or []:
         u = clean_media_url(raw_u)
         if is_valid_tweet_media_image_url(u):
-            return u, ""
+            return u, dt_jst, ""
 
     fallback_u = scan_pbs_media_url_from_text(json.dumps(data, ensure_ascii=False))
     if fallback_u:
-        return fallback_u, ""
+        return fallback_u, dt_jst, ""
 
-    return "", "VxAPI:no-media"
+    return "", dt_jst, "VxAPI:no-media"
 
 def resolve_via_embed_opengraph(screen_name: str, tweet_id: str):
     """Stage 4: FixupX / FxTwitter / Fixvx の Discordbot 向け OpenGraph HTML メタタグ"""
@@ -534,7 +669,6 @@ def resolve_via_embed_opengraph(screen_name: str, tweet_id: str):
             continue
         html_text = body.decode("utf-8", errors="replace")
 
-        # まず pbs.twimg.com の動画・画像サムネ直リンクを優先探索
         pbs_u = scan_pbs_media_url_from_text(html_text)
         if pbs_u:
             return pbs_u, host
@@ -548,9 +682,9 @@ def resolve_via_embed_opengraph(screen_name: str, tweet_id: str):
     return "", last_reason
 
 def resolve_via_ytdlp(ytdlp_base_cmd: list, screen_name: str, tweet_id: str):
-    """Stage 5: yt-dlp (syndication モード優先 -> 通常 GraphQL モード)"""
+    """Stage 5: yt-dlp (syndication モード優先 -> 通常 GraphQL モード) -> (thumb_url, dt_jst, label_or_err)"""
     if not ytdlp_base_cmd:
-        return "", "yt-dlp:not-installed"
+        return "", None, "yt-dlp:not-installed"
 
     user_seg = screen_name or "i"
     target_url = f"https://x.com/{user_seg}/status/{tweet_id}"
@@ -583,53 +717,88 @@ def resolve_via_ytdlp(ytdlp_base_cmd: list, screen_name: str, tweet_id: str):
                 if first_json_line:
                     info = json.loads(first_json_line)
                     if isinstance(info, dict):
+                        dt_jst = parse_any_tweet_timestamp_to_jst(info.get("timestamp"))
                         u = clean_media_url(info.get("thumbnail") or "")
                         if is_valid_tweet_media_image_url(u):
-                            return u, label
+                            return u, dt_jst, label
                         for t in reversed(info.get("thumbnails") or []):
                             if isinstance(t, dict):
                                 tu = clean_media_url(t.get("url") or "")
                                 if is_valid_tweet_media_image_url(tu):
-                                    return tu, label
+                                    return tu, dt_jst, label
+                        if dt_jst is not None:
+                            return "", dt_jst, label
             stderr_lines = [ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
             if stderr_lines:
                 last_err = f"{label}:{stderr_lines[-1][:70]}"
         except Exception as e:
             last_err = f"{label}:{type(e).__name__}"
-    return "", last_err
+    return "", None, last_err
 
-def resolve_x_post_thumbnail_url(screen_name: str, tweet_id: str, ytdlp_cmd: list, verbose: bool = False):
-    """5段階フォールバックで X ポストからサムネイル画像URLを取得し、(thumb_url, source_label, diag_list) を返す"""
+def resolve_x_post_metadata(screen_name: str, tweet_id: str, ytdlp_cmd: list, need_thumb: bool = True, verbose: bool = False):
+    """
+    X ポストから (thumb_url, dt_jst, thumb_source, time_source, diag_list) を取得。
+    - need_thumb=False（サムネ取得済みで投稿時刻のみ欲しい場合）は軽量API確認＋Snowflake IDで即座に解決する。
+    """
     diags = []
+    found_dt = None
+    time_source = ""
+    snowflake_dt = decode_x_snowflake_to_jst(tweet_id)
 
-    u, err = resolve_via_syndication(tweet_id)
+    # 1) X公式 Syndication API
+    u, dt, err = resolve_via_syndication(tweet_id)
+    if dt is not None:
+        found_dt = dt
+        time_source = "Syndication"
+    if not need_thumb and found_dt is not None:
+        return "", found_dt, "", time_source, diags
     if u:
-        return u, "Syndication", diags
+        return u, (found_dt or snowflake_dt), "Syndication", (time_source or ("SnowflakeID" if snowflake_dt else "")), diags
     diags.append(err)
 
-    u, err = resolve_via_fxtwitter_api(screen_name, tweet_id)
+    # 2) FxTwitter API
+    u, dt, err = resolve_via_fxtwitter_api(screen_name, tweet_id)
+    if found_dt is None and dt is not None:
+        found_dt = dt
+        time_source = "FxTwitter"
+    if not need_thumb:
+        final_dt = found_dt or snowflake_dt
+        final_tsrc = time_source or ("SnowflakeID" if snowflake_dt else "")
+        return "", final_dt, "", final_tsrc, diags
     if u:
-        return u, "FxTwitter", diags
+        return u, (found_dt or snowflake_dt), "FxTwitter", (time_source or ("SnowflakeID" if snowflake_dt else "")), diags
     diags.append(err)
 
-    u, err = resolve_via_vxtwitter_api(screen_name, tweet_id)
+    # 3) VxTwitter API
+    u, dt, err = resolve_via_vxtwitter_api(screen_name, tweet_id)
+    if found_dt is None and dt is not None:
+        found_dt = dt
+        time_source = "VxTwitter"
     if u:
-        return u, "VxTwitter", diags
+        return u, (found_dt or snowflake_dt), "VxTwitter", (time_source or ("SnowflakeID" if snowflake_dt else "")), diags
     diags.append(err)
 
+    # 4) OpenGraph HTML メタタグ
     u, via_or_err = resolve_via_embed_opengraph(screen_name, tweet_id)
     if u:
-        return u, f"OpenGraph({via_or_err})", diags
+        return u, (found_dt or snowflake_dt), f"OpenGraph({via_or_err})", (time_source or ("SnowflakeID" if snowflake_dt else "")), diags
     diags.append(via_or_err)
 
-    u, via_or_err = resolve_via_ytdlp(ytdlp_cmd, screen_name, tweet_id)
+    # 5) yt-dlp
+    u, dt, via_or_err = resolve_via_ytdlp(ytdlp_cmd, screen_name, tweet_id)
+    if found_dt is None and dt is not None:
+        found_dt = dt
+        time_source = via_or_err
     if u:
-        return u, via_or_err, diags
+        return u, (found_dt or snowflake_dt), via_or_err, (time_source or ("SnowflakeID" if snowflake_dt else "")), diags
     diags.append(via_or_err)
 
     if verbose:
-        print(f"    [診断] {' / '.join(diags)}")
-    return "", "", diags
+        print(f"    [診断] {' / '.join(d for d in diags if d)}")
+
+    final_dt = found_dt or snowflake_dt
+    final_tsrc = time_source or ("SnowflakeID" if snowflake_dt else "")
+    return "", final_dt, "", final_tsrc, diags
 
 def download_image_bytes(img_url: str, timeout: float = 16.0) -> bytes:
     """pbs.twimg.com 等から高画質サイズの画像バイナリを取得（先頭マジックバイトも検証）"""
@@ -649,7 +818,6 @@ def download_image_bytes(img_url: str, timeout: float = 16.0) -> bytes:
     for u in candidates:
         st, data, err = http_fetch_bytes(u, headers=headers, timeout=timeout)
         if st == 200 and data and len(data) > 256:
-            # HTMLエラーページ等を画像として誤保存しないようマジックバイトを確認
             is_jpeg = data[:3] == b"\xff\xd8\xff"
             is_png = data[:8] == b"\x89PNG\r\n\x1a\n"
             is_webp = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
@@ -757,9 +925,11 @@ def stamp_project_version(project_root: Path):
     return ver_obj
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="X（旧Twitter）投稿のShort動画サムネイルを自動取得します。")
-    parser.add_argument("--force", action="store_true", help="既にサムネイルが設定済みのX投稿も再取得して上書きします")
-    parser.add_argument("--dry-run", action="store_true", help="ファイルを書き込まず対象と取得URLのみ確認します")
+    parser = argparse.ArgumentParser(description="X（旧Twitter）投稿のサムネイル画像と投稿時刻（JST）を自動取得・反映します。")
+    parser.add_argument("--force", action="store_true", help="既に設定済みのサムネイル画像・投稿時刻もすべて再取得して上書きします")
+    parser.add_argument("--force-time", action="store_true", help="サムネイル画像は維持したまま、投稿時刻のみ全件再取得して上書きします")
+    parser.add_argument("--sync-date", action="store_true", help="Xの投稿日(JST)と登録日が異なる場合、year/month/day も投稿日に更新します")
+    parser.add_argument("--dry-run", action="store_true", help="ファイルを書き込まず対象と取得結果のみ確認します")
     parser.add_argument("--shorts-only", action="store_true", help="shortVideos のみを対象にします")
     parser.add_argument("--verbose", action="store_true", help="各取得段階の詳細診断を表示します")
     args = parser.parse_args()
@@ -768,9 +938,9 @@ def main() -> int:
     data_path = project_root / "data" / "default_data.json"
     ytdlp_cmd = find_ytdlp_command(project_root)
 
-    print("============================================================")
-    print("  Yukimi Report - X（旧Twitter）動画サムネイル自動取得 v169")
-    print("============================================================")
+    print("==================================================================")
+    print("  Yukimi Report - X（旧Twitter）サムネイル＆投稿時刻 自動取得 v170")
+    print("==================================================================")
     print(f"  通信エンジン : {'Windows標準 curl.exe + urllib' if CURL_BIN else 'Python urllib'}"
           f" / 画像変換: {'WebP (Pillow)' if HAS_PILLOW else '元形式 (.jpg/.png)'}"
           f" / yt-dlp: {'検出済' if ytdlp_cmd else '未検出(不要)'}")
@@ -785,19 +955,22 @@ def main() -> int:
         print(f"\n[エラー] default_data.json の読み込みに失敗しました: {e}")
         return 1
 
-    collections = [("shortVideos", "thumbUrl", "sv", "Short動画")]
+    # (col_key, thumb_field, prefix, label_ja, supports_post_time)
+    collections = [("shortVideos", "thumbUrl", "sv", "Short動画", True)]
     if not args.shorts_only:
         collections.extend([
-            ("fullVideos", "thumbUrl", "fv", "Full動画"),
-            ("youtubeVideos", "thumbUrl", "yt", "Youtubeタブ動画"),
-            ("events", "thumb", "ev", "イベント"),
-            ("streams", "thumb", "st", "配信"),
+            ("fullVideos", "thumbUrl", "fv", "Full動画", True),
+            ("youtubeVideos", "thumbUrl", "yt", "Youtubeタブ動画", True),
+            ("records", "thumb", "rec", "Record", True),
+            ("notices", "thumb", "ntc", "メンテ・備考", True),
+            ("events", "thumb", "ev", "イベント", False),
+            ("streams", "thumb", "st", "配信", False),
         ])
 
     targets = []
-    already_set_cnt = 0
+    already_complete_cnt = 0
 
-    for col_key, thumb_field, prefix, label_ja in collections:
+    for col_key, thumb_field, prefix, label_ja, supports_time in collections:
         arr = data.get(col_key)
         if not isinstance(arr, list):
             continue
@@ -808,102 +981,141 @@ def main() -> int:
             screen_name, tweet_id = parse_x_post_url(raw_url)
             if not tweet_id:
                 continue
+
             cur_thumb = str(item.get(thumb_field) or "").strip()
-            if not args.force and is_local_thumb_present(project_root, cur_thumb):
-                already_set_cnt += 1
+            has_thumb = is_local_thumb_present(project_root, cur_thumb)
+            existing_hhmm = extract_existing_hhmm(item) if supports_time else "N/A"
+            manual_no_time = bool(item.get("manualNoTime"))
+
+            need_thumb = args.force or (not has_thumb)
+            need_time = supports_time and (
+                args.force or args.force_time or (not existing_hhmm and not manual_no_time)
+            )
+
+            if not need_thumb and not need_time:
+                already_complete_cnt += 1
                 continue
-            targets.append((col_key, thumb_field, prefix, label_ja, idx, item, screen_name, tweet_id))
+
+            targets.append((
+                col_key, thumb_field, prefix, label_ja, idx, item,
+                screen_name, tweet_id, need_thumb, need_time
+            ))
 
     if not targets:
-        print(f"\n[完了] 新規取得が必要なX投稿はありません（設定済みスキップ: {already_set_cnt}件）。")
-        if already_set_cnt > 0:
-            print("       ※再取得して上書きしたい場合は --force オプションを付けて実行してください。")
+        print(f"\n[完了] 新規取得が必要なX投稿はありません（サムネ・投稿時刻とも設定済: {already_complete_cnt}件）。")
+        if already_complete_cnt > 0:
+            print("       ※再取得したい場合は --force または --force-time を付けて実行してください。")
         return 0
 
-    print(f"\n対象件数: {len(targets)}件（設定済みスキップ: {already_set_cnt}件）\n")
+    need_thumb_total = sum(1 for t in targets if t[8])
+    need_time_total = sum(1 for t in targets if t[9])
+    print(f"\n対象件数: {len(targets)}件（画像未取得: {need_thumb_total}件 / 投稿時刻未設定: {need_time_total}件 / 完了スキップ: {already_complete_cnt}件）\n")
 
-    fetched_cnt = 0
+    saved_thumb_cnt = 0
+    saved_time_cnt = 0
     failed_items = []
 
-    for seq_no, (col_key, thumb_field, prefix, label_ja, idx, item, screen_name, tweet_id) in enumerate(targets, 1):
+    for seq_no, (col_key, thumb_field, prefix, label_ja, idx, item, screen_name, tweet_id, need_thumb, need_time) in enumerate(targets, 1):
         title = str(item.get("title") or "(無題)").replace("\n", " ").strip()
         date_str = str(item.get("dateStr") or "").strip()
         disp_user = f"@{screen_name} / " if screen_name else ""
-        print(f"[{seq_no}/{len(targets)}] ({label_ja}) {date_str} {title}")
+        mode_tag = "画像＋時刻" if (need_thumb and need_time) else ("画像のみ" if need_thumb else "投稿時刻のみ")
+        print(f"[{seq_no}/{len(targets)}] ({label_ja} · {mode_tag}) {date_str} {title}")
         print(f"    X Post: {disp_user}ID={tweet_id}")
 
-        remote_thumb_url, via_source, diags = resolve_x_post_thumbnail_url(
-            screen_name, tweet_id, ytdlp_cmd, verbose=args.verbose
+        remote_thumb_url, dt_jst, thumb_src, time_src, diags = resolve_x_post_metadata(
+            screen_name, tweet_id, ytdlp_cmd, need_thumb=need_thumb, verbose=args.verbose
         )
-        if not remote_thumb_url:
-            diag_summary = " / ".join(d for d in diags if d)
-            print(f"    -> [失敗] サムネイルURLを取得できませんでした ({diag_summary})")
-            post_link = f"https://x.com/{screen_name or 'i'}/status/{tweet_id}"
-            failed_items.append((date_str, title, post_link, diag_summary))
-            continue
 
-        if args.dry_run:
-            print(f"    -> [確認OK / {via_source}] {remote_thumb_url}")
-            fetched_cnt += 1
-            continue
+        # 1) 投稿時刻の反映
+        applied_hhmm = ""
+        if need_time:
+            if dt_jst is not None:
+                if args.dry_run:
+                    applied_hhmm = dt_jst.strftime("%H:%M")
+                    saved_time_cnt += 1
+                else:
+                    applied_hhmm = apply_jst_time_to_item(item, col_key, dt_jst, sync_date=args.sync_date)
+                    saved_time_cnt += 1
+            else:
+                print("    -> [警告] 投稿時刻を特定できませんでした")
 
-        try:
-            raw_img = download_image_bytes(remote_thumb_url)
-            out_bytes, ext = convert_or_prepare_image(raw_img)
+        # 2) サムネイル画像の保存（必要な場合のみ）
+        if need_thumb:
+            if not remote_thumb_url:
+                diag_summary = " / ".join(d for d in diags if d)
+                time_note = f"（※投稿時刻 {applied_hhmm} は反映済）" if applied_hhmm else ""
+                print(f"    -> [画像失敗] サムネイルURLを取得できませんでした ({diag_summary}) {time_note}")
+                post_link = f"https://x.com/{screen_name or 'i'}/status/{tweet_id}"
+                failed_items.append((date_str, title, post_link, diag_summary))
+            elif args.dry_run:
+                t_msg = f" / 投稿時刻: {applied_hhmm} ({time_src})" if applied_hhmm else ""
+                print(f"    -> [確認OK / {thumb_src}] {remote_thumb_url}{t_msg}")
+                saved_thumb_cnt += 1
+            else:
+                try:
+                    raw_img = download_image_bytes(remote_thumb_url)
+                    out_bytes, ext = convert_or_prepare_image(raw_img)
 
-            year_str = sanitize_token(item.get("year") or str(date_str)[:4], "unknown")
-            sk_raw = str(item.get("sortKey") or "").strip()[:8] or sanitize_token(date_str.replace("/", ""), "nodate")
-            sk_str = sanitize_token(sk_raw, "nodate")
-            uid_str = sanitize_token(item.get("_uid") or f"{prefix}_{tweet_id}", f"{prefix}_{idx}")
+                    year_str = sanitize_token(item.get("year") or str(date_str)[:4], "unknown")
+                    sk_raw = str(item.get("sortKey") or "").strip()[:8] or sanitize_token(date_str.split(" ")[0].replace("/", ""), "nodate")
+                    sk_str = sanitize_token(sk_raw, "nodate")
+                    uid_str = sanitize_token(item.get("_uid") or f"{prefix}_{tweet_id}", f"{prefix}_{idx}")
 
-            rel_dir = Path("images") / "thumbs" / year_str
-            abs_dir = project_root / rel_dir
-            abs_dir.mkdir(parents=True, exist_ok=True)
+                    rel_dir = Path("images") / "thumbs" / year_str
+                    abs_dir = project_root / rel_dir
+                    abs_dir.mkdir(parents=True, exist_ok=True)
 
-            base_stem = f"{sk_str}_{uid_str}"
-            for old_ext in ("webp", "jpg", "jpeg", "png"):
-                old_fp = abs_dir / f"{base_stem}.{old_ext}"
-                if old_fp.is_file() and old_ext != ext:
-                    try:
-                        old_fp.unlink()
-                    except OSError:
-                        pass
+                    base_stem = f"{sk_str}_{uid_str}"
+                    for old_ext in ("webp", "jpg", "jpeg", "png"):
+                        old_fp = abs_dir / f"{base_stem}.{old_ext}"
+                        if old_fp.is_file() and old_ext != ext:
+                            try:
+                                old_fp.unlink()
+                            except OSError:
+                                pass
 
-            out_rel = f"images/thumbs/{year_str}/{base_stem}.{ext}"
-            out_abs = project_root / out_rel
-            out_abs.write_bytes(out_bytes)
+                    out_rel = f"images/thumbs/{year_str}/{base_stem}.{ext}"
+                    out_abs = project_root / out_rel
+                    out_abs.write_bytes(out_bytes)
 
-            item[thumb_field] = f"./{out_rel}"
-            kb = max(1, round(len(out_bytes) / 1024))
-            print(f"    -> [保存完了 / {via_source}] ./{out_rel} ({kb} KB)")
-            fetched_cnt += 1
-        except Exception as e:
-            print(f"    -> [失敗] 画像ダウンロードエラー: {e}")
-            post_link = f"https://x.com/{screen_name or 'i'}/status/{tweet_id}"
-            failed_items.append((date_str, title, post_link, str(e)))
+                    item[thumb_field] = f"./{out_rel}"
+                    kb = max(1, round(len(out_bytes) / 1024))
+                    t_msg = f" / 投稿時刻: {applied_hhmm} ({time_src})" if applied_hhmm else ""
+                    print(f"    -> [保存完了 / {thumb_src}] ./{out_rel} ({kb} KB){t_msg}")
+                    saved_thumb_cnt += 1
+                except Exception as e:
+                    t_msg = f"（※投稿時刻 {applied_hhmm} は反映済）" if applied_hhmm else ""
+                    print(f"    -> [画像失敗] 画像ダウンロードエラー: {e} {t_msg}")
+                    post_link = f"https://x.com/{screen_name or 'i'}/status/{tweet_id}"
+                    failed_items.append((date_str, title, post_link, str(e)))
+        else:
+            if applied_hhmm:
+                new_ds = item.get("dateStr") if not args.dry_run else f"{date_str.split(' ')[0]} {applied_hhmm}"
+                print(f"    -> [時刻反映 / {time_src}] {new_ds} （サムネイル設定済のため画像スキップ）")
 
         if seq_no < len(targets):
-            time.sleep(0.3)
+            time.sleep(0.22)
 
-    if not args.dry_run and fetched_cnt > 0:
+    if not args.dry_run and (saved_thumb_cnt > 0 or saved_time_cnt > 0):
         tmp_json_path = data_path.with_suffix(".json.tmp")
         json_text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
         tmp_json_path.write_text(json_text, encoding="utf-8")
         tmp_json_path.replace(data_path)
 
         ver_info = stamp_project_version(project_root)
-        print("\n------------------------------------------------------------")
-        print(f"  更新保存完了: {fetched_cnt} / {len(targets)}件のサムネイルを保存しました！")
+        print("\n------------------------------------------------------------------")
+        print(f"  更新保存完了: 画像 {saved_thumb_cnt}件 ／ 投稿時刻 {saved_time_cnt}件 を反映しました！")
         print(f"  Build Version: {ver_info.get('version')} (dataHash={ver_info.get('dataHash')})")
         print("  ※ 公開サイトへ反映する場合は「更新して公開.bat」を実行してください。")
-        print("------------------------------------------------------------")
+        print("------------------------------------------------------------------")
     elif args.dry_run:
-        print(f"\n[Dry Run完了] 取得可能: {fetched_cnt} / {len(targets)}件")
+        print(f"\n[Dry Run完了] 画像取得可能: {saved_thumb_cnt}件 / 投稿時刻取得可能: {saved_time_cnt}件")
     else:
-        print("\n[終了] 新しく保存されたサムネイルはありませんでした。")
+        print("\n[終了] 新しく更新された項目はありませんでした。")
 
     if failed_items:
-        print(f"\n[未取得リスト ({len(failed_items)}件)] ※削除済み・非公開ポスト以外は編集画面で Ctrl+V 貼付も可能です:")
+        print(f"\n[画像未取得リスト ({len(failed_items)}件)] ※削除済み・非公開ポスト以外は編集画面で Ctrl+V 貼付も可能です:")
         for d_s, t_s, u_s, r_s in failed_items:
             print(f"  - {d_s} {t_s} ({u_s}) [{r_s}]")
 

@@ -78,6 +78,73 @@ let fairCompareMonth = 0;            // 0 = 自動（基準年の最新記録月
 let sortOrders = { event: 'desc', full: 'desc', short: 'desc', stream: 'desc', setlist: 'desc', setlistLog: 'desc', release: 'desc', youtube: 'desc' };
 let currentEditTarget = null;
 
+function decodeXSnowflakePostJst(rawUrl) {
+  const m = String(rawUrl || '').trim().match(/(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/(?:[^/\s?#]+\/status|i\/status|i\/web\/status)\/(\d{17,20})/i);
+  if (!m) return null;
+  try {
+    if (typeof BigInt !== 'function') return null;
+    const tid = BigInt(m[1]);
+    if (tid < 29700859247640576n) return null;
+    const tsMs = Number(tid >> 22n) + 1288834974657;
+    if (!Number.isFinite(tsMs) || tsMs < 1262304000000 || tsMs > 4102444800000) return null;
+    const jstDate = new Date(tsMs + 9 * 3600 * 1000);
+    const year = jstDate.getUTCFullYear();
+    const month = jstDate.getUTCMonth() + 1;
+    const day = jstDate.getUTCDate();
+    const hh = String(jstDate.getUTCHours()).padStart(2, '0');
+    const mm = String(jstDate.getUTCMinutes()).padStart(2, '0');
+    return {
+      year,
+      month,
+      day,
+      slashDate: `${year}/${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}`,
+      time: `${hh}:${mm}`
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function backfillMissingXVideoPostTimes(dataObj) {
+  if (!dataObj || typeof dataObj !== 'object') return 0;
+  let updated = 0;
+  ['shortVideos', 'fullVideos', 'youtubeVideos'].forEach(colKey => {
+    const arr = Array.isArray(dataObj[colKey]) ? dataObj[colKey] : [];
+    arr.forEach(v => {
+      if (!v || typeof v !== 'object' || v.manualNoTime) return;
+      const curTime = typeof extractVideoTimePart === 'function'
+        ? extractVideoTimePart(v)
+        : String(v.time || '').trim();
+      if (curTime) return;
+      const decoded = decodeXSnowflakePostJst(v.url);
+      if (!decoded || !decoded.time) return;
+      const vy = Number(v.year) || 0;
+      const vm = Number(v.month) || 0;
+      const vd = Number(v.day) || 0;
+      if (vy >= 2000 && vm >= 1 && vd >= 1) {
+        const diffDays = Math.abs(Date.UTC(vy, vm - 1, vd) - Date.UTC(decoded.year, decoded.month - 1, decoded.day)) / 86400000;
+        if (diffDays > 1.5) return;
+      } else {
+        v.year = decoded.year;
+        v.month = decoded.month;
+        v.day = decoded.day;
+      }
+      v.time = decoded.time;
+      if (typeof syncVideoDateTimeFields === 'function') {
+        syncVideoDateTimeFields(v);
+      } else {
+        const yStr = String(v.year);
+        const mStr = String(v.month).padStart(2, '0');
+        const dStr = String(v.day).padStart(2, '0');
+        v.dateStr = `${yStr}/${mStr}/${dStr} ${decoded.time}`;
+        v.sortKey = `${yStr}${mStr}${dStr}${decoded.time.replace(':', '')}`;
+      }
+      updated += 1;
+    });
+  });
+  return updated;
+}
+
 function clearTransientSanitizeFlags(dataObj) {
   if (!dataObj || typeof dataObj !== 'object') return false;
   const hadTransient = !!(dataObj._repairedSingleTitlesCount || dataObj._restoredYoutubeAutoExclCount);
@@ -124,6 +191,7 @@ function computeLoadedDataSignature(dataObj) {
     let exclCnt = 0;
     let urlCnt = 0;
     let urlChecksum = 0;
+    let metaChecksum = 0;
     for (let i = 0; i < arr.length; i++) {
       const it = arr[i];
       if (!it) continue;
@@ -135,8 +203,13 @@ function computeLoadedDataSignature(dataObj) {
         urlCnt += 1;
         urlChecksum = (urlChecksum * 31 + u.length + u.charCodeAt(u.length - 1)) >>> 0;
       }
+      const tm = typeof it.time === 'string' ? it.time.trim() : '';
+      const th = typeof it.thumbUrl === 'string' ? it.thumbUrl.trim() : (typeof it.thumb === 'string' ? it.thumb.trim() : '');
+      if (tm || th) {
+        metaChecksum = (metaChecksum * 33 + sk.length + (tm ? tm.charCodeAt(tm.length - 1) : 0) + (th ? th.length : 0)) >>> 0;
+      }
     }
-    return `${k}:${arr.length}:${exclCnt}:${urlCnt}:${urlChecksum.toString(36)}:${maxSk}`;
+    return `${k}:${arr.length}:${exclCnt}:${urlCnt}:${urlChecksum.toString(36)}:${metaChecksum.toString(36)}:${maxSk}`;
   });
   const smCnt = (dataObj.songMeta && typeof dataObj.songMeta === 'object') ? Object.keys(dataObj.songMeta).length : 0;
   let ssmSig = '0';
@@ -330,9 +403,10 @@ function loadStateFromLocal() {
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
       sanitizeLoadedDataCollections(appData);
+      const filledXTimes = backfillMissingXVideoPostTimes(appData);
       const hadTransient = clearTransientSanitizeFlags(appData);
       window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
-      if (hadTransient) saveStateToLocal(false);
+      if (hadTransient || filledXTimes > 0) saveStateToLocal(false);
       syncYoutubeFromHostedJsonIfRicher();
       return true;
     }
@@ -625,6 +699,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
     sanitizeLoadedDataCollections(appData);
+    backfillMissingXVideoPostTimes(appData);
     clearTransientSanitizeFlags(appData);
     window.__LOADED_DATA_SIGNATURE__ = computeLoadedDataSignature(appData);
     if (typeof window !== 'undefined' && window.__REMOTE_DATA_HASH__) {
@@ -931,7 +1006,7 @@ async function saveToProjectFolder() {
         if (hRes.ok) {
           const diskJson = await hRes.json();
           mergeStreamAndRecordUrlsFromHosted(appData, diskJson);
-          [['fullVideos', 'song'], ['shortVideos', 'short']].forEach(([colKey, flagKey]) => {
+          [['fullVideos', 'song'], ['shortVideos', 'short'], ['youtubeVideos', 'youtube']].forEach(([colKey, flagKey]) => {
             const dArr = Array.isArray(diskJson[colKey]) ? diskJson[colKey] : [];
             if (!dArr.length) return;
             if (!Array.isArray(appData[colKey])) appData[colKey] = [];
@@ -956,9 +1031,17 @@ async function saveToProjectFolder() {
                 appData[colKey].push(dv);
                 existMap.set(key, dv);
                 if (appData.loadedFlags) appData.loadedFlags[flagKey] = true;
-              } else if (existing && dv && dv.thumbUrl && !String(existing.thumbUrl || '').trim()) {
-                existing.thumbUrl = dv.thumbUrl;
-                if (dv.thumbPos && !existing.thumbPos) existing.thumbPos = dv.thumbPos;
+              } else if (existing && dv) {
+                if (dv.thumbUrl && !String(existing.thumbUrl || '').trim()) {
+                  existing.thumbUrl = dv.thumbUrl;
+                  if (dv.thumbPos && !existing.thumbPos) existing.thumbPos = dv.thumbPos;
+                }
+                const dTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(dv) : String(dv.time || '').trim();
+                const eTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(existing) : String(existing.time || '').trim();
+                if (dTime && !eTime && !existing.manualNoTime) {
+                  existing.time = dTime;
+                  if (typeof syncVideoDateTimeFields === 'function') syncVideoDateTimeFields(existing);
+                }
               }
             });
           });

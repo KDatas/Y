@@ -857,6 +857,7 @@
     const inp = el(inputId);
     const picker = el(`${inputId}NativePicker`);
     if (!inp) return;
+    delete inp.dataset.autoFilledFromX;
     const parsed = typeof parseFormDateYMD === 'function' ? parseFormDateYMD(rawDateStr, getEditFormFallbackYear()) : null;
     if (parsed) {
       inp.value = parsed.slashStr;
@@ -872,6 +873,7 @@
     const inp = el(inputId);
     const picker = el(`${inputId}NativePicker`);
     if (!inp) return;
+    delete inp.dataset.autoFilledFromX;
     const norm = typeof normalizeFormTimeInputStr === 'function' ? normalizeFormTimeInputStr(rawTimeStr) : String(rawTimeStr || '').trim();
     inp.value = norm;
     if (picker) picker.value = norm;
@@ -5280,6 +5282,51 @@
     return true;
   }
 
+  function formatUtcMsToJstParts(tsMs) {
+    if (!Number.isFinite(tsMs) || tsMs < 1262304000000 || tsMs > 4102444800000) return null;
+    const jst = new Date(tsMs + 9 * 3600 * 1000);
+    const y = jst.getUTCFullYear();
+    const m = String(jst.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(jst.getUTCDate()).padStart(2, '0');
+    const hh = String(jst.getUTCHours()).padStart(2, '0');
+    const mm = String(jst.getUTCMinutes()).padStart(2, '0');
+    return { slashDate: `${y}/${m}/${d}`, isoDate: `${y}-${m}-${d}`, time: `${hh}:${mm}` };
+  }
+
+  function parseAnyApiTweetTimestampToJst(rawVal) {
+    if (rawVal === null || rawVal === undefined || rawVal === '') return null;
+    if (typeof rawVal === 'number' || /^\d{10,13}$/.test(String(rawVal).trim())) {
+      let num = Number(rawVal);
+      if (num < 1e12) num *= 1000;
+      return formatUtcMsToJstParts(num);
+    }
+    const parsedMs = Date.parse(String(rawVal).trim());
+    return Number.isFinite(parsedMs) ? formatUtcMsToJstParts(parsedMs) : null;
+  }
+
+  function maybeAutoFillModalXPostDateTime(jstParts, allowRefineAutoFilled = false) {
+    if (!jstParts || !jstParts.time) return;
+    const timeInp = el('editFieldTime');
+    if (timeInp) {
+      const curT = String(timeInp.value || '').trim();
+      if (!curT || (allowRefineAutoFilled && timeInp.dataset.autoFilledFromX === '1')) {
+        setEditTimeFieldValue('editFieldTime', jstParts.time);
+        timeInp.dataset.autoFilledFromX = '1';
+      }
+    }
+    if (modalMode === 'create') {
+      const dateInp = el('editFieldDate');
+      if (dateInp) {
+        const curD = String(dateInp.value || '').trim().replace(/-/g, '/');
+        const defD = String(getDefaultDateStr() || '').trim().replace(/-/g, '/');
+        if (!curD || curD === defD || (allowRefineAutoFilled && dateInp.dataset.autoFilledFromX === '1')) {
+          setEditDateFieldValue('editFieldDate', jstParts.slashDate);
+          dateInp.dataset.autoFilledFromX = '1';
+        }
+      }
+    }
+  }
+
   async function tryAutoFetchXPostThumbIntoModal(xParts, expectedRawUrl, reqSeq) {
     const tweetId = xParts.id;
     const userSeg = xParts.user || 'i';
@@ -5287,38 +5334,49 @@
     const syndToken = ((Number(tweetId) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '') || 'x';
     const firstValid = (arr) => (arr || []).map(x => String(x || '').trim()).find(isValidXThumbMediaUrl) || '';
 
+    // まず Snowflake Post ID から即座に投稿時刻（JST）を自動補完
+    if (typeof decodeXSnowflakePostJst === 'function') {
+      const sfParts = decodeXSnowflakePostJst(expectedRawUrl);
+      if (sfParts) maybeAutoFillModalXPostDateTime(sfParts, false);
+    }
+
     const endpoints = [
       {
         url: `https://api.fxtwitter.com/${encodeURIComponent(userSeg)}/status/${tweetId}`,
         pick: (d) => {
-          const media = d && d.tweet && d.tweet.media;
-          if (!media) return '';
+          const tw = d && d.tweet;
+          const media = tw && tw.media;
           const cands = [];
-          (media.videos || []).forEach(v => { if (v) cands.push(v.thumbnail_url, v.poster); });
-          (media.all || []).forEach(m => { if (m) cands.push(m.thumbnail_url, m.poster, m.url); });
-          (media.photos || []).forEach(p => { if (p) cands.push(p.url); });
-          return firstValid(cands);
+          if (media) {
+            (media.videos || []).forEach(v => { if (v) cands.push(v.thumbnail_url, v.poster); });
+            (media.all || []).forEach(m => { if (m) cands.push(m.thumbnail_url, m.poster, m.url); });
+            (media.photos || []).forEach(p => { if (p) cands.push(p.url); });
+          }
+          const dt = tw ? (parseAnyApiTweetTimestampToJst(tw.created_timestamp) || parseAnyApiTweetTimestampToJst(tw.created_at)) : null;
+          return { thumb: firstValid(cands), dt };
         }
       },
       {
         url: `https://api.vxtwitter.com/${encodeURIComponent(vxUserSeg)}/status/${tweetId}`,
         pick: (d) => {
-          if (!d) return '';
+          if (!d) return { thumb: '', dt: null };
           const cands = [];
           (d.media_extended || []).forEach(m => { if (m) cands.push(m.thumbnail_url, m.image, m.url); });
           (d.mediaURLs || []).forEach(u => cands.push(u));
-          return firstValid(cands);
+          const dt = parseAnyApiTweetTimestampToJst(d.date_epoch) || parseAnyApiTweetTimestampToJst(d.date);
+          return { thumb: firstValid(cands), dt };
         }
       },
       {
         url: `https://cdn.syndication.twimg.com/tweet-result?id=${tweetId}&lang=ja&token=${syndToken}`,
         pick: (d) => {
-          if (!d) return '';
+          if (!d) return { thumb: '', dt: null };
           const cands = [];
           (d.mediaDetails || []).forEach(m => { if (m) cands.push(m.media_url_https, m.media_url); });
           if (d.video && d.video.poster) cands.push(d.video.poster);
           (d.photos || []).forEach(p => { if (p) cands.push(p.url); });
-          return firstValid(cands);
+          const dt = parseAnyApiTweetTimestampToJst(d.created_at);
+          return { thumb: firstValid(cands), dt };
         }
       }
     ];
@@ -5329,9 +5387,12 @@
         const res = await fetch(ep.url, { mode: 'cors', credentials: 'omit' });
         if (!res.ok) continue;
         const data = await res.json();
-        const picked = String(ep.pick(data) || '').trim();
-        if (picked) {
-          mediaThumbUrl = picked;
+        const picked = ep.pick(data) || { thumb: '', dt: null };
+        if (reqSeq === _xThumbFetchSeq && (el('editFieldUrl')?.value || '').trim() === expectedRawUrl && picked.dt) {
+          maybeAutoFillModalXPostDateTime(picked.dt, true);
+        }
+        if (picked.thumb) {
+          mediaThumbUrl = String(picked.thumb).trim();
           break;
         }
       } catch (e) {}
@@ -5396,12 +5457,17 @@
   };
 
   window.onEditVideoUrlInput = function () {
+    const rawUrl = (el('editFieldUrl')?.value || '').trim();
     if (currentModalKind === 'youtube') {
-      const uLow = (el('editFieldUrl')?.value || '').trim().toLowerCase();
+      const uLow = rawUrl.toLowerCase();
       if (!isYoutubeCategoryManual) {
         if (uLow.includes('/shorts/')) setEditYoutubeKind('Short', false);
         else if (uLow.includes('/live/')) setEditYoutubeKind('配信', false);
       }
+    }
+    if ((currentModalKind === 'full' || currentModalKind === 'short' || currentModalKind === 'youtube') && typeof decodeXSnowflakePostJst === 'function') {
+      const sfParts = decodeXSnowflakePostJst(rawUrl);
+      if (sfParts) maybeAutoFillModalXPostDateTime(sfParts, false);
     }
     refreshVideoUrlAutoPreview();
   };
@@ -6656,7 +6722,12 @@
         const item = appData.fullVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
-          if (!vidTime) delete item.time;
+          if (!vidTime) {
+            delete item.time;
+            if (parseXPostUrlParts(fields.url)) item.manualNoTime = true;
+          } else {
+            delete item.manualNoTime;
+          }
           if (!origUrlVal) delete item.origUrl;
           if (!noteVal) delete item.note;
           applyThumbField(item, 'thumbUrl');
@@ -6692,7 +6763,12 @@
         const item = appData.shortVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
           Object.assign(item, fields);
-          if (!vidTime) delete item.time;
+          if (!vidTime) {
+            delete item.time;
+            if (parseXPostUrlParts(fields.url)) item.manualNoTime = true;
+          } else {
+            delete item.manualNoTime;
+          }
           if (!origUrlVal) delete item.origUrl;
           if (!shortCollabVal) delete item.collab;
           if (!noteVal) delete item.note;
@@ -6975,8 +7051,9 @@
       } else {
         const item = appData.youtubeVideos.find(x => x._uid === currentEditTarget.uid);
         if (item) {
-          ['time', 'collab', 'note', 'category'].forEach(k => delete item[k]);
+          ['time', 'collab', 'note', 'category', 'manualNoTime'].forEach(k => delete item[k]);
           Object.assign(item, fields);
+          if (!vidTime && parseXPostUrlParts(urlVal)) item.manualNoTime = true;
           applyThumbField(item, 'thumbUrl');
         }
       }
