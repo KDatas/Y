@@ -212,7 +212,18 @@ function computeLoadedDataSignature(dataObj) {
     }
     return `${k}:${arr.length}:${exclCnt}:${urlCnt}:${urlChecksum.toString(36)}:${metaChecksum.toString(36)}:${maxSk}`;
   });
-  const smCnt = (dataObj.songMeta && typeof dataObj.songMeta === 'object') ? Object.keys(dataObj.songMeta).length : 0;
+  let smSig = '0';
+  if (dataObj.songMeta && typeof dataObj.songMeta === 'object') {
+    const smKeys = Object.keys(dataObj.songMeta).sort();
+    let smh = smKeys.length;
+    smKeys.forEach(k => {
+      const v = dataObj.songMeta[k];
+      const u = typeof v === 'string' ? v : ((v && typeof v === 'object' && v.origUrl) ? String(v.origUrl) : JSON.stringify(v || ''));
+      const s = `${k}=${u}`;
+      for (let i = 0; i < s.length; i++) smh = (smh * 31 + s.charCodeAt(i)) >>> 0;
+    });
+    smSig = `${smKeys.length}_${smh.toString(36)}`;
+  }
   let ssmSig = '0';
   if (dataObj.streamSeriesMeta && typeof dataObj.streamSeriesMeta === 'object') {
     const keys = Object.keys(dataObj.streamSeriesMeta).sort();
@@ -231,7 +242,7 @@ function computeLoadedDataSignature(dataObj) {
     if (s.seriesExcluded) serExclCnt += 1;
     if (s.series) serManualCnt += 1;
   });
-  return `${parts.join('|')}|sm:${smCnt}|ssm:${ssmSig}:${serExclCnt}:${serManualCnt}`;
+  return `${parts.join('|')}|sm:${smSig}|ssm:${ssmSig}:${serExclCnt}:${serManualCnt}`;
 }
 
 function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
@@ -342,11 +353,15 @@ function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
     if (!targetData.songMeta || typeof targetData.songMeta !== 'object' || Array.isArray(targetData.songMeta)) {
       targetData.songMeta = {};
     }
+    const clearedKeys = (typeof window !== 'undefined' && window.__clearedSongMetaKeys instanceof Set)
+      ? window.__clearedSongMetaKeys
+      : null;
     Object.entries(hostedData.songMeta).forEach(([k, v]) => {
-      if (k && v && !targetData.songMeta[k]) {
-        targetData.songMeta[k] = v;
-        merged += 1;
-      }
+      if (!k || !v || targetData.songMeta[k]) return;
+      const normK = normKeyTitle(k);
+      if (clearedKeys && (clearedKeys.has(k) || (normK && clearedKeys.has(normK)))) return;
+      targetData.songMeta[k] = v;
+      merged += 1;
     });
   }
 
@@ -510,7 +525,7 @@ async function syncYoutubeFromHostedJsonIfRicher() {
           loc.category = 'Full関連';
           changed += 1;
         }
-        if (hv.origUrl && !loc.origUrl) {
+        if (hv.origUrl && !loc.origUrl && !loc.manualNoOrigUrl) {
           loc.origUrl = hv.origUrl;
           changed += 1;
         }
