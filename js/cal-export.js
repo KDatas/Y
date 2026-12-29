@@ -19,7 +19,84 @@
   let _origWrappedSetPage = null;
   let _origWrappedSetTheme = null;
   let _lastRenderedPreviewSpecs = [];
+  const CAL_EXP_PREFS_STORAGE_KEY = 'yukimi_cal_exp_prefs_v1';
+  let _hasExplicitSavedCalExpTheme = false;
+  let _isOpeningWrappedModal = false;
+  let _customTitleSaveTimer = null;
   const calExpOpts = { time: true, catTag: true, summary: true, showExcluded: false };
+
+  function readCalExportPrefsRaw() {
+    try {
+      const raw = localStorage.getItem(CAL_EXP_PREFS_STORAGE_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveCalExportPreferences(extraPatch) {
+    try {
+      const prev = readCalExportPrefsRaw() || {};
+      const next = {
+        ...prev,
+        mode: calExpMode,
+        types: Array.from(selectedCalExpTypes),
+        previewSize: calExpPreviewSize,
+        textFormat: calExpTextFormat,
+        opts: { ...calExpOpts },
+        customTitle: String(document.getElementById('calExpCustomTitleInput')?.value || '')
+      };
+      if (_hasExplicitSavedCalExpTheme) {
+        next.theme = calExpTheme;
+        next.hasExplicitTheme = true;
+      }
+      if (window.__calExpHighlight && typeof window.__calExpHighlight.getPersistablePrefs === 'function') {
+        Object.assign(next, window.__calExpHighlight.getPersistablePrefs());
+      }
+      if (extraPatch && typeof extraPatch === 'object') {
+        Object.assign(next, extraPatch);
+      }
+      localStorage.setItem(CAL_EXP_PREFS_STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+
+  function loadCalExportPreferences() {
+    const saved = readCalExportPrefsRaw();
+    if (!saved) return;
+    if (saved.mode === 'image' || saved.mode === 'text') {
+      calExpMode = saved.mode;
+    }
+    if (Array.isArray(saved.types)) {
+      const validTypes = saved.types.filter(t => ['grid', 'list', 'highlight', 'trend'].includes(t));
+      if (validTypes.length > 0) {
+        selectedCalExpTypes.clear();
+        validTypes.forEach(t => selectedCalExpTypes.add(t));
+      }
+    }
+    if (saved.hasExplicitTheme && (saved.theme === 'light' || saved.theme === 'dark')) {
+      calExpTheme = saved.theme;
+      _hasExplicitSavedCalExpTheme = true;
+    }
+    if (['auto', 'a4', '16_9'].includes(saved.previewSize)) {
+      calExpPreviewSize = saved.previewSize;
+    }
+    if (['chrono', 'daily_sns', 'category', 'template'].includes(saved.textFormat)) {
+      calExpTextFormat = saved.textFormat;
+    }
+    if (saved.opts && typeof saved.opts === 'object') {
+      ['time', 'catTag', 'summary', 'showExcluded'].forEach(k => {
+        if (typeof saved.opts[k] === 'boolean') calExpOpts[k] = saved.opts[k];
+      });
+    }
+    if (typeof saved.customTitle === 'string') {
+      const inp = document.getElementById('calExpCustomTitleInput');
+      if (inp) inp.value = saved.customTitle;
+    }
+  }
+
+  loadCalExportPreferences();
   // ISO 216 A4 exact points (1 pt = 1/72 inch; 210mm = 595.28pt, 297mm = 841.89pt)
   const A4_SHORT_PT = 595.28;
   const A4_LONG_PT = 841.89;
@@ -2099,15 +2176,20 @@
       if (selectedCalExpTypes.has('highlight')) {
         const hlMod = window.__calExpHighlight;
         if (!hlMod) return;
-        const hlCanvas = hlMod.buildHighlightSchedulePage(calExpYear, m, isDark, effSize, renderScale);
-        const pdfDims = resolveCanvasPdfPts(hlCanvas, effSize, A4_LONG_PT);
-        specs.push({
-          seqIndex: seqNo++,
-          canvas: hlCanvas,
-          pdfWidthPt: pdfDims.pdfWidthPt,
-          pdfHeightPt: pdfDims.pdfHeightPt,
-          titleLabel: `${calExpYear}年${m}月 活動ハイライト`,
-          fileStem: `${String(seqNo - 1).padStart(2, '0')}_${calExpYear}-${mmStr}_highlights`
+        const hlCanvases = typeof hlMod.buildHighlightSchedulePages === 'function'
+          ? hlMod.buildHighlightSchedulePages(calExpYear, m, isDark, effSize, renderScale)
+          : [hlMod.buildHighlightSchedulePage(calExpYear, m, isDark, effSize, renderScale)];
+        hlCanvases.forEach((hlCanvas, idx) => {
+          const sfx = hlCanvases.length > 1 ? `-p${idx + 1}` : '';
+          const pdfDims = resolveCanvasPdfPts(hlCanvas, effSize, A4_LONG_PT);
+          specs.push({
+            seqIndex: seqNo++,
+            canvas: hlCanvas,
+            pdfWidthPt: pdfDims.pdfWidthPt,
+            pdfHeightPt: pdfDims.pdfHeightPt,
+            titleLabel: `${calExpYear}年${m}月 活動ハイライト${hlCanvases.length > 1 ? ` (${idx + 1}/${hlCanvases.length})` : ''}`,
+            fileStem: `${String(seqNo - 1).padStart(2, '0')}_${calExpYear}-${mmStr}_highlights${sfx}`
+          });
         });
       }
     });
@@ -2548,8 +2630,17 @@
       const b = el(`calExpTxtFmtBtn-${k}`);
       if (b) b.className = calExpTextFormat === k ? 'seg-sm-on' : 'seg-sm-off';
     });
+    const txtPhraseEditBtn = el('calExpTextPhraseEditBtn');
+    if (txtPhraseEditBtn) {
+      txtPhraseEditBtn.classList.toggle('hidden', isImg || calExpTextFormat !== 'template');
+    }
 
-    if (window.__calExpHighlight) window.__calExpHighlight.syncHighlightEditorPanelUI();
+    if (window.__calExpHighlight) {
+      window.__calExpHighlight.syncHighlightEditorPanelUI();
+      if (typeof window.__calExpHighlight.syncPhraseTemplateBarUI === 'function') {
+        window.__calExpHighlight.syncPhraseTemplateBarUI();
+      }
+    }
 
     const pCnt = previewPageCount || 1;
     const sizeShortLbl = calExpPreviewSize === '16_9' ? '16:9' : (calExpPreviewSize === 'a4' ? 'A4' : '可変');
@@ -2657,12 +2748,16 @@
     if (statusBadge) statusBadge.textContent = getCalExportFilterStatusText();
 
     if (calExpMode === 'image') {
+      const hlEstTotal = selectedCalExpTypes.has('highlight')
+        ? (window.__calExpHighlight && typeof window.__calExpHighlight.estimateHighlightPagesForMonth === 'function'
+            ? months.reduce((acc, m) => acc + window.__calExpHighlight.estimateHighlightPagesForMonth(calExpYear, m), 0)
+            : months.length)
+        : 0;
       const estPagesCount = (selectedCalExpTypes.has('trend') ? 1 : 0) +
         months.length * (
           (selectedCalExpTypes.has('grid') ? 1 : 0) +
-          (selectedCalExpTypes.has('list') ? 1 : 0) +
-          (selectedCalExpTypes.has('highlight') ? 1 : 0)
-        );
+          (selectedCalExpTypes.has('list') ? 1 : 0)
+        ) + hlEstTotal;
       const pScale = estPagesCount >= 4 ? SCALE_PREVIEW_BATCH : SCALE_PREVIEW;
       const pageSpecs = buildAllRequestedPageSpecs(calExpPreviewSize, pScale);
       syncCalExportControlsUI(byMonthMap, pageSpecs.length);
@@ -2729,10 +2824,12 @@
     if (typeof origSetTheme === 'function' && !origSetTheme.__calExpHooked) {
       _origWrappedSetTheme = origSetTheme;
       const wrappedSetTheme = function (theme) {
-        if (_isCapturingWrappedSummary) {
+        if (_isCapturingWrappedSummary || _isOpeningWrappedModal) {
           return origSetTheme.apply(this, arguments);
         }
         calExpTheme = theme === 'dark' ? 'dark' : 'light';
+        _hasExplicitSavedCalExpTheme = true;
+        saveCalExportPreferences();
         const res = origSetTheme.apply(this, arguments);
         if (isWrappedSchedulePage) window.renderCalExportOutput();
         return res;
@@ -2770,9 +2867,19 @@
 
     if (typeof origOpenWrapped === 'function' && !origOpenWrapped.__calExpHooked) {
       const wrappedOpenModal = function (forcePage) {
+        loadCalExportPreferences();
         syncDefaultScheduleYearMonthFromContext();
-        calExpTheme = (typeof isDarkMode === 'function' && isDarkMode()) ? 'dark' : 'light';
-        const res = origOpenWrapped.apply(this, arguments);
+        const desiredTheme = _hasExplicitSavedCalExpTheme
+          ? calExpTheme
+          : ((typeof isDarkMode === 'function' && isDarkMode()) ? 'dark' : 'light');
+        _isOpeningWrappedModal = true;
+        let res;
+        try {
+          res = origOpenWrapped.apply(this, arguments);
+        } finally {
+          _isOpeningWrappedModal = false;
+        }
+        calExpTheme = desiredTheme;
 
         const openOnSchedule = forcePage === 'schedule' || (typeof activeTab !== 'undefined' && activeTab === 'calendar');
         if (openOnSchedule) {
@@ -2956,6 +3063,7 @@
   window.setCalExpMode = function (mode) {
     calExpMode = mode === 'text' ? 'text' : 'image';
     if (calExpMode !== 'image' && window.__calExpHighlight) window.__calExpHighlight.closeStreamPicker();
+    saveCalExportPreferences();
     window.renderCalExportOutput();
   };
 
@@ -3077,16 +3185,20 @@
     } else {
       selectedCalExpTypes.add(typeKey);
     }
+    saveCalExportPreferences();
     window.renderCalExportOutput();
   };
 
   window.selectAllCalExpContentTypes = function () {
     ['trend', 'grid', 'list', 'highlight'].forEach(k => selectedCalExpTypes.add(k));
+    saveCalExportPreferences();
     window.renderCalExportOutput();
   };
 
   window.setCalExpTheme = function (theme) {
     calExpTheme = theme === 'dark' ? 'dark' : 'light';
+    _hasExplicitSavedCalExpTheme = true;
+    saveCalExportPreferences();
     if (typeof window.setWrappedTheme === 'function') {
       window.setWrappedTheme(calExpTheme);
     } else {
@@ -3096,19 +3208,52 @@
 
   window.setCalExpPreviewSize = function (sz) {
     calExpPreviewSize = ['auto', 'a4', '16_9'].includes(sz) ? sz : 'auto';
+    saveCalExportPreferences();
     window.renderCalExportOutput();
   };
 
   window.setCalExpTextFormat = function (fmt) {
     calExpTextFormat = ['chrono', 'daily_sns', 'category', 'template'].includes(fmt) ? fmt : 'chrono';
+    saveCalExportPreferences();
     window.renderCalExportOutput();
   };
 
   window.toggleCalExpOption = function (key, checked) {
     if (Object.prototype.hasOwnProperty.call(calExpOpts, key)) {
       calExpOpts[key] = !!checked;
+      saveCalExportPreferences();
       window.renderCalExportOutput();
     }
+  };
+
+  window.onCalExpCustomTitleInput = function () {
+    if (_customTitleSaveTimer) clearTimeout(_customTitleSaveTimer);
+    _customTitleSaveTimer = setTimeout(() => {
+      saveCalExportPreferences();
+    }, 180);
+    window.renderCalExportOutput();
+  };
+
+  window.resetCalExportPreferences = function () {
+    try { localStorage.removeItem(CAL_EXP_PREFS_STORAGE_KEY); } catch (e) {}
+    _hasExplicitSavedCalExpTheme = false;
+    calExpMode = 'image';
+    calExpTheme = (typeof isDarkMode === 'function' && isDarkMode()) ? 'dark' : 'light';
+    calExpPreviewSize = 'auto';
+    calExpTextFormat = 'chrono';
+    selectedCalExpTypes.clear();
+    selectedCalExpTypes.add('grid');
+    calExpOpts.time = true;
+    calExpOpts.catTag = true;
+    calExpOpts.summary = true;
+    calExpOpts.showExcluded = false;
+    const titleInp = el('calExpCustomTitleInput');
+    if (titleInp) titleInp.value = '';
+    if (window.__calExpHighlight && typeof window.__calExpHighlight.resetHighlightPrefsToDefault === 'function') {
+      window.__calExpHighlight.resetHighlightPrefsToDefault();
+    }
+    window.renderCalExportOutput();
+    if (typeof showToast === 'function') showToast('↺ 書き出し設定を初期状態に戻しました');
   };
 
   function resolveImageExportScaleAndSuffix() {
@@ -3333,10 +3478,13 @@
     getEffectiveHeadingText,
     drawExportHeaderBarPt,
     getSortedSelectedMonths,
+    readCalExportPrefsRaw,
+    saveCalExportPreferences,
     getState: () => ({
       isWrappedSchedulePage,
       calExpMode,
       calExpTheme,
+      calExpPreviewSize,
       calExpYear,
       calExpMonth,
       calExpOpts,

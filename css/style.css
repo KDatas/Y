@@ -2521,3 +2521,17 @@ html.dark #editFieldRecUrlDupAlert button {
   border-color: rgba(245, 158, 11, 0.5) !important;
   color: #fef3c7 !important;
 }
+
+/* 定型文フォーマット編集バー（Dark対応） */
+html.dark #calExpPhraseTemplateBar {
+  background-color: rgba(48, 36, 68, 0.55) !important;
+  border-color: #3b2d63 !important;
+}
+html.dark #calExpPhraseTemplateBar textarea {
+  background-color: #161224 !important;
+  border-color: #3f3163 !important;
+  color: #f1f5f9 !important;
+}
+html.dark #calExpPhraseTemplateBar #calExpPhraseLivePreview {
+  color: #e2e8f0 !important;
+}

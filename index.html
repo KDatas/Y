@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229151035" />
+  <meta name="app-build-version" content="20261229161040" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229151035';
+    window.__APP_BUILD_VERSION__ = '20261229161040';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229151035" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229161040" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1719,6 +1719,7 @@
                 <button type="button" id="calExpTxtFmtBtn-category" onclick="setCalExpTextFormat('category')" class="seg-sm-off">分類別</button>
                 <button type="button" id="calExpTxtFmtBtn-template" onclick="setCalExpTextFormat('template')" class="seg-sm-off" title="月次の活動報告用の定型文を出力します">定型文</button>
               </div>
+              <button type="button" id="calExpTextPhraseEditBtn" onclick="toggleCalExpPhraseTemplateBar()" class="hidden px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="定型文の文面フォーマットを編集します">✎ 定型文フォーマット編集</button>
             </div>
 
             <div class="inline-flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600 pl-0.5">
@@ -1740,10 +1741,15 @@
               </label>
             </div>
 
-            <input id="calExpCustomTitleInput" type="text" oninput="renderCalExportOutput()" placeholder="見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
+            <input id="calExpCustomTitleInput" type="text" oninput="onCalExpCustomTitleInput()" placeholder="見出し（初期値: 活動Report）..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
+            <button type="button" id="calExpResetPrefsBtn" onclick="resetCalExportPreferences()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10.5px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap" title="自動記憶された書き出し設定（出力項目・比率・テーマ・ハイライト表示対象）を初期状態に戻します">↺ 設定リセット</button>
           </div>
 
           <div id="calExpImageActionBtns" class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div class="inline-flex items-center rounded-[4px] border border-purple-200 bg-purple-50/70 overflow-hidden">
+              <button type="button" id="calExpCopyPhraseBtn" onclick="copyCalExportFixedPhrase()" class="px-2.5 py-1.5 hover:bg-purple-100 text-purple-900 text-xs font-bold cursor-pointer whitespace-nowrap" title="選択中の月の活動報告定型文をクリップボードにコピーします（画面切替不要）">📋 定型文コピー</button>
+              <button type="button" id="calExpPhraseTplToggleBtn" onclick="toggleCalExpPhraseTemplateBar()" class="px-1.5 py-1.5 border-l border-purple-200/80 hover:bg-purple-100 text-purple-700 text-[11px] font-bold cursor-pointer" title="定型文の文面フォーマットを微調整します">✎</button>
+            </div>
             <button type="button" onclick="copyCalExportImage()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="先頭ページの画像をクリップボードにコピー">コピー</button>
             <button type="button" onclick="downloadCalExportJpg()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="JPG画像として保存（複数ページ時はZIPで一括保存）"><span id="calExpJpgBtnText">JPG保存</span></button>
             <button type="button" onclick="downloadCalExportPng()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="PNG画像として保存（複数ページ時はZIPで一括保存）"><span id="calExpPngBtnText">PNG保存</span></button>
@@ -1756,7 +1762,40 @@
           </div>
         </div>
 
-        <!-- 活動ハイライト選択時専用：掲載内容・注目配信選択・その他文章・追加画像（Ctrl+V貼付対応）設定パネル -->
+        <!-- 月次活動報告 定型文フォーマット微調整バー（画像/PDFモードの「✎」またはテキスト「定型文」から開閉・自動記憶） -->
+        <div id="calExpPhraseTemplateBar" class="hidden border-b border-purple-100 bg-amber-50/40 px-4 py-2.5 text-xs shrink-0 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-bold text-purple-900 whitespace-nowrap">📝 活動報告 定型文フォーマット</span>
+              <span class="text-[10.5px] text-slate-500">差し込みタグ（クリックで挿入）：</span>
+              <div class="inline-flex flex-wrap items-center gap-1">
+                <button type="button" onclick="insertCalExpPhraseToken('{month}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="対象月">{month} 月</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{year}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="対象年">{year} 年</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{streams}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="配信回数">{streams} 配信回数</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{duration}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="配信時間（○時間○分○秒）">{duration} 時間分秒</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{hours}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="配信時間（小数1桁・時間）">{hours} 時間(h)</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{singing}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="歌枠回数">{singing} 歌枠回数</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{songs}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="歌唱曲数">{songs} 曲数</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{events}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="イベント回数">{events} イベント</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{full}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="Full動画本数">{full} Full本数</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{short}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="Short動画本数">{short} Short本数</button>
+                <button type="button" onclick="insertCalExpPhraseToken('{activeDays}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer" title="活動日数">{activeDays} 活動日数</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 ml-auto">
+              <button type="button" onclick="resetCalExpPhraseTemplate()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10.5px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap">初期文面に戻す</button>
+              <button type="button" onclick="copyCalExportFixedPhrase()" class="px-2.5 py-0.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold cursor-pointer whitespace-nowrap">📋 コピー</button>
+              <button type="button" onclick="toggleCalExpPhraseTemplateBar(false)" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-[10.5px] font-bold text-slate-600 cursor-pointer whitespace-nowrap">閉じる ▲</button>
+            </div>
+          </div>
+          <textarea id="calExpPhraseTemplateInput" rows="2" oninput="onCalExpPhraseTemplateInput()" class="w-full p-2 rounded-[4px] border border-purple-200 bg-white text-[11.5px] leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-300"></textarea>
+          <div class="flex items-start gap-1.5 text-[11px] text-slate-600">
+            <span class="font-bold text-purple-800 shrink-0">プレビュー：</span>
+            <span id="calExpPhraseLivePreview" class="font-medium text-slate-700 break-all"></span>
+          </div>
+        </div>
+
+        <!-- 活動ハイライト選択時専用：掲載内容（KPI順）・ページ分割・注目配信選択・その他文章・追加画像設定パネル -->
         <div id="calExpHighlightEditorBar" class="hidden border-b border-purple-100 bg-purple-50/35 px-4 py-2.5 text-xs shrink-0 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
@@ -1764,10 +1803,26 @@
               <span id="calExpHlEditMonthBadge" class="px-2 py-0.5 rounded-[3px] bg-white border border-purple-200 text-[11px] font-bold text-purple-800"></span>
               <select id="calExpHlEditMonthSelect" onchange="onCalExpHlEditMonthChange(this.value)" class="hidden px-2 py-0.5 rounded-[3px] bg-white border border-purple-200 text-[11px] font-bold text-purple-900 cursor-pointer focus:outline-none" title="設定・文章・追加画像を編集する対象月を切り替え"></select>
 
+              <!-- KPI順チェックボックス：注目配信 → イベント → Full動画 → Short動画 → リリース → 備考 (Record) -->
               <div class="inline-flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600 pl-1">
+                <span class="inline-flex items-center gap-1">
+                  <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="企画・コラボ・ゲーム等の注目配信を掲載します（右の「枠を選択」から自由に追加・削除・開閉できます）">
+                    <input id="calExpHlOptStreams" type="checkbox" onchange="toggleCalExpHlOpt('streams', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
+                    <span>注目配信</span>
+                  </label>
+                  <button type="button" id="calExpHlStreamPickBtn" onclick="toggleCalExpHlStreamPicker()" class="px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="配信枠の選択パネルを開閉します">枠を選択 ▾</button>
+                </span>
                 <label class="inline-flex items-center gap-1 cursor-pointer select-none">
                   <input id="calExpHlOptEvents" type="checkbox" checked onchange="toggleCalExpHlOpt('events', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
                   <span>イベント</span>
+                </label>
+                <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="その月のFull動画もサムネイル付きで掲載します">
+                  <input id="calExpHlOptFullVideos" type="checkbox" onchange="toggleCalExpHlOpt('fullVideos', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
+                  <span>Full動画</span>
+                </label>
+                <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="その月のShort動画もサムネイル付きで掲載します">
+                  <input id="calExpHlOptShortVideos" type="checkbox" onchange="toggleCalExpHlOpt('shortVideos', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
+                  <span>Short動画</span>
                 </label>
                 <label class="inline-flex items-center gap-1 cursor-pointer select-none">
                   <input id="calExpHlOptReleases" type="checkbox" checked onchange="toggleCalExpHlOpt('releases', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
@@ -1777,25 +1832,21 @@
                   <input id="calExpHlOptRecords" type="checkbox" checked onchange="toggleCalExpHlOpt('records', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
                   <span>備考 (Record)</span>
                 </label>
-                <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="その月のFull動画もサムネイル付きカードとして掲載します">
-                  <input id="calExpHlOptFullVideos" type="checkbox" onchange="toggleCalExpHlOpt('fullVideos', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
-                  <span>Full動画</span>
-                </label>
-                <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="その月のShort動画もサムネイル付きカードとして掲載します">
-                  <input id="calExpHlOptShortVideos" type="checkbox" onchange="toggleCalExpHlOpt('shortVideos', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
-                  <span>Short動画</span>
-                </label>
-                <span class="inline-flex items-center gap-1">
-                  <label class="inline-flex items-center gap-1 cursor-pointer select-none" title="企画・コラボ・ゲーム等の注目配信を掲載します（右の「枠を選択」から自由に追加・削除・開閉できます）">
-                    <input id="calExpHlOptStreams" type="checkbox" onchange="toggleCalExpHlOpt('streams', this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
-                    <span>注目配信</span>
-                  </label>
-                  <button type="button" id="calExpHlStreamPickBtn" onclick="toggleCalExpHlStreamPicker()" class="px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="配信枠の選択パネルを開閉します">枠を選択 ▾</button>
-                </span>
               </div>
             </div>
 
-            <div class="flex items-center gap-1.5 ml-auto">
+            <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+              <div class="inline-flex items-center gap-1" title="件数が多い月に1枚へ凝縮するか、見やすい大きさで複数枚に自動分割するかを切り替えます">
+                <div class="seg-wrap-sm">
+                  <button type="button" id="calExpHlPageModeBtn-single" onclick="setCalExpHlPageMode('single')" class="seg-sm-on">1枚に収める</button>
+                  <button type="button" id="calExpHlPageModeBtn-split" onclick="setCalExpHlPageMode('split')" class="seg-sm-off">自動分割</button>
+                </div>
+                <select id="calExpHlSplitLimitSelect" onchange="setCalExpHlSplitLimit(this.value)" class="hidden px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-900 cursor-pointer focus:outline-none" title="1枚あたりの最大トピック掲載件数">
+                  <option value="16">上限16件/枚</option>
+                  <option value="20" selected>上限20件/枚</option>
+                  <option value="24">上限24件/枚</option>
+                </select>
+              </div>
               <div class="seg-wrap-sm" title="フライヤーや添付画像の枠内表示方法（全体表示＝縦長画像も文字切れなし）">
                 <button type="button" id="calExpHlFitBtn-smart" onclick="setCalExpHlImgFit('smart')" class="seg-sm-on">全体表示</button>
                 <button type="button" id="calExpHlFitBtn-cover" onclick="setCalExpHlImgFit('cover')" class="seg-sm-off">枠いっぱい</button>
@@ -1804,7 +1855,7 @@
             </div>
           </div>
 
-          <!-- 注目配信の追加・削除パネル（開閉式：閉じている時は高さゼロでプレビュー領域を圧迫しません） -->
+          <!-- 注目配信の追加・削除パネル（種別ピル＋サムネあり絞り込み付き・開閉式） -->
           <div id="calExpHlStreamPickerPanel" class="hidden p-2.5 rounded-lg border border-purple-200 bg-white/95 space-y-2 shadow-xs">
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <div class="flex flex-wrap items-center gap-1.5">
@@ -1813,13 +1864,29 @@
                   <button type="button" id="calExpHlStFilterBtn-all" onclick="setCalExpHlStreamPickerFilter('all')" class="seg-sm-on">すべて</button>
                   <button type="button" id="calExpHlStFilterBtn-selected" onclick="setCalExpHlStreamPickerFilter('selected')" class="seg-sm-off">選択中のみ</button>
                 </div>
-                <input id="calExpHlStreamSearchInput" type="text" oninput="renderCalExpHlStreamPickerList()" placeholder="配信タイトル・タグ・日付で検索..." class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-purple-300 w-44 sm:w-56" />
+                <input id="calExpHlStreamSearchInput" type="text" oninput="renderCalExpHlStreamPickerList()" placeholder="配信タイトル・タグ・日付で検索..." class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-purple-300 w-40 sm:w-52" />
               </div>
               <div class="flex items-center gap-1 ml-auto">
                 <button type="button" onclick="resetCalExpHlStreamsToDefault()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="サムネ付きの企画・コラボ・ゲーム等の自動抽出状態に戻します">デフォルトに戻す</button>
                 <button type="button" onclick="clearAllCalExpHlStreams()" class="px-2 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap">全解除</button>
                 <button type="button" onclick="toggleCalExpHlStreamPicker(false)" class="px-2.5 py-0.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-[10.5px] font-bold text-white cursor-pointer whitespace-nowrap" title="枠の選択画面を閉じます">枠選択を閉じる ▲</button>
               </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-100 text-[10.5px]">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="font-bold text-slate-400 mr-0.5">種別：</span>
+                <div class="seg-wrap-sm">
+                  <button type="button" id="calExpHlStCatBtn-all" onclick="setCalExpHlStreamCatFilter('all')" class="seg-sm-on">全種別</button>
+                  <button type="button" id="calExpHlStCatBtn-project" onclick="setCalExpHlStreamCatFilter('project')" class="seg-sm-off">企画・コラボ</button>
+                  <button type="button" id="calExpHlStCatBtn-game" onclick="setCalExpHlStreamCatFilter('game')" class="seg-sm-off">ゲーム</button>
+                  <button type="button" id="calExpHlStCatBtn-singing" onclick="setCalExpHlStreamCatFilter('singing')" class="seg-sm-off">歌枠</button>
+                  <button type="button" id="calExpHlStCatBtn-chat" onclick="setCalExpHlStreamCatFilter('chat')" class="seg-sm-off">雑談</button>
+                </div>
+              </div>
+              <label class="inline-flex items-center gap-1 font-bold text-slate-600 cursor-pointer select-none">
+                <input id="calExpHlStThumbOnlyChk" type="checkbox" onchange="toggleCalExpHlStreamThumbOnly(this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
+                <span id="calExpHlStThumbOnlyLabel">サムネありのみ</span>
+              </label>
             </div>
             <div id="calExpHlStreamPickerList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 max-h-40 overflow-y-auto custom-scroll pr-0.5"></div>
           </div>
@@ -1945,35 +2012,35 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229151035"></script>
-  <script src="./js/charts.js?v=20261229151035"></script>
-  <script src="./js/sample-data.js?v=20261229151035"></script>
-  <script src="./js/store.js?v=20261229151035"></script>
-  <script src="./js/parser.js?v=20261229151035"></script>
-  <script src="./js/core.js?v=20261229151035"></script>
-  <script src="./js/tabs/overview.js?v=20261229151035"></script>
-  <script src="./js/tabs/event.js?v=20261229151035"></script>
-  <script src="./js/tabs/music.js?v=20261229151035"></script>
-  <script src="./js/tabs/streaming.js?v=20261229151035"></script>
-  <script src="./js/tabs/singing.js?v=20261229151035"></script>
-  <script src="./js/tabs/release.js?v=20261229151035"></script>
-  <script src="./js/tabs/youtube.js?v=20261229151035"></script>
-  <script src="./js/tabs/archive.js?v=20261229151035"></script>
-  <script src="./js/modals.js?v=20261229151035"></script>
-  <script src="./js/tabs/calendar.js?v=20261229151035"></script>
-  <script src="./js/tabs/explorer.js?v=20261229151035"></script>
-  <script src="./js/wrapped.js?v=20261229151035"></script>
-  <script src="./js/wrapped-workload.js?v=20261229151035"></script>
-  <script src="./js/cal-export.js?v=20261229151035"></script>
-  <script src="./js/cal-export-highlight.js?v=20261229151035"></script>
-  <script src="./js/main.js?v=20261229151035"></script>
-  <script src="./js/stream-series.js?v=20261229151035"></script>
-  <script src="./js/quick-search.js?v=20261229151035"></script>
-  <script src="./js/archive-insights.js?v=20261229151035"></script>
-  <script src="./js/variant-fixer.js?v=20261229151035"></script>
-  <script src="./js/create-entry.js?v=20261229151035"></script>
-  <script src="./js/url-autofill.js?v=20261229151035"></script>
-  <script src="./js/router.js?v=20261229151035"></script>
+  <script src="./js/config.js?v=20261229161040"></script>
+  <script src="./js/charts.js?v=20261229161040"></script>
+  <script src="./js/sample-data.js?v=20261229161040"></script>
+  <script src="./js/store.js?v=20261229161040"></script>
+  <script src="./js/parser.js?v=20261229161040"></script>
+  <script src="./js/core.js?v=20261229161040"></script>
+  <script src="./js/tabs/overview.js?v=20261229161040"></script>
+  <script src="./js/tabs/event.js?v=20261229161040"></script>
+  <script src="./js/tabs/music.js?v=20261229161040"></script>
+  <script src="./js/tabs/streaming.js?v=20261229161040"></script>
+  <script src="./js/tabs/singing.js?v=20261229161040"></script>
+  <script src="./js/tabs/release.js?v=20261229161040"></script>
+  <script src="./js/tabs/youtube.js?v=20261229161040"></script>
+  <script src="./js/tabs/archive.js?v=20261229161040"></script>
+  <script src="./js/modals.js?v=20261229161040"></script>
+  <script src="./js/tabs/calendar.js?v=20261229161040"></script>
+  <script src="./js/tabs/explorer.js?v=20261229161040"></script>
+  <script src="./js/wrapped.js?v=20261229161040"></script>
+  <script src="./js/wrapped-workload.js?v=20261229161040"></script>
+  <script src="./js/cal-export.js?v=20261229161040"></script>
+  <script src="./js/cal-export-highlight.js?v=20261229161040"></script>
+  <script src="./js/main.js?v=20261229161040"></script>
+  <script src="./js/stream-series.js?v=20261229161040"></script>
+  <script src="./js/quick-search.js?v=20261229161040"></script>
+  <script src="./js/archive-insights.js?v=20261229161040"></script>
+  <script src="./js/variant-fixer.js?v=20261229161040"></script>
+  <script src="./js/create-entry.js?v=20261229161040"></script>
+  <script src="./js/url-autofill.js?v=20261229161040"></script>
+  <script src="./js/router.js?v=20261229161040"></script>
   <script>
     (function () {
       try {

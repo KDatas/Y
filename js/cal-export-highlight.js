@@ -17,22 +17,68 @@
 
   const HL_LOCAL_STORAGE_KEY = 'yukimi_cal_exp_highlights_v1';
   const HL_MAX_CUSTOM_IMAGES = 6;
-  const calExpHlOpts = {
+  const DEFAULT_FIXED_PHRASE_TEMPLATE =
+    '{month}月の活動についてご連絡失礼いたします。フル動画本数{full}本、ショート動画{short}本、配信回数{streams}回、配信時間{duration}でした。{month}月もありがとうございました、お疲れさまでした。';
+
+  const DEFAULT_HL_OPTS = {
+    streams: false,
     events: true,
-    releases: true,
-    records: true,
     fullVideos: false,
     shortVideos: false,
-    streams: false,
-    imgFit: 'smart', // 'smart' (全体表示・文字切れなし) | 'cover' (枠いっぱい)
+    releases: true,
+    records: true,
+    imgFit: 'smart',   // 'smart' (全体表示・文字切れなし) | 'cover' (枠いっぱい)
+    pageMode: 'single', // 'single' (1枚に収める) | 'split' (見やすいサイズで自動分割)
+    splitLimit: 20,    // 16 | 20 | 24
     collapsed: false
   };
+  const calExpHlOpts = { ...DEFAULT_HL_OPTS };
+  let fixedPhraseTemplate = DEFAULT_FIXED_PHRASE_TEMPLATE;
+  let isPhraseTemplateBarOpen = false;
+  let _phraseTplSaveTimer = null;
+
   let calExpHlEditingMonth = null;
   let calExpHlStreamPickerOpen = false;
-  let calExpHlStreamPickerFilter = 'all'; // 'all' | 'selected'
+  let calExpHlStreamPickerFilter = 'all';    // 'all' | 'selected'
+  let calExpHlStreamCatFilter = 'all';       // 'all' | 'project' | 'game' | 'singing' | 'chat'
+  let calExpHlStreamThumbOnly = false;
   let _hlNoteDebounceTimer = null;
   let _hlPreloadGen = 0;
   const _exportImageCache = new Map(); // src -> HTMLImageElement | null
+
+  function loadHighlightPrefsFromShared() {
+    if (typeof shared.readCalExportPrefsRaw !== 'function') return;
+    const saved = shared.readCalExportPrefsRaw();
+    if (!saved) return;
+    if (saved.hlOpts && typeof saved.hlOpts === 'object') {
+      ['streams', 'events', 'fullVideos', 'shortVideos', 'releases', 'records', 'collapsed'].forEach(k => {
+        if (typeof saved.hlOpts[k] === 'boolean') calExpHlOpts[k] = saved.hlOpts[k];
+      });
+      if (saved.hlOpts.imgFit === 'smart' || saved.hlOpts.imgFit === 'cover') {
+        calExpHlOpts.imgFit = saved.hlOpts.imgFit;
+      }
+      if (saved.hlOpts.pageMode === 'single' || saved.hlOpts.pageMode === 'split') {
+        calExpHlOpts.pageMode = saved.hlOpts.pageMode;
+      }
+      if ([16, 20, 24].includes(Number(saved.hlOpts.splitLimit))) {
+        calExpHlOpts.splitLimit = Number(saved.hlOpts.splitLimit);
+      }
+    }
+    if (typeof saved.phraseTemplate === 'string' && saved.phraseTemplate.trim()) {
+      fixedPhraseTemplate = saved.phraseTemplate;
+    }
+  }
+
+  function persistHighlightPrefsToShared() {
+    if (typeof shared.saveCalExportPreferences === 'function') {
+      shared.saveCalExportPreferences({
+        hlOpts: { ...calExpHlOpts },
+        phraseTemplate: fixedPhraseTemplate
+      });
+    }
+  }
+
+  loadHighlightPrefsFromShared();
 
   // -------------------------------------------------------------------------
   // 2.5) 月次活動報告の定型文集計 ＆ 1枚シート「活動ハイライト」（画像付き）描画エンジン
@@ -121,7 +167,33 @@
   function buildMonthlyFixedPhraseText(year, month) {
     const st = computeMonthOfficialReportStats(year, month);
     const mNum = Number(month);
-    return `${mNum}月の活動についてご連絡失礼いたします。フル動画本数${st.fullCount}本、ショート動画${st.shortCount}本、配信回数${st.streamCount}回、配信時間${st.durationJa}でした。${mNum}月もありがとうございました、お疲れさまでした。`;
+    const yNum = Number(year);
+    const hours1Dec = (st.totalStreamSeconds / 3600).toFixed(1);
+    const tpl = String(fixedPhraseTemplate || '').trim() ? fixedPhraseTemplate : DEFAULT_FIXED_PHRASE_TEMPLATE;
+    const tokenMap = {
+      year: String(yNum),
+      month: String(mNum),
+      mm: String(mNum).padStart(2, '0'),
+      full: String(st.fullCount),
+      short: String(st.shortCount),
+      streams: String(st.streamCount),
+      duration: st.durationJa,
+      hours: hours1Dec,
+      singing: String(st.singingCount),
+      songs: String(st.songTrackCount),
+      events: String(st.eventCount),
+      releases: String(st.releaseCount),
+      activeDays: String(st.activeDaysCount)
+    };
+    return tpl.replace(/\{(year|month|mm|full|short|streams|duration|hours|singing|songs|events|releases|activeDays)\}/g, (_, key) =>
+      Object.prototype.hasOwnProperty.call(tokenMap, key) ? tokenMap[key] : `{${key}}`
+    );
+  }
+
+  function buildSelectedMonthsFixedPhraseText() {
+    const y = shared.getState().calExpYear;
+    const months = getSortedSelectedMonths();
+    return months.map(m => buildMonthlyFixedPhraseText(y, m)).join('\n\n');
   }
 
   function getHighlightYmKey(year, month) {
@@ -889,10 +961,8 @@
     return { titleLines, metaLines, noteLines };
   }
 
-  function buildHighlightSchedulePage(year, month, isDark, sizeMode, renderScale) {
+  function renderHighlightScheduleSliceCanvas(year, month, isDark, sizeMode, renderScale, st, payload, sliceMeta) {
     const pal = isDark ? CAL_EXP_PALETTES.dark : CAL_EXP_PALETTES.light;
-    const st = computeMonthOfficialReportStats(year, month);
-    const payload = collectMonthHighlightPayload(year, month);
     const isWide = sizeMode === '16_9';
     const isA4 = sizeMode === 'a4';
     const isFixedPage = isWide || isA4;
@@ -1018,7 +1088,8 @@
     ctx.fillRect(0, 0, widthPt, heightPt);
 
     // 上部ヘッダーバー描画（KPI順バッジ）
-    const heading = `${year}年${month}月 ${getEffectiveHeadingText()} · 活動ハイライト`;
+    const pageSuffix = (sliceMeta && sliceMeta.totalPages > 1) ? ` (${sliceMeta.pageIndex + 1}/${sliceMeta.totalPages})` : '';
+    const heading = `${year}年${month}月 ${getEffectiveHeadingText()} · 活動ハイライト${pageSuffix}`;
     const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  配信 ${st.streamCount}回 (${st.durationJa}) / 歌枠 ${st.singingCount}回 / Event ${st.eventCount}回 / Full ${st.fullCount}本 / Short ${st.shortCount}本`;
     const headerBadges = [
       st.streamCount > 0 ? { ...resolveCatThemeSpec('chat', isDark, '#6d28d9'), badgeText: `配信 ${st.streamCount}回` } : null,
@@ -1039,7 +1110,10 @@
       const topicSecTitle = onlyEvents
         ? 'イベント・出演トピック'
         : (hasAnyEvent ? 'イベント・主要活動トピック' : '主要活動トピック');
-      curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, topicSecTitle, `${tCnt}件`, pal, isDark);
+      const countBadgeTxt = (sliceMeta && sliceMeta.totalTopicPages > 1 && sliceMeta.totalTopicsCount > tCnt)
+        ? `${sliceMeta.rangeStart}–${sliceMeta.rangeEnd} / 全${sliceMeta.totalTopicsCount}件`
+        : `${tCnt}件`;
+      curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, topicSecTitle, countBadgeTxt, pal, isDark);
 
       const {
         cols: topicCols, rows: topicRows, colGap, colW,
@@ -1373,7 +1447,161 @@
     return canvas;
   }
 
+  function planHighlightPageSlices(fullPayload, sizeMode) {
+    const allTopics = fullPayload.topicCards || [];
+    const tTotal = allTopics.length;
+    const isFixedPage = sizeMode === 'a4' || sizeMode === '16_9';
+    const hasTrailingSections =
+      (fullPayload.recordCards && fullPayload.recordCards.length > 0) ||
+      !!fullPayload.customText ||
+      (fullPayload.customImages && fullPayload.customImages.length > 0);
+
+    if (calExpHlOpts.pageMode !== 'split') {
+      return [{
+        payload: fullPayload,
+        rangeStart: tTotal > 0 ? 1 : 0,
+        rangeEnd: tTotal,
+        totalTopicsCount: tTotal,
+        totalTopicPages: tTotal > 0 ? 1 : 0
+      }];
+    }
+
+    const limit = Math.max(8, Number(calExpHlOpts.splitLimit) || 20);
+    if (tTotal <= limit) {
+      // トピックが1枚上限以内でも、固定ページで備考・自由文章が多く窮屈な場合は備考・自由文章を2枚目へ分離
+      if (isFixedPage && tTotal > Math.floor(limit * 0.65) && (!!fullPayload.customText || (fullPayload.customImages && fullPayload.customImages.length > 0))) {
+        return [
+          {
+            payload: { topicCards: allTopics, recordCards: [], customHeading: fullPayload.customHeading, customText: '', customImages: [] },
+            rangeStart: 1,
+            rangeEnd: tTotal,
+            totalTopicsCount: tTotal,
+            totalTopicPages: 1
+          },
+          {
+            payload: { topicCards: [], recordCards: fullPayload.recordCards, customHeading: fullPayload.customHeading, customText: fullPayload.customText, customImages: fullPayload.customImages },
+            rangeStart: 0,
+            rangeEnd: 0,
+            totalTopicsCount: tTotal,
+            totalTopicPages: 1
+          }
+        ];
+      }
+      return [{
+        payload: fullPayload,
+        rangeStart: tTotal > 0 ? 1 : 0,
+        rangeEnd: tTotal,
+        totalTopicsCount: tTotal,
+        totalTopicPages: tTotal > 0 ? 1 : 0
+      }];
+    }
+
+    const chunks = [];
+    for (let i = 0; i < tTotal; i += limit) {
+      chunks.push({
+        items: allTopics.slice(i, i + limit),
+        start: i + 1,
+        end: Math.min(tTotal, i + limit)
+      });
+    }
+
+    const totalTopicPages = chunks.length;
+    const lastChunk = chunks[chunks.length - 1];
+    const separateTrailingPage =
+      isFixedPage &&
+      hasTrailingSections &&
+      lastChunk.items.length > Math.floor(limit * 0.6) &&
+      (!!fullPayload.customText || (fullPayload.customImages && fullPayload.customImages.length > 0) || (fullPayload.recordCards && fullPayload.recordCards.length >= 3));
+
+    const slices = chunks.map((ch, idx) => {
+      const isLastTopicChunk = idx === chunks.length - 1;
+      const attachTrailingHere = isLastTopicChunk && !separateTrailingPage;
+      return {
+        payload: {
+          topicCards: ch.items,
+          recordCards: attachTrailingHere ? fullPayload.recordCards : [],
+          customHeading: fullPayload.customHeading,
+          customText: attachTrailingHere ? fullPayload.customText : '',
+          customImages: attachTrailingHere ? fullPayload.customImages : []
+        },
+        rangeStart: ch.start,
+        rangeEnd: ch.end,
+        totalTopicsCount: tTotal,
+        totalTopicPages
+      };
+    });
+
+    if (separateTrailingPage) {
+      slices.push({
+        payload: {
+          topicCards: [],
+          recordCards: fullPayload.recordCards,
+          customHeading: fullPayload.customHeading,
+          customText: fullPayload.customText,
+          customImages: fullPayload.customImages
+        },
+        rangeStart: 0,
+        rangeEnd: 0,
+        totalTopicsCount: tTotal,
+        totalTopicPages
+      });
+    }
+
+    return slices;
+  }
+
+  function estimateHighlightPagesForMonth(year, month) {
+    const fullPayload = collectMonthHighlightPayload(year, month);
+    const sizeMode = (shared.getState && shared.getState().calExpPreviewSize) || 'auto';
+    return planHighlightPageSlices(fullPayload, sizeMode).length;
+  }
+
+  function buildHighlightSchedulePages(year, month, isDark, sizeMode, renderScale) {
+    const st = computeMonthOfficialReportStats(year, month);
+    const fullPayload = collectMonthHighlightPayload(year, month);
+    const slices = planHighlightPageSlices(fullPayload, sizeMode);
+    const totalPages = slices.length;
+    return slices.map((sl, idx) =>
+      renderHighlightScheduleSliceCanvas(year, month, isDark, sizeMode, renderScale, st, sl.payload, {
+        pageIndex: idx,
+        totalPages,
+        rangeStart: sl.rangeStart,
+        rangeEnd: sl.rangeEnd,
+        totalTopicsCount: sl.totalTopicsCount,
+        totalTopicPages: sl.totalTopicPages
+      })
+    );
+  }
+
+  function buildHighlightSchedulePage(year, month, isDark, sizeMode, renderScale) {
+    const pages = buildHighlightSchedulePages(year, month, isDark, sizeMode, renderScale);
+    return pages[0];
+  }
+
   // 選択された全コンテンツ（年間推移 ＋ 複数月のカレンダー・一覧）のページ仕様リストを一括生成
+
+  function matchesStreamPickerCategory(s, catKey) {
+    if (!s || catKey === 'all') return true;
+    const tags = Array.isArray(s.tags) ? s.tags : [];
+    const baseCat = typeof resolveCalStreamBaseCatKey === 'function'
+      ? resolveCalStreamBaseCatKey(tags, s)
+      : '';
+    const hasCollab = !!(s.collab && String(s.collab).trim());
+    if (catKey === 'singing') {
+      return baseCat === 'singing' || tags.some(t => /歌枠|カラオケ|弾き語り/i.test(t));
+    }
+    if (catKey === 'game') {
+      return baseCat === 'game' || tags.some(t => /ゲーム/i.test(t));
+    }
+    if (catKey === 'project') {
+      return baseCat === 'project' || hasCollab || tags.some(t => /企画|コラボ|記念|誕生日|凸待ち|カメラ/i.test(t));
+    }
+    if (catKey === 'chat') {
+      if (baseCat) return baseCat === 'chat' && !hasCollab;
+      return !hasCollab && !tags.some(t => /歌枠|カラオケ|弾き語り|ゲーム|企画|コラボ|記念|誕生日|凸待ち|カメラ/i.test(t));
+    }
+    return true;
+  }
 
   function renderCalExpHlStreamPickerUI(year, month, entry) {
     const cands = getMonthCandidateStreamsForHighlight(year, month);
@@ -1413,6 +1641,27 @@
       btnSel.className = calExpHlStreamPickerFilter === 'selected' ? 'seg-sm-on' : 'seg-sm-off';
     }
 
+    const catDefs = [
+      { key: 'all',     label: '全種別' },
+      { key: 'project', label: '企画・コラボ' },
+      { key: 'game',    label: 'ゲーム' },
+      { key: 'singing', label: '歌枠' },
+      { key: 'chat',    label: '雑談' }
+    ];
+    catDefs.forEach(cd => {
+      const b = el(`calExpHlStCatBtn-${cd.key}`);
+      if (!b) return;
+      const cnt = cd.key === 'all' ? cands.length : cands.filter(s => matchesStreamPickerCategory(s, cd.key)).length;
+      b.textContent = cd.key === 'all' ? `${cd.label}` : `${cd.label} (${cnt})`;
+      b.className = calExpHlStreamCatFilter === cd.key ? 'seg-sm-on' : 'seg-sm-off';
+    });
+
+    const thumbCnt = cands.filter(s => !!resolveStreamEffectiveThumb(s)).length;
+    const thumbChk = el('calExpHlStThumbOnlyChk');
+    const thumbLbl = el('calExpHlStThumbOnlyLabel');
+    if (thumbChk) thumbChk.checked = !!calExpHlStreamThumbOnly;
+    if (thumbLbl) thumbLbl.textContent = `サムネありのみ (${thumbCnt})`;
+
     window.renderCalExpHlStreamPickerList();
   }
 
@@ -1427,6 +1676,8 @@
     const filtered = cands.filter(s => {
       const sel = isStreamSelectedForHighlight(s, entry);
       if (calExpHlStreamPickerFilter === 'selected' && !sel) return false;
+      if (calExpHlStreamCatFilter !== 'all' && !matchesStreamPickerCategory(s, calExpHlStreamCatFilter)) return false;
+      if (calExpHlStreamThumbOnly && !resolveStreamEffectiveThumb(s)) return false;
       if (q) {
         const hay = `${s.dateStr || ''} ${(s.tags || []).join(' ')} ${s.title || ''} ${s.collab || ''}`.normalize('NFKC').toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1435,7 +1686,7 @@
     });
 
     if (!filtered.length) {
-      listEl.innerHTML = `<div class="col-span-full py-4 text-center text-[11px] text-slate-400">${cands.length ? '条件に一致する配信枠がありません' : 'この月の配信データがありません'}</div>`;
+      listEl.innerHTML = `<div class="col-span-full py-4 text-center text-[11px] text-slate-400">${cands.length ? '絞り込み条件に一致する配信枠がありません' : 'この月の配信データがありません'}</div>`;
       return;
     }
 
@@ -1462,6 +1713,35 @@
       </label>`;
     }).join('');
   };
+
+  function syncPhraseTemplateBarUI() {
+    const bar = el('calExpPhraseTemplateBar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', !isPhraseTemplateBarOpen);
+
+    const toggleImgBtn = el('calExpPhraseTplToggleBtn');
+    if (toggleImgBtn) {
+      toggleImgBtn.className = isPhraseTemplateBarOpen
+        ? 'px-1.5 py-1.5 border-l border-purple-300 bg-purple-700 text-white text-[11px] font-bold cursor-pointer'
+        : 'px-1.5 py-1.5 border-l border-purple-200/80 hover:bg-purple-100 text-purple-700 text-[11px] font-bold cursor-pointer';
+    }
+    const toggleTxtBtn = el('calExpTextPhraseEditBtn');
+    if (toggleTxtBtn && !toggleTxtBtn.classList.contains('hidden')) {
+      toggleTxtBtn.textContent = isPhraseTemplateBarOpen ? '✎ 定型文フォーマットを閉じる ▲' : '✎ 定型文フォーマット編集';
+    }
+
+    if (!isPhraseTemplateBarOpen) return;
+    const inp = el('calExpPhraseTemplateInput');
+    if (inp && document.activeElement !== inp) {
+      inp.value = fixedPhraseTemplate;
+    }
+    const prevEl = el('calExpPhraseLivePreview');
+    if (prevEl) {
+      const months = getSortedSelectedMonths();
+      const sampleM = months[0] || shared.getState().calExpMonth || 1;
+      prevEl.textContent = buildMonthlyFixedPhraseText(shared.getState().calExpYear, sampleM);
+    }
+  }
 
   function syncHighlightEditorPanelUI() {
     const bar = el('calExpHighlightEditorBar');
@@ -1499,12 +1779,22 @@
       }
     }
 
+    if (el('calExpHlOptStreams')) el('calExpHlOptStreams').checked = !!calExpHlOpts.streams;
     if (el('calExpHlOptEvents')) el('calExpHlOptEvents').checked = !!calExpHlOpts.events;
-    if (el('calExpHlOptReleases')) el('calExpHlOptReleases').checked = !!calExpHlOpts.releases;
-    if (el('calExpHlOptRecords')) el('calExpHlOptRecords').checked = !!calExpHlOpts.records;
     if (el('calExpHlOptFullVideos')) el('calExpHlOptFullVideos').checked = !!calExpHlOpts.fullVideos;
     if (el('calExpHlOptShortVideos')) el('calExpHlOptShortVideos').checked = !!calExpHlOpts.shortVideos;
-    if (el('calExpHlOptStreams')) el('calExpHlOptStreams').checked = !!calExpHlOpts.streams;
+    if (el('calExpHlOptReleases')) el('calExpHlOptReleases').checked = !!calExpHlOpts.releases;
+    if (el('calExpHlOptRecords')) el('calExpHlOptRecords').checked = !!calExpHlOpts.records;
+
+    ['single', 'split'].forEach(k => {
+      const b = el(`calExpHlPageModeBtn-${k}`);
+      if (b) b.className = calExpHlOpts.pageMode === k ? 'seg-sm-on' : 'seg-sm-off';
+    });
+    const limSel = el('calExpHlSplitLimitSelect');
+    if (limSel) {
+      limSel.classList.toggle('hidden', calExpHlOpts.pageMode !== 'split');
+      limSel.value = String(calExpHlOpts.splitLimit || 20);
+    }
 
     ['smart', 'cover'].forEach(k => {
       const b = el(`calExpHlFitBtn-${k}`);
@@ -1631,6 +1921,22 @@
       if (key === 'streams' && !checked) {
         calExpHlStreamPickerOpen = false;
       }
+      persistHighlightPrefsToShared();
+      window.renderCalExportOutput();
+    }
+  };
+
+  window.setCalExpHlPageMode = function (mode) {
+    calExpHlOpts.pageMode = mode === 'split' ? 'split' : 'single';
+    persistHighlightPrefsToShared();
+    window.renderCalExportOutput();
+  };
+
+  window.setCalExpHlSplitLimit = function (val) {
+    const n = Number(val);
+    if ([16, 20, 24].includes(n)) {
+      calExpHlOpts.splitLimit = n;
+      persistHighlightPrefsToShared();
       window.renderCalExportOutput();
     }
   };
@@ -1639,6 +1945,7 @@
     calExpHlStreamPickerOpen = typeof forceState === 'boolean' ? forceState : !calExpHlStreamPickerOpen;
     if (calExpHlStreamPickerOpen && !calExpHlOpts.streams) {
       calExpHlOpts.streams = true;
+      persistHighlightPrefsToShared();
       window.renderCalExportOutput();
       return;
     }
@@ -1647,6 +1954,16 @@
 
   window.setCalExpHlStreamPickerFilter = function (mode) {
     calExpHlStreamPickerFilter = mode === 'selected' ? 'selected' : 'all';
+    syncHighlightEditorPanelUI();
+  };
+
+  window.setCalExpHlStreamCatFilter = function (catKey) {
+    calExpHlStreamCatFilter = ['all', 'project', 'game', 'singing', 'chat'].includes(catKey) ? catKey : 'all';
+    syncHighlightEditorPanelUI();
+  };
+
+  window.toggleCalExpHlStreamThumbOnly = function (checked) {
+    calExpHlStreamThumbOnly = !!checked;
     syncHighlightEditorPanelUI();
   };
 
@@ -1706,6 +2023,7 @@
 
   window.setCalExpHlImgFit = function (mode) {
     calExpHlOpts.imgFit = mode === 'cover' ? 'cover' : 'smart';
+    persistHighlightPrefsToShared();
     window.renderCalExportOutput();
   };
 
@@ -1714,7 +2032,76 @@
     if (calExpHlOpts.collapsed) {
       calExpHlStreamPickerOpen = false;
     }
+    persistHighlightPrefsToShared();
     syncHighlightEditorPanelUI();
+  };
+
+  window.copyCalExportFixedPhrase = async function () {
+    const phrase = buildSelectedMonthsFixedPhraseText();
+    const months = getSortedSelectedMonths();
+    const label = months.length === 1 ? `${months[0]}月の活動報告定型文` : `${months.length}ヶ月分の活動報告定型文`;
+    try {
+      await navigator.clipboard.writeText(phrase);
+      if (typeof showToast === 'function') showToast(`📋 ${label}をコピーしました`);
+    } catch (e) {
+      const tmp = document.createElement('textarea');
+      tmp.value = phrase;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand('copy');
+      tmp.remove();
+      if (typeof showToast === 'function') showToast(`📋 ${label}をコピーしました`);
+    }
+  };
+
+  window.toggleCalExpPhraseTemplateBar = function (forceState) {
+    isPhraseTemplateBarOpen = typeof forceState === 'boolean' ? forceState : !isPhraseTemplateBarOpen;
+    syncPhraseTemplateBarUI();
+  };
+
+  window.onCalExpPhraseTemplateInput = function () {
+    const inp = el('calExpPhraseTemplateInput');
+    if (!inp) return;
+    fixedPhraseTemplate = inp.value;
+    const prevEl = el('calExpPhraseLivePreview');
+    if (prevEl) {
+      const months = getSortedSelectedMonths();
+      const sampleM = months[0] || shared.getState().calExpMonth || 1;
+      prevEl.textContent = buildMonthlyFixedPhraseText(shared.getState().calExpYear, sampleM);
+    }
+    if (shared.getState().calExpMode === 'text') {
+      window.renderCalExportOutput();
+    }
+    if (_phraseTplSaveTimer) clearTimeout(_phraseTplSaveTimer);
+    _phraseTplSaveTimer = setTimeout(() => {
+      persistHighlightPrefsToShared();
+    }, 180);
+  };
+
+  window.insertCalExpPhraseToken = function (token) {
+    const inp = el('calExpPhraseTemplateInput');
+    if (!inp) return;
+    const start = typeof inp.selectionStart === 'number' ? inp.selectionStart : inp.value.length;
+    const end = typeof inp.selectionEnd === 'number' ? inp.selectionEnd : inp.value.length;
+    const val = inp.value || '';
+    inp.value = val.slice(0, start) + token + val.slice(end);
+    fixedPhraseTemplate = inp.value;
+    inp.focus();
+    const pos = start + token.length;
+    try { inp.setSelectionRange(pos, pos); } catch (e) {}
+    window.onCalExpPhraseTemplateInput();
+  };
+
+  window.resetCalExpPhraseTemplate = function () {
+    fixedPhraseTemplate = DEFAULT_FIXED_PHRASE_TEMPLATE;
+    const inp = el('calExpPhraseTemplateInput');
+    if (inp) inp.value = fixedPhraseTemplate;
+    persistHighlightPrefsToShared();
+    syncPhraseTemplateBarUI();
+    if (shared.getState().calExpMode === 'text') {
+      window.renderCalExportOutput();
+    }
+    if (typeof showToast === 'function') showToast('↺ 定型文を初期フォーマットに戻しました');
   };
 
   function scheduleHighlightPreviewRefresh() {
@@ -1851,11 +2238,25 @@
     buildMonthlyFixedPhraseText,
     getMonthHighlightEntry,
     buildHighlightSchedulePage,
+    buildHighlightSchedulePages,
+    estimateHighlightPagesForMonth,
     syncHighlightEditorPanelUI,
+    syncPhraseTemplateBarUI,
     collectPendingHighlightImageUrls,
     preloadHighlightImagesForSelectedMonths,
     bumpPreloadGen: () => ++_hlPreloadGen,
     getPreloadGen: () => _hlPreloadGen,
-    closeStreamPicker: () => { calExpHlStreamPickerOpen = false; }
+    closeStreamPicker: () => { calExpHlStreamPickerOpen = false; },
+    getPersistablePrefs: () => ({
+      hlOpts: { ...calExpHlOpts },
+      phraseTemplate: fixedPhraseTemplate
+    }),
+    resetHighlightPrefsToDefault: () => {
+      Object.assign(calExpHlOpts, DEFAULT_HL_OPTS);
+      calExpHlStreamPickerOpen = false;
+      calExpHlStreamPickerFilter = 'all';
+      calExpHlStreamCatFilter = 'all';
+      calExpHlStreamThumbOnly = false;
+    }
   };
 })();
