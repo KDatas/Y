@@ -5263,33 +5263,62 @@
 
   let _xThumbFetchSeq = 0;
 
-  function extractXStatusIdFromUrl(rawUrl) {
-    const m = String(rawUrl || '').trim().match(/(?:x\.com|twitter\.com)\/(?:[^/\s]+\/status|i\/status|i\/web\/status)\/(\d+)/i);
-    return m ? m[1] : '';
+  function parseXPostUrlParts(rawUrl) {
+    const m = String(rawUrl || '').trim().match(/(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/(?:([^/\s?#]+)\/status|i\/status|i\/web\/status)\/(\d+)/i);
+    if (!m) return null;
+    const rawUser = String(m[1] || '').trim();
+    const user = /^(?:|i|web|intent|share)$/i.test(rawUser) ? '' : rawUser;
+    return { user, id: m[2] };
   }
 
-  async function tryAutoFetchXPostThumbIntoModal(tweetId, expectedRawUrl, reqSeq) {
+  function isValidXThumbMediaUrl(u) {
+    const s = String(u || '').trim();
+    if (!/^https?:\/\//i.test(s)) return false;
+    if (/video\.twimg\.com|\/profile_images\/|\/profile_banners\/|\/default_profile_images\/|\/emoji\//i.test(s)) return false;
+    const pathOnly = s.split('?')[0].toLowerCase();
+    if (/\.(?:mp4|m3u8|webm|mov|mp3|m4a)$/.test(pathOnly)) return false;
+    return true;
+  }
+
+  async function tryAutoFetchXPostThumbIntoModal(xParts, expectedRawUrl, reqSeq) {
+    const tweetId = xParts.id;
+    const userSeg = xParts.user || 'i';
+    const vxUserSeg = xParts.user || 'Twitter';
+    const syndToken = ((Number(tweetId) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '') || 'x';
+    const firstValid = (arr) => (arr || []).map(x => String(x || '').trim()).find(isValidXThumbMediaUrl) || '';
+
     const endpoints = [
       {
-        url: `https://api.fxtwitter.com/status/${tweetId}`,
+        url: `https://api.fxtwitter.com/${encodeURIComponent(userSeg)}/status/${tweetId}`,
         pick: (d) => {
           const media = d && d.tweet && d.tweet.media;
           if (!media) return '';
-          if (Array.isArray(media.videos) && media.videos[0] && media.videos[0].thumbnail_url) return media.videos[0].thumbnail_url;
-          if (Array.isArray(media.all) && media.all[0]) return media.all[0].thumbnail_url || media.all[0].url || '';
-          if (Array.isArray(media.photos) && media.photos[0] && media.photos[0].url) return media.photos[0].url;
-          return '';
+          const cands = [];
+          (media.videos || []).forEach(v => { if (v) cands.push(v.thumbnail_url, v.poster); });
+          (media.all || []).forEach(m => { if (m) cands.push(m.thumbnail_url, m.poster, m.url); });
+          (media.photos || []).forEach(p => { if (p) cands.push(p.url); });
+          return firstValid(cands);
         }
       },
       {
-        url: `https://api.vxtwitter.com/Twitter/status/${tweetId}`,
+        url: `https://api.vxtwitter.com/${encodeURIComponent(vxUserSeg)}/status/${tweetId}`,
         pick: (d) => {
           if (!d) return '';
-          if (Array.isArray(d.media_extended) && d.media_extended[0]) {
-            return d.media_extended[0].thumbnail_url || (d.media_extended[0].type === 'image' ? d.media_extended[0].url : '') || '';
-          }
-          if (Array.isArray(d.mediaURLs) && d.mediaURLs[0] && /\.(?:jpe?g|png|webp)/i.test(d.mediaURLs[0])) return d.mediaURLs[0];
-          return '';
+          const cands = [];
+          (d.media_extended || []).forEach(m => { if (m) cands.push(m.thumbnail_url, m.image, m.url); });
+          (d.mediaURLs || []).forEach(u => cands.push(u));
+          return firstValid(cands);
+        }
+      },
+      {
+        url: `https://cdn.syndication.twimg.com/tweet-result?id=${tweetId}&lang=ja&token=${syndToken}`,
+        pick: (d) => {
+          if (!d) return '';
+          const cands = [];
+          (d.mediaDetails || []).forEach(m => { if (m) cands.push(m.media_url_https, m.media_url); });
+          if (d.video && d.video.poster) cands.push(d.video.poster);
+          (d.photos || []).forEach(p => { if (p) cands.push(p.url); });
+          return firstValid(cands);
         }
       }
     ];
@@ -5350,11 +5379,11 @@
       return;
     }
 
-    const xTweetId = extractXStatusIdFromUrl(rawUrl);
-    if (xTweetId) {
+    const xParts = parseXPostUrlParts(rawUrl);
+    if (xParts && xParts.id) {
       const seq = ++_xThumbFetchSeq;
       updateEditThumbPreviewUI('', 'X（旧Twitter）の投稿URLからサムネイルを自動取得しています...');
-      tryAutoFetchXPostThumbIntoModal(xTweetId, rawUrl, seq);
+      tryAutoFetchXPostThumbIntoModal(xParts, rawUrl, seq);
       return;
     }
 

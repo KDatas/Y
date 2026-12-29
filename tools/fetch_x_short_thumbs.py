@@ -1,35 +1,44 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Yukimi Report - X（旧Twitter）投稿のShort動画サムネイル自動取得スクリプト (v168)
+Yukimi Report - X（旧Twitter）投稿のShort動画サムネイル自動取得スクリプト (v169)
 
-役割:
-  data/default_data.json 内の shortVideos（および fullVideos / youtubeVideos / events / streams）のうち、
-  URLが X（x.com / twitter.com の /status/<ID>）であり、まだサムネイル画像が未設定（または画像ファイル欠損）の項目を検索し、
-  認証不要の公開エンドポイント（Syndication / FxTwitter / VxTwitter / yt-dlp）から動画サムネイルを自動取得して
-  images/thumbs/<年>/<sortKey>_<_uid>.webp（Pillow未導入環境では .jpg）として保存し、JSONとビルドバージョンを更新します。
+改善点 (v169):
+  1. X公式 Embed Syndication API のトークン算出を V8 JavaScript (IEEE-754 DoubleToRadixCString) と完全一致に修正
+  2. Windows標準の curl.exe (Schannel TLS / OS証明書ストア) を優先通信に使用し、
+     Python urllib 特有の Cloudflare 403 ブロックおよび SSL証明書エラーを回避
+  3. URL内のユーザー名 (@screen_name) を保持して FxTwitter / VxTwitter JSON API・
+     OpenGraph メタタグ (Discordbot互換)・yt-dlp (syndication / GraphQL) の多段階フォールバックで取得
+  4. プロフィールアイコン誤取得や .mp4?tag=12 動画URL誤判定を防止し、失敗時は原因ステータスを表示
 
 使い方:
   python tools/fetch_x_short_thumbs.py            # サムネ未設定のX投稿のみ自動取得（通常実行）
   python tools/fetch_x_short_thumbs.py --force    # 既にサムネ設定済みのX投稿も再取得して上書き
-  python tools/fetch_x_short_thumbs.py --dry-run  # 保存せず対象件数と取得可否のみ確認
+  python tools/fetch_x_short_thumbs.py --dry-run  # 保存せず対象件数と取得URLのみ確認
+  python tools/fetch_x_short_thumbs.py --verbose  # 各段階の通信詳細を表示
 """
 
 import argparse
 import datetime
+import glob
+import gzip
 import hashlib
+import html as html_lib
 import io
 import json
 import math
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from pathlib import Path
 
 try:
@@ -38,188 +47,619 @@ try:
 except ImportError:
     HAS_PILLOW = False
 
+try:
+    import certifi
+    CERTIFI_CAFILE = certifi.where()
+except ImportError:
+    CERTIFI_CAFILE = None
+
 X_STATUS_RE = re.compile(
-    r'(?:https?://)?(?:www\.|mobile\.)?(?:x\.com|twitter\.com)/(?:[^/\s]+/status|i/status|i/web/status)/(\d+)',
+    r'(?:https?://)?(?:www\.|mobile\.)?'
+    r'(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)/'
+    r'(?:(?P<user>[^/\s?#]+)/status|i/status|i/web/status)/(?P<id>\d+)',
     re.IGNORECASE,
 )
 
-API_USER_AGENT = "YukimiReportThumbFetcher/1.0 (+https://yukimi-report.local)"
+PBS_MEDIA_URL_RE = re.compile(
+    r'https?://pbs\.twimg\.com/'
+    r'(?:ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb|media|card_img)/'
+    r'[^"\'\s\\<>]+',
+    re.IGNORECASE,
+)
+
+OG_IMAGE_META_PATTERNS = [
+    re.compile(r'<meta[^>]+(?:property|name)=["\'](?:og:image|og:image:secure_url|twitter:image|twitter:image:src)["\'][^>]+content=["\']([^"\']+)["\']', re.I),
+    re.compile(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|og:image:secure_url|twitter:image|twitter:image:src)["\']', re.I),
+]
+
+API_USER_AGENT = "Mozilla/5.0 (compatible; YukimiReportThumbFetcher/1.1; +https://github.com/dodyodyoshsh/FxEmbed)"
+DISCORD_BOT_USER_AGENT = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
-def extract_x_tweet_id(raw_url: str) -> str:
+DIGITS_36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+def parse_x_post_url(raw_url: str):
+    """XのURLから (screen_name, tweet_id) を抽出"""
     m = X_STATUS_RE.search(str(raw_url or "").strip())
-    return m.group(1) if m else ""
+    if not m:
+        return "", ""
+    user = (m.group("user") or "").strip()
+    if user.lower() in ("", "i", "web", "intent", "share"):
+        user = ""
+    return user, m.group("id")
+
+def v8_double_to_base36(value: float) -> str:
+    """
+    Chromium / Node.js (V8 DoubleToRadixCString) の Number.prototype.toString(36) 完全互換実装。
+    X公式の Embed Syndication API (cdn.syndication.twimg.com) の token 検証と1文字の誤差なく一致させる。
+    """
+    radix = 36
+    integer = math.floor(value)
+    fraction = value - integer
+    delta = 0.5 * (math.nextafter(value, math.inf) - value)
+    delta = max(math.nextafter(0.0, math.inf), delta)
+
+    int_num = int(integer)
+    if int_num == 0:
+        int_chars = ["0"]
+    else:
+        int_chars = []
+        n = int_num
+        while n > 0:
+            n, r = divmod(n, radix)
+            int_chars.append(DIGITS_36[r])
+        int_chars.reverse()
+
+    frac_chars = []
+    if fraction >= delta:
+        while True:
+            fraction *= radix
+            delta *= radix
+            digit = int(fraction)
+            frac_chars.append(DIGITS_36[digit])
+            fraction -= digit
+            if fraction > 0.5 or (fraction == 0.5 and (digit & 1)):
+                if fraction + delta > 1.0:
+                    idx = len(frac_chars) - 1
+                    carry = True
+                    while idx >= 0 and carry:
+                        v = DIGITS_36.index(frac_chars[idx]) + 1
+                        if v < radix:
+                            frac_chars[idx] = DIGITS_36[v]
+                            carry = False
+                        else:
+                            frac_chars[idx] = "0"
+                            idx -= 1
+                    if not carry:
+                        while frac_chars and frac_chars[-1] == "0":
+                            frac_chars.pop()
+                    else:
+                        frac_chars.clear()
+                        i_idx = len(int_chars) - 1
+                        while i_idx >= 0 and carry:
+                            v = DIGITS_36.index(int_chars[i_idx]) + 1
+                            if v < radix:
+                                int_chars[i_idx] = DIGITS_36[v]
+                                carry = False
+                            else:
+                                int_chars[i_idx] = "0"
+                                i_idx -= 1
+                        if carry:
+                            int_chars.insert(0, "1")
+                    break
+            if fraction < delta:
+                break
+
+    if frac_chars:
+        return "".join(int_chars) + "." + "".join(frac_chars)
+    return "".join(int_chars)
 
 def compute_syndication_token(tweet_id: str) -> str:
-    """Twitter embed syndication 用の base-36 トークンを算出"""
+    """JS: ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\\.)/g, '')"""
     try:
-        val = (int(tweet_id) / 1e15) * math.pi
+        val = (float(tweet_id) / 1e15) * math.pi
     except ValueError:
         return "x"
-    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-    int_part = int(val)
-    frac_part = val - int_part
-    out = []
-    if int_part == 0:
-        out.append("0")
-    else:
-        n = int_part
-        rev = []
-        while n > 0:
-            n, rem = divmod(n, 36)
-            rev.append(digits[rem])
-        out.extend(reversed(rev))
-    for _ in range(11):
-        frac_part *= 36
-        d = int(frac_part)
-        out.append(digits[max(0, min(35, d))])
-        frac_part -= d
-    token = "".join(out).replace("0", "")
-    return token or "x"
+    raw = v8_double_to_base36(val)
+    return re.sub(r"(0+|\.)", "", raw) or "x"
 
-def http_get_json(url: str, user_agent: str = API_USER_AGENT, timeout: float = 12.0):
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": user_agent,
-            "Accept": "application/json, text/plain, */*",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read()
-        return json.loads(raw.decode("utf-8", errors="replace"))
+def find_native_curl_bin() -> str:
+    """Windows標準の C:\\Windows\\System32\\curl.exe（またはUNIX curl）を検出（PowerShellエイリアスを回避）"""
+    if os.name == "nt":
+        sys_root = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+        cand = Path(sys_root) / "System32" / "curl.exe"
+        if cand.is_file():
+            return str(cand)
+    found = shutil.which("curl.exe" if os.name == "nt" else "curl")
+    return found or ""
 
-def resolve_x_thumb_via_syndication(tweet_id: str) -> str:
-    token = compute_syndication_token(tweet_id)
-    for tk in (token, "x"):
-        url = f"https://cdn.syndication.twimg.com/tweet-result?id={tweet_id}&token={tk}&lang=ja"
+CURL_BIN = find_native_curl_bin()
+
+def find_ytdlp_command(project_root: Path):
+    """環境内の yt-dlp 実行コマンドを幅広く探索"""
+    which_bin = shutil.which("yt-dlp")
+    if which_bin:
+        return [which_bin]
+
+    candidates = [
+        project_root / "yt-dlp.exe",
+        project_root / "tools" / "yt-dlp.exe",
+        Path(sys.executable).resolve().parent / "Scripts" / "yt-dlp.exe",
+        Path(sys.executable).resolve().parent / "yt-dlp.exe",
+    ]
+    local_app = os.environ.get("LOCALAPPDATA")
+    if local_app:
+        candidates.append(Path(local_app) / "Microsoft" / "WinGet" / "Links" / "yt-dlp.exe")
+        for p in glob.glob(os.path.join(local_app, "Microsoft", "WinGet", "Packages", "*yt-dlp*", "yt-dlp.exe")):
+            candidates.append(Path(p))
+
+    for c in candidates:
+        if c.is_file():
+            return [str(c)]
+
+    try:
+        import yt_dlp  # noqa: F401
+        return [sys.executable, "-m", "yt_dlp"]
+    except ImportError:
+        return []
+
+def decode_http_body(raw_bytes: bytes, content_encoding: str = "") -> bytes:
+    enc = (content_encoding or "").lower()
+    if "gzip" in enc or raw_bytes[:2] == b"\x1f\x8b":
         try:
-            data = http_get_json(url, user_agent=BROWSER_USER_AGENT)
-            if not isinstance(data, dict):
-                continue
-            media_details = data.get("mediaDetails")
-            if isinstance(media_details, list):
-                for m in media_details:
-                    if isinstance(m, dict):
-                        u = m.get("media_url_https") or m.get("media_url")
-                        if u:
-                            return str(u).strip()
-            video_obj = data.get("video")
-            if isinstance(video_obj, dict) and video_obj.get("poster"):
-                return str(video_obj["poster"]).strip()
-            photos = data.get("photos")
-            if isinstance(photos, list):
-                for p in photos:
-                    if isinstance(p, dict) and p.get("url"):
-                        return str(p["url"]).strip()
+            return gzip.decompress(raw_bytes)
         except Exception:
+            return raw_bytes
+    if "deflate" in enc:
+        try:
+            return zlib.decompress(raw_bytes)
+        except Exception:
+            try:
+                return zlib.decompress(raw_bytes, -zlib.MAX_WBITS)
+            except Exception:
+                return raw_bytes
+    return raw_bytes
+
+def http_fetch_via_curl(url: str, headers: dict, timeout: float = 14.0):
+    """curl.exe で取得 -> (status_code, body_bytes, err_msg)"""
+    if not CURL_BIN:
+        return 0, b"", "no-curl"
+
+    fd, tmp_path = tempfile.mkstemp(prefix="yk_xthumb_", suffix=".bin")
+    os.close(fd)
+    try:
+        cmd = [
+            CURL_BIN,
+            "-sS",
+            "-L",
+            "--compressed",
+            "--max-time", str(int(math.ceil(timeout))),
+            "-o", tmp_path,
+            "-w", "%{http_code}",
+        ]
+        for k, v in (headers or {}).items():
+            cmd.extend(["-H", f"{k}: {v}"])
+        cmd.append(url)
+
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout + 5,
+        )
+        status_str = (proc.stdout or "").strip()
+        status_code = int(status_str) if status_str.isdigit() else 0
+        body = Path(tmp_path).read_bytes() if os.path.exists(tmp_path) else b""
+        if proc.returncode != 0 and status_code == 0:
+            err = (proc.stderr or "").strip().splitlines()
+            return 0, b"", f"curl({proc.returncode}): {err[-1] if err else 'error'}"
+        return status_code, body, ""
+    except Exception as e:
+        return 0, b"", f"curl-exc: {type(e).__name__}"
+    finally:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
+
+def http_fetch_via_urllib(url: str, headers: dict, timeout: float = 14.0):
+    """urllib.request で取得（SSL証明書エラー時は未検証コンテキストで自動再試行）"""
+    req_headers = dict(headers or {})
+    req_headers.setdefault("Accept-Encoding", "gzip, deflate")
+    req = urllib.request.Request(url, headers=req_headers)
+
+    contexts = []
+    if CERTIFI_CAFILE:
+        try:
+            contexts.append(ssl.create_default_context(cafile=CERTIFI_CAFILE))
+        except Exception:
+            pass
+    try:
+        contexts.append(ssl.create_default_context())
+    except Exception:
+        pass
+    contexts.append(ssl._create_unverified_context())
+
+    last_err = ""
+    for idx, ctx in enumerate(contexts):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                raw = resp.read()
+                enc = resp.headers.get("Content-Encoding", "")
+                return resp.getcode() or 200, decode_http_body(raw, enc), ""
+        except urllib.error.HTTPError as he:
+            try:
+                err_body = decode_http_body(he.read() or b"", he.headers.get("Content-Encoding", ""))
+            except Exception:
+                err_body = b""
+            return he.code, err_body, f"HTTP {he.code}"
+        except urllib.error.URLError as ue:
+            reason_str = str(getattr(ue, "reason", ue))
+            last_err = f"URLError({reason_str[:60]})"
+            # SSL証明書系エラーなら次のコンテキスト（最終的にunverified）でリトライ
+            if "SSL" in reason_str.upper() or "CERT" in reason_str.upper() or idx < len(contexts) - 1:
+                continue
+            break
+        except ssl.SSLError as se:
+            last_err = f"SSLError({str(se)[:60]})"
             continue
-    return ""
+        except Exception as e:
+            last_err = f"{type(e).__name__}"
+            break
+    return 0, b"", last_err or "urllib-failed"
 
-def resolve_x_thumb_via_fxtwitter(tweet_id: str) -> str:
-    url = f"https://api.fxtwitter.com/status/{tweet_id}"
+def http_fetch_bytes(url: str, headers: dict = None, timeout: float = 14.0):
+    """curl.exe を最優先し、失敗または403時に urllib でも試行して (status, bytes, diag) を返す"""
+    hdrs = dict(headers or {})
+    if CURL_BIN:
+        st, body, err = http_fetch_via_curl(url, hdrs, timeout=timeout)
+        if st == 200 and body:
+            return st, body, ""
+        # 404 は確定なのでそのまま返す
+        if st == 404:
+            return st, body, "HTTP 404"
+        # 0 や 403 等の場合は念のため urllib も試行
+        st2, body2, err2 = http_fetch_via_urllib(url, hdrs, timeout=timeout)
+        if st2 == 200 and body2:
+            return st2, body2, ""
+        return (st or st2), (body or body2), (err or f"HTTP {st}" if st else err2)
+    return http_fetch_via_urllib(url, hdrs, timeout=timeout)
+
+def http_fetch_json(url: str, headers: dict = None, timeout: float = 14.0):
+    st, body, err = http_fetch_bytes(url, headers=headers, timeout=timeout)
+    if st != 200 or not body:
+        return None, (err or f"HTTP {st}")
+    text = body.decode("utf-8", errors="replace").strip()
+    if not text:
+        return None, "empty-body"
     try:
-        data = http_get_json(url, user_agent=API_USER_AGENT)
-        tweet = data.get("tweet") if isinstance(data, dict) else None
-        media = tweet.get("media") if isinstance(tweet, dict) else None
-        if isinstance(media, dict):
-            for v in media.get("videos") or []:
-                if isinstance(v, dict) and v.get("thumbnail_url"):
-                    return str(v["thumbnail_url"]).strip()
-            for m in media.get("all") or []:
-                if isinstance(m, dict):
-                    u = m.get("thumbnail_url") or m.get("url")
-                    if u and not str(u).lower().endswith(".mp4"):
-                        return str(u).strip()
-            for p in media.get("photos") or []:
-                if isinstance(p, dict) and p.get("url"):
-                    return str(p["url"]).strip()
+        return json.loads(text), ""
     except Exception:
-        pass
+        return None, "non-json"
+
+def is_valid_tweet_media_image_url(raw_url: str) -> bool:
+    """動画本体 (.mp4?tag=12) やプロフィールアイコン (profile_images) を除外し、有効なサムネイル画像URLのみ許可"""
+    u = html_lib.unescape(str(raw_url or "").strip())
+    if not u.startswith(("http://", "https://")):
+        return False
+    low = u.lower()
+    parsed = urllib.parse.urlsplit(u)
+    host = (parsed.netloc or "").lower()
+    path = (parsed.path or "").lower()
+
+    # 動画ストリームURLを除外
+    if "video.twimg.com" in host:
+        return False
+    if path.endswith((".mp4", ".m3u8", ".webm", ".mov", ".mp3", ".m4a")):
+        return False
+
+    # ユーザーアイコン・ヘッダー・絵文字・サイト共通アイコンを除外
+    banned_fragments = (
+        "/profile_images/",
+        "/profile_banners/",
+        "/default_profile_images/",
+        "/emoji/",
+        "abs.twimg.com/",
+        "ton.twimg.com/",
+        "/favicon",
+        "apple-touch-icon",
+    )
+    if any(b in low for b in banned_fragments):
+        return False
+
+    if "pbs.twimg.com/" in host:
+        return True
+    if "mosaic.fxtwitter.com/" in host or "mosaic.vxtwitter.com/" in host:
+        return True
+    if re.search(r"\.(?:jpe?g|png|webp)(?:$|[?:])", path + (f"?{parsed.query}" if parsed.query else ""), re.I):
+        return True
+    return False
+
+def clean_media_url(raw_url: str) -> str:
+    return html_lib.unescape(str(raw_url or "").strip()).replace("\\/", "/")
+
+def scan_pbs_media_url_from_text(raw_text: str) -> str:
+    for m in PBS_MEDIA_URL_RE.finditer(raw_text or ""):
+        cand = clean_media_url(m.group(0))
+        if is_valid_tweet_media_image_url(cand):
+            return cand
     return ""
 
-def resolve_x_thumb_via_vxtwitter(tweet_id: str) -> str:
-    url = f"https://api.vxtwitter.com/Twitter/status/{tweet_id}"
-    try:
-        data = http_get_json(url, user_agent=API_USER_AGENT)
-        if isinstance(data, dict):
-            for m in data.get("media_extended") or []:
-                if isinstance(m, dict):
-                    u = m.get("thumbnail_url") or (m.get("url") if m.get("type") == "image" else "")
-                    if u and not str(u).lower().endswith(".mp4"):
-                        return str(u).strip()
-            for u in data.get("mediaURLs") or []:
-                if isinstance(u, str) and re.search(r'\.(?:jpe?g|png|webp)(?:\?|$)', u, re.I):
-                    return u.strip()
-    except Exception:
-        pass
-    return ""
+def resolve_via_syndication(tweet_id: str):
+    """Stage 1: X公式 Embed Syndication API (V8完全互換トークン)"""
+    token = compute_syndication_token(tweet_id)
+    url = (
+        "https://cdn.syndication.twimg.com/tweet-result"
+        f"?id={tweet_id}&lang=ja&token={token}"
+    )
+    headers = {
+        "User-Agent": BROWSER_USER_AGENT,
+        "Accept": "application/json, text/plain, */*",
+        "Origin": "https://platform.twitter.com",
+        "Referer": "https://platform.twitter.com/",
+    }
+    data, err = http_fetch_json(url, headers=headers)
+    if not isinstance(data, dict):
+        return "", f"Syndication:{err or 'no-dict'}"
 
-def resolve_x_thumb_via_ytdlp(tweet_id: str) -> str:
-    ytdlp_bin = shutil.which("yt-dlp")
-    cmd = [ytdlp_bin] if ytdlp_bin else [sys.executable, "-m", "yt_dlp"]
-    cmd += ["--dump-single-json", "--no-warnings", "--no-playlist", f"https://x.com/i/status/{tweet_id}"]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25)
-        if proc.returncode == 0 and proc.stdout.strip():
-            first_line = proc.stdout.strip().splitlines()[0]
-            info = json.loads(first_line)
-            if isinstance(info, dict):
-                if info.get("thumbnail"):
-                    return str(info["thumbnail"]).strip()
-                thumbs = info.get("thumbnails")
-                if isinstance(thumbs, list) and thumbs:
-                    for t in reversed(thumbs):
-                        if isinstance(t, dict) and t.get("url"):
-                            return str(t["url"]).strip()
-    except Exception:
-        pass
-    return ""
+    tname = str(data.get("__typename") or "")
+    if tname == "TweetTombstone" or not data:
+        return "", f"Syndication:{tname or 'empty'}"
 
-def resolve_x_post_thumbnail_url(tweet_id: str):
-    """4段階フォールバックで X ポストからサムネイル画像URLを取得"""
-    for source_name, fn in (
-        ("Syndication", resolve_x_thumb_via_syndication),
-        ("FxTwitter", resolve_x_thumb_via_fxtwitter),
-        ("VxTwitter", resolve_x_thumb_via_vxtwitter),
-        ("yt-dlp", resolve_x_thumb_via_ytdlp),
-    ):
-        thumb_url = fn(tweet_id)
-        if thumb_url:
-            return thumb_url, source_name
-    return "", ""
+    for m in data.get("mediaDetails") or []:
+        if isinstance(m, dict):
+            u = clean_media_url(m.get("media_url_https") or m.get("media_url") or "")
+            if is_valid_tweet_media_image_url(u):
+                return u, ""
 
-def download_image_bytes(img_url: str, timeout: float = 15.0) -> bytes:
-    """pbs.twimg.com 等から高画質サイズの画像バイナリを取得"""
+    video_obj = data.get("video")
+    if isinstance(video_obj, dict):
+        u = clean_media_url(video_obj.get("poster") or "")
+        if is_valid_tweet_media_image_url(u):
+            return u, ""
+
+    for p in data.get("photos") or []:
+        if isinstance(p, dict):
+            u = clean_media_url(p.get("url") or "")
+            if is_valid_tweet_media_image_url(u):
+                return u, ""
+
+    fallback_u = scan_pbs_media_url_from_text(json.dumps(data, ensure_ascii=False))
+    if fallback_u:
+        return fallback_u, ""
+
+    return "", "Syndication:no-media"
+
+def resolve_via_fxtwitter_api(screen_name: str, tweet_id: str):
+    """Stage 2: FxTwitter JSON API"""
+    user_seg = screen_name or "i"
+    url = f"https://api.fxtwitter.com/{user_seg}/status/{tweet_id}"
+    headers = {
+        "User-Agent": API_USER_AGENT,
+        "Accept": "application/json",
+    }
+    data, err = http_fetch_json(url, headers=headers)
+    if not isinstance(data, dict):
+        return "", f"FxAPI:{err or 'no-dict'}"
+
+    code = data.get("code")
+    if code and int(code) != 200:
+        return "", f"FxAPI:{code}"
+
+    tweet = data.get("tweet") if isinstance(data.get("tweet"), dict) else {}
+    media = tweet.get("media") if isinstance(tweet.get("media"), dict) else {}
+
+    for v in media.get("videos") or []:
+        if isinstance(v, dict):
+            u = clean_media_url(v.get("thumbnail_url") or v.get("poster") or "")
+            if is_valid_tweet_media_image_url(u):
+                return u, ""
+
+    for m in media.get("all") or []:
+        if isinstance(m, dict):
+            for key in ("thumbnail_url", "poster", "url"):
+                u = clean_media_url(m.get(key) or "")
+                if is_valid_tweet_media_image_url(u):
+                    return u, ""
+
+    for p in media.get("photos") or []:
+        if isinstance(p, dict):
+            u = clean_media_url(p.get("url") or "")
+            if is_valid_tweet_media_image_url(u):
+                return u, ""
+
+    mosaic = media.get("mosaic")
+    if isinstance(mosaic, dict):
+        fmts = mosaic.get("formats") if isinstance(mosaic.get("formats"), dict) else {}
+        u = clean_media_url(fmts.get("jpeg") or fmts.get("webp") or "")
+        if is_valid_tweet_media_image_url(u):
+            return u, ""
+
+    fallback_u = scan_pbs_media_url_from_text(json.dumps(tweet, ensure_ascii=False))
+    if fallback_u:
+        return fallback_u, ""
+
+    return "", "FxAPI:no-media"
+
+def resolve_via_vxtwitter_api(screen_name: str, tweet_id: str):
+    """Stage 3: VxTwitter JSON API"""
+    user_seg = screen_name or "Twitter"
+    url = f"https://api.vxtwitter.com/{user_seg}/status/{tweet_id}"
+    headers = {
+        "User-Agent": API_USER_AGENT,
+        "Accept": "application/json",
+    }
+    data, err = http_fetch_json(url, headers=headers)
+    if not isinstance(data, dict):
+        return "", f"VxAPI:{err or 'no-dict'}"
+
+    for m in data.get("media_extended") or []:
+        if isinstance(m, dict):
+            for key in ("thumbnail_url", "image", "url"):
+                u = clean_media_url(m.get(key) or "")
+                if is_valid_tweet_media_image_url(u):
+                    return u, ""
+
+    for raw_u in data.get("mediaURLs") or []:
+        u = clean_media_url(raw_u)
+        if is_valid_tweet_media_image_url(u):
+            return u, ""
+
+    fallback_u = scan_pbs_media_url_from_text(json.dumps(data, ensure_ascii=False))
+    if fallback_u:
+        return fallback_u, ""
+
+    return "", "VxAPI:no-media"
+
+def resolve_via_embed_opengraph(screen_name: str, tweet_id: str):
+    """Stage 4: FixupX / FxTwitter / Fixvx の Discordbot 向け OpenGraph HTML メタタグ"""
+    user_seg = screen_name or "i"
+    embed_hosts = ("fxtwitter.com", "fixupx.com", "fixvx.com", "vxtwitter.com")
+    headers = {
+        "User-Agent": DISCORD_BOT_USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+    }
+    last_reason = "OG:no-match"
+    for host in embed_hosts:
+        url = f"https://{host}/{user_seg}/status/{tweet_id}"
+        st, body, err = http_fetch_bytes(url, headers=headers, timeout=12.0)
+        if st != 200 or not body:
+            last_reason = f"{host}:{err or f'HTTP {st}'}"
+            continue
+        html_text = body.decode("utf-8", errors="replace")
+
+        # まず pbs.twimg.com の動画・画像サムネ直リンクを優先探索
+        pbs_u = scan_pbs_media_url_from_text(html_text)
+        if pbs_u:
+            return pbs_u, host
+
+        for pat in OG_IMAGE_META_PATTERNS:
+            for m in pat.finditer(html_text):
+                cand = clean_media_url(m.group(1))
+                if is_valid_tweet_media_image_url(cand):
+                    return cand, host
+        last_reason = f"{host}:no-og-media"
+    return "", last_reason
+
+def resolve_via_ytdlp(ytdlp_base_cmd: list, screen_name: str, tweet_id: str):
+    """Stage 5: yt-dlp (syndication モード優先 -> 通常 GraphQL モード)"""
+    if not ytdlp_base_cmd:
+        return "", "yt-dlp:not-installed"
+
+    user_seg = screen_name or "i"
+    target_url = f"https://x.com/{user_seg}/status/{tweet_id}"
+
+    attempts = [
+        ("yt-dlp(syndication)", ["--extractor-args", "twitter:api=syndication"]),
+        ("yt-dlp(graphql)", []),
+    ]
+    last_err = "yt-dlp:failed"
+    for label, extra_args in attempts:
+        cmd = list(ytdlp_base_cmd) + [
+            "--dump-single-json",
+            "--no-warnings",
+            "--no-playlist",
+            "--no-check-certificates",
+            *extra_args,
+            target_url,
+        ]
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=25,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                first_json_line = next((ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")), "")
+                if first_json_line:
+                    info = json.loads(first_json_line)
+                    if isinstance(info, dict):
+                        u = clean_media_url(info.get("thumbnail") or "")
+                        if is_valid_tweet_media_image_url(u):
+                            return u, label
+                        for t in reversed(info.get("thumbnails") or []):
+                            if isinstance(t, dict):
+                                tu = clean_media_url(t.get("url") or "")
+                                if is_valid_tweet_media_image_url(tu):
+                                    return tu, label
+            stderr_lines = [ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
+            if stderr_lines:
+                last_err = f"{label}:{stderr_lines[-1][:70]}"
+        except Exception as e:
+            last_err = f"{label}:{type(e).__name__}"
+    return "", last_err
+
+def resolve_x_post_thumbnail_url(screen_name: str, tweet_id: str, ytdlp_cmd: list, verbose: bool = False):
+    """5段階フォールバックで X ポストからサムネイル画像URLを取得し、(thumb_url, source_label, diag_list) を返す"""
+    diags = []
+
+    u, err = resolve_via_syndication(tweet_id)
+    if u:
+        return u, "Syndication", diags
+    diags.append(err)
+
+    u, err = resolve_via_fxtwitter_api(screen_name, tweet_id)
+    if u:
+        return u, "FxTwitter", diags
+    diags.append(err)
+
+    u, err = resolve_via_vxtwitter_api(screen_name, tweet_id)
+    if u:
+        return u, "VxTwitter", diags
+    diags.append(err)
+
+    u, via_or_err = resolve_via_embed_opengraph(screen_name, tweet_id)
+    if u:
+        return u, f"OpenGraph({via_or_err})", diags
+    diags.append(via_or_err)
+
+    u, via_or_err = resolve_via_ytdlp(ytdlp_cmd, screen_name, tweet_id)
+    if u:
+        return u, via_or_err, diags
+    diags.append(via_or_err)
+
+    if verbose:
+        print(f"    [診断] {' / '.join(diags)}")
+    return "", "", diags
+
+def download_image_bytes(img_url: str, timeout: float = 16.0) -> bytes:
+    """pbs.twimg.com 等から高画質サイズの画像バイナリを取得（先頭マジックバイトも検証）"""
     candidates = []
-    if "pbs.twimg.com/" in img_url and "name=" not in img_url and not img_url.endswith(":large"):
+    if "pbs.twimg.com/" in img_url and "name=" not in img_url and not re.search(r":(?:large|orig|medium)$", img_url, re.I):
         sep = "&" if "?" in img_url else "?"
         candidates.append(f"{img_url}{sep}name=large")
     candidates.append(img_url)
 
-    last_err = None
+    headers = {
+        "User-Agent": BROWSER_USER_AGENT,
+        "Accept": "image/webp,image/apng,image/jpeg,image/png,image/*,*/*;q=0.8",
+        "Referer": "https://x.com/",
+    }
+
+    last_reason = "empty"
     for u in candidates:
-        try:
-            req = urllib.request.Request(
-                u,
-                headers={
-                    "User-Agent": BROWSER_USER_AGENT,
-                    "Accept": "image/webp,image/apng,image/*,*/*;q=0.8",
-                    "Referer": "https://x.com/",
-                },
-            )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = resp.read()
-                if data and len(data) > 256:
-                    return data
-        except Exception as e:
-            last_err = e
-    if last_err:
-        raise last_err
-    raise RuntimeError("Empty image response")
+        st, data, err = http_fetch_bytes(u, headers=headers, timeout=timeout)
+        if st == 200 and data and len(data) > 256:
+            # HTMLエラーページ等を画像として誤保存しないようマジックバイトを確認
+            is_jpeg = data[:3] == b"\xff\xd8\xff"
+            is_png = data[:8] == b"\x89PNG\r\n\x1a\n"
+            is_webp = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+            is_gif = data[:6] in (b"GIF87a", b"GIF89a")
+            if is_jpeg or is_png or is_webp or is_gif:
+                return data
+            last_reason = "non-image-payload"
+        else:
+            last_reason = err or f"HTTP {st}"
+    raise RuntimeError(f"画像取得失敗 ({last_reason})")
 
 def convert_or_prepare_image(raw_bytes: bytes):
     """Pillow があれば最大1280x1920・高画質WebPへ変換、なければ元の拡張子を維持して返す"""
@@ -321,26 +761,28 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="既にサムネイルが設定済みのX投稿も再取得して上書きします")
     parser.add_argument("--dry-run", action="store_true", help="ファイルを書き込まず対象と取得URLのみ確認します")
     parser.add_argument("--shorts-only", action="store_true", help="shortVideos のみを対象にします")
+    parser.add_argument("--verbose", action="store_true", help="各取得段階の詳細診断を表示します")
     args = parser.parse_args()
 
     project_root = Path(__file__).resolve().parent.parent
     data_path = project_root / "data" / "default_data.json"
+    ytdlp_cmd = find_ytdlp_command(project_root)
 
     print("============================================================")
-    print("  Yukimi Report - X（旧Twitter）動画サムネイル自動取得")
+    print("  Yukimi Report - X（旧Twitter）動画サムネイル自動取得 v169")
     print("============================================================")
+    print(f"  通信エンジン : {'Windows標準 curl.exe + urllib' if CURL_BIN else 'Python urllib'}"
+          f" / 画像変換: {'WebP (Pillow)' if HAS_PILLOW else '元形式 (.jpg/.png)'}"
+          f" / yt-dlp: {'検出済' if ytdlp_cmd else '未検出(不要)'}")
 
     if not data_path.is_file():
-        print(f"[エラー] データファイルが見つかりません: {data_path}")
+        print(f"\n[エラー] データファイルが見つかりません: {data_path}")
         return 1
-
-    if not HAS_PILLOW:
-        print("[情報] Pillow 未導入のため元画像形式 (.jpg/.png) で保存します（WebP変換したい場合は pip install Pillow）")
 
     try:
         data = json.loads(data_path.read_text(encoding="utf-8"))
     except Exception as e:
-        print(f"[エラー] default_data.json の読み込みに失敗しました: {e}")
+        print(f"\n[エラー] default_data.json の読み込みに失敗しました: {e}")
         return 1
 
     collections = [("shortVideos", "thumbUrl", "sv", "Short動画")]
@@ -363,14 +805,14 @@ def main() -> int:
             if not isinstance(item, dict):
                 continue
             raw_url = str(item.get("url") or "").strip()
-            tweet_id = extract_x_tweet_id(raw_url)
+            screen_name, tweet_id = parse_x_post_url(raw_url)
             if not tweet_id:
                 continue
             cur_thumb = str(item.get(thumb_field) or "").strip()
             if not args.force and is_local_thumb_present(project_root, cur_thumb):
                 already_set_cnt += 1
                 continue
-            targets.append((col_key, thumb_field, prefix, label_ja, idx, item, tweet_id))
+            targets.append((col_key, thumb_field, prefix, label_ja, idx, item, screen_name, tweet_id))
 
     if not targets:
         print(f"\n[完了] 新規取得が必要なX投稿はありません（設定済みスキップ: {already_set_cnt}件）。")
@@ -383,16 +825,21 @@ def main() -> int:
     fetched_cnt = 0
     failed_items = []
 
-    for seq_no, (col_key, thumb_field, prefix, label_ja, idx, item, tweet_id) in enumerate(targets, 1):
+    for seq_no, (col_key, thumb_field, prefix, label_ja, idx, item, screen_name, tweet_id) in enumerate(targets, 1):
         title = str(item.get("title") or "(無題)").replace("\n", " ").strip()
         date_str = str(item.get("dateStr") or "").strip()
+        disp_user = f"@{screen_name} / " if screen_name else ""
         print(f"[{seq_no}/{len(targets)}] ({label_ja}) {date_str} {title}")
-        print(f"    X Post ID: {tweet_id}")
+        print(f"    X Post: {disp_user}ID={tweet_id}")
 
-        remote_thumb_url, via_source = resolve_x_post_thumbnail_url(tweet_id)
+        remote_thumb_url, via_source, diags = resolve_x_post_thumbnail_url(
+            screen_name, tweet_id, ytdlp_cmd, verbose=args.verbose
+        )
         if not remote_thumb_url:
-            print("    -> [失敗] サムネイルURLを取得できませんでした（削除済み・非公開・画像なしポストの可能性があります）")
-            failed_items.append((date_str, title, f"https://x.com/i/status/{tweet_id}"))
+            diag_summary = " / ".join(d for d in diags if d)
+            print(f"    -> [失敗] サムネイルURLを取得できませんでした ({diag_summary})")
+            post_link = f"https://x.com/{screen_name or 'i'}/status/{tweet_id}"
+            failed_items.append((date_str, title, post_link, diag_summary))
             continue
 
         if args.dry_run:
@@ -432,10 +879,11 @@ def main() -> int:
             fetched_cnt += 1
         except Exception as e:
             print(f"    -> [失敗] 画像ダウンロードエラー: {e}")
-            failed_items.append((date_str, title, f"https://x.com/i/status/{tweet_id}"))
+            post_link = f"https://x.com/{screen_name or 'i'}/status/{tweet_id}"
+            failed_items.append((date_str, title, post_link, str(e)))
 
         if seq_no < len(targets):
-            time.sleep(0.35)
+            time.sleep(0.3)
 
     if not args.dry_run and fetched_cnt > 0:
         tmp_json_path = data_path.with_suffix(".json.tmp")
@@ -445,7 +893,7 @@ def main() -> int:
 
         ver_info = stamp_project_version(project_root)
         print("\n------------------------------------------------------------")
-        print(f"  更新保存完了: {fetched_cnt}件のサムネイルを保存しました！")
+        print(f"  更新保存完了: {fetched_cnt} / {len(targets)}件のサムネイルを保存しました！")
         print(f"  Build Version: {ver_info.get('version')} (dataHash={ver_info.get('dataHash')})")
         print("  ※ 公開サイトへ反映する場合は「更新して公開.bat」を実行してください。")
         print("------------------------------------------------------------")
@@ -455,9 +903,9 @@ def main() -> int:
         print("\n[終了] 新しく保存されたサムネイルはありませんでした。")
 
     if failed_items:
-        print(f"\n[未取得リスト ({len(failed_items)}件)] ※手動で編集画面から Ctrl+V 貼り付けも可能です:")
-        for d_s, t_s, u_s in failed_items:
-            print(f"  - {d_s} {t_s} ({u_s})")
+        print(f"\n[未取得リスト ({len(failed_items)}件)] ※削除済み・非公開ポスト以外は編集画面で Ctrl+V 貼付も可能です:")
+        for d_s, t_s, u_s, r_s in failed_items:
+            print(f"  - {d_s} {t_s} ({u_s}) [{r_s}]")
 
     return 0
 
