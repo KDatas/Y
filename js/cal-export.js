@@ -2648,10 +2648,10 @@
     const pngLbl = el('calExpPngBtnText');
     const pdfLbl = el('calExpPdfBtnText');
     const pdfBtn = el('calExpPdfBtn');
-    if (jpgLbl) jpgLbl.textContent = pCnt >= 2 ? `一括JPG (${pCnt}枚·ZIP)` : 'JPG保存';
-    if (pngLbl) pngLbl.textContent = pCnt >= 2 ? `一括PNG (${pCnt}枚·ZIP)` : 'PNG保存';
+    if (jpgLbl) jpgLbl.textContent = pCnt >= 2 ? 'JPG(ZIP)' : 'JPG';
+    if (pngLbl) pngLbl.textContent = pCnt >= 2 ? 'PNG(ZIP)' : 'PNG';
     if (pdfLbl) {
-      pdfLbl.textContent = pCnt >= 2 ? `一括PDF (${pCnt}p·${sizeShortLbl})` : `PDF保存 (${sizeShortLbl})`;
+      pdfLbl.textContent = pCnt >= 2 ? `PDF (${pCnt}p·${sizeShortLbl})` : `PDF (${sizeShortLbl})`;
     }
     if (pdfBtn) {
       const sizeDetail = calExpPreviewSize === '16_9'
@@ -2678,6 +2678,18 @@
         });
       });
       exclLbl.textContent = availExclCnt > 0 ? `エラー・除外も表示 (${availExclCnt})` : 'エラー・除外も表示';
+    }
+
+    const customHeadingActive = !!String(el('calExpCustomTitleInput')?.value || '').trim();
+    const nonDefaultDispOpts =
+      !calExpOpts.time || !calExpOpts.catTag || !calExpOpts.summary || !!calExpOpts.showExcluded || customHeadingActive;
+    const dispDot = el('calExpDisplayOptsBadge');
+    const dispBtn = el('calExpDisplayOptsBtn');
+    if (dispDot) dispDot.classList.toggle('hidden', !nonDefaultDispOpts);
+    if (dispBtn) {
+      dispBtn.className = nonDefaultDispOpts
+        ? 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-400 bg-purple-50 hover:bg-purple-100 text-[10.5px] font-bold text-purple-900 cursor-pointer whitespace-nowrap'
+        : 'inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-700 cursor-pointer whitespace-nowrap';
     }
   }
 
@@ -2895,14 +2907,36 @@
     }
   }
 
-  // 月選択ドロップダウンの外側クリック閉じ
+  // 月選択・表示設定ドロップダウンの外側クリック＆Esc閉じ
   document.addEventListener('click', (ev) => {
     const wrap = el('calExpMonthPickerWrap');
     const menu = el('calExpMonthPickerMenu');
     if (menu && !menu.classList.contains('hidden') && wrap && !wrap.contains(ev.target)) {
       menu.classList.add('hidden');
     }
+    const dWrap = el('calExpDisplayOptsWrap');
+    const dMenu = el('calExpDisplayOptsMenu');
+    if (dMenu && !dMenu.classList.contains('hidden') && dWrap && !dWrap.contains(ev.target)) {
+      dMenu.classList.add('hidden');
+    }
   });
+
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    const dMenu = el('calExpDisplayOptsMenu');
+    if (dMenu && !dMenu.classList.contains('hidden')) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      dMenu.classList.add('hidden');
+      return;
+    }
+    const mMenu = el('calExpMonthPickerMenu');
+    if (mMenu && !mMenu.classList.contains('hidden')) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      mMenu.classList.add('hidden');
+    }
+  }, true);
 
   // -------------------------------------------------------------------------
   // 6) カレンダータブ本体：「今日の日付に戻る」ボタン ＆ 今日セル強調・スクロール連携
@@ -3087,7 +3121,14 @@
 
   window.toggleCalExpMonthMenu = function (ev) {
     if (ev) ev.stopPropagation();
+    el('calExpDisplayOptsMenu')?.classList.add('hidden');
     el('calExpMonthPickerMenu')?.classList.toggle('hidden');
+  };
+
+  window.toggleCalExpDisplayOptsMenu = function (ev) {
+    if (ev) ev.stopPropagation();
+    el('calExpMonthPickerMenu')?.classList.add('hidden');
+    el('calExpDisplayOptsMenu')?.classList.toggle('hidden');
   };
 
   window.toggleCalExpMonthOption = function (m) {
