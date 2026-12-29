@@ -2925,7 +2925,7 @@ function clearAllSetlistTypeOptions() {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'px-2 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10.5px] font-bold text-purple-800 cursor-pointer whitespace-nowrap';
-          btn.textContent = '詳細 ›';
+          btn.textContent = '詳細';
           btn.addEventListener('click', (ev) => {
             ev.stopPropagation();
             openModalForMatchedRecord(matched);
@@ -2961,6 +2961,19 @@ function clearAllSetlistTypeOptions() {
         if (hit) bindClickableContainerIfNeeded(tr, { kind: vKind, item: hit });
       });
     });
+
+    // Releaseタブ等の「詳細モーダル」ボタン表記を「詳細」に統一
+    Array.from(mainEl.querySelectorAll('#tab-release button, #releaseBodyContainer button, [onclick*="openSingleReleaseModal"]')).forEach(el => {
+      if (!el || /^(?:TR|TBODY|TABLE|SECTION)$/i.test(el.tagName)) return;
+      if (el.querySelector && el.querySelector('img, canvas, .rel-jacket-box, table, div')) return;
+      const tx = String(el.textContent || '').trim();
+      if (!tx || tx.length > 28) return;
+      if (/^(?:Releaseの?|リリースの?)?(?:収録曲[・･/\s]*)?詳細モーダル(?:を開く|を見る)?\s*[›▸>]*$/i.test(tx)) {
+        el.textContent = '詳細';
+      } else if (/詳細モーダル/.test(tx)) {
+        el.textContent = tx.replace(/(?:Releaseの?|リリースの?)?詳細モーダル(?:を開く|を見る)?/gi, '詳細').trim();
+      }
+    });
   }
 
   // 2) 詳細モーダル（#detailModalBody）：
@@ -2969,6 +2982,23 @@ function clearAllSetlistTypeOptions() {
   function relocateDetailModalLinksToBottomRight() {
     const bodyEl = document.getElementById('detailModalBody');
     if (!bodyEl) return;
+
+    const modalTitleEl = document.getElementById('detailModalTitle');
+    if (modalTitleEl && /詳細モーダル/.test(modalTitleEl.textContent || '')) {
+      modalTitleEl.textContent = String(modalTitleEl.textContent || '')
+        .replace(/(?:Releaseの?|リリースの?)?詳細モーダル/gi, '詳細')
+        .trim();
+    }
+    Array.from(bodyEl.querySelectorAll('button, span')).forEach(node => {
+      if (node.children && node.children.length > 0) return;
+      const tx = String(node.textContent || '').trim();
+      if (!tx || !/詳細モーダル/.test(tx)) return;
+      if (/^(?:Releaseの?|リリースの?)?(?:収録曲[・･/\s]*)?詳細モーダル(?:を開く|を見る)?\s*[›▸>]*$/i.test(tx)) {
+        node.textContent = '詳細';
+      } else {
+        node.textContent = tx.replace(/(?:Releaseの?|リリースの?)?詳細モーダル(?:を開く|を見る)?/gi, '詳細').trim();
+      }
+    });
 
     const prevFooters = bodyEl.querySelectorAll('.modal-bottom-right-links');
     prevFooters.forEach(f => f.remove());
@@ -3210,14 +3240,92 @@ function clearAllSetlistTypeOptions() {
   }
 
   // 2) ライトボックス（#imageLightboxOverlay）：
-  //    タイトル横の大きな「動画を開く ↗」「閉じる ×」でタイトルが潰れるのを防ぎ、
-  //    1段目＝全幅タイトル ／ 2段目＝日時・サブ情報 ＋ 右下コンパクト「↗」「×」へ整形
+  //    - 1段目＝全幅タイトル ／ 2段目＝日時・サブ情報 ＋ 右下コンパクト「↗」「×」へ整形
+  //    - 下段のセットリスト遷移ボタン（closeImageLightbox(); openStreamSetlistModal(...) 等）は「×」化せず元の表示を維持
+  //    - Releaseの詳細モーダル遷移ボタン（openSingleReleaseModal / 詳細モーダル）は「詳細」に名称変更
+  function isPureLightboxCloseButton(btn, imgEl) {
+    if (!btn || (imgEl && btn.contains(imgEl))) return false;
+    const oc = String(btn.getAttribute('onclick') || '');
+    const fnSrc = (!oc && typeof btn.onclick === 'function') ? Function.prototype.toString.call(btn.onclick) : '';
+    const combinedOc = `${oc} ${fnSrc}`;
+
+    // セットリストやリリース詳細など別モーダルを開く遷移ボタンは絶対に閉じるボタン扱いしない
+    if (/open(?:StreamSetlist|EventSetlist|SingleRelease|SingleVideo|SingleYoutube|SingleStream|SingleEvent|Detail|DirectRecord)|show(?:Setlist|Stream|Video|Event|UniqueSongs)|jumpExplorer/i.test(combinedOc)) {
+      return false;
+    }
+
+    // onclick属性に closeImageLightbox() 以外の処理が含まれている場合も除外
+    if (oc) {
+      const strippedOc = oc
+        .replace(/event\.stopPropagation\s*\(\s*\)\s*;?/g, '')
+        .replace(/closeImageLightbox\s*\([^)]*\)\s*;?/g, '')
+        .trim();
+      if (strippedOc.length > 0) {
+        return false;
+      }
+    }
+
+    const tx = String(btn.textContent || '').trim();
+    if (/セットリスト|Setlist|セトリ|収録曲|詳細|カルテ|一覧/i.test(tx)) {
+      return false;
+    }
+    return /\bcloseImageLightbox\b/.test(combinedOc) || /^(?:閉じる(?:\s*[×✕xX])?|[×✕])$/.test(tx);
+  }
+
   function compactifyImageLightboxLayout() {
     const overlay = document.getElementById('imageLightboxOverlay');
     if (!overlay) return;
 
     const imgEl = document.getElementById('imageLightboxImg') || overlay.querySelector('img');
-    const linkEl = overlay.querySelector('a');
+    const allBtns = Array.from(overlay.querySelectorAll('button'));
+
+    const closeBtns = [];
+    allBtns.forEach(btn => {
+      if (isPureLightboxCloseButton(btn, imgEl)) {
+        closeBtns.push(btn);
+        return;
+      }
+      // 閉じる以外のアクションボタン（セットリスト表示・Release詳細表示など）
+      btn.classList.remove('lb-compact-close-btn');
+      const oc = String(btn.getAttribute('onclick') || '');
+      const fnSrc = (!oc && typeof btn.onclick === 'function') ? Function.prototype.toString.call(btn.onclick) : '';
+      const combinedOc = `${oc} ${fnSrc}`;
+      const tx = String(btn.textContent || '').trim();
+
+      if (/\bopenSingleReleaseModal\b/.test(combinedOc) || /詳細モーダル/.test(tx)) {
+        if (!btn.dataset.origNonReleaseLabel && !/\bopenSingleReleaseModal\b/.test(combinedOc)) {
+          btn.dataset.origNonReleaseLabel = tx;
+        }
+        btn.textContent = '詳細';
+      } else if (btn.dataset.origNonReleaseLabel && tx === '詳細') {
+        btn.textContent = btn.dataset.origNonReleaseLabel;
+      }
+    });
+
+    // ライトボックス下部バー等の説明ラベルに「詳細モーダル」が含まれる場合も「詳細」へ統一（作品タイトル自体は変更しない）
+    const titleNodeId = document.getElementById('imageLightboxTitle');
+    Array.from(overlay.querySelectorAll('span, div')).forEach(node => {
+      if (node === titleNodeId || node.classList.contains('lb-title-full')) return;
+      if (node.children && node.children.length > 0) return;
+      const tx = String(node.textContent || '');
+      if (/詳細モーダル/.test(tx)) {
+        node.textContent = tx.replace(/(?:Releaseの?|リリースの?)?詳細モーダル/gi, '詳細');
+      }
+    });
+
+    closeBtns.forEach(btn => {
+      const tx = String(btn.textContent || '').trim();
+      if (/閉じる/.test(tx) || tx.length > 2) {
+        btn.title = '閉じる (Esc)';
+        btn.setAttribute('aria-label', '閉じる');
+        btn.textContent = '×';
+      }
+      btn.classList.add('lb-compact-close-btn');
+    });
+
+    // メインキャプションバー内の外部リンク <a>（閉じるボタンと同じ親コンテナにあるリンクを優先）
+    const allAnchors = Array.from(overlay.querySelectorAll('a'));
+    const linkEl = allAnchors.find(a => closeBtns.some(cb => cb.parentElement === a.parentElement)) || allAnchors[0] || null;
     if (linkEl) {
       const rawTxt = String(linkEl.textContent || '').trim();
       if (rawTxt && rawTxt !== '↗') {
@@ -3232,22 +3340,6 @@ function clearAllSetlistTypeOptions() {
       }
       linkEl.classList.add('lb-compact-link-btn');
     }
-
-    const closeBtns = Array.from(overlay.querySelectorAll('button')).filter(b => {
-      if (imgEl && b.contains(imgEl)) return false;
-      const oc = String(b.getAttribute('onclick') || '');
-      const tx = String(b.textContent || '').trim();
-      return oc.includes('closeImageLightbox') || /閉じる|[×✕]/.test(tx);
-    });
-    closeBtns.forEach(btn => {
-      const tx = String(btn.textContent || '').trim();
-      if (/閉じる/.test(tx) || tx.length > 2) {
-        btn.title = '閉じる (Esc)';
-        btn.setAttribute('aria-label', '閉じる');
-        btn.textContent = '×';
-      }
-      btn.classList.add('lb-compact-close-btn');
-    });
 
     const captionCloseBtn = closeBtns.find(b => linkEl && b.parentElement === linkEl.parentElement) || closeBtns[closeBtns.length - 1] || null;
     const btnGroup = (linkEl && linkEl.parentElement) || (captionCloseBtn && captionCloseBtn.parentElement);
