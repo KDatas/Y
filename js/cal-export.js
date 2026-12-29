@@ -27,6 +27,7 @@
     releases: true,
     records: true,
     fullVideos: false,
+    shortVideos: false,
     streams: false,
     imgFit: 'smart', // 'smart' (全体表示・文字切れなし) | 'cover' (枠いっぱい)
     collapsed: false
@@ -2416,6 +2417,42 @@
           imgSrc: String((tInfo && tInfo.thumbUrl) || '').trim(),
           thumbPos: v.thumbPos || '50% 50%',
           isSquare: false,
+          isPortraitHint: false,
+          isExcluded: excl
+        });
+      });
+    }
+
+    if (calExpHlOpts.shortVideos) {
+      (appData.shortVideos || []).forEach(v => {
+        if (!v || Number(v.year) !== y || Number(v.month) !== m) return;
+        const excl = !!v.isExcluded;
+        if (!includeExcl && excl) return;
+        const ddStr = String(v.day || 1).padStart(2, '0');
+        const dow = DOW_JA[new Date(y, m - 1, v.day || 1).getDay()];
+        const tInfo = typeof getVideoThumbnailInfo === 'function' ? getVideoThumbnailInfo(v.url, v.thumbUrl) : { thumbUrl: v.thumbUrl || '' };
+        const partners = typeof getVideoCollabPartners === 'function'
+          ? getVideoCollabPartners(v)
+          : (typeof splitPersonNames === 'function' ? splitPersonNames(v.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim())) : []);
+        const isFullRel = v.category === 'Full関連';
+        topicCards.push({
+          kind: 'short',
+          day: Number(v.day) || 1,
+          sortKey: String(v.sortKey || ''),
+          dateText: `${mmStr}/${ddStr}(${dow})`,
+          badgeText: 'Short',
+          accentHex: '#2563eb',
+          title: typeof cleanSingleLineField === 'function' ? cleanSingleLineField(v.title || '(無題)') : String(v.title || '(無題)').trim(),
+          metaText: [
+            isFullRel ? 'Full関連' : '',
+            v.composer ? `Music: ${v.composer}` : '',
+            partners.length ? `共演: ${partners.join(', ')}` : ''
+          ].filter(Boolean).join('  ·  '),
+          noteText: String(v.note || '').trim(),
+          imgSrc: String((tInfo && tInfo.thumbUrl) || v.thumbUrl || '').trim(),
+          thumbPos: v.thumbPos || '50% 50%',
+          isSquare: false,
+          isPortraitHint: true,
           isExcluded: excl
         });
       });
@@ -2490,7 +2527,12 @@
       recordCards.sort((a, b) => (a.day - b.day) || a.sortKey.localeCompare(b.sortKey));
     }
 
-    topicCards.sort((a, b) => (a.day - b.day) || a.sortKey.localeCompare(b.sortKey));
+    const kindRank = { event: 1, release: 2, full: 3, short: 4, stream: 5 };
+    topicCards.sort((a, b) =>
+      (a.day - b.day) ||
+      a.sortKey.localeCompare(b.sortKey) ||
+      ((kindRank[a.kind] || 9) - (kindRank[b.kind] || 9))
+    );
 
     const customText = String(hlEntry.text || '').replace(/\r\n/g, '\n').trim();
     const customHeading = String(hlEntry.heading || '').trim() || 'その他ご報告・活動メモ';
@@ -2699,13 +2741,14 @@
     const hasCustomImgs = customImgs.length > 0;
     const hasCustomSec = hasCustomText || hasCustomImgs;
 
-    // 1) トピックカード列数決定（一覧と同じく左上→下へ縦方向に並べる）
+    // 1) トピックカード列数決定（Short動画多数掲載時も1枚に見やすく収まるよう自動多列化・縦並び順）
     const tCnt = topics.length;
     const anyTopicHasImg = topics.some(t => !!t.imgSrc);
     let topicCols = 1;
     if (tCnt === 2) topicCols = 2;
     else if (tCnt === 3) topicCols = 3;
     else if (tCnt === 4) topicCols = 2;
+    else if (tCnt >= 10 || (isFixedPage && hasCustomSec && tCnt >= 8)) topicCols = 4;
     else if (tCnt >= 5) topicCols = 3;
     const topicRows = tCnt > 0 ? Math.ceil(tCnt / topicCols) : 0;
 
@@ -2717,7 +2760,7 @@
       (hasCustomSec ? 1 : 0);
 
     let topicCardH = 0;
-    const topicGap = 8.5;
+    const topicGap = (isFixedPage && topicRows >= 4) ? 6.0 : 8.5;
     let recRowH = 20.5;
     let recCols = records.length >= 2 ? 2 : 1;
     let recRows = records.length > 0 ? Math.ceil(records.length / recCols) : 0;
@@ -2730,7 +2773,7 @@
       if (tCnt === 1) {
         topicCardH = topics[0].imgSrc ? 152 : 76;
       } else if (tCnt > 1) {
-        topicCardH = anyTopicHasImg ? (topicCols >= 3 ? 172 : 140) : 74;
+        topicCardH = anyTopicHasImg ? (topicCols === 4 ? 156 : (topicCols >= 3 ? 172 : 140)) : 74;
       }
       if (hasCustomSec) {
         mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
@@ -2743,7 +2786,7 @@
         customBodyH = Math.max(textNeedH, imgNeedH, 68);
       }
     } else {
-      // 固定1枚ページ (A4 / 16:9)：利用可能な縦幅に全アクティブブロックを確実に1ページ収容
+      // 固定1枚ページ (A4 / 16:9)：利用可能な縦幅に全アクティブブロックをはみ出しゼロで1ページ収容
       let remH = fixedHeightPt - headerHPt - padTop - padBottom - Math.max(0, activeBlocksCount - 1) * blockGap;
 
       // 備考（Record・メンテ等）行高を先に確保（最大4行分まで、件数が多い時は2〜3列化）
@@ -2755,23 +2798,28 @@
       }
 
       if (tCnt > 0 && hasCustomSec) {
-        const topicNatural = secHeadH + topicRows * (tCnt === 1 ? (topics[0].imgSrc ? 142 : 70) : (anyTopicHasImg ? (topicCols >= 3 ? 160 : 128) : 68)) + (topicRows - 1) * topicGap;
+        const perRowNat = tCnt === 1
+          ? (topics[0].imgSrc ? 142 : 70)
+          : (anyTopicHasImg ? (topicCols >= 3 ? 150 : 126) : 68);
+        const topicNatural = secHeadH + topicRows * perRowNat + (topicRows - 1) * topicGap;
         mCtx.font = `500 ${noteFontPt}px "Noto Sans JP", "Inter", sans-serif`;
         const textBoxW = (hasCustomText && hasCustomImgs) ? (contentW * 0.54 - 20) : (contentW - 22);
         const estLines = hasCustomText ? wrapMultilineParagraphs(mCtx, payload.customText, textBoxW, 20) : [];
-        const customNatural = secHeadH + Math.max(estLines.length * 13.8 + 14, hasCustomImgs ? (customImgs.length <= 2 ? 140 : 175) : 64);
+        const customNatural = secHeadH + Math.max(estLines.length * 13.8 + 14, hasCustomImgs ? (customImgs.length <= 2 ? 136 : 170) : 62);
 
+        const minCustomBudget = secHeadH + 46;
         const weightTopic = Math.max(85, topicNatural);
-        const weightCustom = Math.max(80, customNatural);
-        const topicBudget = Math.max(secHeadH + 62, Math.min(topicNatural + 20, remH * (weightTopic / (weightTopic + weightCustom))));
-        const customBudget = Math.max(secHeadH + 54, remH - topicBudget);
+        const weightCustom = Math.max(75, customNatural);
+        let topicBudget = Math.min(topicNatural + 18, remH * (weightTopic / (weightTopic + weightCustom)));
+        topicBudget = Math.min(remH - minCustomBudget, Math.max(secHeadH + 44, topicBudget));
+        const customBudget = Math.max(minCustomBudget, remH - topicBudget);
 
-        topicCardH = Math.max(54, (topicBudget - secHeadH - (topicRows - 1) * topicGap) / topicRows);
-        customBodyH = Math.max(48, customBudget - secHeadH);
+        topicCardH = Math.max(36, (topicBudget - secHeadH - (topicRows - 1) * topicGap) / topicRows);
+        customBodyH = Math.max(44, customBudget - secHeadH);
       } else if (tCnt > 0) {
-        const availForCards = Math.max(64, remH - secHeadH - (topicRows - 1) * topicGap);
+        const availForCards = Math.max(48, remH - secHeadH - (topicRows - 1) * topicGap);
         const maxPerRow = tCnt === 1 ? 240 : (topicCols === 2 ? 190 : 198);
-        topicCardH = Math.min(maxPerRow, availForCards / topicRows);
+        topicCardH = Math.max(36, Math.min(maxPerRow, availForCards / topicRows));
       } else if (hasCustomSec) {
         customBodyH = Math.max(70, remH - secHeadH);
       }
@@ -2833,9 +2881,11 @@
 
     // A) イベント・主要活動トピック（一覧と同じく各列を上から下へ縦方向に配置）
     if (tCnt > 0) {
-      const topicSecTitle = calExpHlOpts.events && !calExpHlOpts.releases && !calExpHlOpts.fullVideos && !calExpHlOpts.streams
+      const onlyEvents = topics.every(t => t.kind === 'event');
+      const hasAnyEvent = topics.some(t => t.kind === 'event');
+      const topicSecTitle = onlyEvents
         ? 'イベント・出演トピック'
-        : 'イベント・主要活動トピック';
+        : (hasAnyEvent ? 'イベント・主要活動トピック' : '主要活動トピック');
       curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, topicSecTitle, `${tCnt}件`, pal, isDark);
 
       const cardW = (contentW - topicGap * (topicCols - 1)) / topicCols;
@@ -2903,37 +2953,49 @@
             ctx.fillText(truncateCanvasText(ctx, subCombined, availW), tx, ty);
           }
         } else {
-          const padIn = 7.5;
+          const isCompactH = topicCardH < 58;
+          const padIn = isCompactH ? 4.8 : 7.5;
           let tx = cx + padIn + 2.5;
           let availW = cardW - padIn * 2 - 3;
 
           if (hasImgSlot) {
-            const imgH = Math.max(40, topicCardH - padIn * 2);
-            const maxImgW = topicCols === 1 ? Math.min(255, cardW * 0.34) : Math.min(165, cardW * 0.42);
-            const imgW = card.isSquare
-              ? Math.min(imgH, maxImgW)
-              : Math.min(maxImgW, imgH * (16 / 9));
-            drawCanvasFittedImage(ctx, loadedImg, cx + padIn + 1.5, cy + padIn, imgW, imgH, 3.0, fitMode, card.thumbPos, isDark, card.accentHex);
-            tx = cx + padIn + imgW + 10;
-            availW = Math.max(50, cx + cardW - padIn - tx);
+            const imgH = Math.max(26, topicCardH - padIn * 2);
+            const maxImgW = topicCols === 1 ? Math.min(255, cardW * 0.34) : Math.min(165, cardW * 0.40);
+            const isLoadedPortrait = !!(loadedImg && loadedImg.naturalHeight > loadedImg.naturalWidth * 1.05);
+            let imgW;
+            if (card.isSquare) {
+              imgW = Math.min(imgH, maxImgW);
+            } else if (isLoadedPortrait) {
+              const natRatio = loadedImg.naturalWidth / Math.max(1, loadedImg.naturalHeight);
+              imgW = Math.min(maxImgW, Math.max(imgH * 0.64, imgH * natRatio));
+            } else if (card.isPortraitHint && !loadedImg) {
+              imgW = Math.min(maxImgW, imgH * 0.75);
+            } else {
+              imgW = Math.min(maxImgW, imgH * (16 / 9));
+            }
+            drawCanvasFittedImage(ctx, loadedImg, cx + padIn + 1.5, cy + padIn, imgW, imgH, 2.8, fitMode, card.thumbPos, isDark, card.accentHex);
+            tx = cx + padIn + imgW + (isCompactH ? 7 : 10);
+            availW = Math.max(44, cx + cardW - padIn - tx);
           }
 
-          let ty = cy + padIn + 0.5;
+          let ty = cy + padIn + (isCompactH ? 0 : 0.5);
           const bSpec = card.isExcluded
             ? resolveCatThemeSpec('notice', isDark, '#64748b')
             : resolveCatThemeSpec('event', isDark, card.accentHex);
-          ctx.font = '700 7.8px "Inter", "Noto Sans JP", sans-serif';
-          const pillW = Math.min(availW * 0.55, Math.ceil(ctx.measureText(card.badgeText).width) + 9);
-          drawTintedCategoryPill(ctx, tx, ty, pillW, 12.0, 2.0, { ...bSpec, badgeText: truncateCanvasText(ctx, card.badgeText, pillW - 4) }, 7.8);
+          const pillPt = isCompactH ? 7.1 : 7.8;
+          const pillH = isCompactH ? 10.5 : 12.0;
+          ctx.font = `700 ${pillPt}px "Inter", "Noto Sans JP", sans-serif`;
+          const pillW = Math.min(availW * 0.55, Math.ceil(ctx.measureText(card.badgeText).width) + 8.5);
+          drawTintedCategoryPill(ctx, tx, ty, pillW, pillH, 2.0, { ...bSpec, badgeText: truncateCanvasText(ctx, card.badgeText, pillW - 4) }, pillPt);
 
-          ctx.font = '600 8.5px "Inter", "Noto Sans JP", sans-serif';
+          ctx.font = `600 ${isCompactH ? 7.6 : 8.5}px "Inter", "Noto Sans JP", sans-serif`;
           ctx.fillStyle = pal.textTime;
           ctx.textBaseline = 'middle';
-          ctx.fillText(truncateCanvasText(ctx, card.dateText, availW - pillW - 6), tx + pillW + 5.5, ty + 6.2);
-          ty += 15.5;
+          ctx.fillText(truncateCanvasText(ctx, card.dateText, availW - pillW - 5), tx + pillW + 5, ty + pillH / 2 + 0.2);
+          ty += isCompactH ? 12.4 : 15.5;
 
-          const titlePt = topicCols === 1 ? 11.4 : (topicCardH >= 110 ? 10.2 : 9.4);
-          const titleLead = titlePt + 2.8;
+          const titlePt = isCompactH ? 8.5 : (topicCols === 1 ? 11.4 : (topicCardH >= 110 ? 10.2 : 9.2));
+          const titleLead = titlePt + (isCompactH ? 1.8 : 2.8);
           ctx.font = `700 ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
           ctx.fillStyle = card.isExcluded ? pal.textMuted : pal.textMain;
           ctx.textBaseline = 'top';
@@ -2942,22 +3004,22 @@
           tLines.forEach((ln, lIdx) => {
             ctx.fillText(ln, tx, ty + lIdx * titleLead);
           });
-          ty += tLines.length * titleLead + 2.5;
+          ty += tLines.length * titleLead + (isCompactH ? 1.2 : 2.5);
 
-          if (card.metaText && ty + 10 <= cy + topicCardH - 4) {
-            ctx.font = '600 8.3px "Noto Sans JP", "Inter", sans-serif';
+          if (card.metaText && ty + 9 <= cy + topicCardH - 3) {
+            ctx.font = `600 ${isCompactH ? 7.5 : 8.3}px "Noto Sans JP", "Inter", sans-serif`;
             ctx.fillStyle = isDark ? '#c4b5fd' : '#5b21b6';
             ctx.fillText(truncateCanvasText(ctx, card.metaText, availW), tx, ty);
-            ty += 12.0;
+            ty += isCompactH ? 10.2 : 12.0;
           }
 
-          if (card.noteText && ty + 10 <= cy + topicCardH - 4) {
-            const remLines = Math.max(1, Math.floor((cy + topicCardH - 5 - ty) / 11.5));
-            ctx.font = '500 8.2px "Noto Sans JP", "Inter", sans-serif';
+          if (card.noteText && ty + 9 <= cy + topicCardH - 3) {
+            const remLines = Math.max(1, Math.floor((cy + topicCardH - 4 - ty) / 11.2));
+            ctx.font = '500 8.1px "Noto Sans JP", "Inter", sans-serif';
             ctx.fillStyle = pal.textMuted;
             const nLines = wrapCanvasTextLines(ctx, card.noteText, availW, Math.min(3, remLines));
             nLines.forEach((ln, lIdx) => {
-              ctx.fillText(ln, tx, ty + lIdx * 11.4);
+              ctx.fillText(ln, tx, ty + lIdx * 11.2);
             });
           }
         }
@@ -3787,6 +3849,7 @@
     if (el('calExpHlOptReleases')) el('calExpHlOptReleases').checked = !!calExpHlOpts.releases;
     if (el('calExpHlOptRecords')) el('calExpHlOptRecords').checked = !!calExpHlOpts.records;
     if (el('calExpHlOptFullVideos')) el('calExpHlOptFullVideos').checked = !!calExpHlOpts.fullVideos;
+    if (el('calExpHlOptShortVideos')) el('calExpHlOptShortVideos').checked = !!calExpHlOpts.shortVideos;
     if (el('calExpHlOptStreams')) el('calExpHlOptStreams').checked = !!calExpHlOpts.streams;
 
     ['smart', 'cover'].forEach(k => {
