@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229005005" />
+  <meta name="app-build-version" content="20261229095132" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229005005';
+    window.__APP_BUILD_VERSION__ = '20261229095132';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229005005" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229095132" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1698,7 +1698,7 @@
                 <button type="button" id="calExpThemeBtn-light" onclick="setCalExpTheme('light')" class="seg-sm-on">Light</button>
                 <button type="button" id="calExpThemeBtn-dark" onclick="setCalExpTheme('dark')" class="seg-sm-off">Dark</button>
               </div>
-              <div class="seg-wrap-sm" title="画像出力・プレビュー比率の切替（可変 ／ A4 ／ 16:9ワイド。PDF保存時は常にA4固定で出力）">
+              <div class="seg-wrap-sm" title="出力・プレビュー比率の切替（可変 ／ A4 ／ 16:9ワイド。画像・PDFともに選択した比率で出力されます）">
                 <button type="button" id="calExpSizeBtn-auto" onclick="setCalExpPreviewSize('auto')" class="seg-sm-on">可変</button>
                 <button type="button" id="calExpSizeBtn-a4" onclick="setCalExpPreviewSize('a4')" class="seg-sm-off">A4</button>
                 <button type="button" id="calExpSizeBtn-16_9" onclick="setCalExpPreviewSize('16_9')" class="seg-sm-off">16:9</button>
@@ -1735,7 +1735,7 @@
             <button type="button" onclick="copyCalExportImage()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="先頭ページの画像をクリップボードにコピー">コピー</button>
             <button type="button" onclick="downloadCalExportJpg()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="JPG画像として保存（複数ページ時はZIPで一括保存）"><span id="calExpJpgBtnText">JPG保存</span></button>
             <button type="button" onclick="downloadCalExportPng()" class="px-2.5 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap" title="PNG画像として保存（複数ページ時はZIPで一括保存）"><span id="calExpPngBtnText">PNG保存</span></button>
-            <button type="button" onclick="downloadCalExportPdf()" class="px-3 py-1.5 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap" title="選択した全ページをA4横向き統一の1つのPDFファイルにまとめて保存（年間推移＝活動サマリー・カレンダー・一覧）"><span id="calExpPdfBtnText">PDF保存 (A4横)</span></button>
+            <button type="button" id="calExpPdfBtn" onclick="downloadCalExportPdf()" class="px-3 py-1.5 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap" title="選択したサイズ比率（可変 ／ A4 ／ 16:9）で全ページを1つのPDFファイルにまとめて保存"><span id="calExpPdfBtnText">PDF保存 (可変)</span></button>
           </div>
 
           <div id="calExpTextActionBtns" class="hidden flex items-center gap-1.5 shrink-0">
@@ -1801,30 +1801,30 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229005005"></script>
-  <script src="./js/charts.js?v=20261229005005"></script>
-  <script src="./js/sample-data.js?v=20261229005005"></script>
-  <script src="./js/store.js?v=20261229005005"></script>
-  <script src="./js/parser.js?v=20261229005005"></script>
-  <script src="./js/core.js?v=20261229005005"></script>
-  <script src="./js/tabs/overview.js?v=20261229005005"></script>
-  <script src="./js/tabs/event.js?v=20261229005005"></script>
-  <script src="./js/tabs/music.js?v=20261229005005"></script>
-  <script src="./js/tabs/streaming.js?v=20261229005005"></script>
-  <script src="./js/tabs/singing.js?v=20261229005005"></script>
-  <script src="./js/tabs/release.js?v=20261229005005"></script>
-  <script src="./js/tabs/youtube.js?v=20261229005005"></script>
-  <script src="./js/tabs/archive.js?v=20261229005005"></script>
-  <script src="./js/modals.js?v=20261229005005"></script>
-  <script src="./js/tabs/calendar.js?v=20261229005005"></script>
-  <script src="./js/tabs/explorer.js?v=20261229005005"></script>
-  <script src="./js/wrapped.js?v=20261229005005"></script>
-  <script src="./js/wrapped-workload.js?v=20261229005005"></script>
-  <script src="./js/cal-export.js?v=20261229005005"></script>
-  <script src="./js/main.js?v=20261229005005"></script>
-  <script src="./js/stream-series.js?v=20261229005005"></script>
-  <script src="./js/create-entry.js?v=20261229005005"></script>
-  <script src="./js/router.js?v=20261229005005"></script>
+  <script src="./js/config.js?v=20261229095132"></script>
+  <script src="./js/charts.js?v=20261229095132"></script>
+  <script src="./js/sample-data.js?v=20261229095132"></script>
+  <script src="./js/store.js?v=20261229095132"></script>
+  <script src="./js/parser.js?v=20261229095132"></script>
+  <script src="./js/core.js?v=20261229095132"></script>
+  <script src="./js/tabs/overview.js?v=20261229095132"></script>
+  <script src="./js/tabs/event.js?v=20261229095132"></script>
+  <script src="./js/tabs/music.js?v=20261229095132"></script>
+  <script src="./js/tabs/streaming.js?v=20261229095132"></script>
+  <script src="./js/tabs/singing.js?v=20261229095132"></script>
+  <script src="./js/tabs/release.js?v=20261229095132"></script>
+  <script src="./js/tabs/youtube.js?v=20261229095132"></script>
+  <script src="./js/tabs/archive.js?v=20261229095132"></script>
+  <script src="./js/modals.js?v=20261229095132"></script>
+  <script src="./js/tabs/calendar.js?v=20261229095132"></script>
+  <script src="./js/tabs/explorer.js?v=20261229095132"></script>
+  <script src="./js/wrapped.js?v=20261229095132"></script>
+  <script src="./js/wrapped-workload.js?v=20261229095132"></script>
+  <script src="./js/cal-export.js?v=20261229095132"></script>
+  <script src="./js/main.js?v=20261229095132"></script>
+  <script src="./js/stream-series.js?v=20261229095132"></script>
+  <script src="./js/create-entry.js?v=20261229095132"></script>
+  <script src="./js/router.js?v=20261229095132"></script>
   <script>
     (function () {
       try {

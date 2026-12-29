@@ -30,8 +30,26 @@
 
   const SCALE_PREVIEW = 2.4;
   const SCALE_PREVIEW_BATCH = 1.9;
-  const SCALE_EXPORT_300DPI = 300 / 72; // 4.1666667 -> 2480 x 3508 px on A4
-  const SCALE_EXPORT_16_9 = 3.0;        // 2880 x 1620 px (exact integer 16:9)
+  const SCALE_EXPORT_300DPI = 300 / 72; // 4.1666667 -> 3508 x 2480 px on A4
+  const SCALE_EXPORT_16_9 = 3.0;        // 2880 x 1620 px (exact integer 16:9 for JPG/PNG)
+  const SCALE_EXPORT_PDF_16_9 = 3.75;   // 3600 x 2025 px (exact integer 16:9, 270dpi on 960x540pt PDF)
+  const SCALE_EXPORT_PDF_AUTO = 3.5;    // ~252dpi high-res variable-aspect PDF
+
+  function resolveCanvasPdfPts(canvas, sizeMode, baseWidthPt) {
+    if (sizeMode === '16_9') {
+      return { pdfWidthPt: WIDE_16_9_W_PT, pdfHeightPt: WIDE_16_9_H_PT };
+    }
+    if (sizeMode === 'a4') {
+      return { pdfWidthPt: A4_LONG_PT, pdfHeightPt: A4_SHORT_PT };
+    }
+    const wPt = Number(baseWidthPt) > 0 ? Number(baseWidthPt) : A4_LONG_PT;
+    const cw = Math.max(1, Number(canvas && canvas.width) || 1);
+    const ch = Math.max(1, Number(canvas && canvas.height) || 1);
+    return {
+      pdfWidthPt: Number(wPt.toFixed(2)),
+      pdfHeightPt: Number((wPt * (ch / cw)).toFixed(2))
+    };
+  }
 
   const MONTH_EN_NAMES = [
     '', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
@@ -952,10 +970,11 @@
     }
 
     const spanSuffix = targetEndM < 12 ? ` (1〜${targetEndM}月)` : '';
+    const pdfDims = resolveCanvasPdfPts(finalCanvas, sizeMode, A4_LONG_PT);
     return {
       canvas: finalCanvas,
-      pdfWidthPt: A4_LONG_PT,
-      pdfHeightPt: A4_SHORT_PT,
+      pdfWidthPt: pdfDims.pdfWidthPt,
+      pdfHeightPt: pdfDims.pdfHeightPt,
       titleLabel: `${year}年 活動サマリー${spanSuffix}`,
       fileStem: `00_${year}_activity-summary`
     };
@@ -1262,8 +1281,8 @@
     ctx.restore();
     return {
       canvas,
-      pdfWidthPt: A4_LONG_PT,
-      pdfHeightPt: A4_SHORT_PT,
+      pdfWidthPt: widthPt,
+      pdfHeightPt: heightPt,
       titleLabel: `${year}年 年間推移`,
       fileStem: `00_${year}_annual-trend`
     };
@@ -1978,11 +1997,12 @@
         const gridCanvases = buildGridSchedulePages(calExpYear, m, mItems, isDark, effSize, renderScale);
         gridCanvases.forEach((cv, idx) => {
           const sfx = gridCanvases.length > 1 ? `-p${idx + 1}` : '';
+          const pdfDims = resolveCanvasPdfPts(cv, effSize, A4_LONG_PT);
           specs.push({
             seqIndex: seqNo++,
             canvas: cv,
-            pdfWidthPt: A4_LONG_PT,
-            pdfHeightPt: A4_SHORT_PT,
+            pdfWidthPt: pdfDims.pdfWidthPt,
+            pdfHeightPt: pdfDims.pdfHeightPt,
             titleLabel: `${calExpYear}年${m}月 カレンダー${gridCanvases.length > 1 ? ` (${idx + 1}/${gridCanvases.length})` : ''}`,
             fileStem: `${String(seqNo - 1).padStart(2, '0')}_${calExpYear}-${mmStr}_calendar${sfx}`
           });
@@ -1993,11 +2013,12 @@
         const listCanvases = buildListSchedulePages(calExpYear, m, mItems, isDark, effSize, renderScale);
         listCanvases.forEach((cv, idx) => {
           const sfx = listCanvases.length > 1 ? `-p${idx + 1}` : '';
+          const pdfDims = resolveCanvasPdfPts(cv, effSize, A4_LONG_PT);
           specs.push({
             seqIndex: seqNo++,
             canvas: cv,
-            pdfWidthPt: A4_LONG_PT,
-            pdfHeightPt: A4_SHORT_PT,
+            pdfWidthPt: pdfDims.pdfWidthPt,
+            pdfHeightPt: pdfDims.pdfHeightPt,
             titleLabel: `${calExpYear}年${m}月 一覧${listCanvases.length > 1 ? ` (${idx + 1}/${listCanvases.length})` : ''}`,
             fileStem: `${String(seqNo - 1).padStart(2, '0')}_${calExpYear}-${mmStr}_list${sfx}`
           });
@@ -2412,13 +2433,23 @@
     });
 
     const pCnt = previewPageCount || 1;
+    const sizeShortLbl = calExpPreviewSize === '16_9' ? '16:9' : (calExpPreviewSize === 'a4' ? 'A4' : '可変');
     const jpgLbl = el('calExpJpgBtnText');
     const pngLbl = el('calExpPngBtnText');
     const pdfLbl = el('calExpPdfBtnText');
+    const pdfBtn = el('calExpPdfBtn');
     if (jpgLbl) jpgLbl.textContent = pCnt >= 2 ? `一括JPG (${pCnt}枚·ZIP)` : 'JPG保存';
     if (pngLbl) pngLbl.textContent = pCnt >= 2 ? `一括PNG (${pCnt}枚·ZIP)` : 'PNG保存';
     if (pdfLbl) {
-      pdfLbl.textContent = pCnt >= 2 ? `一括PDF (${pCnt}p·A4横)` : 'PDF保存 (A4横)';
+      pdfLbl.textContent = pCnt >= 2 ? `一括PDF (${pCnt}p·${sizeShortLbl})` : `PDF保存 (${sizeShortLbl})`;
+    }
+    if (pdfBtn) {
+      const sizeDetail = calExpPreviewSize === '16_9'
+        ? '16:9ワイド比率'
+        : (calExpPreviewSize === 'a4' ? 'A4横比率 (297×210mm)' : '内容に応じた可変サイズ比率');
+      pdfBtn.title = pCnt >= 2
+        ? `選択中の${sizeDetail}で全${pCnt}ページを1つのPDFにまとめて保存`
+        : `選択中の${sizeDetail}でPDFとして保存`;
     }
 
     if (el('calExpOptTime')) el('calExpOptTime').checked = !!calExpOpts.time;
@@ -2454,6 +2485,7 @@
           <button type="button" onclick="copySingleCalExpPage(${idx})" class="px-2 py-0.5 rounded border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer">コピー</button>
           <button type="button" onclick="downloadSingleCalExpPage(${idx}, 'jpg')" class="px-2 py-0.5 rounded border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer">JPG</button>
           <button type="button" onclick="downloadSingleCalExpPage(${idx}, 'png')" class="px-2 py-0.5 rounded border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer">PNG</button>
+          <button type="button" onclick="downloadSingleCalExpPage(${idx}, 'pdf')" class="px-2 py-0.5 rounded border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-800 cursor-pointer">PDF</button>
         </span>`;
 
       if (idx === 0) {
@@ -2970,9 +3002,37 @@
     exportImagesSingleOrZip('png');
   };
 
+  function resolvePdfExportScaleAndMeta() {
+    if (calExpPreviewSize === '16_9') {
+      return { scale: SCALE_EXPORT_PDF_16_9, suffix: '16x9', sizeLabel: '16:9' };
+    }
+    if (calExpPreviewSize === 'a4') {
+      return { scale: SCALE_EXPORT_300DPI, suffix: 'A4', sizeLabel: 'A4' };
+    }
+    return { scale: SCALE_EXPORT_PDF_AUTO, suffix: '', sizeLabel: '可変' };
+  }
+
   window.downloadSingleCalExpPage = function (idx, formatExt) {
     const previewSpec = _lastRenderedPreviewSpecs && _lastRenderedPreviewSpecs[idx];
     if (!previewSpec) return;
+
+    if (formatExt === 'pdf') {
+      try {
+        const { scale, suffix, sizeLabel } = resolvePdfExportScaleAndMeta();
+        const fullSpecs = buildAllRequestedPageSpecs(calExpPreviewSize, scale);
+        const target = fullSpecs[idx] || previewSpec;
+        const pdfBlob = buildMixedA4PdfBlobFromSpecs([target]);
+        triggerBlobDownload(pdfBlob, `${target.fileStem}${suffix ? `_${suffix}` : ''}.pdf`);
+        if (typeof showToast === 'function') {
+          showToast(`📄 「${target.titleLabel}」をPDF（${sizeLabel}）で保存しました`);
+        }
+      } catch (e) {
+        console.error('Single PDF export failed:', e);
+        if (typeof showToast === 'function') showToast('⚠️ PDFの出力に失敗しました');
+      }
+      return;
+    }
+
     const isJpg = formatExt === 'jpg';
     const mime = isJpg ? 'image/jpeg' : 'image/png';
     const { scale, suffix } = resolveImageExportScaleAndSuffix();
@@ -3007,12 +3067,17 @@
 
   window.downloadCalExportPdf = function () {
     try {
-      const specs = buildAllRequestedPageSpecs('a4', SCALE_EXPORT_300DPI);
+      const { scale, suffix, sizeLabel } = resolvePdfExportScaleAndMeta();
+      const specs = buildAllRequestedPageSpecs(calExpPreviewSize, scale);
       if (!specs.length) return;
       const pdfBlob = buildMixedA4PdfBlobFromSpecs(specs);
-      triggerBlobDownload(pdfBlob, `${buildExportBundleBaseName('A4-landscape')}.pdf`);
+      triggerBlobDownload(pdfBlob, `${buildExportBundleBaseName(suffix)}.pdf`);
       if (typeof showToast === 'function') {
-        showToast(specs.length >= 2 ? `📄 一括PDF（全${specs.length}ページ・A4横）を保存しました` : '📄 PDF（A4横）を保存しました');
+        showToast(
+          specs.length >= 2
+            ? `📄 一括PDF（全${specs.length}ページ・${sizeLabel}）を保存しました`
+            : `📄 PDF（${sizeLabel}）を保存しました`
+        );
       }
     } catch (e) {
       console.error('PDF export failed:', e);
