@@ -1111,8 +1111,8 @@
 
     const totalTopicPages = chosenCounts.length;
     const lastCnt = chosenCounts[chosenCounts.length - 1];
-    // 縦列優先で埋めるため、1列目（最長列）が使用する行数は Math.min(lastCnt, preset.rows)
-    const lastActualRows = lastCnt > 0 ? Math.min(lastCnt, preset.rows) : 0;
+    // 左上から横方向（行優先）で並べるため、最終ページが使用する行数は Math.ceil(lastCnt / preset.cols)
+    const lastActualRows = lastCnt > 0 ? Math.ceil(lastCnt / preset.cols) : 0;
     const lastTopicsH = lastActualRows > 0 ? (frame.secHeadH + lastActualRows * masterGrid.rowH) : 0;
     const fullPageTopicsH = frame.secHeadH + preset.rows * masterGrid.rowH;
 
@@ -1172,7 +1172,7 @@
       const fullAutoPageH = Math.max(360, Math.ceil(frame.headerHPt + frame.padTop + fullPageTopicsH + frame.padBottom));
       const naturalHeights = slices.map(sl => {
         const scCnt = sl.payload.topicCards.length;
-        const scRows = scCnt > 0 ? Math.min(scCnt, masterGrid.rows) : 0;
+        const scRows = scCnt > 0 ? Math.ceil(scCnt / masterGrid.cols) : 0;
         const scTopicsH = scCnt > 0 ? (frame.secHeadH + scRows * masterGrid.rowH) : 0;
         const scTrail = measureHighlightTrailingLayout(sl.payload, frame, Infinity);
         let bodySum = scTopicsH + scTrail.totalTrailingH;
@@ -1223,10 +1223,9 @@
     let topicGrid;
 
     if (sharedGrid) {
-      // 分割出力時：全ページ共通の masterGrid を使用し、縦列優先（1列目を上から preset.rows 行まで埋めてから2列目へ進む）で配置
-      const maxRowsPerCol = Math.max(1, Number(sharedGrid.rows) || 6);
-      const actualUsedRows = tCnt > 0 ? Math.min(tCnt, maxRowsPerCol) : 0;
-      topicGrid = { ...sharedGrid, maxRowsPerCol, rows: actualUsedRows };
+      // 分割出力時：全ページ共通の masterGrid を使用し、左上から横方向（行優先）で配置
+      const actualUsedRows = tCnt > 0 ? Math.ceil(tCnt / sharedGrid.cols) : 0;
+      topicGrid = { ...sharedGrid, rows: actualUsedRows };
 
       const usedByTopicsAndRec =
         (tCnt > 0 ? (secHeadH + actualUsedRows * topicGrid.rowH) : 0) +
@@ -1364,30 +1363,32 @@
         pillPt, pillH, datePt, titlePt, titleLead, subPt, subLead, hdrGap
       } = topicGrid;
 
-      // 日付順（縦方向）に合わせ、2ページ目以降の端数ページでも左の列から maxRowsPerCol 行ずつ縦列優先で埋める
-      const maxRowsPerCol = Math.max(1, Number(topicGrid.maxRowsPerCol) || Number(topicRows) || 1);
-      const actualUsedRows = Math.min(tCnt, maxRowsPerCol);
-      const usedTopicCols = Math.min(topicCols, Math.ceil(tCnt / maxRowsPerCol));
+      // 左上から右へ横方向（行優先：左→右へ並べて次の行へ折り返し）に配置
+      const safeTopicCols = Math.max(1, Number(topicCols) || 1);
+      const actualUsedRows = Math.max(1, Math.ceil(tCnt / safeTopicCols));
+      const usedTopicCols = Math.min(safeTopicCols, tCnt);
       const colPositions = [];
       for (let idx = 0; idx < tCnt; idx++) {
         colPositions.push({
-          colIdx: Math.floor(idx / maxRowsPerCol),
-          rowIdx: idx % maxRowsPerCol
+          colIdx: idx % safeTopicCols,
+          rowIdx: Math.floor(idx / safeTopicCols)
         });
       }
 
       const gridTopY = curY;
       const gridBottomY = gridTopY + actualUsedRows * topicRowH;
 
-      // 列間の縦区切り線
+      // 列間の縦区切り線（最終行に空き列がある場合は、左右両側に項目が存在する行まで描画）
       if (usedTopicCols >= 2) {
         ctx.strokeStyle = pal.colDivider;
         ctx.lineWidth = 0.7;
         for (let cIdx = 1; cIdx < usedTopicCols; cIdx++) {
+          const sharedRows = cIdx < tCnt ? (Math.floor((tCnt - 1 - cIdx) / safeTopicCols) + 1) : 0;
+          if (sharedRows <= 0) continue;
           const divX = padX + cIdx * colW + (cIdx - 0.5) * colGap;
           ctx.beginPath();
           ctx.moveTo(divX, gridTopY);
-          ctx.lineTo(divX, gridBottomY);
+          ctx.lineTo(divX, gridTopY + sharedRows * topicRowH);
           ctx.stroke();
         }
       }
@@ -1397,7 +1398,7 @@
       const noteFontSpec = `500 ${subPt}px "Noto Sans JP", "Inter", sans-serif`;
 
       topics.forEach((card, idx) => {
-        const pos = colPositions[idx] || { colIdx: Math.floor(idx / Math.max(1, topicRows)), rowIdx: idx % Math.max(1, topicRows) };
+        const pos = colPositions[idx] || { colIdx: idx % safeTopicCols, rowIdx: Math.floor(idx / safeTopicCols) };
         const colIdx = pos.colIdx;
         const rowIdx = pos.rowIdx;
         const colX = padX + colIdx * (colW + colGap);
@@ -1479,32 +1480,35 @@
       curY = gridBottomY + blockGap;
     }
 
-    // B) 備考（箱囲いを廃止し、縦横の細線で区分・縦並び順）
+    // B) 備考（箱囲いを廃止し、縦横の細線で区分・左上から横方向順）
     if (records.length > 0) {
       curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, '備考', `${records.length}件`, pal, isDark);
       const rColGap = 14;
       const maxShowRec = recRows * recCols;
       const visibleRecs = records.slice(0, maxShowRec);
-      const effRecCols = visibleRecs.length <= 1 ? 1 : Math.min(recCols, Math.ceil(visibleRecs.length / Math.max(1, recRows)));
+      const effRecCols = visibleRecs.length <= 1 ? 1 : Math.min(recCols, visibleRecs.length);
+      const effRecRows = Math.max(1, Math.ceil(visibleRecs.length / effRecCols));
       const rColW = (contentW - rColGap * (effRecCols - 1)) / effRecCols;
       const recTopY = curY;
-      const recBottomY = recTopY + recRows * recRowH;
+      const recBottomY = recTopY + effRecRows * recRowH;
 
       if (effRecCols >= 2) {
         ctx.strokeStyle = pal.colDivider;
         ctx.lineWidth = 0.7;
         for (let cIdx = 1; cIdx < effRecCols; cIdx++) {
+          const sharedRows = cIdx < visibleRecs.length ? (Math.floor((visibleRecs.length - 1 - cIdx) / effRecCols) + 1) : 0;
+          if (sharedRows <= 0) continue;
           const divX = padX + cIdx * rColW + (cIdx - 0.5) * rColGap;
           ctx.beginPath();
           ctx.moveTo(divX, recTopY);
-          ctx.lineTo(divX, recBottomY);
+          ctx.lineTo(divX, recTopY + sharedRows * recRowH);
           ctx.stroke();
         }
       }
 
       visibleRecs.forEach((rec, idx) => {
-        const cIdx = Math.floor(idx / recRows);
-        const rIdx = idx % recRows;
+        const cIdx = idx % effRecCols;
+        const rIdx = Math.floor(idx / effRecCols);
         const rx = padX + cIdx * (rColW + rColGap);
         const ry = recTopY + rIdx * recRowH;
 
@@ -1605,21 +1609,24 @@
         const cellH = (effH - gGapY * (gRows - 1)) / gRows;
 
         if (gCols >= 2) {
-          const usedGCols = Math.min(gCols, Math.ceil(n / Math.max(1, gRows)));
+          const usedGCols = Math.min(gCols, n);
           ctx.strokeStyle = pal.colDivider;
           ctx.lineWidth = 0.7;
           for (let cIdx = 1; cIdx < usedGCols; cIdx++) {
+            const sharedRows = cIdx < n ? (Math.floor((n - 1 - cIdx) / gCols) + 1) : 0;
+            if (sharedRows <= 0) continue;
+            const divH = sharedRows * cellH + Math.max(0, sharedRows - 1) * gGapY;
             const divX = gx + cIdx * cellW + (cIdx - 0.5) * gGapX;
             ctx.beginPath();
             ctx.moveTo(divX, gy + topPad);
-            ctx.lineTo(divX, gy + topPad + effH);
+            ctx.lineTo(divX, gy + topPad + divH);
             ctx.stroke();
           }
         }
 
         customImgs.forEach((imObj, idx) => {
-          const cIdx = Math.floor(idx / gRows);
-          const rIdx = idx % gRows;
+          const cIdx = idx % gCols;
+          const rIdx = Math.floor(idx / gCols);
           const ix = gx + cIdx * (cellW + gGapX);
           const iy = gy + topPad + rIdx * (cellH + gGapY);
           const cap = String(imObj.caption || '').trim();

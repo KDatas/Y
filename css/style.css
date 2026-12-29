@@ -2629,7 +2629,13 @@ html.dark #calExpDisplayOptsMenu input[type="text"] {
   color: #f8fafc !important;
 }
 
-/* 上部ハイライト（#kpiSection）非表示時はヘッダーとタブバーの間の余白をゼロにする */
+/* ヘッダー・上部ハイライト・メインタブバー・各タブ先頭バーの上下余白バランスを均一化 */
+#mainTabNav {
+  margin-top: 11px !important;
+}
 #kpiSection.hidden + #mainTabNav {
-  margin-top: 0 !important;
+  margin-top: 10px !important;
+}
+#mainTabNav ~ section[id^="tab-"] {
+  margin-top: 11px !important;
 }
