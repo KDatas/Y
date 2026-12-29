@@ -2806,3 +2806,59 @@ html.dark .arc-ins-name-btn:hover {
     font-size: 11px;
   }
 }
+
+/* 詳細モーダル内：種別分類セクション見出し ＆ サムネイル統一枠（Light / Dark 対応） */
+.modal-cat-sec-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  background-color: #faf8ff;
+  border-top: 1px solid #e9e2fc;
+  border-bottom: 1px solid #e9e2fc;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease;
+}
+.modal-cat-sec-hdr:hover {
+  background-color: #f3eeff;
+}
+html.dark .modal-cat-sec-hdr {
+  background-color: #19142d !important;
+  border-top-color: #2f264f !important;
+  border-bottom-color: #2f264f !important;
+}
+html.dark .modal-cat-sec-hdr:hover {
+  background-color: #221b3d !important;
+}
+.modal-thumb-fallback-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5rem;
+  height: 2.8125rem;
+  background-color: #f1f5f9;
+  color: #94a3b8;
+  font-size: 9.5px;
+  font-weight: 700;
+  user-select: none;
+  flex-shrink: 0;
+}
+html.dark .modal-thumb-fallback-box {
+  background-color: #1e1933 !important;
+  color: #64748b !important;
+}
+.modal-thumb-release-sq {
+  width: 2.8125rem;
+  height: 2.8125rem;
+  margin-left: auto;
+  margin-right: auto;
+  overflow: hidden;
+  background-color: #f1f5f9;
+}
+html.dark .modal-thumb-release-sq {
+  background-color: #1e1933 !important;
+}

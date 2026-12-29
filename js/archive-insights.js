@@ -522,7 +522,7 @@
     const ytVids = (appData.youtubeVideos || []).filter(v => inPeriod(v) && !v.isExcluded);
 
     const collabMap = new Map();
-    const collabWorksRecords = []; // { year, dateStr, sortKey, cat, kind, uid, title, partners }
+    const collabWorksRecords = []; // { year, month, dateStr, sortKey, cat, kind, uid, title, partners, raw }
     const collabByCatCnt = { stream: 0, video: 0, event: 0, release: 0, youtube: 0 };
 
     const registerCollabWork = (rawNamesArr, catLabel, bucketKey, sourceKind, workMeta) => {
@@ -531,18 +531,23 @@
       ));
       if (!cleanPs.length) return;
       collabByCatCnt[bucketKey] = (collabByCatCnt[bucketKey] || 0) + 1;
-      const dispTitle = (sourceKind === 'release' && (!workMeta.title || !cleanSingleLineField(workMeta.title)) && Array.isArray(workMeta.tracks) && workMeta.tracks[0])
-        ? cleanSingleLineField(workMeta.tracks[0].title || '(無題)')
-        : cleanSingleLineField(workMeta.title || '(無題)');
+      const effTracks = (sourceKind === 'release' && typeof getReleaseEffectiveTracks === 'function')
+        ? getReleaseEffectiveTracks(workMeta)
+        : (Array.isArray(workMeta.tracks) ? workMeta.tracks : []);
+      const dispTitle = (sourceKind === 'release' && effTracks.length === 1 && effTracks[0] && effTracks[0].title)
+        ? cleanSingleLineField(effTracks[0].title)
+        : cleanSingleLineField(workMeta.title || (effTracks[0] && effTracks[0].title) || '(無題)');
       const workObj = {
         year: y,
+        month: Number(workMeta.month) || 1,
         dateStr: workMeta.dateStr || '',
         sortKey: String(workMeta.sortKey || ''),
         cat: catLabel,
         kind: sourceKind,
         uid: String(workMeta._uid || ''),
         title: dispTitle,
-        partners: cleanPs
+        partners: cleanPs,
+        raw: workMeta
       };
       collabWorksRecords.push(workObj);
       cleanPs.forEach(n => {
@@ -555,8 +560,20 @@
     };
 
     effectiveStreams.forEach(g => {
-      const ps = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(g.primary) : safeSplitPersonList(g.primary.collab || '');
-      registerCollabWork(ps, '配信', 'stream', 'stream', g.primary);
+      const members = Array.isArray(g.members) && g.members.length ? g.members : [g.primary];
+      const ps = members.flatMap(m => (typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(m) : safeSplitPersonList((m && m.collab) || '')));
+      const thumbHolder = members.find(m => m && String(m.thumb || '').trim()) || members.find(m => m && String(m.url || '').trim()) || g.primary;
+      const unionTags = Array.from(new Set(members.flatMap(m => (m && Array.isArray(m.tags)) ? m.tags : [])));
+      const mergedStreamMeta = (thumbHolder !== g.primary || unionTags.length)
+        ? {
+            ...g.primary,
+            thumb: (g.primary && g.primary.thumb) || (thumbHolder && thumbHolder.thumb) || '',
+            thumbPos: (g.primary && g.primary.thumbPos) || (thumbHolder && thumbHolder.thumbPos) || '',
+            url: (g.primary && g.primary.url) || (thumbHolder && thumbHolder.url) || '',
+            tags: unionTags.length ? unionTags : (g.primary && g.primary.tags)
+          }
+        : g.primary;
+      registerCollabWork(ps, '配信', 'stream', 'stream', mergedStreamMeta);
     });
     fullVids.forEach(v => {
       const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.vocal || '');
@@ -576,7 +593,7 @@
     });
     ytVids.forEach(v => {
       const ps = typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : safeSplitPersonList(v.collab || '');
-      registerCollabWork(ps, 'YouTube', 'youtube', 'youtube', v);
+      registerCollabWork(ps, 'Youtube', 'youtube', 'youtube', v);
     });
 
     collabMap.forEach(rec => {
@@ -1362,6 +1379,135 @@
       </div>`;
   }
 
+  const COLLAB_MODAL_CAT_DEFS = [
+    { key: 'stream',  label: '配信',      shortLabel: '配信',      color: '#7c3aed' },
+    { key: 'event',   label: 'イベント',  shortLabel: 'イベント',  color: '#e11d48' },
+    { key: 'full',    label: 'Full動画',  shortLabel: 'Full',      color: '#6d28d9' },
+    { key: 'short',   label: 'Short動画', shortLabel: 'Short',     color: '#2563eb' },
+    { key: 'release', label: 'リリース',  shortLabel: 'Release',   color: '#c026d3' },
+    { key: 'youtube', label: 'Youtube',   shortLabel: 'Youtube',   color: '#475569' }
+  ];
+
+  function resolveRecordThumbSrc(kind, rawItem) {
+    if (!rawItem || typeof rawItem !== 'object') return '';
+    if (kind === 'release') {
+      return String(rawItem.thumb || rawItem.thumbUrl || '').trim();
+    }
+    if (kind === 'full' || kind === 'short' || kind === 'youtube') {
+      const direct = String(rawItem.thumbUrl || rawItem.thumb || '').trim();
+      if (typeof getVideoThumbnailInfo === 'function') {
+        try {
+          const inf = getVideoThumbnailInfo(rawItem.url || '', direct);
+          if (inf && inf.thumbUrl) return String(inf.thumbUrl).trim();
+        } catch (e) {}
+      }
+      return direct;
+    }
+    // stream / event / record / notice
+    const direct = String(rawItem.thumb || rawItem.thumbUrl || '').trim();
+    if (direct) return direct;
+    if (kind === 'stream' && rawItem.linkId && typeof appData === 'object' && appData && Array.isArray(appData.streams)) {
+      const sib = appData.streams.find(s => s && s.linkId === rawItem.linkId && String(s.thumb || '').trim());
+      if (sib) return String(sib.thumb).trim();
+    }
+    if (rawItem.url && typeof getVideoThumbnailInfo === 'function') {
+      try {
+        const inf = getVideoThumbnailInfo(rawItem.url, '');
+        if (inf && inf.thumbUrl) return String(inf.thumbUrl).trim();
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  function renderRecordModalThumbHtml(kind, rawItem, cleanTitle, fallbackLabel = '') {
+    const title = cleanSingleLineField(cleanTitle || (rawItem && rawItem.title) || '');
+    const uid = (rawItem && rawItem._uid) || '';
+    const thumbPos = (rawItem && rawItem.thumbPos) || '50% 50%';
+    const posStyle = (thumbPos && typeof normalizeThumbPos === 'function')
+      ? `object-position:${normalizeThumbPos(thumbPos)};`
+      : (thumbPos ? `object-position:${escapeHtml(thumbPos)};` : '');
+    const src = resolveRecordThumbSrc(kind, rawItem);
+
+    if (kind === 'release') {
+      if (src) {
+        if (typeof renderCalModalReleaseThumbHtml === 'function') {
+          try {
+            const h = renderCalModalReleaseThumbHtml(src, title, thumbPos, uid, '');
+            if (h && /<img\b/i.test(h)) return h;
+          } catch (e) {}
+        }
+        return `<div class="modal-thumb-sharp modal-thumb-release-sq"><img src="${escapeHtml(src)}" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full object-cover" onerror="this.parentElement.style.visibility='hidden'" /></div>`;
+      }
+      return `<div class="modal-thumb-sharp modal-thumb-fallback-box">${escapeHtml(fallbackLabel || 'Release')}</div>`;
+    }
+
+    if (kind === 'full' || kind === 'short' || kind === 'youtube') {
+      if (src && typeof renderVideoThumbHtml === 'function') {
+        try {
+          const h = renderVideoThumbHtml((rawItem && rawItem.url) || '', title, (rawItem && (rawItem.thumbUrl || rawItem.thumb)) || src, thumbPos, uid);
+          if (h && /<img\b/i.test(h)) return h;
+        } catch (e) {}
+      }
+      if (src && typeof renderStreamThumbHtml === 'function') {
+        try {
+          const h = renderStreamThumbHtml(src, title, thumbPos, uid);
+          if (h && /<img\b/i.test(h)) return h;
+        } catch (e) {}
+      }
+      if (src) {
+        return `<div class="modal-thumb-sharp w-20 aspect-video bg-slate-100 overflow-hidden shrink-0"><img src="${escapeHtml(src)}" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full object-cover" onerror="this.parentElement.style.visibility='hidden'" /></div>`;
+      }
+      return `<div class="modal-thumb-sharp modal-thumb-fallback-box">${escapeHtml(fallbackLabel || (kind === 'short' ? 'Short' : (kind === 'full' ? 'Full' : 'Video')))}</div>`;
+    }
+
+    // stream / event / record / notice
+    if (src && typeof renderStreamThumbHtml === 'function') {
+      try {
+        const h = renderStreamThumbHtml(src, title, thumbPos, uid);
+        if (h && /<img\b/i.test(h)) return h;
+      } catch (e) {}
+    }
+    if (src) {
+      return `<div class="modal-thumb-sharp w-20 aspect-video bg-slate-100 overflow-hidden shrink-0"><img src="${escapeHtml(src)}" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full object-cover" onerror="this.parentElement.style.visibility='hidden'" /></div>`;
+    }
+    return `<div class="modal-thumb-sharp modal-thumb-fallback-box">${escapeHtml(fallbackLabel || (kind === 'event' ? 'Event' : 'Stream'))}</div>`;
+  }
+
+  function resolveCollabWorkSubBadgeHtml(w) {
+    const raw = (w && w.raw) || {};
+    const kind = (w && w.kind) || 'stream';
+    let label = w.cat || '';
+    let color = '#7c3aed';
+
+    if (kind === 'stream') {
+      const tags = Array.isArray(raw.tags) && raw.tags.length ? raw.tags : ['配信'];
+      label = tags[0] || '配信';
+      color = typeof getStreamCatColor === 'function' ? getStreamCatColor(label) : '#7c3aed';
+    } else if (kind === 'event') {
+      label = cleanSingleLineField(raw.type || 'ライブ') || 'ライブ';
+      color = typeof getEventTypeColor === 'function' ? getEventTypeColor(label) : '#e11d48';
+    } else if (kind === 'full') {
+      label = cleanSingleLineField(raw.type || 'Collab') || 'Collab';
+      color = typeof getFullTypeColor === 'function' ? getFullTypeColor(label) : '#6d28d9';
+    } else if (kind === 'short') {
+      label = raw.category === 'Full関連' ? 'Full関連' : 'Shortのみ';
+      color = typeof getShortCatColor === 'function' ? getShortCatColor(label) : '#2563eb';
+    } else if (kind === 'release') {
+      label = cleanSingleLineField(raw.type || 'Album') || 'Album';
+      color = typeof getReleaseTypeColor === 'function' ? getReleaseTypeColor(label) : '#c026d3';
+    } else if (kind === 'youtube') {
+      label = typeof normalizeYoutubeChannelName === 'function'
+        ? normalizeYoutubeChannelName(raw.channel)
+        : (cleanSingleLineField(raw.channel || 'Youtube') || 'Youtube');
+      color = typeof getYoutubeChannelColor === 'function' ? getYoutubeChannelColor(label) : '#475569';
+    }
+
+    if (typeof renderColoredBadge === 'function') {
+      return renderColoredBadge(label, color);
+    }
+    return `<span class="px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold text-white whitespace-nowrap" style="background-color:${color};">${escapeHtml(label)}</span>`;
+  }
+
   function openInsightVideoListModal(modalTitle, list, videoKind, forceCustomTable = false) {
     const items = Array.isArray(list) ? [...list].sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || ''))) : [];
     const baseKind = videoKind === 'full' ? 'full' : 'short';
@@ -1376,9 +1522,10 @@
     const isFull = baseKind === 'full';
     const isXOnlyMode = videoKind === 'short_xonly';
     const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
-      <table class="detail-modal-table w-full text-left">
+      <table class="detail-modal-table w-full text-left" data-has-thumbs="1">
         <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
           <tr>
+            <th class="py-1.5 px-2 w-24"></th>
             <th class="py-1.5 px-2.5">投稿日</th>
             <th class="py-1.5 px-2.5">区分</th>
             <th class="py-1.5 px-2.5">タイトル</th>
@@ -1388,6 +1535,7 @@
         <tbody class="divide-y divide-slate-100">
           ${items.map(v => {
             const uid = escapeJsAttr(v._uid || '');
+            const cleanT = cleanSingleLineField(v.title || '(無題)');
             const catLbl = isFull ? (v.type || 'Solo') : (v.category === 'Full関連' ? 'Full関連' : 'Shortのみ');
             const badge = isXOnlyMode ? `Xのみ · ${catLbl}` : catLbl;
             const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(isFull ? v.vocal : v.collab))
@@ -1397,13 +1545,15 @@
               v.platform ? cleanSingleLineField(v.platform) : '',
               ps.length ? `共演: ${ps.join(', ')}` : ''
             ].filter(Boolean).join(' · ');
+            const thumbHtml = renderRecordModalThumbHtml(baseKind, v, cleanT, isXOnlyMode ? 'X · Short' : 'Short');
             const rowAct = (uid && typeof openSingleVideoModal === 'function')
               ? `onclick="openSingleVideoModal('${baseKind}', '${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`
               : '';
             return `<tr ${rowAct}>
+              <td class="py-1.5 px-2 w-24 whitespace-nowrap">${thumbHtml}</td>
               <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(v.dateStr || '').split(' ')[0])}</td>
               <td class="py-1.5 px-2.5 font-bold ${isFull ? 'text-purple-700' : 'text-blue-600'} whitespace-nowrap">${escapeHtml(badge)}</td>
-              <td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(cleanSingleLineField(v.title || '(無題)'))}</td>
+              <td class="py-1.5 px-2.5 detail-title-cell"><span class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(cleanT)}</span></td>
               <td class="py-1.5 px-2.5 text-slate-500 text-[11px]">${escapeHtml(subParts || '-')}</td>
             </tr>`;
           }).join('')}
@@ -1432,6 +1582,151 @@
       return `onclick="openSingleYoutubeModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`;
     }
     return '';
+  }
+
+  // コラボモーダル内：種別ピル切替 ＆ セクション開閉ハンドラ
+  window.setArcCollabModalCatFilter = function (catKey) {
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!bodyEl) return;
+    const target = catKey || 'all';
+    Array.from(bodyEl.querySelectorAll('[data-arc-collab-pill]')).forEach(btn => {
+      const k = btn.getAttribute('data-arc-collab-pill');
+      btn.className = k === target ? 'seg-sm-on' : 'seg-sm-off';
+    });
+    Array.from(bodyEl.querySelectorAll('[data-arc-collab-sec]')).forEach(sec => {
+      const k = sec.getAttribute('data-arc-collab-sec');
+      const show = target === 'all' || k === target;
+      sec.classList.toggle('hidden', !show);
+      if (show && target !== 'all') {
+        const body = sec.querySelector('[data-arc-collab-sec-body]');
+        const chev = sec.querySelector('[data-arc-collab-sec-chev]');
+        if (body) body.classList.remove('hidden');
+        if (chev) chev.textContent = '▾';
+      }
+    });
+  };
+
+  window.toggleArcCollabModalSec = function (catKey) {
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!bodyEl) return;
+    const sec = bodyEl.querySelector(`[data-arc-collab-sec="${catKey}"]`);
+    if (!sec) return;
+    const tblWrap = sec.querySelector('[data-arc-collab-sec-body]');
+    const chev = sec.querySelector('[data-arc-collab-sec-chev]');
+    if (!tblWrap) return;
+    const willHide = !tblWrap.classList.contains('hidden');
+    tblWrap.classList.toggle('hidden', willHide);
+    if (chev) chev.textContent = willHide ? '▸' : '▾';
+  };
+
+  function renderClassifiedCollabWorksBodyHtml(worksList, opts = {}) {
+    const works = Array.isArray(worksList) ? worksList : [];
+    const showYearCol = !!opts.showYearCol;
+    const focusPartner = cleanSingleLineField(opts.focusPartner || '');
+    const defaultSide = opts.defaultSide || 'A';
+    const backDrillKind = opts.backDrillKind || '';
+    const backDrillSide = opts.backDrillSide || defaultSide;
+    const topToolbarHtml = opts.topToolbarHtml || '';
+    const yA = (_insightDrillStore && _insightDrillStore.yA) || null;
+    const yB = (_insightDrillStore && _insightDrillStore.yB) || null;
+
+    if (!works.length) {
+      return `<div data-v193-collab-modal="1" class="space-y-2.5">
+        ${topToolbarHtml}
+        <div class="py-8 text-center text-slate-400">該当するコラボ記録がありません</div>
+      </div>`;
+    }
+
+    const byKind = new Map();
+    COLLAB_MODAL_CAT_DEFS.forEach(cd => byKind.set(cd.key, []));
+    works.forEach(w => {
+      const k = byKind.has(w.kind) ? w.kind : 'stream';
+      byKind.get(k).push(w);
+    });
+
+    const activeCatDefs = COLLAB_MODAL_CAT_DEFS.filter(cd => (byKind.get(cd.key) || []).length > 0);
+    const hasMultiCats = activeCatDefs.length >= 2;
+
+    const filterBarHtml = hasMultiCats
+      ? `<div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10.5px] font-bold text-slate-500">種別：</span>
+          <div class="seg-wrap-sm">
+            <button type="button" data-arc-collab-pill="all" onclick="setArcCollabModalCatFilter('all')" class="seg-sm-on">すべて (${works.length})</button>
+            ${activeCatDefs.map(cd => {
+              const cnt = (byKind.get(cd.key) || []).length;
+              return `<button type="button" data-arc-collab-pill="${cd.key}" onclick="setArcCollabModalCatFilter('${cd.key}')" class="seg-sm-off">${escapeHtml(cd.label)} (${cnt})</button>`;
+            }).join('')}
+          </div>
+        </div>`
+      : '';
+
+    const partnerColHeader = focusPartner ? '同時共演' : '共演相手';
+
+    const sectionsHtml = activeCatDefs.map(cd => {
+      const items = (byKind.get(cd.key) || []).slice().sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || '')));
+      const anyThumb = items.some(w => !!resolveRecordThumbSrc(w.kind, w.raw));
+      return `<div data-arc-collab-sec="${cd.key}" class="space-y-0">
+        <button type="button" onclick="toggleArcCollabModalSec('${cd.key}')" class="modal-cat-sec-hdr">
+          <span class="inline-flex items-center gap-2 min-w-0">
+            <span class="w-1 h-3.5 rounded-[1px] shrink-0" style="background-color:${cd.color};"></span>
+            <span class="text-xs font-bold text-slate-800">${escapeHtml(cd.label)}</span>
+            <span class="px-1.5 py-0.5 rounded-[2px] bg-purple-100/80 text-purple-800 font-mono text-[10px] font-bold">${items.length}件</span>
+          </span>
+          <span data-arc-collab-sec-chev class="text-[11px] font-bold text-slate-400">▾</span>
+        </button>
+        <div data-arc-collab-sec-body class="sec-table-wrap overflow-x-auto custom-scroll" style="border-top:none !important;">
+          <table class="detail-modal-table w-full text-left" data-has-thumbs="1">
+            <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+              <tr>
+                ${anyThumb ? '<th class="py-1.5 px-2 w-24"></th>' : ''}
+                ${showYearCol ? '<th class="py-1.5 px-2.5">年</th>' : ''}
+                <th class="py-1.5 px-2.5">日付</th>
+                <th class="py-1.5 px-2.5">区分</th>
+                <th class="py-1.5 px-2.5">タイトル</th>
+                <th class="py-1.5 px-2.5">${partnerColHeader}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${items.map(w => {
+                const thumbCell = anyThumb
+                  ? `<td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderRecordModalThumbHtml(w.kind, w.raw, w.title, cd.shortLabel)}</td>`
+                  : '';
+                const rowSide = (yB && Number(w.year) === Number(yB)) ? 'B' : ((yA && Number(w.year) === Number(yA)) ? 'A' : defaultSide);
+                const dispPartners = focusPartner
+                  ? (w.partners || []).filter(p => p !== focusPartner)
+                  : (w.partners || []);
+                const partnersHtml = dispPartners.length
+                  ? dispPartners.map(p => `<button type="button" onclick="event.stopPropagation(); openArcPartnerYearCollabModal('${rowSide}', '${escapeJsAttr(p)}', '${escapeJsAttr(backDrillKind)}', '${escapeJsAttr(backDrillSide)}')" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10.5px] font-bold cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')
+                  : '<span class="text-slate-300">-</span>';
+                return `<tr ${buildCollabWorkRowOpenAttr(w)}>
+                  ${thumbCell}
+                  ${showYearCol ? `<td class="py-1.5 px-2.5 font-mono font-bold ${(yA && Number(w.year) === Number(yA)) ? 'text-rose-600' : 'text-sky-600'} whitespace-nowrap">${w.year}年</td>` : ''}
+                  <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(w.dateStr || '').split(' ')[0])}</td>
+                  <td class="py-1.5 px-2.5 whitespace-nowrap">${resolveCollabWorkSubBadgeHtml(w)}</td>
+                  <td class="py-1.5 px-2.5 detail-title-cell"><span class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(w.title)}</span></td>
+                  <td class="py-1.5 px-2.5">${partnersHtml}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `<div data-v193-collab-modal="1" class="space-y-3">
+      ${topToolbarHtml}
+      ${filterBarHtml}
+      <div class="space-y-3">${sectionsHtml}</div>
+    </div>`;
+  }
+
+  function formatCollabModalCountBreakdown(works) {
+    const counts = {};
+    (works || []).forEach(w => { counts[w.kind] = (counts[w.kind] || 0) + 1; });
+    const parts = COLLAB_MODAL_CAT_DEFS
+      .filter(cd => counts[cd.key] > 0)
+      .map(cd => `${cd.label} ${counts[cd.key]}`);
+    return parts.length >= 2 ? `計${works.length}件（${parts.join(' / ')}）` : `${works.length}件`;
   }
 
   window.openArcPartnerYearCollabModal = function (side, partnerName, backDrillKind = '', backDrillSide = '') {
@@ -1463,12 +1758,7 @@
       modalTitle = `${yr}年${spanTxt}「${pName}」コラボ一覧`;
     }
 
-    const catCounts = {};
-    works.forEach(w => {
-      catCounts[w.cat] = (catCounts[w.cat] || 0) + 1;
-    });
-    const breakdownTxt = Object.entries(catCounts).map(([c, n]) => `${c} ${n}`).join(' / ');
-    const countLabel = breakdownTxt ? `計${works.length}件（${breakdownTxt}）` : `${works.length}件`;
+    const countLabel = formatCollabModalCountBreakdown(works);
 
     const backBtnHtml = backDrillKind
       ? `<button type="button" onclick="openArcInsightDrill('${escapeJsAttr(backDrillKind)}', '${escapeJsAttr(backDrillSide || side)}')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer">◀ 一覧に戻る</button>`
@@ -1478,43 +1768,18 @@
       ? `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(pName)}')" class="px-2.5 py-1 rounded-[3px] border border-slate-200 bg-slate-50 hover:bg-purple-50 text-[10.5px] font-bold text-slate-600 hover:text-purple-700 cursor-pointer">通算コラボカルテを見る ▸</button>`
       : '';
 
-    const html = `<div class="space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        ${backBtnHtml}
-        ${karteBtnHtml}
-      </div>
-      ${works.length
-        ? `<div class="sec-table-wrap overflow-x-auto custom-scroll">
-            <table class="detail-modal-table w-full text-left">
-              <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-                <tr>
-                  ${showYearCol ? '<th class="py-1.5 px-2.5">年</th>' : ''}
-                  <th class="py-1.5 px-2.5">日付</th>
-                  <th class="py-1.5 px-2.5">形態</th>
-                  <th class="py-1.5 px-2.5">タイトル</th>
-                  <th class="py-1.5 px-2.5">同時共演</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${works.map(w => {
-                  const coPartners = (w.partners || []).filter(p => p !== pName);
-                  const rowSide = w.year === ctx.yB ? 'B' : 'A';
-                  const coHtml = coPartners.length
-                    ? coPartners.map(cp => `<button type="button" onclick="event.stopPropagation(); openArcPartnerYearCollabModal('${rowSide}', '${escapeJsAttr(cp)}', '${escapeJsAttr(backDrillKind)}', '${escapeJsAttr(backDrillSide)}')" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10px] font-bold cursor-pointer">${escapeHtml(cp)}</button>`).join('')
-                    : '<span class="text-slate-300">-</span>';
-                  return `<tr ${buildCollabWorkRowOpenAttr(w)}>
-                    ${showYearCol ? `<td class="py-1.5 px-2.5 font-mono font-bold ${w.year === ctx.yA ? 'text-rose-600' : 'text-sky-600'} whitespace-nowrap">${w.year}年</td>` : ''}
-                    <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(w.dateStr || '').split(' ')[0])}</td>
-                    <td class="py-1.5 px-2.5 font-bold text-purple-700 whitespace-nowrap">${escapeHtml(w.cat)}</td>
-                    <td class="py-1.5 px-2.5 detail-title-cell"><span class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(w.title)}</span></td>
-                    <td class="py-1.5 px-2.5 whitespace-nowrap">${coHtml}</td>
-                  </tr>`;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>`
-        : '<div class="py-8 text-center text-slate-400">該当するコラボ記録がありません</div>'}
-    </div>`;
+    const topToolbarHtml = (backDrillKind || karteBtnHtml)
+      ? `<div class="flex flex-wrap items-center justify-between gap-2">${backBtnHtml}${karteBtnHtml}</div>`
+      : '';
+
+    const html = renderClassifiedCollabWorksBodyHtml(works, {
+      showYearCol,
+      focusPartner: pName,
+      defaultSide: side === 'B' ? 'B' : 'A',
+      backDrillKind,
+      backDrillSide: backDrillSide || side,
+      topToolbarHtml
+    });
 
     openDetailModal(modalTitle, countLabel, html);
   };
@@ -1624,7 +1889,34 @@
       if (typeof showEventDetailModal === 'function') {
         showEventDetailModal(evTitle, evList);
       } else if (typeof openDetailModal === 'function') {
-        const html = `<div class="sec-table-wrap"><table class="detail-modal-table w-full text-left"><tbody class="divide-y divide-slate-100">${evList.map(e => `<tr class="py-1.5"><td class="py-1.5 px-2.5 font-mono text-slate-500">${escapeHtml(e.dateStr || '')}</td><td class="py-1.5 px-2.5 font-bold">${escapeHtml(e.title || '')}</td><td class="py-1.5 px-2.5 text-slate-500">${escapeHtml(e.type || '')}</td></tr>`).join('')}</tbody></table></div>`;
+        const anyThumb = evList.some(e => !!resolveRecordThumbSrc('event', e));
+        const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+          <table class="detail-modal-table w-full text-left" data-has-thumbs="1">
+            <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+              <tr>
+                ${anyThumb ? '<th class="py-1.5 px-2 w-24"></th>' : ''}
+                <th class="py-1.5 px-2.5">開催日</th>
+                <th class="py-1.5 px-2.5">種別</th>
+                <th class="py-1.5 px-2.5">タイトル</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${evList.map(e => {
+                const uid = escapeJsAttr(e._uid || '');
+                const cleanT = cleanSingleLineField(e.title || '(無題)');
+                const rowAct = (uid && typeof openSingleEventModal === 'function')
+                  ? `onclick="openSingleEventModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`
+                  : '';
+                return `<tr ${rowAct}>
+                  ${anyThumb ? `<td class="py-1.5 px-2 w-24 whitespace-nowrap">${renderRecordModalThumbHtml('event', e, cleanT, 'Event')}</td>` : ''}
+                  <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(e.dateStr || '')}</td>
+                  <td class="py-1.5 px-2.5 font-bold text-rose-600 whitespace-nowrap">${escapeHtml(e.type || 'イベント')}</td>
+                  <td class="py-1.5 px-2.5 detail-title-cell"><span class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(cleanT)}</span></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
         openDetailModal(evTitle, `${evList.length}件`, html);
       }
 
@@ -1662,31 +1954,17 @@
         `${yr}年${spanTxt} X以外のShort動画一覧`;
       openInsightVideoListModal(sTitle, sList, 'short');
 
-    // 6) コラボ
+    // 6) コラボ（種別ごとに分類 ＆ サムネイル付き ＆ カッコ内のSetlist文言なし）
     } else if (kind === 'collab_works' && typeof openDetailModal === 'function') {
       const recs = st.collabWorksRecords || [];
       const effSide = side === 'B' ? 'B' : 'A';
-      const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
-        <table class="detail-modal-table w-full text-left">
-          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr>
-              <th class="py-1.5 px-2.5">日付</th>
-              <th class="py-1.5 px-2.5">形態</th>
-              <th class="py-1.5 px-2.5">タイトル</th>
-              <th class="py-1.5 px-2.5">共演相手</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${recs.map(w => `<tr ${buildCollabWorkRowOpenAttr(w)}>
-              <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(w.dateStr || '').split(' ')[0])}</td>
-              <td class="py-1.5 px-2.5 font-bold text-purple-700 whitespace-nowrap">${escapeHtml(w.cat)}</td>
-              <td class="py-1.5 px-2.5 detail-title-cell"><span class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(w.title)}</span></td>
-              <td class="py-1.5 px-2.5 text-slate-600">${w.partners.map(p => `<button type="button" onclick="event.stopPropagation(); openArcPartnerYearCollabModal('${effSide}', '${escapeJsAttr(p)}', 'collab_works', '${effSide}')" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10.5px] font-bold cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>`;
-      openDetailModal(`${yr}年${spanTxt} コラボ・共演一覧（Setlist重複除外）`, `${recs.length}件`, html);
+      const html = renderClassifiedCollabWorksBodyHtml(recs, {
+        showYearCol: false,
+        defaultSide: effSide,
+        backDrillKind: 'collab_works',
+        backDrillSide: effSide
+      });
+      openDetailModal(`${yr}年${spanTxt} コラボ・共演一覧`, formatCollabModalCountBreakdown(recs), html);
     } else if (kind === 'collab_all_partners') {
       const effSide = side === 'B' ? 'B' : 'A';
       const list = st.collabPartnersSorted.map(rec => ({ ...rec, isDebut: !st.priorCollabs.has(rec.name) }));
@@ -1704,6 +1982,29 @@
         : (kind === 'collab_onlyB' ? `${ctx.yB}年${spanTxt}のみ共演した相手` : `${ctx.yA}年・${ctx.yB}年 両年とも共演した相手`);
       openPartnerListModal(modalTitle, list, ctx.yA, ctx.yB, singleSide, kind);
     }
+  };
+
+  // チャートクリック等から開かれる「〇〇年(〇月) コラボ・共演一覧」も種別分類＋サムネイル付きモーダルへ自動アップグレード
+  window.__buildClassifiedCollabModalForTitle = function (rawTitle) {
+    const t = String(rawTitle || '').trim();
+    const m = t.match(/^(\d{4})年(?:(\d{1,2})月)?(?:\s*\(1〜(\d{1,2})月\))?\s*コラボ・共演一覧/);
+    if (!m) return null;
+    const yr = Number(m[1]);
+    const targetMonth = m[2] ? Number(m[2]) : 0;
+    const capM = m[3] ? Number(m[3]) : (targetMonth > 0 ? 12 : (typeof getEffectiveFairCompareCutoffMonth === 'function' ? (getEffectiveFairCompareCutoffMonth('archive') || 12) : 12));
+    const st = collectYearAnalytics(yr, capM);
+    let works = st.collabWorksRecords || [];
+    if (targetMonth >= 1 && targetMonth <= 12) {
+      works = works.filter(w => Number(w.month) === targetMonth);
+    }
+    const side = (_insightDrillStore && Number(_insightDrillStore.yB) === yr) ? 'B' : 'A';
+    return {
+      countText: formatCollabModalCountBreakdown(works),
+      bodyHtml: renderClassifiedCollabWorksBodyHtml(works, {
+        showYearCol: false,
+        defaultSide: side
+      })
+    };
   };
 
   let _syncingCategoryState = false;
@@ -2262,19 +2563,42 @@
       window.createChart = wrappedCreateChart;
     }
 
-    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v172CollabCountHooked) {
+    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v193CollabModalHooked) {
       const origOpenDetail = window.openDetailModal;
       const wrappedOpenDetail = function (title, countText, bodyHtml) {
+        let nextTitle = typeof title === 'string'
+          ? title.replace(/\s*[（(][^）)]*(?:Setlist|セットリスト|重複除外)[^）)]*[）)]/gi, '').trim()
+          : title;
         let nextCount = countText;
-        if (typeof title === 'string' && title.includes('コラボ・共演') && typeof nextCount === 'string') {
-          nextCount = nextCount
-            .replace(/\s*\/\s*歌枠・LIVE\s*0(?=[)\s/])/g, '')
-            .replace(/(?<=[(])\s*歌枠・LIVE\s*0\s*\/\s*/g, '')
-            .replace(/\(\s*歌枠・LIVE\s*0\s*\)/g, '');
+        let nextBody = bodyHtml;
+
+        if (typeof nextTitle === 'string' && nextTitle.includes('コラボ・共演')) {
+          if (typeof nextCount === 'string') {
+            nextCount = nextCount
+              .replace(/\s*\/\s*歌枠・LIVE\s*0(?=[)\s/])/g, '')
+              .replace(/(?<=[(])\s*歌枠・LIVE\s*0\s*\/\s*/g, '')
+              .replace(/\(\s*歌枠・LIVE\s*0\s*\)/g, '');
+          }
+          if (
+            !String(nextBody || '').includes('data-v193-collab-modal') &&
+            typeof window.__buildClassifiedCollabModalForTitle === 'function'
+          ) {
+            try {
+              const upgraded = window.__buildClassifiedCollabModalForTitle(nextTitle);
+              if (upgraded) {
+                nextCount = upgraded.countText;
+                nextBody = upgraded.bodyHtml;
+              }
+            } catch (e) {}
+          }
         }
-        return origOpenDetail.call(this, title, nextCount, bodyHtml);
+        return origOpenDetail.call(this, nextTitle, nextCount, nextBody);
       };
+      wrappedOpenDetail.__v193CollabModalHooked = true;
       wrappedOpenDetail.__v172CollabCountHooked = true;
+      Object.keys(origOpenDetail).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedOpenDetail)) wrappedOpenDetail[k] = origOpenDetail[k];
+      });
       window.openDetailModal = wrappedOpenDetail;
     }
 

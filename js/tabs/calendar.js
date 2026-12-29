@@ -1630,6 +1630,11 @@ function openAutoCalDayModal(dateKey) {
               thumbHtml = renderCalModalReleaseThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid, '');
             } else if ((it.source === 'stream' || it.source === 'event' || it.source === 'record' || it.source === 'notice') && it.raw && String(it.raw.thumb || '').trim()) {
               thumbHtml = renderStreamThumbHtml(it.raw.thumb, it.title, it.raw.thumbPos, it.raw._uid);
+            } else if (it.source === 'stream' && it.raw && String(it.raw.url || '').trim() && typeof renderVideoThumbHtml === 'function') {
+              const vInf = typeof getVideoThumbnailInfo === 'function' ? getVideoThumbnailInfo(it.raw.url, '') : null;
+              if (vInf && vInf.thumbUrl) {
+                thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, '', it.raw.thumbPos, it.raw._uid);
+              }
             } else if ((it.source === 'full' || it.source === 'short' || it.source === 'youtube') && it.raw && (String(it.raw.url || '').trim() || String(it.raw.thumbUrl || '').trim())) {
               thumbHtml = renderVideoThumbHtml(it.raw.url, it.title, it.raw.thumbUrl, it.raw.thumbPos, it.raw._uid);
             }

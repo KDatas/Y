@@ -3030,6 +3030,94 @@ function clearAllSetlistTypeOptions() {
       });
     }
 
+    // C) モーダル内の作品・活動一覧テーブル（日付＋タイトル列を持ち、サムネ列が未付与のもの）へ自動でサムネイル列を補完
+    Array.from(bodyEl.querySelectorAll('table.detail-modal-table')).forEach(tbl => {
+      if (tbl.dataset.hasThumbs === '1') return;
+      if (tbl.querySelector('tbody img, tbody .modal-thumb-sharp')) {
+        tbl.dataset.hasThumbs = '1';
+        return;
+      }
+      const headRow = tbl.querySelector('thead tr');
+      const bodyRows = Array.from(tbl.querySelectorAll('tbody tr'));
+      if (!headRow || !bodyRows.length) return;
+      const headTexts = Array.from(headRow.children).map(th => String(th.textContent || '').trim());
+      if (!headTexts[0]) return; // 既に先頭が空ヘッダー（サムネ枠）ならスキップ
+      const joinedHead = headTexts.join('|');
+      const hasDateCol = /(?:日付|投稿日|配信日時|日時|開催日|リリース日)/.test(joinedHead);
+      const hasTitleCol = /タイトル/.test(joinedHead);
+      const isNonWorkTable = /(?:曲名|曲順|コラボ・共演相手|クリエイター)/.test(joinedHead);
+      if (!hasDateCol || !hasTitleCol || isNonWorkTable) return;
+
+      const rowMatches = bodyRows.map(tr => findRecordByUidOrRowText(tr));
+      const resolveThumbForMatch = (m) => {
+        if (!m || !m.item) return '';
+        const it = m.item;
+        if (m.kind === 'release') return String(it.thumb || '').trim();
+        if (m.kind === 'full' || m.kind === 'short' || m.kind === 'youtube') {
+          const direct = String(it.thumbUrl || it.thumb || '').trim();
+          if (typeof getVideoThumbnailInfo === 'function') {
+            try {
+              const inf = getVideoThumbnailInfo(it.url || '', direct);
+              if (inf && inf.thumbUrl) return String(inf.thumbUrl).trim();
+            } catch (e) {}
+          }
+          return direct;
+        }
+        const direct = String(it.thumb || it.thumbUrl || '').trim();
+        if (direct) return direct;
+        if (m.kind === 'stream' && it.linkId && appData && Array.isArray(appData.streams)) {
+          const sib = appData.streams.find(s => s && s.linkId === it.linkId && String(s.thumb || '').trim());
+          if (sib) return String(sib.thumb).trim();
+        }
+        if (it.url && typeof getVideoThumbnailInfo === 'function') {
+          try {
+            const inf = getVideoThumbnailInfo(it.url, '');
+            if (inf && inf.thumbUrl) return String(inf.thumbUrl).trim();
+          } catch (e) {}
+        }
+        return '';
+      };
+
+      const hasAnyThumb = rowMatches.some(m => !!resolveThumbForMatch(m));
+      if (!hasAnyThumb) return;
+
+      tbl.dataset.hasThumbs = '1';
+      const th = document.createElement('th');
+      th.className = 'py-1.5 px-2 w-24';
+      headRow.insertBefore(th, headRow.firstChild);
+
+      bodyRows.forEach((tr, idx) => {
+        const m = rowMatches[idx];
+        if (m) bindClickableContainerIfNeeded(tr, m);
+        const td = document.createElement('td');
+        td.className = 'py-1.5 px-2 w-24 whitespace-nowrap';
+        const src = resolveThumbForMatch(m);
+        if (m && src) {
+          const cleanT = cleanSingleLineField(m.item.title || '');
+          const pos = m.item.thumbPos || '50% 50%';
+          const posStyle = (pos && typeof normalizeThumbPos === 'function') ? `object-position:${normalizeThumbPos(pos)};` : '';
+          let html = '';
+          if (m.kind === 'release' && typeof renderCalModalReleaseThumbHtml === 'function') {
+            try { html = renderCalModalReleaseThumbHtml(src, cleanT, pos, m.item._uid, ''); } catch (e) {}
+          } else if ((m.kind === 'full' || m.kind === 'short' || m.kind === 'youtube') && typeof renderVideoThumbHtml === 'function') {
+            try { html = renderVideoThumbHtml(m.item.url || '', cleanT, m.item.thumbUrl || src, pos, m.item._uid); } catch (e) {}
+          } else if (typeof renderStreamThumbHtml === 'function') {
+            try { html = renderStreamThumbHtml(src, cleanT, pos, m.item._uid); } catch (e) {}
+          }
+          if (!html || !/<img\b/i.test(html)) {
+            const boxCls = m.kind === 'release'
+              ? 'modal-thumb-sharp modal-thumb-release-sq'
+              : 'modal-thumb-sharp w-20 aspect-video bg-slate-100 overflow-hidden shrink-0';
+            html = `<div class="${boxCls}"><img src="${escapeHtml(src)}" alt="${escapeHtml(cleanT)}" loading="lazy" referrerpolicy="no-referrer" style="${posStyle}" class="w-full h-full object-cover" onerror="this.parentElement.style.visibility='hidden'" /></div>`;
+          }
+          td.innerHTML = html;
+        } else {
+          td.innerHTML = '<div class="modal-thumb-sharp modal-thumb-fallback-box">-</div>';
+        }
+        tr.insertBefore(td, tr.firstChild);
+      });
+    });
+
     // B) 個別詳細モーダル本体（および単一セトリモーダル上部等、一覧テーブル外のリンク）を回収して右下へ小さく配置
     const collectedEntries = []; // { url, normKey, baseLabel }
     const seenNormKeys = new Set();
