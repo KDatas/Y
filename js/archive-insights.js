@@ -158,6 +158,93 @@
     return y === now.getFullYear() ? Math.max(1, now.getMonth() + 1) : 12;
   }
 
+  function isShortXOnlyPost(v) {
+    if (!v) return false;
+    const rawPlat = String(v.platform || '').trim();
+    const rawUrl = String(v.url || '').trim();
+    const isXUrl = /(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com)\//i.test(rawUrl);
+    const isExplicitNonXUrl = /(?:youtu\.be|youtube\.com|tiktok\.com|instagram\.com|nicovideo\.jp|nico\.ms)\//i.test(rawUrl);
+
+    if (rawPlat) {
+      const plats = rawPlat
+        .split(/[,、/／・&＆+＋]+/)
+        .map(s => s.trim().toLowerCase())
+        .filter(Boolean);
+      if (plats.length > 0) {
+        const allX = plats.every(p => /^(?:x|twitter|x\s*\(\s*twitter\s*\)|xのみ)$/i.test(p));
+        if (allX) return true;
+        const hasNonX = plats.some(p => /youtube|tiktok|instagram|nicovideo|ニコニコ|bilibili/i.test(p));
+        if (hasNonX && !v.isExcluded) return false;
+        if (v.isExcluded && isXUrl) return true;
+        if (hasNonX && isExplicitNonXUrl) return false;
+      }
+    }
+    if (v.isExcluded && !isExplicitNonXUrl) return true;
+    if (!rawPlat && isXUrl) return true;
+    return false;
+  }
+
+  function estimateVisualEm(str) {
+    let w = 0;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      w += s.charCodeAt(i) <= 0x00ff ? 0.56 : 1.0;
+    }
+    return w;
+  }
+
+  function clipByVisualEm(str, maxEm) {
+    const s = String(str || '').trim();
+    if (estimateVisualEm(s) <= maxEm) return s;
+    let w = 0;
+    let out = '';
+    for (let i = 0; i < s.length; i++) {
+      const cw = s.charCodeAt(i) <= 0x00ff ? 0.56 : 1.0;
+      if (w + cw > maxEm - 0.8) break;
+      out += s[i];
+      w += cw;
+    }
+    return `${out}…`;
+  }
+
+  function formatPeakItemsSubInfo(items, unitStr, alignRight = false) {
+    const titles = (Array.isArray(items) ? items : [])
+      .map(it => cleanSingleLineField((it && it.title) || ''))
+      .filter(Boolean);
+    if (!titles.length) {
+      return { text: '記録なし', tooltip: '', html: escapeHtml('記録なし') };
+    }
+    const fullTooltip = titles.join(' ／ ');
+    if (titles.length === 1) {
+      return { text: titles[0], tooltip: fullTooltip, html: `<span class="truncate block">${escapeHtml(titles[0])}</span>` };
+    }
+
+    const n = titles.length;
+    if (n === 2) {
+      const t0 = estimateVisualEm(titles[0]) > 9.5 && estimateVisualEm(titles[0]) + estimateVisualEm(titles[1]) > 16.5
+        ? clipByVisualEm(titles[0], 8.5)
+        : titles[0];
+      const joined = `${t0}・${titles[1]}`;
+      return {
+        text: joined,
+        tooltip: fullTooltip,
+        html: `<span class="truncate block">${escapeHtml(joined)}</span>`
+      };
+    }
+
+    // 3件以上：先頭2件を確実に表示しつつ、右端の「他N本 / 他N件」が見切れないように固定配置
+    const t0 = estimateVisualEm(titles[0]) > 8.5 ? clipByVisualEm(titles[0], 7.8) : titles[0];
+    const t1 = clipByVisualEm(titles[1], 7.5);
+    const leadPair = `${t0}・${t1}`;
+    const restText = `他${n - 2}${unitStr}`;
+    const alignCls = alignRight ? 'justify-end' : 'justify-start';
+    return {
+      text: `${leadPair} ${restText}`,
+      tooltip: fullTooltip,
+      html: `<span class="inline-flex items-center max-w-full ${alignCls}"><span class="truncate">${escapeHtml(leadPair)}</span><span class="shrink-0 ml-1">${escapeHtml(restText)}</span></span>`
+    };
+  }
+
   function findPeakMonthInfo(byMonthLists, capM) {
     let bestIdx = -1;
     let bestCnt = 0;
@@ -403,9 +490,11 @@
     const peakFullMonth = findPeakMonthInfo(byMonthFull, capM);
 
     // -----------------------------------------------------------------------
-    // 5) Short動画（Short）
+    // 5) Short動画（Short：X以外の通常投稿 ＆ Xのみ投稿）
     // -----------------------------------------------------------------------
-    const shortVids = (appData.shortVideos || []).filter(v => inPeriod(v) && !v.isExcluded);
+    const allPeriodShorts = (appData.shortVideos || []).filter(v => inPeriod(v));
+    const xOnlyShortVids = allPeriodShorts.filter(v => isShortXOnlyPost(v));
+    const shortVids = allPeriodShorts.filter(v => !isShortXOnlyPost(v) && !v.isExcluded);
     const shortIntervalDays = shortVids.length > 0 ? (elapsedDays / shortVids.length) : null;
     const shortOnlyVids = shortVids.filter(v => v.category !== 'Full関連');
     const shortFullRelVids = shortVids.filter(v => v.category === 'Full関連');
@@ -433,53 +522,65 @@
     const ytVids = (appData.youtubeVideos || []).filter(v => inPeriod(v) && !v.isExcluded);
 
     const collabMap = new Map();
-    const collabWorksRecords = []; // { dateStr, sortKey, cat, title, partners }
+    const collabWorksRecords = []; // { year, dateStr, sortKey, cat, kind, uid, title, partners }
     const collabByCatCnt = { stream: 0, video: 0, event: 0, release: 0, youtube: 0 };
 
-    const registerCollabWork = (rawNamesArr, catLabel, bucketKey, workMeta) => {
+    const registerCollabWork = (rawNamesArr, catLabel, bucketKey, sourceKind, workMeta) => {
       const cleanPs = Array.from(new Set(
         (rawNamesArr || []).map(rawN => cleanSingleLineField(rawN)).filter(n => !isSelfPersonName(n))
       ));
       if (!cleanPs.length) return;
       collabByCatCnt[bucketKey] = (collabByCatCnt[bucketKey] || 0) + 1;
-      collabWorksRecords.push({
+      const dispTitle = (sourceKind === 'release' && (!workMeta.title || !cleanSingleLineField(workMeta.title)) && Array.isArray(workMeta.tracks) && workMeta.tracks[0])
+        ? cleanSingleLineField(workMeta.tracks[0].title || '(無題)')
+        : cleanSingleLineField(workMeta.title || '(無題)');
+      const workObj = {
+        year: y,
         dateStr: workMeta.dateStr || '',
         sortKey: String(workMeta.sortKey || ''),
         cat: catLabel,
-        title: cleanSingleLineField(workMeta.title || '(無題)'),
+        kind: sourceKind,
+        uid: String(workMeta._uid || ''),
+        title: dispTitle,
         partners: cleanPs
-      });
+      };
+      collabWorksRecords.push(workObj);
       cleanPs.forEach(n => {
-        if (!collabMap.has(n)) collabMap.set(n, { name: n, count: 0, cats: new Set() });
+        if (!collabMap.has(n)) collabMap.set(n, { name: n, count: 0, cats: new Set(), works: [] });
         const rec = collabMap.get(n);
         rec.count += 1;
         rec.cats.add(catLabel);
+        rec.works.push(workObj);
       });
     };
 
     effectiveStreams.forEach(g => {
       const ps = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(g.primary) : safeSplitPersonList(g.primary.collab || '');
-      registerCollabWork(ps, '配信', 'stream', g.primary);
+      registerCollabWork(ps, '配信', 'stream', 'stream', g.primary);
     });
     fullVids.forEach(v => {
       const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.vocal || '');
-      registerCollabWork(ps, 'Full', 'video', v);
+      registerCollabWork(ps, 'Full', 'video', 'full', v);
     });
     shortVids.forEach(v => {
       const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(v.collab || '');
-      registerCollabWork(ps, 'Short', 'video', v);
+      registerCollabWork(ps, 'Short', 'video', 'short', v);
     });
     events.forEach(e => {
       const ps = typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : safeSplitPersonList(e.collab || '');
-      registerCollabWork(ps, 'イベント', 'event', e);
+      registerCollabWork(ps, 'イベント', 'event', 'event', e);
     });
     releases.forEach(rel => {
       const ps = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
-      registerCollabWork(ps, 'Release', 'release', rel);
+      registerCollabWork(ps, 'Release', 'release', 'release', rel);
     });
     ytVids.forEach(v => {
       const ps = typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : safeSplitPersonList(v.collab || '');
-      registerCollabWork(ps, 'YouTube', 'youtube', v);
+      registerCollabWork(ps, 'YouTube', 'youtube', 'youtube', v);
+    });
+
+    collabMap.forEach(rec => {
+      rec.works.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     });
 
     collabWorksRecords.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
@@ -555,6 +656,7 @@
       peakFullMonth,
       // 5) Short動画
       shortVids,
+      xOnlyShortVids,
       shortIntervalDays,
       shortOnlyVids,
       shortFullRelVids,
@@ -579,28 +681,39 @@
     });
   }
 
+  function renderPartnerNameBtnHtml(side, name, extraCls = '') {
+    const safeNameAttr = escapeJsAttr(name);
+    return `<button type="button" onclick="openArcPartnerYearCollabModal('${side}', '${safeNameAttr}')" class="arc-ins-name-btn ${extraCls}" title="クリックしてこの年の「${escapeHtml(name)}」とのコラボ一覧を表示">${escapeHtml(name)}</button>`;
+  }
+
   function renderDuelRowsHtml(rows) {
     return `<div class="pt-0.5">
-      ${rows.map(r => `
-        <div class="arc-ins-row grid grid-cols-12 items-center gap-1">
-          <div class="col-span-4 min-w-0">
-            <button type="button" ${r.actA ? `onclick="${r.actA}"` : 'disabled'} class="arc-ins-side-btn text-left w-full ${r.actA ? 'cursor-pointer' : 'cursor-default'}">
+      ${rows.map(r => {
+        const leftCellHtml = r.customSideHtmlA
+          ? `<div class="text-left w-full min-w-0">${r.customSideHtmlA}</div>`
+          : `<button type="button" ${r.actA ? `onclick="${r.actA}"` : 'disabled'} class="arc-ins-side-btn text-left w-full ${r.actA ? 'cursor-pointer' : 'cursor-default'}">
               <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valA)}</div>
-              <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(r.subA || '')}">${escapeHtml(r.subA || '')}</div>
-            </button>
-          </div>
-          <div class="col-span-4 text-center flex flex-col items-center justify-center gap-0.5">
-            <span class="text-[10.5px] font-bold text-slate-500 leading-tight">${escapeHtml(r.label)}</span>
-            ${r.diffHtml}
-          </div>
-          <div class="col-span-4 min-w-0 text-right">
-            <button type="button" ${r.actB ? `onclick="${r.actB}"` : 'disabled'} class="arc-ins-side-btn text-right w-full ${r.actB ? 'cursor-pointer' : 'cursor-default'}">
+              <div class="text-[10px] text-slate-400 mt-0.5 min-w-0 ${r.subHtmlA ? '' : 'truncate'}" title="${escapeHtml(r.subTitleA !== undefined ? r.subTitleA : (r.subA || ''))}">${r.subHtmlA || escapeHtml(r.subA || '')}</div>
+            </button>`;
+
+        const rightCellHtml = r.customSideHtmlB
+          ? `<div class="text-right w-full min-w-0">${r.customSideHtmlB}</div>`
+          : `<button type="button" ${r.actB ? `onclick="${r.actB}"` : 'disabled'} class="arc-ins-side-btn text-right w-full ${r.actB ? 'cursor-pointer' : 'cursor-default'}">
               <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valB)}</div>
-              <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(r.subB || '')}">${escapeHtml(r.subB || '')}</div>
-            </button>
+              <div class="text-[10px] text-slate-400 mt-0.5 min-w-0 ${r.subHtmlB ? '' : 'truncate'}" title="${escapeHtml(r.subTitleB !== undefined ? r.subTitleB : (r.subB || ''))}">${r.subHtmlB || escapeHtml(r.subB || '')}</div>
+            </button>`;
+
+        return `
+          <div class="arc-ins-row grid grid-cols-12 items-center gap-1">
+            <div class="col-span-4 min-w-0">${leftCellHtml}</div>
+            <div class="col-span-4 text-center flex flex-col items-center justify-center gap-0.5">
+              <span class="text-[10.5px] font-bold text-slate-500 leading-tight">${escapeHtml(r.label)}</span>
+              ${r.diffHtml}
+            </div>
+            <div class="col-span-4 min-w-0 text-right">${rightCellHtml}</div>
           </div>
-        </div>
-      `).join('')}
+        `;
+      }).join('')}
     </div>`;
   }
 
@@ -866,12 +979,27 @@
       const liveSongDiff = stA.liveSongsCnt - stB.liveSongsCnt;
       const peakEvDiff = stA.peakEventMonth.count - stB.peakEventMonth.count;
 
-      const fmtEvPartnersSub = (st) => st.eventPartnersSorted.length
-        ? `${st.collabEvents.length}公演 · ${st.eventPartnersSorted.slice(0, 2).map(x => x[0]).join('・')}${st.eventPartnersSorted.length > 2 ? ' ほか' : ''}`
-        : '共演イベントなし';
-      const fmtPeakEvSub = (pk) => pk.items.length
-        ? cleanSingleLineField(pk.items[0].title || '')
-        : '記録なし';
+      const buildEvPartnersSideHtml = (st, side) => {
+        const cnt = st.eventPartnersSorted.length;
+        const alignCls = side === 'B' ? 'text-right' : 'text-left';
+        if (!cnt) {
+          return `<div class="${alignCls}">
+            <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">0名</div>
+            <div class="text-[10px] text-slate-400 truncate mt-0.5">共演イベントなし</div>
+          </div>`;
+        }
+        const topNames = st.eventPartnersSorted.slice(0, 2).map(x => renderPartnerNameBtnHtml(side, x[0], 'font-semibold text-slate-500')).join('・');
+        const moreBtn = cnt > 2
+          ? ` <button type="button" onclick="openArcInsightDrill('events_collab', '${side}')" class="arc-ins-name-btn text-slate-400">ほか</button>`
+          : '';
+        return `<div class="${alignCls}">
+          <div><button type="button" onclick="openArcInsightDrill('events_collab', '${side}')" class="arc-ins-name-btn text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${cnt}名</button></div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5">${st.collabEvents.length}公演 · ${topNames}${moreBtn}</div>
+        </div>`;
+      };
+
+      const peakEvSubA = formatPeakItemsSubInfo(stA.peakEventMonth.items, '件', false);
+      const peakEvSubB = formatPeakItemsSubInfo(stB.peakEventMonth.items, '件', true);
 
       const rows = [
         {
@@ -886,13 +1014,9 @@
         },
         {
           label: 'イベント共演人数',
-          valA: `${evPartnerCntA}名`,
-          subA: fmtEvPartnersSub(stA),
-          valB: `${evPartnerCntB}名`,
-          subB: fmtEvPartnersSub(stB),
-          diffHtml: renderDiffPillHtml(evPartnerDiff, `${evPartnerDiff > 0 ? '+' : ''}${evPartnerDiff}名`, true, 0.4),
-          actA: stA.collabEvents.length ? "openArcInsightDrill('events_collab', 'A')" : '',
-          actB: stB.collabEvents.length ? "openArcInsightDrill('events_collab', 'B')" : ''
+          customSideHtmlA: buildEvPartnersSideHtml(stA, 'A'),
+          customSideHtmlB: buildEvPartnersSideHtml(stB, 'B'),
+          diffHtml: renderDiffPillHtml(evPartnerDiff, `${evPartnerDiff > 0 ? '+' : ''}${evPartnerDiff}名`, true, 0.4)
         },
         {
           label: 'LIVE歌唱セトリ記録',
@@ -907,9 +1031,11 @@
         {
           label: '月間ピーク開催数',
           valA: stA.peakEventMonth.monthIdx >= 0 ? `${stA.peakEventMonth.monthIdx + 1}月 (${stA.peakEventMonth.count}回)` : '-',
-          subA: fmtPeakEvSub(stA.peakEventMonth),
+          subHtmlA: peakEvSubA.html,
+          subTitleA: peakEvSubA.tooltip,
           valB: stB.peakEventMonth.monthIdx >= 0 ? `${stB.peakEventMonth.monthIdx + 1}月 (${stB.peakEventMonth.count}回)` : '-',
-          subB: fmtPeakEvSub(stB.peakEventMonth),
+          subHtmlB: peakEvSubB.html,
+          subTitleB: peakEvSubB.tooltip,
           diffHtml: (stA.peakEventMonth.count > 0 || stB.peakEventMonth.count > 0) ? renderDiffPillHtml(peakEvDiff, `${peakEvDiff > 0 ? '+' : ''}${peakEvDiff}回`, true, 0.4) : renderEvenPillHtml('-'),
           actA: stA.peakEventMonth.items.length ? "openArcInsightDrill('events_peak', 'A')" : '',
           actB: stB.peakEventMonth.items.length ? "openArcInsightDrill('events_peak', 'B')" : ''
@@ -921,7 +1047,7 @@
     }
 
     // =======================================================================
-    // 4. Full動画（full）
+    // 4. Full動画（full — Musicクリエイター行を削除 ＆ ピーク月は複数曲＋他N本表示）
     // =======================================================================
     if (mode === 'full') {
       let fullIvDiffHtml = renderEvenPillHtml('-');
@@ -933,13 +1059,33 @@
 
       const soloDiff = stA.soloFullVids.length - stB.soloFullVids.length;
       const colFullDiff = stA.collabFullVids.length - stB.collabFullVids.length;
-      const creatorCntA = stA.fullComposersSorted.length;
-      const creatorCntB = stB.fullComposersSorted.length;
-      const creatorDiff = creatorCntA - creatorCntB;
       const peakFullDiff = stA.peakFullMonth.count - stB.peakFullMonth.count;
 
       const divMA = computeSafeMonthDivisor(yA, effCutoff);
       const divMB = computeSafeMonthDivisor(yB, effCutoff);
+
+      const buildCollabFullSideHtml = (st, side) => {
+        const cnt = st.collabFullVids.length;
+        const pList = st.fullPartnersSorted;
+        const alignCls = side === 'B' ? 'text-right' : 'text-left';
+        if (!cnt) {
+          return `<div class="${alignCls}">
+            <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">0本</div>
+            <div class="text-[10px] text-slate-400 truncate mt-0.5">共演なし</div>
+          </div>`;
+        }
+        const namesHtml = pList.slice(0, 2).map(x => renderPartnerNameBtnHtml(side, x[0], 'font-semibold text-slate-500')).join('・');
+        const subInner = pList.length
+          ? `共演 ${pList.length}名 (${namesHtml}${pList.length > 2 ? ' ほか' : ''})`
+          : '共演あり';
+        return `<div class="${alignCls}">
+          <div><button type="button" onclick="openArcInsightDrill('full_collab', '${side}')" class="arc-ins-name-btn text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${cnt}本</button></div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5">${subInner}</div>
+        </div>`;
+      };
+
+      const peakFullSubA = formatPeakItemsSubInfo(stA.peakFullMonth.items, '本', false);
+      const peakFullSubB = formatPeakItemsSubInfo(stB.peakFullMonth.items, '本', true);
 
       const rows = [
         {
@@ -964,30 +1110,18 @@
         },
         {
           label: 'コラボFull作品数',
-          valA: `${stA.collabFullVids.length}本`,
-          subA: stA.fullPartnersSorted.length ? `共演 ${stA.fullPartnersSorted.length}名 (${stA.fullPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
-          valB: `${stB.collabFullVids.length}本`,
-          subB: stB.fullPartnersSorted.length ? `共演 ${stB.fullPartnersSorted.length}名 (${stB.fullPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
-          diffHtml: renderDiffPillHtml(colFullDiff, `${colFullDiff > 0 ? '+' : ''}${colFullDiff}本`, true, 0.4),
-          actA: stA.collabFullVids.length ? "openArcInsightDrill('full_collab', 'A')" : '',
-          actB: stB.collabFullVids.length ? "openArcInsightDrill('full_collab', 'B')" : ''
-        },
-        {
-          label: 'Musicクリエイター数',
-          valA: `${creatorCntA}組`,
-          subA: stA.fullMixersSorted.length ? `最多MIX: ${stA.fullMixersSorted[0][0]} (${stA.fullMixersSorted[0][1]})` : (stA.fullComposersSorted[0] ? `最多: ${stA.fullComposersSorted[0][0]}` : '-'),
-          valB: `${creatorCntB}組`,
-          subB: stB.fullMixersSorted.length ? `最多MIX: ${stB.fullMixersSorted[0][0]} (${stB.fullMixersSorted[0][1]})` : (stB.fullComposersSorted[0] ? `最多: ${stB.fullComposersSorted[0][0]}` : '-'),
-          diffHtml: renderDiffPillHtml(creatorDiff, `${creatorDiff > 0 ? '+' : ''}${creatorDiff}組`, true, 0.4),
-          actA: creatorCntA > 0 ? "openArcInsightDrill('full_creators', 'A')" : '',
-          actB: creatorCntB > 0 ? "openArcInsightDrill('full_creators', 'B')" : ''
+          customSideHtmlA: buildCollabFullSideHtml(stA, 'A'),
+          customSideHtmlB: buildCollabFullSideHtml(stB, 'B'),
+          diffHtml: renderDiffPillHtml(colFullDiff, `${colFullDiff > 0 ? '+' : ''}${colFullDiff}本`, true, 0.4)
         },
         {
           label: '月間ピーク投稿数',
           valA: stA.peakFullMonth.monthIdx >= 0 ? `${stA.peakFullMonth.monthIdx + 1}月 (${stA.peakFullMonth.count}本)` : '-',
-          subA: stA.peakFullMonth.items[0] ? cleanSingleLineField(stA.peakFullMonth.items[0].title || '') : '記録なし',
+          subHtmlA: peakFullSubA.html,
+          subTitleA: peakFullSubA.tooltip,
           valB: stB.peakFullMonth.monthIdx >= 0 ? `${stB.peakFullMonth.monthIdx + 1}月 (${stB.peakFullMonth.count}本)` : '-',
-          subB: stB.peakFullMonth.items[0] ? cleanSingleLineField(stB.peakFullMonth.items[0].title || '') : '記録なし',
+          subHtmlB: peakFullSubB.html,
+          subTitleB: peakFullSubB.tooltip,
           diffHtml: (stA.peakFullMonth.count > 0 || stB.peakFullMonth.count > 0) ? renderDiffPillHtml(peakFullDiff, `${peakFullDiff > 0 ? '+' : ''}${peakFullDiff}本`, true, 0.4) : renderEvenPillHtml('-'),
           actA: stA.peakFullMonth.items.length ? "openArcInsightDrill('full_peak', 'A')" : '',
           actB: stB.peakFullMonth.items.length ? "openArcInsightDrill('full_peak', 'B')" : ''
@@ -999,7 +1133,7 @@
     }
 
     // =======================================================================
-    // 5. Short動画（short）
+    // 5. Short動画（short — X以外の投稿本数 ＆ Xのみ投稿本数 ＆ ピーク月複数曲表示）
     // =======================================================================
     if (mode === 'short') {
       let shortIvDiffHtml = renderEvenPillHtml('-');
@@ -1009,61 +1143,64 @@
         shortIvDiffHtml = renderDiffPillHtml(ivDiff, ivTxt, false, 0.08);
       }
 
-      const shortOnlyDiff = stA.shortOnlyVids.length - stB.shortOnlyVids.length;
-      const fullRelDiff = stA.shortFullRelVids.length - stB.shortFullRelVids.length;
-      const colShortDiff = stA.collabShortVids.length - stB.collabShortVids.length;
+      const nonXCntA = stA.shortVids.length;
+      const nonXCntB = stB.shortVids.length;
+      const nonXDiff = nonXCntA - nonXCntB;
+
+      const xOnlyCntA = stA.xOnlyShortVids.length;
+      const xOnlyCntB = stB.xOnlyShortVids.length;
+      const xOnlyDiff = xOnlyCntA - xOnlyCntB;
+
+      const allShortCntA = nonXCntA + xOnlyCntA;
+      const allShortCntB = nonXCntB + xOnlyCntB;
+
       const peakShortDiff = stA.peakShortMonth.count - stB.peakShortMonth.count;
 
       const divMA = computeSafeMonthDivisor(yA, effCutoff);
       const divMB = computeSafeMonthDivisor(yB, effCutoff);
 
+      const peakShortSubA = formatPeakItemsSubInfo(stA.peakShortMonth.items, '本', false);
+      const peakShortSubB = formatPeakItemsSubInfo(stB.peakShortMonth.items, '本', true);
+
       const rows = [
         {
           label: 'Short投稿ペース',
           valA: stA.shortIntervalDays !== null ? `${stA.shortIntervalDays.toFixed(1)}日に1本` : '投稿なし',
-          subA: `計${stA.shortVids.length}本 (月平均 ${(stA.shortVids.length / divMA).toFixed(1)}本)`,
+          subA: `計${nonXCntA}本 (月平均 ${(nonXCntA / divMA).toFixed(1)}本)`,
           valB: stB.shortIntervalDays !== null ? `${stB.shortIntervalDays.toFixed(1)}日に1本` : '投稿なし',
-          subB: `計${stB.shortVids.length}本 (月平均 ${(stB.shortVids.length / divMB).toFixed(1)}本)`,
+          subB: `計${nonXCntB}本 (月平均 ${(nonXCntB / divMB).toFixed(1)}本)`,
           diffHtml: shortIvDiffHtml,
-          actA: stA.shortVids.length ? "openArcInsightDrill('short_all', 'A')" : '',
-          actB: stB.shortVids.length ? "openArcInsightDrill('short_all', 'B')" : ''
+          actA: nonXCntA > 0 ? "openArcInsightDrill('short_all', 'A')" : '',
+          actB: nonXCntB > 0 ? "openArcInsightDrill('short_all', 'B')" : ''
         },
         {
-          label: 'Shortのみ投稿',
-          valA: `${stA.shortOnlyVids.length}本`,
-          subA: stA.shortVids.length ? `全体の ${Math.round((stA.shortOnlyVids.length / stA.shortVids.length) * 100)}%` : '-',
-          valB: `${stB.shortOnlyVids.length}本`,
-          subB: stB.shortVids.length ? `全体の ${Math.round((stB.shortOnlyVids.length / stB.shortVids.length) * 100)}%` : '-',
-          diffHtml: renderDiffPillHtml(shortOnlyDiff, `${shortOnlyDiff > 0 ? '+' : ''}${shortOnlyDiff}本`, true, 0.4),
-          actA: stA.shortOnlyVids.length ? "openArcInsightDrill('short_only', 'A')" : '',
-          actB: stB.shortOnlyVids.length ? "openArcInsightDrill('short_only', 'B')" : ''
+          label: 'X以外の投稿',
+          valA: `${nonXCntA}本`,
+          subA: allShortCntA > 0 ? `全${allShortCntA}本中 ${Math.round((nonXCntA / allShortCntA) * 100)}% (YouTube等)` : '-',
+          valB: `${nonXCntB}本`,
+          subB: allShortCntB > 0 ? `全${allShortCntB}本中 ${Math.round((nonXCntB / allShortCntB) * 100)}% (YouTube等)` : '-',
+          diffHtml: renderDiffPillHtml(nonXDiff, `${nonXDiff > 0 ? '+' : ''}${nonXDiff}本`, true, 0.4),
+          actA: nonXCntA > 0 ? "openArcInsightDrill('short_all', 'A')" : '',
+          actB: nonXCntB > 0 ? "openArcInsightDrill('short_all', 'B')" : ''
         },
         {
-          label: 'Full関連Short',
-          valA: `${stA.shortFullRelVids.length}本`,
-          subA: stA.shortVids.length ? `全体の ${Math.round((stA.shortFullRelVids.length / stA.shortVids.length) * 100)}%` : '-',
-          valB: `${stB.shortFullRelVids.length}本`,
-          subB: stB.shortVids.length ? `全体の ${Math.round((stB.shortFullRelVids.length / stB.shortVids.length) * 100)}%` : '-',
-          diffHtml: renderDiffPillHtml(fullRelDiff, `${fullRelDiff > 0 ? '+' : ''}${fullRelDiff}本`, true, 0.4),
-          actA: stA.shortFullRelVids.length ? "openArcInsightDrill('short_fullrel', 'A')" : '',
-          actB: stB.shortFullRelVids.length ? "openArcInsightDrill('short_fullrel', 'B')" : ''
-        },
-        {
-          label: 'コラボShort本数',
-          valA: `${stA.collabShortVids.length}本`,
-          subA: stA.shortPartnersSorted.length ? `共演 ${stA.shortPartnersSorted.length}名 (${stA.shortPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
-          valB: `${stB.collabShortVids.length}本`,
-          subB: stB.shortPartnersSorted.length ? `共演 ${stB.shortPartnersSorted.length}名 (${stB.shortPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
-          diffHtml: renderDiffPillHtml(colShortDiff, `${colShortDiff > 0 ? '+' : ''}${colShortDiff}本`, true, 0.4),
-          actA: stA.collabShortVids.length ? "openArcInsightDrill('short_collab', 'A')" : '',
-          actB: stB.collabShortVids.length ? "openArcInsightDrill('short_collab', 'B')" : ''
+          label: 'Xのみ投稿',
+          valA: `${xOnlyCntA}本`,
+          subA: xOnlyCntA > 0 ? `全${allShortCntA}本中 ${Math.round((xOnlyCntA / allShortCntA) * 100)}%` : '投稿なし',
+          valB: `${xOnlyCntB}本`,
+          subB: xOnlyCntB > 0 ? `全${allShortCntB}本中 ${Math.round((xOnlyCntB / allShortCntB) * 100)}%` : '投稿なし',
+          diffHtml: renderDiffPillHtml(xOnlyDiff, `${xOnlyDiff > 0 ? '+' : ''}${xOnlyDiff}本`, true, 0.4),
+          actA: xOnlyCntA > 0 ? "openArcInsightDrill('short_xonly', 'A')" : '',
+          actB: xOnlyCntB > 0 ? "openArcInsightDrill('short_xonly', 'B')" : ''
         },
         {
           label: '月間ピーク投稿数',
           valA: stA.peakShortMonth.monthIdx >= 0 ? `${stA.peakShortMonth.monthIdx + 1}月 (${stA.peakShortMonth.count}本)` : '-',
-          subA: stA.peakShortMonth.items[0] ? cleanSingleLineField(stA.peakShortMonth.items[0].title || '') : '記録なし',
+          subHtmlA: peakShortSubA.html,
+          subTitleA: peakShortSubA.tooltip,
           valB: stB.peakShortMonth.monthIdx >= 0 ? `${stB.peakShortMonth.monthIdx + 1}月 (${stB.peakShortMonth.count}本)` : '-',
-          subB: stB.peakShortMonth.items[0] ? cleanSingleLineField(stB.peakShortMonth.items[0].title || '') : '記録なし',
+          subHtmlB: peakShortSubB.html,
+          subTitleB: peakShortSubB.tooltip,
           diffHtml: (stA.peakShortMonth.count > 0 || stB.peakShortMonth.count > 0) ? renderDiffPillHtml(peakShortDiff, `${peakShortDiff > 0 ? '+' : ''}${peakShortDiff}本`, true, 0.4) : renderEvenPillHtml('-'),
           actA: stA.peakShortMonth.items.length ? "openArcInsightDrill('short_peak', 'A')" : '',
           actB: stB.peakShortMonth.items.length ? "openArcInsightDrill('short_peak', 'B')" : ''
@@ -1075,7 +1212,7 @@
     }
 
     // =======================================================================
-    // 6. コラボ（collab — Setlist重複除外）
+    // 6. コラボ（collab — 同数同一1位対応 ＆ 名前クリックでその年のコラボ内容モーダル表示）
     // =======================================================================
     const worksCntA = stA.collabWorksRecords.length;
     const worksCntB = stB.collabWorksRecords.length;
@@ -1104,7 +1241,72 @@
       ].filter(Boolean).join(' · ') || '記録なし';
     };
 
-    const previewNames = (arr) => arr.length ? arr.slice(0, 2).map(x => x.name).join('・') + (arr.length > 2 ? ' ほか' : '') : '該当なし';
+    const buildDebutCollabSideHtml = (st, side) => {
+      const list = st.debutCollabPartners || [];
+      const cnt = list.length;
+      const alignCls = side === 'B' ? 'text-right' : 'text-left';
+      if (!cnt) {
+        return `<div class="${alignCls}">
+          <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">0名</div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5">該当なし</div>
+        </div>`;
+      }
+      const namesHtml = list.slice(0, 2).map(x => renderPartnerNameBtnHtml(side, x.name, 'font-semibold text-slate-500')).join('・');
+      const moreHtml = cnt > 2
+        ? ` <button type="button" onclick="openArcInsightDrill('collab_debut', '${side}')" class="arc-ins-name-btn text-slate-400">ほか</button>`
+        : '';
+      return `<div class="${alignCls}">
+        <div><button type="button" onclick="openArcInsightDrill('collab_debut', '${side}')" class="arc-ins-name-btn text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${cnt}名</button></div>
+        <div class="text-[10px] text-slate-400 truncate mt-0.5">${namesHtml}${moreHtml}</div>
+      </div>`;
+    };
+
+    const buildTopCollabPartnerSideHtml = (st, side) => {
+      const sorted = st.collabPartnersSorted || [];
+      const alignCls = side === 'B' ? 'text-right' : 'text-left';
+      if (!sorted.length) {
+        return `<div class="${alignCls}">
+          <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">-</div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5">記録なし</div>
+        </div>`;
+      }
+
+      const maxCnt = sorted[0].count;
+      const topTied = sorted.filter(p => p.count === maxCnt);
+      const isTiedFirst = topTied.length >= 2;
+
+      const shownFirst = topTied.slice(0, 3);
+      const firstNamesHtml = shownFirst
+        .map(p => renderPartnerNameBtnHtml(side, p.name, 'font-bold text-slate-900'))
+        .join('<span class="text-slate-400 font-normal">・</span>');
+      const extraFirstHtml = topTied.length > 3
+        ? ` <button type="button" onclick="openArcInsightDrill('collab_all_partners', '${side}')" class="arc-ins-name-btn text-[11px] font-semibold text-purple-700">他${topTied.length - 3}名</button>`
+        : '';
+
+      // 次点グループ（1位が2名同数なら次は3位、1名なら2位）
+      const nextIdx = topTied.length;
+      let subLineHtml = '-';
+      if (nextIdx < sorted.length) {
+        const nextRank = nextIdx + 1;
+        const nextCnt = sorted[nextIdx].count;
+        const nextTied = sorted.filter(p => p.count === nextCnt);
+        const shownNext = nextTied.slice(0, 2)
+          .map(p => renderPartnerNameBtnHtml(side, p.name, 'font-semibold text-slate-500'))
+          .join('・');
+        const extraNext = nextTied.length > 2 ? ` 他${nextTied.length - 2}名` : '';
+        const tiePrefix = isTiedFirst ? '<span class="font-bold text-purple-700">同一1位</span> · ' : '';
+        subLineHtml = `${tiePrefix}${nextRank}位: ${shownNext}${escapeHtml(extraNext)} (${nextCnt}件)`;
+      } else if (isTiedFirst) {
+        subLineHtml = `<span class="font-bold text-purple-700">同一1位 (${topTied.length}名)</span>`;
+      }
+
+      return `<div class="${alignCls}">
+        <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-snug break-words">
+          ${firstNamesHtml}${extraFirstHtml} <span class="whitespace-nowrap">(${maxCnt}件)</span>
+        </div>
+        <div class="text-[10px] text-slate-400 truncate mt-0.5">${subLineHtml}</div>
+      </div>`;
+    };
 
     const collabRows = [
       {
@@ -1129,23 +1331,15 @@
       },
       {
         label: '初共演の人数',
-        valA: `${debutPartnerCntA}名`,
-        subA: previewNames(stA.debutCollabPartners),
-        valB: `${debutPartnerCntB}名`,
-        subB: previewNames(stB.debutCollabPartners),
-        diffHtml: renderDiffPillHtml(debutPartnerDiff, `${debutPartnerDiff > 0 ? '+' : ''}${debutPartnerDiff}名`, true, 0.4),
-        actA: debutPartnerCntA > 0 ? "openArcInsightDrill('collab_debut', 'A')" : '',
-        actB: debutPartnerCntB > 0 ? "openArcInsightDrill('collab_debut', 'B')" : ''
+        customSideHtmlA: buildDebutCollabSideHtml(stA, 'A'),
+        customSideHtmlB: buildDebutCollabSideHtml(stB, 'B'),
+        diffHtml: renderDiffPillHtml(debutPartnerDiff, `${debutPartnerDiff > 0 ? '+' : ''}${debutPartnerDiff}名`, true, 0.4)
       },
       {
         label: '最多コラボ相手',
-        valA: topPA ? `${topPA.name} (${topPA.count}件)` : '-',
-        subA: stA.collabPartnersSorted[1] ? `2位: ${stA.collabPartnersSorted[1].name} (${stA.collabPartnersSorted[1].count}件)` : '-',
-        valB: topPB ? `${topPB.name} (${topPB.count}件)` : '-',
-        subB: stB.collabPartnersSorted[1] ? `2位: ${stB.collabPartnersSorted[1].name} (${stB.collabPartnersSorted[1].count}件)` : '-',
-        diffHtml: (topPA && topPB) ? renderDiffPillHtml(topDiff, `${topDiff > 0 ? '+' : ''}${topDiff}件`, true, 0.4) : renderEvenPillHtml('-'),
-        actA: topPA ? `jumpExplorerToCollab('${escapeJsAttr(topPA.name)}')` : '',
-        actB: topPB ? `jumpExplorerToCollab('${escapeJsAttr(topPB.name)}')` : ''
+        customSideHtmlA: buildTopCollabPartnerSideHtml(stA, 'A'),
+        customSideHtmlB: buildTopCollabPartnerSideHtml(stB, 'B'),
+        diffHtml: (topPA && topPB) ? renderDiffPillHtml(topDiff, `${topDiff > 0 ? '+' : ''}${topDiff}件`, true, 0.4) : renderEvenPillHtml('-')
       }
     ];
 
@@ -1168,17 +1362,19 @@
       </div>`;
   }
 
-  function openInsightVideoListModal(modalTitle, list, videoKind) {
+  function openInsightVideoListModal(modalTitle, list, videoKind, forceCustomTable = false) {
     const items = Array.isArray(list) ? [...list].sort((a, b) => String(b.sortKey || '').localeCompare(String(a.sortKey || ''))) : [];
-    if (typeof showVideoDetailModal === 'function') {
+    const baseKind = videoKind === 'full' ? 'full' : 'short';
+    if (!forceCustomTable && typeof showVideoDetailModal === 'function') {
       try {
-        showVideoDetailModal(modalTitle, items, videoKind);
+        showVideoDetailModal(modalTitle, items, baseKind);
         const dm = document.getElementById('detailModal');
         if (dm && !dm.classList.contains('hidden')) return;
       } catch (e) {}
     }
     if (typeof openDetailModal !== 'function') return;
-    const isFull = videoKind === 'full';
+    const isFull = baseKind === 'full';
+    const isXOnlyMode = videoKind === 'short_xonly';
     const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
       <table class="detail-modal-table w-full text-left">
         <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
@@ -1186,21 +1382,23 @@
             <th class="py-1.5 px-2.5">投稿日</th>
             <th class="py-1.5 px-2.5">区分</th>
             <th class="py-1.5 px-2.5">タイトル</th>
-            <th class="py-1.5 px-2.5">Music / 共演</th>
+            <th class="py-1.5 px-2.5">Music / 媒体</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           ${items.map(v => {
             const uid = escapeJsAttr(v._uid || '');
-            const badge = isFull ? (v.type || 'Solo') : (v.category === 'Full関連' ? 'Full関連' : 'Shortのみ');
+            const catLbl = isFull ? (v.type || 'Solo') : (v.category === 'Full関連' ? 'Full関連' : 'Shortのみ');
+            const badge = isXOnlyMode ? `Xのみ · ${catLbl}` : catLbl;
             const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : safeSplitPersonList(isFull ? v.vocal : v.collab))
               .filter(p => !isSelfPersonName(p));
             const subParts = [
               v.composer ? `Music: ${cleanSingleLineField(v.composer)}` : '',
+              v.platform ? cleanSingleLineField(v.platform) : '',
               ps.length ? `共演: ${ps.join(', ')}` : ''
             ].filter(Boolean).join(' · ');
             const rowAct = (uid && typeof openSingleVideoModal === 'function')
-              ? `onclick="openSingleVideoModal('${videoKind}', '${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`
+              ? `onclick="openSingleVideoModal('${baseKind}', '${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`
               : '';
             return `<tr ${rowAct}>
               <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(v.dateStr || '').split(' ')[0])}</td>
@@ -1215,7 +1413,113 @@
     openDetailModal(modalTitle, `${items.length}本`, html);
   }
 
-  function openPartnerListModal(modalTitle, list, yA, yB, singleSide = '') {
+  function buildCollabWorkRowOpenAttr(w) {
+    const uid = escapeJsAttr((w && w.uid) || '');
+    if (!uid || !w) return '';
+    if (w.kind === 'stream' && typeof openSingleStreamModal === 'function') {
+      return `onclick="openSingleStreamModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`;
+    }
+    if ((w.kind === 'full' || w.kind === 'short') && typeof openSingleVideoModal === 'function') {
+      return `onclick="openSingleVideoModal('${w.kind}', '${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`;
+    }
+    if (w.kind === 'event' && typeof openSingleEventModal === 'function') {
+      return `onclick="openSingleEventModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`;
+    }
+    if (w.kind === 'release' && typeof openSingleReleaseModal === 'function') {
+      return `onclick="openSingleReleaseModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`;
+    }
+    if (w.kind === 'youtube' && typeof openSingleYoutubeModal === 'function') {
+      return `onclick="openSingleYoutubeModal('${uid}')" class="hover:bg-purple-50/40 cursor-pointer"`;
+    }
+    return '';
+  }
+
+  window.openArcPartnerYearCollabModal = function (side, partnerName, backDrillKind = '', backDrillSide = '') {
+    if (typeof openDetailModal !== 'function') return;
+    const ctx = _insightDrillStore;
+    if (!ctx || !ctx.stA || !ctx.stB) return;
+
+    const pName = cleanSingleLineField(partnerName || '');
+    if (!pName) return;
+    const spanTxt = ctx.effCutoff < 12 ? ` (1〜${ctx.effCutoff}月)` : '';
+
+    let works = [];
+    let modalTitle = '';
+    const showYearCol = side === 'AB';
+
+    if (side === 'AB') {
+      const recA = ctx.stA.collabMap.get(pName);
+      const recB = ctx.stB.collabMap.get(pName);
+      works = [
+        ...((recA && recA.works) || []),
+        ...((recB && recB.works) || [])
+      ].sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+      modalTitle = `${ctx.yA}年・${ctx.yB}年${spanTxt}「${pName}」コラボ一覧`;
+    } else {
+      const st = side === 'B' ? ctx.stB : ctx.stA;
+      const yr = side === 'B' ? ctx.yB : ctx.yA;
+      const rec = st.collabMap.get(pName);
+      works = ((rec && rec.works) || []).slice().sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+      modalTitle = `${yr}年${spanTxt}「${pName}」コラボ一覧`;
+    }
+
+    const catCounts = {};
+    works.forEach(w => {
+      catCounts[w.cat] = (catCounts[w.cat] || 0) + 1;
+    });
+    const breakdownTxt = Object.entries(catCounts).map(([c, n]) => `${c} ${n}`).join(' / ');
+    const countLabel = breakdownTxt ? `計${works.length}件（${breakdownTxt}）` : `${works.length}件`;
+
+    const backBtnHtml = backDrillKind
+      ? `<button type="button" onclick="openArcInsightDrill('${escapeJsAttr(backDrillKind)}', '${escapeJsAttr(backDrillSide || side)}')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer">◀ 一覧に戻る</button>`
+      : '<span></span>';
+
+    const karteBtnHtml = typeof jumpExplorerToCollab === 'function'
+      ? `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(pName)}')" class="px-2.5 py-1 rounded-[3px] border border-slate-200 bg-slate-50 hover:bg-purple-50 text-[10.5px] font-bold text-slate-600 hover:text-purple-700 cursor-pointer">通算コラボカルテを見る ▸</button>`
+      : '';
+
+    const html = `<div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        ${backBtnHtml}
+        ${karteBtnHtml}
+      </div>
+      ${works.length
+        ? `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+            <table class="detail-modal-table w-full text-left">
+              <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+                <tr>
+                  ${showYearCol ? '<th class="py-1.5 px-2.5">年</th>' : ''}
+                  <th class="py-1.5 px-2.5">日付</th>
+                  <th class="py-1.5 px-2.5">形態</th>
+                  <th class="py-1.5 px-2.5">タイトル</th>
+                  <th class="py-1.5 px-2.5">同時共演</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${works.map(w => {
+                  const coPartners = (w.partners || []).filter(p => p !== pName);
+                  const rowSide = w.year === ctx.yB ? 'B' : 'A';
+                  const coHtml = coPartners.length
+                    ? coPartners.map(cp => `<button type="button" onclick="event.stopPropagation(); openArcPartnerYearCollabModal('${rowSide}', '${escapeJsAttr(cp)}', '${escapeJsAttr(backDrillKind)}', '${escapeJsAttr(backDrillSide)}')" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10px] font-bold cursor-pointer">${escapeHtml(cp)}</button>`).join('')
+                    : '<span class="text-slate-300">-</span>';
+                  return `<tr ${buildCollabWorkRowOpenAttr(w)}>
+                    ${showYearCol ? `<td class="py-1.5 px-2.5 font-mono font-bold ${w.year === ctx.yA ? 'text-rose-600' : 'text-sky-600'} whitespace-nowrap">${w.year}年</td>` : ''}
+                    <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(w.dateStr || '').split(' ')[0])}</td>
+                    <td class="py-1.5 px-2.5 font-bold text-purple-700 whitespace-nowrap">${escapeHtml(w.cat)}</td>
+                    <td class="py-1.5 px-2.5 detail-title-cell"><span class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(w.title)}</span></td>
+                    <td class="py-1.5 px-2.5 whitespace-nowrap">${coHtml}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`
+        : '<div class="py-8 text-center text-slate-400">該当するコラボ記録がありません</div>'}
+    </div>`;
+
+    openDetailModal(modalTitle, countLabel, html);
+  };
+
+  function openPartnerListModal(modalTitle, list, yA, yB, singleSide = '', drillKind = '') {
     if (typeof openDetailModal !== 'function') return;
     const isSingle = singleSide === 'A' || singleSide === 'B';
     const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
@@ -1227,21 +1531,29 @@
               ? `<th class="py-1.5 px-2.5 text-center">${singleSide === 'A' ? yA : yB}年</th>`
               : `<th class="py-1.5 px-2.5 text-center">${yA}年</th><th class="py-1.5 px-2.5 text-center">${yB}年</th>`}
             <th class="py-1.5 px-2.5">共演カテゴリ</th>
-            <th class="py-1.5 px-2.5 text-right">カルテ</th>
+            <th class="py-1.5 px-2.5 text-right">内容 / カルテ</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          ${list.map(it => `<tr onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(it.name)}')" class="hover:bg-purple-50/40 cursor-pointer">
-            <td class="py-1.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">
-              ${escapeHtml(it.name)}
-              ${it.isDebut ? '<span class="ml-1.5 px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/80 text-[9.5px] font-bold">初共演</span>' : ''}
-            </td>
-            ${isSingle
-              ? `<td class="py-1.5 px-2.5 text-center font-mono font-bold ${singleSide === 'A' ? 'text-rose-600' : 'text-sky-600'}">${it.count || it.cntA || it.cntB || 0}件</td>`
-              : `<td class="py-1.5 px-2.5 text-center font-mono font-bold text-rose-600">${it.cntA ? `${it.cntA}件` : '-'}</td><td class="py-1.5 px-2.5 text-center font-mono font-bold text-sky-600">${it.cntB ? `${it.cntB}件` : '-'}</td>`}
-            <td class="py-1.5 px-2.5 text-slate-500 text-[11px] whitespace-nowrap">${escapeHtml(Array.from(it.cats || []).join(' · '))}</td>
-            <td class="py-1.5 px-2.5 text-right font-bold text-purple-700 text-[11px] whitespace-nowrap">コラボカルテ ▸</td>
-          </tr>`).join('')}
+          ${list.map(it => {
+            const safeP = escapeJsAttr(it.name);
+            const targetSide = isSingle ? singleSide : 'AB';
+            const backSide = isSingle ? singleSide : 'AB';
+            return `<tr onclick="openArcPartnerYearCollabModal('${targetSide}', '${safeP}', '${escapeJsAttr(drillKind)}', '${backSide}')" class="hover:bg-purple-50/40 cursor-pointer">
+              <td class="py-1.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">
+                ${escapeHtml(it.name)}
+                ${it.isDebut ? '<span class="ml-1.5 px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/80 text-[9.5px] font-bold">初共演</span>' : ''}
+              </td>
+              ${isSingle
+                ? `<td class="py-1.5 px-2.5 text-center font-mono font-bold ${singleSide === 'A' ? 'text-rose-600' : 'text-sky-600'}">${it.count || it.cntA || it.cntB || 0}件</td>`
+                : `<td class="py-1.5 px-2.5 text-center font-mono font-bold text-rose-600">${it.cntA ? `<button type="button" onclick="event.stopPropagation(); openArcPartnerYearCollabModal('A', '${safeP}', '${escapeJsAttr(drillKind)}', 'AB')" class="hover:underline cursor-pointer">${it.cntA}件</button>` : '-'}</td><td class="py-1.5 px-2.5 text-center font-mono font-bold text-sky-600">${it.cntB ? `<button type="button" onclick="event.stopPropagation(); openArcPartnerYearCollabModal('B', '${safeP}', '${escapeJsAttr(drillKind)}', 'AB')" class="hover:underline cursor-pointer">${it.cntB}件</button>` : '-'}</td>`}
+              <td class="py-1.5 px-2.5 text-slate-500 text-[11px] whitespace-nowrap">${escapeHtml(Array.from(it.cats || []).join(' · '))}</td>
+              <td class="py-1.5 px-2.5 text-right whitespace-nowrap">
+                <span class="font-bold text-purple-700 text-[11px] mr-2">内容一覧 ▸</span>
+                <button type="button" onclick="event.stopPropagation(); closeDetailModal(); jumpExplorerToCollab('${safeP}')" class="px-1.5 py-0.5 rounded border border-slate-200 bg-white hover:bg-purple-50 text-[10px] font-semibold text-slate-500 hover:text-purple-700 cursor-pointer">カルテ</button>
+              </td>
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>
     </div>`;
@@ -1317,36 +1629,6 @@
       }
 
     // 4) Full動画
-    } else if (kind === 'full_creators' && typeof openDetailModal === 'function') {
-      const cMap = new Map();
-      (st.fullVids || []).forEach(v => {
-        safeSplitPersonList(v.composer || '').filter(c => c && !/^(-|－)$/.test(c)).forEach(c => {
-          if (!cMap.has(c)) cMap.set(c, []);
-          cMap.get(c).push(cleanSingleLineField(v.title || '(無題)'));
-        });
-      });
-      const rows = Array.from(cMap.entries()).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ja'));
-      const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
-        <table class="detail-modal-table w-full text-left">
-          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr>
-              <th class="py-1.5 px-2.5">Musicクリエイター</th>
-              <th class="py-1.5 px-2.5 text-center">作品数</th>
-              <th class="py-1.5 px-2.5">対象楽曲</th>
-              <th class="py-1.5 px-2.5 text-right">カルテ</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${rows.map(([cName, titles]) => `<tr onclick="closeDetailModal(); jumpExplorerToCreator('${escapeJsAttr(cName)}')" class="hover:bg-purple-50/40 cursor-pointer">
-              <td class="py-1.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(cName)}</td>
-              <td class="py-1.5 px-2.5 text-center font-mono font-bold text-purple-700">${titles.length}本</td>
-              <td class="py-1.5 px-2.5 text-slate-600 text-[11px]">${escapeHtml(titles.join(' / '))}</td>
-              <td class="py-1.5 px-2.5 text-right font-bold text-purple-700 text-[11px] whitespace-nowrap">制作カルテ ▸</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>`;
-      openDetailModal(`${yr}年${spanTxt} Full動画 Musicクリエイター一覧`, `${rows.length}組`, html);
     } else if (kind.startsWith('full_')) {
       const fList =
         kind === 'full_solo' ? st.soloFullVids :
@@ -1362,6 +1644,10 @@
 
     // 5) Short動画
     } else if (kind.startsWith('short_')) {
+      if (kind === 'short_xonly') {
+        openInsightVideoListModal(`${yr}年${spanTxt} Xのみ投稿 Short動画一覧`, st.xOnlyShortVids || [], 'short_xonly', true);
+        return;
+      }
       const sList =
         kind === 'short_only' ? st.shortOnlyVids :
         kind === 'short_fullrel' ? st.shortFullRelVids :
@@ -1373,12 +1659,13 @@
         kind === 'short_fullrel' ? `${yr}年${spanTxt} Full関連 Short動画` :
         kind === 'short_collab' ? `${yr}年${spanTxt} コラボ Short動画` :
         kind === 'short_peak' ? `${yr}年${st.peakShortMonth.monthIdx + 1}月 Short動画` :
-        `${yr}年${spanTxt} Short動画一覧`;
+        `${yr}年${spanTxt} X以外のShort動画一覧`;
       openInsightVideoListModal(sTitle, sList, 'short');
 
     // 6) コラボ
     } else if (kind === 'collab_works' && typeof openDetailModal === 'function') {
       const recs = st.collabWorksRecords || [];
+      const effSide = side === 'B' ? 'B' : 'A';
       const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
         <table class="detail-modal-table w-full text-left">
           <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
@@ -1390,29 +1677,32 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            ${recs.map(w => `<tr>
-              <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(w.dateStr)}</td>
+            ${recs.map(w => `<tr ${buildCollabWorkRowOpenAttr(w)}>
+              <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(String(w.dateStr || '').split(' ')[0])}</td>
               <td class="py-1.5 px-2.5 font-bold text-purple-700 whitespace-nowrap">${escapeHtml(w.cat)}</td>
-              <td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(w.title)}</td>
-              <td class="py-1.5 px-2.5 text-slate-600">${w.partners.map(p => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10.5px] font-bold cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')}</td>
+              <td class="py-1.5 px-2.5 detail-title-cell"><span class="font-bold text-slate-800 detail-title-clamp">${escapeHtml(w.title)}</span></td>
+              <td class="py-1.5 px-2.5 text-slate-600">${w.partners.map(p => `<button type="button" onclick="event.stopPropagation(); openArcPartnerYearCollabModal('${effSide}', '${escapeJsAttr(p)}', 'collab_works', '${effSide}')" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10.5px] font-bold cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')}</td>
             </tr>`).join('')}
           </tbody>
         </table>
       </div>`;
       openDetailModal(`${yr}年${spanTxt} コラボ・共演一覧（Setlist重複除外）`, `${recs.length}件`, html);
     } else if (kind === 'collab_all_partners') {
+      const effSide = side === 'B' ? 'B' : 'A';
       const list = st.collabPartnersSorted.map(rec => ({ ...rec, isDebut: !st.priorCollabs.has(rec.name) }));
-      openPartnerListModal(`${yr}年${spanTxt} 共演相手一覧`, list, ctx.yA, ctx.yB, side);
+      openPartnerListModal(`${yr}年${spanTxt} 共演相手一覧`, list, ctx.yA, ctx.yB, effSide, 'collab_all_partners');
     } else if (kind === 'collab_debut') {
+      const effSide = side === 'B' ? 'B' : 'A';
       const list = st.debutCollabPartners.map(rec => ({ ...rec, isDebut: true }));
-      openPartnerListModal(`${yr}年${spanTxt} 初共演の相手一覧`, list, ctx.yA, ctx.yB, side);
+      openPartnerListModal(`${yr}年${spanTxt} 初共演の相手一覧`, list, ctx.yA, ctx.yB, effSide, 'collab_debut');
     } else if (kind === 'collab_onlyA' || kind === 'collab_shared' || kind === 'collab_onlyB') {
       const cb = ctx.collabs || {};
       const list = kind === 'collab_onlyA' ? (cb.onlyA || []) : (kind === 'collab_onlyB' ? (cb.onlyB || []) : (cb.shared || []));
+      const singleSide = kind === 'collab_onlyA' ? 'A' : (kind === 'collab_onlyB' ? 'B' : '');
       const modalTitle = kind === 'collab_onlyA'
         ? `${ctx.yA}年${spanTxt}のみ共演した相手`
         : (kind === 'collab_onlyB' ? `${ctx.yB}年${spanTxt}のみ共演した相手` : `${ctx.yA}年・${ctx.yB}年 両年とも共演した相手`);
-      openPartnerListModal(modalTitle, list, ctx.yA, ctx.yB, '');
+      openPartnerListModal(modalTitle, list, ctx.yA, ctx.yB, singleSide, kind);
     }
   };
 

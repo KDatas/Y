@@ -2689,3 +2689,25 @@ html.dark .modal-discreet-ext-link:hover {
 main .stream-ext-link-pill {
   display: none !important;
 }
+
+/* 比較インサイト内の個別クリック可能なコラボ相手名リンク（Light / Dark 対応） */
+.arc-ins-name-btn {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.12s ease;
+}
+.arc-ins-name-btn:hover {
+  color: #6d28d9 !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+html.dark .arc-ins-name-btn:hover {
+  color: #d8b4fe !important;
+}
