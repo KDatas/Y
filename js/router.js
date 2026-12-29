@@ -319,7 +319,8 @@
         if (archiveCompareMode === 'cumulative') {
           pairs.push(['mode', 'cumulative']);
         }
-        if (archiveInsightMode && archiveInsightMode !== 'pace') {
+        const curBaseMetric = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? archiveSelectedMetric : 'hours';
+        if (archiveInsightMode && archiveInsightMode !== curBaseMetric && ['hours', 'songs', 'events', 'full', 'short', 'collab'].includes(archiveInsightMode)) {
           pairs.push(['insight', archiveInsightMode]);
         }
         if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof archiveSelectedMetric !== 'undefined') {
@@ -693,7 +694,11 @@
         }
         if (overviewSubMode === 'compare') {
           archiveCompareMode = params.mode === 'cumulative' ? 'cumulative' : 'monthly';
-          archiveInsightMode = (params.insight === 'records' || params.insight === 'repertoire') ? params.insight : 'pace';
+          const legacyInsightMap = { pace: 'hours', records: 'hours', repertoire: 'songs' };
+          const mappedIns = legacyInsightMap[params.insight] || params.insight || '';
+          archiveInsightMode = ['hours', 'songs', 'events', 'full', 'short', 'collab'].includes(mappedIns)
+            ? mappedIns
+            : ((typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) || 'hours');
           radarScaleMode = params.radar === 'all' ? 'all' : 'pair';
         }
         if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof getDefaultStyleModeForCategory === 'function') {

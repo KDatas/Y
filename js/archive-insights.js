@@ -1,11 +1,22 @@
 // =========================================================================
-// 比較インサイト全面再構築 ＆ 歴代推移「年度別サマリー」スクロールなし整列 (v165)
-// - Recordの件数比較を廃止し、他グラフ（レーダー・月別比較・スタイル比較）と重複しない
-//   「1. 密度・テンポ」「2. ピーク・継続」「3. 新規・定着」の3視点へ再設計
+// 年度比較 6分類インサイト ＆ レーダー連動補正 ＆ コラボSetlist重複完全除外 (v183)
+// 1. 比較インサイトをチャートの6分類（配信・歌唱・イベント・Full・Short・コラボ）別に再構築し、チャート選択とも連動
+// 2. 活動バランス（レーダーチャート）の頂点・軸ラベルクリック連動ズレを表示ラベル直接解決により完全解消
+// 3. コラボ形態別棒グラフ（スタイル比較 / 年別スタイル推移）から「歌枠・LIVE」項目を軸ラベル・凡例とも完全削除
 // =========================================================================
-(function bindReconstructedArchiveInsightsAndHistoryFit() {
-  const VALID_INSIGHT_MODES = ['pace', 'records', 'repertoire'];
+(function bindCategoryArchiveInsightsAndHistoryFit() {
+  const INSIGHT_CATEGORY_KEYS = ['hours', 'songs', 'events', 'full', 'short', 'collab'];
+  const LEGACY_MODE_MAP = { pace: 'hours', records: 'hours', repertoire: 'songs' };
   let _insightDrillStore = {};
+
+  function normalizeInsightCategoryKey(rawMode) {
+    const mapped = LEGACY_MODE_MAP[rawMode] || rawMode;
+    if (INSIGHT_CATEGORY_KEYS.includes(mapped)) return mapped;
+    if (typeof archiveSelectedMetric !== 'undefined' && INSIGHT_CATEGORY_KEYS.includes(archiveSelectedMetric)) {
+      return archiveSelectedMetric;
+    }
+    return 'hours';
+  }
 
   function normalizeYearlySummaryTableFit() {
     const wrap = document.getElementById('archiveYearlySummaryTableWrap');
@@ -57,6 +68,19 @@
     return !s || /^(-|－)$/.test(s) || /^(雪見|yukimi|ゆきみ)$/i.test(s);
   }
 
+  function isTokutenkaiEvent(ev) {
+    const tp = String((ev && ev.type) || '').trim();
+    const tt = String((ev && ev.title) || '').trim();
+    return /特典会|お話会|お話し会|チェキ|サイン会|握手|個別トーク/i.test(tp) || (!tp && /特典会|お話し会/.test(tt));
+  }
+
+  function isOnlineEventItem(ev) {
+    const ch = String((ev && ev.channel) || '').trim() ||
+      (typeof classifyEventChannel === 'function' ? classifyEventChannel(ev && ev.title, ev && ev.type) : '');
+    const tp = String((ev && ev.type) || '').trim();
+    return ch === 'オンライン' || /オンライン|online/i.test(tp);
+  }
+
   function formatSecToHMS(sec) {
     const s = Math.max(0, Math.round(Number(sec) || 0));
     const h = Math.floor(s / 3600);
@@ -73,9 +97,13 @@
     return `${m}m`;
   }
 
+  function renderEvenPillHtml(txt = '±0') {
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold cmp-diff-even">${escapeHtml(txt)}</span>`;
+  }
+
   function renderDiffPillHtml(diffVal, formattedText, higherIsUp = true, neutralThreshold = 0.001) {
     if (!Number.isFinite(diffVal) || Math.abs(diffVal) <= neutralThreshold) {
-      return `<span class="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold cmp-diff-even">±0</span>`;
+      return renderEvenPillHtml('±0');
     }
     const isUp = higherIsUp ? diffVal > 0 : diffVal < 0;
     const cls = isUp ? 'cmp-diff-up' : 'cmp-diff-down';
@@ -97,6 +125,23 @@
     return Math.max(1, Math.floor((effEnd - start) / 86400000) + 1);
   }
 
+  function findPeakMonthInfo(byMonthLists, capM) {
+    let bestIdx = -1;
+    let bestCnt = 0;
+    for (let m = 0; m < capM; m++) {
+      const cnt = (byMonthLists[m] || []).length;
+      if (cnt > bestCnt) {
+        bestCnt = cnt;
+        bestIdx = m;
+      }
+    }
+    return {
+      monthIdx: bestIdx,
+      count: bestCnt,
+      items: bestIdx >= 0 ? byMonthLists[bestIdx] : []
+    };
+  }
+
   function collectYearAnalytics(yearNum, cutoffM) {
     const y = Number(yearNum);
     const capM = (cutoffM && cutoffM >= 1 && cutoffM <= 11) ? Number(cutoffM) : 12;
@@ -106,18 +151,13 @@
 
     const elapsedDays = computeElapsedDaysForYear(y, capM);
 
+    // -----------------------------------------------------------------------
     // 1) 配信（連結枠 linkId を統合して1枠単位の実態を算出）
+    // -----------------------------------------------------------------------
     const rawStreams = (appData.streams || []).filter(s => inPeriod(s) && !s.isError);
     const linkedGroups = new Map();
     const effectiveStreams = [];
     const streamDaysSet = new Set();
-    const dayActivityCount = {};
-    const addDayAct = (m, d) => {
-      if (!m || !d) return;
-      const k = toDateKey(m, d);
-      dayActivityCount[k] = (dayActivityCount[k] || 0) + 1;
-    };
-
     const byMonthSec = new Array(12).fill(0);
     const byMonthCount = new Array(12).fill(0);
     const byMonthDays = Array.from({ length: 12 }, () => new Set());
@@ -139,7 +179,6 @@
           linkedGroups.set(lid, grp);
           effectiveStreams.push(grp);
           byMonthCount[mIdx] += 1;
-          addDayAct(s.month, s.day);
         } else {
           const grp = linkedGroups.get(lid);
           grp.totalSec += sec;
@@ -151,7 +190,6 @@
       } else {
         effectiveStreams.push({ primary: s, totalSec: sec, members: [s] });
         byMonthCount[mIdx] += 1;
-        addDayAct(s.month, s.day);
       }
     });
 
@@ -159,94 +197,50 @@
     const effStreamCnt = effectiveStreams.length;
     const avgStreamSec = effStreamCnt > 0 ? totalStreamSec / effStreamCnt : 0;
     const streamsPerWeek = (effStreamCnt / Math.max(1, elapsedDays)) * 7;
+    const streamDaysCount = streamDaysSet.size;
+    const streamDayRate = (streamDaysCount / Math.max(1, elapsedDays)) * 100;
 
-    // 最長配信枠
     let longestStream = null;
     effectiveStreams.forEach(g => {
-      if (!longestStream || g.totalSec > longestStream.totalSec) {
-        longestStream = g;
-      }
+      if (!longestStream || g.totalSec > longestStream.totalSec) longestStream = g;
     });
 
-    // 最長連続配信日数（ストリーク）
     const sortedStreamDates = Array.from(streamDaysSet).sort();
-    let bestStreakLen = 0;
-    let bestStreakStart = '';
-    let bestStreakEnd = '';
+    let bestStreakLen = 0, bestStreakStart = '', bestStreakEnd = '';
     if (sortedStreamDates.length > 0) {
-      let curStart = sortedStreamDates[0];
-      let curPrev = sortedStreamDates[0];
-      let curLen = 1;
+      let curStart = sortedStreamDates[0], curPrev = sortedStreamDates[0], curLen = 1;
       for (let i = 1; i < sortedStreamDates.length; i++) {
-        const dPrev = new Date(curPrev + 'T00:00:00');
-        const dCur = new Date(sortedStreamDates[i] + 'T00:00:00');
-        const diffD = Math.round((dCur - dPrev) / 86400000);
+        const diffD = Math.round((new Date(sortedStreamDates[i] + 'T00:00:00') - new Date(curPrev + 'T00:00:00')) / 86400000);
         if (diffD === 1) {
           curLen += 1;
           curPrev = sortedStreamDates[i];
         } else {
-          if (curLen > bestStreakLen) {
-            bestStreakLen = curLen;
-            bestStreakStart = curStart;
-            bestStreakEnd = curPrev;
-          }
-          curStart = sortedStreamDates[i];
-          curPrev = sortedStreamDates[i];
-          curLen = 1;
+          if (curLen > bestStreakLen) { bestStreakLen = curLen; bestStreakStart = curStart; bestStreakEnd = curPrev; }
+          curStart = sortedStreamDates[i]; curPrev = sortedStreamDates[i]; curLen = 1;
         }
       }
-      if (curLen > bestStreakLen) {
-        bestStreakLen = curLen;
-        bestStreakStart = curStart;
-        bestStreakEnd = curPrev;
-      }
+      if (curLen > bestStreakLen) { bestStreakLen = curLen; bestStreakStart = curStart; bestStreakEnd = curPrev; }
     }
     const streakStreams = bestStreakLen > 0
-      ? rawStreams.filter(s => {
-          const dk = toDateKey(s.month, s.day);
-          return dk >= bestStreakStart && dk <= bestStreakEnd;
-        })
+      ? rawStreams.filter(s => { const dk = toDateKey(s.month, s.day); return dk >= bestStreakStart && dk <= bestStreakEnd; })
       : [];
 
-    // 月間ピーク稼働（最多配信時間月）
-    let peakMonthIdx = -1;
-    let peakMonthSec = 0;
+    let peakMonthIdx = -1, peakMonthSec = 0;
     for (let m = 0; m < capM; m++) {
-      if (byMonthSec[m] > peakMonthSec) {
-        peakMonthSec = byMonthSec[m];
-        peakMonthIdx = m;
-      }
+      if (byMonthSec[m] > peakMonthSec) { peakMonthSec = byMonthSec[m]; peakMonthIdx = m; }
     }
 
-    // 2) 動画（Full + Short）・イベント・リリース（Recordや備考は比較指標に含めない）
-    const fullVids = (appData.fullVideos || []).filter(v => inPeriod(v) && !(typeof isFullVideoExcluded === 'function' ? isFullVideoExcluded(v) : !!v.isExcluded));
-    const shortVids = (appData.shortVideos || []).filter(v => inPeriod(v) && !v.isExcluded);
-    const events = (appData.events || []).filter(e => inPeriod(e) && !e.isExcluded);
-    const releases = (appData.releases || []).filter(rel => inPeriod(rel) && !rel.isExcluded);
-    const ytVids = (appData.youtubeVideos || []).filter(v => inPeriod(v) && !v.isExcluded);
-
-    fullVids.forEach(v => addDayAct(v.month, v.day));
-    shortVids.forEach(v => addDayAct(v.month, v.day));
-    events.forEach(e => addDayAct(e.month, e.day));
-    releases.forEach(r => addDayAct(r.month, r.day));
-
-    const activeDaysCount = Object.keys(dayActivityCount).length;
-    const activeDayRate = (activeDaysCount / Math.max(1, elapsedDays)) * 100;
-    const multiActDaysCount = Object.values(dayActivityCount).filter(cnt => cnt >= 2).length;
-    const maxActsInOneDay = Object.values(dayActivityCount).reduce((mx, c) => Math.max(mx, c), 0);
-
-    const totalMainVideos = fullVids.length + shortVids.length;
-    const videoIntervalDays = totalMainVideos > 0 ? (elapsedDays / totalMainVideos) : null;
-    const fullIntervalDays = fullVids.length > 0 ? (elapsedDays / fullVids.length) : null;
-
-    // 3) セットリスト（歌枠1枠平均・1枠最多歌唱・ユニークレパートリー）
+    // -----------------------------------------------------------------------
+    // 2) セットリスト・歌唱曲数（歌枠 / LIVE）
+    // -----------------------------------------------------------------------
     const rawSetlist = (appData.setlist || []).filter(r => inPeriod(r));
     const validSetlist = rawSetlist.filter(r => !(typeof isSetlistRowExcluded === 'function' ? isSetlistRowExcluded(r) : (r.isExcluded || r.isNotSung)));
     const hasSetlistRecord = validSetlist.length > 0;
 
     const streamSessionsMap = new Map();
+    const liveSessionsMap = new Map();
     const allSessionsMap = new Map();
-    const uniqueSongsMap = new Map(); // crossKey -> { title, rows }
+    const uniqueSongsMap = new Map();
 
     validSetlist.forEach(r => {
       const tp = typeof normalizeSetlistType === 'function' ? normalizeSetlistType(r.type || '歌枠') : String(r.type || '歌枠').trim();
@@ -265,6 +259,9 @@
       if (isStreamScope) {
         if (!streamSessionsMap.has(sessKey)) streamSessionsMap.set(sessKey, []);
         streamSessionsMap.get(sessKey).push(r);
+      } else {
+        if (!liveSessionsMap.has(sessKey)) liveSessionsMap.set(sessKey, []);
+        liveSessionsMap.get(sessKey).push(r);
       }
 
       const songClean = cleanSingleLineField(r.title || '');
@@ -279,14 +276,15 @@
     const singStreamSongsCnt = Array.from(streamSessionsMap.values()).reduce((a, arr) => a + arr.length, 0);
     const avgSongsPerSingingStream = singSessionCnt > 0 ? (singStreamSongsCnt / singSessionCnt) : null;
 
+    const liveSessionCnt = liveSessionsMap.size;
+    const liveSongsRows = Array.from(liveSessionsMap.values()).flat();
+    const liveSongsCnt = liveSongsRows.length;
+
     let maxSongsSession = null;
     allSessionsMap.forEach(sess => {
-      if (!maxSongsSession || sess.rows.length > maxSongsSession.rows.length) {
-        maxSongsSession = sess;
-      }
+      if (!maxSongsSession || sess.rows.length > maxSongsSession.rows.length) maxSongsSession = sess;
     });
 
-    // 過去年（< y）に一度でも歌われた曲キー集合（初披露曲カウント用）
     const priorSongKeys = new Set();
     (appData.setlist || []).forEach(r => {
       if (!r || Number(r.year) >= y) return;
@@ -297,12 +295,128 @@
       if (ck) priorSongKeys.add(ck);
     });
 
-    // 4) 全活動横断の共演者マップ（name -> { name, count, cats: Set }）＆ 初共演判定用の過去共演者集合
+    const debutSongRows = [];
+    let debutSongCount = 0;
+    uniqueSongsMap.forEach((v, k) => {
+      if (!priorSongKeys.has(k)) {
+        debutSongCount += 1;
+        debutSongRows.push(...v.rows);
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // 3) イベント（Event）
+    // -----------------------------------------------------------------------
+    const events = (appData.events || []).filter(e => inPeriod(e) && !e.isExcluded);
+    const mainStageEvents = events.filter(e => !isTokutenkaiEvent(e));
+    const tokutenEvents = events.filter(e => isTokutenkaiEvent(e));
+    const onlineEvents = events.filter(e => isOnlineEventItem(e));
+    const realEvents = events.filter(e => !isOnlineEventItem(e));
+    const collabEvents = [];
+    const eventPartnerCounts = {};
+    const byMonthEvents = Array.from({ length: 12 }, () => []);
+
+    events.forEach(e => {
+      const mIdx = Math.max(0, Math.min(11, (Number(e.month) || 1) - 1));
+      byMonthEvents[mIdx].push(e);
+      const ps = typeof getEventCollabPartners === 'function'
+        ? getEventCollabPartners(e)
+        : splitPersonNames(e.collab || '').filter(n => !isSelfPersonName(n));
+      const cleanPs = ps.map(p => cleanSingleLineField(p)).filter(p => !isSelfPersonName(p));
+      if (cleanPs.length > 0) {
+        collabEvents.push(e);
+        cleanPs.forEach(p => { eventPartnerCounts[p] = (eventPartnerCounts[p] || 0) + 1; });
+      }
+    });
+    const eventPartnersSorted = Object.entries(eventPartnerCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+    const peakEventMonth = findPeakMonthInfo(byMonthEvents, capM);
+
+    // -----------------------------------------------------------------------
+    // 4) Full動画（Song）
+    // -----------------------------------------------------------------------
+    const fullVids = (appData.fullVideos || []).filter(v => inPeriod(v) && !(typeof isFullVideoExcluded === 'function' ? isFullVideoExcluded(v) : !!v.isExcluded));
+    const fullIntervalDays = fullVids.length > 0 ? (elapsedDays / fullVids.length) : null;
+    const soloFullVids = [];
+    const collabFullVids = [];
+    const origFullVids = [];
+    const fullPartnerCounts = {};
+    const fullComposerCounts = {};
+    const fullMixerCounts = {};
+    const byMonthFull = Array.from({ length: 12 }, () => []);
+
+    fullVids.forEach(v => {
+      const mIdx = Math.max(0, Math.min(11, (Number(v.month) || 1) - 1));
+      byMonthFull[mIdx].push(v);
+      const tp = String(v.type || 'Solo').trim();
+      const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.vocal || ''))
+        .map(p => cleanSingleLineField(p)).filter(p => !isSelfPersonName(p));
+      if (/original|オリジナル/i.test(tp)) origFullVids.push(v);
+      if (ps.length > 0 || /collab|コラボ/i.test(tp)) {
+        collabFullVids.push(v);
+        ps.forEach(p => { fullPartnerCounts[p] = (fullPartnerCounts[p] || 0) + 1; });
+      } else {
+        soloFullVids.push(v);
+      }
+      splitPersonNames(v.composer || '').map(p => cleanSingleLineField(p)).filter(p => p && !/^(-|－)$/.test(p)).forEach(c => {
+        fullComposerCounts[c] = (fullComposerCounts[c] || 0) + 1;
+      });
+      splitPersonNames(v.mix || '').map(p => cleanSingleLineField(p)).filter(p => p && !/^(-|－)$/.test(p)).forEach(c => {
+        fullMixerCounts[c] = (fullMixerCounts[c] || 0) + 1;
+      });
+    });
+    const fullPartnersSorted = Object.entries(fullPartnerCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+    const fullComposersSorted = Object.entries(fullComposerCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+    const fullMixersSorted = Object.entries(fullMixerCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+    const peakFullMonth = findPeakMonthInfo(byMonthFull, capM);
+
+    // -----------------------------------------------------------------------
+    // 5) Short動画（Short）
+    // -----------------------------------------------------------------------
+    const shortVids = (appData.shortVideos || []).filter(v => inPeriod(v) && !v.isExcluded);
+    const shortIntervalDays = shortVids.length > 0 ? (elapsedDays / shortVids.length) : null;
+    const shortOnlyVids = shortVids.filter(v => v.category !== 'Full関連');
+    const shortFullRelVids = shortVids.filter(v => v.category === 'Full関連');
+    const collabShortVids = [];
+    const shortPartnerCounts = {};
+    const byMonthShort = Array.from({ length: 12 }, () => []);
+
+    shortVids.forEach(v => {
+      const mIdx = Math.max(0, Math.min(11, (Number(v.month) || 1) - 1));
+      byMonthShort[mIdx].push(v);
+      const ps = (typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.collab || ''))
+        .map(p => cleanSingleLineField(p)).filter(p => !isSelfPersonName(p));
+      if (ps.length > 0) {
+        collabShortVids.push(v);
+        ps.forEach(p => { shortPartnerCounts[p] = (shortPartnerCounts[p] || 0) + 1; });
+      }
+    });
+    const shortPartnersSorted = Object.entries(shortPartnerCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+    const peakShortMonth = findPeakMonthInfo(byMonthShort, capM);
+
+    // -----------------------------------------------------------------------
+    // 6) コラボ（Setlist重複除外：配信・Full・Short・イベント・Release・YouTube）
+    // -----------------------------------------------------------------------
+    const releases = (appData.releases || []).filter(rel => inPeriod(rel) && !rel.isExcluded);
+    const ytVids = (appData.youtubeVideos || []).filter(v => inPeriod(v) && !v.isExcluded);
+
     const collabMap = new Map();
-    const registerCollab = (rawNamesArr, catLabel) => {
-      (rawNamesArr || []).forEach(rawN => {
-        const n = cleanSingleLineField(rawN);
-        if (isSelfPersonName(n)) return;
+    const collabWorksRecords = []; // { dateStr, sortKey, cat, title, partners }
+    const collabByCatCnt = { stream: 0, video: 0, event: 0, release: 0, youtube: 0 };
+
+    const registerCollabWork = (rawNamesArr, catLabel, bucketKey, workMeta) => {
+      const cleanPs = Array.from(new Set(
+        (rawNamesArr || []).map(rawN => cleanSingleLineField(rawN)).filter(n => !isSelfPersonName(n))
+      ));
+      if (!cleanPs.length) return;
+      collabByCatCnt[bucketKey] = (collabByCatCnt[bucketKey] || 0) + 1;
+      collabWorksRecords.push({
+        dateStr: workMeta.dateStr || '',
+        sortKey: String(workMeta.sortKey || ''),
+        cat: catLabel,
+        title: cleanSingleLineField(workMeta.title || '(無題)'),
+        partners: cleanPs
+      });
+      cleanPs.forEach(n => {
         if (!collabMap.has(n)) collabMap.set(n, { name: n, count: 0, cats: new Set() });
         const rec = collabMap.get(n);
         rec.count += 1;
@@ -312,14 +426,30 @@
 
     effectiveStreams.forEach(g => {
       const ps = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(g.primary) : splitPersonNames(g.primary.collab || '');
-      registerCollab(ps, '配信');
+      registerCollabWork(ps, '配信', 'stream', g.primary);
     });
-    fullVids.forEach(v => registerCollab(typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.vocal || ''), 'Full'));
-    shortVids.forEach(v => registerCollab(typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.collab || ''), 'Short'));
-    events.forEach(e => registerCollab(typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : splitPersonNames(e.collab || ''), 'イベント'));
-    releases.forEach(rel => registerCollab(typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [], 'Release'));
-    ytVids.forEach(v => registerCollab(typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || ''), 'YouTube'));
-    // Setlist のコラボは配信（歌枠）やイベント（Live）と重複するため年度比較では集計しない
+    fullVids.forEach(v => {
+      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.vocal || '');
+      registerCollabWork(ps, 'Full', 'video', v);
+    });
+    shortVids.forEach(v => {
+      const ps = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitPersonNames(v.collab || '');
+      registerCollabWork(ps, 'Short', 'video', v);
+    });
+    events.forEach(e => {
+      const ps = typeof getEventCollabPartners === 'function' ? getEventCollabPartners(e) : splitPersonNames(e.collab || '');
+      registerCollabWork(ps, 'イベント', 'event', e);
+    });
+    releases.forEach(rel => {
+      const ps = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : [];
+      registerCollabWork(ps, 'Release', 'release', rel);
+    });
+    ytVids.forEach(v => {
+      const ps = typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || '');
+      registerCollabWork(ps, 'YouTube', 'youtube', v);
+    });
+
+    collabWorksRecords.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
 
     const priorCollabs = new Set();
     const addPriorNames = (arr) => (arr || []).forEach(n => { const c = cleanSingleLineField(n); if (!isSelfPersonName(c)) priorCollabs.add(c); });
@@ -330,29 +460,22 @@
     (appData.releases || []).forEach(rel => { if (rel && Number(rel.year) < y && !rel.isExcluded) addPriorNames(typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(rel) : []); });
     (appData.youtubeVideos || []).forEach(v => { if (v && Number(v.year) < y && !v.isExcluded) addPriorNames(typeof getYoutubeCollabPartners === 'function' ? getYoutubeCollabPartners(v) : splitPersonNames(v.collab || '')); });
 
+    const collabPartnersSorted = Array.from(collabMap.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+    const debutCollabPartners = collabPartnersSorted.filter(rec => !priorCollabs.has(rec.name));
+
     return {
       year: y,
       capM,
       elapsedDays,
+      toMD,
+      // 1) 配信
       rawStreams,
       effStreamCnt,
       totalStreamSec,
       avgStreamSec,
       streamsPerWeek,
-      activeDaysCount,
-      activeDayRate,
-      multiActDaysCount,
-      maxActsInOneDay,
-      fullVids,
-      shortVids,
-      totalMainVideos,
-      videoIntervalDays,
-      fullIntervalDays,
-      rawSetlist,
-      validSetlist,
-      hasSetlistRecord,
-      singSessionCnt,
-      avgSongsPerSingingStream,
+      streamDaysCount,
+      streamDayRate,
       longestStream,
       bestStreakLen,
       bestStreakStart,
@@ -363,23 +486,89 @@
       peakMonthCount: peakMonthIdx >= 0 ? byMonthCount[peakMonthIdx] : 0,
       peakMonthDays: peakMonthIdx >= 0 ? byMonthDays[peakMonthIdx].size : 0,
       peakMonthStreams: peakMonthIdx >= 0 ? byMonthStreams[peakMonthIdx] : [],
+      // 2) 歌唱
+      rawSetlist,
+      validSetlist,
+      hasSetlistRecord,
+      singSessionCnt,
+      singStreamSongsCnt,
+      avgSongsPerSingingStream,
+      liveSessionCnt,
+      liveSongsRows,
+      liveSongsCnt,
       maxSongsSession,
       uniqueSongsMap,
       priorSongKeys,
+      debutSongCount,
+      debutSongRows,
+      // 3) イベント
+      events,
+      mainStageEvents,
+      tokutenEvents,
+      onlineEvents,
+      realEvents,
+      collabEvents,
+      eventPartnersSorted,
+      peakEventMonth,
+      // 4) Full動画
+      fullVids,
+      fullIntervalDays,
+      soloFullVids,
+      collabFullVids,
+      origFullVids,
+      fullPartnersSorted,
+      fullComposersSorted,
+      fullMixersSorted,
+      peakFullMonth,
+      // 5) Short動画
+      shortVids,
+      shortIntervalDays,
+      shortOnlyVids,
+      shortFullRelVids,
+      collabShortVids,
+      shortPartnersSorted,
+      peakShortMonth,
+      // 6) コラボ
       collabMap,
-      priorCollabs,
-      toMD
+      collabPartnersSorted,
+      debutCollabPartners,
+      collabWorksRecords,
+      collabByCatCnt,
+      priorCollabs
     };
   }
 
   function syncInsightModeButtonsUI() {
-    if (!VALID_INSIGHT_MODES.includes(archiveInsightMode)) {
-      archiveInsightMode = 'pace';
-    }
-    VALID_INSIGHT_MODES.forEach(m => {
-      const btn = document.getElementById(`arcInsightBtn-${m}`);
-      if (btn) btn.className = archiveInsightMode === m ? 'seg-sm-on' : 'seg-sm-off';
+    archiveInsightMode = normalizeInsightCategoryKey(typeof archiveInsightMode !== 'undefined' ? archiveInsightMode : '');
+    INSIGHT_CATEGORY_KEYS.forEach(k => {
+      const btn = document.getElementById(`arcInsightBtn-${k}`);
+      if (btn) btn.className = archiveInsightMode === k ? 'seg-sm-on' : 'seg-sm-off';
     });
+  }
+
+  function renderDuelRowsHtml(rows) {
+    return `<div class="pt-0.5">
+      ${rows.map(r => `
+        <div class="arc-ins-row grid grid-cols-12 items-center gap-1">
+          <div class="col-span-4 min-w-0">
+            <button type="button" ${r.actA ? `onclick="${r.actA}"` : 'disabled'} class="arc-ins-side-btn text-left w-full ${r.actA ? 'cursor-pointer' : 'cursor-default'}">
+              <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valA)}</div>
+              <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(r.subA || '')}">${escapeHtml(r.subA || '')}</div>
+            </button>
+          </div>
+          <div class="col-span-4 text-center flex flex-col items-center justify-center gap-0.5">
+            <span class="text-[10.5px] font-bold text-slate-500 leading-tight">${escapeHtml(r.label)}</span>
+            ${r.diffHtml}
+          </div>
+          <div class="col-span-4 min-w-0 text-right">
+            <button type="button" ${r.actB ? `onclick="${r.actB}"` : 'disabled'} class="arc-ins-side-btn text-right w-full ${r.actB ? 'cursor-pointer' : 'cursor-default'}">
+              <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valB)}</div>
+              <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(r.subB || '')}">${escapeHtml(r.subB || '')}</div>
+            </button>
+          </div>
+        </div>
+      `).join('')}
+    </div>`;
   }
 
   function renderReconstructedArchiveInsightPanel() {
@@ -391,9 +580,7 @@
     const selB = document.getElementById('cmpYearB');
     const yA = Number(selA && selA.value);
     const yB = Number(selB && selB.value);
-    if (!Number.isFinite(yA) || !Number.isFinite(yB) || yA < 2000 || yB < 2000) {
-      return;
-    }
+    if (!Number.isFinite(yA) || !Number.isFinite(yB) || yA < 2000 || yB < 2000) return;
 
     const effCutoff = (typeof fairCompareEnabled !== 'undefined' && fairCompareEnabled && typeof getEffectiveFairCompareCutoffMonth === 'function')
       ? (getEffectiveFairCompareCutoffMonth('archive') || 12)
@@ -401,7 +588,45 @@
 
     const stA = collectYearAnalytics(yA, effCutoff);
     const stB = collectYearAnalytics(yB, effCutoff);
-    _insightDrillStore = { stA, stB, yA, yB, effCutoff };
+
+    // 共通の重なり集計（歌唱曲・コラボ相手）
+    const songsOnlyA = [], songsShared = [], songsOnlyB = [];
+    stA.uniqueSongsMap.forEach((v, k) => {
+      if (stB.uniqueSongsMap.has(k)) songsShared.push([...v.rows, ...stB.uniqueSongsMap.get(k).rows]);
+      else songsOnlyA.push(...v.rows);
+    });
+    stB.uniqueSongsMap.forEach((v, k) => {
+      if (!stA.uniqueSongsMap.has(k)) songsOnlyB.push(...v.rows);
+    });
+    const cntSongOnlyA = Array.from(stA.uniqueSongsMap.keys()).filter(k => !stB.uniqueSongsMap.has(k)).length;
+    const cntSongShared = songsShared.length;
+    const cntSongOnlyB = Array.from(stB.uniqueSongsMap.keys()).filter(k => !stA.uniqueSongsMap.has(k)).length;
+    const unionSongs = cntSongOnlyA + cntSongShared + cntSongOnlyB;
+    const songOverlapPct = unionSongs > 0 ? Math.round((cntSongShared / unionSongs) * 100) : 0;
+
+    const collabOnlyA = [], collabShared = [], collabOnlyB = [];
+    stA.collabMap.forEach((recA, name) => {
+      if (stB.collabMap.has(name)) {
+        const recB = stB.collabMap.get(name);
+        collabShared.push({ name, cntA: recA.count, cntB: recB.count, cats: new Set([...recA.cats, ...recB.cats]) });
+      } else {
+        collabOnlyA.push({ name, cntA: recA.count, cntB: 0, isDebut: !stA.priorCollabs.has(name), cats: recA.cats });
+      }
+    });
+    stB.collabMap.forEach((recB, name) => {
+      if (!stA.collabMap.has(name)) {
+        collabOnlyB.push({ name, cntA: 0, cntB: recB.count, isDebut: !stB.priorCollabs.has(name), cats: recB.cats });
+      }
+    });
+    collabOnlyA.sort((a, b) => b.cntA - a.cntA || a.name.localeCompare(b.name, 'ja'));
+    collabShared.sort((a, b) => (b.cntA + b.cntB) - (a.cntA + a.cntB) || a.name.localeCompare(b.name, 'ja'));
+    collabOnlyB.sort((a, b) => b.cntB - a.cntB || a.name.localeCompare(b.name, 'ja'));
+
+    _insightDrillStore = {
+      stA, stB, yA, yB, effCutoff,
+      songsRows: { onlyA: songsOnlyA, shared: songsShared.flat(), onlyB: songsOnlyB },
+      collabs: { onlyA: collabOnlyA, shared: collabShared, onlyB: collabOnlyB }
+    };
 
     const spanBadgeHtml = effCutoff < 12
       ? `<span class="px-1.5 py-0.5 rounded-[2px] bg-purple-50 text-purple-700 font-mono text-[10px] font-bold">1〜${effCutoff}月 同月時点</span>`
@@ -414,136 +639,26 @@
         <span class="font-bold text-sky-600">${yB}年</span>
       </div>`;
 
-    // -----------------------------------------------------------------------
-    // モード1：密度・テンポ（合計値と重複しない比率・平均・間隔の比較）
-    // -----------------------------------------------------------------------
-    if (archiveInsightMode === 'pace') {
-      const rateDiff = stA.activeDayRate - stB.activeDayRate;
-      const freqA = stA.activeDaysCount > 0 ? `${(stA.elapsedDays / stA.activeDaysCount).toFixed(1)}日に1日` : '-';
-      const freqB = stB.activeDaysCount > 0 ? `${(stB.elapsedDays / stB.activeDaysCount).toFixed(1)}日に1日` : '-';
+    const mode = archiveInsightMode;
+
+    // =======================================================================
+    // 1. 配信（hours）
+    // =======================================================================
+    if (mode === 'hours') {
+      const dayDiff = stA.streamDaysCount - stB.streamDaysCount;
+      const freqA = stA.streamDaysCount > 0 ? `${(stA.elapsedDays / stA.streamDaysCount).toFixed(1)}日に1日` : '記録なし';
+      const freqB = stB.streamDaysCount > 0 ? `${(stB.elapsedDays / stB.streamDaysCount).toFixed(1)}日に1日` : '記録なし';
 
       const avgSecDiff = stA.avgStreamSec - stB.avgStreamSec;
       const absSecDiff = Math.round(Math.abs(avgSecDiff));
-      const secDiffSign = avgSecDiff > 0 ? '+' : '-';
-      const secDiffTxt = absSecDiff >= 3600
-        ? `${secDiffSign}${Math.floor(absSecDiff / 3600)}h${String(Math.floor((absSecDiff % 3600) / 60)).padStart(2, '0')}m`
-        : `${secDiffSign}${Math.floor(absSecDiff / 60)}m${String(absSecDiff % 60).padStart(2, '0')}s`;
+      const secSign = avgSecDiff > 0 ? '+' : '-';
+      const avgDiffTxt = absSecDiff >= 3600
+        ? `${secSign}${Math.floor(absSecDiff / 3600)}h${String(Math.floor((absSecDiff % 3600) / 60)).padStart(2, '0')}m`
+        : `${secSign}${Math.floor(absSecDiff / 60)}m${String(absSecDiff % 60).padStart(2, '0')}s`;
 
-      let vidDiffHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold cmp-diff-even">-</span>';
-      if (stA.videoIntervalDays !== null && stB.videoIntervalDays !== null) {
-        const ivDiff = stA.videoIntervalDays - stB.videoIntervalDays;
-        const ivTxt = ivDiff < 0 ? `${Math.abs(ivDiff).toFixed(1)}日短縮` : `+${ivDiff.toFixed(1)}日`;
-        vidDiffHtml = renderDiffPillHtml(ivDiff, ivTxt, false, 0.08);
-      }
-
-      let singDiffHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold cmp-diff-even">-</span>';
-      if (stA.avgSongsPerSingingStream !== null && stB.avgSongsPerSingingStream !== null) {
-        const sgDiff = stA.avgSongsPerSingingStream - stB.avgSongsPerSingingStream;
-        singDiffHtml = renderDiffPillHtml(sgDiff, `${sgDiff > 0 ? '+' : ''}${sgDiff.toFixed(1)}曲`, true, 0.08);
-      }
-
-      const multiRateA = stA.activeDaysCount > 0 ? ((stA.multiActDaysCount / stA.activeDaysCount) * 100).toFixed(0) : '0';
-      const multiRateB = stB.activeDaysCount > 0 ? ((stB.multiActDaysCount / stB.activeDaysCount) * 100).toFixed(0) : '0';
-      const multiDiff = stA.multiActDaysCount - stB.multiActDaysCount;
-
-      const rows = [
-        {
-          label: '稼働日カバー率',
-          valA: `${stA.activeDayRate.toFixed(1)}%`,
-          subA: `${stA.activeDaysCount}日 (${freqA})`,
-          valB: `${stB.activeDayRate.toFixed(1)}%`,
-          subB: `${stB.activeDaysCount}日 (${freqB})`,
-          diffHtml: renderDiffPillHtml(rateDiff, `${rateDiff > 0 ? '+' : ''}${rateDiff.toFixed(1)}pt`, true, 0.08),
-          actA: "openArcInsightDrill('all_streams', 'A')",
-          actB: "openArcInsightDrill('all_streams', 'B')"
-        },
-        {
-          label: '1枠平均配信時間',
-          valA: stA.effStreamCnt > 0 ? formatSecToHMS(stA.avgStreamSec) : '-',
-          subA: `週平均 ${stA.streamsPerWeek.toFixed(1)}枠`,
-          valB: stB.effStreamCnt > 0 ? formatSecToHMS(stB.avgStreamSec) : '-',
-          subB: `週平均 ${stB.streamsPerWeek.toFixed(1)}枠`,
-          diffHtml: (stA.effStreamCnt > 0 && stB.effStreamCnt > 0) ? renderDiffPillHtml(avgSecDiff, secDiffTxt, true, 30) : '<span class="cmp-diff-even px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold">-</span>',
-          actA: "openArcInsightDrill('all_streams', 'A')",
-          actB: "openArcInsightDrill('all_streams', 'B')"
-        },
-        {
-          label: '歌枠1回あたり曲数',
-          valA: stA.avgSongsPerSingingStream !== null ? `${stA.avgSongsPerSingingStream.toFixed(1)}曲/枠` : (stA.hasSetlistRecord ? '-' : '未記録'),
-          subA: stA.singSessionCnt > 0 ? `歌枠セトリ ${stA.singSessionCnt}枠` : '対象枠なし',
-          valB: stB.avgSongsPerSingingStream !== null ? `${stB.avgSongsPerSingingStream.toFixed(1)}曲/枠` : (stB.hasSetlistRecord ? '-' : '未記録'),
-          subB: stB.singSessionCnt > 0 ? `歌枠セトリ ${stB.singSessionCnt}枠` : '対象枠なし',
-          diffHtml: singDiffHtml,
-          actA: stA.singSessionCnt > 0 ? "openArcInsightDrill('sing_sessions', 'A')" : '',
-          actB: stB.singSessionCnt > 0 ? "openArcInsightDrill('sing_sessions', 'B')" : ''
-        },
-        {
-          label: '動画投稿テンポ',
-          valA: stA.videoIntervalDays !== null ? `${stA.videoIntervalDays.toFixed(1)}日に1本` : '投稿なし',
-          subA: stA.fullIntervalDays !== null ? `Full: ${stA.fullIntervalDays.toFixed(1)}日おき` : 'Full: 0本',
-          valB: stB.videoIntervalDays !== null ? `${stB.videoIntervalDays.toFixed(1)}日に1本` : '投稿なし',
-          subB: stB.fullIntervalDays !== null ? `Full: ${stB.fullIntervalDays.toFixed(1)}日おき` : 'Full: 0本',
-          diffHtml: vidDiffHtml,
-          actA: "openArcInsightDrill('videos', 'A')",
-          actB: "openArcInsightDrill('videos', 'B')"
-        },
-        {
-          label: 'マルチ稼働日 (1日2件+)',
-          valA: `${stA.multiActDaysCount}日`,
-          subA: `稼働日の${multiRateA}% (最大${stA.maxActsInOneDay}件)`,
-          valB: `${stB.multiActDaysCount}日`,
-          subB: `稼働日の${multiRateB}% (最大${stB.maxActsInOneDay}件)`,
-          diffHtml: renderDiffPillHtml(multiDiff, `${multiDiff > 0 ? '+' : ''}${multiDiff}日`, true, 0.4),
-          actA: '',
-          actB: ''
-        }
-      ];
-
-      wrap.innerHTML = `${headerBarHtml}
-        <div class="pt-0.5">
-          ${rows.map(r => `
-            <div class="arc-ins-row grid grid-cols-12 items-center gap-1">
-              <div class="col-span-4 min-w-0">
-                ${r.actA
-                  ? `<button type="button" onclick="${r.actA}" class="arc-ins-side-btn text-left w-full cursor-pointer">
-                      <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valA)}</div>
-                      <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(r.subA)}</div>
-                    </button>`
-                  : `<div>
-                      <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valA)}</div>
-                      <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(r.subA)}</div>
-                    </div>`}
-              </div>
-              <div class="col-span-4 text-center flex flex-col items-center justify-center gap-0.5">
-                <span class="text-[10.5px] font-bold text-slate-500 leading-tight">${escapeHtml(r.label)}</span>
-                ${r.diffHtml}
-              </div>
-              <div class="col-span-4 min-w-0 text-right">
-                ${r.actB
-                  ? `<button type="button" onclick="${r.actB}" class="arc-ins-side-btn text-right w-full cursor-pointer">
-                      <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valB)}</div>
-                      <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(r.subB)}</div>
-                    </button>`
-                  : `<div>
-                      <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valB)}</div>
-                      <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(r.subB)}</div>
-                    </div>`}
-              </div>
-            </div>
-          `).join('')}
-        </div>`;
-      return;
-    }
-
-    // -----------------------------------------------------------------------
-    // モード2：ピーク・継続（単発最高記録・ストリーク・集中月の比較）
-    // -----------------------------------------------------------------------
-    if (archiveInsightMode === 'records') {
-      const fmtLongestSub = (st) => {
-        if (!st.longestStream) return '記録なし';
-        const p = st.longestStream.primary;
-        return `${st.toMD(p.month, p.day)} ${cleanSingleLineField(p.title || '')}`;
-      };
+      const fmtLongestSub = (st) => st.longestStream
+        ? `${st.toMD(st.longestStream.primary.month, st.longestStream.primary.day)} ${cleanSingleLineField(st.longestStream.primary.title || '')}`
+        : '記録なし';
       const fmtStreakSub = (st) => {
         if (!st.bestStreakLen) return '記録なし';
         const sMD = st.bestStreakStart.slice(5).replace('-', '/');
@@ -552,29 +667,45 @@
       };
 
       const longDiffSec = (stA.longestStream ? stA.longestStream.totalSec : 0) - (stB.longestStream ? stB.longestStream.totalSec : 0);
-      const longDiffAbsMin = Math.round(Math.abs(longDiffSec) / 60);
-      const longDiffSign = longDiffSec > 0 ? '+' : '-';
-      const longDiffTxt = longDiffAbsMin >= 60
-        ? `${longDiffSign}${Math.floor(longDiffAbsMin / 60)}h${String(longDiffAbsMin % 60).padStart(2, '0')}m`
-        : `${longDiffSign}${longDiffAbsMin}m`;
+      const longAbsMin = Math.round(Math.abs(longDiffSec) / 60);
+      const longSign = longDiffSec > 0 ? '+' : '-';
+      const longDiffTxt = longAbsMin >= 60
+        ? `${longSign}${Math.floor(longAbsMin / 60)}h${String(longAbsMin % 60).padStart(2, '0')}m`
+        : `${longSign}${longAbsMin}m`;
 
       const streakDiff = stA.bestStreakLen - stB.bestStreakLen;
       const peakHrA = stA.peakMonthSec / 3600;
       const peakHrB = stB.peakMonthSec / 3600;
       const peakHrDiff = peakHrA - peakHrB;
 
-      const maxSongCntA = stA.maxSongsSession ? stA.maxSongsSession.rows.length : 0;
-      const maxSongCntB = stB.maxSongsSession ? stB.maxSongsSession.rows.length : 0;
-      const maxSongDiff = maxSongCntA - maxSongCntB;
-
-      const peakRows = [
+      const rows = [
+        {
+          label: '配信日数・稼働率',
+          valA: `${stA.streamDaysCount}日 (${stA.streamDayRate.toFixed(0)}%)`,
+          subA: `${stA.effStreamCnt}枠 · ${freqA}`,
+          valB: `${stB.streamDaysCount}日 (${stB.streamDayRate.toFixed(0)}%)`,
+          subB: `${stB.effStreamCnt}枠 · ${freqB}`,
+          diffHtml: renderDiffPillHtml(dayDiff, `${dayDiff > 0 ? '+' : ''}${dayDiff}日`, true, 0.4),
+          actA: stA.rawStreams.length ? "openArcInsightDrill('all_streams', 'A')" : '',
+          actB: stB.rawStreams.length ? "openArcInsightDrill('all_streams', 'B')" : ''
+        },
+        {
+          label: '1枠平均配信時間',
+          valA: stA.effStreamCnt > 0 ? formatSecToHMS(stA.avgStreamSec) : '-',
+          subA: `週平均 ${stA.streamsPerWeek.toFixed(1)}枠`,
+          valB: stB.effStreamCnt > 0 ? formatSecToHMS(stB.avgStreamSec) : '-',
+          subB: `週平均 ${stB.streamsPerWeek.toFixed(1)}枠`,
+          diffHtml: (stA.effStreamCnt > 0 && stB.effStreamCnt > 0) ? renderDiffPillHtml(avgSecDiff, avgDiffTxt, true, 30) : renderEvenPillHtml('-'),
+          actA: stA.rawStreams.length ? "openArcInsightDrill('all_streams', 'A')" : '',
+          actB: stB.rawStreams.length ? "openArcInsightDrill('all_streams', 'B')" : ''
+        },
         {
           label: '最長配信枠',
           valA: stA.longestStream ? formatSecToHMJP(stA.longestStream.totalSec) : '-',
           subA: fmtLongestSub(stA),
           valB: stB.longestStream ? formatSecToHMJP(stB.longestStream.totalSec) : '-',
           subB: fmtLongestSub(stB),
-          diffHtml: (stA.longestStream && stB.longestStream) ? renderDiffPillHtml(longDiffSec, longDiffTxt, true, 60) : '<span class="cmp-diff-even px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold">-</span>',
+          diffHtml: (stA.longestStream && stB.longestStream) ? renderDiffPillHtml(longDiffSec, longDiffTxt, true, 60) : renderEvenPillHtml('-'),
           actA: stA.longestStream ? "openArcInsightDrill('longest_stream', 'A')" : '',
           actB: stB.longestStream ? "openArcInsightDrill('longest_stream', 'B')" : ''
         },
@@ -594,167 +725,458 @@
           subA: stA.peakMonthIdx >= 0 ? `月間 ${stA.peakMonthCount}枠 · ${stA.peakMonthDays}日稼働` : '記録なし',
           valB: stB.peakMonthIdx >= 0 ? `${stB.peakMonthIdx + 1}月 (${peakHrB.toFixed(1)}h)` : '-',
           subB: stB.peakMonthIdx >= 0 ? `月間 ${stB.peakMonthCount}枠 · ${stB.peakMonthDays}日稼働` : '記録なし',
-          diffHtml: (stA.peakMonthIdx >= 0 && stB.peakMonthIdx >= 0) ? renderDiffPillHtml(peakHrDiff, `${peakHrDiff > 0 ? '+' : ''}${peakHrDiff.toFixed(1)}h`, true, 0.08) : '<span class="cmp-diff-even px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold">-</span>',
+          diffHtml: (stA.peakMonthIdx >= 0 && stB.peakMonthIdx >= 0) ? renderDiffPillHtml(peakHrDiff, `${peakHrDiff > 0 ? '+' : ''}${peakHrDiff.toFixed(1)}h`, true, 0.08) : renderEvenPillHtml('-'),
           actA: stA.peakMonthIdx >= 0 ? "openArcInsightDrill('peak_month', 'A')" : '',
           actB: stB.peakMonthIdx >= 0 ? "openArcInsightDrill('peak_month', 'B')" : ''
+        }
+      ];
+
+      wrap.innerHTML = `${headerBarHtml}${renderDuelRowsHtml(rows)}`;
+      return;
+    }
+
+    // =======================================================================
+    // 2. 歌唱曲数（songs）
+    // =======================================================================
+    if (mode === 'songs') {
+      const uniqA = stA.uniqueSongsMap.size;
+      const uniqB = stB.uniqueSongsMap.size;
+      const uniqDiff = uniqA - uniqB;
+
+      let singAvgDiffHtml = renderEvenPillHtml('-');
+      if (stA.avgSongsPerSingingStream !== null && stB.avgSongsPerSingingStream !== null) {
+        const sgDiff = stA.avgSongsPerSingingStream - stB.avgSongsPerSingingStream;
+        singAvgDiffHtml = renderDiffPillHtml(sgDiff, `${sgDiff > 0 ? '+' : ''}${sgDiff.toFixed(1)}曲`, true, 0.08);
+      }
+
+      const maxSongCntA = stA.maxSongsSession ? stA.maxSongsSession.rows.length : 0;
+      const maxSongCntB = stB.maxSongsSession ? stB.maxSongsSession.rows.length : 0;
+      const maxSongDiff = maxSongCntA - maxSongCntB;
+      const debutDiff = stA.debutSongCount - stB.debutSongCount;
+
+      const rows = [
+        {
+          label: '歌唱ユニーク曲数',
+          valA: stA.hasSetlistRecord ? `${uniqA}曲` : '未記録',
+          subA: stA.hasSetlistRecord ? `延べ ${stA.validSetlist.length}回歌唱` : 'セトリ未記録',
+          valB: stB.hasSetlistRecord ? `${uniqB}曲` : '未記録',
+          subB: stB.hasSetlistRecord ? `延べ ${stB.validSetlist.length}回歌唱` : 'セトリ未記録',
+          diffHtml: (stA.hasSetlistRecord && stB.hasSetlistRecord) ? renderDiffPillHtml(uniqDiff, `${uniqDiff > 0 ? '+' : ''}${uniqDiff}曲`, true, 0.4) : renderEvenPillHtml('-'),
+          actA: uniqA > 0 ? "openArcInsightDrill('all_unique_songs', 'A')" : '',
+          actB: uniqB > 0 ? "openArcInsightDrill('all_unique_songs', 'B')" : ''
+        },
+        {
+          label: '歌枠1回あたり曲数',
+          valA: stA.avgSongsPerSingingStream !== null ? `${stA.avgSongsPerSingingStream.toFixed(1)}曲/枠` : (stA.hasSetlistRecord ? '-' : '未記録'),
+          subA: stA.singSessionCnt > 0 ? `歌枠セトリ ${stA.singSessionCnt}枠` : '対象枠なし',
+          valB: stB.avgSongsPerSingingStream !== null ? `${stB.avgSongsPerSingingStream.toFixed(1)}曲/枠` : (stB.hasSetlistRecord ? '-' : '未記録'),
+          subB: stB.singSessionCnt > 0 ? `歌枠セトリ ${stB.singSessionCnt}枠` : '対象枠なし',
+          diffHtml: singAvgDiffHtml,
+          actA: stA.singSessionCnt > 0 ? "openArcInsightDrill('sing_sessions', 'A')" : '',
+          actB: stB.singSessionCnt > 0 ? "openArcInsightDrill('sing_sessions', 'B')" : ''
         },
         {
           label: '1枠の最多歌唱曲数',
           valA: stA.maxSongsSession ? `${maxSongCntA}曲` : (stA.hasSetlistRecord ? '-' : '未記録'),
-          subA: stA.maxSongsSession ? `${stA.toMD(stA.maxSongsSession.month, stA.maxSongsSession.day)} ${stA.maxSongsSession.title}` : 'セトリ記録なし',
+          subA: stA.maxSongsSession ? `${stA.toMD(stA.maxSongsSession.month, stA.maxSongsSession.day)} ${stA.maxSongsSession.title}` : '記録なし',
           valB: stB.maxSongsSession ? `${maxSongCntB}曲` : (stB.hasSetlistRecord ? '-' : '未記録'),
-          subB: stB.maxSongsSession ? `${stB.toMD(stB.maxSongsSession.month, stB.maxSongsSession.day)} ${stB.maxSongsSession.title}` : 'セトリ記録なし',
-          diffHtml: (stA.maxSongsSession && stB.maxSongsSession) ? renderDiffPillHtml(maxSongDiff, `${maxSongDiff > 0 ? '+' : ''}${maxSongDiff}曲`, true, 0.4) : '<span class="cmp-diff-even px-2 py-0.5 rounded-[3px] text-[10.5px] font-mono font-bold">-</span>',
+          subB: stB.maxSongsSession ? `${stB.toMD(stB.maxSongsSession.month, stB.maxSongsSession.day)} ${stB.maxSongsSession.title}` : '記録なし',
+          diffHtml: (stA.maxSongsSession && stB.maxSongsSession) ? renderDiffPillHtml(maxSongDiff, `${maxSongDiff > 0 ? '+' : ''}${maxSongDiff}曲`, true, 0.4) : renderEvenPillHtml('-'),
           actA: stA.maxSongsSession ? "openArcInsightDrill('max_songs_session', 'A')" : '',
           actB: stB.maxSongsSession ? "openArcInsightDrill('max_songs_session', 'B')" : ''
+        },
+        {
+          label: '初披露曲数',
+          valA: stA.hasSetlistRecord ? `${stA.debutSongCount}曲` : '未記録',
+          subA: uniqA > 0 ? `ユニーク曲の ${Math.round((stA.debutSongCount / uniqA) * 100)}%` : '-',
+          valB: stB.hasSetlistRecord ? `${stB.debutSongCount}曲` : '未記録',
+          subB: uniqB > 0 ? `ユニーク曲の ${Math.round((stB.debutSongCount / uniqB) * 100)}%` : '-',
+          diffHtml: (stA.hasSetlistRecord && stB.hasSetlistRecord) ? renderDiffPillHtml(debutDiff, `${debutDiff > 0 ? '+' : ''}${debutDiff}曲`, true, 0.4) : renderEvenPillHtml('-'),
+          actA: stA.debutSongRows.length > 0 ? "openArcInsightDrill('debut_songs', 'A')" : '',
+          actB: stB.debutSongRows.length > 0 ? "openArcInsightDrill('debut_songs', 'B')" : ''
         }
       ];
 
-      wrap.innerHTML = `${headerBarHtml}
-        <div class="pt-0.5">
-          ${peakRows.map(r => `
-            <div class="arc-ins-row grid grid-cols-12 items-center gap-1">
-              <div class="col-span-4 min-w-0">
-                <button type="button" ${r.actA ? `onclick="${r.actA}"` : 'disabled'} class="arc-ins-side-btn text-left w-full ${r.actA ? 'cursor-pointer' : 'cursor-default'}">
-                  <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valA)}</div>
-                  <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(r.subA)}">${escapeHtml(r.subA)}</div>
-                </button>
-              </div>
-              <div class="col-span-4 text-center flex flex-col items-center justify-center gap-0.5">
-                <span class="text-[10.5px] font-bold text-slate-500 leading-tight">${escapeHtml(r.label)}</span>
-                ${r.diffHtml}
-              </div>
-              <div class="col-span-4 min-w-0 text-right">
-                <button type="button" ${r.actB ? `onclick="${r.actB}"` : 'disabled'} class="arc-ins-side-btn text-right w-full ${r.actB ? 'cursor-pointer' : 'cursor-default'}">
-                  <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 leading-tight">${escapeHtml(r.valB)}</div>
-                  <div class="text-[10px] text-slate-400 truncate mt-0.5" title="${escapeHtml(r.subB)}">${escapeHtml(r.subB)}</div>
-                </button>
-              </div>
-            </div>
-          `).join('')}
+      const unrecNoteHtml = (!stA.hasSetlistRecord || !stB.hasSetlistRecord)
+        ? `<div class="mt-1.5 px-2 py-1 rounded-[3px] arc-unrec-note text-[10.5px]">※ ${!stA.hasSetlistRecord && !stB.hasSetlistRecord ? '両年とも' : (!stA.hasSetlistRecord ? `${yA}年は` : `${yB}年は`)}セットリスト未記録のため参考値です</div>`
+        : '';
+
+      wrap.innerHTML = `${headerBarHtml}${renderDuelRowsHtml(rows)}
+        <div class="pt-2 mt-1 sec-divider-t">
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <button type="button" ${cntSongOnlyA > 0 ? `onclick="openArcInsightDrill('songs_onlyA', 'A')"` : 'disabled'} class="arc-overlap-card arc-overlap-a ${cntSongOnlyA > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
+              <div class="text-[10px] font-bold text-rose-600">${yA}のみ歌唱</div>
+              <div class="text-xs sm:text-sm font-bold font-mono text-slate-900 mt-0.5">${cntSongOnlyA}<span class="text-[10px] font-sans ml-0.5">曲</span></div>
+            </button>
+            <button type="button" ${cntSongShared > 0 ? `onclick="openArcInsightDrill('songs_shared', 'AB')"` : 'disabled'} class="arc-overlap-card arc-overlap-shared ${cntSongShared > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
+              <div class="text-[10px] font-bold text-purple-700">両年とも歌唱</div>
+              <div class="text-xs sm:text-sm font-bold font-mono text-slate-900 mt-0.5">${cntSongShared}<span class="text-[10px] font-sans ml-0.5">曲</span> <span class="text-[9.5px] font-normal text-slate-500">(${songOverlapPct}%)</span></div>
+            </button>
+            <button type="button" ${cntSongOnlyB > 0 ? `onclick="openArcInsightDrill('songs_onlyB', 'B')"` : 'disabled'} class="arc-overlap-card arc-overlap-b ${cntSongOnlyB > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
+              <div class="text-[10px] font-bold text-sky-600">${yB}のみ歌唱</div>
+              <div class="text-xs sm:text-sm font-bold font-mono text-slate-900 mt-0.5">${cntSongOnlyB}<span class="text-[10px] font-sans ml-0.5">曲</span></div>
+            </button>
+          </div>
+          ${unrecNoteHtml}
         </div>`;
       return;
     }
 
-    // -----------------------------------------------------------------------
-    // モード3：新規・定着（レパートリー＆共演者の初登場・定番重なり）
-    // -----------------------------------------------------------------------
-    const songsOnlyA = [];
-    const songsShared = [];
-    const songsOnlyB = [];
-    let debutCntA = 0;
-    let debutCntB = 0;
+    // =======================================================================
+    // 3. イベント（events）
+    // =======================================================================
+    if (mode === 'events') {
+      const mainDiff = stA.mainStageEvents.length - stB.mainStageEvents.length;
+      const realDiff = stA.realEvents.length - stB.realEvents.length;
+      const evPartnerCntA = stA.eventPartnersSorted.length;
+      const evPartnerCntB = stB.eventPartnersSorted.length;
+      const evPartnerDiff = evPartnerCntA - evPartnerCntB;
+      const liveSongDiff = stA.liveSongsCnt - stB.liveSongsCnt;
+      const peakEvDiff = stA.peakEventMonth.count - stB.peakEventMonth.count;
 
-    stA.uniqueSongsMap.forEach((v, k) => {
-      if (!stA.priorSongKeys.has(k)) debutCntA += 1;
-      if (stB.uniqueSongsMap.has(k)) {
-        songsShared.push([...v.rows, ...stB.uniqueSongsMap.get(k).rows]);
-      } else {
-        songsOnlyA.push(...v.rows);
+      const fmtEvPartnersSub = (st) => st.eventPartnersSorted.length
+        ? `${st.collabEvents.length}公演 · ${st.eventPartnersSorted.slice(0, 2).map(x => x[0]).join('・')}${st.eventPartnersSorted.length > 2 ? ' ほか' : ''}`
+        : '共演イベントなし';
+      const fmtPeakEvSub = (pk) => pk.items.length
+        ? cleanSingleLineField(pk.items[0].title || '')
+        : '記録なし';
+
+      const rows = [
+        {
+          label: 'ライブ・出演 (特典会除)',
+          valA: `${stA.mainStageEvents.length}回`,
+          subA: `全${stA.events.length}回 (特典会 ${stA.tokutenEvents.length}回)`,
+          valB: `${stB.mainStageEvents.length}回`,
+          subB: `全${stB.events.length}回 (特典会 ${stB.tokutenEvents.length}回)`,
+          diffHtml: renderDiffPillHtml(mainDiff, `${mainDiff > 0 ? '+' : ''}${mainDiff}回`, true, 0.4),
+          actA: stA.mainStageEvents.length ? "openArcInsightDrill('events_main', 'A')" : (stA.events.length ? "openArcInsightDrill('events_all', 'A')" : ''),
+          actB: stB.mainStageEvents.length ? "openArcInsightDrill('events_main', 'B')" : (stB.events.length ? "openArcInsightDrill('events_all', 'B')" : '')
+        },
+        {
+          label: 'リアル現地開催',
+          valA: `${stA.realEvents.length}回`,
+          subA: stA.events.length ? `現地率 ${Math.round((stA.realEvents.length / stA.events.length) * 100)}% (Online ${stA.onlineEvents.length})` : '記録なし',
+          valB: `${stB.realEvents.length}回`,
+          subB: stB.events.length ? `現地率 ${Math.round((stB.realEvents.length / stB.events.length) * 100)}% (Online ${stB.onlineEvents.length})` : '記録なし',
+          diffHtml: renderDiffPillHtml(realDiff, `${realDiff > 0 ? '+' : ''}${realDiff}回`, true, 0.4),
+          actA: stA.realEvents.length ? "openArcInsightDrill('events_real', 'A')" : '',
+          actB: stB.realEvents.length ? "openArcInsightDrill('events_real', 'B')" : ''
+        },
+        {
+          label: 'イベント共演人数',
+          valA: `${evPartnerCntA}名`,
+          subA: fmtEvPartnersSub(stA),
+          valB: `${evPartnerCntB}名`,
+          subB: fmtEvPartnersSub(stB),
+          diffHtml: renderDiffPillHtml(evPartnerDiff, `${evPartnerDiff > 0 ? '+' : ''}${evPartnerDiff}名`, true, 0.4),
+          actA: stA.collabEvents.length ? "openArcInsightDrill('events_collab', 'A')" : '',
+          actB: stB.collabEvents.length ? "openArcInsightDrill('events_collab', 'B')" : ''
+        },
+        {
+          label: 'LIVE歌唱セトリ記録',
+          valA: stA.liveSongsCnt > 0 ? `${stA.liveSongsCnt}曲` : '-',
+          subA: stA.liveSessionCnt > 0 ? `LIVEセトリ ${stA.liveSessionCnt}公演` : 'セトリ記録なし',
+          valB: stB.liveSongsCnt > 0 ? `${stB.liveSongsCnt}曲` : '-',
+          subB: stB.liveSessionCnt > 0 ? `LIVEセトリ ${stB.liveSessionCnt}公演` : 'セトリ記録なし',
+          diffHtml: (stA.liveSongsCnt > 0 || stB.liveSongsCnt > 0) ? renderDiffPillHtml(liveSongDiff, `${liveSongDiff > 0 ? '+' : ''}${liveSongDiff}曲`, true, 0.4) : renderEvenPillHtml('-'),
+          actA: stA.liveSongsCnt > 0 ? "openArcInsightDrill('live_sessions', 'A')" : '',
+          actB: stB.liveSongsCnt > 0 ? "openArcInsightDrill('live_sessions', 'B')" : ''
+        },
+        {
+          label: '月間ピーク開催数',
+          valA: stA.peakEventMonth.monthIdx >= 0 ? `${stA.peakEventMonth.monthIdx + 1}月 (${stA.peakEventMonth.count}回)` : '-',
+          subA: fmtPeakEvSub(stA.peakEventMonth),
+          valB: stB.peakEventMonth.monthIdx >= 0 ? `${stB.peakEventMonth.monthIdx + 1}月 (${stB.peakEventMonth.count}回)` : '-',
+          subB: fmtPeakEvSub(stB.peakEventMonth),
+          diffHtml: (stA.peakEventMonth.count > 0 || stB.peakEventMonth.count > 0) ? renderDiffPillHtml(peakEvDiff, `${peakEvDiff > 0 ? '+' : ''}${peakEvDiff}回`, true, 0.4) : renderEvenPillHtml('-'),
+          actA: stA.peakEventMonth.items.length ? "openArcInsightDrill('events_peak', 'A')" : '',
+          actB: stB.peakEventMonth.items.length ? "openArcInsightDrill('events_peak', 'B')" : ''
+        }
+      ];
+
+      wrap.innerHTML = `${headerBarHtml}${renderDuelRowsHtml(rows)}`;
+      return;
+    }
+
+    // =======================================================================
+    // 4. Full動画（full）
+    // =======================================================================
+    if (mode === 'full') {
+      let fullIvDiffHtml = renderEvenPillHtml('-');
+      if (stA.fullIntervalDays !== null && stB.fullIntervalDays !== null) {
+        const ivDiff = stA.fullIntervalDays - stB.fullIntervalDays;
+        const ivTxt = ivDiff < 0 ? `${Math.abs(ivDiff).toFixed(1)}日短縮` : `+${ivDiff.toFixed(1)}日`;
+        fullIvDiffHtml = renderDiffPillHtml(ivDiff, ivTxt, false, 0.08);
       }
-    });
-    stB.uniqueSongsMap.forEach((v, k) => {
-      if (!stB.priorSongKeys.has(k)) debutCntB += 1;
-      if (!stA.uniqueSongsMap.has(k)) {
-        songsOnlyB.push(...v.rows);
+
+      const soloDiff = stA.soloFullVids.length - stB.soloFullVids.length;
+      const colFullDiff = stA.collabFullVids.length - stB.collabFullVids.length;
+      const creatorCntA = stA.fullComposersSorted.length;
+      const creatorCntB = stB.fullComposersSorted.length;
+      const creatorDiff = creatorCntA - creatorCntB;
+      const peakFullDiff = stA.peakFullMonth.count - stB.peakFullMonth.count;
+
+      const divMA = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yA) : 12));
+      const divMB = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yB) : 12));
+
+      const rows = [
+        {
+          label: 'Full投稿ペース',
+          valA: stA.fullIntervalDays !== null ? `${stA.fullIntervalDays.toFixed(1)}日に1本` : '投稿なし',
+          subA: `計${stA.fullVids.length}本 (月平均 ${(stA.fullVids.length / divMA).toFixed(1)}本)`,
+          valB: stB.fullIntervalDays !== null ? `${stB.fullIntervalDays.toFixed(1)}日に1本` : '投稿なし',
+          subB: `計${stB.fullVids.length}本 (月平均 ${(stB.fullVids.length / divMB).toFixed(1)}本)`,
+          diffHtml: fullIvDiffHtml,
+          actA: stA.fullVids.length ? "openArcInsightDrill('full_all', 'A')" : '',
+          actB: stB.fullVids.length ? "openArcInsightDrill('full_all', 'B')" : ''
+        },
+        {
+          label: 'ソロ作品数',
+          valA: `${stA.soloFullVids.length}本`,
+          subA: stA.fullVids.length ? `比率 ${Math.round((stA.soloFullVids.length / stA.fullVids.length) * 100)}%${stA.origFullVids.length ? ` · Orig ${stA.origFullVids.length}本` : ''}` : '-',
+          valB: `${stB.soloFullVids.length}本`,
+          subB: stB.fullVids.length ? `比率 ${Math.round((stB.soloFullVids.length / stB.fullVids.length) * 100)}%${stB.origFullVids.length ? ` · Orig ${stB.origFullVids.length}本` : ''}` : '-',
+          diffHtml: renderDiffPillHtml(soloDiff, `${soloDiff > 0 ? '+' : ''}${soloDiff}本`, true, 0.4),
+          actA: stA.soloFullVids.length ? "openArcInsightDrill('full_solo', 'A')" : '',
+          actB: stB.soloFullVids.length ? "openArcInsightDrill('full_solo', 'B')" : ''
+        },
+        {
+          label: 'コラボFull作品数',
+          valA: `${stA.collabFullVids.length}本`,
+          subA: stA.fullPartnersSorted.length ? `共演 ${stA.fullPartnersSorted.length}名 (${stA.fullPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
+          valB: `${stB.collabFullVids.length}本`,
+          subB: stB.fullPartnersSorted.length ? `共演 ${stB.fullPartnersSorted.length}名 (${stB.fullPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
+          diffHtml: renderDiffPillHtml(colFullDiff, `${colFullDiff > 0 ? '+' : ''}${colFullDiff}本`, true, 0.4),
+          actA: stA.collabFullVids.length ? "openArcInsightDrill('full_collab', 'A')" : '',
+          actB: stB.collabFullVids.length ? "openArcInsightDrill('full_collab', 'B')" : ''
+        },
+        {
+          label: 'Musicクリエイター数',
+          valA: `${creatorCntA}組`,
+          subA: stA.fullMixersSorted.length ? `最多MIX: ${stA.fullMixersSorted[0][0]} (${stA.fullMixersSorted[0][1]})` : (stA.fullComposersSorted[0] ? `最多: ${stA.fullComposersSorted[0][0]}` : '-'),
+          valB: `${creatorCntB}組`,
+          subB: stB.fullMixersSorted.length ? `最多MIX: ${stB.fullMixersSorted[0][0]} (${stB.fullMixersSorted[0][1]})` : (stB.fullComposersSorted[0] ? `最多: ${stB.fullComposersSorted[0][0]}` : '-'),
+          diffHtml: renderDiffPillHtml(creatorDiff, `${creatorDiff > 0 ? '+' : ''}${creatorDiff}組`, true, 0.4),
+          actA: stA.fullVids.length ? "openArcInsightDrill('full_all', 'A')" : '',
+          actB: stB.fullVids.length ? "openArcInsightDrill('full_all', 'B')" : ''
+        },
+        {
+          label: '月間ピーク投稿数',
+          valA: stA.peakFullMonth.monthIdx >= 0 ? `${stA.peakFullMonth.monthIdx + 1}月 (${stA.peakFullMonth.count}本)` : '-',
+          subA: stA.peakFullMonth.items[0] ? cleanSingleLineField(stA.peakFullMonth.items[0].title || '') : '記録なし',
+          valB: stB.peakFullMonth.monthIdx >= 0 ? `${stB.peakFullMonth.monthIdx + 1}月 (${stB.peakFullMonth.count}本)` : '-',
+          subB: stB.peakFullMonth.items[0] ? cleanSingleLineField(stB.peakFullMonth.items[0].title || '') : '記録なし',
+          diffHtml: (stA.peakFullMonth.count > 0 || stB.peakFullMonth.count > 0) ? renderDiffPillHtml(peakFullDiff, `${peakFullDiff > 0 ? '+' : ''}${peakFullDiff}本`, true, 0.4) : renderEvenPillHtml('-'),
+          actA: stA.peakFullMonth.items.length ? "openArcInsightDrill('full_peak', 'A')" : '',
+          actB: stB.peakFullMonth.items.length ? "openArcInsightDrill('full_peak', 'B')" : ''
+        }
+      ];
+
+      wrap.innerHTML = `${headerBarHtml}${renderDuelRowsHtml(rows)}`;
+      return;
+    }
+
+    // =======================================================================
+    // 5. Short動画（short）
+    // =======================================================================
+    if (mode === 'short') {
+      let shortIvDiffHtml = renderEvenPillHtml('-');
+      if (stA.shortIntervalDays !== null && stB.shortIntervalDays !== null) {
+        const ivDiff = stA.shortIntervalDays - stB.shortIntervalDays;
+        const ivTxt = ivDiff < 0 ? `${Math.abs(ivDiff).toFixed(1)}日短縮` : `+${ivDiff.toFixed(1)}日`;
+        shortIvDiffHtml = renderDiffPillHtml(ivDiff, ivTxt, false, 0.08);
       }
-    });
 
-    const cntSongOnlyA = Array.from(stA.uniqueSongsMap.keys()).filter(k => !stB.uniqueSongsMap.has(k)).length;
-    const cntSongShared = songsShared.length;
-    const cntSongOnlyB = Array.from(stB.uniqueSongsMap.keys()).filter(k => !stA.uniqueSongsMap.has(k)).length;
-    const unionSongs = cntSongOnlyA + cntSongShared + cntSongOnlyB;
-    const songOverlapPct = unionSongs > 0 ? Math.round((cntSongShared / unionSongs) * 100) : 0;
+      const shortOnlyDiff = stA.shortOnlyVids.length - stB.shortOnlyVids.length;
+      const fullRelDiff = stA.shortFullRelVids.length - stB.shortFullRelVids.length;
+      const colShortDiff = stA.collabShortVids.length - stB.collabShortVids.length;
+      const peakShortDiff = stA.peakShortMonth.count - stB.peakShortMonth.count;
 
-    const collabOnlyA = [];
-    const collabShared = [];
-    const collabOnlyB = [];
-    let firstCollabCntA = 0;
-    let firstCollabCntB = 0;
+      const divMA = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yA) : 12));
+      const divMB = Math.max(1, effCutoff < 12 ? effCutoff : (typeof getSingleYearMonthDivisor === 'function' ? getSingleYearMonthDivisor(yB) : 12));
 
-    stA.collabMap.forEach((recA, name) => {
-      if (!stA.priorCollabs.has(name)) firstCollabCntA += 1;
-      if (stB.collabMap.has(name)) {
-        const recB = stB.collabMap.get(name);
-        collabShared.push({ name, cntA: recA.count, cntB: recB.count, cats: new Set([...recA.cats, ...recB.cats]) });
-      } else {
-        collabOnlyA.push({ name, cntA: recA.count, cntB: 0, isDebut: !stA.priorCollabs.has(name), cats: recA.cats });
-      }
-    });
-    stB.collabMap.forEach((recB, name) => {
-      if (!stB.priorCollabs.has(name)) firstCollabCntB += 1;
-      if (!stA.collabMap.has(name)) {
-        collabOnlyB.push({ name, cntA: 0, cntB: recB.count, isDebut: !stB.priorCollabs.has(name), cats: recB.cats });
-      }
-    });
+      const rows = [
+        {
+          label: 'Short投稿ペース',
+          valA: stA.shortIntervalDays !== null ? `${stA.shortIntervalDays.toFixed(1)}日に1本` : '投稿なし',
+          subA: `計${stA.shortVids.length}本 (月平均 ${(stA.shortVids.length / divMA).toFixed(1)}本)`,
+          valB: stB.shortIntervalDays !== null ? `${stB.shortIntervalDays.toFixed(1)}日に1本` : '投稿なし',
+          subB: `計${stB.shortVids.length}本 (月平均 ${(stB.shortVids.length / divMB).toFixed(1)}本)`,
+          diffHtml: shortIvDiffHtml,
+          actA: stA.shortVids.length ? "openArcInsightDrill('short_all', 'A')" : '',
+          actB: stB.shortVids.length ? "openArcInsightDrill('short_all', 'B')" : ''
+        },
+        {
+          label: 'Shortのみ投稿',
+          valA: `${stA.shortOnlyVids.length}本`,
+          subA: stA.shortVids.length ? `全体の ${Math.round((stA.shortOnlyVids.length / stA.shortVids.length) * 100)}%` : '-',
+          valB: `${stB.shortOnlyVids.length}本`,
+          subB: stB.shortVids.length ? `全体の ${Math.round((stB.shortOnlyVids.length / stB.shortVids.length) * 100)}%` : '-',
+          diffHtml: renderDiffPillHtml(shortOnlyDiff, `${shortOnlyDiff > 0 ? '+' : ''}${shortOnlyDiff}本`, true, 0.4),
+          actA: stA.shortOnlyVids.length ? "openArcInsightDrill('short_only', 'A')" : '',
+          actB: stB.shortOnlyVids.length ? "openArcInsightDrill('short_only', 'B')" : ''
+        },
+        {
+          label: 'Full関連Short',
+          valA: `${stA.shortFullRelVids.length}本`,
+          subA: stA.shortVids.length ? `全体の ${Math.round((stA.shortFullRelVids.length / stA.shortVids.length) * 100)}%` : '-',
+          valB: `${stB.shortFullRelVids.length}本`,
+          subB: stB.shortVids.length ? `全体の ${Math.round((stB.shortFullRelVids.length / stB.shortVids.length) * 100)}%` : '-',
+          diffHtml: renderDiffPillHtml(fullRelDiff, `${fullRelDiff > 0 ? '+' : ''}${fullRelDiff}本`, true, 0.4),
+          actA: stA.shortFullRelVids.length ? "openArcInsightDrill('short_fullrel', 'A')" : '',
+          actB: stB.shortFullRelVids.length ? "openArcInsightDrill('short_fullrel', 'B')" : ''
+        },
+        {
+          label: 'コラボShort本数',
+          valA: `${stA.collabShortVids.length}本`,
+          subA: stA.shortPartnersSorted.length ? `共演 ${stA.shortPartnersSorted.length}名 (${stA.shortPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
+          valB: `${stB.collabShortVids.length}本`,
+          subB: stB.shortPartnersSorted.length ? `共演 ${stB.shortPartnersSorted.length}名 (${stB.shortPartnersSorted.slice(0, 2).map(x => x[0]).join('・')})` : '共演なし',
+          diffHtml: renderDiffPillHtml(colShortDiff, `${colShortDiff > 0 ? '+' : ''}${colShortDiff}本`, true, 0.4),
+          actA: stA.collabShortVids.length ? "openArcInsightDrill('short_collab', 'A')" : '',
+          actB: stB.collabShortVids.length ? "openArcInsightDrill('short_collab', 'B')" : ''
+        },
+        {
+          label: '月間ピーク投稿数',
+          valA: stA.peakShortMonth.monthIdx >= 0 ? `${stA.peakShortMonth.monthIdx + 1}月 (${stA.peakShortMonth.count}本)` : '-',
+          subA: stA.peakShortMonth.items[0] ? cleanSingleLineField(stA.peakShortMonth.items[0].title || '') : '記録なし',
+          valB: stB.peakShortMonth.monthIdx >= 0 ? `${stB.peakShortMonth.monthIdx + 1}月 (${stB.peakShortMonth.count}本)` : '-',
+          subB: stB.peakShortMonth.items[0] ? cleanSingleLineField(stB.peakShortMonth.items[0].title || '') : '記録なし',
+          diffHtml: (stA.peakShortMonth.count > 0 || stB.peakShortMonth.count > 0) ? renderDiffPillHtml(peakShortDiff, `${peakShortDiff > 0 ? '+' : ''}${peakShortDiff}本`, true, 0.4) : renderEvenPillHtml('-'),
+          actA: stA.peakShortMonth.items.length ? "openArcInsightDrill('short_peak', 'A')" : '',
+          actB: stB.peakShortMonth.items.length ? "openArcInsightDrill('short_peak', 'B')" : ''
+        }
+      ];
 
-    collabOnlyA.sort((a, b) => b.cntA - a.cntA || a.name.localeCompare(b.name, 'ja'));
-    collabShared.sort((a, b) => (b.cntA + b.cntB) - (a.cntA + a.cntB) || a.name.localeCompare(b.name, 'ja'));
-    collabOnlyB.sort((a, b) => b.cntB - a.cntB || a.name.localeCompare(b.name, 'ja'));
+      wrap.innerHTML = `${headerBarHtml}${renderDuelRowsHtml(rows)}`;
+      return;
+    }
 
-    _insightDrillStore.songsRows = { onlyA: songsOnlyA, shared: songsShared.flat(), onlyB: songsOnlyB };
-    _insightDrillStore.collabs = { onlyA: collabOnlyA, shared: collabShared, onlyB: collabOnlyB };
+    // =======================================================================
+    // 6. コラボ（collab — Setlist重複除外）
+    // =======================================================================
+    const worksCntA = stA.collabWorksRecords.length;
+    const worksCntB = stB.collabWorksRecords.length;
+    const worksDiff = worksCntA - worksCntB;
 
-    const unrecNoteHtml = (!stA.hasSetlistRecord || !stB.hasSetlistRecord)
-      ? `<div class="mt-1 px-2 py-1 rounded-[3px] arc-unrec-note text-[10.5px]">※ ${!stA.hasSetlistRecord && !stB.hasSetlistRecord ? '両年とも' : (!stA.hasSetlistRecord ? `${yA}年は` : `${yB}年は`)}セットリスト未記録のため曲比較は参考値です</div>`
-      : '';
+    const partnerCntA = stA.collabMap.size;
+    const partnerCntB = stB.collabMap.size;
+    const partnerDiff = partnerCntA - partnerCntB;
+
+    const debutPartnerCntA = stA.debutCollabPartners.length;
+    const debutPartnerCntB = stB.debutCollabPartners.length;
+    const debutPartnerDiff = debutPartnerCntA - debutPartnerCntB;
+
+    const topPA = stA.collabPartnersSorted[0] || null;
+    const topPB = stB.collabPartnersSorted[0] || null;
+    const topDiff = (topPA ? topPA.count : 0) - (topPB ? topPB.count : 0);
+
+    const fmtCatBreakdown = (st) => {
+      const c = st.collabByCatCnt;
+      return [
+        c.stream ? `配信${c.stream}` : '',
+        c.video ? `動画${c.video}` : '',
+        c.event ? `Event${c.event}` : '',
+        c.release ? `Rel${c.release}` : '',
+        c.youtube ? `YT${c.youtube}` : ''
+      ].filter(Boolean).join(' · ') || '記録なし';
+    };
 
     const previewNames = (arr) => arr.length ? arr.slice(0, 2).map(x => x.name).join('・') + (arr.length > 2 ? ' ほか' : '') : '該当なし';
 
-    wrap.innerHTML = `${headerBarHtml}
-      <div class="space-y-3 pt-2">
-        <!-- 1) 歌唱レパートリーの新規開拓と定番曲 -->
-        <div>
-          <div class="flex items-center justify-between text-[11px] mb-1.5">
-            <span class="font-bold text-slate-700">歌唱レパートリー（初披露・定番の重なり）</span>
-            <span class="font-mono text-[10px] text-slate-400">初披露 ${yA}:${debutCntA}曲 / ${yB}:${debutCntB}曲</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <button type="button" ${cntSongOnlyA > 0 ? `onclick="openArcInsightDrill('songs_onlyA', 'A')"` : 'disabled'} class="arc-overlap-card arc-overlap-a ${cntSongOnlyA > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
-              <div class="text-[10px] font-bold text-rose-600">${yA}のみ歌唱</div>
-              <div class="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">${cntSongOnlyA}<span class="text-[10px] font-sans ml-0.5">曲</span></div>
-              <div class="text-[9.5px] text-slate-500 truncate mt-0.5">計${stA.uniqueSongsMap.size}曲中</div>
-            </button>
-            <button type="button" ${cntSongShared > 0 ? `onclick="openArcInsightDrill('songs_shared', 'AB')"` : 'disabled'} class="arc-overlap-card arc-overlap-shared ${cntSongShared > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
-              <div class="text-[10px] font-bold text-purple-700">両年とも歌唱</div>
-              <div class="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">${cntSongShared}<span class="text-[10px] font-sans ml-0.5">曲</span></div>
-              <div class="text-[9.5px] text-slate-500 truncate mt-0.5">共通率 ${songOverlapPct}%</div>
-            </button>
-            <button type="button" ${cntSongOnlyB > 0 ? `onclick="openArcInsightDrill('songs_onlyB', 'B')"` : 'disabled'} class="arc-overlap-card arc-overlap-b ${cntSongOnlyB > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
-              <div class="text-[10px] font-bold text-sky-600">${yB}のみ歌唱</div>
-              <div class="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">${cntSongOnlyB}<span class="text-[10px] font-sans ml-0.5">曲</span></div>
-              <div class="text-[9.5px] text-slate-500 truncate mt-0.5">計${stB.uniqueSongsMap.size}曲中</div>
-            </button>
-          </div>
-          ${unrecNoteHtml}
-        </div>
+    const collabRows = [
+      {
+        label: '総コラボ件数',
+        valA: `${worksCntA}件`,
+        subA: fmtCatBreakdown(stA),
+        valB: `${worksCntB}件`,
+        subB: fmtCatBreakdown(stB),
+        diffHtml: renderDiffPillHtml(worksDiff, `${worksDiff > 0 ? '+' : ''}${worksDiff}件`, true, 0.4),
+        actA: worksCntA > 0 ? "openArcInsightDrill('collab_works', 'A')" : '',
+        actB: worksCntB > 0 ? "openArcInsightDrill('collab_works', 'B')" : ''
+      },
+      {
+        label: '共演ユニーク人数',
+        valA: `${partnerCntA}名`,
+        subA: partnerCntA > 0 ? `初共演 ${debutPartnerCntA}名 (${Math.round((debutPartnerCntA / partnerCntA) * 100)}%)` : '-',
+        valB: `${partnerCntB}名`,
+        subB: partnerCntB > 0 ? `初共演 ${debutPartnerCntB}名 (${Math.round((debutPartnerCntB / partnerCntB) * 100)}%)` : '-',
+        diffHtml: renderDiffPillHtml(partnerDiff, `${partnerDiff > 0 ? '+' : ''}${partnerDiff}名`, true, 0.4),
+        actA: partnerCntA > 0 ? "openArcInsightDrill('collab_all_partners', 'A')" : '',
+        actB: partnerCntB > 0 ? "openArcInsightDrill('collab_all_partners', 'B')" : ''
+      },
+      {
+        label: '初共演の人数',
+        valA: `${debutPartnerCntA}名`,
+        subA: previewNames(stA.debutCollabPartners),
+        valB: `${debutPartnerCntB}名`,
+        subB: previewNames(stB.debutCollabPartners),
+        diffHtml: renderDiffPillHtml(debutPartnerDiff, `${debutPartnerDiff > 0 ? '+' : ''}${debutPartnerDiff}名`, true, 0.4),
+        actA: debutPartnerCntA > 0 ? "openArcInsightDrill('collab_debut', 'A')" : '',
+        actB: debutPartnerCntB > 0 ? "openArcInsightDrill('collab_debut', 'B')" : ''
+      },
+      {
+        label: '最多コラボ相手',
+        valA: topPA ? `${topPA.name} (${topPA.count}件)` : '-',
+        subA: stA.collabPartnersSorted[1] ? `2位: ${stA.collabPartnersSorted[1].name} (${stA.collabPartnersSorted[1].count}件)` : '-',
+        valB: topPB ? `${topPB.name} (${topPB.count}件)` : '-',
+        subB: stB.collabPartnersSorted[1] ? `2位: ${stB.collabPartnersSorted[1].name} (${stB.collabPartnersSorted[1].count}件)` : '-',
+        diffHtml: (topPA && topPB) ? renderDiffPillHtml(topDiff, `${topDiff > 0 ? '+' : ''}${topDiff}件`, true, 0.4) : renderEvenPillHtml('-'),
+        actA: topPA ? `jumpExplorerToCollab('${escapeJsAttr(topPA.name)}')` : '',
+        actB: topPB ? `jumpExplorerToCollab('${escapeJsAttr(topPB.name)}')` : ''
+      }
+    ];
 
-        <!-- 2) 全活動横断コラボ・共演相手の新規と継続 -->
-        <div>
-          <div class="flex items-center justify-between text-[11px] mb-1.5">
-            <span class="font-bold text-slate-700">コラボ・共演相手（全活動横断）</span>
-            <span class="font-mono text-[10px] text-slate-400">初共演 ${yA}:${firstCollabCntA}名 / ${yB}:${firstCollabCntB}名</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <button type="button" ${collabOnlyA.length > 0 ? `onclick="openArcInsightDrill('collab_onlyA', 'A')"` : 'disabled'} class="arc-overlap-card arc-overlap-a ${collabOnlyA.length > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
-              <div class="text-[10px] font-bold text-rose-600">${yA}のみ共演</div>
-              <div class="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">${collabOnlyA.length}<span class="text-[10px] font-sans ml-0.5">名</span></div>
-              <div class="text-[9.5px] text-slate-500 truncate mt-0.5" title="${escapeHtml(previewNames(collabOnlyA))}">${escapeHtml(previewNames(collabOnlyA))}</div>
-            </button>
-            <button type="button" ${collabShared.length > 0 ? `onclick="openArcInsightDrill('collab_shared', 'AB')"` : 'disabled'} class="arc-overlap-card arc-overlap-shared ${collabShared.length > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
-              <div class="text-[10px] font-bold text-purple-700">両年とも共演</div>
-              <div class="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">${collabShared.length}<span class="text-[10px] font-sans ml-0.5">名</span></div>
-              <div class="text-[9.5px] text-slate-500 truncate mt-0.5" title="${escapeHtml(previewNames(collabShared))}">${escapeHtml(previewNames(collabShared))}</div>
-            </button>
-            <button type="button" ${collabOnlyB.length > 0 ? `onclick="openArcInsightDrill('collab_onlyB', 'B')"` : 'disabled'} class="arc-overlap-card arc-overlap-b ${collabOnlyB.length > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
-              <div class="text-[10px] font-bold text-sky-600">${yB}のみ共演</div>
-              <div class="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">${collabOnlyB.length}<span class="text-[10px] font-sans ml-0.5">名</span></div>
-              <div class="text-[9.5px] text-slate-500 truncate mt-0.5" title="${escapeHtml(previewNames(collabOnlyB))}">${escapeHtml(previewNames(collabOnlyB))}</div>
-            </button>
-          </div>
+    wrap.innerHTML = `${headerBarHtml}${renderDuelRowsHtml(collabRows)}
+      <div class="pt-2 mt-1 sec-divider-t">
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <button type="button" ${collabOnlyA.length > 0 ? `onclick="openArcInsightDrill('collab_onlyA', 'A')"` : 'disabled'} class="arc-overlap-card arc-overlap-a ${collabOnlyA.length > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
+            <div class="text-[10px] font-bold text-rose-600">${yA}のみ共演</div>
+            <div class="text-xs sm:text-sm font-bold font-mono text-slate-900 mt-0.5">${collabOnlyA.length}<span class="text-[10px] font-sans ml-0.5">名</span></div>
+          </button>
+          <button type="button" ${collabShared.length > 0 ? `onclick="openArcInsightDrill('collab_shared', 'AB')"` : 'disabled'} class="arc-overlap-card arc-overlap-shared ${collabShared.length > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
+            <div class="text-[10px] font-bold text-purple-700">両年とも共演</div>
+            <div class="text-xs sm:text-sm font-bold font-mono text-slate-900 mt-0.5">${collabShared.length}<span class="text-[10px] font-sans ml-0.5">名</span></div>
+          </button>
+          <button type="button" ${collabOnlyB.length > 0 ? `onclick="openArcInsightDrill('collab_onlyB', 'B')"` : 'disabled'} class="arc-overlap-card arc-overlap-b ${collabOnlyB.length > 0 ? 'cursor-pointer' : 'opacity-60 cursor-default'}">
+            <div class="text-[10px] font-bold text-sky-600">${yB}のみ共演</div>
+            <div class="text-xs sm:text-sm font-bold font-mono text-slate-900 mt-0.5">${collabOnlyB.length}<span class="text-[10px] font-sans ml-0.5">名</span></div>
+          </button>
         </div>
-
       </div>`;
+  }
+
+  function openPartnerListModal(modalTitle, list, yA, yB, singleSide = '') {
+    if (typeof openDetailModal !== 'function') return;
+    const isSingle = singleSide === 'A' || singleSide === 'B';
+    const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+      <table class="detail-modal-table w-full text-left">
+        <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+          <tr>
+            <th class="py-1.5 px-2.5">コラボ・共演相手</th>
+            ${isSingle
+              ? `<th class="py-1.5 px-2.5 text-center">${singleSide === 'A' ? yA : yB}年</th>`
+              : `<th class="py-1.5 px-2.5 text-center">${yA}年</th><th class="py-1.5 px-2.5 text-center">${yB}年</th>`}
+            <th class="py-1.5 px-2.5">共演カテゴリ</th>
+            <th class="py-1.5 px-2.5 text-right">カルテ</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${list.map(it => `<tr onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(it.name)}')" class="hover:bg-purple-50/40 cursor-pointer">
+            <td class="py-1.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">
+              ${escapeHtml(it.name)}
+              ${it.isDebut ? '<span class="ml-1.5 px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/80 text-[9.5px] font-bold">初共演</span>' : ''}
+            </td>
+            ${isSingle
+              ? `<td class="py-1.5 px-2.5 text-center font-mono font-bold ${singleSide === 'A' ? 'text-rose-600' : 'text-sky-600'}">${it.count || it.cntA || it.cntB || 0}件</td>`
+              : `<td class="py-1.5 px-2.5 text-center font-mono font-bold text-rose-600">${it.cntA ? `${it.cntA}件` : '-'}</td><td class="py-1.5 px-2.5 text-center font-mono font-bold text-sky-600">${it.cntB ? `${it.cntB}件` : '-'}</td>`}
+            <td class="py-1.5 px-2.5 text-slate-500 text-[11px] whitespace-nowrap">${escapeHtml(Array.from(it.cats || []).join(' · '))}</td>
+            <td class="py-1.5 px-2.5 text-right font-bold text-purple-700 text-[11px] whitespace-nowrap">コラボカルテ ▸</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+    openDetailModal(modalTitle, `${list.length}名`, html);
   }
 
   window.openArcInsightDrill = function (kind, side) {
@@ -764,16 +1186,9 @@
     const yr = side === 'B' ? ctx.yB : ctx.yA;
     const spanTxt = ctx.effCutoff < 12 ? ` (1〜${ctx.effCutoff}月)` : '';
 
+    // 1) 配信
     if (kind === 'all_streams' && typeof showStreamDetailModal === 'function') {
       showStreamDetailModal(`${yr}年${spanTxt} 配信一覧`, st.rawStreams);
-    } else if (kind === 'videos' && typeof showVideoDetailModal === 'function') {
-      const combined = [...st.fullVids, ...st.shortVids];
-      showVideoDetailModal(`${yr}年${spanTxt} 投稿動画（Full / Short）`, combined, 'all');
-    } else if (kind === 'sing_sessions' && typeof showSetlistSessionsDetailModal === 'function') {
-      const streamRows = st.validSetlist.filter(r =>
-        typeof matchesSetlistScope === 'function' ? matchesSetlistScope(r, 'stream') : !/live|ライブ/i.test(r.type || '')
-      );
-      showSetlistSessionsDetailModal(`${yr}年${spanTxt} 歌枠セットリスト枠`, streamRows);
     } else if (kind === 'longest_stream' && st.longestStream) {
       if (st.longestStream.members.length > 1 && typeof showStreamDetailModal === 'function') {
         showStreamDetailModal(`${yr}年 最長配信枠（連結 ${st.longestStream.members.length}枠）`, st.longestStream.members);
@@ -784,6 +1199,19 @@
       showStreamDetailModal(`${yr}年 最長連続配信（${st.bestStreakLen}日連続）`, st.streakStreams);
     } else if (kind === 'peak_month' && st.peakMonthStreams.length && typeof showStreamDetailModal === 'function') {
       showStreamDetailModal(`${yr}年${st.peakMonthIdx + 1}月 ピーク稼働配信`, st.peakMonthStreams);
+
+    // 2) 歌唱曲数
+    } else if (kind === 'all_unique_songs' && typeof showUniqueSongsDetailModal === 'function') {
+      showUniqueSongsDetailModal(`${yr}年${spanTxt} 歌唱ユニーク楽曲一覧`, st.validSetlist);
+    } else if (kind === 'debut_songs' && typeof showUniqueSongsDetailModal === 'function') {
+      showUniqueSongsDetailModal(`${yr}年${spanTxt} 初披露楽曲一覧`, st.debutSongRows);
+    } else if (kind === 'sing_sessions' && typeof showSetlistSessionsDetailModal === 'function') {
+      const streamRows = st.validSetlist.filter(r =>
+        typeof matchesSetlistScope === 'function' ? matchesSetlistScope(r, 'stream') : !/live|ライブ/i.test(r.type || '')
+      );
+      showSetlistSessionsDetailModal(`${yr}年${spanTxt} 歌枠セットリスト枠`, streamRows);
+    } else if (kind === 'live_sessions' && typeof showSetlistSessionsDetailModal === 'function') {
+      showSetlistSessionsDetailModal(`${yr}年${spanTxt} LIVE歌唱セットリスト公演`, st.liveSongsRows);
     } else if (kind === 'max_songs_session' && st.maxSongsSession && typeof showSetlistDetailModal === 'function') {
       showSetlistDetailModal(`${st.maxSongsSession.dateOnly} ${st.maxSongsSession.title}`, st.maxSongsSession.rows, { isSingleSession: true });
     } else if ((kind === 'songs_onlyA' || kind === 'songs_shared' || kind === 'songs_onlyB') && typeof showUniqueSongsDetailModal === 'function') {
@@ -797,49 +1225,124 @@
           compareSides: { labelA: `${ctx.yA}年`, labelB: `${ctx.yB}年`, yearsA: [ctx.yA], yearsB: [ctx.yB] }
         });
       }
-    } else if ((kind === 'collab_onlyA' || kind === 'collab_shared' || kind === 'collab_onlyB') && typeof openDetailModal === 'function') {
+
+    // 3) イベント
+    } else if (kind.startsWith('events_')) {
+      const evList =
+        kind === 'events_main' ? st.mainStageEvents :
+        kind === 'events_real' ? st.realEvents :
+        kind === 'events_collab' ? st.collabEvents :
+        kind === 'events_peak' ? st.peakEventMonth.items :
+        st.events;
+      const evTitle =
+        kind === 'events_main' ? `${yr}年${spanTxt} ライブ・イベント出演（特典会除く）` :
+        kind === 'events_real' ? `${yr}年${spanTxt} リアル現地開催イベント` :
+        kind === 'events_collab' ? `${yr}年${spanTxt} 共演ありイベント一覧` :
+        kind === 'events_peak' ? `${yr}年${st.peakEventMonth.monthIdx + 1}月 イベント一覧` :
+        `${yr}年${spanTxt} イベント一覧`;
+      if (typeof showEventDetailModal === 'function') {
+        showEventDetailModal(evTitle, evList);
+      } else if (typeof openDetailModal === 'function') {
+        const html = `<div class="sec-table-wrap"><table class="detail-modal-table w-full text-left"><tbody class="divide-y divide-slate-100">${evList.map(e => `<tr class="py-1.5"><td class="py-1.5 px-2.5 font-mono text-slate-500">${escapeHtml(e.dateStr || '')}</td><td class="py-1.5 px-2.5 font-bold">${escapeHtml(e.title || '')}</td><td class="py-1.5 px-2.5 text-slate-500">${escapeHtml(e.type || '')}</td></tr>`).join('')}</tbody></table></div>`;
+        openDetailModal(evTitle, `${evList.length}件`, html);
+      }
+
+    // 4) Full動画
+    } else if (kind.startsWith('full_') && typeof showVideoDetailModal === 'function') {
+      const fList =
+        kind === 'full_solo' ? st.soloFullVids :
+        kind === 'full_collab' ? st.collabFullVids :
+        kind === 'full_peak' ? st.peakFullMonth.items :
+        st.fullVids;
+      const fTitle =
+        kind === 'full_solo' ? `${yr}年${spanTxt} ソロ Full動画` :
+        kind === 'full_collab' ? `${yr}年${spanTxt} コラボ Full動画` :
+        kind === 'full_peak' ? `${yr}年${st.peakFullMonth.monthIdx + 1}月 Full動画` :
+        `${yr}年${spanTxt} Full動画一覧`;
+      showVideoDetailModal(fTitle, fList, 'full');
+
+    // 5) Short動画
+    } else if (kind.startsWith('short_') && typeof showVideoDetailModal === 'function') {
+      const sList =
+        kind === 'short_only' ? st.shortOnlyVids :
+        kind === 'short_fullrel' ? st.shortFullRelVids :
+        kind === 'short_collab' ? st.collabShortVids :
+        kind === 'short_peak' ? st.peakShortMonth.items :
+        st.shortVids;
+      const sTitle =
+        kind === 'short_only' ? `${yr}年${spanTxt} Shortのみ動画` :
+        kind === 'short_fullrel' ? `${yr}年${spanTxt} Full関連 Short動画` :
+        kind === 'short_collab' ? `${yr}年${spanTxt} コラボ Short動画` :
+        kind === 'short_peak' ? `${yr}年${st.peakShortMonth.monthIdx + 1}月 Short動画` :
+        `${yr}年${spanTxt} Short動画一覧`;
+      showVideoDetailModal(sTitle, sList, 'short');
+
+    // 6) コラボ
+    } else if (kind === 'collab_works' && typeof openDetailModal === 'function') {
+      const recs = st.collabWorksRecords || [];
+      const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
+        <table class="detail-modal-table w-full text-left">
+          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
+            <tr>
+              <th class="py-1.5 px-2.5">日付</th>
+              <th class="py-1.5 px-2.5">形態</th>
+              <th class="py-1.5 px-2.5">タイトル</th>
+              <th class="py-1.5 px-2.5">共演相手</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${recs.map(w => `<tr>
+              <td class="py-1.5 px-2.5 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(w.dateStr)}</td>
+              <td class="py-1.5 px-2.5 font-bold text-purple-700 whitespace-nowrap">${escapeHtml(w.cat)}</td>
+              <td class="py-1.5 px-2.5 font-bold text-slate-800">${escapeHtml(w.title)}</td>
+              <td class="py-1.5 px-2.5 text-slate-600">${w.partners.map(p => `<button type="button" onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(p)}')" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10.5px] font-bold cursor-pointer">${escapeHtml(p)} ▸</button>`).join('')}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+      openDetailModal(`${yr}年${spanTxt} コラボ・共演一覧（Setlist重複除外）`, `${recs.length}件`, html);
+    } else if (kind === 'collab_all_partners') {
+      const list = st.collabPartnersSorted.map(rec => ({ ...rec, isDebut: !st.priorCollabs.has(rec.name) }));
+      openPartnerListModal(`${yr}年${spanTxt} 共演相手一覧`, list, ctx.yA, ctx.yB, side);
+    } else if (kind === 'collab_debut') {
+      const list = st.debutCollabPartners.map(rec => ({ ...rec, isDebut: true }));
+      openPartnerListModal(`${yr}年${spanTxt} 初共演の相手一覧`, list, ctx.yA, ctx.yB, side);
+    } else if (kind === 'collab_onlyA' || kind === 'collab_shared' || kind === 'collab_onlyB') {
       const cb = ctx.collabs || {};
       const list = kind === 'collab_onlyA' ? (cb.onlyA || []) : (kind === 'collab_onlyB' ? (cb.onlyB || []) : (cb.shared || []));
       const modalTitle = kind === 'collab_onlyA'
         ? `${ctx.yA}年${spanTxt}のみ共演した相手`
         : (kind === 'collab_onlyB' ? `${ctx.yB}年${spanTxt}のみ共演した相手` : `${ctx.yA}年・${ctx.yB}年 両年とも共演した相手`);
-      const html = `<div class="sec-table-wrap overflow-x-auto custom-scroll">
-        <table class="detail-modal-table w-full text-left">
-          <thead class="bg-purple-50 text-purple-950 whitespace-nowrap">
-            <tr>
-              <th class="py-1.5 px-2.5">コラボ・共演相手</th>
-              <th class="py-1.5 px-2.5 text-center">${ctx.yA}年</th>
-              <th class="py-1.5 px-2.5 text-center">${ctx.yB}年</th>
-              <th class="py-1.5 px-2.5">共演カテゴリ</th>
-              <th class="py-1.5 px-2.5 text-right">カルテ</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${list.map(it => `<tr onclick="closeDetailModal(); jumpExplorerToCollab('${escapeJsAttr(it.name)}')" class="hover:bg-purple-50/40 cursor-pointer">
-              <td class="py-1.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">
-                ${escapeHtml(it.name)}
-                ${it.isDebut ? '<span class="ml-1.5 px-1.5 py-0.5 rounded-[2px] bg-amber-50 text-amber-700 border border-amber-200/80 text-[9.5px] font-bold">初共演</span>' : ''}
-              </td>
-              <td class="py-1.5 px-2.5 text-center font-mono font-bold text-rose-600">${it.cntA ? `${it.cntA}件` : '-'}</td>
-              <td class="py-1.5 px-2.5 text-center font-mono font-bold text-sky-600">${it.cntB ? `${it.cntB}件` : '-'}</td>
-              <td class="py-1.5 px-2.5 text-slate-500 text-[11px] whitespace-nowrap">${escapeHtml(Array.from(it.cats || []).join(' · '))}</td>
-              <td class="py-1.5 px-2.5 text-right font-bold text-purple-700 text-[11px] whitespace-nowrap">コラボカルテ ▸</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>`;
-      openDetailModal(modalTitle, `${list.length}名`, html);
+      openPartnerListModal(modalTitle, list, ctx.yA, ctx.yB, '');
     }
   };
 
   function attachArchiveEnhancementHooks() {
     window.setArchiveInsightMode = function (mode) {
-      archiveInsightMode = VALID_INSIGHT_MODES.includes(mode) ? mode : 'pace';
+      archiveInsightMode = normalizeInsightCategoryKey(mode);
       renderReconstructedArchiveInsightPanel();
     };
 
+    // 上部チャート（活動バランス／月別比較の6ボタン）でカテゴリを切り替えた際、比較インサイトも同じ分類へ連動
+    if (typeof window.selectArchiveCategory === 'function' && !window.selectArchiveCategory.__v183InsSyncHooked) {
+      const origSelCat = window.selectArchiveCategory;
+      const wrappedSelCat = function (catKey) {
+        if (INSIGHT_CATEGORY_KEYS.includes(catKey)) {
+          archiveInsightMode = catKey;
+        }
+        const res = origSelCat.apply(this, arguments);
+        try { renderReconstructedArchiveInsightPanel(); } catch (e) {}
+        return res;
+      };
+      wrappedSelCat.__v183InsSyncHooked = true;
+      Object.keys(origSelCat).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedSelCat)) wrappedSelCat[k] = origSelCat[k];
+      });
+      window.selectArchiveCategory = wrappedSelCat;
+    }
+
     ['renderArchiveSection', 'onArchiveYearPairChange', 'toggleFairCompareMode', 'setFairCompareMonth'].forEach(fnName => {
-      if (typeof window[fnName] === 'function' && !window[fnName].__v165ArcHooked) {
+      if (typeof window[fnName] === 'function' && !window[fnName].__v183ArcHooked) {
         const orig = window[fnName];
         const wrapped = function () {
           const res = orig.apply(this, arguments);
@@ -847,16 +1350,20 @@
             normalizeYearlySummaryTableFit();
             renderReconstructedArchiveInsightPanel();
           } catch (e) {
-            console.warn('Archive v165 hook error:', e);
+            console.warn('Archive v183 hook error:', e);
           }
           return res;
         };
-        wrapped.__v165ArcHooked = true;
+        wrapped.__v183ArcHooked = true;
+        Object.keys(orig).forEach(k => {
+          if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+        });
         window[fnName] = wrapped;
       }
     });
 
     try {
+      archiveInsightMode = normalizeInsightCategoryKey(typeof archiveInsightMode !== 'undefined' ? archiveInsightMode : '');
       normalizeYearlySummaryTableFit();
       renderReconstructedArchiveInsightPanel();
     } catch (e) {}
@@ -869,12 +1376,11 @@
 })();
 
 // =========================================================================
-// 年度比較・歴代推移のKPI順整列 ＆ コラボ集計からのSetlist重複除外 (v172)
-// - Setlist（歌枠・LIVE）のコラボは配信やイベント(Live)と重複するため、年度比較・歴代推移のコラボから除外
-// - 活動バランス(レーダーチャート)の軸順もKPI順（配信時間→歌唱曲数→イベント→Full動画→Short動画→コラボ）に統一
+// 年度比較・歴代推移のKPI順整列・レーダー連動補正・コラボSetlist重複完全除外 (v183)
 // =========================================================================
 (function bindArchiveKpiOrderAndNoSetlistCollab() {
   const KPI_METRIC_KEY_ORDER = ['hours', 'songs', 'events', 'full', 'short', 'collab'];
+  const SETLIST_COLLAB_LABEL_RE = /^(?:歌枠[・･/\s]*(?:LIVE|ライブ)|歌枠|セットリスト|セトリ|Setlist)$/i;
   const ARCHIVE_CHART_CANVAS_IDS = new Set([
     'chartArchiveRadar',
     'chartArchiveCompare',
@@ -910,7 +1416,6 @@
     }
     if (_maskDepth === 0) {
       _savedRealSetlist = appData.setlist;
-      // 歌唱曲数（曲数・形態・フル/ワンコーラス）は完全に保ったまま、collab のみ空にしてコラボ重複集計を防止
       appData.setlist = _savedRealSetlist.map(r => (r && r.collab) ? { ...r, collab: '' } : r);
     }
     _maskDepth += 1;
@@ -933,7 +1438,6 @@
       return runWithSetlistCollabCleared(orig, this, arguments);
     };
     wrapped.__v172NoSlCollabWrapped = true;
-    // 既存のカスタムフラグを引き継ぐ
     Object.keys(orig).forEach(k => {
       if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
     });
@@ -943,7 +1447,6 @@
   function discoverAndWrapArchiveCollabGlobals() {
     reorderArchiveMetricMetaKeysInPlace();
 
-    // 1) archive.js の主要公開エントリ関数をラップ
     [
       'renderArchiveSection',
       'selectArchiveCategory',
@@ -954,8 +1457,6 @@
       'onArchiveYearPairChange'
     ].forEach(wrapFnWithNoSetlistCollab);
 
-    // 2) archive.js 内のコラボ収集・コラボ詳細モーダル描画・モーダル内ソート関数を自動検出してラップ
-    //    （「コラボ・共演一覧」「イベント共演」等を含み、インデックス(explorer)ではないトップレベル関数）
     let propNames = [];
     try {
       propNames = Object.getOwnPropertyNames(window);
@@ -973,7 +1474,7 @@
       let src = '';
       try { src = Function.prototype.toString.call(val); } catch (e) { return; }
       if (!src || src.includes('[native code]') || src.includes('__v172NoSlCollabWrapped')) return;
-      if (src.includes('expDetailPane') || src.includes('explorerCollabFilter') || src.includes('bindArchiveKpiOrderAndNoSetlistCollab')) return;
+      if (src.includes('expDetailPane') || src.includes('explorerCollabFilter') || src.includes('bindArchiveKpiOrderAndNoSetlistCollab') || src.includes('bindCategoryArchiveInsightsAndHistoryFit')) return;
 
       const isArchiveCollabFn =
         src.includes('コラボ・共演一覧') ||
@@ -983,7 +1484,6 @@
       if (isArchiveCollabFn) {
         wrapFnWithNoSetlistCollab(name);
       } else if (
-        // 歌唱曲数（songs）専用のスタイル内訳描画関数が別関数として存在し、ソロ/コラボ歌唱内訳を描画する場合は本来のsetlistを参照可能にする
         /Style/i.test(name) &&
         (src.includes('chartStyleComparePair') || src.includes('chartStyleYearlyTrend')) &&
         !val.__v172SongsStyleRestorer
@@ -1012,15 +1512,86 @@
     });
   }
 
-  function getRadarLabelKpiRank(rawLabel) {
+  function resolveMetricKeyFromRadarLabel(rawLabel) {
     const s = String(Array.isArray(rawLabel) ? rawLabel.join(' ') : (rawLabel || '')).replace(/\s+/g, '');
-    if (/配信時間|配信/.test(s)) return 0;
-    if (/歌唱曲数|歌枠|セットリスト/.test(s)) return 1;
-    if (/イベント/.test(s)) return 2;
-    if (/Full/i.test(s)) return 3;
-    if (/Short/i.test(s)) return 4;
-    if (/コラボ/.test(s)) return 5;
-    return 99;
+    if (/歌唱曲数|歌枠|セットリスト/.test(s)) return 'songs';
+    if (/イベント/.test(s)) return 'events';
+    if (/Full/i.test(s)) return 'full';
+    if (/Short/i.test(s)) return 'short';
+    if (/コラボ/.test(s)) return 'collab';
+    if (/配信時間|配信/.test(s)) return 'hours';
+    return '';
+  }
+
+  function getRadarLabelKpiRank(rawLabel) {
+    const key = resolveMetricKeyFromRadarLabel(rawLabel);
+    const idx = KPI_METRIC_KEY_ORDER.indexOf(key);
+    return idx >= 0 ? idx : 99;
+  }
+
+  function extractChartEventCoords(evt, chart) {
+    if (evt && typeof evt.x === 'number' && typeof evt.y === 'number') {
+      return { x: evt.x, y: evt.y };
+    }
+    const nativeEvt = (evt && evt.native) || evt;
+    if (nativeEvt && chart && chart.canvas) {
+      const rect = chart.canvas.getBoundingClientRect();
+      const clientX = nativeEvt.clientX !== undefined ? nativeEvt.clientX : (nativeEvt.touches && nativeEvt.touches[0] && nativeEvt.touches[0].clientX);
+      const clientY = nativeEvt.clientY !== undefined ? nativeEvt.clientY : (nativeEvt.touches && nativeEvt.touches[0] && nativeEvt.touches[0].clientY);
+      if (typeof clientX === 'number' && typeof clientY === 'number') {
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+    }
+    return null;
+  }
+
+  function detectRadarAxisIndexFromEvent(evt, elements, chart) {
+    const labels = (chart && chart.data && Array.isArray(chart.data.labels)) ? chart.data.labels : [];
+    const n = labels.length;
+    if (!n) return -1;
+
+    const coords = extractChartEventCoords(evt, chart);
+    const rScale = chart && chart.scales && chart.scales.r;
+
+    // 1) 外周の軸ラベル矩形（pointLabels:「配信時間」「歌唱曲数」「イベント」等）の直接クリックを最優先で判定
+    if (coords && rScale && Array.isArray(rScale._pointLabelItems)) {
+      const pad = 8;
+      for (let i = 0; i < rScale._pointLabelItems.length; i++) {
+        const box = rScale._pointLabelItems[i];
+        if (!box) continue;
+        if (
+          coords.x >= (box.left - pad) &&
+          coords.x <= (box.right + pad) &&
+          coords.y >= (box.top - pad) &&
+          coords.y <= (box.bottom + pad)
+        ) {
+          return i;
+        }
+      }
+    }
+
+    // 2) データ頂点（elements）がヒットしている場合はその表示インデックス
+    if (Array.isArray(elements) && elements.length > 0 && typeof elements[0].index === 'number') {
+      return elements[0].index;
+    }
+
+    // 3) レーダー軸線・網内部・ラベル周辺のクリックは中心からの時計回り角度で最も近い軸を特定
+    if (coords && rScale && typeof rScale.xCenter === 'number' && typeof rScale.yCenter === 'number') {
+      const dx = coords.x - rScale.xCenter;
+      const dy = coords.y - rScale.yCenter;
+      const dist = Math.hypot(dx, dy);
+      const maxR = (Number(rScale.drawingArea) || 120) * 1.5;
+      if (dist >= 6 && dist <= maxR) {
+        const twoPi = Math.PI * 2;
+        const startAngle = ((Number(rScale.options && rScale.options.startAngle) || 0) * Math.PI) / 180;
+        const rawAngle = Math.atan2(dy, dx) + Math.PI / 2 - startAngle;
+        const normAngle = ((rawAngle % twoPi) + twoPi) % twoPi;
+        const step = twoPi / n;
+        return Math.round(normAngle / step) % n;
+      }
+    }
+
+    return -1;
   }
 
   function permuteRadarChartToKpiOrder(config) {
@@ -1035,56 +1606,168 @@
       .map(x => x.oldIdx);
 
     const isMoved = perm.some((oldIdx, newIdx) => oldIdx !== newIdx);
-    if (!isMoved) return;
-
-    config.data.labels = perm.map(i => labels[i]);
-    (config.data.datasets || []).forEach(ds => {
-      if (!ds || typeof ds !== 'object') return;
-      Object.keys(ds).forEach(prop => {
-        if (Array.isArray(ds[prop]) && ds[prop].length === n) {
-          const origArr = ds[prop];
-          ds[prop] = perm.map(i => origArr[i]);
-        }
+    if (isMoved) {
+      config.data.labels = perm.map(i => labels[i]);
+      (config.data.datasets || []).forEach(ds => {
+        if (!ds || typeof ds !== 'object') return;
+        Object.keys(ds).forEach(prop => {
+          if (Array.isArray(ds[prop]) && ds[prop].length === n) {
+            const origArr = ds[prop];
+            ds[prop] = perm.map(i => origArr[i]);
+          }
+        });
       });
-    });
 
-    if (config.options && typeof config.options.onClick === 'function' && !config.options.onClick.__v172RadarPermuted) {
-      const origClick = config.options.onClick;
-      const permutedClick = function (evt, elements, chart) {
-        const mappedEls = Array.isArray(elements)
-          ? elements.map(el => (el && typeof el.index === 'number' && perm[el.index] !== undefined)
-              ? Object.assign(Object.create(Object.getPrototypeOf(el)), el, { index: perm[el.index] })
-              : el)
-          : elements;
-        return origClick.call(this, evt, mappedEls, chart);
-      };
-      permutedClick.__v172RadarPermuted = true;
-      config.options.onClick = permutedClick;
+      const cbObj = config.options && config.options.plugins && config.options.plugins.tooltip && config.options.plugins.tooltip.callbacks;
+      if (cbObj && typeof cbObj === 'object') {
+        const remapCtx = (ctx) => {
+          if (!ctx || typeof ctx.dataIndex !== 'number' || perm[ctx.dataIndex] === undefined) return ctx;
+          return Object.create(ctx, {
+            dataIndex: { value: perm[ctx.dataIndex], enumerable: true }
+          });
+        };
+        ['label', 'afterLabel', 'beforeLabel'].forEach(cbKey => {
+          if (typeof cbObj[cbKey] === 'function' && !cbObj[cbKey].__v183RadarPermuted) {
+            const origCb = cbObj[cbKey];
+            const wrappedCb = function (ctx) {
+              return origCb.call(this, remapCtx(ctx));
+            };
+            wrappedCb.__v183RadarPermuted = true;
+            cbObj[cbKey] = wrappedCb;
+          }
+        });
+      }
     }
 
-    const cbObj = config.options && config.options.plugins && config.options.plugins.tooltip && config.options.plugins.tooltip.callbacks;
-    if (cbObj && typeof cbObj === 'object') {
-      const remapCtx = (ctx) => {
-        if (!ctx || typeof ctx.dataIndex !== 'number' || perm[ctx.dataIndex] === undefined) return ctx;
-        return Object.create(ctx, {
-          dataIndex: { value: perm[ctx.dataIndex], enumerable: true }
-        });
-      };
-      ['label', 'afterLabel', 'beforeLabel'].forEach(cbKey => {
-        if (typeof cbObj[cbKey] === 'function' && !cbObj[cbKey].__v172RadarPermuted) {
-          const origCb = cbObj[cbKey];
-          const wrappedCb = function (ctx) {
-            return origCb.call(this, remapCtx(ctx));
-          };
-          wrappedCb.__v172RadarPermuted = true;
-          cbObj[cbKey] = wrappedCb;
+    // 旧配列インデックス依存を完全に断ち切り、クリックされた表示ラベル名から直接 selectArchiveCategory(metricKey) を呼び出す
+    if (!config.options) config.options = {};
+    config.options.onClick = function (evt, elements, chart) {
+      const targetChart = chart || this;
+      const axisIdx = detectRadarAxisIndexFromEvent(evt, elements, targetChart);
+      if (axisIdx < 0) return;
+      const curLabels = (targetChart && targetChart.data && targetChart.data.labels) || config.data.labels || [];
+      const metricKey = resolveMetricKeyFromRadarLabel(curLabels[axisIdx]);
+      if (metricKey && typeof window.selectArchiveCategory === 'function') {
+        window.selectArchiveCategory(metricKey);
+      }
+    };
+
+    const origOnHover = config.options.onHover;
+    config.options.onHover = function (evt, elements, chart) {
+      const targetChart = chart || this;
+      const axisIdx = detectRadarAxisIndexFromEvent(evt, elements, targetChart);
+      if (targetChart && targetChart.canvas) {
+        targetChart.canvas.style.cursor = axisIdx >= 0 ? 'pointer' : 'default';
+      }
+      if (typeof origOnHover === 'function') {
+        return origOnHover.apply(this, arguments);
+      }
+    };
+  }
+
+  function stripSetlistFromCollabStyleCharts(canvasId, config) {
+    if (
+      (canvasId !== 'chartStyleComparePair' && canvasId !== 'chartStyleYearlyTrend') ||
+      typeof archiveSelectedMetric === 'undefined' ||
+      archiveSelectedMetric !== 'collab' ||
+      !config || !config.data
+    ) {
+      return;
+    }
+
+    const cleanLblText = (raw) => String(Array.isArray(raw) ? raw.join('') : (raw || '')).trim();
+
+    // 1) スタイル比較（chartStyleComparePair）：軸ラベル（config.data.labels）にある「歌枠・LIVE」項目をデータごと削除
+    if (Array.isArray(config.data.labels) && config.data.labels.length > 0) {
+      const origLabels = config.data.labels;
+      const origLen = origLabels.length;
+      const keptIndices = [];
+      origLabels.forEach((lbl, idx) => {
+        if (!SETLIST_COLLAB_LABEL_RE.test(cleanLblText(lbl))) {
+          keptIndices.push(idx);
         }
       });
+
+      if (keptIndices.length < origLen) {
+        config.data.labels = keptIndices.map(i => origLabels[i]);
+        (config.data.datasets || []).forEach(ds => {
+          if (!ds || typeof ds !== 'object') return;
+          Object.keys(ds).forEach(prop => {
+            if (Array.isArray(ds[prop]) && ds[prop].length === origLen) {
+              const origArr = ds[prop];
+              ds[prop] = keptIndices.map(i => origArr[i]);
+            }
+          });
+        });
+
+        // バーのクリック時やツールチップ表示時に、後続項目（イベント共演など）のインデックスがずれないよう元のインデックスへリマップ
+        if (config.options && typeof config.options.onClick === 'function' && !config.options.onClick.__v183CollabLabelRemapped) {
+          const origClick = config.options.onClick;
+          const remappedClick = function (evt, elements, chart) {
+            const mappedEls = Array.isArray(elements)
+              ? elements.map(el => (el && typeof el.index === 'number' && keptIndices[el.index] !== undefined)
+                  ? Object.assign(Object.create(Object.getPrototypeOf(el)), el, { index: keptIndices[el.index] })
+                  : el)
+              : elements;
+            return origClick.call(this, evt, mappedEls, chart);
+          };
+          remappedClick.__v183CollabLabelRemapped = true;
+          config.options.onClick = remappedClick;
+        }
+
+        const cbObj = config.options && config.options.plugins && config.options.plugins.tooltip && config.options.plugins.tooltip.callbacks;
+        if (cbObj && typeof cbObj === 'object') {
+          const remapOneCtx = (ctx) => {
+            if (!ctx || typeof ctx.dataIndex !== 'number' || keptIndices[ctx.dataIndex] === undefined) return ctx;
+            return Object.create(ctx, {
+              dataIndex: { value: keptIndices[ctx.dataIndex], enumerable: true }
+            });
+          };
+          ['label', 'afterLabel', 'beforeLabel', 'footer'].forEach(cbKey => {
+            if (typeof cbObj[cbKey] === 'function' && !cbObj[cbKey].__v183CollabLabelRemapped) {
+              const origCb = cbObj[cbKey];
+              const wrappedCb = function (arg) {
+                const mappedArg = Array.isArray(arg) ? arg.map(remapOneCtx) : remapOneCtx(arg);
+                return origCb.call(this, mappedArg);
+              };
+              wrappedCb.__v183CollabLabelRemapped = true;
+              cbObj[cbKey] = wrappedCb;
+            }
+          });
+        }
+      }
+    }
+
+    // 2) 年別スタイル推移（chartStyleYearlyTrend 等）：データセット系列にある「歌枠・LIVE」を無条件で削除
+    if (Array.isArray(config.data.datasets)) {
+      const origDs = config.data.datasets;
+      const keptDsIndices = [];
+      origDs.forEach((ds, idx) => {
+        if (!SETLIST_COLLAB_LABEL_RE.test(cleanLblText(ds && ds.label))) {
+          keptDsIndices.push(idx);
+        }
+      });
+      if (keptDsIndices.length < origDs.length) {
+        config.data.datasets = keptDsIndices.map(i => origDs[i]);
+        if (config.options && typeof config.options.onClick === 'function' && !config.options.onClick.__v183CollabDsRemapped) {
+          const origClick = config.options.onClick;
+          const remappedDsClick = function (evt, elements, chart) {
+            const mappedEls = Array.isArray(elements)
+              ? elements.map(el => (el && typeof el.datasetIndex === 'number' && keptDsIndices[el.datasetIndex] !== undefined)
+                  ? Object.assign(Object.create(Object.getPrototypeOf(el)), el, { datasetIndex: keptDsIndices[el.datasetIndex] })
+                  : el)
+              : elements;
+            return origClick.call(this, evt, mappedEls, chart);
+          };
+          remappedDsClick.__v183CollabDsRemapped = true;
+          config.options.onClick = remappedDsClick;
+        }
+      }
     }
   }
 
   function attachChartAndModalCollabHooks() {
-    if (typeof window.createChart === 'function' && !window.createChart.__v172ArcCollabHooked) {
+    if (typeof window.createChart === 'function' && !window.createChart.__v183ArcCollabHooked) {
       const origCreateChart = window.createChart;
       const wrappedCreateChart = function (key, canvasId, config) {
         try {
@@ -1092,22 +1775,8 @@
             permuteRadarChartToKpiOrder(config);
           }
 
-          // 年度比較・歴代推移のコラボ内訳グラフから 0件の「歌枠・LIVE / Setlist」凡例を除外
-          if (
-            (canvasId === 'chartStyleComparePair' || canvasId === 'chartStyleYearlyTrend') &&
-            typeof archiveSelectedMetric !== 'undefined' &&
-            archiveSelectedMetric === 'collab' &&
-            config && config.data && Array.isArray(config.data.datasets)
-          ) {
-            config.data.datasets = config.data.datasets.filter(ds => {
-              const lbl = String((ds && ds.label) || '').trim();
-              if (!/^(歌枠・LIVE|歌枠|セットリスト|セトリ|Setlist)$/i.test(lbl)) return true;
-              const sum = (Array.isArray(ds.data) ? ds.data : []).reduce((a, v) => a + (Number(v) || 0), 0);
-              return sum > 0;
-            });
-          }
+          stripSetlistFromCollabStyleCharts(canvasId, config);
 
-          // 4つの比較・歴代グラフ上のクリック操作（詳細モーダル起動）でも Setlist コラボを集計外に保つ
           if (ARCHIVE_CHART_CANVAS_IDS.has(canvasId) && config && config.options && typeof config.options.onClick === 'function') {
             if (!config.options.onClick.__v172NoSlClickWrapped) {
               const origOnClick = config.options.onClick;
@@ -1121,11 +1790,10 @@
         } catch (e) {}
         return origCreateChart.apply(this, arguments);
       };
-      wrappedCreateChart.__v172ArcCollabHooked = true;
+      wrappedCreateChart.__v183ArcCollabHooked = true;
       window.createChart = wrappedCreateChart;
     }
 
-    // 「コラボ・共演一覧」モーダルの件数内訳テキストに「歌枠・LIVE 0」が残る場合は綺麗に整形
     if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v172CollabCountHooked) {
       const origOpenDetail = window.openDetailModal;
       const wrappedOpenDetail = function (title, countText, bodyHtml) {
