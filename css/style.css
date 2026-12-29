@@ -2473,7 +2473,8 @@ html.dark #calExpHighlightEditorBar select {
   border-color: #3f3163 !important;
   color: #f1f5f9 !important;
 }
-html.dark #calExpHlStreamPickerPanel {
+html.dark #calExpHlStreamPickerPanel,
+html.dark #calExpHlYoutubePickerPanel {
   background-color: #1a152b !important;
   border-color: #3f3163 !important;
 }

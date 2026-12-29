@@ -1637,10 +1637,14 @@ function syncSeparatedThumbPathsIntoLiveAppData(cleanedData) {
         const imgs = Array.isArray(v.images) ? v.images.filter(im => im && String(im.src || '').trim()) : [];
         const addSk = Array.isArray(v.addedStreamKeys) ? v.addedStreamKeys.filter(Boolean) : [];
         const remSk = Array.isArray(v.removedStreamKeys) ? v.removedStreamKeys.filter(Boolean) : [];
-        if (hd || tx || imgs.length > 0 || addSk.length > 0 || remSk.length > 0) {
+        const addYk = Array.isArray(v.addedYoutubeKeys) ? v.addedYoutubeKeys.filter(Boolean) : [];
+        const remYk = Array.isArray(v.removedYoutubeKeys) ? v.removedYoutubeKeys.filter(Boolean) : [];
+        if (hd || tx || imgs.length > 0 || addSk.length > 0 || remSk.length > 0 || addYk.length > 0 || remYk.length > 0) {
           const rec = { heading: hd, text: v.text || '', images: imgs };
           if (addSk.length > 0) rec.addedStreamKeys = addSk;
           if (remSk.length > 0) rec.removedStreamKeys = remSk;
+          if (addYk.length > 0) rec.addedYoutubeKeys = addYk;
+          if (remYk.length > 0) rec.removedYoutubeKeys = remYk;
           compactHl[k] = rec;
         }
       });

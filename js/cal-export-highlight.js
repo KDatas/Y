@@ -37,13 +37,15 @@
     fullVideos: false,
     shortVideos: false,
     releases: true,
+    youtubeVideos: false,
     records: true,
+    hiddenYoutubeChannels: [],
     imgFit: 'smart',    // 'smart' (全体表示・文字切れなし) | 'cover' (枠いっぱい)
     pageMode: 'split',  // 'single' (1枚に収める) | 'split' (1P目が埋まったら2P目へ移る自動分割)
     splitLimit: 24,     // 15 (3x5) | 24 (4x6)
     collapsed: true
   };
-  const calExpHlOpts = { ...DEFAULT_HL_OPTS };
+  const calExpHlOpts = { ...DEFAULT_HL_OPTS, hiddenYoutubeChannels: [] };
   let fixedPhraseTemplate = DEFAULT_FIXED_PHRASE_TEMPLATE;
   let isPhraseTemplateBarOpen = false;
   let _phraseTplSaveTimer = null;
@@ -53,6 +55,9 @@
   let calExpHlStreamPickerFilter = 'all';    // 'all' | 'selected'
   let calExpHlStreamCatFilter = 'all';       // 'all' | 'project' | 'game' | 'singing' | 'chat'
   let calExpHlStreamThumbOnly = false;
+  let calExpHlYoutubePickerOpen = false;
+  let calExpHlYoutubePickerFilter = 'all';   // 'all' | 'selected'
+  let calExpHlYoutubeKindFilter = 'all';     // 'all' | 'video' | 'short' | 'stream'
   let _hlNoteDebounceTimer = null;
   let _hlPreloadGen = 0;
   const _exportImageCache = new Map(); // src -> HTMLImageElement | null
@@ -62,9 +67,12 @@
     const saved = shared.readCalExportPrefsRaw();
     if (!saved) return;
     if (saved.hlOpts && typeof saved.hlOpts === 'object') {
-      ['streams', 'events', 'fullVideos', 'shortVideos', 'releases', 'records', 'collapsed'].forEach(k => {
+      ['streams', 'events', 'fullVideos', 'shortVideos', 'releases', 'youtubeVideos', 'records', 'collapsed'].forEach(k => {
         if (typeof saved.hlOpts[k] === 'boolean') calExpHlOpts[k] = saved.hlOpts[k];
       });
+      if (Array.isArray(saved.hlOpts.hiddenYoutubeChannels)) {
+        calExpHlOpts.hiddenYoutubeChannels = Array.from(new Set(saved.hlOpts.hiddenYoutubeChannels.map(s => String(s || '').trim()).filter(Boolean)));
+      }
       if (saved.hlOpts.imgFit === 'smart' || saved.hlOpts.imgFit === 'cover') {
         calExpHlOpts.imgFit = saved.hlOpts.imgFit;
       }
@@ -83,7 +91,7 @@
   function persistHighlightPrefsToShared() {
     if (typeof shared.saveCalExportPreferences === 'function') {
       shared.saveCalExportPreferences({
-        hlOpts: { ...calExpHlOpts },
+        hlOpts: { ...calExpHlOpts, hiddenYoutubeChannels: [...(calExpHlOpts.hiddenYoutubeChannels || [])] },
         phraseTemplate: fixedPhraseTemplate
       });
     }
@@ -159,11 +167,18 @@
       return true;
     }).length;
 
+    const youtubeCount = (appData.youtubeVideos || []).filter(v => {
+      if (!v || Number(v.year) !== y || Number(v.month) !== m || v.isExcluded) return false;
+      if (v.day) activeDays.add(Number(v.day));
+      return true;
+    }).length;
+
     return {
       year: y,
       month: m,
       fullCount,
       shortCount,
+      youtubeCount,
       streamCount,
       singingCount,
       songTrackCount,
@@ -194,9 +209,10 @@
       songs: String(st.songTrackCount),
       events: String(st.eventCount),
       releases: String(st.releaseCount),
+      youtube: String(st.youtubeCount),
       activeDays: String(st.activeDaysCount)
     };
-    return tpl.replace(/\{(year|month|mm|full|short|streams|duration|hours|singing|songs|events|releases|activeDays)\}/g, (_, key) =>
+    return tpl.replace(/\{(year|month|mm|full|short|youtube|streams|duration|hours|singing|songs|events|releases|activeDays)\}/g, (_, key) =>
       Object.prototype.hasOwnProperty.call(tokenMap, key) ? tokenMap[key] : `{${key}}`
     );
   }
@@ -268,12 +284,82 @@
     const store = ensureMonthlyHighlightsStore();
     const key = getHighlightYmKey(year, month);
     if (!store[key] || typeof store[key] !== 'object') {
-      store[key] = { heading: '', text: '', images: [], addedStreamKeys: [], removedStreamKeys: [] };
+      store[key] = {
+        heading: '',
+        text: '',
+        images: [],
+        addedStreamKeys: [],
+        removedStreamKeys: [],
+        addedYoutubeKeys: [],
+        removedYoutubeKeys: []
+      };
     }
     if (!Array.isArray(store[key].images)) store[key].images = [];
     if (!Array.isArray(store[key].addedStreamKeys)) store[key].addedStreamKeys = [];
     if (!Array.isArray(store[key].removedStreamKeys)) store[key].removedStreamKeys = [];
+    if (!Array.isArray(store[key].addedYoutubeKeys)) store[key].addedYoutubeKeys = [];
+    if (!Array.isArray(store[key].removedYoutubeKeys)) store[key].removedYoutubeKeys = [];
     return store[key];
+  }
+
+  function resolveYoutubeChannelLabel(v) {
+    if (!v) return '雪見サブ';
+    if (typeof normalizeYoutubeChannelName === 'function') {
+      return normalizeYoutubeChannelName(v.channel);
+    }
+    const raw = String(v.channel || '').trim();
+    return raw || '雪見サブ';
+  }
+
+  function getAllKnownYoutubeChannelsForHighlight() {
+    const base = ['雪見サブ', 'モノパレ', 'モノパレサブ', '外部出演'];
+    const extra = new Set();
+    (appData.youtubeVideos || []).forEach(v => {
+      if (!v) return;
+      const ch = resolveYoutubeChannelLabel(v);
+      if (ch && !base.includes(ch)) extra.add(ch);
+    });
+    return [...base, ...Array.from(extra)];
+  }
+
+  function getHighlightYoutubeKey(v) {
+    if (!v || typeof v !== 'object') return '';
+    const u = String(v.url || '').trim();
+    if (u) return `u:${u}`;
+    const sk = String(v.sortKey || '').trim();
+    const t = typeof cleanSingleLineField === 'function'
+      ? cleanSingleLineField(v.title || '')
+      : String(v.title || '').trim();
+    if (sk || t) return `yt:${sk}__${t}`;
+    return v._uid ? `id:${v._uid}` : '';
+  }
+
+  function isDefaultSelectedYoutube(v) {
+    if (!v || v.isExcluded) return false;
+    const ch = resolveYoutubeChannelLabel(v);
+    const hiddenChs = Array.isArray(calExpHlOpts.hiddenYoutubeChannels) ? calExpHlOpts.hiddenYoutubeChannels : [];
+    return !hiddenChs.includes(ch);
+  }
+
+  function isYoutubeSelectedForHighlight(v, hlEntry) {
+    if (!v) return false;
+    const key = getHighlightYoutubeKey(v);
+    const entry = hlEntry || {};
+    const added = Array.isArray(entry.addedYoutubeKeys) ? entry.addedYoutubeKeys : [];
+    const removed = Array.isArray(entry.removedYoutubeKeys) ? entry.removedYoutubeKeys : [];
+    if (key && removed.includes(key)) return false;
+    if (key && added.includes(key)) return true;
+    return isDefaultSelectedYoutube(v);
+  }
+
+  function getMonthCandidateYoutubeForHighlight(year, month) {
+    const y = Number(year);
+    const m = Number(month);
+    const includeExcl = !!shared.getState().calExpOpts.showExcluded;
+    return (appData.youtubeVideos || [])
+      .filter(v => v && Number(v.year) === y && Number(v.month) === m && (includeExcl || !v.isExcluded))
+      .slice()
+      .sort((a, b) => (Number(a.day) - Number(b.day)) || String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
   }
 
   function isStreamSelectedForHighlight(s, hlEntry) {
@@ -345,10 +431,14 @@
         const imgs = Array.isArray(v.images) ? v.images.filter(im => im && String(im.src || '').trim()) : [];
         const addSk = Array.isArray(v.addedStreamKeys) ? Array.from(new Set(v.addedStreamKeys.filter(Boolean))) : [];
         const remSk = Array.isArray(v.removedStreamKeys) ? Array.from(new Set(v.removedStreamKeys.filter(Boolean))) : [];
-        if (hd || tx || imgs.length > 0 || addSk.length > 0 || remSk.length > 0) {
+        const addYk = Array.isArray(v.addedYoutubeKeys) ? Array.from(new Set(v.addedYoutubeKeys.filter(Boolean))) : [];
+        const remYk = Array.isArray(v.removedYoutubeKeys) ? Array.from(new Set(v.removedYoutubeKeys.filter(Boolean))) : [];
+        if (hd || tx || imgs.length > 0 || addSk.length > 0 || remSk.length > 0 || addYk.length > 0 || remYk.length > 0) {
           const rec = { heading: hd, text: v.text || '', images: imgs };
           if (addSk.length > 0) rec.addedStreamKeys = addSk;
           if (remSk.length > 0) rec.removedStreamKeys = remSk;
+          if (addYk.length > 0) rec.addedYoutubeKeys = addYk;
+          if (remYk.length > 0) rec.removedYoutubeKeys = remYk;
           compact[k] = rec;
         }
       });
@@ -603,6 +693,46 @@
       });
     }
 
+    if (calExpHlOpts.youtubeVideos) {
+      getMonthCandidateYoutubeForHighlight(y, m).forEach(v => {
+        if (!isYoutubeSelectedForHighlight(v, hlEntry)) return;
+        const ddStr = String(v.day || 1).padStart(2, '0');
+        const dow = DOW_JA[new Date(y, m - 1, v.day || 1).getDay()];
+        const tInfo = typeof getVideoThumbnailInfo === 'function' ? getVideoThumbnailInfo(v.url, v.thumbUrl) : { thumbUrl: v.thumbUrl || '' };
+        const ch = resolveYoutubeChannelLabel(v);
+        const dispKind = typeof getYoutubeDisplayBadgeLabel === 'function'
+          ? getYoutubeDisplayBadgeLabel(v)
+          : (typeof normalizeYoutubeVideoKind === 'function'
+              ? normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category)
+              : String(v.category || v.kind || '動画').trim());
+        const partners = typeof getYoutubeCollabPartners === 'function'
+          ? getYoutubeCollabPartners(v)
+          : (typeof splitPersonNames === 'function' ? splitPersonNames(v.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim())) : []);
+        const vTime = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : '';
+        const effSortKey = String(v.sortKey || '').trim() || `${y}${mmStr}${ddStr}${vTime ? vTime.replace(':', '') : '0003'}`;
+        topicCards.push({
+          kind: 'youtube',
+          catKey: 'youtube',
+          customHex: '',
+          day: Number(v.day) || 1,
+          sortKey: effSortKey,
+          dateText: `${mmStr}/${ddStr}(${dow})`,
+          badgeText: 'Youtube',
+          accentHex: '#475569',
+          title: typeof cleanSingleLineField === 'function' ? cleanSingleLineField(v.title || '(無題)') : String(v.title || '(無題)').trim(),
+          metaText: [
+            ch,
+            (dispKind && dispKind !== '動画') ? dispKind : '',
+            partners.length ? `共演: ${partners.join(', ')}` : ''
+          ].filter(Boolean).join('  ·  '),
+          noteText: String(v.note || '').trim(),
+          imgSrc: String((tInfo && tInfo.thumbUrl) || v.thumbUrl || '').trim(),
+          thumbPos: v.thumbPos || '50% 50%',
+          isExcluded: !!v.isExcluded
+        });
+      });
+    }
+
     if (calExpHlOpts.records) {
       const mStartUtc = Date.UTC(y, m - 1, 1);
       const mEndUtc = Date.UTC(y, m, 0);
@@ -635,7 +765,7 @@
       recordCards.sort((a, b) => (a.day - b.day) || a.sortKey.localeCompare(b.sortKey));
     }
 
-    const kindRank = { event: 1, release: 2, full: 3, short: 4, stream: 5 };
+    const kindRank = { event: 1, release: 2, full: 3, short: 4, youtube: 5, stream: 6 };
     topicCards.sort((a, b) =>
       (a.day - b.day) ||
       a.sortKey.localeCompare(b.sortKey) ||
@@ -1333,13 +1463,19 @@
     const pageSuffix = (sliceMeta && sliceMeta.totalPages > 1) ? ` (${sliceMeta.pageIndex + 1}/${sliceMeta.totalPages})` : '';
     const heading = `${year}年${month}月 ${getEffectiveHeadingText()} · 活動ハイライト${pageSuffix}`;
     const subLine = `${MONTH_EN_NAMES[month] || ''} ${year}  ·  配信 ${st.streamCount}回 (${st.durationJa}) / 歌枠 ${st.singingCount}回 / Event ${st.eventCount}回 / Full ${st.fullCount}本 / Short ${st.shortCount}本`;
+    const makeHdrBadge = (catKey, customHex, text) => ({
+      ...resolveCatThemeSpec(catKey, isDark, customHex),
+      badgeText: text,
+      label: text
+    });
     const headerBadges = [
-      st.streamCount > 0 ? { ...resolveCatThemeSpec('chat', isDark, '#6d28d9'), badgeText: `配信 ${st.streamCount}回` } : null,
-      st.singingCount > 0 ? { ...resolveCatThemeSpec('singing', isDark, ''), badgeText: `歌枠 ${st.singingCount}回` } : null,
-      st.eventCount > 0 ? { ...resolveCatThemeSpec('event', isDark, ''), badgeText: `Event ${st.eventCount}回` } : null,
-      st.fullCount > 0 ? { ...resolveCatThemeSpec('full', isDark, ''), badgeText: `Full ${st.fullCount}本` } : null,
-      st.shortCount > 0 ? { ...resolveCatThemeSpec('short', isDark, ''), badgeText: `Short ${st.shortCount}本` } : null,
-      st.releaseCount > 0 ? { ...resolveCatThemeSpec('release', isDark, ''), badgeText: `Release ${st.releaseCount}作` } : null
+      st.streamCount > 0 ? makeHdrBadge('chat', '#6d28d9', `配信 ${st.streamCount}回`) : null,
+      st.singingCount > 0 ? makeHdrBadge('singing', '', `歌枠 ${st.singingCount}回`) : null,
+      st.eventCount > 0 ? makeHdrBadge('event', '', `Event ${st.eventCount}回`) : null,
+      st.fullCount > 0 ? makeHdrBadge('full', '', `Full ${st.fullCount}本`) : null,
+      st.shortCount > 0 ? makeHdrBadge('short', '', `Short ${st.shortCount}本`) : null,
+      st.releaseCount > 0 ? makeHdrBadge('release', '', `Release ${st.releaseCount}作`) : null,
+      (calExpHlOpts.youtubeVideos && st.youtubeCount > 0) ? makeHdrBadge('youtube', '', `Youtube ${st.youtubeCount}本`) : null
     ].filter(Boolean);
     drawExportHeaderBarPt(ctx, 0, widthPt, headerHPt, `${month}月`, heading, subLine, headerBadges, pal);
 
@@ -1866,6 +2002,141 @@
     }).join('');
   };
 
+  function matchesYoutubePickerKind(v, kindFilter) {
+    if (!v || kindFilter === 'all') return true;
+    const normK = typeof normalizeYoutubeVideoKind === 'function'
+      ? normalizeYoutubeVideoKind(v.kind, v.url, v.title, v.category)
+      : String(v.kind || v.category || '動画').trim();
+    if (kindFilter === 'short') return normK === 'Short' || /short/i.test(String(v.category || ''));
+    if (kindFilter === 'stream') return normK === '配信' || /配信|live/i.test(String(v.category || ''));
+    if (kindFilter === 'video') return normK !== 'Short' && normK !== '配信';
+    return true;
+  }
+
+  function renderCalExpHlYoutubePickerUI(year, month, entry) {
+    const cands = getMonthCandidateYoutubeForHighlight(year, month);
+    const selectedVids = cands.filter(v => isYoutubeSelectedForHighlight(v, entry));
+    const hiddenChs = Array.isArray(calExpHlOpts.hiddenYoutubeChannels) ? calExpHlOpts.hiddenYoutubeChannels : [];
+    const hasCustomYtDiff =
+      hiddenChs.length > 0 ||
+      (Array.isArray(entry.addedYoutubeKeys) && entry.addedYoutubeKeys.length > 0) ||
+      (Array.isArray(entry.removedYoutubeKeys) && entry.removedYoutubeKeys.length > 0);
+
+    const pickBtn = el('calExpHlYoutubePickBtn');
+    if (pickBtn) {
+      const mark = hasCustomYtDiff ? '*' : '';
+      pickBtn.textContent = `${selectedVids.length}本${mark}${calExpHlYoutubePickerOpen ? '▲' : '▾'}`;
+      pickBtn.className = calExpHlYoutubePickerOpen ? 'hl-opt-subbtn-open' : 'hl-opt-subbtn';
+    }
+
+    const panel = el('calExpHlYoutubePickerPanel');
+    if (!panel) return;
+    panel.classList.toggle('hidden', !calExpHlYoutubePickerOpen);
+    if (!calExpHlYoutubePickerOpen) return;
+
+    const pTitle = el('calExpHlYoutubePickerTitle');
+    if (pTitle) {
+      pTitle.textContent = `${month}月Youtube (${selectedVids.length}/${cands.length})`;
+    }
+
+    const btnAll = el('calExpHlYtFilterBtn-all');
+    const btnSel = el('calExpHlYtFilterBtn-selected');
+    if (btnAll) {
+      btnAll.textContent = `すべて(${cands.length})`;
+      btnAll.className = calExpHlYoutubePickerFilter === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+    }
+    if (btnSel) {
+      btnSel.textContent = `選択(${selectedVids.length})`;
+      btnSel.className = calExpHlYoutubePickerFilter === 'selected' ? 'seg-sm-on' : 'seg-sm-off';
+    }
+
+    const kindDefs = [
+      { key: 'all',    label: '全種別' },
+      { key: 'video',  label: '動画' },
+      { key: 'short',  label: 'Short' },
+      { key: 'stream', label: '配信' }
+    ];
+    kindDefs.forEach(kd => {
+      const b = el(`calExpHlYtKindBtn-${kd.key}`);
+      if (!b) return;
+      const cnt = kd.key === 'all' ? cands.length : cands.filter(v => matchesYoutubePickerKind(v, kd.key)).length;
+      b.textContent = kd.key === 'all' ? kd.label : `${kd.label} (${cnt})`;
+      b.className = calExpHlYoutubeKindFilter === kd.key ? 'seg-sm-on' : 'seg-sm-off';
+    });
+
+    // チャンネル一括絞り込みピル（全月共通）
+    const chWrap = el('calExpHlYoutubeChannelPills');
+    if (chWrap) {
+      const allChs = getAllKnownYoutubeChannelsForHighlight();
+      const monthChCounts = {};
+      cands.forEach(v => {
+        const c = resolveYoutubeChannelLabel(v);
+        monthChCounts[c] = (monthChCounts[c] || 0) + 1;
+      });
+      const pills = allChs.map(ch => {
+        const isOn = !hiddenChs.includes(ch);
+        const cnt = monthChCounts[ch] || 0;
+        const safeCh = typeof escapeJsAttr === 'function' ? escapeJsAttr(ch) : ch.replace(/'/g, "\\'");
+        return `<button type="button" onclick="toggleCalExpHlYoutubeChannel('${safeCh}')" class="${isOn ? 'hl-opt-pill-on' : 'hl-opt-pill-off'}">${isOn ? '☑' : '☐'}<span>${escapeHtml(ch)}${cnt > 0 ? ` (${cnt})` : ''}</span></button>`;
+      });
+      if (hiddenChs.length > 0) {
+        pills.push(`<button type="button" onclick="selectAllCalExpHlYoutubeChannels()" class="px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer">全CH表示</button>`);
+      }
+      chWrap.innerHTML = pills.join('');
+    }
+
+    window.renderCalExpHlYoutubePickerList();
+  }
+
+  window.renderCalExpHlYoutubePickerList = function () {
+    const listEl = el('calExpHlYoutubePickerList');
+    if (!listEl) return;
+    const editM = getActiveHlEditMonth();
+    const entry = getMonthHighlightEntry(shared.getState().calExpYear, editM);
+    const cands = getMonthCandidateYoutubeForHighlight(shared.getState().calExpYear, editM);
+    const q = String(el('calExpHlYoutubeSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
+
+    const filtered = cands.filter(v => {
+      const sel = isYoutubeSelectedForHighlight(v, entry);
+      if (calExpHlYoutubePickerFilter === 'selected' && !sel) return false;
+      if (calExpHlYoutubeKindFilter !== 'all' && !matchesYoutubePickerKind(v, calExpHlYoutubeKindFilter)) return false;
+      if (q) {
+        const ch = resolveYoutubeChannelLabel(v);
+        const hay = `${v.dateStr || ''} ${ch} ${v.category || ''} ${v.kind || ''} ${v.title || ''} ${v.collab || ''}`.normalize('NFKC').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="col-span-full py-4 text-center text-[11px] text-slate-400">${cands.length ? '絞り込み条件に一致するYoutube動画がありません' : 'この月のYoutube動画データがありません'}</div>`;
+      return;
+    }
+
+    const mmStr = String(editM).padStart(2, '0');
+    listEl.innerHTML = filtered.map(v => {
+      const sel = isYoutubeSelectedForHighlight(v, entry);
+      const ddStr = String(v.day || 1).padStart(2, '0');
+      const tm = typeof extractVideoTimePart === 'function' ? extractVideoTimePart(v) : '';
+      const ch = resolveYoutubeChannelLabel(v);
+      const chCol = typeof getYoutubeChannelColor === 'function' ? getYoutubeChannelColor(ch) : '#475569';
+      const dispKind = typeof getYoutubeDisplayBadgeLabel === 'function'
+        ? getYoutubeDisplayBadgeLabel(v)
+        : String(v.category || v.kind || '動画').trim();
+      const cleanT = typeof cleanSingleLineField === 'function' ? cleanSingleLineField(v.title || '(無題)') : String(v.title || '(無題)').trim();
+      const uidAttr = typeof escapeJsAttr === 'function' ? escapeJsAttr(v._uid) : String(v._uid || '');
+
+      return `<label class="hl-st-pick-row ${sel ? 'is-selected bg-purple-50/90 border-purple-300 text-slate-900' : 'bg-white border-slate-200/80 text-slate-600 hover:bg-purple-50/40'} flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer select-none min-w-0">
+        <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleCalExpHlYoutubeItem('${uidAttr}')" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer shrink-0" />
+        <span class="font-mono text-[10px] text-slate-400 shrink-0">${mmStr}/${ddStr}${tm ? ` ${tm}` : ''}</span>
+        <span class="px-1.5 py-0.2 rounded-[2px] text-[9.5px] font-bold text-white shrink-0" style="background-color:${chCol};">${escapeHtml(ch)}</span>
+        <span class="text-[11px] font-semibold truncate flex-1 min-w-0" title="${escapeHtml(cleanT)}">${escapeHtml(cleanT)}</span>
+        ${dispKind && dispKind !== '動画' ? `<span class="px-1 py-0.2 rounded bg-slate-100 text-[9px] font-bold text-slate-600 shrink-0">${escapeHtml(dispKind)}</span>` : ''}
+        ${v.isExcluded ? '<span class="px-1 py-0.2 rounded bg-rose-50 border border-rose-200 text-[9px] font-bold text-rose-600 shrink-0">除外済</span>' : ''}
+      </label>`;
+    }).join('');
+  };
+
   function syncPhraseTemplateBarUI() {
     const bar = el('calExpPhraseTemplateBar');
     if (!bar) return;
@@ -1923,7 +2194,9 @@
             String(ent.text || '').trim() ||
             (ent.images && ent.images.length) ||
             (ent.addedStreamKeys && ent.addedStreamKeys.length) ||
-            (ent.removedStreamKeys && ent.removedStreamKeys.length)
+            (ent.removedStreamKeys && ent.removedStreamKeys.length) ||
+            (ent.addedYoutubeKeys && ent.addedYoutubeKeys.length) ||
+            (ent.removedYoutubeKeys && ent.removedYoutubeKeys.length)
           );
           return `<option value="${m}">${m}月編集${hasCustom ? '★' : ''}</option>`;
         }).join('');
@@ -1937,6 +2210,7 @@
       ['fullVideos', 'calExpHlOptFullVideos', ''],
       ['shortVideos', 'calExpHlOptShortVideos', ''],
       ['releases', 'calExpHlOptReleases', ''],
+      ['youtubeVideos', 'calExpHlOptYoutubeVideos', ' rounded-r-none border-r-0'],
       ['records', 'calExpHlOptRecords', '']
     ];
     optIds.forEach(([key, chkId, extraCls]) => {
@@ -1967,6 +2241,7 @@
 
     const entry = getMonthHighlightEntry(shared.getState().calExpYear, editM);
     renderCalExpHlStreamPickerUI(shared.getState().calExpYear, editM, entry);
+    renderCalExpHlYoutubePickerUI(shared.getState().calExpYear, editM, entry);
 
     const bodyEl = el('calExpHighlightEditorBody');
     const colBtn = el('calExpHlCollapseBtn');
@@ -2093,6 +2368,9 @@
       if (key === 'streams' && !checked) {
         calExpHlStreamPickerOpen = false;
       }
+      if (key === 'youtubeVideos' && !checked) {
+        calExpHlYoutubePickerOpen = false;
+      }
       persistHighlightPrefsToShared();
       window.renderCalExportOutput();
     }
@@ -2115,6 +2393,9 @@
 
   window.toggleCalExpHlStreamPicker = function (forceState) {
     calExpHlStreamPickerOpen = typeof forceState === 'boolean' ? forceState : !calExpHlStreamPickerOpen;
+    if (calExpHlStreamPickerOpen) {
+      calExpHlYoutubePickerOpen = false;
+    }
     if (calExpHlStreamPickerOpen && !calExpHlOpts.streams) {
       calExpHlOpts.streams = true;
       persistHighlightPrefsToShared();
@@ -2122,6 +2403,108 @@
       return;
     }
     syncHighlightEditorPanelUI();
+  };
+
+  window.toggleCalExpHlYoutubePicker = function (forceState) {
+    calExpHlYoutubePickerOpen = typeof forceState === 'boolean' ? forceState : !calExpHlYoutubePickerOpen;
+    if (calExpHlYoutubePickerOpen) {
+      calExpHlStreamPickerOpen = false;
+    }
+    if (calExpHlYoutubePickerOpen && !calExpHlOpts.youtubeVideos) {
+      calExpHlOpts.youtubeVideos = true;
+      persistHighlightPrefsToShared();
+      window.renderCalExportOutput();
+      return;
+    }
+    syncHighlightEditorPanelUI();
+  };
+
+  window.setCalExpHlYoutubePickerFilter = function (mode) {
+    calExpHlYoutubePickerFilter = mode === 'selected' ? 'selected' : 'all';
+    syncHighlightEditorPanelUI();
+  };
+
+  window.setCalExpHlYoutubeKindFilter = function (kindKey) {
+    calExpHlYoutubeKindFilter = ['all', 'video', 'short', 'stream'].includes(kindKey) ? kindKey : 'all';
+    syncHighlightEditorPanelUI();
+  };
+
+  window.toggleCalExpHlYoutubeChannel = function (chName) {
+    const ch = String(chName || '').trim();
+    if (!ch) return;
+    const arr = Array.isArray(calExpHlOpts.hiddenYoutubeChannels) ? [...calExpHlOpts.hiddenYoutubeChannels] : [];
+    const idx = arr.indexOf(ch);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(ch);
+    calExpHlOpts.hiddenYoutubeChannels = arr;
+    if (!calExpHlOpts.youtubeVideos && idx >= 0) {
+      calExpHlOpts.youtubeVideos = true;
+    }
+    persistHighlightPrefsToShared();
+    window.renderCalExportOutput();
+  };
+
+  window.selectAllCalExpHlYoutubeChannels = function () {
+    calExpHlOpts.hiddenYoutubeChannels = [];
+    persistHighlightPrefsToShared();
+    window.renderCalExportOutput();
+  };
+
+  window.toggleCalExpHlYoutubeItem = function (videoUid) {
+    const editM = getActiveHlEditMonth();
+    const cands = getMonthCandidateYoutubeForHighlight(shared.getState().calExpYear, editM);
+    const target = cands.find(v => String(v._uid) === String(videoUid));
+    if (!target) return;
+
+    const entry = getMonthHighlightEntry(shared.getState().calExpYear, editM);
+    const key = getHighlightYoutubeKey(target);
+    if (!key) return;
+    const isDef = isDefaultSelectedYoutube(target);
+    const currentlySelected = isYoutubeSelectedForHighlight(target, entry);
+
+    if (currentlySelected) {
+      entry.addedYoutubeKeys = entry.addedYoutubeKeys.filter(k => k !== key);
+      if (isDef && !entry.removedYoutubeKeys.includes(key)) {
+        entry.removedYoutubeKeys.push(key);
+      }
+    } else {
+      entry.removedYoutubeKeys = entry.removedYoutubeKeys.filter(k => k !== key);
+      if (!isDef && !entry.addedYoutubeKeys.includes(key)) {
+        entry.addedYoutubeKeys.push(key);
+      }
+      if (!calExpHlOpts.youtubeVideos) {
+        calExpHlOpts.youtubeVideos = true;
+        persistHighlightPrefsToShared();
+      }
+    }
+
+    persistMonthlyHighlightsStore();
+    window.renderCalExportOutput();
+  };
+
+  window.resetCalExpHlYoutubeToDefault = function () {
+    const editM = getActiveHlEditMonth();
+    const entry = getMonthHighlightEntry(shared.getState().calExpYear, editM);
+    entry.addedYoutubeKeys = [];
+    entry.removedYoutubeKeys = [];
+    calExpHlOpts.hiddenYoutubeChannels = [];
+    persistHighlightPrefsToShared();
+    persistMonthlyHighlightsStore();
+    window.renderCalExportOutput();
+    if (typeof showToast === 'function') showToast('Youtube動画の選択をデフォルトに戻しました');
+  };
+
+  window.clearAllCalExpHlYoutube = function () {
+    const editM = getActiveHlEditMonth();
+    const entry = getMonthHighlightEntry(shared.getState().calExpYear, editM);
+    const cands = getMonthCandidateYoutubeForHighlight(shared.getState().calExpYear, editM);
+    entry.addedYoutubeKeys = [];
+    entry.removedYoutubeKeys = cands
+      .filter(v => isDefaultSelectedYoutube(v))
+      .map(v => getHighlightYoutubeKey(v))
+      .filter(Boolean);
+    persistMonthlyHighlightsStore();
+    window.renderCalExportOutput();
   };
 
   window.setCalExpHlStreamPickerFilter = function (mode) {
@@ -2203,6 +2586,7 @@
     calExpHlOpts.collapsed = !calExpHlOpts.collapsed;
     if (calExpHlOpts.collapsed) {
       calExpHlStreamPickerOpen = false;
+      calExpHlYoutubePickerOpen = false;
     }
     persistHighlightPrefsToShared();
     syncHighlightEditorPanelUI();
@@ -2394,15 +2778,16 @@
     }
   });
 
-  // 枠選択パネル展開中に Esc キーを押した際は、Result全体を閉じる前に枠選択パネルのみを閉じる
+  // 選択パネル展開中に Esc キーを押した際は、Result全体を閉じる前に選択パネルのみを閉じる
   window.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return;
-    if (!calExpHlStreamPickerOpen) return;
+    if (!calExpHlStreamPickerOpen && !calExpHlYoutubePickerOpen) return;
     if (!shared.getState().isWrappedSchedulePage || shared.getState().calExpMode !== 'image' || !shared.getState().selectedCalExpTypes.has('highlight')) return;
     if (el('wrappedModal')?.classList.contains('hidden')) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
     calExpHlStreamPickerOpen = false;
+    calExpHlYoutubePickerOpen = false;
     syncHighlightEditorPanelUI();
   }, true);
 
@@ -2418,17 +2803,24 @@
     preloadHighlightImagesForSelectedMonths,
     bumpPreloadGen: () => ++_hlPreloadGen,
     getPreloadGen: () => _hlPreloadGen,
-    closeStreamPicker: () => { calExpHlStreamPickerOpen = false; },
+    closeStreamPicker: () => {
+      calExpHlStreamPickerOpen = false;
+      calExpHlYoutubePickerOpen = false;
+    },
     getPersistablePrefs: () => ({
-      hlOpts: { ...calExpHlOpts },
+      hlOpts: { ...calExpHlOpts, hiddenYoutubeChannels: [...(calExpHlOpts.hiddenYoutubeChannels || [])] },
       phraseTemplate: fixedPhraseTemplate
     }),
     resetHighlightPrefsToDefault: () => {
       Object.assign(calExpHlOpts, DEFAULT_HL_OPTS);
+      calExpHlOpts.hiddenYoutubeChannels = [];
       calExpHlStreamPickerOpen = false;
       calExpHlStreamPickerFilter = 'all';
       calExpHlStreamCatFilter = 'all';
       calExpHlStreamThumbOnly = false;
+      calExpHlYoutubePickerOpen = false;
+      calExpHlYoutubePickerFilter = 'all';
+      calExpHlYoutubeKindFilter = 'all';
     }
   };
 })();

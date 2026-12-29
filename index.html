@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261229194736" />
+  <meta name="app-build-version" content="20261229204730" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261229194736';
+    window.__APP_BUILD_VERSION__ = '20261229204730';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261229194736" />
+  <link rel="stylesheet" href="./css/style.css?v=20261229204730" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1795,6 +1795,7 @@
               <button type="button" onclick="insertCalExpPhraseToken('{events}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer">{events}イベ</button>
               <button type="button" onclick="insertCalExpPhraseToken('{full}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer">{full}Full</button>
               <button type="button" onclick="insertCalExpPhraseToken('{short}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer">{short}Short</button>
+              <button type="button" onclick="insertCalExpPhraseToken('{youtube}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer">{youtube}Youtube</button>
               <button type="button" onclick="insertCalExpPhraseToken('{activeDays}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-purple-50 border border-purple-200 font-mono text-[10px] font-bold text-purple-800 cursor-pointer">{activeDays}日</button>
             </div>
             <div class="flex items-center gap-1 ml-auto">
@@ -1818,7 +1819,7 @@
               <span id="calExpHlEditMonthBadge" class="px-1.5 py-0.5 rounded-[3px] bg-white border border-purple-200 text-[10.5px] font-bold text-purple-800 whitespace-nowrap"></span>
               <select id="calExpHlEditMonthSelect" onchange="onCalExpHlEditMonthChange(this.value)" class="hidden px-1.5 py-0.5 rounded-[3px] bg-white border border-purple-200 text-[10.5px] font-bold text-purple-900 cursor-pointer focus:outline-none" title="設定・文章・追加画像を編集する対象月を切り替え"></select>
 
-              <!-- KPI順コンパクトピル：注目配信(+枠選択) → イベント → Full → Short → リリース → 備考 -->
+              <!-- KPI順コンパクトピル：注目配信(+枠選択) → イベント → Full → Short → リリース → Youtube(+動画選択) → 備考 -->
               <div class="inline-flex flex-wrap items-center gap-1 pl-0.5">
                 <span class="inline-flex items-center">
                   <label id="calExpHlPill-streams" class="hl-opt-pill-off rounded-r-none border-r-0" title="企画・コラボ・ゲーム等の注目配信を掲載">
@@ -1847,6 +1848,14 @@
                   <input id="calExpHlOptReleases" type="checkbox" checked onchange="toggleCalExpHlOpt('releases', this.checked)" class="sr-only" />
                   <span id="calExpHlMark-releases">☑</span><span>リリース</span>
                 </label>
+
+                <span class="inline-flex items-center">
+                  <label id="calExpHlPill-youtubeVideos" class="hl-opt-pill-off rounded-r-none border-r-0" title="雪見サブ・モノパレ・モノパレサブ・外部出演などのYoutube動画を掲載">
+                    <input id="calExpHlOptYoutubeVideos" type="checkbox" onchange="toggleCalExpHlOpt('youtubeVideos', this.checked)" class="sr-only" />
+                    <span id="calExpHlMark-youtubeVideos">☐</span><span>Youtube</span>
+                  </label>
+                  <button type="button" id="calExpHlYoutubePickBtn" onclick="toggleCalExpHlYoutubePicker()" class="hl-opt-subbtn" title="掲載するYoutubeチャンネル・動画の絞り込みや個別選択を開閉します">0本▾</button>
+                </span>
 
                 <label id="calExpHlPill-records" class="hl-opt-pill-on" title="Recordとメンテ・備考を下部の備考欄に一覧表示">
                   <input id="calExpHlOptRecords" type="checkbox" checked onchange="toggleCalExpHlOpt('records', this.checked)" class="sr-only" />
@@ -1903,6 +1912,36 @@
               </div>
             </div>
             <div id="calExpHlStreamPickerList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 max-h-36 overflow-y-auto custom-scroll pr-0.5"></div>
+          </div>
+
+          <!-- Youtube動画のチャンネル絞り込み・個別選択パネル（省スペース開閉式） -->
+          <div id="calExpHlYoutubePickerPanel" class="hidden p-2 rounded-lg border border-purple-200 bg-white/95 space-y-1.5 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
+              <div class="flex flex-wrap items-center gap-1">
+                <span id="calExpHlYoutubePickerTitle" class="font-bold text-purple-900 whitespace-nowrap mr-0.5">Youtube</span>
+                <div class="seg-wrap-sm">
+                  <button type="button" id="calExpHlYtFilterBtn-all" onclick="setCalExpHlYoutubePickerFilter('all')" class="seg-sm-on">すべて</button>
+                  <button type="button" id="calExpHlYtFilterBtn-selected" onclick="setCalExpHlYoutubePickerFilter('selected')" class="seg-sm-off">選択中</button>
+                </div>
+                <div class="seg-wrap-sm">
+                  <button type="button" id="calExpHlYtKindBtn-all" onclick="setCalExpHlYoutubeKindFilter('all')" class="seg-sm-on">全種別</button>
+                  <button type="button" id="calExpHlYtKindBtn-video" onclick="setCalExpHlYoutubeKindFilter('video')" class="seg-sm-off">動画</button>
+                  <button type="button" id="calExpHlYtKindBtn-short" onclick="setCalExpHlYoutubeKindFilter('short')" class="seg-sm-off">Short</button>
+                  <button type="button" id="calExpHlYtKindBtn-stream" onclick="setCalExpHlYoutubeKindFilter('stream')" class="seg-sm-off">配信</button>
+                </div>
+                <input id="calExpHlYoutubeSearchInput" type="text" oninput="renderCalExpHlYoutubePickerList()" placeholder="タイトル・チャンネル検索..." class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-purple-300 w-32 sm:w-40" />
+              </div>
+              <div class="flex items-center gap-1 ml-auto shrink-0">
+                <button type="button" onclick="resetCalExpHlYoutubeToDefault()" class="px-1.5 py-0.5 rounded-[3px] border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer whitespace-nowrap" title="全チャンネルON・除外なしの状態に戻します">デフォルト</button>
+                <button type="button" onclick="clearAllCalExpHlYoutube()" class="px-1.5 py-0.5 rounded-[3px] border border-slate-200 bg-white hover:bg-rose-50 text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer whitespace-nowrap" title="この月のYoutube動画をすべて非選択にします">全解除</button>
+                <button type="button" onclick="toggleCalExpHlYoutubePicker(false)" class="px-2 py-0.5 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-[10px] font-bold text-white cursor-pointer whitespace-nowrap">閉じる ▲</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100 text-[10.5px]">
+              <span class="font-bold text-slate-400 mr-0.5">対象チャンネル（全月共通）：</span>
+              <div id="calExpHlYoutubeChannelPills" class="flex flex-wrap items-center gap-1"></div>
+            </div>
+            <div id="calExpHlYoutubePickerList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 max-h-36 overflow-y-auto custom-scroll pr-0.5"></div>
           </div>
 
           <div id="calExpHighlightEditorBody" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1 border-t border-purple-200/50">
@@ -2024,35 +2063,35 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261229194736"></script>
-  <script src="./js/charts.js?v=20261229194736"></script>
-  <script src="./js/sample-data.js?v=20261229194736"></script>
-  <script src="./js/store.js?v=20261229194736"></script>
-  <script src="./js/parser.js?v=20261229194736"></script>
-  <script src="./js/core.js?v=20261229194736"></script>
-  <script src="./js/tabs/overview.js?v=20261229194736"></script>
-  <script src="./js/tabs/event.js?v=20261229194736"></script>
-  <script src="./js/tabs/music.js?v=20261229194736"></script>
-  <script src="./js/tabs/streaming.js?v=20261229194736"></script>
-  <script src="./js/tabs/singing.js?v=20261229194736"></script>
-  <script src="./js/tabs/release.js?v=20261229194736"></script>
-  <script src="./js/tabs/youtube.js?v=20261229194736"></script>
-  <script src="./js/tabs/archive.js?v=20261229194736"></script>
-  <script src="./js/modals.js?v=20261229194736"></script>
-  <script src="./js/tabs/calendar.js?v=20261229194736"></script>
-  <script src="./js/tabs/explorer.js?v=20261229194736"></script>
-  <script src="./js/wrapped.js?v=20261229194736"></script>
-  <script src="./js/wrapped-workload.js?v=20261229194736"></script>
-  <script src="./js/cal-export.js?v=20261229194736"></script>
-  <script src="./js/cal-export-highlight.js?v=20261229194736"></script>
-  <script src="./js/main.js?v=20261229194736"></script>
-  <script src="./js/stream-series.js?v=20261229194736"></script>
-  <script src="./js/quick-search.js?v=20261229194736"></script>
-  <script src="./js/archive-insights.js?v=20261229194736"></script>
-  <script src="./js/variant-fixer.js?v=20261229194736"></script>
-  <script src="./js/create-entry.js?v=20261229194736"></script>
-  <script src="./js/url-autofill.js?v=20261229194736"></script>
-  <script src="./js/router.js?v=20261229194736"></script>
+  <script src="./js/config.js?v=20261229204730"></script>
+  <script src="./js/charts.js?v=20261229204730"></script>
+  <script src="./js/sample-data.js?v=20261229204730"></script>
+  <script src="./js/store.js?v=20261229204730"></script>
+  <script src="./js/parser.js?v=20261229204730"></script>
+  <script src="./js/core.js?v=20261229204730"></script>
+  <script src="./js/tabs/overview.js?v=20261229204730"></script>
+  <script src="./js/tabs/event.js?v=20261229204730"></script>
+  <script src="./js/tabs/music.js?v=20261229204730"></script>
+  <script src="./js/tabs/streaming.js?v=20261229204730"></script>
+  <script src="./js/tabs/singing.js?v=20261229204730"></script>
+  <script src="./js/tabs/release.js?v=20261229204730"></script>
+  <script src="./js/tabs/youtube.js?v=20261229204730"></script>
+  <script src="./js/tabs/archive.js?v=20261229204730"></script>
+  <script src="./js/modals.js?v=20261229204730"></script>
+  <script src="./js/tabs/calendar.js?v=20261229204730"></script>
+  <script src="./js/tabs/explorer.js?v=20261229204730"></script>
+  <script src="./js/wrapped.js?v=20261229204730"></script>
+  <script src="./js/wrapped-workload.js?v=20261229204730"></script>
+  <script src="./js/cal-export.js?v=20261229204730"></script>
+  <script src="./js/cal-export-highlight.js?v=20261229204730"></script>
+  <script src="./js/main.js?v=20261229204730"></script>
+  <script src="./js/stream-series.js?v=20261229204730"></script>
+  <script src="./js/quick-search.js?v=20261229204730"></script>
+  <script src="./js/archive-insights.js?v=20261229204730"></script>
+  <script src="./js/variant-fixer.js?v=20261229204730"></script>
+  <script src="./js/create-entry.js?v=20261229204730"></script>
+  <script src="./js/url-autofill.js?v=20261229204730"></script>
+  <script src="./js/router.js?v=20261229204730"></script>
   <script>
     (function () {
       try {
