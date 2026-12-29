@@ -892,6 +892,7 @@
   // 2) replaceState対象の表示条件変更（戻る履歴を汚さずに共有URLを最新状態へ更新）
   [
     'applySelectedYearSpec',
+    'selectCurrentTargetYearOnly',
     'setExplorerPeriodScope',
     'setExplorerSubFilter',
     'selectArchiveCategory',

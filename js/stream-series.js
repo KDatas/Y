@@ -3068,6 +3068,7 @@ function clearAllSetlistTypeOptions() {
 
     const footer = document.createElement('div');
     footer.className = 'modal-bottom-right-links';
+    const isSingleLink = collectedEntries.length === 1;
     collectedEntries.forEach(e => {
       let disp = e.baseLabel;
       if (labelTotals[e.baseLabel] > 1) {
@@ -3079,8 +3080,16 @@ function clearAllSetlistTypeOptions() {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.className = 'modal-discreet-ext-link';
-      link.textContent = `${disp} ↗`;
-      link.title = e.url;
+      if (isSingleLink) {
+        link.innerHTML = `<span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
+      } else {
+        const shortMobilePrefix = /^本家/.test(disp)
+          ? '本家 '
+          : (labelTotals[e.baseLabel] > 1 ? `${labelSeq[e.baseLabel]} ` : '');
+        link.innerHTML = `<span class="sm:hidden">${escapeHtml(shortMobilePrefix)}</span><span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
+      }
+      link.title = `${disp} (${e.url})`;
+      link.setAttribute('aria-label', disp);
       footer.appendChild(link);
     });
     bodyEl.appendChild(footer);
@@ -3167,5 +3176,130 @@ function clearAllSetlistTypeOptions() {
   attachModalAndMainLinkHooks();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attachModalAndMainLinkHooks, { once: true });
+  }
+})();
+
+// =========================================================================
+// 対象年「今年のみ」選択 ＆ ライトボックスモーダル小画面タイトル全幅・「↗」コンパクト化 (v191)
+// =========================================================================
+(function bindCurrentYearSelectorAndCompactLightbox() {
+  // 1) 「今年のみ」ボタン：現在の暦年（今年）を単年選択（来年以降のデータがあっても今年を優先）
+  window.selectCurrentTargetYearOnly = function () {
+    const currentY = new Date().getFullYear();
+    const avail = (typeof getAvailableYears === 'function' ? getAvailableYears() : [])
+      .map(Number)
+      .filter(Number.isFinite);
+    let targetY = currentY;
+    if (avail.length > 0 && !avail.includes(currentY)) {
+      const pastOrCur = avail.filter(y => y <= currentY);
+      targetY = pastOrCur.length > 0 ? Math.max(...pastOrCur) : Math.max(...avail);
+    }
+    if (typeof window.selectSingleTargetYear === 'function') {
+      window.selectSingleTargetYear(targetY);
+    } else if (typeof window.applySelectedYearSpec === 'function') {
+      window.applySelectedYearSpec(String(targetY));
+    }
+  };
+  window.selectLatestTargetYearOnly = window.selectCurrentTargetYearOnly;
+
+  function syncYearFilterCurrentBtnLabel() {
+    const btn = document.getElementById('yearFilterCurrentOnlyBtn');
+    if (btn && btn.textContent !== '今年のみ') {
+      btn.textContent = '今年のみ';
+    }
+  }
+
+  // 2) ライトボックス（#imageLightboxOverlay）：
+  //    タイトル横の大きな「動画を開く ↗」「閉じる ×」でタイトルが潰れるのを防ぎ、
+  //    1段目＝全幅タイトル ／ 2段目＝日時・サブ情報 ＋ 右下コンパクト「↗」「×」へ整形
+  function compactifyImageLightboxLayout() {
+    const overlay = document.getElementById('imageLightboxOverlay');
+    if (!overlay) return;
+
+    const imgEl = document.getElementById('imageLightboxImg') || overlay.querySelector('img');
+    const linkEl = overlay.querySelector('a');
+    if (linkEl) {
+      const rawTxt = String(linkEl.textContent || '').trim();
+      if (rawTxt && rawTxt !== '↗') {
+        const cleanTip = rawTxt.replace(/\s*↗\s*$/g, '').trim() || 'リンクを開く';
+        linkEl.title = cleanTip;
+        linkEl.setAttribute('aria-label', cleanTip);
+      } else if (!linkEl.title) {
+        linkEl.title = 'リンクを開く';
+      }
+      if (rawTxt !== '↗') {
+        linkEl.textContent = '↗';
+      }
+      linkEl.classList.add('lb-compact-link-btn');
+    }
+
+    const closeBtns = Array.from(overlay.querySelectorAll('button')).filter(b => {
+      if (imgEl && b.contains(imgEl)) return false;
+      const oc = String(b.getAttribute('onclick') || '');
+      const tx = String(b.textContent || '').trim();
+      return oc.includes('closeImageLightbox') || /閉じる|[×✕]/.test(tx);
+    });
+    closeBtns.forEach(btn => {
+      const tx = String(btn.textContent || '').trim();
+      if (/閉じる/.test(tx) || tx.length > 2) {
+        btn.title = '閉じる (Esc)';
+        btn.setAttribute('aria-label', '閉じる');
+        btn.textContent = '×';
+      }
+      btn.classList.add('lb-compact-close-btn');
+    });
+
+    const captionCloseBtn = closeBtns.find(b => linkEl && b.parentElement === linkEl.parentElement) || closeBtns[closeBtns.length - 1] || null;
+    const btnGroup = (linkEl && linkEl.parentElement) || (captionCloseBtn && captionCloseBtn.parentElement);
+    const captionBar = btnGroup && btnGroup.parentElement;
+
+    if (captionBar && captionBar !== overlay && (!imgEl || !captionBar.contains(imgEl))) {
+      const otherKids = Array.from(captionBar.children).filter(c => c !== btnGroup);
+      if (otherKids.length === 1) {
+        const textGroup = otherKids[0];
+        const textKids = Array.from(textGroup.children);
+        if (textKids.length >= 1) {
+          captionBar.classList.add('lb-caption-grid');
+          textGroup.classList.add('lb-text-contents');
+          textKids[0].classList.add('lb-title-full');
+          for (let i = 1; i < textKids.length; i++) {
+            textKids[i].classList.add('lb-sub-meta');
+          }
+          btnGroup.classList.add('lb-actions-br');
+        }
+      } else if (otherKids.length >= 2) {
+        captionBar.classList.add('lb-caption-grid');
+        otherKids[0].classList.add('lb-title-full');
+        for (let i = 1; i < otherKids.length; i++) {
+          otherKids[i].classList.add('lb-sub-meta');
+        }
+        btnGroup.classList.add('lb-actions-br');
+      }
+    }
+  }
+
+  function attachYearAndLightboxHooks() {
+    syncYearFilterCurrentBtnLabel();
+
+    if (typeof window.openImageLightbox === 'function' && !window.openImageLightbox.__v191CompactLbHooked) {
+      const origOpenLb = window.openImageLightbox;
+      const wrappedOpenLb = function () {
+        const res = origOpenLb.apply(this, arguments);
+        try { compactifyImageLightboxLayout(); } catch (e) {}
+        return res;
+      };
+      wrappedOpenLb.__v191CompactLbHooked = true;
+      Object.keys(origOpenLb).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedOpenLb)) wrappedOpenLb[k] = origOpenLb[k];
+      });
+      window.openImageLightbox = wrappedOpenLb;
+    }
+
+    try { compactifyImageLightboxLayout(); } catch (e) {}
+  }
+
+  attachYearAndLightboxHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachYearAndLightboxHooks, { once: true });
   }
 })();

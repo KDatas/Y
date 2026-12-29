@@ -2711,3 +2711,98 @@ main .stream-ext-link-pill {
 html.dark .arc-ins-name-btn:hover {
   color: #d8b4fe !important;
 }
+
+/* ライトボックスモーダル（#imageLightboxOverlay）：タイトル全幅表示 ＆ 右下コンパクト「↗」「×」配置 */
+#imageLightboxOverlay .lb-caption-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  column-gap: 10px !important;
+  row-gap: 6px !important;
+  align-items: center !important;
+}
+#imageLightboxOverlay .lb-text-contents {
+  display: contents !important;
+}
+#imageLightboxOverlay .lb-title-full {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  -webkit-line-clamp: unset !important;
+  display: block !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  line-height: 1.45 !important;
+}
+#imageLightboxOverlay .lb-title-full:empty {
+  display: none !important;
+}
+#imageLightboxOverlay .lb-sub-meta {
+  grid-column: 1 / 2 !important;
+  grid-row: 2 !important;
+  min-width: 0 !important;
+  margin-top: 0 !important;
+  line-height: 1.35 !important;
+  word-break: break-word !important;
+}
+#imageLightboxOverlay .lb-actions-br {
+  grid-column: 2 / 3 !important;
+  grid-row: 2 !important;
+  justify-self: end !important;
+  align-self: end !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+#imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  border-radius: 4px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  color: #e9d5ff !important;
+  background-color: rgba(139, 92, 246, 0.22) !important;
+  border: 1px solid rgba(167, 139, 250, 0.42) !important;
+  text-decoration: none !important;
+  box-shadow: none !important;
+  flex-shrink: 0 !important;
+}
+#imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover {
+  color: #ffffff !important;
+  background-color: #7c3aed !important;
+  border-color: #a78bfa !important;
+}
+#imageLightboxOverlay button.lb-compact-close-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  border-radius: 4px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  color: #cbd5e1 !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  flex-shrink: 0 !important;
+}
+#imageLightboxOverlay button.lb-compact-close-btn:hover {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.18) !important;
+}
+@media (max-width: 639px) {
+  .modal-discreet-ext-link {
+    padding: 2px 6.5px;
+    font-size: 11px;
+  }
+}
