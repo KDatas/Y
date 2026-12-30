@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v226)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v227)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -43,9 +43,21 @@
     release:      '#b565c8'    // Release
   };
 
-  // 枠の長さ（短め → 長め）：7区分（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）すべてで隣との色相・明度差が明確な落ち着いた配色
-  const DURATION_STOPS_LIGHT = ['#6ac8f0', '#387fd6', '#2e9e68', '#8ec652', '#ebb838', '#e67635', '#d13b56'];
+  // 枠の長さ（短め → 長め）：7区分（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）固定カラー（ライトは明るめソフトトーン、ダークは高視認トーン）
+  const DURATION_STOPS_LIGHT = ['#74cef2', '#5b9ae8', '#58bc8a', '#9fd268', '#f0c44e', '#ee8b52', '#e55f73'];
   const DURATION_STOPS_DARK  = ['#76d2f8', '#468ce6', '#35ad73', '#98d158', '#f4c342', '#ef8242', '#e24864'];
+
+  function resolveCanonicalDurationBucketColor(minSecVal, isDark) {
+    const stops = isDark ? DURATION_STOPS_DARK : DURATION_STOPS_LIGHT;
+    const s = Number(minSecVal) || 0;
+    if (s < 1800)  return stops[0]; // ~30m
+    if (s < 3600)  return stops[1]; // 30m~
+    if (s < 5400)  return stops[2]; // 1h~
+    if (s < 7200)  return stops[3]; // 1.5h~
+    if (s < 10800) return stops[4]; // 2h~
+    if (s < 14400) return stops[5]; // 3h~
+    return stops[6];                // 4h~
+  }
 
   function getDurationGradientPalette(count, isDark) {
     const stops = isDark ? DURATION_STOPS_DARK : DURATION_STOPS_LIGHT;
@@ -228,18 +240,21 @@
     return result;
   }
 
-  function resolveUnifiedStreamDurationBuckets(yearOpt, endMonthOpt) {
-    if (yearOpt) {
-      probeOfficialStreamingTabStats(yearOpt, endMonthOpt || 12);
-    }
-    if (Array.isArray(window.__capturedStreamDurationBuckets) && window.__capturedStreamDurationBuckets.length >= 2) {
-      const closed = window.__capturedStreamDurationBuckets.map(b => ({ ...b }));
+  function resolveUnifiedStreamDurationBuckets() {
+    // 円グラフ等の0件除外による5区分配列などで絶対に上書きされないよう、常に全7区分（~30m〜4h~）の完全スキーマのみ使用する
+    if (Array.isArray(window.__capturedStreamDurationBuckets) && window.__capturedStreamDurationBuckets.length >= 7) {
+      const closed = window.__capturedStreamDurationBuckets
+        .map(b => ({ ...b }))
+        .sort((a, b) => (Number(a.minSec) || 0) - (Number(b.minSec) || 0));
       for (let i = 0; i < closed.length - 1; i++) {
         if (!Number.isFinite(closed[i].maxSec) && closed[i + 1].minSec > closed[i].minSec) {
           closed[i].maxSec = closed[i + 1].minSec;
         }
       }
-      return closed;
+      if (closed[0].minSec === 0 && closed[closed.length - 1].minSec >= 14400) {
+        closed[closed.length - 1].maxSec = Infinity;
+        return closed;
+      }
     }
     return DEFAULT_7_DURATION_BUCKETS.map(b => ({ ...b }));
   }
@@ -319,34 +334,64 @@
     'その他': '#758499'
   };
 
-  const DEFAULT_STREAM_TAG_COLORS = {
-    '雑談': '#4d9e78',
-    '歌枠': '#e0a34c',
-    'カラオケ': '#cf8a46',
-    '弾き語り': '#c49648',
-    'ゲーム': '#6389d8',
-    'コラボ': '#5aa4c8',
-    '企画': '#dc6078',
-    '参加型企画': '#cc7298',
-    'マシュマロ': '#d87ca8',
-    '別枠': '#8795a8',
-    '削除済': '#98a4b5',
-    'モノパレ': '#8668c8',
-    'カメラ': '#cf6e48',
-    '実写': '#cf6e48',
-    '凸待ち': '#9a64d0',
-    '飲酒': '#8d68b8',
-    'スペース': '#4d92a4',
-    'Space': '#4d92a4',
-    '告知': '#576ec8',
-    'YoutubeLive': '#c4515c',
-    'YouTubeLive': '#c4515c',
-    'YouTube Live': '#c4515c',
-    '記念': '#d88c48',
-    '同時視聴': '#6882c4',
-    '作業': '#5f9b86',
-    'メン限': '#a67c5b',
-    'その他': '#7b889c'
+  const DEFAULT_STREAM_TAG_COLORS_LIGHT = {
+    '雑談': '#75ca9b',
+    '歌枠': '#f0bd68',
+    'カラオケ': '#e8a862',
+    '弾き語り': '#dfb468',
+    'ゲーム': '#7da3ee',
+    'コラボ': '#70c4e8',
+    '企画': '#ec7ea6',
+    '参加型企画': '#e694bc',
+    'マシュマロ': '#f4a6d4',
+    '別枠': '#9caab8',
+    '削除済': '#c2c9d4',
+    'モノパレ': '#9f86e4',
+    'カメラ': '#ef976c',
+    '実写': '#ef976c',
+    '凸待ち': '#b884ea',
+    '飲酒': '#c68cd2',
+    'スペース': '#6ec5be',
+    'Space': '#6ec5be',
+    '告知': '#8384e6',
+    'YoutubeLive': '#ea6864',
+    'YouTubeLive': '#ea6864',
+    'YouTube Live': '#ea6864',
+    '記念': '#eea464',
+    '同時視聴': '#86a0e4',
+    '作業': '#82c4ac',
+    'メン限': '#c69e7e',
+    'その他': '#9aa7ba'
+  };
+
+  const DEFAULT_STREAM_TAG_COLORS_DARK = {
+    '雑談': '#4ea680',
+    '歌枠': '#e2a850',
+    'カラオケ': '#d4904c',
+    '弾き語り': '#c89c50',
+    'ゲーム': '#668ee0',
+    'コラボ': '#5ab2d8',
+    '企画': '#e26ba4',
+    '参加型企画': '#d67ea8',
+    'マシュマロ': '#ec98ca',
+    '別枠': '#8a98ab',
+    '削除済': '#a6b0bf',
+    'モノパレ': '#8c70d0',
+    'カメラ': '#dc8052',
+    '実写': '#dc8052',
+    '凸待ち': '#a66edc',
+    '飲酒': '#b674c0',
+    'スペース': '#48a59e',
+    'Space': '#48a59e',
+    '告知': '#7474d8',
+    'YoutubeLive': '#e0524e',
+    'YouTubeLive': '#e0524e',
+    'YouTube Live': '#e0524e',
+    '記念': '#dc924e',
+    '同時視聴': '#708ad0',
+    '作業': '#64a38e',
+    'メン限': '#b08664',
+    'その他': '#7f8da1'
   };
 
   const SHEET_DEFS = [
@@ -479,14 +524,18 @@
     return '#d65872';
   }
 
-  function resolveStreamTagColor(tag) {
+  function resolveStreamTagColor(tag, isDarkOpt) {
+    const dark = typeof isDarkOpt === 'boolean' ? isDarkOpt : isCurrentThemeDark();
     const key = cleanOneLine(tag || '雑談') || '雑談';
     if (typeof getStreamCatColor === 'function') {
-      const c = getStreamCatColor(key);
+      const c = getStreamCatColor(key, dark);
       if (c) return c;
     }
-    if (DEFAULT_STREAM_TAG_COLORS[key]) return DEFAULT_STREAM_TAG_COLORS[key];
-    const pool = ['#4f9da6', '#d18b4b', '#7378cf', '#cc6892', '#6ba368', '#4e8ec4', '#b870b5', '#c4795b'];
+    const tbl = dark ? DEFAULT_STREAM_TAG_COLORS_DARK : DEFAULT_STREAM_TAG_COLORS_LIGHT;
+    if (tbl[key]) return tbl[key];
+    const pool = dark
+      ? ['#4f9da6', '#d18b4b', '#7378cf', '#cc6892', '#6ba368', '#4e8ec4', '#b870b5', '#c4795b']
+      : ['#74bcc4', '#eab06e', '#9296e6', '#e48ab2', '#88c686', '#78b0e2', '#cf92cc', '#dfa082'];
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
     return pool[h % pool.length];
@@ -658,7 +707,7 @@
     ctx.strokeStyle = hexToRgbaSafe(hexColor, isDark ? 0.48 : 0.30);
     ctx.lineWidth = 0.6;
     ctx.stroke();
-    ctx.fillStyle = isDark ? '#f1f5f9' : hexColor;
+    ctx.fillStyle = isDark ? '#f1f5f9' : resolveReadableAccentTextHex(hexColor, false);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x + w / 2, y + h / 2 + 0.2);
@@ -1264,9 +1313,8 @@
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
 
     // 1) 配信集計（配信タブ本体からプローブ取得した公式「枠の長さ」datasetsを優先使用し、数値と区分を100%一致させる）
-    const probedStreamTab = probeOfficialStreamingTabStats(y, em);
     const streams = collectMergedStreamsForPeriod(y, em);
-    const durationBuckets = resolveUnifiedStreamDurationBuckets(y, em);
+    const durationBuckets = resolveUnifiedStreamDurationBuckets();
     const stMonthlyCntByDur = {};
     const stMonthlyHrsByDur = {};
     durationBuckets.forEach(b => {
@@ -3105,15 +3153,14 @@
     const colGap = 16;
     // 配信タブの「枠の長さ」と同一区分＆「短め(水色) → 緑 → 黄 → 長め(赤)」グラデーション配色で統一
     const durBuckets = st.durationBuckets || resolveUnifiedStreamDurationBuckets();
-    const durPalette = getDurationGradientPalette(durBuckets.length, isDark);
-    const durSeriesCnt = durBuckets.map((b, idx) => ({
+    const durSeriesCnt = durBuckets.map(b => ({
       label: b.label,
-      color: durPalette[idx],
+      color: resolveCanonicalDurationBucketColor(b.minSec, isDark),
       values: (st.monthlyCntByDur && st.monthlyCntByDur[b.label]) || Array(12).fill(0)
     }));
-    const durSeriesHrs = durBuckets.map((b, idx) => ({
+    const durSeriesHrs = durBuckets.map(b => ({
       label: b.label,
-      color: durPalette[idx],
+      color: resolveCanonicalDurationBucketColor(b.minSec, isDark),
       values: (st.monthlyHrsByDur && st.monthlyHrsByDur[b.label]) || Array(12).fill(0)
     }));
 
@@ -3121,7 +3168,7 @@
     const catDonutItems = st.allTagsRanked.map(t => ({
       label: t.name,
       value: t.count,
-      color: resolveStreamTagColor(t.name)
+      color: resolveStreamTagColor(t.name, isDark)
     }));
 
     const topH = Math.round(bodyH * 0.37);
@@ -3231,7 +3278,7 @@
     const shortestTopItems = shortSlice.map(s => ({
       date: `${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`,
       badge: s.tags[0] || '配信',
-      color: resolveStreamTagColor(s.tags[0]),
+      color: resolveStreamTagColor(s.tags[0], isDark),
       linkedCount: s.isLinked ? s.linkedCount : 1,
       title: s.title,
       sub: s.linkedSubText || '',
@@ -3262,7 +3309,7 @@
     const topStreamItems = topLongSlice.map(s => ({
       date: `${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`,
       badge: s.tags[0] || '配信',
-      color: resolveStreamTagColor(s.tags[0]),
+      color: resolveStreamTagColor(s.tags[0], isDark),
       linkedCount: s.isLinked ? s.linkedCount : 1,
       title: s.title,
       sub: s.linkedSubText || '',
@@ -4905,11 +4952,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v226AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v227AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v226AnnualHooked = true;
+      wrapped.__v227AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5012,7 +5059,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v226)
+  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v227)
   //     - 再帰ロック＆ネイティブdrawImage呼び出しにより書き出しボタン（コピー/JPG/PNG/PDF）のスタック溢れを完全解消
   //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、ハイライトの総数行を維持
   // -------------------------------------------------------------------------

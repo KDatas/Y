@@ -2409,48 +2409,91 @@ function clearAllSetlistTypeOptions() {
     'その他': '#758499'
   };
 
-  // 他の棒グラフ（Full動画・歌枠・イベント）と彩度・明度トーンを統一した非蛍光の配信カテゴリ配色
-  const DISTINCT_STREAM_CAT_COLORS = {
-    '雑談': '#4d9e78',
-    '歌枠': '#e0a34c',
-    'カラオケ': '#cf8a46',
-    '弾き語り': '#c49648',
-    'ゲーム': '#6389d8',
-    'コラボ': '#5aa4c8',
-    '企画': '#dc6078',
-    '参加型企画': '#cc7298',
-    '別枠': '#8795a8',
-    'モノパレ': '#8668c8',
-    'カメラ': '#cf6e48',
-    '実写': '#cf6e48',
-    '凸待ち': '#9a64d0',
-    '飲酒': '#8d68b8',
-    'スペース': '#4d92a4',
-    'Space': '#4d92a4',
-    '告知': '#576ec8',
-    'YouTubeLive': '#c4515c',
-    'YouTube Live': '#c4515c',
-    '記念': '#d88c48',
-    '同時視聴': '#6882c4',
-    '作業': '#5f9b86',
-    'メン限': '#a67c5b',
-    'YoutubeLive': '#c4515c',
-    'マシュマロ': '#d87ca8',
-    '削除済': '#98a4b5',
-    'その他': '#7b889c'
+  // ライトモード用：暗さや蛍光感を排した明るく柔らかなパステル調の配信カテゴリ配色
+  const DISTINCT_STREAM_CAT_COLORS_LIGHT = {
+    '雑談': '#75ca9b',
+    '歌枠': '#f0bd68',
+    'カラオケ': '#e8a862',
+    '弾き語り': '#dfb468',
+    'ゲーム': '#7da3ee',
+    'コラボ': '#70c4e8',
+    '企画': '#ec7ea6',
+    '参加型企画': '#e694bc',
+    '別枠': '#9caab8',
+    'モノパレ': '#9f86e4',
+    'カメラ': '#ef976c',
+    '実写': '#ef976c',
+    '凸待ち': '#b884ea',
+    '飲酒': '#c68cd2',
+    'スペース': '#6ec5be',
+    'Space': '#6ec5be',
+    '告知': '#8384e6',
+    'YouTubeLive': '#ea6864',
+    'YouTube Live': '#ea6864',
+    '記念': '#eea464',
+    '同時視聴': '#86a0e4',
+    '作業': '#82c4ac',
+    'メン限': '#c69e7e',
+    'YoutubeLive': '#ea6864',
+    'マシュマロ': '#f4a6d4',
+    '削除済': '#c2c9d4',
+    'その他': '#9aa7ba'
   };
+
+  // ダークモード用：落ち着いた発色を維持しつつ「企画（ローズピンク）」と「YoutubeLive（スカーレット赤）」を明確に分離
+  const DISTINCT_STREAM_CAT_COLORS_DARK = {
+    '雑談': '#4ea680',
+    '歌枠': '#e2a850',
+    'カラオケ': '#d4904c',
+    '弾き語り': '#c89c50',
+    'ゲーム': '#668ee0',
+    'コラボ': '#5ab2d8',
+    '企画': '#e26ba4',
+    '参加型企画': '#d67ea8',
+    '別枠': '#8a98ab',
+    'モノパレ': '#8c70d0',
+    'カメラ': '#dc8052',
+    '実写': '#dc8052',
+    '凸待ち': '#a66edc',
+    '飲酒': '#b674c0',
+    'スペース': '#48a59e',
+    'Space': '#48a59e',
+    '告知': '#7474d8',
+    'YouTubeLive': '#e0524e',
+    'YouTube Live': '#e0524e',
+    '記念': '#dc924e',
+    '同時視聴': '#708ad0',
+    '作業': '#64a38e',
+    'メン限': '#b08664',
+    'YoutubeLive': '#e0524e',
+    'マシュマロ': '#ec98ca',
+    '削除済': '#a6b0bf',
+    'その他': '#7f8da1'
+  };
+
+  const DISTINCT_STREAM_CAT_COLORS = DISTINCT_STREAM_CAT_COLORS_LIGHT;
+
+  function syncFixedStreamCatGlobalMap() {
+    if (typeof FIXED_STREAM_CAT_COLORS === 'object' && FIXED_STREAM_CAT_COLORS) {
+      const dark = typeof isDarkMode === 'function' && isDarkMode();
+      Object.assign(FIXED_STREAM_CAT_COLORS, dark ? DISTINCT_STREAM_CAT_COLORS_DARK : DISTINCT_STREAM_CAT_COLORS_LIGHT);
+    }
+  }
 
   if (typeof FIXED_EVENT_TYPE_COLORS === 'object' && FIXED_EVENT_TYPE_COLORS) {
     Object.assign(FIXED_EVENT_TYPE_COLORS, DISTINCT_EVENT_TYPE_COLORS);
   }
-  if (typeof FIXED_STREAM_CAT_COLORS === 'object' && FIXED_STREAM_CAT_COLORS) {
-    Object.assign(FIXED_STREAM_CAT_COLORS, DISTINCT_STREAM_CAT_COLORS);
-  }
+  syncFixedStreamCatGlobalMap();
 
-  const FALLBACK_DISTINCT_POOL = [
+  const FALLBACK_DISTINCT_POOL_LIGHT = [
+    '#74bcc4', '#eab06e', '#9296e6', '#e48ab2', '#88c686',
+    '#78b0e2', '#cf92cc', '#dfa082', '#9aa8bc', '#aa92e2'
+  ];
+  const FALLBACK_DISTINCT_POOL_DARK = [
     '#4f9da6', '#d18b4b', '#7378cf', '#cc6892', '#6ba368',
     '#4e8ec4', '#b870b5', '#c4795b', '#7c8ba1', '#8e74c9'
   ];
+  const FALLBACK_DISTINCT_POOL = FALLBACK_DISTINCT_POOL_DARK;
 
   const CALM_FULL_VIDEO_COLORS = {
     soloLight: '#9c54de',
@@ -2472,19 +2515,21 @@ function clearAllSetlistTypeOptions() {
     fullRelDark:    '#82aee8'
   };
 
-  // 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）で隣同士の明度・色相が明確に分かれる落ち着いたグラデーション
-  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#6ac8f0', '#387fd6', '#2e9e68', '#8ec652', '#ebb838', '#e67635', '#d13b56'];
+  // 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）：ライトモードは明るめソフトトーン、ダークモードは視認性の高いクリアトーン
+  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#74cef2', '#5b9ae8', '#58bc8a', '#9fd268', '#f0c44e', '#ee8b52', '#e55f73'];
   const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#76d2f8', '#468ce6', '#35ad73', '#98d158', '#f4c342', '#ef8242', '#e24864'];
 
   const CURATED_HEX_SET = new Set(
     [
       ...Object.values(DISTINCT_EVENT_TYPE_COLORS),
-      ...Object.values(DISTINCT_STREAM_CAT_COLORS),
+      ...Object.values(DISTINCT_STREAM_CAT_COLORS_LIGHT),
+      ...Object.values(DISTINCT_STREAM_CAT_COLORS_DARK),
       ...Object.values(CALM_FULL_VIDEO_COLORS),
       ...Object.values(CALM_SHORT_CAT_COLORS),
       ...STREAM_DURATION_GRADIENT_STOPS_LIGHT,
       ...STREAM_DURATION_GRADIENT_STOPS_DARK,
-      ...FALLBACK_DISTINCT_POOL
+      ...FALLBACK_DISTINCT_POOL_LIGHT,
+      ...FALLBACK_DISTINCT_POOL_DARK
     ].map(h => h.toLowerCase())
   );
 
@@ -2529,7 +2574,20 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
-  function buildDurationColorMapAndCache(rawLabels, isDark) {
+  // 該当年に 3h~ や 4h~ が0件でグラフから欠落していても、各時間区分の色が絶対にズレない閾値固定カラー解決
+  function resolveCanonicalDurationStopColor(minSec, isDark) {
+    const stops = isDark ? STREAM_DURATION_GRADIENT_STOPS_DARK : STREAM_DURATION_GRADIENT_STOPS_LIGHT;
+    const s = Number(minSec) || 0;
+    if (s < 1800)  return stops[0]; // ~30m  (水色)
+    if (s < 3600)  return stops[1]; // 30m~  (青)
+    if (s < 5400)  return stops[2]; // 1h~   (緑)
+    if (s < 7200)  return stops[3]; // 1.5h~ (黄緑)
+    if (s < 10800) return stops[4]; // 2h~   (黄)
+    if (s < 14400) return stops[5]; // 3h~   (橙)
+    return stops[6];                // 4h~   (赤)
+  }
+
+  function buildDurationColorMapAndCache(rawLabels, isDark, allowSchemaCache = false) {
     const parsed = [];
     (rawLabels || []).forEach((lbl, idx) => {
       const cleanLbl = String(lbl || '').trim();
@@ -2538,24 +2596,26 @@ function clearAllSetlistTypeOptions() {
     });
     if (parsed.length < 2) return null;
     const ordered = parsed.slice().sort((a, b) => (a.minSec - b.minSec) || (a.maxSec - b.maxSec) || (a.idx - b.idx));
-    // 「30m~」「1h~」「1.5h~」等の下限のみ記載ラベルの上限（maxSec）を次区分の下限（ordered[i+1].minSec）で正確に閉じる
     for (let i = 0; i < ordered.length - 1; i++) {
       if (!Number.isFinite(ordered[i].maxSec) && ordered[i + 1].minSec > ordered[i].minSec) {
         ordered[i].maxSec = ordered[i + 1].minSec;
       }
     }
-    const pal = getStreamDurationPaletteByCount(ordered.length, isDark);
-    const palLight = getStreamDurationPaletteByCount(ordered.length, false);
-    const palDark = getStreamDurationPaletteByCount(ordered.length, true);
     const map = new Map();
-    ordered.forEach((it, rank) => { map.set(it.label, pal[rank]); });
-    window.__capturedStreamDurationBuckets = ordered.map((it, rank) => ({
-      label: it.label,
-      minSec: it.minSec,
-      maxSec: it.maxSec,
-      colorLight: palLight[rank],
-      colorDark: palDark[rank]
-    }));
+    ordered.forEach(it => {
+      map.set(it.label, resolveCanonicalDurationStopColor(it.minSec, isDark));
+    });
+    // 円グラフ（0件区分を除外する）等の部分ラベル配列で全7区分キャッシュを上書きしないよう厳格ガード
+    const existingLen = Array.isArray(window.__capturedStreamDurationBuckets) ? window.__capturedStreamDurationBuckets.length : 0;
+    if (allowSchemaCache && ordered.length >= Math.max(7, existingLen)) {
+      window.__capturedStreamDurationBuckets = ordered.map(it => ({
+        label: it.label,
+        minSec: it.minSec,
+        maxSec: it.maxSec,
+        colorLight: resolveCanonicalDurationStopColor(it.minSec, false),
+        colorDark: resolveCanonicalDurationStopColor(it.minSec, true)
+      }));
+    }
     return map;
   }
 
@@ -2725,10 +2785,11 @@ function clearAllSetlistTypeOptions() {
     }, 0);
   }
 
-  function hashFallbackColor(normStr) {
+  function hashFallbackColor(normStr, isDark = false) {
     let h = 0;
     for (let i = 0; i < normStr.length; i++) h = (h * 31 + normStr.charCodeAt(i)) >>> 0;
-    return FALLBACK_DISTINCT_POOL[h % FALLBACK_DISTINCT_POOL.length];
+    const pool = isDark ? FALLBACK_DISTINCT_POOL_DARK : FALLBACK_DISTINCT_POOL_LIGHT;
+    return pool[h % pool.length];
   }
 
   function resolveDistinctEventTypeHex(type) {
@@ -2755,39 +2816,42 @@ function clearAllSetlistTypeOptions() {
     return hashFallbackColor(norm);
   }
 
-  function resolveDistinctStreamCatHex(tag) {
+  function resolveDistinctStreamCatHex(tag, darkOpt) {
+    const dark = typeof darkOpt === 'boolean' ? darkOpt : (typeof isDarkMode === 'function' && isDarkMode());
+    const tbl = dark ? DISTINCT_STREAM_CAT_COLORS_DARK : DISTINCT_STREAM_CAT_COLORS_LIGHT;
     const k = String(tag || '').trim();
-    if (!k) return '#4d9e78';
-    if (DISTINCT_STREAM_CAT_COLORS[k]) return DISTINCT_STREAM_CAT_COLORS[k];
+    if (!k) return tbl['雑談'];
+    if (tbl[k]) return tbl[k];
 
     const norm = k.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-    for (const [key, val] of Object.entries(DISTINCT_STREAM_CAT_COLORS)) {
+    for (const [key, val] of Object.entries(tbl)) {
       if (key.normalize('NFKC').toLowerCase().replace(/\s+/g, '') === norm) return val;
     }
 
-    if (/雑談/.test(k)) return '#4d9e78';
-    if (/歌枠|歌/.test(k)) return '#e0a34c';
-    if (/カラオケ/.test(k)) return '#cf8a46';
-    if (/弾き語り/.test(k)) return '#c49648';
-    if (/ゲーム|game/i.test(k)) return '#6389d8';
-    if (/コラボ|collab/i.test(k)) return '#5aa4c8';
-    if (/参加型/.test(k)) return '#cc7298';
-    if (/企画/.test(k)) return '#dc6078';
-    if (/削除/.test(k)) return '#98a4b5';
-    if (/別枠/.test(k)) return '#8795a8';
-    if (/モノパレ|monopale/i.test(k)) return '#8668c8';
-    if (/カメラ|実写|手元/.test(k)) return '#cf6e48';
-    if (/凸待ち|凸/.test(k)) return '#9a64d0';
-    if (/飲酒|晩酌|酒/.test(k)) return '#8d68b8';
-    if (/スペース|space/i.test(k)) return '#4d92a4';
-    if (/youtubelive|youtube\s*live/i.test(k)) return '#c4515c';
-    if (/告知|重大発表/.test(k)) return '#576ec8';
-    if (/マシュマロ/.test(k)) return '#d87ca8';
-    if (/記念|誕生日|周年/.test(k)) return '#d88c48';
-    if (/同時視聴/.test(k)) return '#6882c4';
-    if (/作業/.test(k)) return '#5f9b86';
-    if (/その他|other/i.test(k)) return '#7b889c';
-    return hashFallbackColor(norm);
+    if (/雑談/.test(k)) return tbl['雑談'];
+    if (/歌枠|歌/.test(k)) return tbl['歌枠'];
+    if (/カラオケ/.test(k)) return tbl['カラオケ'];
+    if (/弾き語り/.test(k)) return tbl['弾き語り'];
+    if (/ゲーム|game/i.test(k)) return tbl['ゲーム'];
+    if (/コラボ|collab/i.test(k)) return tbl['コラボ'];
+    if (/参加型/.test(k)) return tbl['参加型企画'];
+    if (/企画/.test(k)) return tbl['企画'];
+    if (/削除/.test(k)) return tbl['削除済'];
+    if (/別枠/.test(k)) return tbl['別枠'];
+    if (/モノパレ|monopale/i.test(k)) return tbl['モノパレ'];
+    if (/カメラ|実写|手元/.test(k)) return tbl['カメラ'];
+    if (/凸待ち|凸/.test(k)) return tbl['凸待ち'];
+    if (/飲酒|晩酌|酒/.test(k)) return tbl['飲酒'];
+    if (/スペース|space/i.test(k)) return tbl['スペース'];
+    if (/youtubelive|youtube\s*live/i.test(k)) return tbl['YoutubeLive'];
+    if (/告知|重大発表/.test(k)) return tbl['告知'];
+    if (/マシュマロ/.test(k)) return tbl['マシュマロ'];
+    if (/記念|誕生日|周年/.test(k)) return tbl['記念'];
+    if (/同時視聴/.test(k)) return tbl['同時視聴'];
+    if (/作業/.test(k)) return tbl['作業'];
+    if (/メン限/.test(k)) return tbl['メン限'];
+    if (/その他|other/i.test(k)) return tbl['その他'];
+    return hashFallbackColor(norm, dark);
   }
 
   window.getEventTypeColor = resolveDistinctEventTypeHex;
@@ -2826,6 +2890,21 @@ function clearAllSetlistTypeOptions() {
     };
     wrappedGetSlCol.__v214CalmGuest = true;
     window.getSetlistTypeColor = wrappedGetSlCol;
+  }
+
+  if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v227StreamThemeSync) {
+    const origToggleTheme = window.toggleThemeMode;
+    const wrappedToggleTheme = function () {
+      setTimeout(syncFixedStreamCatGlobalMap, 0);
+      const res = origToggleTheme.apply(this, arguments);
+      syncFixedStreamCatGlobalMap();
+      if (typeof window.renderStreamingSection === 'function' && typeof activeTab !== 'undefined' && activeTab === 'streaming') {
+        try { window.renderStreamingSection(); } catch (e) {}
+      }
+      return res;
+    };
+    wrappedToggleTheme.__v227StreamThemeSync = true;
+    window.toggleThemeMode = wrappedToggleTheme;
   }
 
   // スタイル推移・スタイル比較から不要な「曜日別」を除外
@@ -2978,7 +3057,7 @@ function clearAllSetlistTypeOptions() {
 
   function formatCleanBarColor(rawColor, sampleExisting, forceSolidForBar, skipPreSoften) {
     const dark = typeof isDarkMode === 'function' && isDarkMode();
-    if (!dark && isCuratedCalmColor(rawColor)) {
+    if (isCuratedCalmColor(rawColor)) {
       const cp = parseCssColorToRgba(rawColor);
       if (cp && forceSolidForBar) return rgbToHexStr(cp[0], cp[1], cp[2]);
       return rawColor;
@@ -3264,8 +3343,9 @@ function clearAllSetlistTypeOptions() {
           const rawDatasets = (config && config.data && Array.isArray(config.data.datasets)) ? config.data.datasets : [];
           const rawLabels = (config && config.data && Array.isArray(config.data.labels)) ? config.data.labels : [];
           const dsList = rawDatasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean);
-          if (dsList.length >= 2) buildDurationColorMapAndCache(dsList, darkProbe);
-          else if (canvasId === 'chartStreamCat' && rawLabels.length >= 2) buildDurationColorMapAndCache(rawLabels, darkProbe);
+          if (dsList.length >= 2 && (canvasId === 'chartStreamMonthly' || canvasId === 'chartStreamHoursMonthly')) {
+            buildDurationColorMapAndCache(dsList, darkProbe, true);
+          }
 
           if (!window.__capturedProbeStreamCharts) window.__capturedProbeStreamCharts = {};
           window.__capturedProbeStreamCharts[canvasId] = {
@@ -3347,15 +3427,16 @@ function clearAllSetlistTypeOptions() {
           }
           enforceIntegerCountAxisIfNeeded(canvasId, config);
 
+          syncFixedStreamCatGlobalMap();
           const dsLabelsList = datasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean);
+          const isPrimaryStreamDurBar = (canvasId === 'chartStreamMonthly' || canvasId === 'chartStreamHoursMonthly');
           const durationDsColorMap = (
-            canvasId === 'chartStreamMonthly' ||
-            canvasId === 'chartStreamHoursMonthly' ||
+            isPrimaryStreamDurBar ||
             canvasId === 'chartStyleYearlyTrend' ||
             canvasId === 'chartStyleComparePair'
-          ) ? buildDurationColorMapAndCache(dsLabelsList, darkNow) : null;
+          ) ? buildDurationColorMapAndCache(dsLabelsList, darkNow, isPrimaryStreamDurBar) : null;
           const durationCatColorMap = (canvasId === 'chartStreamCat' && labels.length >= 2)
-            ? buildDurationColorMapAndCache(labels, darkNow)
+            ? buildDurationColorMapAndCache(labels, darkNow, false)
             : null;
 
           const curArchMetric = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? String(archiveSelectedMetric) : '';
@@ -3386,7 +3467,7 @@ function clearAllSetlistTypeOptions() {
           } else if (durationCatColorMap && datasets.length === 1) {
             // 配信タブ円グラフ（枠の長さモード）：棒グラフと同一の7段階パレットを適用し横の凡例スウォッチも同期
             const ds = datasets[0];
-            ds.backgroundColor = labels.map(lbl => durationCatColorMap.get(String(lbl || '').trim()) || formatCleanBarColor(resolveDistinctStreamCatHex(lbl), null, true, true));
+            ds.backgroundColor = labels.map(lbl => durationCatColorMap.get(String(lbl || '').trim()) || formatCleanBarColor(resolveDistinctStreamCatHex(lbl, darkNow), null, true, true));
             ds.borderWidth = 0;
             syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
           } else if (durationDsColorMap) {
@@ -3423,7 +3504,7 @@ function clearAllSetlistTypeOptions() {
               syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
             } else {
               // 配信タブ円グラフ（カテゴリモード）：固有カテゴリ配色を適用し、右側の凡例スウォッチも同じ色に同期
-              ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctStreamCatHex(lbl), null, true, true));
+              ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctStreamCatHex(lbl, darkNow), null, true, true));
               syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
             }
           } else if (isFullVideoTypeChart) {
@@ -3476,7 +3557,7 @@ function clearAllSetlistTypeOptions() {
             datasets.forEach(ds => {
               const lbl = String((ds && ds.label) || '').trim();
               if (!lbl || /^\d{4}年/.test(lbl)) return;
-              const hex = resolveDistinctStreamCatHex(lbl);
+              const hex = resolveDistinctStreamCatHex(lbl, darkNow);
               if (!Array.isArray(ds.backgroundColor)) {
                 ds.backgroundColor = formatCleanBarColor(hex, ds.backgroundColor, true, true);
               }
