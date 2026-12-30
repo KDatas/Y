@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v206)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v207)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -304,6 +304,44 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x + w / 2, y + h / 2 + 0.2);
+    ctx.restore();
+    return w;
+  }
+
+  // リンク結合された配信枠を示すベクター鎖アイコン付きコンパクトピル（OS絵文字依存なし）
+  function drawStreamLinkPillBadge(ctx, x, y, h, linkedCount, isDark, fontPt = 6.1) {
+    const cnt = Number(linkedCount) || 2;
+    const label = `${cnt}枠リンク`;
+    const hexColor = '#6366f1';
+    ctx.save();
+    ctx.font = `700 ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
+    const iconW = 7.6;
+    const padX = 4.0;
+    const gap = 2.4;
+    const tw = Math.ceil(ctx.measureText(label).width);
+    const w = padX * 2 + iconW + gap + tw;
+
+    roundRectPath(ctx, x, y, w, h, 2.0);
+    ctx.fillStyle = hexToRgbaSafe(hexColor, isDark ? 0.24 : 0.11);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgbaSafe(hexColor, isDark ? 0.52 : 0.32);
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+
+    const fg = isDark ? '#c7d2fe' : '#4f46e5';
+    const cy = y + h / 2;
+    const ix = x + padX;
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 0.95;
+    roundRectPath(ctx, ix, cy - 1.8, 4.2, 3.6, 1.5);
+    ctx.stroke();
+    roundRectPath(ctx, ix + 3.2, cy - 1.8, 4.2, 3.6, 1.5);
+    ctx.stroke();
+
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, ix + iconW + gap, cy + 0.2);
     ctx.restore();
     return w;
   }
@@ -648,7 +686,9 @@
           tags: unionTags.length ? unionTags : ['雑談'],
           partners: unionPartners,
           thumbSrc: resolveRecordThumbSrc('stream', thumbPart),
-          thumbPos: thumbPart.thumbPos || prim.thumbPos || '50% 50%'
+          thumbPos: thumbPart.thumbPos || prim.thumbPos || '50% 50%',
+          isLinked: true,
+          linkedCount: grp.length
         });
         return;
       }
@@ -674,7 +714,9 @@
         tags: cleanTags.length ? cleanTags : ['雑談'],
         partners: splitCleanPersons(s.collab),
         thumbSrc: resolveRecordThumbSrc('stream', s),
-        thumbPos: s.thumbPos || '50% 50%'
+        thumbPos: s.thumbPos || '50% 50%',
+        isLinked: false,
+        linkedCount: 1
       });
     });
 
@@ -1890,7 +1932,11 @@
         }
         if (it.badge) {
           const pw = drawPillBadge(ctx, lx, topLineY - 0.2, 9.4, it.badge, it.color || accent, isDark, 6.4);
-          lx += pw + 4;
+          lx += pw + 3.5;
+        }
+        if (it.linkedCount && it.linkedCount >= 2) {
+          const lpw = drawStreamLinkPillBadge(ctx, lx, topLineY - 0.2, 9.4, it.linkedCount, isDark, 6.0);
+          lx += lpw + 3.5;
         }
         if (it.rightText || it.extraNote) {
           const rt = it.extraNote ? `${it.rightText ? it.rightText + ' ' : ''}(${it.extraNote})` : it.rightText;
@@ -2091,13 +2137,13 @@
     ctx.restore();
   }
 
-  // 「最も長く配信した日」（1位のみをすっきり表示し、その日の配信一覧をゆとりをもって収録）
+  // 「最も長く配信した日」（網掛け・囲み枠なしのフラット表示 ＋ リンク結合枠は代表タイトル＋リンクバッジで明示）
   function drawSingleBestDayBox(ctx, rect, bestDay, pal, isDark) {
     const { x, y, w, h } = rect;
     const rightPill = bestDay ? `合計：${formatHoursJa(bestDay.totalSeconds)} / ${bestDay.count}枠` : '';
     const headH = drawSectionHeader(ctx, x, y, w, '最も長く配信した日', rightPill, '', pal, isDark);
-    const bodyY = y + headH + 2.5;
-    const bodyH = Math.max(24, h - headH - 3.5);
+    const bodyY = y + headH + 2.0;
+    const bodyH = Math.max(24, h - headH - 2.5);
 
     ctx.save();
     if (!bestDay) {
@@ -2110,55 +2156,70 @@
       return;
     }
 
-    roundRectPath(ctx, x, bodyY, w, bodyH, 3.0);
-    ctx.fillStyle = isDark ? 'rgba(139, 92, 246, 0.08)' : '#faf8ff';
-    ctx.fill();
-    ctx.strokeStyle = pal.headerBorder;
-    ctx.lineWidth = 0.7;
-    ctx.stroke();
-
-    const headerBandY = bodyY + 11.0;
-    ctx.font = '800 9.8px "Inter", "Noto Sans JP", sans-serif';
+    const headerBandY = bodyY + 8.5;
+    ctx.font = '800 9.6px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = pal.textMain;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${bestDay.year}/${bestDay.dateDisp}`, x + 8.5, headerBandY);
+    ctx.fillText(`${bestDay.year}/${bestDay.dateDisp}`, x, headerBandY);
 
-    ctx.font = '800 9.8px "Inter", "Noto Sans JP", sans-serif';
+    ctx.font = '800 9.6px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = isDark ? '#d8b4fe' : '#6d28d9';
     ctx.textAlign = 'right';
-    ctx.fillText(`${formatHoursJa(bestDay.totalSeconds)}（${bestDay.count}枠）`, x + w - 8.5, headerBandY);
+    ctx.fillText(`${formatHoursJa(bestDay.totalSeconds)}（${bestDay.count}枠）`, x + w, headerBandY);
     ctx.textAlign = 'left';
 
     ctx.strokeStyle = pal.rowLine;
-    ctx.lineWidth = 0.6;
+    ctx.lineWidth = 0.65;
     ctx.beginPath();
-    ctx.moveTo(x + 7, bodyY + 20.0);
-    ctx.lineTo(x + w - 7, bodyY + 20.0);
+    ctx.moveTo(x, bodyY + 17.5);
+    ctx.lineTo(x + w, bodyY + 17.5);
     ctx.stroke();
 
-    const listTopY = bodyY + 22.5;
-    const remH = Math.max(12, bodyY + bodyH - listTopY - 3.5);
-    const maxShow = Math.max(1, Math.min(bestDay.streams.length, Math.floor(remH / 11.5)));
-    const lineH = Math.min(14.5, remH / maxShow);
+    const listTopY = bodyY + 19.5;
+    const remH = Math.max(12, bodyY + bodyH - listTopY - 1.0);
+    const maxShow = Math.max(1, Math.min(bestDay.streams.length, Math.floor(remH / 12.2)));
+    const lineH = Math.min(16.0, remH / maxShow);
 
     bestDay.streams.slice(0, maxShow).forEach((stItem, idx) => {
-      const sy = listTopY + idx * lineH + lineH / 2;
+      const ry = listTopY + idx * lineH;
+      const sy = ry + lineH / 2;
       const durTxt = formatExactShortDurJa(stItem.seconds);
       ctx.font = '600 6.9px "Inter", "Noto Sans JP", sans-serif';
       const dw = ctx.measureText(durTxt).width;
       ctx.fillStyle = pal.textMuted;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(durTxt, x + w - 8.5, sy);
+      ctx.fillText(durTxt, x + w, sy);
       ctx.textAlign = 'left';
+
+      let lx = x;
+      if (stItem.isLinked && stItem.linkedCount >= 2) {
+        const lpw = drawStreamLinkPillBadge(ctx, lx, sy - 4.6, 9.2, stItem.linkedCount, isDark, 6.0);
+        lx += lpw + 4.0;
+      } else {
+        ctx.beginPath();
+        ctx.arc(lx + 2.2, sy, 1.7, 0, Math.PI * 2);
+        ctx.fillStyle = pal.textMuted;
+        ctx.fill();
+        lx += 6.8;
+      }
 
       ctx.font = '600 7.4px "Noto Sans JP", "Inter", sans-serif';
       ctx.fillStyle = pal.textMain;
       const extraCnt = (idx === maxShow - 1 && bestDay.streams.length > maxShow)
         ? ` (+他${bestDay.streams.length - maxShow}枠)`
         : '';
-      ctx.fillText(truncText(ctx, `・${stItem.title}${extraCnt}`, Math.max(24, w - dw - 22)), x + 8.5, sy);
+      ctx.fillText(truncText(ctx, `${stItem.title}${extraCnt}`, Math.max(24, x + w - dw - 6.0 - lx)), lx, sy);
+
+      if (idx < maxShow - 1) {
+        ctx.strokeStyle = pal.rowLine;
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, ry + lineH);
+        ctx.lineTo(x + w, ry + lineH);
+        ctx.stroke();
+      }
     });
     ctx.restore();
   }
@@ -2293,37 +2354,55 @@
 
     drawStreamHeatmapBox(ctx, { x: padX, y: botY, w: bW1, h: botH }, st.hmCount, pal, isDark);
 
-    // 「最も長く配信した日」は1位のみを表示し、下段の「最短配信TOP3」に十分な高さを配分
-    const bestStreamCnt = bestDay ? Math.min(5, bestDay.streams.length) : 2;
-    const dayBoxH = Math.min(Math.round(botH * 0.44), Math.max(82, 42 + bestStreamCnt * 13.0));
-    const midSubDivY = botY + dayBoxH + 4.5;
-    const shortBoxY = midSubDivY + 5.0;
-    const shortBoxH = botY + botH - shortBoxY;
+    // 右列「年間 長時間配信 TOP」の1枠あたりの行高（longRowH）を基準に「年間 最短配信 TOP3」のサムネ・行高・下端を完全一致させる
+    const topLongSlice = st.longest.slice(0, 8);
+    const shortSlice = st.shortest.slice(0, 3);
+    const gridHeaderOverhead = 16.7; // drawSectionHeader(14.2) + 上下余白(2.5)
+    const refRowsForScale = Math.max(6, topLongSlice.length || 8);
+    const longRowH = Math.min(46, Math.max(24, (botH - gridHeaderOverhead) / refRowsForScale));
+
+    const shortRowsCount = Math.max(1, shortSlice.length);
+    const shortBoxH = Math.min(Math.round(botH * 0.52), gridHeaderOverhead + shortRowsCount * longRowH);
+    const shortBoxY = botY + botH - shortBoxH;
+    const midSubDivY = shortBoxY - 5.2;
+    const dayBoxH = Math.max(64, midSubDivY - 4.8 - botY);
 
     drawSingleBestDayBox(ctx, { x: padX + bW1 + colGap, y: botY, w: bW2, h: dayBoxH }, bestDay, pal, isDark);
     drawGridDividerLine(ctx, padX + bW1 + colGap, midSubDivY, padX + bW1 + colGap + bW2, midSubDivY, pal);
 
-    const shortestTop3Items = st.shortest.slice(0, 3).map(s => ({
+    const shortestTop3Items = shortSlice.map(s => ({
       date: `${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`,
       badge: s.tags[0] || '配信',
       color: resolveStreamTagColor(s.tags[0]),
+      linkedCount: s.isLinked ? s.linkedCount : 1,
       title: s.title,
       rightText: formatExactShortDurJa(s.seconds),
       thumbSrc: s.thumbSrc,
       thumbPos: s.thumbPos
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + colGap, y: shortBoxY, w: bW2, h: shortBoxH }, '年間 最短配信 TOP3', '上位3枠', shortestTop3Items, { cols: 1, withThumb: true, maxRowH: 48, accentHex: ORIG_BAR_COLORS.todNight }, pal, isDark);
+    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + colGap, y: shortBoxY, w: bW2, h: shortBoxH }, '年間 最短配信 TOP3', '上位3枠', shortestTop3Items, {
+      cols: 1,
+      withThumb: true,
+      maxRowH: longRowH,
+      accentHex: ORIG_BAR_COLORS.todNight
+    }, pal, isDark);
 
-    const topStreamItems = st.longest.slice(0, 8).map(s => ({
+    const topStreamItems = topLongSlice.map(s => ({
       date: `${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`,
       badge: s.tags[0] || '配信',
       color: resolveStreamTagColor(s.tags[0]),
+      linkedCount: s.isLinked ? s.linkedCount : 1,
       title: s.title,
       rightText: formatHoursJa(s.seconds),
       thumbSrc: s.thumbSrc,
       thumbPos: s.thumbPos
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + bW2 + colGap * 2, y: botY, w: bW3, h: botH }, '年間 長時間配信 TOP', `上位${Math.min(st.longest.length, 8)}枠`, topStreamItems, { cols: 1, withThumb: true, accentHex: '#5584d4' }, pal, isDark);
+    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + bW2 + colGap * 2, y: botY, w: bW3, h: botH }, '年間 長時間配信 TOP', `上位${topLongSlice.length}枠`, topStreamItems, {
+      cols: 1,
+      withThumb: true,
+      maxRowH: longRowH,
+      accentHex: '#5584d4'
+    }, pal, isDark);
 
     drawGridDividerLine(ctx, padX + bW1 + colGap / 2, botY, padX + bW1 + colGap / 2, botY + botH, pal);
     drawGridDividerLine(ctx, padX + bW1 + bW2 + colGap * 1.5, botY, padX + bW1 + bW2 + colGap * 1.5, botY + botH, pal);
@@ -2651,14 +2730,18 @@
     const sessCols = sCnt <= 24 ? 2 : (sCnt <= 45 ? 3 : (sCnt <= 76 ? 4 : (sCnt <= 110 ? 5 : 6)));
     const sessItems = sortedSess.map(ss => ({
       date: ss.dateOnly.slice(5),
-      badge: ss.bucket,
-      color: ss.bucket === 'カラオケ' ? '#d4864a' : ORIG_BAR_COLORS.utawaku,
+      dotColor: ss.bucket === 'カラオケ' ? ORIG_BAR_COLORS.karaoke : ORIG_BAR_COLORS.utawaku,
       title: ss.title,
       sub: '',
       rightText: `${ss.songCount}曲`
     }));
+    const singingDotLegend = [
+      { color: ORIG_BAR_COLORS.utawaku, label: '歌枠' },
+      { color: ORIG_BAR_COLORS.karaoke, label: 'カラオケ' }
+    ];
     drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '歌枠・カラオケ 一覧', `全${sl.sessionCount}枠`, sessItems, {
       cols: sessCols,
+      dotLegend: singingDotLegend,
       twoLine: false,
       maxRowH: 21,
       minRowH: sessCols >= 5 ? 11.8 : 13.4,
@@ -3816,11 +3899,11 @@
   // -------------------------------------------------------------------------
   function attachWrappedAnnualHooks() {
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v206AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v207AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v206AnnualHooked = true;
+      wrapped.__v207AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
