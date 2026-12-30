@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v231)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v232)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -1012,6 +1012,7 @@
   function isCanvasSafeImg(img) {
     try {
       const c = document.createElement('canvas');
+      c.__isAnnualSummaryCanvas = true;
       c.width = 1;
       c.height = 1;
       c.getContext('2d').drawImage(img, 0, 0, 1, 1);
@@ -3001,12 +3002,19 @@
 
   // 案B：タイポグラフィ（区切り線）型シートヘッダー（右上ブランド表記なし・総合およびカレンダーと文字サイズ比率＆フォント完全一致）
   function drawSimpleReportHeader(ctx, widthPt, headerHPt, padX, year, endMonth, bracketTitle, accentHex, pal, isDark) {
+    if (ctx && ctx.canvas) {
+      ctx.canvas.__isAnnualSummaryCanvas = true;
+      ctx.canvas.__calExpPendingHeaders = null;
+    }
     const reportWord = resolveUnifiedReportWord();
     const periodStr = endMonth < 12 ? `${year}年(1〜${endMonth}月)` : `${year}年`;
     const mainTitleStr = `${periodStr} ${reportWord}`;
     const wScale = widthPt / WIDE_W_PT;
     const midY = headerHPt * 0.51;
 
+    const prevAnnualFlag = window.__inAnnualSheetRender;
+    window.__inAnnualSheetRender = true;
+    try {
     ctx.save();
     ctx.fillStyle = pal.pageBg;
     ctx.fillRect(0, 0, widthPt, headerHPt);
@@ -3035,6 +3043,9 @@
     ctx.stroke();
 
     ctx.restore();
+    } finally {
+      window.__inAnnualSheetRender = prevAnnualFlag;
+    }
   }
 
   // 「最も長く配信した日」の表示行リスト（リンク結合枠の各パートタイトル行を含む）を生成
@@ -4343,24 +4354,32 @@
       const origCv = domEl('wrappedCanvas');
       if (origCv && origCv.width > 10 && origCv.height > 10) {
         const outCv = opts.targetCanvas || document.createElement('canvas');
-        if (ratio === '16_9' && Math.abs((origCv.width / origCv.height) - (16 / 9)) < 0.08) {
-          outCv.width = origCv.width;
-          outCv.height = origCv.height;
-          outCv.getContext('2d').drawImage(origCv, 0, 0);
-          return { canvas: outCv, widthPt: WIDE_W_PT, heightPt: WIDE_H_PT };
+        outCv.__isAnnualSummaryCanvas = true;
+        outCv.__calExpPendingHeaders = null;
+        const prevAnnualFlag = window.__inAnnualSheetRender;
+        window.__inAnnualSheetRender = true;
+        try {
+          if (ratio === '16_9' && Math.abs((origCv.width / origCv.height) - (16 / 9)) < 0.08) {
+            outCv.width = origCv.width;
+            outCv.height = origCv.height;
+            outCv.getContext('2d').drawImage(origCv, 0, 0);
+            return { canvas: outCv, widthPt: WIDE_W_PT, heightPt: WIDE_H_PT };
+          }
+          outCv.width = Math.round(widthPt * scale);
+          outCv.height = Math.round(heightPt * scale);
+          const oCtx = outCv.getContext('2d');
+          oCtx.fillStyle = pal.pageBg;
+          oCtx.fillRect(0, 0, outCv.width, outCv.height);
+          const fitSc = Math.min(outCv.width / origCv.width, outCv.height / origCv.height);
+          const dw = origCv.width * fitSc;
+          const dh = origCv.height * fitSc;
+          oCtx.imageSmoothingEnabled = true;
+          oCtx.imageSmoothingQuality = 'high';
+          oCtx.drawImage(origCv, (outCv.width - dw) / 2, (outCv.height - dh) / 2, dw, dh);
+          return { canvas: outCv, widthPt, heightPt };
+        } finally {
+          window.__inAnnualSheetRender = prevAnnualFlag;
         }
-        outCv.width = Math.round(widthPt * scale);
-        outCv.height = Math.round(heightPt * scale);
-        const oCtx = outCv.getContext('2d');
-        oCtx.fillStyle = pal.pageBg;
-        oCtx.fillRect(0, 0, outCv.width, outCv.height);
-        const fitSc = Math.min(outCv.width / origCv.width, outCv.height / origCv.height);
-        const dw = origCv.width * fitSc;
-        const dh = origCv.height * fitSc;
-        oCtx.imageSmoothingEnabled = true;
-        oCtx.imageSmoothingQuality = 'high';
-        oCtx.drawImage(origCv, (outCv.width - dw) / 2, (outCv.height - dh) / 2, dw, dh);
-        return { canvas: outCv, widthPt, heightPt };
       }
     }
 
@@ -4384,31 +4403,40 @@
     }
 
     const targetCanvas = opts.targetCanvas || document.createElement('canvas');
+    targetCanvas.__isAnnualSummaryCanvas = true;
+    targetCanvas.__calExpPendingHeaders = null;
     targetCanvas.width = Math.round(widthPt * effScale);
     targetCanvas.height = Math.round(heightPt * effScale);
 
-    const ctx = targetCanvas.getContext('2d');
-    ctx.save();
-    ctx.scale(effScale, effScale);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    const prevAnnualFlag = window.__inAnnualSheetRender;
+    window.__inAnnualSheetRender = true;
+    try {
+      const ctx = targetCanvas.getContext('2d');
+      ctx.save();
+      ctx.scale(effScale, effScale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
-    ctx.fillStyle = pal.pageBg;
-    ctx.fillRect(0, 0, widthPt, heightPt);
+      ctx.fillStyle = pal.pageBg;
+      ctx.fillRect(0, 0, widthPt, heightPt);
 
-    drawSimpleReportHeader(ctx, widthPt, headerHPt, padX, ds.year, ds.endMonth, def.bracketTitle, def.accent, pal, isDark);
+      drawSimpleReportHeader(ctx, widthPt, headerHPt, padX, ds.year, ds.endMonth, def.bracketTitle, def.accent, pal, isDark);
 
-    const frame = { widthPt, heightPt, headerHPt, padX, padBot, contentW, kpiY, kpiH, bodyTop, bodyH };
-    if (sheetKey === 'streaming') renderStreamingAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
-    else if (sheetKey === 'singing_stream') renderSingingStreamAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
-    else if (sheetKey === 'singing_live') renderSingingLiveAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
-    else if (sheetKey === 'event') renderEventAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
-    else if (sheetKey === 'full') renderFullVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
-    else if (sheetKey === 'short') renderShortVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
-    else renderOtherAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
+      const frame = { widthPt, heightPt, headerHPt, padX, padBot, contentW, kpiY, kpiH, bodyTop, bodyH };
+      if (sheetKey === 'streaming') renderStreamingAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
+      else if (sheetKey === 'singing_stream') renderSingingStreamAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
+      else if (sheetKey === 'singing_live') renderSingingLiveAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
+      else if (sheetKey === 'event') renderEventAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
+      else if (sheetKey === 'full') renderFullVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
+      else if (sheetKey === 'short') renderShortVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
+      else renderOtherAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
 
-    ctx.restore();
-    return { canvas: targetCanvas, widthPt, heightPt };
+      ctx.restore();
+      targetCanvas.__calExpPendingHeaders = null;
+      return { canvas: targetCanvas, widthPt, heightPt };
+    } finally {
+      window.__inAnnualSheetRender = prevAnnualFlag;
+    }
   }
 
   function collectDatasetThumbUrls(ds, sheetKeys) {
@@ -5022,11 +5050,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v231AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v232AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v231AnnualHooked = true;
+      wrapped.__v232AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5129,7 +5157,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止 (v231)
+  // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止 (v232)
   //     - 右上の「YUKIMI ACTIVITY REPORT」および右下の日付（2026/12/31 等＋フッター線）を全シート・カレンダーから完全除去
   //     - 「2026年 Report」「2026年1月 Report | 一覧」等のフォント・太さ・文字サイズ比率を総合・種別7シート・カレンダーで完全統一
   // -------------------------------------------------------------------------
@@ -5528,6 +5556,7 @@
 
     function isTargetCalExportCanvas(cv) {
       if (!cv || typeof cv.width !== 'number') return false;
+      if (cv.__isAnnualSummaryCanvas || window.__inAnnualSheetRender) return false;
       const id = String(cv.id || '');
       if (id === 'wrappedCanvas' || id === 'wrappedCategoryCanvas' || /^chart/i.test(id)) return false;
       return true;
@@ -5535,11 +5564,22 @@
 
     function inferCalSheetKindFromBand(band, subCandidate) {
       const hdrJoined = (band.texts || []).filter(t => t.leftEdgeX < band.widthPt * 0.55).map(t => t.text).join(' ');
+      // 活動サマリー（印刷・PDF・PNG用オフスクリーンキャンバス含む）や作業量シートの見出しは絶対にカレンダーへ置換しない
+      if (/(?:歌枠・カラオケ|ライブ|イベント|Full動画|Short動画|その他|作業量|時間換算|活動サマリー|年間推移)/.test(hdrJoined)) {
+        return 'SKIP_TREND';
+      }
       if (/ハイライト|Highlight/i.test(hdrJoined) || extractHighlightTotalsSubLine(subCandidate || hdrJoined)) {
         return 'ハイライト';
       }
       if (/一覧|リスト|Schedule\s*List|\bList\b/i.test(hdrJoined)) return '一覧';
       if (/カレンダー|Calendar/i.test(hdrJoined)) return 'カレンダー';
+
+      // 単月表記（例: 1月 / 2026.01 / JANUARY）を持たない年次タイトル（例: "2026年 Report" / "2026年(1〜6月) Report"）は年間シートなのでスキップ
+      const hdrWithoutRange = hdrJoined.replace(/[(（]\s*1\s*[〜~\-ー]\s*\d{1,2}\s*月\s*[)）]/g, '');
+      const hasSingleMonthInHdr = /(?:\d{1,2}\s*月|20\d{2}\s*[./-]\s*\d{1,2}|\b(?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\b)/i.test(`${hdrWithoutRange} ${subCandidate || ''}`);
+      if (!hasSingleMonthInHdr) {
+        return 'SKIP_TREND';
+      }
 
       const bodySample = band.bodyTexts || [];
       const bodyJoined = bodySample.map(t => t.text).join(' ');
@@ -5638,6 +5678,7 @@
 
               if (sw > 10 && shPx > 8) {
                 const snapCv = document.createElement('canvas');
+                snapCv.__isAnnualSummaryCanvas = true;
                 snapCv.width = sw;
                 snapCv.height = shPx;
                 const sCtx = snapCv.getContext('2d');
