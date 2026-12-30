@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v205)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v206)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -308,8 +308,8 @@
     return w;
   }
 
-  // 総合（1P目）と完全統一したセクションヘッダー（左縦バーなし・下線なし・右端ソフトピルバッジ）
-  function drawSectionHeader(ctx, x, y, w, title, rightPillText, subNoteText, pal, isDark) {
+  // 総合（1P目）と完全統一したセクションヘッダー（右端ソフトピル ＋ 色分けドット凡例対応）
+  function drawSectionHeader(ctx, x, y, w, title, rightPillText, subNoteText, pal, isDark, dotLegend = null) {
     ctx.save();
     ctx.font = '700 10.0px "Noto Sans JP", "Inter", sans-serif';
     ctx.fillStyle = pal.headerFg;
@@ -318,10 +318,11 @@
     const midY = y + 6.8;
     ctx.fillText(title, x, midY);
 
+    let rightCursorX = x + w;
     if (rightPillText) {
       ctx.font = '700 7.0px "Noto Sans JP", "Inter", sans-serif';
       const pw = Math.ceil(ctx.measureText(rightPillText).width) + 11;
-      const px = x + w - pw;
+      const px = rightCursorX - pw;
       roundRectPath(ctx, px, midY - 6.0, pw, 12.0, 2.8);
       ctx.fillStyle = pal.pillBg;
       ctx.fill();
@@ -329,6 +330,29 @@
       ctx.textAlign = 'center';
       ctx.fillText(rightPillText, px + pw / 2, midY + 0.2);
       ctx.textAlign = 'left';
+      rightCursorX = px - 10.0;
+    }
+
+    if (Array.isArray(dotLegend) && dotLegend.length > 0) {
+      ctx.font = '600 7.0px "Noto Sans JP", "Inter", sans-serif';
+      const gapBetweenItems = 8.5;
+      const dotR = 2.6;
+      const dotToText = 4.2;
+      const itemsW = dotLegend.map(d => dotR * 2 + dotToText + ctx.measureText(String(d.label || '')).width);
+      const totalLegW = itemsW.reduce((a, b) => a + b, 0) + gapBetweenItems * (dotLegend.length - 1);
+      let lx = rightCursorX - totalLegW;
+      dotLegend.forEach((d, idx) => {
+        ctx.beginPath();
+        ctx.arc(lx + dotR, midY + 0.1, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = d.color || pal.headerBrandBar;
+        ctx.fill();
+
+        ctx.fillStyle = pal.textMuted;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(d.label || ''), lx + dotR * 2 + dotToText, midY + 0.2);
+        lx += itemsW[idx] + gapBetweenItems;
+      });
     }
 
     let usedH = 14.2;
@@ -1402,19 +1426,7 @@
       ctx.fillText(`${m + 1}月`, cx, plotBottom + 3);
     }
 
-    // 平均線（ON時は破線のみ、平均文字表記なし）
-    if (showAvg && activeSum > 0) {
-      const avgY = plotBottom - Math.min(1, avgVal / yMax) * plotH;
-      ctx.save();
-      ctx.strokeStyle = isDark ? 'rgba(251, 191, 36, 0.78)' : 'rgba(217, 119, 6, 0.72)';
-      ctx.lineWidth = 1.0;
-      ctx.setLineDash([3.5, 2.5]);
-      ctx.beginPath();
-      ctx.moveTo(plotLeft, avgY);
-      ctx.lineTo(plotRight, avgY);
-      ctx.stroke();
-      ctx.restore();
-    }
+    // 種別シート（配信〜その他）の棒グラフには平均線を表示しない
 
     if (activeSum === 0) {
       ctx.font = '600 8.5px "Noto Sans JP", sans-serif';
@@ -1796,7 +1808,7 @@
     const accent = (opts && opts.accentHex) || pal.headerBrandBar;
     const totalCount = items.length;
     const headH = title
-      ? drawSectionHeader(ctx, x, y, w, title, rightPill !== undefined ? rightPill : `全${totalCount}件`, (opts && opts.subNote) || '', pal, isDark)
+      ? drawSectionHeader(ctx, x, y, w, title, rightPill !== undefined ? rightPill : `全${totalCount}件`, (opts && opts.subNote) || '', pal, isDark, (opts && opts.dotLegend) || null)
       : 0;
     const bodyY = y + headH + (title ? 2.0 : 0);
     const bodyH = Math.max(20, h - headH - (title ? 2.5 : 0));
@@ -1910,43 +1922,109 @@
           ctx.fillText(truncText(ctx, it.title, availW), tx, titleY);
         }
       } else {
-        const midY = ry + rowH / 2;
-        let lx = tx;
-        if (it.dotColor) {
-          ctx.beginPath();
-          ctx.arc(lx + 2.4, midY, 2.2, 0, Math.PI * 2);
-          ctx.fillStyle = it.dotColor;
-          ctx.fill();
-          lx += 7.2;
-        }
+        const rTxt = it.extraNote
+          ? (it.rightText ? `${it.rightText} (${it.extraNote})` : it.extraNote)
+          : (it.rightText || '');
+        let probeLeftW = 0;
+        if (it.dotColor) probeLeftW += 7.2;
         if (it.date) {
           ctx.font = '600 6.8px "Inter", monospace';
-          ctx.fillStyle = pal.textMuted;
-          ctx.textBaseline = 'middle';
-          ctx.fillText(it.date, lx, midY + 0.2);
-          lx += ctx.measureText(it.date).width + 4.0;
+          probeLeftW += ctx.measureText(it.date).width + 4.0;
         }
-        if (it.badge) {
-          const pw = drawPillBadge(ctx, lx, midY - 4.5, 9.0, it.badge, it.color || accent, isDark, 6.3);
-          lx += pw + 3.5;
-        }
+        const availAfterPrefix = Math.max(30, colW - probeLeftW);
+        ctx.font = '600 6.6px "Inter", "Noto Sans JP", sans-serif';
+        const rawRightW = rTxt ? ctx.measureText(rTxt).width : 0;
+        ctx.font = '700 7.4px "Noto Sans JP", "Inter", sans-serif';
+        const rawTitleW = ctx.measureText(String(it.title || '')).width;
 
-        let rw = 0;
-        const rTxt = it.extraNote || it.rightText || '';
-        if (rTxt) {
-          ctx.font = '600 6.8px "Inter", "Noto Sans JP", sans-serif';
-          rw = ctx.measureText(rTxt).width + 4;
+        // 多人数コラボ等で右テキストが長く1行では曲名を圧迫する場合、行高があれば自動で2段に折り返して全員を省略せず表示
+        const stackFullRight = !!(
+          opts && opts.neverTruncateRight && rTxt && !it.badge && rowH >= 18.0 &&
+          rawRightW > availAfterPrefix * 0.52 && (rawTitleW + rawRightW + 6 > availAfterPrefix)
+        );
+
+        if (stackFullRight) {
+          const topY = ry + rowH * 0.32;
+          const botSubY = ry + rowH * 0.74;
+          let lx = tx;
+          if (it.dotColor) {
+            ctx.beginPath();
+            ctx.arc(lx + 2.4, topY, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = it.dotColor;
+            ctx.fill();
+            lx += 7.2;
+          }
+          if (it.date) {
+            ctx.font = '600 6.7px "Inter", monospace';
+            ctx.fillStyle = pal.textMuted;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(it.date, lx, topY + 0.2);
+            lx += ctx.measureText(it.date).width + 4.0;
+          }
+          ctx.font = '700 7.3px "Noto Sans JP", "Inter", sans-serif';
+          ctx.fillStyle = pal.textMain;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(truncText(ctx, it.title, Math.max(20, cx + colW - lx)), lx, topY + 0.1);
+
+          const maxSubW = Math.max(40, colW - 8.0);
+          let subFp = 6.3;
+          ctx.font = `600 ${subFp}px "Inter", "Noto Sans JP", sans-serif`;
+          const subMeasured = ctx.measureText(rTxt).width;
+          if (subMeasured > maxSubW && subMeasured > 0) {
+            subFp = Math.max(5.1, Math.floor((maxSubW / subMeasured) * subFp * 10) / 10);
+            ctx.font = `600 ${subFp}px "Inter", "Noto Sans JP", sans-serif`;
+          }
           ctx.fillStyle = it.extraNote ? '#d97706' : pal.textMuted;
           ctx.textAlign = 'right';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(rTxt, cx + colW, midY + 0.2);
+          ctx.fillText(rTxt, cx + colW, botSubY);
           ctx.textAlign = 'left';
-        }
+        } else {
+          const midY = ry + rowH / 2;
+          let lx = tx;
+          if (it.dotColor) {
+            ctx.beginPath();
+            ctx.arc(lx + 2.4, midY, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = it.dotColor;
+            ctx.fill();
+            lx += 7.2;
+          }
+          if (it.date) {
+            ctx.font = '600 6.8px "Inter", monospace';
+            ctx.fillStyle = pal.textMuted;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(it.date, lx, midY + 0.2);
+            lx += ctx.measureText(it.date).width + 4.0;
+          }
+          if (it.badge) {
+            const pw = drawPillBadge(ctx, lx, midY - 4.5, 9.0, it.badge, it.color || accent, isDark, 6.3);
+            lx += pw + 3.5;
+          }
 
-        ctx.font = '700 7.4px "Noto Sans JP", "Inter", sans-serif';
-        ctx.fillStyle = pal.textMain;
-        ctx.textBaseline = 'middle';
-        ctx.fillText(truncText(ctx, it.title, Math.max(14, cx + colW - rw - lx)), lx, midY + 0.1);
+          let rw = 0;
+          if (rTxt) {
+            let rFp = 6.7;
+            ctx.font = `600 ${rFp}px "Inter", "Noto Sans JP", sans-serif`;
+            const maxAllowedRW = Math.max(24, (cx + colW - lx) - 42);
+            const curRW = ctx.measureText(rTxt).width;
+            if (opts && opts.neverTruncateRight && curRW > maxAllowedRW && curRW > 0) {
+              rFp = Math.max(5.2, Math.floor((maxAllowedRW / curRW) * rFp * 10) / 10);
+              ctx.font = `600 ${rFp}px "Inter", "Noto Sans JP", sans-serif`;
+            }
+            const drawRTxt = (opts && opts.neverTruncateRight) ? rTxt : truncText(ctx, rTxt, Math.max(24, (cx + colW - lx) * 0.58));
+            rw = ctx.measureText(drawRTxt).width + 4.5;
+            ctx.fillStyle = it.extraNote ? '#d97706' : pal.textMuted;
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(drawRTxt, cx + colW, midY + 0.2);
+            ctx.textAlign = 'left';
+          }
+
+          ctx.font = '700 7.4px "Noto Sans JP", "Inter", sans-serif';
+          ctx.fillStyle = pal.textMain;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(truncText(ctx, it.title, Math.max(14, cx + colW - rw - lx)), lx, midY + 0.1);
+        }
       }
 
       if (rIdx < usedRows - 1) {
@@ -2834,7 +2912,7 @@
         color: KPI_LABEL_COLORS.rose,
         parts: [{ num: String(origCnt + otherCnt), unit: '本' }],
         sub1: `Original ${origCnt}本${otherCnt > 0 ? ` / 他 ${otherCnt}本` : ''}`,
-        sub2: fv.composerRanked[0] ? `最多Music: ${fv.composerRanked[0].name}` : 'オリジナル楽曲・実写MV'
+        sub2: 'オリジナル楽曲・実写MV'
       }
     ];
     drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
@@ -2866,31 +2944,51 @@
       series: fvBarSeries,
       legendOrder: fvBarSeries,
       endMonth: ds.endMonth,
-      showAvg,
+      showAvg: false,
       unit: '本'
     }, pal, isDark);
 
     drawDonutBreakdown(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, '種別比率', `全${fv.count}本`, fvDonut, '全投稿', `${fv.count}本`, pal, isDark);
 
-    const credMix = [
-      ...fv.collabRanked.slice(0, 3).map(c => ({ label: c.name, tag: '共演', value: c.count, valueText: `${c.count}本`, color: ORIG_BAR_COLORS.collabBlue })),
-      ...fv.composerRanked.slice(0, 3).map(c => ({ label: c.name, tag: 'Music', value: c.count, valueText: `${c.count}本`, color: ORIG_BAR_COLORS.utawaku }))
-    ];
-    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '主な共演 ＆ Music', '', credMix, { accentHex: ORIG_BAR_COLORS.utawaku, compact: true }, pal, isDark);
+    const collabTopRows = fv.collabRanked.slice(0, 7).map(c => ({
+      label: c.name,
+      value: c.count,
+      valueText: `${c.count}本`,
+      color: ORIG_BAR_COLORS.collabBlue
+    }));
+    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '主な共演ボーカル TOP', `${fv.collabRanked.length}名`, collabTopRows, {
+      accentHex: ORIG_BAR_COLORS.collabBlue,
+      compact: true,
+      emptyText: 'コラボ歌唱動画はありません'
+    }, pal, isDark);
 
     drawGridDividerLine(ctx, padX + tW1 + colGap / 2, bodyTop, padX + tW1 + colGap / 2, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX + tW1 + tW2 + colGap * 1.5, bodyTop, padX + tW1 + tW2 + colGap * 1.5, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX, midDivY, padX + contentW, midDivY, pal);
 
     const cols = fv.count > 36 ? 4 : 3;
+    const resolveFullDotColor = (tp) => {
+      if (/^solo$/i.test(tp)) return ORIG_BAR_COLORS.utawaku;
+      if (/collab/i.test(tp)) return ORIG_BAR_COLORS.collabBlue;
+      if (/original/i.test(tp)) return ORIG_BAR_COLORS.origCoral;
+      return ORIG_BAR_COLORS.karaoke;
+    };
     const fullItems = fv.items.map(v => ({
       date: v.dateDisp,
-      dotColor: /collab/i.test(v.type) ? ORIG_BAR_COLORS.collabBlue : (/original/i.test(v.type) ? ORIG_BAR_COLORS.origCoral : ORIG_BAR_COLORS.utawaku),
+      dotColor: resolveFullDotColor(v.type),
       title: v.title,
-      rightText: v.partners.length ? `w/${v.partners[0]}${v.partners.length > 1 ? '+' : ''}` : v.composer
+      rightText: v.partners.length ? `w/${v.partners.join(', ')}` : ''
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Full動画 全投稿リスト', `全${fv.count}本  (●紫:Solo / ●水色:Collab / ●赤:Original)`, fullItems, {
+    const fullDotLegend = [
+      { color: ORIG_BAR_COLORS.utawaku, label: 'Solo' },
+      { color: ORIG_BAR_COLORS.collabBlue, label: 'Collab' },
+      { color: ORIG_BAR_COLORS.origCoral, label: 'Original' },
+      ...(otherCnt > 0 ? [{ color: ORIG_BAR_COLORS.karaoke, label: '実写・他' }] : [])
+    ];
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Full動画 全投稿リスト', `全${fv.count}本`, fullItems, {
       cols,
+      dotLegend: fullDotLegend,
+      neverTruncateRight: true,
       accentHex: ORIG_BAR_COLORS.utawaku
     }, pal, isDark);
   }
@@ -2984,8 +3082,13 @@
       title: v.title,
       rightText: cols >= 5 ? '' : v.composer
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Short動画 全投稿リスト', `全${sv.count}本  (●紫:Shortのみ / ●水色:Full関連)`, shortItems, {
+    const shortDotLegend = [
+      { color: ORIG_BAR_COLORS.shortOnly, label: 'Shortのみ' },
+      { color: ORIG_BAR_COLORS.collabBlue, label: 'Full関連' }
+    ];
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Short動画 全投稿リスト', `全${sv.count}本`, shortItems, {
       cols,
+      dotLegend: shortDotLegend,
       accentHex: ORIG_BAR_COLORS.shortOnly,
       emptyText: 'この年のShort動画投稿はありません'
     }, pal, isDark);
@@ -3281,6 +3384,7 @@
     setHid('wrSumSheetTabsWrap', !onSummary);
     setHid('wrSumRatioWrap', !useCatCv);
     setHid('wrLegacyLayoutWrap', useCatCv);
+    if (onSummary) setHid('wrAvgToggleBtn', useCatCv);
     setHid('wrSummaryActionBtns', !onSummary);
     setHid('wrWorkloadActionBtns', onSummary);
 
@@ -3712,11 +3816,11 @@
   // -------------------------------------------------------------------------
   function attachWrappedAnnualHooks() {
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v205AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v206AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v205AnnualHooked = true;
+      wrapped.__v206AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
