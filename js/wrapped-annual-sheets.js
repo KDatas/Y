@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v213)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v214)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -270,6 +270,7 @@
     'ライブ': '#d65872',
     'Live': '#d65872',
     'ワンマン': '#b54968',
+    'ワンマンライブ': '#b54968',
     'ツアー': '#cf6e98',
     '対バン': '#d4744e',
     'LIVE (Guest)': '#866bd1',
@@ -278,9 +279,13 @@
     'リリイベ': '#db9646',
     'リリースイベント': '#db9646',
     'ファンミ': '#3fa87a',
+    'ファンミーティング': '#3fa87a',
     'Online Live': '#3caac0',
     'オンラインライブ': '#3caac0',
+    'オンライン': '#3caac0',
     '特典会': '#5b82d4',
+    'お話会': '#5177c9',
+    'チェキ会': '#5177c9',
     'その他': '#758499'
   };
 
@@ -433,6 +438,23 @@
   }
 
   function resolveTabSyncedSetlistBucketColor(bkt, isDark) {
+    const queryMap = {
+      '歌枠': '歌枠',
+      'カラオケ': 'カラオケ',
+      'LIVE(solo)': 'LIVE (solo)',
+      'LIVE(Comp)': 'LIVE (Comp)',
+      'LIVE(Guest)': 'LIVE (Guest)'
+    };
+    const qKey = queryMap[bkt] || bkt;
+    if (typeof getSetlistTypeColor === 'function') {
+      const raw = getSetlistTypeColor(qKey);
+      if (raw) {
+        if (/guest/i.test(qKey) && /^#(?:10b981|34d399|059669|48e9b3|4ce7b2)$/i.test(String(raw).trim())) {
+          return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveGuest;
+        }
+        return (!isDark && typeof getThemeDisplayColor === 'function') ? getThemeDisplayColor(raw) : raw;
+      }
+    }
     if (bkt === 'カラオケ') return ORIG_BAR_COLORS.karaoke;
     if (bkt === 'LIVE(Comp)') return isDark ? '#7eb0ea' : ORIG_BAR_COLORS.collabBlue;
     if (bkt === 'LIVE(Guest)') return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveGuest;
@@ -2990,9 +3012,9 @@
     const hasGuest = sessions.some(ss => ss.bucket === 'LIVE(Guest)');
 
     const liveHeaderLegend = [
-      ...(hasSolo ? [{ color: ORIG_BAR_COLORS.utawaku, label: 'solo' }] : []),
-      ...(hasComp ? [{ color: ORIG_BAR_COLORS.collabBlue, label: 'Comp' }] : []),
-      ...(hasGuest ? [{ color: ORIG_BAR_COLORS.liveGuest, label: 'Guest' }] : []),
+      ...(hasSolo ? [{ color: resolveTabSyncedSetlistBucketColor('LIVE(solo)', isDark), label: 'solo' }] : []),
+      ...(hasComp ? [{ color: resolveTabSyncedSetlistBucketColor('LIVE(Comp)', isDark), label: 'Comp' }] : []),
+      ...(hasGuest ? [{ color: resolveTabSyncedSetlistBucketColor('LIVE(Guest)', isDark), label: 'Guest' }] : []),
       ...(hasAnyDebut ? [{
         marker: 'star',
         dividerBefore: true,
@@ -3033,9 +3055,7 @@
     const colW = (w - colGap * (cols - 1)) / cols;
 
     const drawCleanConcertHeader = (cx, cy, hdrH, titlePt, ss, idx) => {
-      const bCol = ss.bucket === 'LIVE(solo)'
-        ? ORIG_BAR_COLORS.utawaku
-        : (ss.bucket === 'LIVE(Guest)' ? ORIG_BAR_COLORS.liveGuest : ORIG_BAR_COLORS.collabBlue);
+      const bCol = resolveTabSyncedSetlistBucketColor(ss.bucket, isDark);
       const dStr = ss.dateOnly.slice(5);
       const overflowNote = (idx === visible.length - 1 && n > visible.length) ? ` (+他${n - visible.length}公演)` : '';
       const cntTxt = `${ss.songCount}曲${overflowNote}`;
@@ -3225,9 +3245,11 @@
     drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
 
     const colGap = 16;
+    const colUtawaku = resolveTabSyncedSetlistBucketColor('歌枠', isDark);
+    const colKaraoke = resolveTabSyncedSetlistBucketColor('カラオケ', isDark);
     const sessSeries = [
-      { label: '歌枠',     color: ORIG_BAR_COLORS.utawaku, values: sl.monthlySessByBucket['歌枠'] },
-      { label: 'カラオケ', color: ORIG_BAR_COLORS.karaoke, values: sl.monthlySessByBucket['カラオケ'] }
+      { label: '歌枠',     color: colUtawaku, values: sl.monthlySessByBucket['歌枠'] },
+      { label: 'カラオケ', color: colKaraoke, values: sl.monthlySessByBucket['カラオケ'] }
     ];
 
     // 上段：左＝月別 歌枠数 ／ 右＝最多歌唱曲ランキング（3列スリム表示：順位・タイトル・回数）
@@ -3268,14 +3290,14 @@
     const sessCols = sCnt <= 24 ? 2 : (sCnt <= 45 ? 3 : (sCnt <= 76 ? 4 : (sCnt <= 110 ? 5 : 6)));
     const sessItems = sortedSess.map(ss => ({
       date: ss.dateOnly.slice(5),
-      dotColor: ss.bucket === 'カラオケ' ? ORIG_BAR_COLORS.karaoke : ORIG_BAR_COLORS.utawaku,
+      dotColor: ss.bucket === 'カラオケ' ? colKaraoke : colUtawaku,
       title: ss.title,
       sub: '',
       rightText: `${ss.songCount}曲`
     }));
     const singingDotLegend = [
-      { color: ORIG_BAR_COLORS.utawaku, label: '歌枠' },
-      { color: ORIG_BAR_COLORS.karaoke, label: 'カラオケ' }
+      { color: colUtawaku, label: '歌枠' },
+      { color: colKaraoke, label: 'カラオケ' }
     ];
     drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '歌枠・カラオケ 一覧', `全${sl.sessionCount}枠`, sessItems, {
       cols: sessCols,
@@ -3343,9 +3365,9 @@
 
     const colGap = 16;
     const sessSeries = [
-      { label: 'solo',  color: ORIG_BAR_COLORS.utawaku,    values: sl.monthlySessByBucket['LIVE(solo)'] },
-      { label: 'Comp',  color: ORIG_BAR_COLORS.collabBlue, values: sl.monthlySessByBucket['LIVE(Comp)'] },
-      { label: 'Guest', color: ORIG_BAR_COLORS.liveGuest,  values: sl.monthlySessByBucket['LIVE(Guest)'] }
+      { label: 'solo',  color: resolveTabSyncedSetlistBucketColor('LIVE(solo)', isDark),  values: sl.monthlySessByBucket['LIVE(solo)'] },
+      { label: 'Comp',  color: resolveTabSyncedSetlistBucketColor('LIVE(Comp)', isDark),  values: sl.monthlySessByBucket['LIVE(Comp)'] },
+      { label: 'Guest', color: resolveTabSyncedSetlistBucketColor('LIVE(Guest)', isDark), values: sl.monthlySessByBucket['LIVE(Guest)'] }
     ];
 
     // 上段：左＝月別 LIVE公演数 ／ 右＝年間 LIVE最多披露曲ランキング（3列スリム表示＋初披露マーク付き）
@@ -4541,11 +4563,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v213AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v214AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v213AnnualHooked = true;
+      wrapped.__v214AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
