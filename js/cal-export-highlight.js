@@ -365,12 +365,14 @@
   function isStreamSelectedForHighlight(s, hlEntry) {
     if (!s) return false;
     const key = getHighlightStreamKey(s);
-    const legacyUrlKey = String(s.url || '').trim() ? `u:${String(s.url || '').trim()}` : '';
+    const legacyUrlKeys = Array.isArray(s._mergedUrls) && s._mergedUrls.length
+      ? s._mergedUrls.map(u => `u:${u}`)
+      : (String(s.url || '').trim() ? [`u:${String(s.url || '').trim()}`] : []);
     const entry = hlEntry || {};
     const added = Array.isArray(entry.addedStreamKeys) ? entry.addedStreamKeys : [];
     const removed = Array.isArray(entry.removedStreamKeys) ? entry.removedStreamKeys : [];
-    if ((key && removed.includes(key)) || (legacyUrlKey && removed.includes(legacyUrlKey))) return false;
-    if ((key && added.includes(key)) || (legacyUrlKey && added.includes(legacyUrlKey))) return true;
+    if ((key && removed.includes(key)) || legacyUrlKeys.some(uk => removed.includes(uk))) return false;
+    if ((key && added.includes(key)) || legacyUrlKeys.some(uk => added.includes(uk))) return true;
     return isDefaultNotableStream(s);
   }
 
@@ -378,45 +380,85 @@
     const y = Number(year);
     const m = Number(month);
     const includeExcl = !!shared.getState().calExpOpts.showExcluded;
-    const rawList = (appData.streams || [])
-      .filter(s => s && Number(s.year) === y && Number(s.month) === m && (includeExcl || !s.isError))
-      .slice()
-      .sort((a, b) => (Number(a.day) - Number(b.day)) || String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+    const allStreams = Array.isArray(appData.streams) ? appData.streams : [];
 
-    // つなぎ直し・分割枠（同一 linkId）が二重に掲載されないよう1枠へ統合
-    const byLinkId = new Map();
-    rawList.forEach(s => {
+    // 全期間から同一 linkId グループを構築し、リンク結合内に回数除外されていない枠（!isError && !isExcluded）が
+    // 存在する場合は常に回数除外されていない本枠を代表（タイトル・サムネ・日時・通常表示）として採用する
+    const globalByLinkId = new Map();
+    allStreams.forEach(s => {
+      if (!s) return;
       const lid = String(s.linkId || '').trim();
-      if (lid) {
-        if (!byLinkId.has(lid)) byLinkId.set(lid, []);
-        byLinkId.get(lid).push(s);
-      }
+      if (!lid) return;
+      if (!globalByLinkId.has(lid)) globalByLinkId.set(lid, []);
+      globalByLinkId.get(lid).push(s);
+    });
+    globalByLinkId.forEach(grp => {
+      grp.sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
     });
 
     const seenLinks = new Set();
     const merged = [];
-    rawList.forEach(s => {
+
+    allStreams.forEach(s => {
+      if (!s) return;
       const lid = String(s.linkId || '').trim();
-      if (!lid || !byLinkId.has(lid) || byLinkId.get(lid).length <= 1) {
+
+      if (!lid || !globalByLinkId.has(lid) || globalByLinkId.get(lid).length <= 1) {
+        if (Number(s.year) !== y || Number(s.month) !== m) return;
+        if (!includeExcl && (s.isError || s.isExcluded)) return;
         merged.push(s);
         return;
       }
+
       if (seenLinks.has(lid)) return;
       seenLinks.add(lid);
-      const grp = byLinkId.get(lid);
-      const prim = grp[0];
-      const thumbHolder = grp.find(p => String(p.thumb || '').trim()) || grp.find(p => resolveStreamEffectiveThumb(p)) || prim;
-      const unionTags = Array.from(new Set(grp.flatMap(p => Array.isArray(p.tags) ? p.tags : [])));
-      const unionCollab = Array.from(new Set(grp.map(p => String(p.collab || '').trim()).filter(Boolean))).join(', ');
+
+      const grp = globalByLinkId.get(lid);
+      const activeGrp = grp.filter(p => p && !p.isError && !p.isExcluded);
+      if (activeGrp.length === 0 && !includeExcl) return;
+
+      const sourceGrp = activeGrp.length > 0 ? activeGrp : grp;
+      const prim = sourceGrp[0];
+      if (!prim || Number(prim.year) !== y || Number(prim.month) !== m) return;
+
+      const thumbHolder =
+        sourceGrp.find(p => String(p.thumb || '').trim()) ||
+        sourceGrp.find(p => resolveStreamEffectiveThumb(p)) ||
+        grp.find(p => String(p.thumb || '').trim()) ||
+        grp.find(p => resolveStreamEffectiveThumb(p)) ||
+        prim;
+
+      const unionTags = Array.from(new Set(
+        [...sourceGrp, ...grp].flatMap(p => (Array.isArray(p.tags) ? p.tags : []))
+      ));
+      const unionCollab = Array.from(new Set(
+        [...sourceGrp, ...grp].map(p => String(p.collab || '').trim()).filter(Boolean)
+      )).join(', ');
+      const mergedNote = String(
+        prim.note ||
+        sourceGrp.map(p => String(p.note || '').trim()).find(Boolean) ||
+        grp.map(p => String(p.note || '').trim()).find(Boolean) ||
+        ''
+      ).trim();
+      const mergedUrls = Array.from(new Set(
+        grp.map(p => String(p.url || '').trim()).filter(Boolean)
+      ));
+
       merged.push({
         ...prim,
+        isError: activeGrp.length > 0 ? false : !!prim.isError,
+        isExcluded: activeGrp.length > 0 ? false : !!prim.isExcluded,
         thumb: thumbHolder.thumb || prim.thumb || '',
         thumbPos: thumbHolder.thumbPos || prim.thumbPos || '',
-        url: prim.url || thumbHolder.url || '',
+        url: prim.url || sourceGrp.map(p => String(p.url || '').trim()).find(Boolean) || thumbHolder.url || '',
         tags: unionTags.length ? unionTags : prim.tags,
-        collab: unionCollab || prim.collab || ''
+        collab: unionCollab || prim.collab || '',
+        note: mergedNote,
+        _mergedUrls: mergedUrls
       });
     });
+
+    merged.sort((a, b) => (Number(a.day) - Number(b.day)) || String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
     return merged;
   }
 
@@ -688,7 +730,7 @@
           noteText: String(s.note || '').trim(),
           imgSrc: thumb,
           thumbPos: s.thumbPos || '50% 50%',
-          isExcluded: !!s.isError
+          isExcluded: !!(s.isError || s.isExcluded)
         });
       });
     }
@@ -1068,39 +1110,64 @@
     return chosen;
   }
 
-  function buildTopicThreeLinesLayout(ctx, card, availW, titleFontSpec, subFontSpec) {
+  function buildTopicLinesForThumbBudget(ctx, card, availW, maxTextBodyH, titleFontSpec, titlePt, titleLead, subFontSpec, subPt, subLead) {
     const rawTitle = String(card.title || '(無題)').trim() || '(無題)';
     const rawMeta = String(card.metaText || '').trim();
     const rawNote = String(card.noteText || '').trim();
     const hasMeta = rawMeta.length > 0;
     const hasNote = rawNote.length > 0;
+    const hasSub = hasMeta || hasNote;
 
-    // サブ情報がない項目はタイトルだけで最大3行、サブ情報がある項目はタイトル最大2行＋残り行数でサブ情報を表示（計3行）
-    const maxTitleAllowed = (hasMeta || hasNote) ? 2 : 3;
+    // サムネ縦幅からバッジ行（pillH + hdrGap）を引いた残り高さ（maxTextBodyH）に収まる最大行数を計算
+    // 最終行の下端は lineLead ではなくフォント実高（titlePt / subPt）で判定するため、サムネ下端ぴったりまで文字を表示可能
+    const minFallbackH = titleLead * 2 + (hasSub ? (0.5 + subPt) : titlePt);
+    const budgetH = Math.max(minFallbackH, Number(maxTextBodyH) || 0) + 0.9;
+
+    let maxTitleAllowed;
+    if (!hasSub) {
+      // タイトルのみ：(N - 1) * titleLead + titlePt <= budgetH
+      maxTitleAllowed = Math.max(3, Math.min(8, 1 + Math.max(0, Math.floor((budgetH - titlePt) / titleLead))));
+    } else {
+      // サブ情報あり：最低1行分のサブ領域（0.5 + subPt）を確保した上で、残りの縦幅すべてをタイトル折り返し上限に開放
+      const availForTitle = Math.max(titleLead * 2, budgetH - 0.5 - subPt);
+      maxTitleAllowed = Math.max(2, Math.min(7, Math.floor(availForTitle / titleLead)));
+    }
+
     ctx.font = titleFontSpec;
     const titleLines = wrapCanvasTextLines(ctx, rawTitle, availW, maxTitleAllowed);
+    const usedByTitle = titleLines.length * titleLead;
 
-    const remLines = Math.max(0, 3 - titleLines.length);
     let metaLines = [];
     let noteLines = [];
 
-    if (remLines > 0 && (hasMeta || hasNote)) {
+    if (hasSub) {
+      const remForSubH = budgetH - usedByTitle - 0.5;
+      const remSubLines = remForSubH >= subPt
+        ? Math.max(1, Math.min(5, 1 + Math.max(0, Math.floor((remForSubH - subPt) / subLead))))
+        : 1;
       ctx.font = subFontSpec;
       if (hasMeta && hasNote) {
-        if (remLines >= 2) {
-          metaLines = wrapCanvasTextLines(ctx, rawMeta, availW, 1);
-          noteLines = wrapCanvasTextLines(ctx, rawNote, availW, 1);
+        if (remSubLines >= 2) {
+          const metaCap = Math.max(1, remSubLines - 1);
+          metaLines = wrapCanvasTextLines(ctx, rawMeta, availW, metaCap);
+          const remAfterMeta = Math.max(1, remSubLines - metaLines.length);
+          noteLines = wrapCanvasTextLines(ctx, rawNote, availW, remAfterMeta);
         } else {
           metaLines = wrapCanvasTextLines(ctx, `${rawMeta} · ${rawNote}`, availW, 1);
         }
       } else if (hasMeta) {
-        metaLines = wrapCanvasTextLines(ctx, rawMeta, availW, remLines);
+        metaLines = wrapCanvasTextLines(ctx, rawMeta, availW, remSubLines);
       } else if (hasNote) {
-        noteLines = wrapCanvasTextLines(ctx, rawNote, availW, remLines);
+        noteLines = wrapCanvasTextLines(ctx, rawNote, availW, remSubLines);
       }
     }
 
-    return { titleLines, metaLines, noteLines };
+    const totalSubLines = metaLines.length + noteLines.length;
+    const drawnTextH = totalSubLines > 0
+      ? (usedByTitle + 0.5 + (totalSubLines - 1) * subLead + subPt)
+      : (titleLines.length > 0 ? ((titleLines.length - 1) * titleLead + titlePt) : 0);
+
+    return { titleLines, metaLines, noteLines, drawnTextH };
   }
 
   function getHighlightPageFrameMetrics(sizeMode) {
@@ -1126,7 +1193,7 @@
     };
   }
 
-  function measureHighlightTrailingLayout(payload, frame, maxAllowedCustomSectionH) {
+  function measureHighlightTrailingLayout(payload, frame, maxAllowedCustomSectionH, compactForCohab = false) {
     const records = (payload && payload.recordCards) || [];
     const customText = String((payload && payload.customText) || '');
     const customImgs = (payload && payload.customImages) || [];
@@ -1138,12 +1205,15 @@
     let recRows = records.length > 0
       ? (frame.isFixedPage ? Math.min(4, Math.ceil(records.length / recCols)) : Math.ceil(records.length / recCols))
       : 0;
-    let recRowH = recRows >= 3 ? 17.5 : 19.5;
+    let recRowH = compactForCohab
+      ? (recRows >= 3 ? 15.2 : 16.6)
+      : (recRows >= 3 ? 17.5 : 19.5);
     const recordsBlockH = records.length > 0 ? (frame.secHeadH + recRows * recRowH) : 0;
 
-    let noteFontPt = 9.6;
-    let noteLeadPt = 14.2;
+    let noteFontPt = compactForCohab ? 8.9 : 9.6;
+    let noteLeadPt = compactForCohab ? 12.4 : 14.2;
     let customBodyH = 0;
+    const gapBetweenTrailing = compactForCohab ? 6.5 : frame.blockGap;
 
     if (hasCustomSec) {
       const mCtx = document.createElement('canvas').getContext('2d');
@@ -1151,14 +1221,17 @@
       const textBoxW = (hasCustomText && hasCustomImgs) ? (frame.contentW * 0.54 - 14) : (frame.contentW - 6);
       const maxProbeLines = frame.isFixedPage ? 22 : 28;
       const lines = hasCustomText ? wrapMultilineParagraphs(mCtx, customText, textBoxW, maxProbeLines) : [];
-      const textNeedH = lines.length > 0 ? (lines.length * noteLeadPt + 12) : 0;
+      const textNeedH = lines.length > 0 ? (lines.length * noteLeadPt + (compactForCohab ? 8 : 12)) : 0;
       const imgNeedH = hasCustomImgs
-        ? (customImgs.length === 1 ? 180 : (customImgs.length <= 2 ? 150 : (customImgs.length <= 4 ? 210 : 220)))
+        ? (compactForCohab
+            ? (customImgs.length === 1 ? 112 : (customImgs.length <= 2 ? 102 : 136))
+            : (customImgs.length === 1 ? 180 : (customImgs.length <= 2 ? 150 : (customImgs.length <= 4 ? 210 : 220))))
         : 0;
-      const naturalBodyH = Math.max(textNeedH, imgNeedH, frame.isFixedPage ? 56 : 60);
+      const minBoxH = compactForCohab ? 34 : (frame.isFixedPage ? 56 : 60);
+      const naturalBodyH = Math.max(textNeedH, imgNeedH, minBoxH);
 
       if (frame.isFixedPage && Number.isFinite(maxAllowedCustomSectionH)) {
-        const capBodyH = Math.max(42, maxAllowedCustomSectionH - frame.secHeadH);
+        const capBodyH = Math.max(32, maxAllowedCustomSectionH - frame.secHeadH);
         customBodyH = Math.min(naturalBodyH, capBodyH);
       } else {
         customBodyH = naturalBodyH;
@@ -1166,14 +1239,14 @@
 
       if (customBodyH > 0 && customBodyH < 100) {
         noteFontPt = 8.9;
-        noteLeadPt = 12.6;
+        noteLeadPt = 12.4;
       }
     }
 
     const customBlockH = hasCustomSec ? (frame.secHeadH + customBodyH) : 0;
     let totalTrailingH = 0;
     if (recordsBlockH > 0 && customBlockH > 0) {
-      totalTrailingH = recordsBlockH + frame.blockGap + customBlockH;
+      totalTrailingH = recordsBlockH + gapBetweenTrailing + customBlockH;
     } else {
       totalTrailingH = recordsBlockH + customBlockH;
     }
@@ -1190,6 +1263,7 @@
       customBlockH,
       noteFontPt,
       noteLeadPt,
+      gapBetweenTrailing,
       totalTrailingH
     };
   }
@@ -1200,9 +1274,10 @@
     const allTopics = (fullPayload && fullPayload.topicCards) || [];
     const tTotal = allTopics.length;
 
-    const cohabMaxCustomSecH = frame.isFixedPage ? Math.max(60, frame.fullInnerH * 0.46) : Infinity;
-    const trailInfo = measureHighlightTrailingLayout(fullPayload, frame, cohabMaxCustomSecH);
-    const hasTrailing = trailInfo.totalTrailingH > 0;
+    const cohabMaxCustomSecH = frame.isFixedPage ? Math.max(52, frame.fullInnerH * 0.44) : Infinity;
+    const normalTrailInfo = measureHighlightTrailingLayout(fullPayload, frame, cohabMaxCustomSecH, false);
+    const compactTrailInfo = measureHighlightTrailingLayout(fullPayload, frame, cohabMaxCustomSecH, true);
+    const hasTrailing = normalTrailInfo.totalTrailingH > 0;
 
     if (calExpHlOpts.pageMode !== 'split' || tTotal === 0) {
       return [{
@@ -1212,6 +1287,7 @@
         totalTopicsCount: tTotal,
         totalTopicPages: tTotal > 0 ? 1 : 0,
         sharedTopicGrid: null,
+        cohabCompactTrailing: false,
         unifiedAutoHeightPt: null
       }];
     }
@@ -1220,7 +1296,7 @@
     const preset = SPLIT_GRID_PRESETS[limitKey] || SPLIT_GRID_PRESETS[24];
     const fullCap = preset.cols * preset.rows; // 3×5 = 15件 または 4×6 = 24件
 
-    // 全ページ共通のマスターグリッド（3×5 または 4×6 でページ縦幅をしっかり埋め切り、全ページでカード寸法を統一）
+    // 全ページ共通のマスターグリッド（備考がない満杯ページの基準寸法）
     const masterGrid = resolveExactHighlightGridMetrics(
       preset.cols,
       preset.rows,
@@ -1230,7 +1306,7 @@
       frame.isFixedPage
     );
 
-    // 1ページ目が満杯 (fullCap) になったら2ページ目へ順送り
+    // 1ページ目が満杯 (fullCap) になったら2ページ目・3ページ目へ順送り
     const chosenCounts = [];
     let rem = tTotal;
     while (rem > 0) {
@@ -1241,17 +1317,82 @@
 
     const totalTopicPages = chosenCounts.length;
     const lastCnt = chosenCounts[chosenCounts.length - 1];
-    // 左上から横方向（行優先）で並べるため、最終ページが使用する行数は Math.ceil(lastCnt / preset.cols)
     const lastActualRows = lastCnt > 0 ? Math.ceil(lastCnt / preset.cols) : 0;
-    const lastTopicsH = lastActualRows > 0 ? (frame.secHeadH + lastActualRows * masterGrid.rowH) : 0;
+    const lastTopicsAtMasterH = lastActualRows > 0 ? (frame.secHeadH + lastActualRows * masterGrid.rowH) : 0;
     const fullPageTopicsH = frame.secHeadH + preset.rows * masterGrid.rowH;
 
+    // 備考や活動メモがある場合、サムネ下の余白スペースを調整して最終トピックページ（1P目、または2P・3P目）に備考まで収める
     let separateTrailingPage = false;
-    if (hasTrailing) {
+    let lastPageGrid = masterGrid;
+    let useCompactTrailing = false;
+
+    if (hasTrailing && lastActualRows > 0) {
       if (frame.isFixedPage) {
-        separateTrailingPage = (lastTopicsH + frame.blockGap + trailInfo.totalTrailingH > frame.fullInnerH + 0.5);
-      } else if (chosenCounts.length >= 2) {
-        separateTrailingPage = (lastTopicsH + frame.blockGap + trailInfo.totalTrailingH > fullPageTopicsH + 18);
+        if (lastTopicsAtMasterH + frame.blockGap + normalTrailInfo.totalTrailingH <= frame.fullInnerH + 0.5) {
+          // Stage 1: masterGrid のままでも備考まで余裕で同一ページに収まる場合
+          separateTrailingPage = false;
+          lastPageGrid = masterGrid;
+          useCompactTrailing = false;
+        } else {
+          // Stage 2: サムネサイズ（masterGrid.imgW / imgH）を維持したまま、サムネ下の空白スペースを詰めて収める
+          const cohabGap = 6.5;
+          const minPadY = 2.6;
+          const noShrinkMinRowH = Math.max(masterGrid.imgH, masterGrid.needText3H) + minPadY * 2;
+          const noShrinkTopicsH = frame.secHeadH + lastActualRows * noShrinkMinRowH;
+
+          if (noShrinkTopicsH + cohabGap + normalTrailInfo.totalTrailingH <= frame.fullInnerH + 0.5) {
+            const availBody = frame.fullInnerH - cohabGap - normalTrailInfo.totalTrailingH - frame.secHeadH;
+            const fitRowH = Math.min(masterGrid.rowH, Math.max(noShrinkMinRowH, availBody / lastActualRows));
+            lastPageGrid = {
+              ...masterGrid,
+              rowH: fitRowH,
+              rowPadY: Math.min(masterGrid.rowPadY, Math.max(minPadY, (fitRowH - masterGrid.imgH) / 2))
+            };
+            separateTrailingPage = false;
+            useCompactTrailing = false;
+          } else if (noShrinkTopicsH + cohabGap + compactTrailInfo.totalTrailingH <= frame.fullInnerH + 0.5) {
+            const availBody = frame.fullInnerH - cohabGap - compactTrailInfo.totalTrailingH - frame.secHeadH;
+            const fitRowH = Math.min(masterGrid.rowH, Math.max(noShrinkMinRowH, availBody / lastActualRows));
+            lastPageGrid = {
+              ...masterGrid,
+              rowH: fitRowH,
+              rowPadY: Math.min(masterGrid.rowPadY, Math.max(minPadY, (fitRowH - masterGrid.imgH) / 2))
+            };
+            separateTrailingPage = false;
+            useCompactTrailing = true;
+          } else {
+            // Stage 3: 備考＋長文メモ等でさらに高さが必要な場合は行高・サムネも可読範囲でコンパクト化して同一ページへ収容
+            const minCohabRowH = preset.cols <= 3 ? 42.0 : 37.0;
+            const minCohabTopicsH = frame.secHeadH + lastActualRows * minCohabRowH;
+            if (minCohabTopicsH + cohabGap + compactTrailInfo.totalTrailingH <= frame.fullInnerH + 0.5) {
+              const availBody = Math.max(
+                lastActualRows * minCohabRowH,
+                frame.fullInnerH - cohabGap - compactTrailInfo.totalTrailingH - frame.secHeadH
+              );
+              const fitted = resolveExactHighlightGridMetrics(
+                preset.cols,
+                lastActualRows,
+                frame.contentW,
+                availBody,
+                true,
+                false
+              );
+              lastPageGrid = {
+                ...fitted,
+                imgW: Math.min(masterGrid.imgW, fitted.imgW),
+                imgH: Math.min(masterGrid.imgH, fitted.imgH)
+              };
+              separateTrailingPage = false;
+              useCompactTrailing = true;
+            } else {
+              separateTrailingPage = true;
+            }
+          }
+        }
+      } else {
+        // 可変（auto）サイズ時は備考のみの別ページを作らず、最終トピックページ（1Pまたは2P・3P目）に備考まで一体収容
+        separateTrailingPage = false;
+        useCompactTrailing = false;
       }
     }
 
@@ -1261,7 +1402,8 @@
       const startNo = cursor + 1;
       const endNo = cursor + subItems.length;
       cursor = endNo;
-      const attachTrailingHere = (idx === chosenCounts.length - 1) && hasTrailing && !separateTrailingPage;
+      const isLastTopicPage = idx === chosenCounts.length - 1;
+      const attachTrailingHere = isLastTopicPage && hasTrailing && !separateTrailingPage;
       return {
         payload: {
           topicCards: subItems,
@@ -1274,7 +1416,8 @@
         rangeEnd: endNo,
         totalTopicsCount: tTotal,
         totalTopicPages,
-        sharedTopicGrid: masterGrid,
+        sharedTopicGrid: attachTrailingHere ? lastPageGrid : masterGrid,
+        cohabCompactTrailing: attachTrailingHere && useCompactTrailing,
         unifiedAutoHeightPt: null
       };
     });
@@ -1293,18 +1436,20 @@
         totalTopicsCount: tTotal,
         totalTopicPages,
         sharedTopicGrid: masterGrid,
+        cohabCompactTrailing: false,
         unifiedAutoHeightPt: null
       });
     }
 
-    // 可変（auto）モードで複数ページに分割された場合、全ページのシート外寸高さも1ページ目の満杯高さ基準で統一
+    // 可変（auto）モードで複数ページに分割された場合、全ページのシート外寸高さを揃える
     if (!frame.isFixedPage && slices.length >= 2) {
       const fullAutoPageH = Math.max(360, Math.ceil(frame.headerHPt + frame.padTop + fullPageTopicsH + frame.padBottom));
       const naturalHeights = slices.map(sl => {
+        const g = sl.sharedTopicGrid || masterGrid;
         const scCnt = sl.payload.topicCards.length;
-        const scRows = scCnt > 0 ? Math.ceil(scCnt / masterGrid.cols) : 0;
-        const scTopicsH = scCnt > 0 ? (frame.secHeadH + scRows * masterGrid.rowH) : 0;
-        const scTrail = measureHighlightTrailingLayout(sl.payload, frame, Infinity);
+        const scRows = scCnt > 0 ? Math.ceil(scCnt / g.cols) : 0;
+        const scTopicsH = scCnt > 0 ? (frame.secHeadH + scRows * g.rowH) : 0;
+        const scTrail = measureHighlightTrailingLayout(sl.payload, frame, Infinity, false);
         let bodySum = scTopicsH + scTrail.totalTrailingH;
         if (scTopicsH > 0 && scTrail.totalTrailingH > 0) bodySum += frame.blockGap;
         return Math.max(360, Math.ceil(frame.headerHPt + frame.padTop + bodySum + frame.padBottom));
@@ -1324,6 +1469,8 @@
       isFixedPage, widthPt, fixedHeightPt, headerHPt,
       padX, padTop, padBottom, contentW, secHeadH, blockGap
     } = frame;
+    const isCohabCompact = !!(sliceMeta && sliceMeta.cohabCompactTrailing);
+    const effBlockGap = isCohabCompact ? 6.5 : blockGap;
     const fitMode = calExpHlOpts.imgFit || 'smart';
 
     const topics = payload.topicCards || [];
@@ -1346,25 +1493,24 @@
     let recRows = records.length > 0
       ? (isFixedPage ? Math.min(4, Math.ceil(records.length / recCols)) : Math.ceil(records.length / recCols))
       : 0;
-    let recRowH = recRows >= 3 ? 17.5 : 19.5;
+    let recRowH = isCohabCompact ? (recRows >= 3 ? 15.2 : 16.6) : (recRows >= 3 ? 17.5 : 19.5);
     let customBodyH = 0;
-    let noteFontPt = 9.6;
-    let noteLeadPt = 14.2;
+    let noteFontPt = isCohabCompact ? 8.9 : 9.6;
+    let noteLeadPt = isCohabCompact ? 12.4 : 14.2;
     let topicGrid;
 
     if (sharedGrid) {
-      // 分割出力時：全ページ共通の masterGrid を使用し、左上から横方向（行優先）で配置
       const actualUsedRows = tCnt > 0 ? Math.ceil(tCnt / sharedGrid.cols) : 0;
       topicGrid = { ...sharedGrid, rows: actualUsedRows };
 
       const usedByTopicsAndRec =
         (tCnt > 0 ? (secHeadH + actualUsedRows * topicGrid.rowH) : 0) +
         (records.length > 0 ? (secHeadH + recRows * recRowH) : 0) +
-        Math.max(0, activeBlocksCount - 1) * blockGap;
+        Math.max(0, activeBlocksCount - 1) * effBlockGap;
       const maxCustomSecH = isFixedPage
-        ? Math.max(secHeadH + 42, frame.fullInnerH - usedByTopicsAndRec)
+        ? Math.max(secHeadH + 32, frame.fullInnerH - usedByTopicsAndRec)
         : Infinity;
-      const trailM = measureHighlightTrailingLayout(payload, frame, maxCustomSecH);
+      const trailM = measureHighlightTrailingLayout(payload, frame, maxCustomSecH, isCohabCompact);
       recCols = trailM.recCols;
       recRows = trailM.recRows;
       recRowH = trailM.recRowH;
@@ -1373,7 +1519,7 @@
       noteLeadPt = trailM.noteLeadPt;
     } else if (!isFixedPage) {
       topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, 9999, false, false);
-      const trailM = measureHighlightTrailingLayout(payload, frame, Infinity);
+      const trailM = measureHighlightTrailingLayout(payload, frame, Infinity, false);
       recCols = trailM.recCols;
       recRows = trailM.recRows;
       recRowH = trailM.recRowH;
@@ -1382,7 +1528,7 @@
       noteLeadPt = trailM.noteLeadPt;
     } else {
       // 「1枚に収める」固定ページモード
-      let remH = frame.fullInnerH - Math.max(0, activeBlocksCount - 1) * blockGap;
+      let remH = frame.fullInnerH - Math.max(0, activeBlocksCount - 1) * effBlockGap;
       if (records.length > 0) {
         remH -= (secHeadH + recRows * recRowH);
       }
@@ -1393,20 +1539,21 @@
         const trailProbe = measureHighlightTrailingLayout(
           { recordCards: [], customText: payload.customText, customImages: customImgs },
           frame,
-          Infinity
+          Infinity,
+          true
         );
-        const customNatural = Math.max(secHeadH + 56, trailProbe.customBlockH);
+        const customNatural = Math.max(secHeadH + 48, trailProbe.customBlockH);
 
-        const minCustomBudget = secHeadH + 44;
+        const minCustomBudget = secHeadH + 38;
         const weightTopic = Math.max(90, topicNatural);
-        const weightCustom = Math.max(70, customNatural);
-        let topicBudget = Math.min(topicNatural + 16, remH * (weightTopic / (weightTopic + weightCustom)));
-        topicBudget = Math.min(remH - minCustomBudget, Math.max(secHeadH + 44, topicBudget));
+        const weightCustom = Math.max(64, customNatural);
+        let topicBudget = Math.min(topicNatural + 12, remH * (weightTopic / (weightTopic + weightCustom)));
+        topicBudget = Math.min(remH - minCustomBudget, Math.max(secHeadH + 42, topicBudget));
 
         topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, Math.max(36, topicBudget - secHeadH), true, false);
         const actualTopicUsed = secHeadH + topicGrid.rows * topicGrid.rowH;
         const customBudget = Math.max(minCustomBudget, remH - actualTopicUsed);
-        customBodyH = Math.max(42, customBudget - secHeadH);
+        customBodyH = Math.max(36, customBudget - secHeadH);
       } else if (tCnt > 0) {
         topicGrid = resolveHighlightTopicGridLayout(tCnt, contentW, Math.max(48, remH - secHeadH), true, onlyTopicsOnPage);
       } else if (hasCustomSec) {
@@ -1418,7 +1565,7 @@
 
       if (customBodyH > 0 && customBodyH < 100) {
         noteFontPt = 8.9;
-        noteLeadPt = 12.6;
+        noteLeadPt = 12.4;
       }
     }
 
@@ -1438,7 +1585,7 @@
       (recordsBlockH > 0 ? recordsBlockH : 0) +
       (customBlockH > 0 ? customBlockH : 0) +
       (emptyBlockH > 0 ? emptyBlockH : 0);
-    const gapsTotal = Math.max(0, (activeBlocksCount + (emptyBlockH > 0 ? 1 : 0)) - 1) * blockGap;
+    const gapsTotal = Math.max(0, (activeBlocksCount + (emptyBlockH > 0 ? 1 : 0)) - 1) * effBlockGap;
 
     const naturalAutoH = Math.max(360, Math.ceil(headerHPt + padTop + sumBlocks + gapsTotal + padBottom));
     const heightPt = isFixedPage
@@ -1481,7 +1628,7 @@
 
     let curY = headerHPt + padTop;
 
-    // A) イベント・主要活動トピック（全ページ共通グリッド・箱囲いなし細線区分・16:9固定・上詰め＋最大3行表示）
+    // A) イベント・主要活動トピック（サムネ縦幅いっぱいの文字折り返し・上下均等パディング・備考共存時の余白自動調整）
     if (tCnt > 0) {
       const onlyEvents = topics.every(t => t.kind === 'event');
       const hasAnyEvent = topics.some(t => t.kind === 'event');
@@ -1494,12 +1641,11 @@
       curY += drawHighlightSectionTitle(ctx, padX, curY, contentW, topicSecTitle, countBadgeTxt, pal, isDark);
 
       const {
-        cols: topicCols, rows: topicRows, colGap, colW,
+        cols: topicCols, colGap, colW,
         rowH: topicRowH, rowPadY, imgW, imgH, innerGap,
         pillPt, pillH, datePt, titlePt, titleLead, subPt, subLead, hdrGap
       } = topicGrid;
 
-      // 左上から右へ横方向（行優先：左→右へ並べて次の行へ折り返し）に配置
       const safeTopicCols = Math.max(1, Number(topicCols) || 1);
       const actualUsedRows = Math.max(1, Math.ceil(tCnt / safeTopicCols));
       const usedTopicCols = Math.min(safeTopicCols, tCnt);
@@ -1514,7 +1660,6 @@
       const gridTopY = curY;
       const gridBottomY = gridTopY + actualUsedRows * topicRowH;
 
-      // 列間の縦区切り線（最終行に空き列がある場合は、左右両側に項目が存在する行まで描画）
       if (usedTopicCols >= 2) {
         ctx.strokeStyle = pal.colDivider;
         ctx.lineWidth = 0.7;
@@ -1539,28 +1684,35 @@
         const rowIdx = pos.rowIdx;
         const colX = padX + colIdx * (colW + colGap);
         const rowY = gridTopY + rowIdx * topicRowH;
-        const topY = rowY + rowPadY;
 
         const bSpec = card.isExcluded
           ? resolveCatThemeSpec('notice', isDark, '#64748b')
           : resolveCatThemeSpec(card.catKey || 'event', isDark, card.customHex || '');
 
         const loadedImg = card.imgSrc ? (_exportImageCache.get(card.imgSrc) || null) : null;
-        const hasImgSlot = !!card.imgSrc;
+        const hasImgSlot = !!(card.imgSrc && imgW > 6 && imgH > 4);
+        const tx = hasImgSlot ? (colX + imgW + innerGap) : colX;
+        const availW = hasImgSlot ? Math.max(36, colX + colW - tx) : colW;
 
-        let tx = colX;
-        let availW = colW;
+        // サムネ縦幅（imgH）または行内利用可能高さまで文字数を最大限表示
+        const targetCardH = hasImgSlot ? imgH : Math.max(16, topicRowH - rowPadY * 2);
+        const maxTextBodyH = Math.max(titleLead * 2, targetCardH - pillH - hdrGap);
+        const { titleLines, metaLines, noteLines, drawnTextH } = buildTopicLinesForThumbBudget(
+          ctx, card, availW, maxTextBodyH, titleFontSpec, titlePt, titleLead, metaFontSpec, subPt, subLead
+        );
 
-        if (hasImgSlot && imgW > 6 && imgH > 4) {
+        // 行高に余裕がある場合もサムネ下だけに空白が偏らないよう上下余白を均等配分
+        const actualContentH = Math.max(hasImgSlot ? imgH : 0, pillH + hdrGap + drawnTextH);
+        const topY = rowY + Math.max(rowPadY, (topicRowH - actualContentH) / 2);
+
+        if (hasImgSlot) {
           drawCanvasFittedImage(ctx, loadedImg, colX, topY, imgW, imgH, 1.8, fitMode, card.thumbPos, isDark, bSpec.accent);
-          tx = colX + imgW + innerGap;
-          availW = Math.max(36, colX + colW - tx);
         }
 
         let ty = topY;
 
         ctx.font = `700 ${pillPt}px "Inter", "Noto Sans JP", sans-serif`;
-        const pillPadW = topicCols >= 5 ? 6.5 : 8.0;
+        const pillPadW = safeTopicCols >= 5 ? 6.5 : 8.0;
         const pillW = Math.min(availW * 0.56, Math.ceil(ctx.measureText(card.badgeText).width) + pillPadW);
         drawTintedCategoryPill(ctx, tx, ty, pillW, pillH, 1.8, { ...bSpec, badgeText: truncateCanvasText(ctx, card.badgeText, pillW - 3.2) }, pillPt);
 
@@ -1570,8 +1722,6 @@
         ctx.fillText(truncateCanvasText(ctx, card.dateText, Math.max(12, availW - pillW - 4.2)), tx + pillW + 4.2, ty + pillH / 2 + 0.2);
 
         ty += pillH + hdrGap;
-
-        const { titleLines, metaLines, noteLines } = buildTopicThreeLinesLayout(ctx, card, availW, titleFontSpec, metaFontSpec);
 
         ctx.font = titleFontSpec;
         ctx.fillStyle = card.isExcluded ? pal.textMuted : pal.textMain;
@@ -1613,7 +1763,7 @@
         ctx.stroke();
       });
 
-      curY = gridBottomY + blockGap;
+      curY = gridBottomY + effBlockGap;
     }
 
     // B) 備考（箱囲いを廃止し、縦横の細線で区分・左上から横方向順）
@@ -1683,7 +1833,7 @@
         ctx.stroke();
       });
 
-      curY = recBottomY + blockGap;
+      curY = recBottomY + effBlockGap;
     }
 
     // C) その他文章 ＆ 追加画像セクション（箱囲いを廃止し、上詰め＆縦線区切りで配置）
@@ -1862,6 +2012,7 @@
         totalTopicsCount: sl.totalTopicsCount,
         totalTopicPages: sl.totalTopicPages,
         sharedTopicGrid: sl.sharedTopicGrid,
+        cohabCompactTrailing: !!sl.cohabCompactTrailing,
         unifiedAutoHeightPt: sl.unifiedAutoHeightPt
       })
     );
