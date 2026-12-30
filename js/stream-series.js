@@ -2567,7 +2567,10 @@ function clearAllSetlistTypeOptions() {
     if (/^solo$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.soloDark : CALM_FULL_VIDEO_COLORS.soloLight;
     if (/^collab$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.collabDark : CALM_FULL_VIDEO_COLORS.collabLight;
     if (/^original$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.origDark : CALM_FULL_VIDEO_COLORS.origLight;
-    if (/^(?:vocaloid|ボカロ)$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.vocaloidDark : CALM_FULL_VIDEO_COLORS.vocaloidLight;
+    if (typeof window.__origConfigGetFullTypeColor === 'function') {
+      const origC = window.__origConfigGetFullTypeColor(k);
+      if (origC) return formatCleanBarColor(origC, origC, true, false);
+    }
     return null;
   }
 
@@ -3075,108 +3078,6 @@ function clearAllSetlistTypeOptions() {
           });
         });
       }
-    },
-    afterDatasetsDraw(chart) {
-      if (!chart || !chart.data || !Array.isArray(chart.data.datasets) || !chart.ctx) return;
-      const scales = (chart.options && chart.options.scales) || {};
-      const isStacked = !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
-      if (!isStacked) return;
-
-      const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
-      const barMetas = [];
-      chart.data.datasets.forEach((ds, dsIdx) => {
-        const meta = chart.getDatasetMeta(dsIdx);
-        if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
-        const mType = meta.type || ds.type || chart.config.type;
-        if (mType === 'bar' && Array.isArray(meta.data) && meta.data.length) {
-          barMetas.push(meta);
-        }
-      });
-      if (barMetas.length < 2) return;
-
-      // キャンバス背面の背景色を取得し、積み上げセグメント間の境目にシャープな区切り線を描画
-      const dark = typeof isDarkMode === 'function' && isDarkMode();
-      let seamColor = dark ? '#0e0c18' : '#ffffff';
-      try {
-        let elNode = chart.canvas && chart.canvas.parentElement;
-        while (elNode && elNode !== document.documentElement) {
-          const bg = window.getComputedStyle(elNode).backgroundColor;
-          const m = bg && bg.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)/i);
-          if (m && (m[4] === undefined || Number(m[4]) > 0.65)) {
-            seamColor = `rgb(${m[1]}, ${m[2]}, ${m[3]})`;
-            break;
-          }
-          elNode = elNode.parentElement;
-        }
-      } catch (e) {}
-
-      const ctx = chart.ctx;
-      ctx.save();
-      ctx.strokeStyle = seamColor;
-      ctx.lineCap = 'butt';
-
-      if (!isHoriz) {
-        const colBuckets = new Map();
-        barMetas.forEach(meta => {
-          meta.data.forEach((barEl, dIdx) => {
-            if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width <= 0) return;
-            if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.base) || Math.abs(barEl.base - barEl.y) < 0.5) return;
-            const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
-            if (!colBuckets.has(colKey)) colBuckets.set(colKey, []);
-            colBuckets.get(colKey).push(barEl);
-          });
-        });
-
-        colBuckets.forEach(nonZero => {
-          if (nonZero.length < 2) return;
-          nonZero.sort((a, b) => Math.max(b.y, b.base) - Math.max(a.y, a.base));
-          for (let k = 0; k < nonZero.length - 1; k++) {
-            const lower = nonZero[k];
-            const upper = nonZero[k + 1];
-            const lowerH = Math.abs(lower.base - lower.y);
-            const upperH = Math.abs(upper.base - upper.y);
-            if (lowerH < 1.2 || upperH < 1.2) continue;
-            const seamY = Math.min(lower.y, lower.base);
-            const halfW = lower.width / 2;
-            ctx.lineWidth = (lowerH >= 3.5 && upperH >= 3.5) ? 1.35 : 0.85;
-            ctx.beginPath();
-            ctx.moveTo(lower.x - halfW - 0.4, seamY);
-            ctx.lineTo(lower.x + halfW + 0.4, seamY);
-            ctx.stroke();
-          }
-        });
-      } else {
-        const rowBuckets = new Map();
-        barMetas.forEach(meta => {
-          meta.data.forEach((barEl, dIdx) => {
-            if (!barEl || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.height) || barEl.height <= 0) return;
-            if (!Number.isFinite(barEl.x) || !Number.isFinite(barEl.base) || Math.abs(barEl.x - barEl.base) < 0.5) return;
-            const rowKey = `${dIdx}__${Math.round(barEl.y * 2)}`;
-            if (!rowBuckets.has(rowKey)) rowBuckets.set(rowKey, []);
-            rowBuckets.get(rowKey).push(barEl);
-          });
-        });
-
-        rowBuckets.forEach(nonZero => {
-          if (nonZero.length < 2) return;
-          nonZero.sort((a, b) => Math.min(a.x, a.base) - Math.min(b.x, b.base));
-          for (let k = 0; k < nonZero.length - 1; k++) {
-            const leftB = nonZero[k];
-            const rightB = nonZero[k + 1];
-            const leftW = Math.abs(leftB.x - leftB.base);
-            const rightW = Math.abs(rightB.x - rightB.base);
-            if (leftW < 1.2 || rightW < 1.2) continue;
-            const seamX = Math.max(leftB.x, leftB.base);
-            const halfH = leftB.height / 2;
-            ctx.lineWidth = (leftW >= 3.5 && rightW >= 3.5) ? 1.35 : 0.85;
-            ctx.beginPath();
-            ctx.moveTo(seamX, leftB.y - halfH - 0.4);
-            ctx.lineTo(seamX, leftB.y + halfH + 0.4);
-            ctx.stroke();
-          }
-        });
-      }
-      ctx.restore();
     }
   };
 
@@ -3294,13 +3195,10 @@ function clearAllSetlistTypeOptions() {
               datasets.some(ds => resolveCalmShortCatHex(ds && ds.label, darkNow)));
 
           const isPlaceholderRing = isDoughnutOrPie && isPlaceholderChartLabels(labels);
-          const pieSeamColor = darkNow ? '#0e0c18' : '#ffffff';
           if (isDoughnutOrPie && !isPlaceholderRing) {
             datasets.forEach(ds => {
               if (!ds) return;
-              const nonZeroSlices = Array.isArray(ds.data) ? ds.data.filter(v => (Number(v) || 0) > 0).length : 0;
-              ds.borderWidth = nonZeroSlices >= 2 ? 1.4 : 0;
-              ds.borderColor = pieSeamColor;
+              ds.borderWidth = 0;
             });
           }
 
@@ -3309,10 +3207,8 @@ function clearAllSetlistTypeOptions() {
           } else if (durationCatColorMap && datasets.length === 1) {
             // 配信タブ円グラフ（枠の長さモード）：棒グラフと同一の7段階パレットを適用し横の凡例スウォッチも同期
             const ds = datasets[0];
-            const nonZeroSlices = Array.isArray(ds.data) ? ds.data.filter(v => (Number(v) || 0) > 0).length : 0;
             ds.backgroundColor = labels.map(lbl => durationCatColorMap.get(String(lbl || '').trim()) || formatCleanBarColor(resolveDistinctStreamCatHex(lbl), null, true, true));
-            ds.borderWidth = nonZeroSlices >= 2 ? 1.4 : 0;
-            ds.borderColor = pieSeamColor;
+            ds.borderWidth = 0;
             syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
           } else if (durationDsColorMap) {
             datasets.forEach(ds => {
@@ -3407,10 +3303,8 @@ function clearAllSetlistTypeOptions() {
             });
           } else if (canvasId === 'chartEventType' && labels.length > 0 && datasets.length === 1) {
             const ds = datasets[0];
-            const nonZeroSlices = Array.isArray(ds.data) ? ds.data.filter(v => (Number(v) || 0) > 0).length : 0;
             ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctEventTypeHex(lbl), null, true, true));
-            ds.borderWidth = nonZeroSlices >= 2 ? 1.4 : 0;
-            ds.borderColor = pieSeamColor;
+            ds.borderWidth = 0;
             ds.inflateAmount = 0;
           } else if (canvasId === 'chartEventMonthly' || canvasId === 'chartOvEvents' || isEventStyleChart) {
             const isMultiTypeSeries = datasets.some(ds =>
