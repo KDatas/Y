@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v225)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v226)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -320,31 +320,31 @@
   };
 
   const DEFAULT_STREAM_TAG_COLORS = {
-    '雑談': '#46a382',
-    '歌枠': '#df9a49',
-    'カラオケ': '#d4864a',
-    '弾き語り': '#c79a4a',
-    'ゲーム': '#5584d4',
-    'コラボ': '#47adc2',
-    '企画': '#d65f82',
-    '参加型企画': '#cf6e9a',
-    'マシュマロ': '#cf6e9a',
-    '別枠': '#8e9bab',
-    '削除済': '#94a3b8',
-    'モノパレ': '#886ed1',
-    'カメラ': '#c97350',
-    '実写': '#c97350',
-    '凸待ち': '#b96ac4',
-    '飲酒': '#9d73c7',
-    'スペース': '#5c9ab5',
-    'Space': '#5c9ab5',
-    '告知': '#5d76bf',
-    'YoutubeLive': '#c95b68',
-    'YouTubeLive': '#c95b68',
-    'YouTube Live': '#c95b68',
-    '記念': '#d9874c',
-    '同時視聴': '#6a84cf',
-    '作業': '#66a18c',
+    '雑談': '#4d9e78',
+    '歌枠': '#e0a34c',
+    'カラオケ': '#cf8a46',
+    '弾き語り': '#c49648',
+    'ゲーム': '#6389d8',
+    'コラボ': '#5aa4c8',
+    '企画': '#dc6078',
+    '参加型企画': '#cc7298',
+    'マシュマロ': '#d87ca8',
+    '別枠': '#8795a8',
+    '削除済': '#98a4b5',
+    'モノパレ': '#8668c8',
+    'カメラ': '#cf6e48',
+    '実写': '#cf6e48',
+    '凸待ち': '#9a64d0',
+    '飲酒': '#8d68b8',
+    'スペース': '#4d92a4',
+    'Space': '#4d92a4',
+    '告知': '#576ec8',
+    'YoutubeLive': '#c4515c',
+    'YouTubeLive': '#c4515c',
+    'YouTube Live': '#c4515c',
+    '記念': '#d88c48',
+    '同時視聴': '#6882c4',
+    '作業': '#5f9b86',
     'メン限': '#a67c5b',
     'その他': '#7b889c'
   };
@@ -2839,33 +2839,32 @@
   // -------------------------------------------------------------------------
   // 5) カテゴリ別シート（グラフ＋一覧・総合1P目と完全統一デザイン）レンダラー
   // -------------------------------------------------------------------------
-  // 案B：タイポグラフィ（区切り線）型シートヘッダー（枠囲い・左縦バー・色下線を排し、「2026年 Report  |  ライブ」の文字と色で洗練表示）
+  // 案B：タイポグラフィ（区切り線）型シートヘッダー（枠囲い・左縦バー・色文字を排し、「2026年 Report  |  ライブ」をすべて黒字で統一表示）
   function drawSimpleReportHeader(ctx, widthPt, headerHPt, padX, year, endMonth, bracketTitle, accentHex, pal, isDark) {
     const customVal = (domEl('calExpCustomTitleInput')?.value || '').trim();
     const reportWord = customVal || 'Report';
     const periodStr = endMonth < 12 ? `${year}年(1〜${endMonth}月)` : `${year}年`;
     const mainTitleStr = `${periodStr} ${reportWord}`;
-    const sheetAccent = accentHex || _activeSheetAccent || pal.headerBrandBar || '#7c5cc4';
-    const catTextColor = resolveProposalBTitleAccentColor(sheetAccent, isDark);
+    const titleInk = isDark ? '#f8fafc' : '#18132a';
     const midY = headerHPt * 0.51;
 
     ctx.save();
     ctx.fillStyle = pal.pageBg;
     ctx.fillRect(0, 0, widthPt, headerHPt);
 
-    // 1) メイン年次・Reportタイトル（左端 padX に揃えた 15.2pt Bold、小項目の左縦バーとも干渉しないクリーン配置）
+    // 1) メイン年次・Reportタイトル（左端 padX に揃えた 15.2pt 黒太字）
     ctx.font = '700 15.2px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = isDark ? '#f8fafc' : '#18132a';
+    ctx.fillStyle = titleInk;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(mainTitleStr, padX, midY + 0.1);
     const mainW = ctx.measureText(mainTitleStr).width;
 
-    // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・シートテーマカラーの太字タイポグラフィ）
+    // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・同じく黒太字で統一）
     if (bracketTitle) {
       const sepX = padX + mainW + 10.0;
-      ctx.strokeStyle = hexToRgbaSafe(catTextColor, isDark ? 0.52 : 0.40);
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isDark ? '#475569' : '#cbd5e1';
+      ctx.lineWidth = 1.15;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(sepX, midY - 6.8);
@@ -2873,7 +2872,7 @@
       ctx.stroke();
 
       ctx.font = '700 14.8px "Inter", "Noto Sans JP", sans-serif';
-      ctx.fillStyle = catTextColor;
+      ctx.fillStyle = titleInk;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(bracketTitle, sepX + 10.0, midY + 0.15);
@@ -4906,11 +4905,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v225AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v226AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v225AnnualHooked = true;
+      wrapped.__v226AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5013,7 +5012,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v225)
+  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v226)
   //     - 再帰ロック＆ネイティブdrawImage呼び出しにより書き出しボタン（コピー/JPG/PNG/PDF）のスタック溢れを完全解消
   //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、ハイライトの総数行を維持
   // -------------------------------------------------------------------------
@@ -5229,12 +5228,12 @@
           }
         }
 
-        const catTextColor = resolveProposalBTitleAccentColor(sheetAccent, isDark);
+        const titleInk = isDark ? '#f8fafc' : '#18132a';
 
-        // 1) 案B：メインタイトル（左端 padX に揃えた太字タイポグラフィ、例: 2026年1月 Report）
+        // 1) 案B：メインタイトル（左端 padX に揃えた黒太字タイポグラフィ、例: 2026年1月 Report）
         const mainTitlePt = (hasSubTotals && hPt < 38) ? 13.4 : 15.0;
         ctx.font = `700 ${mainTitlePt}px "Inter", "Noto Sans JP", sans-serif`;
-        ctx.fillStyle = isDark ? '#f8fafc' : '#18132a';
+        ctx.fillStyle = titleInk;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         const fittedMain = truncText(ctx, tSpec.mainTitle, Math.max(70, rightLimitX - padX - 68));
@@ -5242,12 +5241,12 @@
         else ctx.fillText(fittedMain, padX, titleY + 0.1);
         let leftSpanRightX = padX + ctx.measureText(fittedMain).width;
 
-        // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・テーマカラー太字、例: カレンダー / 一覧 / ハイライト）
+        // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・同じく黒太字で統一、例: カレンダー / 一覧 / ハイライト）
         if (tSpec.badgeLabel && leftSpanRightX + 34 < rightLimitX) {
           const sepGap = (hasSubTotals && hPt < 38) ? 8.5 : 9.8;
           const sepX = leftSpanRightX + sepGap;
           const sepHalfH = (hasSubTotals && hPt < 38) ? 6.0 : 6.7;
-          ctx.strokeStyle = hexToRgbaSafe(catTextColor, isDark ? 0.52 : 0.40);
+          ctx.strokeStyle = isDark ? '#475569' : '#cbd5e1';
           ctx.lineWidth = 1.15;
           ctx.lineCap = 'round';
           ctx.beginPath();
@@ -5257,7 +5256,7 @@
 
           const catPt = (hasSubTotals && hPt < 38) ? 13.0 : 14.6;
           ctx.font = `700 ${catPt}px "Inter", "Noto Sans JP", sans-serif`;
-          ctx.fillStyle = catTextColor;
+          ctx.fillStyle = titleInk;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           const catX = sepX + sepGap;
