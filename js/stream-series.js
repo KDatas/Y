@@ -2460,8 +2460,8 @@ function clearAllSetlistTypeOptions() {
     origDark:  '#eb6c82',
     liveActionLight: '#4d9e78',
     liveActionDark:  '#5ab088',
-    vocaloidLight: '#4c9eb2',
-    vocaloidDark:  '#5cb0c4'
+    vocaloidLight: '#e36ab5',
+    vocaloidDark:  '#ee78bf'
   };
 
   const CALM_SHORT_CAT_COLORS = {
@@ -2587,6 +2587,9 @@ function clearAllSetlistTypeOptions() {
     if (/^solo$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.soloDark : CALM_FULL_VIDEO_COLORS.soloLight;
     if (/^collab$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.collabDark : CALM_FULL_VIDEO_COLORS.collabLight;
     if (/^original$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.origDark : CALM_FULL_VIDEO_COLORS.origLight;
+    if (/^(?:vocaloid|ボカロ)$/i.test(k)) {
+      return isDark ? CALM_FULL_VIDEO_COLORS.vocaloidDark : CALM_FULL_VIDEO_COLORS.vocaloidLight;
+    }
     if (isKnownCustomFullVideoType(k)) {
       if (typeof window.__origConfigGetFullTypeColor === 'function') {
         const origC = window.__origConfigGetFullTypeColor(k);
