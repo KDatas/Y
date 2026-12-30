@@ -62,8 +62,12 @@
       const title = cleanSingleLineField(s.title || '(無題)');
       const tags = Array.isArray(s.tags) && s.tags.length ? s.tags : ['雑談'];
       const mainTag = tags[0] || '配信';
-      const serInfo = typeof resolveEffectiveStreamSeriesInfo === 'function' ? resolveEffectiveStreamSeriesInfo(s, qsSeriesFreqMap) : null;
-      const seriesName = (serInfo && serInfo.name) ? serInfo.name : '';
+      const serList = typeof resolveEffectiveStreamSeriesList === 'function'
+        ? resolveEffectiveStreamSeriesList(s, qsSeriesFreqMap)
+        : (typeof resolveEffectiveStreamSeriesInfo === 'function' && resolveEffectiveStreamSeriesInfo(s, qsSeriesFreqMap) ? [resolveEffectiveStreamSeriesInfo(s, qsSeriesFreqMap)] : []);
+      const seriesNames = serList.map(x => x && x.name).filter(Boolean);
+      const grpList = typeof resolveEffectiveStreamGroupsList === 'function' ? resolveEffectiveStreamGroupsList(s) : [];
+      const groupNames = grpList.map(x => x && x.name).filter(Boolean);
       const partners = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(s) : splitPersonNames(s.collab || '');
       const durMin = Math.round(((typeof getStreamSeconds === 'function' ? getStreamSeconds(s) : (Number(s.hours) || 0) * 3600)) / 60);
       const durStr = durMin >= 60 ? `${Math.floor(durMin / 60)}h${String(durMin % 60).padStart(2, '0')}m` : `${durMin}m`;
@@ -71,7 +75,8 @@
       const subParts = [
         tags.join('・'),
         durMin > 0 ? durStr : '',
-        seriesName ? `シリーズ:${seriesName}` : '',
+        groupNames.length ? `グループ:${groupNames.join(' / ')}` : '',
+        seriesNames.length ? `シリーズ:${seriesNames.join(' / ')}` : '',
         partners.length ? `共演:${partners.join(', ')}` : ''
       ].filter(Boolean);
 
@@ -84,7 +89,7 @@
         sortKey: String(s.sortKey || '').padEnd(12, '0'),
         subText: subParts.join(' · '),
         titleNorm: toHiraNormalized(title),
-        hayNorm: toHiraNormalized(`${title} ${tags.join(' ')} ${seriesName} ${partners.join(' ')} ${dateStr} ${dateStr.replace(/\//g, '-')} ${s.note || ''}`),
+        hayNorm: toHiraNormalized(`${title} ${tags.join(' ')} ${groupNames.join(' ')} ${seriesNames.join(' ')} ${partners.join(' ')} ${dateStr} ${dateStr.replace(/\//g, '-')} ${s.note || ''}`),
         raw: s,
         kind: 'stream'
       });

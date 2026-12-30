@@ -301,7 +301,9 @@
       if (musicViewMode === 'list') pairs.push(['view', 'list']);
       else if (musicGalleryScope && musicGalleryScope !== 'all') pairs.push(['scope', musicGalleryScope]);
     } else if (tab === 'streaming') {
-      if (typeof streamBottomFrameMode !== 'undefined' && streamBottomFrameMode === 'series') pairs.push(['frame', 'series']);
+      if (typeof streamBottomFrameMode !== 'undefined' && (streamBottomFrameMode === 'series' || streamBottomFrameMode === 'group')) {
+        pairs.push(['frame', streamBottomFrameMode]);
+      }
       if (streamLogViewMode === 'list') pairs.push(['view', 'list']);
     } else if (tab === 'overview') {
       const sub = (typeof overviewSubMode !== 'undefined' && (overviewSubMode === 'compare' || overviewSubMode === 'history'))
@@ -668,7 +670,7 @@
       musicGalleryScope = ['full', 'short', 'all'].includes(params.scope) ? params.scope : 'all';
     } else if (targetTab === 'streaming') {
       if (typeof streamBottomFrameMode !== 'undefined') {
-        streamBottomFrameMode = params.frame === 'series' ? 'series' : 'log';
+        streamBottomFrameMode = (params.frame === 'series' || params.frame === 'group') ? params.frame : 'log';
       }
       streamLogViewMode = params.view === 'list' ? 'list' : 'gallery';
     } else if (targetTab === 'overview') {

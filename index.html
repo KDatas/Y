@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261230125900" />
+  <meta name="app-build-version" content="20261230131635" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261230125900';
+    window.__APP_BUILD_VERSION__ = '20261230131635';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261230125900" />
+  <link rel="stylesheet" href="./css/style.css?v=20261230131635" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -904,9 +904,10 @@
       <div class="pt-5 sec-divider-t space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-            <div class="seg-wrap" title="配信ログとシリーズを1フレームで切り替え">
+            <div class="seg-wrap" title="配信ログ・シリーズ・グループを1フレームで切り替え">
               <button type="button" id="stBottomModeBtn-log" onclick="setStreamBottomFrameMode('log')" class="seg-btn-on">配信ログ</button>
               <button type="button" id="stBottomModeBtn-series" onclick="setStreamBottomFrameMode('series')" class="seg-btn-off">シリーズ</button>
+              <button type="button" id="stBottomModeBtn-group" onclick="setStreamBottomFrameMode('group')" class="seg-btn-off">グループ</button>
             </div>
 
             <!-- 配信ログ選択時の上部サブ操作 -->
@@ -924,10 +925,10 @@
               </div>
             </div>
 
-            <!-- ゲーム・企画シリーズ選択時の上部サブ操作 -->
+            <!-- ゲーム・企画シリーズ / グループ選択時の上部サブ操作 -->
             <div id="streamSeriesTopSubBar" class="hidden flex flex-wrap items-center justify-between gap-2 flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <div class="seg-wrap-sm">
+                <div id="stSerCatFilterWrap" class="seg-wrap-sm">
                   <button type="button" id="stSerCatBtn-all" onclick="setStreamSeriesCatFilter('all')" class="seg-sm-on">すべて</button>
                   <button type="button" id="stSerCatBtn-game" onclick="setStreamSeriesCatFilter('game')" class="seg-sm-off">ゲーム</button>
                   <button type="button" id="stSerCatBtn-project" onclick="setStreamSeriesCatFilter('project')" class="seg-sm-off">企画</button>
@@ -942,7 +943,7 @@
                   <option value="hours">合計時間：長い順</option>
                   <option value="count">枠数：多い順</option>
                   <option value="first">初回配信：古い順</option>
-                  <option value="name">シリーズ名順</option>
+                  <option id="stSerSortOptName" value="name">シリーズ名順</option>
                 </select>
                 <div class="flex items-center gap-1.5">
                   <span class="text-[11px] font-bold text-slate-500">範囲：</span>
@@ -2063,35 +2064,35 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261230125900"></script>
-  <script src="./js/charts.js?v=20261230125900"></script>
-  <script src="./js/sample-data.js?v=20261230125900"></script>
-  <script src="./js/store.js?v=20261230125900"></script>
-  <script src="./js/parser.js?v=20261230125900"></script>
-  <script src="./js/core.js?v=20261230125900"></script>
-  <script src="./js/tabs/overview.js?v=20261230125900"></script>
-  <script src="./js/tabs/event.js?v=20261230125900"></script>
-  <script src="./js/tabs/music.js?v=20261230125900"></script>
-  <script src="./js/tabs/streaming.js?v=20261230125900"></script>
-  <script src="./js/tabs/singing.js?v=20261230125900"></script>
-  <script src="./js/tabs/release.js?v=20261230125900"></script>
-  <script src="./js/tabs/youtube.js?v=20261230125900"></script>
-  <script src="./js/tabs/archive.js?v=20261230125900"></script>
-  <script src="./js/modals.js?v=20261230125900"></script>
-  <script src="./js/tabs/calendar.js?v=20261230125900"></script>
-  <script src="./js/tabs/explorer.js?v=20261230125900"></script>
-  <script src="./js/wrapped.js?v=20261230125900"></script>
-  <script src="./js/wrapped-workload.js?v=20261230125900"></script>
-  <script src="./js/cal-export.js?v=20261230125900"></script>
-  <script src="./js/cal-export-highlight.js?v=20261230125900"></script>
-  <script src="./js/main.js?v=20261230125900"></script>
-  <script src="./js/stream-series.js?v=20261230125900"></script>
-  <script src="./js/quick-search.js?v=20261230125900"></script>
-  <script src="./js/archive-insights.js?v=20261230125900"></script>
-  <script src="./js/variant-fixer.js?v=20261230125900"></script>
-  <script src="./js/create-entry.js?v=20261230125900"></script>
-  <script src="./js/url-autofill.js?v=20261230125900"></script>
-  <script src="./js/router.js?v=20261230125900"></script>
+  <script src="./js/config.js?v=20261230131635"></script>
+  <script src="./js/charts.js?v=20261230131635"></script>
+  <script src="./js/sample-data.js?v=20261230131635"></script>
+  <script src="./js/store.js?v=20261230131635"></script>
+  <script src="./js/parser.js?v=20261230131635"></script>
+  <script src="./js/core.js?v=20261230131635"></script>
+  <script src="./js/tabs/overview.js?v=20261230131635"></script>
+  <script src="./js/tabs/event.js?v=20261230131635"></script>
+  <script src="./js/tabs/music.js?v=20261230131635"></script>
+  <script src="./js/tabs/streaming.js?v=20261230131635"></script>
+  <script src="./js/tabs/singing.js?v=20261230131635"></script>
+  <script src="./js/tabs/release.js?v=20261230131635"></script>
+  <script src="./js/tabs/youtube.js?v=20261230131635"></script>
+  <script src="./js/tabs/archive.js?v=20261230131635"></script>
+  <script src="./js/modals.js?v=20261230131635"></script>
+  <script src="./js/tabs/calendar.js?v=20261230131635"></script>
+  <script src="./js/tabs/explorer.js?v=20261230131635"></script>
+  <script src="./js/wrapped.js?v=20261230131635"></script>
+  <script src="./js/wrapped-workload.js?v=20261230131635"></script>
+  <script src="./js/cal-export.js?v=20261230131635"></script>
+  <script src="./js/cal-export-highlight.js?v=20261230131635"></script>
+  <script src="./js/main.js?v=20261230131635"></script>
+  <script src="./js/stream-series.js?v=20261230131635"></script>
+  <script src="./js/quick-search.js?v=20261230131635"></script>
+  <script src="./js/archive-insights.js?v=20261230131635"></script>
+  <script src="./js/variant-fixer.js?v=20261230131635"></script>
+  <script src="./js/create-entry.js?v=20261230131635"></script>
+  <script src="./js/url-autofill.js?v=20261230131635"></script>
+  <script src="./js/router.js?v=20261230131635"></script>
   <script>
     (function () {
       try {

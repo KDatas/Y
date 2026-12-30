@@ -28,13 +28,16 @@
   let isStreamFinderLinkMode = false;
   let finderStreamLinkSelectedUids = new Set();
   let isStreamFinderSeriesMode = false;
-  let finderSeriesEditSubMode = 'groups'; // 'groups' (シリーズ一覧) | 'streams' (配信枠ごと：シリーズ / それ以外)
+  let finderStreamSeriesKind = 'series';  // 'series' (シリーズ編集) | 'group' (グループ編集)
+  let finderSeriesEditSubMode = 'groups'; // 'groups' (一覧) | 'streams' (配信枠ごと)
   let finderSeriesGroupFilter = 'all';    // 'all' | 'game' | 'project' | 'excluded'
   let finderSeriesGroupSort = 'latest';   // 'latest' | 'count_desc' | 'count_asc' | 'hours' | 'name'
   let finderSeriesSelectedGroupKeys = new Set();
   let _finderCurrentSeriesGroups = [];
   let finderStreamSeriesSelectedUids = new Set();
   let finderStreamSeriesFilter = 'all';
+  let editingStreamSeriesChips = [];
+  let editingStreamGroupChips = [];
   let _finderCurrentStreamsFiltered = [];
   let editingStreamLinkedUids = new Set();
   let isCollabCandidateDeleteMode = false;
@@ -276,7 +279,8 @@
                 <option value="excluded">除外済のみ</option>
               </select>
               <button type="button" id="finderStreamLinkModeBtn" onclick="toggleFinderStreamLinkMode()" class="px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="取り直し枠・接続エラーつなぎ直し枠を複数選択してリンク付けします">🔗 枠リンク</button>
-              <button type="button" id="finderStreamSeriesModeBtn" onclick="toggleFinderStreamSeriesMode()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="ゲームタイトル・企画シリーズの手動割り当て・統合・改名を行います"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>シリーズ編集</span></button>
+              <button type="button" id="finderStreamSeriesModeBtn" onclick="toggleFinderStreamSeriesMode('series')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="ゲームタイトル・企画シリーズの複数割り当て・統合・改名を行います"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>シリーズ編集</span></button>
+              <button type="button" id="finderStreamGroupModeBtn" onclick="toggleFinderStreamSeriesMode('group')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap" title="配信グループ（あげゆきぶ・あおふぉるゆき・くりのきみえる等）の割り当て・統合・改名を行います"><span>👥</span><span>グループ編集</span></button>
             </div>
 
             <!-- Youtube 専用：データ編集内での除外一括チェック操作バー -->
@@ -300,24 +304,24 @@
               </div>
             </div>
 
-            <!-- Streaming 専用：シリーズ一括編集 ＆ 配信枠（シリーズ / それ以外）振り分けパネル -->
+            <!-- Streaming 専用：シリーズ（複数設定可） ＆ グループ（あげゆきぶ等）一括編集パネル -->
             <div id="finderStreamSeriesPanel" class="hidden p-2.5 rounded-[3px] bg-purple-50/70 border border-purple-200 space-y-2 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="seg-wrap-sm">
                   <button type="button" id="fSerSubBtn-groups" onclick="setFinderSeriesEditSubMode('groups')" class="seg-sm-on">シリーズ一覧（一括削除・統合）</button>
-                  <button type="button" id="fSerSubBtn-streams" onclick="setFinderSeriesEditSubMode('streams')" class="seg-sm-off">配信枠ごと（シリーズ / それ以外）</button>
+                  <button type="button" id="fSerSubBtn-streams" onclick="setFinderSeriesEditSubMode('streams')" class="seg-sm-off">配信枠ごと（複数追加・解除）</button>
                 </div>
-                <span class="text-[10px] text-slate-400">※シリーズ削除を行っても配信ログ自体は消えません（それ以外になります）</span>
+                <span id="finderSeriesPanelNote" class="text-[10px] text-slate-400">※削除を行っても配信ログ自体は消えません</span>
               </div>
 
-              <!-- モードA：シリーズ単位での一括削除・統合・区分変更ツールバー -->
+              <!-- モードA：シリーズ/グループ単位での一括削除・統合・区分変更ツールバー -->
               <div id="finderSeriesGroupsToolbar" class="space-y-2 pt-1.5 border-t border-purple-200/60">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
                   <div class="flex flex-wrap items-center gap-1.5">
                     <select id="finderSeriesGroupFilterSelect" onchange="onFinderSeriesGroupFilterChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-900 cursor-pointer">
-                      <option value="all">すべてのシリーズ</option>
-                      <option value="game">ゲームのみ</option>
-                      <option value="project">企画のみ</option>
+                      <option id="fSerGrpOptAll" value="all">すべてのシリーズ</option>
+                      <option id="fSerGrpOptGame" value="game">ゲームのみ</option>
+                      <option id="fSerGrpOptProj" value="project">企画のみ</option>
                       <option value="excluded">除外済（復元）</option>
                     </select>
                     <select id="finderSeriesGroupSortSelect" onchange="onFinderSeriesGroupSortChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-700 cursor-pointer">
@@ -325,9 +329,9 @@
                       <option value="count_desc">枠数：多い順</option>
                       <option value="count_asc">枠数：少ない順</option>
                       <option value="hours">合計時間：長い順</option>
-                      <option value="name">シリーズ名順</option>
+                      <option id="fSerGrpSortOptName" value="name">シリーズ名順</option>
                     </select>
-                    <span id="finderSeriesGroupsSummary" class="text-[10.5px] font-bold text-slate-600 ml-0.5">削除・統合したいシリーズにチェックを入れてください</span>
+                    <span id="finderSeriesGroupsSummary" class="text-[10.5px] font-bold text-slate-600 ml-0.5">削除・統合したい項目にチェックを入れてください</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-1 shrink-0 ml-auto">
                     <button type="button" onclick="selectAllVisibleFinderSeriesGroups()" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">表示中を全選択</button>
@@ -336,10 +340,10 @@
                 </div>
 
                 <div id="finderSeriesGroupsNormalActions" class="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onclick="bulkDeleteSelectedFinderSeriesGroups()" class="px-3 py-1 rounded-[3px] border border-rose-300 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0" title="チェックしたシリーズをシリーズ一覧から外し、それ以外の配信に戻します">選択シリーズを一括削除</button>
-                  <button type="button" onclick="bulkSetFinderSeriesGroupsCat('game')" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-cyan-700 cursor-pointer whitespace-nowrap shrink-0">ゲームに変更</button>
-                  <button type="button" onclick="bulkSetFinderSeriesGroupsCat('project')" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-pink-700 cursor-pointer whitespace-nowrap shrink-0">企画に変更</button>
-                  <input id="finderSeriesGroupMergeInput" type="text" list="dlStreamSeriesNames" placeholder="統合・改名後のシリーズ名（各行の「基準名」で引用可）..." class="flex-1 min-w-[160px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  <button type="button" id="finderSeriesBulkDelBtn" onclick="bulkDeleteSelectedFinderSeriesGroups()" class="px-3 py-1 rounded-[3px] border border-rose-300 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0">選択シリーズを一括削除</button>
+                  <button type="button" id="finderSeriesBulkCatGameBtn" onclick="bulkSetFinderSeriesGroupsCat('game')" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-cyan-700 cursor-pointer whitespace-nowrap shrink-0">ゲームに変更</button>
+                  <button type="button" id="finderSeriesBulkCatProjBtn" onclick="bulkSetFinderSeriesGroupsCat('project')" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-pink-700 cursor-pointer whitespace-nowrap shrink-0">企画に変更</button>
+                  <input id="finderSeriesGroupMergeInput" type="text" list="dlStreamSeriesNames" placeholder="統合・改名後の名前（各行の「基準名」で引用可）..." class="flex-1 min-w-[160px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   <select id="finderSeriesGroupMergeCat" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-700 cursor-pointer shrink-0">
                     <option value="">区分維持</option>
                     <option value="game">ゲーム</option>
@@ -349,16 +353,16 @@
                 </div>
 
                 <div id="finderSeriesGroupsExcludedActions" class="hidden flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-bold text-slate-600">シリーズから外した項目です。チェックして復元すると再びシリーズとして表示されます。</span>
+                  <span class="text-[11px] font-bold text-slate-600">一覧から外した項目です。チェックして復元すると再び表示されます。</span>
                   <button type="button" onclick="bulkRestoreSelectedFinderSeriesGroups()" class="px-3 py-1 rounded-[3px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0">選択項目を一括復元</button>
                 </div>
               </div>
 
-              <!-- モードB：配信枠ごとの「シリーズ / それ以外」振り分けツールバー -->
+              <!-- モードB：配信枠ごとの複数追加・上書き・解除ツールバー -->
               <div id="finderSeriesStreamsToolbar" class="hidden space-y-2 pt-1.5 border-t border-purple-200/60">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-[200px]">
-                    <span class="text-[11px] font-bold text-slate-600 shrink-0">区分絞り込み:</span>
+                    <span class="text-[11px] font-bold text-slate-600 shrink-0">絞り込み:</span>
                     <select id="finderSeriesFilterSelect" onchange="onFinderSeriesFilterChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-900 cursor-pointer max-w-[260px]"></select>
                     <span id="finderStreamSeriesSummary" class="text-[10.5px] font-bold text-slate-500 ml-1">変更したい配信枠にチェックを入れてください</span>
                   </div>
@@ -369,25 +373,29 @@
                 </div>
 
                 <div id="finderSeriesRenameBar" class="hidden pt-1.5 border-t border-purple-200/60 flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                  <span class="text-[10.5px] font-bold text-purple-800 shrink-0">選択中シリーズ:</span>
-                  <input id="finderSeriesRenameInput" type="text" list="dlStreamSeriesNames" placeholder="新しいシリーズ名（既存名を入れると統合）" class="flex-1 min-w-[140px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  <span id="finderSeriesRenameLabel" class="text-[10.5px] font-bold text-purple-800 shrink-0">選択中:</span>
+                  <input id="finderSeriesRenameInput" type="text" list="dlStreamSeriesNames" placeholder="新しい名前（既存名を入れると統合）" class="flex-1 min-w-[140px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   <select id="finderSeriesRenameCat" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-700 cursor-pointer shrink-0">
                     <option value="game">ゲーム</option>
                     <option value="project">企画</option>
                   </select>
-                  <button type="button" onclick="applyFinderSeriesGroupRename()" class="px-2.5 py-1 rounded-[3px] bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0">名前・区分を変更</button>
-                  <button type="button" onclick="deleteCurrentFilteredStreamSeriesGroup()" class="px-2.5 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0" title="このシリーズを一覧から外し、それ以外の配信に戻します">シリーズ削除</button>
+                  <button type="button" id="finderSeriesRenameBtn" onclick="applyFinderSeriesGroupRename()" class="px-2.5 py-1 rounded-[3px] bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0">名前・区分を変更</button>
+                  <button type="button" id="finderSeriesRemoveFromSelectedBtn" onclick="removeFilteredTargetFromSelectedFinderStreams()" class="px-2 py-1 rounded-[3px] border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10.5px] font-bold cursor-pointer whitespace-nowrap shrink-0" title="チェックした配信枠から、この項目だけを外します（他のシリーズ/グループは維持）">選択枠から外す</button>
+                  <button type="button" id="finderSeriesDeleteGroupBtn" onclick="deleteCurrentFilteredStreamSeriesGroup()" class="px-2.5 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0">一覧から削除</button>
                 </div>
 
+                <div id="finderGroupPresetPillsBar" class="hidden pt-1 flex flex-wrap items-center gap-1"></div>
+
                 <div class="pt-1.5 border-t border-purple-200/60 flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                  <input id="finderSeriesAssignInput" type="text" list="dlStreamSeriesNames" placeholder="割り当てるシリーズ名を入力または候補から選択..." class="flex-1 min-w-[150px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                  <input id="finderSeriesAssignInput" type="text" list="dlStreamSeriesNames" placeholder="割り当てる名前を入力（カンマ区切りで複数可）..." class="flex-1 min-w-[150px] px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   <select id="finderSeriesAssignCat" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-700 cursor-pointer shrink-0">
                     <option value="">区分：自動</option>
                     <option value="game">ゲーム</option>
                     <option value="project">企画</option>
                   </select>
-                  <button type="button" onclick="assignSeriesToSelectedFinderStreams()" class="px-3 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0">シリーズに設定</button>
-                  <button type="button" onclick="excludeSelectedFinderStreamsFromSeries()" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer whitespace-nowrap shrink-0" title="チェックした配信枠をシリーズから外し、それ以外にします">それ以外にする</button>
+                  <button type="button" id="finderSeriesAddBtn" onclick="addSeriesToSelectedFinderStreams()" class="px-2.5 py-1 rounded-[3px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0" title="既存のシリーズ・グループを残したまま追加します">＋ 追加</button>
+                  <button type="button" id="finderSeriesOverwriteBtn" onclick="assignSeriesToSelectedFinderStreams()" class="px-2.5 py-1 rounded-[3px] border border-purple-300 bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10.5px] font-bold cursor-pointer whitespace-nowrap shrink-0" title="選択枠の設定を入力内容で置き換えます">上書き</button>
+                  <button type="button" id="finderSeriesExcludeBtn" onclick="excludeSelectedFinderStreamsFromSeries()" class="px-2 py-1 rounded-[3px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10.5px] font-bold text-rose-600 cursor-pointer whitespace-nowrap shrink-0">除外する</button>
                   <button type="button" onclick="resetSelectedFinderStreamsSeries()" class="px-2 py-1 rounded-[3px] border border-slate-200 bg-white hover:bg-slate-100 text-[10.5px] font-bold text-slate-600 cursor-pointer whitespace-nowrap shrink-0" title="手動設定を解除して自動判定に戻します">自動に戻す</button>
                 </div>
               </div>
@@ -714,23 +722,43 @@
               <label id="editFieldFlagLabel" for="editFieldFlag" class="font-bold text-slate-700 cursor-pointer">回数カウントから除外する</label>
             </div>
 
-            <!-- Streaming 専用：ゲーム・企画シリーズ手動設定（空欄時は自動判定） -->
+            <!-- Streaming 専用：ゲーム・企画シリーズ手動設定（複数設定可・空欄時は自動判定） -->
             <div id="editStreamSeriesWrap" class="hidden pt-2 border-t border-slate-100 space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-1">
-                <label for="editFieldStreamSeries" class="inline-flex items-center gap-1.5 font-bold text-slate-600"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>ゲーム・企画シリーズ（空欄で自動判定）</span></label>
+                <label for="editFieldStreamSeries" class="inline-flex items-center gap-1.5 font-bold text-slate-600"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>ゲーム・企画シリーズ（複数設定可・空欄で自動判定）</span></label>
                 <span id="editStreamSeriesAutoHint" class="text-[10.5px] font-bold text-purple-600"></span>
               </div>
+              <div id="editStreamSeriesChipsWrap" class="flex flex-wrap items-center gap-1.5 empty:hidden"></div>
               <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                <input id="editFieldStreamSeries" type="text" list="dlStreamSeriesNames" oninput="updateEditStreamSeriesAutoHint()" placeholder="例：ダンガンロンパ / お悩み相談 / 朝マック・実食レビュー" class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                <input id="editFieldStreamSeries" type="text" list="dlStreamSeriesNames" onkeydown="onEditStreamSeriesInputKey(event)" oninput="updateEditStreamSeriesAutoHint()" placeholder="シリーズ名を入力して「＋追加」（複数登録可・例：桃太郎電鉄, お悩み相談）" class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" />
                 <select id="editFieldStreamSeriesCat" onchange="updateEditStreamSeriesAutoHint()" class="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white text-xs font-bold text-slate-700 cursor-pointer shrink-0">
                   <option value="">区分：自動</option>
                   <option value="game">ゲーム</option>
                   <option value="project">企画</option>
                 </select>
+                <button type="button" onclick="addEditStreamSeriesChipFromInput()" class="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0" title="入力中のシリーズをリストに追加して、2つ目以降も登録できるようにします">＋ 追加</button>
               </div>
               <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none">
                 <input id="editFieldStreamSeriesExcl" type="checkbox" onchange="updateEditStreamSeriesAutoHint()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
                 <span>シリーズに含めない（それ以外にする）</span>
+              </label>
+            </div>
+
+            <!-- Streaming 専用：配信グループ設定（あげゆきぶ・あおふぉるゆき・くりのきみえる等／シリーズと別管理・複数可） -->
+            <div id="editStreamGroupWrap" class="hidden pt-2 border-t border-slate-100 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <label for="editFieldStreamGroup" class="inline-flex items-center gap-1.5 font-bold text-slate-600"><span>👥</span><span>グループ（複数設定可・コラボ相手等から自動判定）</span></label>
+                <span id="editStreamGroupAutoHint" class="text-[10.5px] font-bold text-purple-600"></span>
+              </div>
+              <div id="editStreamGroupChipsWrap" class="flex flex-wrap items-center gap-1.5 empty:hidden"></div>
+              <div id="editStreamGroupQuickPills" class="flex flex-wrap items-center gap-1"></div>
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                <input id="editFieldStreamGroup" type="text" list="dlStreamGroupNames" onkeydown="onEditStreamGroupInputKey(event)" oninput="updateEditStreamGroupAutoHint()" placeholder="グループ名を入力または上のボタンから選択（例：あげゆきぶ / あおふぉるゆき / くりのきみえる）" class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" />
+                <button type="button" onclick="addEditStreamGroupChipFromInput()" class="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0">＋ 追加</button>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none">
+                <input id="editFieldStreamGroupExcl" type="checkbox" onchange="updateEditStreamGroupAutoHint()" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
+                <span>グループに含めない</span>
               </label>
             </div>
 
@@ -790,6 +818,7 @@
         <datalist id="dlMergeSongTitles"></datalist>
         <datalist id="dlMergeCreditNames"></datalist>
         <datalist id="dlStreamSeriesNames"></datalist>
+        <datalist id="dlStreamGroupNames"></datalist>
       </div>
     `;
 
@@ -1058,7 +1087,11 @@
     if (!keepModalOpen && !defaultKind && typeof activeTab !== 'undefined' && activeTab === 'explorer' && typeof explorerMode !== 'undefined') {
       if (getVf()) getVf().setSubMode((explorerMode === 'song' || explorerMode === 'credit') ? explorerMode : 'collab');
     }
-    const wantSeriesMgr = !!(
+    const wantGroupMgr = !!(
+      (opts && opts.openGroupManager) ||
+      (!keepModalOpen && !defaultKind && typeof activeTab !== 'undefined' && activeTab === 'streaming' && typeof streamBottomFrameMode !== 'undefined' && streamBottomFrameMode === 'group')
+    );
+    const wantSeriesMgr = wantGroupMgr || !!(
       (opts && opts.openSeriesManager) ||
       (!keepModalOpen && !defaultKind && typeof activeTab !== 'undefined' && activeTab === 'streaming' && typeof streamBottomFrameMode !== 'undefined' && streamBottomFrameMode === 'series')
     );
@@ -1066,11 +1099,12 @@
 
     if (wantSeriesMgr && finderKind === 'stream') {
       isStreamFinderSeriesMode = true;
+      finderStreamSeriesKind = wantGroupMgr ? 'group' : 'series';
       isStreamFinderLinkMode = false;
       finderSeriesEditSubMode = 'groups';
-      if (typeof streamSeriesCatFilter !== 'undefined' && (streamSeriesCatFilter === 'game' || streamSeriesCatFilter === 'project')) {
+      if (!wantGroupMgr && typeof streamSeriesCatFilter !== 'undefined' && (streamSeriesCatFilter === 'game' || streamSeriesCatFilter === 'project')) {
         finderSeriesGroupFilter = streamSeriesCatFilter;
-      } else if (finderSeriesGroupFilter === 'excluded') {
+      } else {
         finderSeriesGroupFilter = 'all';
       }
       populateDatalists();
@@ -1210,12 +1244,25 @@
   };
 
   function syncFinderStreamSeriesModeUI() {
-    const btn = el('finderStreamSeriesModeBtn');
+    const serBtn = el('finderStreamSeriesModeBtn');
+    const grpBtn = el('finderStreamGroupModeBtn');
     const panel = el('finderStreamSeriesPanel');
     const showBtn = finderKind === 'stream';
-    if (btn) {
-      btn.classList.toggle('hidden', !showBtn);
-      btn.className = (!showBtn ? 'hidden ' : 'inline-flex items-center gap-1 ') + (isStreamFinderSeriesMode
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
+    const datalistId = isGroupKind ? 'dlStreamGroupNames' : 'dlStreamSeriesNames';
+
+    if (serBtn) {
+      serBtn.classList.toggle('hidden', !showBtn);
+      const activeSer = isStreamFinderSeriesMode && !isGroupKind;
+      serBtn.className = (!showBtn ? 'hidden ' : 'inline-flex items-center gap-1 ') + (activeSer
+        ? 'px-2.5 py-1.5 rounded-[3px] border border-purple-700 bg-purple-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap'
+        : 'px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap');
+    }
+    if (grpBtn) {
+      grpBtn.classList.toggle('hidden', !showBtn);
+      const activeGrp = isStreamFinderSeriesMode && isGroupKind;
+      grpBtn.className = (!showBtn ? 'hidden ' : 'inline-flex items-center gap-1 ') + (activeGrp
         ? 'px-2.5 py-1.5 rounded-[3px] border border-purple-700 bg-purple-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap'
         : 'px-2.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap');
     }
@@ -1224,26 +1271,67 @@
     }
 
     const isGroupsSub = finderSeriesEditSubMode === 'groups';
-    if (el('fSerSubBtn-groups')) el('fSerSubBtn-groups').className = isGroupsSub ? 'seg-sm-on' : 'seg-sm-off';
-    if (el('fSerSubBtn-streams')) el('fSerSubBtn-streams').className = !isGroupsSub ? 'seg-sm-on' : 'seg-sm-off';
+    if (el('fSerSubBtn-groups')) {
+      el('fSerSubBtn-groups').className = isGroupsSub ? 'seg-sm-on' : 'seg-sm-off';
+      el('fSerSubBtn-groups').textContent = `${unitName}一覧（一括削除・統合）`;
+    }
+    if (el('fSerSubBtn-streams')) {
+      el('fSerSubBtn-streams').className = !isGroupsSub ? 'seg-sm-on' : 'seg-sm-off';
+      el('fSerSubBtn-streams').textContent = `配信枠ごと（${unitName}追加・解除）`;
+    }
+    if (el('finderSeriesPanelNote')) {
+      el('finderSeriesPanelNote').textContent = `※${unitName}削除・除外を行っても配信ログ自体は消えません`;
+    }
+
     setHidden('finderSeriesGroupsToolbar', !isGroupsSub);
     setHidden('finderSeriesStreamsToolbar', isGroupsSub);
     setHidden('finderNoThumbWrap', finderKind === 'setlist' || finderKind === 'collab' || (showBtn && isStreamFinderSeriesMode && isGroupsSub));
     setHidden('finderNoStreamUrlWrap', finderKind !== 'stream' || (isStreamFinderSeriesMode && isGroupsSub));
 
+    // シリーズ専用のゲーム/企画フィルタや区分変更UIはグループ編集時には非表示
+    setHidden('fSerGrpOptGame', isGroupKind);
+    setHidden('fSerGrpOptProj', isGroupKind);
+    setHidden('finderSeriesBulkCatGameBtn', isGroupKind);
+    setHidden('finderSeriesBulkCatProjBtn', isGroupKind);
+    setHidden('finderSeriesGroupMergeCat', isGroupKind);
+    setHidden('finderSeriesRenameCat', isGroupKind);
+    setHidden('finderSeriesAssignCat', isGroupKind);
+    setHidden('finderGroupPresetPillsBar', !isGroupKind || isGroupsSub);
+
+    if (el('fSerGrpOptAll')) el('fSerGrpOptAll').textContent = `すべての${unitName}`;
+    if (el('fSerGrpSortOptName')) el('fSerGrpSortOptName').textContent = `${unitName}名順`;
+    if (el('finderSeriesBulkDelBtn')) el('finderSeriesBulkDelBtn').textContent = `選択${unitName}を一括削除`;
+    if (el('finderSeriesRenameBtn')) el('finderSeriesRenameBtn').textContent = isGroupKind ? 'グループ名を変更' : '名前・区分を変更';
+    if (el('finderSeriesDeleteGroupBtn')) el('finderSeriesDeleteGroupBtn').textContent = `${unitName}削除`;
+    if (el('finderSeriesAddBtn')) el('finderSeriesAddBtn').textContent = `＋ ${unitName}追加`;
+    if (el('finderSeriesExcludeBtn')) el('finderSeriesExcludeBtn').textContent = isGroupKind ? 'グループ外にする' : 'それ以外にする';
+
+    ['finderSeriesGroupMergeInput', 'finderSeriesRenameInput', 'finderSeriesAssignInput'].forEach(inpId => {
+      const inp = el(inpId);
+      if (inp) inp.setAttribute('list', datalistId);
+    });
+    if (el('finderSeriesAssignInput')) {
+      el('finderSeriesAssignInput').placeholder = isGroupKind
+        ? '追加・設定するグループ名（カンマ区切りで複数可・例：あげゆきぶ）...'
+        : '追加・設定するシリーズ名（カンマ区切りで複数可）...';
+    }
+
+    if (isGroupKind && (finderSeriesGroupFilter === 'game' || finderSeriesGroupFilter === 'project')) {
+      finderSeriesGroupFilter = 'all';
+    } else if (!['all', 'game', 'project', 'excluded'].includes(finderSeriesGroupFilter)) {
+      finderSeriesGroupFilter = 'all';
+    }
+
     const isExclView = isGroupsSub && finderSeriesGroupFilter === 'excluded';
     setHidden('finderSeriesGroupsNormalActions', isExclView);
     setHidden('finderSeriesGroupsExcludedActions', !isExclView);
 
-    if (!['all', 'game', 'project', 'excluded'].includes(finderSeriesGroupFilter)) {
-      finderSeriesGroupFilter = 'all';
-    }
     const gfSel = el('finderSeriesGroupFilterSelect');
     if (gfSel) {
       const yVal = el('finderYearSelect')?.value || 'all';
-      const exclList = typeof buildExcludedStreamSeriesSummaryList === 'function'
-        ? buildExcludedStreamSeriesSummaryList(yVal)
-        : [];
+      const exclList = isGroupKind
+        ? (typeof buildExcludedStreamGroupSummaryList === 'function' ? buildExcludedStreamGroupSummaryList(yVal) : [])
+        : (typeof buildExcludedStreamSeriesSummaryList === 'function' ? buildExcludedStreamSeriesSummaryList(yVal) : []);
       const exclOpt = gfSel.querySelector('option[value="excluded"]');
       if (exclOpt) exclOpt.textContent = `除外済（${exclList.length}）`;
       gfSel.value = finderSeriesGroupFilter;
@@ -1253,31 +1341,62 @@
 
     if (showBtn && isStreamFinderSeriesMode && !isGroupsSub) {
       refreshFinderSeriesFilterOptions();
+      if (isGroupKind) renderFinderGroupPresetPills();
     }
     updateFinderStreamSeriesSummary();
     updateFinderSeriesGroupsSummary();
   }
 
+  function renderFinderGroupPresetPills() {
+    const bar = el('finderGroupPresetPillsBar');
+    if (!bar) return;
+    const names = typeof getAllKnownStreamGroupNames === 'function'
+      ? getAllKnownStreamGroupNames()
+      : ['あげゆきぶ', 'あおふぉるゆき', 'くりのきみえる', 'モノパレ', 'BURST'];
+    if (!names.length) {
+      bar.innerHTML = '';
+      return;
+    }
+    bar.innerHTML = `<span class="text-[10px] font-bold text-slate-500 mr-0.5">候補クリックで入力:</span>` +
+      names.slice(0, 12).map(nm => {
+        const safeJs = escapeJsAttr(nm);
+        return `<button type="button" onclick="pickFinderGroupPresetName('${safeJs}')" class="px-2 py-0.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-100 text-[10.5px] font-bold text-purple-800 cursor-pointer transition">${escapeHtml(nm)}</button>`;
+      }).join('');
+  }
+
+  window.pickFinderGroupPresetName = function (name) {
+    const inp = el('finderSeriesAssignInput');
+    if (!inp) return;
+    const cur = String(inp.value || '').split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+    const idx = cur.indexOf(name);
+    if (idx >= 0) cur.splice(idx, 1);
+    else cur.push(name);
+    inp.value = cur.join(', ');
+    inp.focus();
+  };
+
   function refreshFinderSeriesFilterOptions() {
     const sel = el('finderSeriesFilterSelect');
     if (!sel) return;
-    const catalog = typeof buildStreamSeriesCatalog === 'function'
-      ? buildStreamSeriesCatalog({ scope: 'all' })
-      : [];
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const catalog = isGroupKind
+      ? (typeof buildStreamGroupCatalog === 'function' ? buildStreamGroupCatalog({ scope: 'all' }) : [])
+      : (typeof buildStreamSeriesCatalog === 'function' ? buildStreamSeriesCatalog({ scope: 'all' }) : []);
     catalog.sort((a, b) => b.episodeCount - a.episodeCount || b.totalSeconds - a.totalSeconds || a.name.localeCompare(b.name, 'ja'));
 
+    const prefix = isGroupKind ? 'grp:' : 'ser:';
     const opts = [
       '<option value="all">すべての配信</option>',
-      '<option value="__series__">シリーズ</option>',
-      '<option value="__other__">それ以外</option>',
+      `<option value="__series__">${isGroupKind ? 'グループあり' : 'シリーズあり'}</option>`,
+      `<option value="__other__">${isGroupKind ? 'グループなし' : 'それ以外'}</option>`,
       ...catalog.map(g => {
-        const val = `ser:${g.name}`;
-        const catMark = g.category === 'game' ? '[ゲーム]' : '[企画]';
+        const val = `${prefix}${g.name}`;
+        const catMark = isGroupKind ? '[グループ]' : (g.category === 'game' ? '[ゲーム]' : '[企画]');
         return `<option value="${escapeHtml(val)}">${catMark} ${escapeHtml(g.name)} (${g.episodeCount}枠)</option>`;
       })
     ];
     sel.innerHTML = opts.join('');
-    const validVals = new Set(['all', '__series__', '__other__', ...catalog.map(g => `ser:${g.name}`)]);
+    const validVals = new Set(['all', '__series__', '__other__', ...catalog.map(g => `${prefix}${g.name}`)]);
     if (!validVals.has(finderStreamSeriesFilter)) {
       finderStreamSeriesFilter = 'all';
     }
@@ -1285,14 +1404,17 @@
 
     const renameBar = el('finderSeriesRenameBar');
     if (renameBar) {
-      if (finderStreamSeriesFilter.startsWith('ser:')) {
+      if (finderStreamSeriesFilter.startsWith(prefix)) {
         const targetName = finderStreamSeriesFilter.slice(4);
         const hitGrp = catalog.find(g => g.name === targetName);
         renameBar.classList.remove('hidden');
+        if (el('finderSeriesRenameLabel')) {
+          el('finderSeriesRenameLabel').textContent = `選択中${isGroupKind ? 'グループ' : 'シリーズ'}:`;
+        }
         const rInp = el('finderSeriesRenameInput');
         const rCat = el('finderSeriesRenameCat');
         if (rInp) rInp.value = targetName;
-        if (rCat && hitGrp) rCat.value = hitGrp.category === 'game' ? 'game' : 'project';
+        if (!isGroupKind && rCat && hitGrp) rCat.value = hitGrp.category === 'game' ? 'game' : 'project';
         const assignInp = el('finderSeriesAssignInput');
         if (assignInp && !assignInp.value.trim()) assignInp.value = targetName;
       } else {
@@ -1317,17 +1439,19 @@
   function updateFinderSeriesGroupsSummary() {
     const sumEl = el('finderSeriesGroupsSummary');
     if (!sumEl) return;
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
     const cnt = finderSeriesSelectedGroupKeys.size;
     if (!cnt) {
       sumEl.textContent = finderSeriesGroupFilter === 'excluded'
         ? '復元したい項目にチェックを入れてください'
-        : '削除・統合したいシリーズにチェックを入れてください';
+        : `削除・統合したい${unitName}にチェックを入れてください`;
       return;
     }
     const hitGroups = (_finderCurrentSeriesGroups || []).filter(g => g && finderSeriesSelectedGroupKeys.has(g.key));
     const totFrames = hitGroups.reduce((a, g) => a + (g.episodeCount || 0), 0);
     sumEl.textContent = totFrames > 0
-      ? `選択中：${cnt}件（計 ${totFrames}枠）`
+      ? `選択中：${cnt}件（延べ ${totFrames}枠）`
       : `選択中：${cnt}件`;
   }
 
@@ -1350,9 +1474,9 @@
   };
 
   window.toggleFinderSeriesGroupRowByIdx = function (idx, ev) {
-    if (ev) ev.stopPropagation();
+    if (ev && ev.target && ev.target.closest('button')) return;
     const g = _finderCurrentSeriesGroups && _finderCurrentSeriesGroups[idx];
-    if (!g || !g.key) return;
+    if (!g) return;
     if (finderSeriesSelectedGroupKeys.has(g.key)) finderSeriesSelectedGroupKeys.delete(g.key);
     else finderSeriesSelectedGroupKeys.add(g.key);
     updateFinderSeriesGroupsSummary();
@@ -1383,8 +1507,8 @@
       inp.focus();
     }
     const catSel = el('finderSeriesGroupMergeCat');
-    if (catSel && (g.category === 'game' || g.category === 'project')) {
-      catSel.value = g.category;
+    if (catSel && finderStreamSeriesKind !== 'group') {
+      catSel.value = g.category === 'game' ? 'game' : 'project';
     }
     finderSeriesSelectedGroupKeys.add(g.key);
     updateFinderSeriesGroupsSummary();
@@ -1395,8 +1519,9 @@
     if (ev) ev.stopPropagation();
     const g = _finderCurrentSeriesGroups && _finderCurrentSeriesGroups[idx];
     if (!g) return;
+    const prefix = finderStreamSeriesKind === 'group' ? 'grp:' : 'ser:';
     finderSeriesEditSubMode = 'streams';
-    finderStreamSeriesFilter = `ser:${g.name}`;
+    finderStreamSeriesFilter = `${prefix}${g.name}`;
     finderStreamSeriesSelectedUids.clear();
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
@@ -1405,113 +1530,137 @@
   window.deleteSingleFinderSeriesGroupByIdx = function (idx, ev) {
     if (ev) ev.stopPropagation();
     const g = _finderCurrentSeriesGroups && _finderCurrentSeriesGroups[idx];
-    if (!g || typeof excludeStreamSeriesGroups !== 'function') return;
+    if (!g) return;
+    const isGroupKind = finderStreamSeriesKind === 'group';
     const yVal = el('finderYearSelect')?.value || 'all';
+    if (isGroupKind) {
+      if (typeof excludeStreamGroups !== 'function') return;
+      const res = excludeStreamGroups([g.name], yVal);
+      finderSeriesSelectedGroupKeys.delete(g.key);
+      populateDatalists();
+      saveStateToLocal(true);
+      renderAll();
+      markPendingChanges(res.streamCount || 1);
+      syncFinderStreamSeriesModeUI();
+      renderEditFinderList();
+      showToast(`グループ「${g.name}」を一覧から除外しました（${res.streamCount}枠）`);
+      return;
+    }
+    if (typeof excludeStreamSeriesGroups !== 'function') return;
     const res = excludeStreamSeriesGroups([g.name], yVal);
     finderSeriesSelectedGroupKeys.delete(g.key);
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
-    markPendingChanges(Math.max(1, res.streamCount));
+    markPendingChanges(res.streamCount || 1);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`「${g.name}」をシリーズ一覧から削除（除外）しました`);
+    showToast(`「${g.name}」をシリーズ一覧から削除しました（${res.streamCount}枠）`);
   };
 
   window.bulkDeleteSelectedFinderSeriesGroups = function () {
     const selected = (_finderCurrentSeriesGroups || []).filter(g => g && finderSeriesSelectedGroupKeys.has(g.key));
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
     if (!selected.length) {
-      showToast('削除（除外）するシリーズにチェックを入れてください');
+      showToast(`削除したい${unitName}にチェックを入れてください`);
       return;
     }
-    if (selected.length >= 10) {
-      const totFrames = selected.reduce((a, g) => a + (g.episodeCount || 0), 0);
-      if (!window.confirm(`選択した ${selected.length}件 のシリーズ（計 ${totFrames}枠）をシリーズ一覧から一括削除（除外）しますか？\n※配信ログ自体は削除されず、「削除・除外済」からいつでも復元できます。`)) {
+    const totFrames = selected.reduce((a, g) => a + (g.episodeCount || 0), 0);
+    if (selected.length >= 3) {
+      if (!window.confirm(`選択した ${selected.length}件 の${unitName}（延べ ${totFrames}枠）を一覧から一括削除（除外）しますか？\n※配信ログ自体は削除されず、「除外済」からいつでも復元できます。`)) {
         return;
       }
     }
     const yVal = el('finderYearSelect')?.value || 'all';
     const names = selected.map(g => g.name);
-    const res = typeof excludeStreamSeriesGroups === 'function'
-      ? excludeStreamSeriesGroups(names, yVal)
-      : { seriesCount: names.length, streamCount: names.length };
+    const res = isGroupKind
+      ? (typeof excludeStreamGroups === 'function' ? excludeStreamGroups(names, yVal) : { groupCount: 0, streamCount: 0 })
+      : (typeof excludeStreamSeriesGroups === 'function' ? excludeStreamSeriesGroups(names, yVal) : { seriesCount: 0, streamCount: 0 });
     finderSeriesSelectedGroupKeys.clear();
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
-    markPendingChanges(Math.max(1, res.streamCount));
+    markPendingChanges(res.streamCount || selected.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`${res.seriesCount}件のシリーズ（計${res.streamCount}枠）を一括削除（除外）しました`);
+    showToast(`${selected.length}件の${unitName}（${res.streamCount}枠）を一括除外しました`);
   };
 
   window.restoreSingleFinderSeriesGroupByIdx = function (idx, ev) {
     if (ev) ev.stopPropagation();
     const g = _finderCurrentSeriesGroups && _finderCurrentSeriesGroups[idx];
-    if (!g || typeof restoreExcludedStreamSeriesGroups !== 'function') return;
+    if (!g) return;
+    const isGroupKind = finderStreamSeriesKind === 'group';
     const yVal = el('finderYearSelect')?.value || 'all';
-    const cnt = restoreExcludedStreamSeriesGroups([g.key], yVal);
+    const cnt = isGroupKind
+      ? (typeof restoreExcludedStreamGroups === 'function' ? restoreExcludedStreamGroups([g.key], yVal) : 0)
+      : (typeof restoreExcludedStreamSeriesGroups === 'function' ? restoreExcludedStreamSeriesGroups([g.key], yVal) : 0);
     finderSeriesSelectedGroupKeys.delete(g.key);
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
-    markPendingChanges(cnt);
+    markPendingChanges(cnt || 1);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`「${g.name}」をシリーズ一覧に復元しました`);
+    showToast(`「${g.name}」を復元しました`);
   };
 
   window.bulkRestoreSelectedFinderSeriesGroups = function () {
     const selectedKeys = Array.from(finderSeriesSelectedGroupKeys);
     if (!selectedKeys.length) {
-      showToast('復元する項目にチェックを入れてください');
+      showToast('復元したい項目にチェックを入れてください');
       return;
     }
+    const isGroupKind = finderStreamSeriesKind === 'group';
     const yVal = el('finderYearSelect')?.value || 'all';
-    const cnt = typeof restoreExcludedStreamSeriesGroups === 'function'
-      ? restoreExcludedStreamSeriesGroups(selectedKeys, yVal)
-      : 0;
+    const cnt = isGroupKind
+      ? (typeof restoreExcludedStreamGroups === 'function' ? restoreExcludedStreamGroups(selectedKeys, yVal) : 0)
+      : (typeof restoreExcludedStreamSeriesGroups === 'function' ? restoreExcludedStreamSeriesGroups(selectedKeys, yVal) : 0);
     finderSeriesSelectedGroupKeys.clear();
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
-    markPendingChanges(Math.max(1, cnt));
+    markPendingChanges(cnt || selectedKeys.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`${selectedKeys.length}件をシリーズ一覧に復元しました`);
+    showToast(`${selectedKeys.length}件を復元しました`);
   };
 
   window.executeFinderSeriesGroupsMerge = function () {
     const selected = (_finderCurrentSeriesGroups || []).filter(g => g && finderSeriesSelectedGroupKeys.has(g.key));
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
     if (!selected.length) {
-      showToast('統合・改名するシリーズにチェックを入れてください');
+      showToast(`統合・改名したい${unitName}にチェックを入れてください`);
       return;
     }
     const dstName = cleanSingleLineField(el('finderSeriesGroupMergeInput')?.value || '');
     const dstCat = el('finderSeriesGroupMergeCat')?.value || '';
     if (!dstName) {
-      showToast('統合・変更後のシリーズ名を入力してください');
+      showToast(`統合・改名後の${unitName}名を入力してください`);
       el('finderSeriesGroupMergeInput')?.focus();
       return;
     }
-    const cnt = typeof mergeMultipleStreamSeriesGroups === 'function'
-      ? mergeMultipleStreamSeriesGroups(selected.map(g => g.name), dstName, dstCat)
-      : 0;
+    const cnt = isGroupKind
+      ? (typeof mergeMultipleStreamGroups === 'function' ? mergeMultipleStreamGroups(selected.map(g => g.name), dstName) : 0)
+      : (typeof mergeMultipleStreamSeriesGroups === 'function' ? mergeMultipleStreamSeriesGroups(selected.map(g => g.name), dstName, dstCat) : 0);
     finderSeriesSelectedGroupKeys.clear();
     if (el('finderSeriesGroupMergeInput')) el('finderSeriesGroupMergeInput').value = '';
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
-    markPendingChanges(Math.max(1, cnt));
+    markPendingChanges(cnt || selected.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`${selected.length}件のシリーズを「${dstName}」へ統合・変更しました`);
+    showToast(`${selected.length}件を「${dstName}」へ統合・改名しました`);
   };
 
   window.bulkSetFinderSeriesGroupsCat = function (targetCat) {
+    if (finderStreamSeriesKind === 'group') return;
     const selected = (_finderCurrentSeriesGroups || []).filter(g => g && finderSeriesSelectedGroupKeys.has(g.key));
     if (!selected.length) {
-      showToast('区分を変更するシリーズにチェックを入れてください');
+      showToast('区分を変更したいシリーズにチェックを入れてください');
       return;
     }
     const cnt = typeof bulkUpdateStreamSeriesCategory === 'function'
@@ -1521,30 +1670,44 @@
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
-    markPendingChanges(Math.max(1, cnt));
+    markPendingChanges(cnt || selected.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`${selected.length}件のシリーズ区分を「${targetCat === 'game' ? 'ゲーム' : '企画'}」に変更しました`);
+    showToast(`${selected.length}件を「${targetCat === 'game' ? 'ゲーム' : '企画'}」に変更しました`);
   };
 
   window.deleteCurrentFilteredStreamSeriesGroup = function () {
-    if (!finderStreamSeriesFilter.startsWith('ser:')) return;
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const prefix = isGroupKind ? 'grp:' : 'ser:';
+    if (!finderStreamSeriesFilter.startsWith(prefix)) return;
     const targetName = finderStreamSeriesFilter.slice(4);
-    if (!targetName || typeof excludeStreamSeriesGroups !== 'function') return;
-    const res = excludeStreamSeriesGroups([targetName], 'all');
+    if (!targetName) return;
+    const res = isGroupKind
+      ? (typeof excludeStreamGroups === 'function' ? excludeStreamGroups([targetName], 'all') : { streamCount: 0 })
+      : (typeof excludeStreamSeriesGroups === 'function' ? excludeStreamSeriesGroups([targetName], 'all') : { streamCount: 0 });
     finderStreamSeriesFilter = 'all';
     finderStreamSeriesSelectedUids.clear();
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
-    markPendingChanges(Math.max(1, res.streamCount));
+    markPendingChanges(res.streamCount || 1);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`「${targetName}」をシリーズ一覧から削除（除外）しました`);
+    showToast(`「${targetName}」を${isGroupKind ? 'グループ' : 'シリーズ'}一覧から削除しました`);
   };
 
-  window.toggleFinderStreamSeriesMode = function () {
-    isStreamFinderSeriesMode = !isStreamFinderSeriesMode;
+  window.toggleFinderStreamSeriesMode = function (targetKind = 'series') {
+    const nextKind = targetKind === 'group' ? 'group' : 'series';
+    if (isStreamFinderSeriesMode && finderStreamSeriesKind === nextKind) {
+      isStreamFinderSeriesMode = false;
+    } else {
+      isStreamFinderSeriesMode = true;
+      finderStreamSeriesKind = nextKind;
+      finderStreamSeriesFilter = 'all';
+      finderSeriesGroupFilter = 'all';
+      finderStreamSeriesSelectedUids.clear();
+      finderSeriesSelectedGroupKeys.clear();
+    }
     if (isStreamFinderSeriesMode && isStreamFinderLinkMode) {
       isStreamFinderLinkMode = false;
       finderStreamLinkSelectedUids.clear();
@@ -1568,8 +1731,7 @@
   };
 
   window.toggleFinderStreamSeriesRow = function (uid, ev) {
-    if (ev) ev.stopPropagation();
-    if (!uid) return;
+    if (ev && ev.target && ev.target.closest('button, a')) return;
     if (finderStreamSeriesSelectedUids.has(uid)) finderStreamSeriesSelectedUids.delete(uid);
     else finderStreamSeriesSelectedUids.add(uid);
     updateFinderStreamSeriesSummary();
@@ -1590,33 +1752,70 @@
     renderEditFinderList();
   };
 
-  window.assignSeriesToSelectedFinderStreams = function () {
-    const seriesName = cleanSingleLineField(el('finderSeriesAssignInput')?.value || '');
+  function parseFinderAssignNamesList() {
+    const raw = el('finderSeriesAssignInput')?.value || '';
+    return String(raw).split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+  }
+
+  // 既存のシリーズ/グループを保持したまま複数追加
+  window.addSeriesToSelectedFinderStreams = function () {
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
+    const inputNames = parseFinderAssignNamesList();
     const seriesCat = el('finderSeriesAssignCat')?.value || '';
-    if (!seriesName) {
-      showToast('割り当てるシリーズ名を入力してください');
+    if (!inputNames.length) {
+      showToast(`追加する${unitName}名を入力してください`);
       el('finderSeriesAssignInput')?.focus();
       return;
     }
     const targets = (appData.streams || []).filter(s => s && finderStreamSeriesSelectedUids.has(s._uid));
     if (!targets.length) {
-      showToast('シリーズを設定する配信枠にチェックを入れてください');
+      showToast(`${unitName}を追加する配信枠にチェックを入れてください`);
       return;
     }
-    if (typeof ensureStreamSeriesMetaStore === 'function') {
-      const ms = ensureStreamSeriesMetaStore();
-      if (ms[seriesName]) delete ms[seriesName].hidden;
-      if ((seriesCat === 'game' || seriesCat === 'project')) {
-        if (!ms[seriesName]) ms[seriesName] = {};
-        ms[seriesName].category = seriesCat;
-      }
+
+    if (isGroupKind) {
+      const gm = typeof ensureStreamGroupMetaStore === 'function' ? ensureStreamGroupMetaStore() : {};
+      inputNames.forEach(nm => { if (gm[nm]) delete gm[nm].hidden; });
+      targets.forEach(s => {
+        const curEff = typeof resolveEffectiveStreamGroupsList === 'function'
+          ? resolveEffectiveStreamGroupsList(s).map(x => x.name)
+          : (Array.isArray(s.groups) ? s.groups.slice() : []);
+        const merged = [...curEff, ...inputNames];
+        if (typeof applyManualGroupsToStream === 'function') {
+          applyManualGroupsToStream(s, merged);
+        } else {
+          delete s.groupExcluded;
+          s.groups = Array.from(new Set(merged));
+        }
+      });
+    } else {
+      const ms = typeof ensureStreamSeriesMetaStore === 'function' ? ensureStreamSeriesMetaStore() : {};
+      inputNames.forEach(nm => {
+        if (ms[nm]) delete ms[nm].hidden;
+        if (seriesCat === 'game' || seriesCat === 'project') {
+          if (!ms[nm]) ms[nm] = {};
+          ms[nm].category = seriesCat;
+        }
+      });
+      const freq = typeof buildGlobalStreamSeriesAutoFreqMap === 'function' ? buildGlobalStreamSeriesAutoFreqMap() : null;
+      targets.forEach(s => {
+        const curManual = typeof getRawManualStreamSeriesEntries === 'function' ? getRawManualStreamSeriesEntries(s) : [];
+        const baseEntries = curManual.length > 0
+          ? curManual
+          : (typeof resolveEffectiveStreamSeriesList === 'function'
+              ? resolveEffectiveStreamSeriesList(s, freq).map(x => ({ name: x.name, category: x.category }))
+              : []);
+        const nextEntries = [
+          ...baseEntries,
+          ...inputNames.map(nm => ({ name: nm, category: (seriesCat === 'game' || seriesCat === 'project') ? seriesCat : '' }))
+        ];
+        if (typeof applyManualSeriesEntriesToStream === 'function') {
+          applyManualSeriesEntriesToStream(s, nextEntries);
+        }
+      });
     }
-    targets.forEach(s => {
-      delete s.seriesExcluded;
-      s.series = seriesName;
-      if (seriesCat === 'game' || seriesCat === 'project') s.seriesCat = seriesCat;
-      else delete s.seriesCat;
-    });
+
     finderStreamSeriesSelectedUids.clear();
     populateDatalists();
     saveStateToLocal(true);
@@ -1624,19 +1823,135 @@
     markPendingChanges(targets.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`${targets.length}枠を「${seriesName}」に設定しました`);
+    showToast(`${targets.length}枠に「${inputNames.join(', ')}」を追加しました`);
+  };
+
+  // 上書き設定（カンマ区切りで複数同時設定にも対応）
+  window.assignSeriesToSelectedFinderStreams = function () {
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
+    const inputNames = parseFinderAssignNamesList();
+    const seriesCat = el('finderSeriesAssignCat')?.value || '';
+    if (!inputNames.length) {
+      showToast(`割り当てる${unitName}名を入力してください`);
+      el('finderSeriesAssignInput')?.focus();
+      return;
+    }
+    const targets = (appData.streams || []).filter(s => s && finderStreamSeriesSelectedUids.has(s._uid));
+    if (!targets.length) {
+      showToast(`${unitName}を設定する配信枠にチェックを入れてください`);
+      return;
+    }
+
+    if (isGroupKind) {
+      const gm = typeof ensureStreamGroupMetaStore === 'function' ? ensureStreamGroupMetaStore() : {};
+      inputNames.forEach(nm => { if (gm[nm]) delete gm[nm].hidden; });
+      targets.forEach(s => {
+        if (typeof applyManualGroupsToStream === 'function') {
+          applyManualGroupsToStream(s, inputNames);
+        } else {
+          delete s.groupExcluded;
+          s.groups = inputNames.slice();
+        }
+      });
+    } else {
+      const ms = typeof ensureStreamSeriesMetaStore === 'function' ? ensureStreamSeriesMetaStore() : {};
+      inputNames.forEach(nm => {
+        if (ms[nm]) delete ms[nm].hidden;
+        if (seriesCat === 'game' || seriesCat === 'project') {
+          if (!ms[nm]) ms[nm] = {};
+          ms[nm].category = seriesCat;
+        }
+      });
+      const entries = inputNames.map(nm => ({
+        name: nm,
+        category: (seriesCat === 'game' || seriesCat === 'project') ? seriesCat : ''
+      }));
+      targets.forEach(s => {
+        if (typeof applyManualSeriesEntriesToStream === 'function') {
+          applyManualSeriesEntriesToStream(s, entries);
+        } else {
+          delete s.seriesExcluded;
+          s.series = inputNames[0];
+        }
+      });
+    }
+
+    finderStreamSeriesSelectedUids.clear();
+    populateDatalists();
+    saveStateToLocal(true);
+    renderAll();
+    markPendingChanges(targets.length);
+    syncFinderStreamSeriesModeUI();
+    renderEditFinderList();
+    showToast(`${targets.length}枠を「${inputNames.join(', ')}」に設定しました`);
+  };
+
+  // 特定のシリーズ/グループ絞り込み中に、その1項目だけを選択枠から外す（他の所属は維持）
+  window.removeFilteredTargetFromSelectedFinderStreams = function () {
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const prefix = isGroupKind ? 'grp:' : 'ser:';
+    if (!finderStreamSeriesFilter.startsWith(prefix)) return;
+    const targetName = finderStreamSeriesFilter.slice(4);
+    const targetKey = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey(targetName) : targetName;
+    const targets = (appData.streams || []).filter(s => s && finderStreamSeriesSelectedUids.has(s._uid));
+    if (!targets.length) {
+      showToast('外したい配信枠にチェックを入れてください');
+      return;
+    }
+
+    if (isGroupKind) {
+      targets.forEach(s => {
+        const curEff = typeof resolveEffectiveStreamGroupsList === 'function'
+          ? resolveEffectiveStreamGroupsList(s).map(x => x.name)
+          : [];
+        const rem = curEff.filter(nm => (typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey(nm) : nm) !== targetKey);
+        if (typeof applyManualGroupsToStream === 'function') applyManualGroupsToStream(s, rem);
+        if (rem.length === 0) s.groupExcluded = true;
+      });
+    } else {
+      const freq = typeof buildGlobalStreamSeriesAutoFreqMap === 'function' ? buildGlobalStreamSeriesAutoFreqMap() : null;
+      targets.forEach(s => {
+        const curManual = typeof getRawManualStreamSeriesEntries === 'function' ? getRawManualStreamSeriesEntries(s) : [];
+        const base = curManual.length > 0
+          ? curManual
+          : (typeof resolveEffectiveStreamSeriesList === 'function'
+              ? resolveEffectiveStreamSeriesList(s, freq).map(x => ({ name: x.name, category: x.category }))
+              : []);
+        const rem = base.filter(e => (typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey(e.name) : e.name) !== targetKey);
+        if (typeof applyManualSeriesEntriesToStream === 'function') applyManualSeriesEntriesToStream(s, rem);
+        if (rem.length === 0) s.seriesExcluded = true;
+      });
+    }
+
+    finderStreamSeriesSelectedUids.clear();
+    populateDatalists();
+    saveStateToLocal(true);
+    renderAll();
+    markPendingChanges(targets.length);
+    syncFinderStreamSeriesModeUI();
+    renderEditFinderList();
+    showToast(`${targets.length}枠から「${targetName}」を外しました`);
   };
 
   window.excludeSelectedFinderStreamsFromSeries = function () {
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
     const targets = (appData.streams || []).filter(s => s && finderStreamSeriesSelectedUids.has(s._uid));
     if (!targets.length) {
-      showToast('シリーズから外す配信枠にチェックを入れてください');
+      showToast(`${unitName}から外す配信枠にチェックを入れてください`);
       return;
     }
     targets.forEach(s => {
-      delete s.series;
-      delete s.seriesCat;
-      s.seriesExcluded = true;
+      if (isGroupKind) {
+        if (typeof applyManualGroupsToStream === 'function') applyManualGroupsToStream(s, []);
+        else delete s.groups;
+        s.groupExcluded = true;
+      } else {
+        if (typeof applyManualSeriesEntriesToStream === 'function') applyManualSeriesEntriesToStream(s, []);
+        else { delete s.series; delete s.seriesCat; delete s.seriesList; delete s.seriesCats; }
+        s.seriesExcluded = true;
+      }
     });
     finderStreamSeriesSelectedUids.clear();
     populateDatalists();
@@ -1645,19 +1960,27 @@
     markPendingChanges(targets.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`${targets.length}枠をシリーズから外しました（それ以外）`);
+    showToast(`${targets.length}枠を${unitName}対象外にしました`);
   };
 
   window.resetSelectedFinderStreamsSeries = function () {
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const unitName = isGroupKind ? 'グループ' : 'シリーズ';
     const targets = (appData.streams || []).filter(s => s && finderStreamSeriesSelectedUids.has(s._uid));
     if (!targets.length) {
       showToast('自動判定に戻す配信枠にチェックを入れてください');
       return;
     }
     targets.forEach(s => {
-      delete s.series;
-      delete s.seriesCat;
-      delete s.seriesExcluded;
+      if (isGroupKind) {
+        if (typeof applyManualGroupsToStream === 'function') applyManualGroupsToStream(s, []);
+        else delete s.groups;
+        delete s.groupExcluded;
+      } else {
+        if (typeof applyManualSeriesEntriesToStream === 'function') applyManualSeriesEntriesToStream(s, []);
+        else { delete s.series; delete s.seriesCat; delete s.seriesList; delete s.seriesCats; }
+        delete s.seriesExcluded;
+      }
     });
     finderStreamSeriesSelectedUids.clear();
     populateDatalists();
@@ -1666,30 +1989,32 @@
     markPendingChanges(targets.length);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(`${targets.length}枠をシリーズ自動判定に戻しました`);
+    showToast(`${targets.length}枠を${unitName}自動判定に戻しました`);
   };
 
   window.applyFinderSeriesGroupRename = function () {
-    if (!finderStreamSeriesFilter.startsWith('ser:')) return;
+    const isGroupKind = finderStreamSeriesKind === 'group';
+    const prefix = isGroupKind ? 'grp:' : 'ser:';
+    if (!finderStreamSeriesFilter.startsWith(prefix)) return;
     const oldName = finderStreamSeriesFilter.slice(4);
     const newName = cleanSingleLineField(el('finderSeriesRenameInput')?.value || '');
     const newCat = el('finderSeriesRenameCat')?.value || 'game';
     if (!newName) {
-      showToast('変更後のシリーズ名を入力してください');
+      showToast('変更後の名前を入力してください');
       el('finderSeriesRenameInput')?.focus();
       return;
     }
-    const cnt = typeof renameOrUpdateStreamSeriesGroup === 'function'
-      ? renameOrUpdateStreamSeriesGroup(oldName, newName, newCat)
-      : 0;
-    finderStreamSeriesFilter = `ser:${newName}`;
+    const cnt = isGroupKind
+      ? (typeof renameOrUpdateStreamGroup === 'function' ? renameOrUpdateStreamGroup(oldName, newName) : 0)
+      : (typeof renameOrUpdateStreamSeriesGroup === 'function' ? renameOrUpdateStreamSeriesGroup(oldName, newName, newCat) : 0);
+    finderStreamSeriesFilter = `${prefix}${newName}`;
     populateDatalists();
     saveStateToLocal(true);
     renderAll();
     markPendingChanges(cnt || 1);
     syncFinderStreamSeriesModeUI();
     renderEditFinderList();
-    showToast(oldName === newName
+    showToast(oldName === newName && !isGroupKind
       ? `「${newName}」の区分を${newCat === 'game' ? 'ゲーム' : '企画'}に更新しました`
       : `「${oldName}」を「${newName}」へ変更・統合しました`);
   };
@@ -1822,25 +2147,27 @@
 
     if (finderKind === 'stream' && isStreamFinderSeriesMode && finderSeriesEditSubMode === 'groups') {
       syncFinderStreamSeriesModeUI();
+      const isGroupKind = finderStreamSeriesKind === 'group';
+      const unitName = isGroupKind ? 'グループ' : 'シリーズ';
       const yVal = el('finderYearSelect')?.value || 'all';
       const qNorm = (el('finderSearchInput')?.value || '').trim().normalize('NFKC').toLowerCase();
 
       if (finderSeriesGroupFilter === 'excluded') {
-        const exclRaw = typeof buildExcludedStreamSeriesSummaryList === 'function'
-          ? buildExcludedStreamSeriesSummaryList(yVal)
-          : [];
+        const exclRaw = isGroupKind
+          ? (typeof buildExcludedStreamGroupSummaryList === 'function' ? buildExcludedStreamGroupSummaryList(yVal) : [])
+          : (typeof buildExcludedStreamSeriesSummaryList === 'function' ? buildExcludedStreamSeriesSummaryList(yVal) : []);
         const exclFiltered = qNorm ? exclRaw.filter(g => g.searchHay && g.searchHay.includes(qNorm)) : exclRaw;
         _finderCurrentSeriesGroups = exclFiltered;
         updateFinderSeriesGroupsSummary();
         if (cntBadge) cntBadge.textContent = `${exclFiltered.length}件`;
         if (!exclFiltered.length) {
-          listEl.innerHTML = `<div class="py-10 text-center text-slate-400">削除・除外されたシリーズはありません</div>`;
+          listEl.innerHTML = `<div class="py-10 text-center text-slate-400">削除・除外された${unitName}はありません</div>`;
           return;
         }
         listEl.innerHTML = exclFiltered.map((g, idx) => {
           const checked = finderSeriesSelectedGroupKeys.has(g.key);
-          const catLabel = g.category === 'game' ? 'ゲーム' : '企画';
-          const catColor = g.category === 'game' ? '#0891b2' : '#db2777';
+          const catLabel = isGroupKind ? 'グループ' : (g.category === 'game' ? 'ゲーム' : '企画');
+          const catColor = isGroupKind ? '#7c3aed' : (g.category === 'game' ? '#0891b2' : '#db2777');
           const sampleTitles = (g.streams || []).slice(0, 2).map(s => cleanSingleLineField(s.title || '')).filter(Boolean).join(' ／ ');
           const dateSpan = g.firstDateStr && g.latestDateStr
             ? (g.firstDateStr === g.latestDateStr ? g.firstDateStr : `${g.firstDateStr}〜${g.latestDateStr}`)
@@ -1865,16 +2192,16 @@
         return;
       }
 
-      let groups = typeof buildStreamSeriesCatalog === 'function'
-        ? buildStreamSeriesCatalog({ scope: 'all' })
-        : [];
+      let groups = isGroupKind
+        ? (typeof buildStreamGroupCatalog === 'function' ? buildStreamGroupCatalog({ scope: 'all' }) : [])
+        : (typeof buildStreamSeriesCatalog === 'function' ? buildStreamSeriesCatalog({ scope: 'all' }) : []);
       if (yVal !== 'all') {
         const yNum = Number(yVal);
         groups = groups.filter(g => (g.sessions || []).some(sess => Number(sess.year) === yNum));
       }
       groups = groups.filter(g => {
-        if (finderSeriesGroupFilter === 'game' && g.category !== 'game') return false;
-        if (finderSeriesGroupFilter === 'project' && g.category !== 'project') return false;
+        if (!isGroupKind && finderSeriesGroupFilter === 'game' && g.category !== 'game') return false;
+        if (!isGroupKind && finderSeriesGroupFilter === 'project' && g.category !== 'project') return false;
         if (qNorm && !(g.searchHay && g.searchHay.includes(qNorm))) return false;
         return true;
       });
@@ -1897,17 +2224,17 @@
 
       _finderCurrentSeriesGroups = groups;
       updateFinderSeriesGroupsSummary();
-      if (cntBadge) cntBadge.textContent = `${groups.length}シリーズ`;
+      if (cntBadge) cntBadge.textContent = `${groups.length}${unitName}`;
 
       if (!groups.length) {
-        listEl.innerHTML = `<div class="py-10 text-center text-slate-400">該当するシリーズがありません</div>`;
+        listEl.innerHTML = `<div class="py-10 text-center text-slate-400">該当する${unitName}がありません</div>`;
         return;
       }
 
       listEl.innerHTML = groups.map((g, idx) => {
         const checked = finderSeriesSelectedGroupKeys.has(g.key);
-        const catLabel = g.category === 'game' ? 'ゲーム' : '企画';
-        const catColor = g.category === 'game' ? '#0891b2' : '#db2777';
+        const catLabel = isGroupKind ? 'グループ' : (g.category === 'game' ? 'ゲーム' : '企画');
+        const catColor = isGroupKind ? '#7c3aed' : (g.category === 'game' ? '#0891b2' : '#db2777');
         const hrs = formatHours1Dec(g.totalSeconds);
         const dateSpan = g.firstDateStr === g.latestDateStr
           ? g.firstDateStr
@@ -1989,14 +2316,26 @@
         if (ytExclVal === 'excluded' && !item.isExcluded) return false;
       }
       if (finderKind === 'stream' && isStreamFinderSeriesMode && finderStreamSeriesFilter !== 'all') {
-        const sInfo = typeof resolveEffectiveStreamSeriesInfo === 'function'
-          ? resolveEffectiveStreamSeriesInfo(item, seriesFreqMap)
-          : null;
-        if (finderStreamSeriesFilter === '__series__' && !sInfo) return false;
-        if (finderStreamSeriesFilter === '__other__' && sInfo) return false;
-        if (finderStreamSeriesFilter.startsWith('ser:')) {
-          const wantSer = finderStreamSeriesFilter.slice(4);
-          if (!sInfo || sInfo.name !== wantSer) return false;
+        if (finderStreamSeriesKind === 'group') {
+          const gList = typeof resolveEffectiveStreamGroupsList === 'function'
+            ? resolveEffectiveStreamGroupsList(item)
+            : [];
+          if (finderStreamSeriesFilter === '__series__' && !gList.length) return false;
+          if (finderStreamSeriesFilter === '__other__' && gList.length > 0) return false;
+          if (finderStreamSeriesFilter.startsWith('grp:')) {
+            const wantGrp = finderStreamSeriesFilter.slice(4);
+            if (!gList.some(g => g.name === wantGrp)) return false;
+          }
+        } else {
+          const sList = typeof resolveEffectiveStreamSeriesList === 'function'
+            ? resolveEffectiveStreamSeriesList(item, seriesFreqMap)
+            : [];
+          if (finderStreamSeriesFilter === '__series__' && !sList.length) return false;
+          if (finderStreamSeriesFilter === '__other__' && sList.length > 0) return false;
+          if (finderStreamSeriesFilter.startsWith('ser:')) {
+            const wantSer = finderStreamSeriesFilter.slice(4);
+            if (!sList.some(s => s.name === wantSer)) return false;
+          }
         }
       }
       if (noThumbOnly && hasRecordThumb(finderKind, item)) return false;
@@ -2004,12 +2343,17 @@
       if (noVideoTimeOnly && extractVideoTimePart(item) !== '') return false;
       if (noOrigUrlOnly && hasVideoOrigUrl(item)) return false;
       if (q) {
-        const sInfoForQ = (finderKind === 'stream' && typeof resolveEffectiveStreamSeriesInfo === 'function')
-          ? resolveEffectiveStreamSeriesInfo(item, seriesFreqMap)
-          : null;
+        const sListForQ = (finderKind === 'stream' && typeof resolveEffectiveStreamSeriesList === 'function')
+          ? resolveEffectiveStreamSeriesList(item, seriesFreqMap)
+          : [];
+        const gListForQ = (finderKind === 'stream' && typeof resolveEffectiveStreamGroupsList === 'function')
+          ? resolveEffectiveStreamGroupsList(item)
+          : [];
         const hay = [
           item.title, item.dateStr, item.streamTitle, item.type, item.category, item.channel, item.kind, (finderKind === 'youtube' ? getYoutubeDisplayBadgeLabel(item) : ''),
-          item.url, item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab, item.endDateStr, item.series, (sInfoForQ ? sInfoForQ.name : ''),
+          item.url, item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab, item.endDateStr,
+          item.series, Array.isArray(item.seriesList) ? item.seriesList.join(' ') : '', sListForQ.map(x => x.name).join(' '),
+          Array.isArray(item.groups) ? item.groups.join(' ') : '', gListForQ.map(x => x.name).join(' '),
           Array.isArray(item.tags) ? item.tags.join(' ') : '',
           Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.comment || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'} ${t.isNotSung ? '未歌唱' : ''}`).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
@@ -2091,12 +2435,19 @@
 
       const streamLinkBadgeHtml = finderKind === 'stream' ? renderStreamLinkBadge(item, true) : '';
       const durBadgeHtml = finderKind === 'stream' ? `<span class="text-slate-400">${formatSecondsHMS(getStreamSeconds(item))}</span>` : '';
-      const streamSeriesInfo = (finderKind === 'stream' && typeof resolveEffectiveStreamSeriesInfo === 'function')
-        ? resolveEffectiveStreamSeriesInfo(item, seriesFreqMap)
-        : null;
-      const streamSeriesBadgeHtml = (finderKind === 'stream' && streamSeriesInfo)
-        ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] ${streamSeriesInfo.isManual ? 'bg-purple-100 text-purple-800 border border-purple-300' : 'bg-cyan-50 text-cyan-800 border border-cyan-200/80'} text-[9.5px] font-sans font-bold"><svg class="w-2.5 h-2.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>${escapeHtml(streamSeriesInfo.name)}</span></span>`
-        : '';
+      const streamSeriesList = (finderKind === 'stream' && typeof resolveEffectiveStreamSeriesList === 'function')
+        ? resolveEffectiveStreamSeriesList(item, seriesFreqMap)
+        : [];
+      const streamGroupsList = (finderKind === 'stream' && typeof resolveEffectiveStreamGroupsList === 'function')
+        ? resolveEffectiveStreamGroupsList(item)
+        : [];
+      const seriesPillsHtml = streamSeriesList.map(sInf =>
+        `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] ${sInf.isManual ? 'bg-purple-100 text-purple-800 border border-purple-300' : 'bg-cyan-50 text-cyan-800 border border-cyan-200/80'} text-[9.5px] font-sans font-bold"><svg class="w-2.5 h-2.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg><span>${escapeHtml(sInf.name)}</span></span>`
+      ).join('');
+      const groupPillsHtml = streamGroupsList.map(gInf =>
+        `<span class="st-group-badge font-sans ${gInf.isManual ? 'is-manual' : ''}"><span>👥</span><span>${escapeHtml(gInf.name)}</span></span>`
+      ).join('');
+      const streamSeriesBadgeHtml = `${seriesPillsHtml}${groupPillsHtml}`;
 
       if (finderKind === 'stream' && isStreamFinderSeriesMode) {
         const checked = finderStreamSeriesSelectedUids.has(item._uid);
@@ -2175,6 +2526,7 @@
             ${durBadgeHtml}
             ${subBadge ? `<span class="font-sans font-bold text-purple-700 truncate">${subBadge}</span>` : ''}
             ${relNotSungBadgeHtml ? `<span class="font-sans">${relNotSungBadgeHtml}</span>` : ''}
+            ${streamSeriesBadgeHtml}
             ${collabBadgeHtml ? `<span class="font-sans">${collabBadgeHtml}</span>` : ''}
             ${streamLinkBadgeHtml ? `<span class="font-sans">${streamLinkBadgeHtml}</span>` : ''}
             ${excl ? `<span class="font-sans font-bold text-rose-500">(除外)</span>` : ''}
@@ -2277,6 +2629,7 @@
     fill('dlMergeSongTitles', allSongTitles);
     fill('dlMergeCreditNames', [...composers, ...illusts, ...movies, ...mixers]);
     if (typeof getAllKnownStreamSeriesNames === 'function') fill('dlStreamSeriesNames', getAllKnownStreamSeriesNames());
+    if (typeof getAllKnownStreamGroupNames === 'function') fill('dlStreamGroupNames', getAllKnownStreamGroupNames());
     updateStreamLiveTitleSuggestions();
   }
 
@@ -2370,6 +2723,9 @@
       ? ensureYukimiInVocalStr(curTokens.join(', '))
       : curTokens.join(', ');
     renderCollabQuickPills();
+    if (currentModalKind === 'stream' && typeof window.updateEditStreamGroupAutoHint === 'function') {
+      window.updateEditStreamGroupAutoHint();
+    }
   };
 
   function renderCollabQuickPillsForField(inputId, wrapId, delToggleBtnId) {
@@ -3064,40 +3420,303 @@
     }
   };
 
+  function getPreviewAutoSeriesForForm() {
+    if (typeof inferAutoStreamSeriesCandidate !== 'function') return null;
+    const fakeStream = {
+      title: el('editFieldTitle')?.value || '',
+      tags: splitMultiValues(el('editFieldTags')?.value || '')
+    };
+    const freq = typeof buildGlobalStreamSeriesAutoFreqMap === 'function' ? buildGlobalStreamSeriesAutoFreqMap() : null;
+    const resolved = typeof resolveEffectiveStreamSeriesInfo === 'function'
+      ? resolveEffectiveStreamSeriesInfo(fakeStream, freq)
+      : inferAutoStreamSeriesCandidate(fakeStream);
+    return (resolved && resolved.name) ? resolved : null;
+  }
+
+  function getPreviewAutoGroupsForForm() {
+    if (typeof inferAutoStreamGroups !== 'function') return [];
+    const fakeStream = {
+      title: el('editFieldTitle')?.value || '',
+      tags: splitMultiValues(el('editFieldTags')?.value || ''),
+      collab: el('editFieldCollab')?.value || ''
+    };
+    return inferAutoStreamGroups(fakeStream) || [];
+  }
+
+  function renderEditStreamSeriesChips() {
+    const wrap = el('editStreamSeriesChipsWrap');
+    if (!wrap) return;
+    if (currentModalKind !== 'stream') {
+      wrap.innerHTML = '';
+      return;
+    }
+    const excl = !!el('editFieldStreamSeriesExcl')?.checked;
+    if (excl) {
+      wrap.innerHTML = '';
+      return;
+    }
+    const autoSer = getPreviewAutoSeriesForForm();
+    const normFn = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey : (s => s);
+    const hasAutoInChips = autoSer && editingStreamSeriesChips.some(c => normFn(c.name) === normFn(autoSer.name));
+
+    let html = editingStreamSeriesChips.map((chip, idx) => {
+      const catLbl = chip.category === 'game' ? 'ゲーム' : (chip.category === 'project' ? '企画' : '自動');
+      const catCls = chip.category === 'game'
+        ? 'bg-cyan-100 text-cyan-800 border-cyan-300'
+        : (chip.category === 'project' ? 'bg-pink-100 text-pink-800 border-pink-300' : 'bg-white/80 text-slate-600 border-purple-200');
+      return `<span class="st-multi-chip">
+        <span>✓ ${escapeHtml(chip.name)}</span>
+        <button type="button" onclick="cycleEditStreamSeriesChipCat(${idx})" class="px-1.5 py-0.2 rounded-[3px] border ${catCls} text-[9.5px] font-bold cursor-pointer" title="クリックで区分（自動→ゲーム→企画）を切り替え">${catLbl}</button>
+        <button type="button" onclick="removeEditStreamSeriesChip(${idx})" class="ml-0.5 text-purple-600 hover:text-rose-600 font-bold cursor-pointer" title="このシリーズを外す">×</button>
+      </span>`;
+    }).join('');
+
+    if (autoSer && !hasAutoInChips) {
+      const safeName = escapeHtml(autoSer.name);
+      const lbl = editingStreamSeriesChips.length > 0
+        ? `＋ 自動判定「${safeName}」も残す`
+        : `＋ 自動判定「${safeName}」を確定して他も追加`;
+      html += `<button type="button" onclick="pinAutoStreamSeriesToChips()" class="px-2 py-0.5 rounded-[3px] border border-dashed border-cyan-400 bg-cyan-50/70 hover:bg-cyan-100 text-cyan-800 text-[10.5px] font-bold cursor-pointer transition">${lbl}</button>`;
+    }
+    wrap.innerHTML = html;
+  }
+
+  window.addEditStreamSeriesChipFromInput = function () {
+    const inp = el('editFieldStreamSeries');
+    if (!inp) return;
+    const catVal = el('editFieldStreamSeriesCat')?.value || '';
+    const tokens = String(inp.value || '').split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+    if (!tokens.length) {
+      inp.focus();
+      return;
+    }
+    const normFn = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey : (s => s);
+    tokens.forEach(nm => {
+      const k = normFn(nm) || nm;
+      const exist = editingStreamSeriesChips.find(c => (normFn(c.name) || c.name) === k);
+      if (exist) {
+        if (catVal === 'game' || catVal === 'project') exist.category = catVal;
+      } else {
+        editingStreamSeriesChips.push({
+          name: nm,
+          category: (catVal === 'game' || catVal === 'project') ? catVal : ''
+        });
+      }
+    });
+    inp.value = '';
+    if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = false;
+    updateEditStreamSeriesAutoHint();
+    inp.focus();
+  };
+
+  window.onEditStreamSeriesInputKey = function (ev) {
+    if (!ev || ev.isComposing) return;
+    if (ev.key === 'Enter') {
+      const val = cleanSingleLineField(el('editFieldStreamSeries')?.value || '');
+      if (val) {
+        ev.preventDefault();
+        window.addEditStreamSeriesChipFromInput();
+      }
+    }
+  };
+
+  window.removeEditStreamSeriesChip = function (idx) {
+    if (idx >= 0 && idx < editingStreamSeriesChips.length) {
+      editingStreamSeriesChips.splice(idx, 1);
+      updateEditStreamSeriesAutoHint();
+    }
+  };
+
+  window.cycleEditStreamSeriesChipCat = function (idx) {
+    const c = editingStreamSeriesChips[idx];
+    if (!c) return;
+    c.category = c.category === '' ? 'game' : (c.category === 'game' ? 'project' : '');
+    updateEditStreamSeriesAutoHint();
+  };
+
+  window.pinAutoStreamSeriesToChips = function () {
+    const autoSer = getPreviewAutoSeriesForForm();
+    if (!autoSer || !autoSer.name) return;
+    const normFn = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey : (s => s);
+    if (!editingStreamSeriesChips.some(c => normFn(c.name) === normFn(autoSer.name))) {
+      editingStreamSeriesChips.push({ name: autoSer.name, category: autoSer.category || '' });
+    }
+    if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = false;
+    updateEditStreamSeriesAutoHint();
+    el('editFieldStreamSeries')?.focus();
+  };
+
   window.updateEditStreamSeriesAutoHint = function () {
     const hintEl = el('editStreamSeriesAutoHint');
+    renderEditStreamSeriesChips();
     if (!hintEl) return;
     if (currentModalKind !== 'stream') {
       hintEl.textContent = '';
       return;
     }
     const excl = !!el('editFieldStreamSeriesExcl')?.checked;
-    const manualVal = cleanSingleLineField(el('editFieldStreamSeries')?.value || '');
     if (excl) {
       hintEl.textContent = '現在：それ以外（シリーズ対象外）';
       return;
     }
-    if (manualVal) {
-      const catVal = el('editFieldStreamSeriesCat')?.value || '';
-      const catTxt = catVal === 'game' ? 'ゲーム' : (catVal === 'project' ? '企画' : '自動区分');
-      hintEl.textContent = `手動指定：${manualVal}（${catTxt}）`;
+    const pendingTokens = String(el('editFieldStreamSeries')?.value || '').split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+    const totalManual = editingStreamSeriesChips.map(c => c.name);
+    pendingTokens.forEach(t => { if (!totalManual.includes(t)) totalManual.push(t); });
+
+    if (totalManual.length > 0) {
+      hintEl.textContent = `手動指定（${totalManual.length}件）：${totalManual.join(' / ')}`;
       return;
     }
-    if (typeof inferAutoStreamSeriesCandidate === 'function') {
-      const fakeStream = {
-        title: el('editFieldTitle')?.value || '',
-        tags: splitMultiValues(el('editFieldTags')?.value || '')
-      };
-      const freq = typeof buildGlobalStreamSeriesAutoFreqMap === 'function' ? buildGlobalStreamSeriesAutoFreqMap() : null;
-      const resolved = typeof resolveEffectiveStreamSeriesInfo === 'function'
-        ? resolveEffectiveStreamSeriesInfo(fakeStream, freq)
-        : inferAutoStreamSeriesCandidate(fakeStream);
-      if (resolved && resolved.name) {
-        hintEl.textContent = `自動判定：${resolved.name}（${resolved.category === 'game' ? 'ゲーム' : '企画'}）`;
-      } else {
-        hintEl.textContent = '自動判定：それ以外';
+    const resolved = getPreviewAutoSeriesForForm();
+    if (resolved && resolved.name) {
+      hintEl.textContent = `自動判定：${resolved.name}（${resolved.category === 'game' ? 'ゲーム' : '企画'}）`;
+    } else {
+      hintEl.textContent = '自動判定：それ以外';
+    }
+  };
+
+  function renderEditStreamGroupChipsAndPills() {
+    const chipsWrap = el('editStreamGroupChipsWrap');
+    const pillsWrap = el('editStreamGroupQuickPills');
+    if (!chipsWrap || !pillsWrap) return;
+    if (currentModalKind !== 'stream') {
+      chipsWrap.innerHTML = '';
+      pillsWrap.innerHTML = '';
+      return;
+    }
+    const excl = !!el('editFieldStreamGroupExcl')?.checked;
+    const normFn = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey : (s => s);
+    const autoGroups = excl ? [] : getPreviewAutoGroupsForForm();
+
+    if (excl) {
+      chipsWrap.innerHTML = '';
+    } else {
+      let cHtml = editingStreamGroupChips.map((nm, idx) =>
+        `<span class="st-multi-chip">
+          <span>👥 ${escapeHtml(nm)}</span>
+          <button type="button" onclick="removeEditStreamGroupChip(${idx})" class="ml-0.5 text-purple-600 hover:text-rose-600 font-bold cursor-pointer" title="このグループを外す">×</button>
+        </span>`
+      ).join('');
+      const unpinnedAutos = autoGroups.filter(ag => !editingStreamGroupChips.some(m => normFn(m) === normFn(ag)));
+      if (editingStreamGroupChips.length > 0 && unpinnedAutos.length > 0) {
+        cHtml += `<button type="button" onclick="pinAutoStreamGroupsToChips()" class="px-2 py-0.5 rounded-[3px] border border-dashed border-purple-400 bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10.5px] font-bold cursor-pointer transition">＋ 自動判定「${escapeHtml(unpinnedAutos.join(', '))}」も残す</button>`;
+      }
+      chipsWrap.innerHTML = cHtml;
+    }
+
+    const knownGroups = typeof getAllKnownStreamGroupNames === 'function'
+      ? getAllKnownStreamGroupNames()
+      : ['あげゆきぶ', 'あおふぉるゆき', 'くりのきみえる', 'モノパレ', 'BURST'];
+
+    pillsWrap.innerHTML = knownGroups.map(nm => {
+      const isSelected = !excl && editingStreamGroupChips.some(m => normFn(m) === normFn(nm));
+      const isAutoActive = !excl && editingStreamGroupChips.length === 0 && autoGroups.some(ag => normFn(ag) === normFn(nm));
+      const safeJs = escapeJsAttr(nm);
+      const cls = isSelected
+        ? 'bg-purple-700 text-white border-purple-700'
+        : (isAutoActive
+            ? 'bg-purple-100 text-purple-900 border-purple-300'
+            : 'bg-white hover:bg-purple-50 text-slate-600 hover:text-purple-800 border-purple-200');
+      const prefix = isSelected ? '✓ ' : (isAutoActive ? '自動: ' : '＋ ');
+      return `<button type="button" onclick="toggleEditStreamGroupQuickPill('${safeJs}')" class="px-2 py-0.5 rounded-[3px] border ${cls} text-[10.5px] font-bold cursor-pointer transition">${prefix}${escapeHtml(nm)}</button>`;
+    }).join('');
+  }
+
+  window.toggleEditStreamGroupQuickPill = function (name) {
+    if (!name) return;
+    const normFn = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey : (s => s);
+    const k = normFn(name) || name;
+    if (el('editFieldStreamGroupExcl')) el('editFieldStreamGroupExcl').checked = false;
+    const idx = editingStreamGroupChips.findIndex(m => (normFn(m) || m) === k);
+    if (idx >= 0) {
+      editingStreamGroupChips.splice(idx, 1);
+    } else {
+      editingStreamGroupChips.push(name);
+    }
+    updateEditStreamGroupAutoHint();
+  };
+
+  window.addEditStreamGroupChipFromInput = function () {
+    const inp = el('editFieldStreamGroup');
+    if (!inp) return;
+    const tokens = String(inp.value || '').split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+    if (!tokens.length) {
+      inp.focus();
+      return;
+    }
+    const normFn = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey : (s => s);
+    tokens.forEach(nm => {
+      const k = normFn(nm) || nm;
+      if (!editingStreamGroupChips.some(m => (normFn(m) || m) === k)) {
+        editingStreamGroupChips.push(nm);
+      }
+    });
+    inp.value = '';
+    if (el('editFieldStreamGroupExcl')) el('editFieldStreamGroupExcl').checked = false;
+    updateEditStreamGroupAutoHint();
+    inp.focus();
+  };
+
+  window.onEditStreamGroupInputKey = function (ev) {
+    if (!ev || ev.isComposing) return;
+    if (ev.key === 'Enter') {
+      const val = cleanSingleLineField(el('editFieldStreamGroup')?.value || '');
+      if (val) {
+        ev.preventDefault();
+        window.addEditStreamGroupChipFromInput();
       }
     }
+  };
+
+  window.removeEditStreamGroupChip = function (idx) {
+    if (idx >= 0 && idx < editingStreamGroupChips.length) {
+      editingStreamGroupChips.splice(idx, 1);
+      updateEditStreamGroupAutoHint();
+    }
+  };
+
+  window.pinAutoStreamGroupsToChips = function () {
+    const autoGrps = getPreviewAutoGroupsForForm();
+    const normFn = typeof normalizeSeriesCompareKey === 'function' ? normalizeSeriesCompareKey : (s => s);
+    autoGrps.forEach(ag => {
+      if (!editingStreamGroupChips.some(m => normFn(m) === normFn(ag))) {
+        editingStreamGroupChips.push(ag);
+      }
+    });
+    if (el('editFieldStreamGroupExcl')) el('editFieldStreamGroupExcl').checked = false;
+    updateEditStreamGroupAutoHint();
+  };
+
+  window.updateEditStreamGroupAutoHint = function () {
+    const hintEl = el('editStreamGroupAutoHint');
+    renderEditStreamGroupChipsAndPills();
+    if (!hintEl) return;
+    if (currentModalKind !== 'stream') {
+      hintEl.textContent = '';
+      return;
+    }
+    const excl = !!el('editFieldStreamGroupExcl')?.checked;
+    if (excl) {
+      hintEl.textContent = '現在：グループ対象外';
+      return;
+    }
+    const pendingTokens = String(el('editFieldStreamGroup')?.value || '').split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+    const totalManual = editingStreamGroupChips.slice();
+    pendingTokens.forEach(t => { if (!totalManual.includes(t)) totalManual.push(t); });
+
+    if (totalManual.length > 0) {
+      hintEl.textContent = `手動指定（${totalManual.length}件）：${totalManual.join(' / ')}`;
+      return;
+    }
+    const autoGrps = getPreviewAutoGroupsForForm();
+    hintEl.textContent = autoGrps.length > 0
+      ? `自動判定：${autoGrps.join(' / ')}`
+      : '自動判定：なし';
+  };
+
+  window.onEditStreamSeriesInput = function () {
+    updateEditStreamSeriesAutoHint();
+    updateEditStreamGroupAutoHint();
   };
 
   window.onEditTagsManualInput = function () {
@@ -3105,7 +3724,7 @@
       setEditEventChannel(classifyEventChannel(el('editFieldTitle')?.value || '', el('editFieldTags')?.value || ''), false);
     }
     renderQuickTagPills();
-    if (currentModalKind === 'stream') updateEditStreamSeriesAutoHint();
+    if (currentModalKind === 'stream') { updateEditStreamSeriesAutoHint(); updateEditStreamGroupAutoHint(); }
   };
 
   window.onEditTitleInput = function () {
@@ -3114,6 +3733,7 @@
     }
     if (currentModalKind === 'stream') {
       updateEditStreamSeriesAutoHint();
+      updateEditStreamGroupAutoHint();
     }
     if ((currentModalKind === 'full' || currentModalKind === 'short') && modalMode === 'create') {
       const origInp = el('editFieldOrigUrl');
@@ -3562,10 +4182,12 @@
     }
     setHidden('editFieldFlagWrap', kind === 'event');
     setHidden('editStreamSeriesWrap', kind !== 'stream');
+    setHidden('editStreamGroupWrap', kind !== 'stream');
     setHidden('editStreamLinkWrap', kind !== 'stream');
     if (kind === 'stream') {
       renderEditStreamLinkSection();
       updateEditStreamSeriesAutoHint();
+      updateEditStreamGroupAutoHint();
     }
     setHidden('editFieldThumbWrap', kind === 'setlist');
 
@@ -4223,9 +4845,13 @@
     showAllCollabQuickPills = false;
     editingStreamLinkedUids.clear();
     if (el('editStreamLinkSearchInput')) el('editStreamLinkSearchInput').value = '';
+    editingStreamSeriesChips = [];
+    editingStreamGroupChips = [];
     if (el('editFieldStreamSeries')) el('editFieldStreamSeries').value = '';
     if (el('editFieldStreamSeriesCat')) el('editFieldStreamSeriesCat').value = '';
     if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = false;
+    if (el('editFieldStreamGroup')) el('editFieldStreamGroup').value = '';
+    if (el('editFieldStreamGroupExcl')) el('editFieldStreamGroupExcl').checked = false;
 
     const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: getDefaultYoutubeChannelForCreate(), record: 'Record', notice: 'メンテ' };
     el('editFieldTags').value = defaultTags[kind] || '';
@@ -4347,9 +4973,17 @@
     if (el('editFieldCollab')) el('editFieldCollab').value = item.collab || '';
     if (el('editFieldOneChorus')) el('editFieldOneChorus').checked = !!item.isOneChorus;
     if (el('editFieldNotSung')) el('editFieldNotSung').checked = !!item.isNotSung;
-    if (el('editFieldStreamSeries')) el('editFieldStreamSeries').value = (kind === 'stream' && item.series) ? item.series : '';
-    if (el('editFieldStreamSeriesCat')) el('editFieldStreamSeriesCat').value = (kind === 'stream' && (item.seriesCat === 'game' || item.seriesCat === 'project')) ? item.seriesCat : '';
+    editingStreamSeriesChips = (kind === 'stream' && typeof getRawManualStreamSeriesEntries === 'function')
+      ? getRawManualStreamSeriesEntries(item).map(e => ({ name: e.name, category: e.category || '' }))
+      : ((kind === 'stream' && item.series) ? [{ name: item.series, category: (item.seriesCat === 'game' || item.seriesCat === 'project') ? item.seriesCat : '' }] : []);
+    editingStreamGroupChips = (kind === 'stream' && typeof getRawManualStreamGroups === 'function')
+      ? getRawManualStreamGroups(item)
+      : ((kind === 'stream' && Array.isArray(item.groups)) ? item.groups.slice() : []);
+    if (el('editFieldStreamSeries')) el('editFieldStreamSeries').value = '';
+    if (el('editFieldStreamSeriesCat')) el('editFieldStreamSeriesCat').value = '';
     if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = !!(kind === 'stream' && item.seriesExcluded);
+    if (el('editFieldStreamGroup')) el('editFieldStreamGroup').value = '';
+    if (el('editFieldStreamGroupExcl')) el('editFieldStreamGroupExcl').checked = !!(kind === 'stream' && item.groupExcluded);
 
     isEventChannelManual = true;
     isShortExcludeManual = true;
@@ -4572,21 +5206,41 @@
         isError: flagVal
       };
       const streamUrlVal = cleanSingleLineField(el('editFieldUrl')?.value || '');
-      const manualSeriesName = cleanSingleLineField(el('editFieldStreamSeries')?.value || '');
-      const manualSeriesCat = el('editFieldStreamSeriesCat')?.value || '';
+      const pendingSeriesTokens = String(el('editFieldStreamSeries')?.value || '').split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+      const pendingSeriesCat = el('editFieldStreamSeriesCat')?.value || '';
       const manualSeriesExcl = !!el('editFieldStreamSeriesExcl')?.checked;
+      const finalSeriesEntries = [
+        ...editingStreamSeriesChips,
+        ...pendingSeriesTokens.map(nm => ({
+          name: nm,
+          category: (pendingSeriesCat === 'game' || pendingSeriesCat === 'project') ? pendingSeriesCat : ''
+        }))
+      ];
+
+      const pendingGroupTokens = String(el('editFieldStreamGroup')?.value || '').split(/[,、，]+/).map(s => cleanSingleLineField(s)).filter(Boolean);
+      const manualGroupExcl = !!el('editFieldStreamGroupExcl')?.checked;
+      const finalGroupNames = [...editingStreamGroupChips, ...pendingGroupTokens];
+
+      if (!manualSeriesExcl && finalSeriesEntries.length > 0 && typeof ensureStreamSeriesMetaStore === 'function') {
+        const ms = ensureStreamSeriesMetaStore();
+        finalSeriesEntries.forEach(e => {
+          if (ms[e.name]) delete ms[e.name].hidden;
+          if (e.category === 'game' || e.category === 'project') {
+            if (!ms[e.name]) ms[e.name] = {};
+            ms[e.name].category = e.category;
+          }
+        });
+      }
+      if (!manualGroupExcl && finalGroupNames.length > 0 && typeof ensureStreamGroupMetaStore === 'function') {
+        const gm = ensureStreamGroupMetaStore();
+        finalGroupNames.forEach(nm => {
+          if (gm[nm]) delete gm[nm].hidden;
+        });
+      }
 
       if (streamUrlVal) fields.url = streamUrlVal;
       if (streamCollabVal) fields.collab = streamCollabVal;
       if (noteVal) fields.note = noteVal;
-      if (manualSeriesExcl) {
-        fields.seriesExcluded = true;
-      } else if (manualSeriesName) {
-        fields.series = manualSeriesName;
-        if (manualSeriesCat === 'game' || manualSeriesCat === 'project') {
-          fields.seriesCat = manualSeriesCat;
-        }
-      }
 
       let savedStreamRec = null;
       const prevLinkedPartners = (!isCreate && currentEditTarget)
@@ -4595,6 +5249,16 @@
 
       if (isCreate) {
         const rec = { _uid: makeUid('st'), ...fields };
+        if (manualSeriesExcl) {
+          rec.seriesExcluded = true;
+        } else if (finalSeriesEntries.length > 0 && typeof applyManualSeriesEntriesToStream === 'function') {
+          applyManualSeriesEntriesToStream(rec, finalSeriesEntries);
+        }
+        if (manualGroupExcl) {
+          rec.groupExcluded = true;
+        } else if (finalGroupNames.length > 0 && typeof applyManualGroupsToStream === 'function') {
+          applyManualGroupsToStream(rec, finalGroupNames);
+        }
         applyThumbField(rec, 'thumb');
         appData.streams.push(rec);
         savedStreamRec = rec;
@@ -4605,18 +5269,29 @@
           if (!streamUrlVal) delete item.url;
           if (!streamCollabVal) delete item.collab;
           if (!noteVal) delete item.note;
+
           if (manualSeriesExcl) {
-            delete item.series;
-            delete item.seriesCat;
+            if (typeof applyManualSeriesEntriesToStream === 'function') applyManualSeriesEntriesToStream(item, []);
+            else { delete item.series; delete item.seriesCat; delete item.seriesList; delete item.seriesCats; }
+            item.seriesExcluded = true;
           } else {
             delete item.seriesExcluded;
-            if (!manualSeriesName) {
-              delete item.series;
-              delete item.seriesCat;
-            } else if (manualSeriesCat !== 'game' && manualSeriesCat !== 'project') {
-              delete item.seriesCat;
+            if (typeof applyManualSeriesEntriesToStream === 'function') {
+              applyManualSeriesEntriesToStream(item, finalSeriesEntries);
             }
           }
+
+          if (manualGroupExcl) {
+            if (typeof applyManualGroupsToStream === 'function') applyManualGroupsToStream(item, []);
+            else delete item.groups;
+            item.groupExcluded = true;
+          } else {
+            delete item.groupExcluded;
+            if (typeof applyManualGroupsToStream === 'function') {
+              applyManualGroupsToStream(item, finalGroupNames);
+            }
+          }
+
           applyThumbField(item, 'thumb');
           savedStreamRec = item;
         }
@@ -5055,8 +5730,19 @@
       el('editDurM').value = '';
       el('editDurS').value = '';
       editingStreamLinkedUids.clear();
+      editingStreamSeriesChips = [];
+      editingStreamGroupChips = [];
+      if (el('editFieldStreamSeries')) el('editFieldStreamSeries').value = '';
+      if (el('editFieldStreamSeriesCat')) el('editFieldStreamSeriesCat').value = '';
+      if (el('editFieldStreamSeriesExcl')) el('editFieldStreamSeriesExcl').checked = false;
+      if (el('editFieldStreamGroup')) el('editFieldStreamGroup').value = '';
+      if (el('editFieldStreamGroupExcl')) el('editFieldStreamGroupExcl').checked = false;
       if (el('editStreamLinkSearchInput')) el('editStreamLinkSearchInput').value = '';
-      if (kind === 'stream') renderEditStreamLinkSection();
+      if (kind === 'stream') {
+        renderEditStreamLinkSection();
+        updateEditStreamSeriesAutoHint();
+        updateEditStreamGroupAutoHint();
+      }
       currentEditThumbValue = '';
       if (el('editThumbFileInput')) el('editThumbFileInput').value = '';
       if (kind === 'full' || kind === 'short' || kind === 'youtube') refreshVideoUrlAutoPreview();

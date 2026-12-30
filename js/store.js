@@ -20,6 +20,7 @@ let appData = {
   youtubeVideos: sampleDefault.youtubeVideos || [],
   songMeta: {},
   streamSeriesMeta: {},
+  streamGroupMeta: {},
   monthlyHighlights: {},
   ignoredVariants: { song: [], collab: [], credit: [] }
 };
@@ -243,14 +244,29 @@ function computeLoadedDataSignature(dataObj) {
     });
     ssmSig = `${keys.length}_${h.toString(36)}`;
   }
+  let sgmSig = '0';
+  if (dataObj.streamGroupMeta && typeof dataObj.streamGroupMeta === 'object') {
+    const gKeys = Object.keys(dataObj.streamGroupMeta).sort();
+    let gh = gKeys.length;
+    gKeys.forEach(k => {
+      const m = dataObj.streamGroupMeta[k] || {};
+      const s = `${k}:${m.hidden ? 1 : 0}:${m.renamedTo || ''}`;
+      for (let i = 0; i < s.length; i++) gh = (gh * 31 + s.charCodeAt(i)) >>> 0;
+    });
+    sgmSig = `${gKeys.length}_${gh.toString(36)}`;
+  }
   let serExclCnt = 0;
   let serManualCnt = 0;
+  let grpManualCnt = 0;
   (Array.isArray(dataObj.streams) ? dataObj.streams : []).forEach(s => {
     if (!s) return;
     if (s.seriesExcluded) serExclCnt += 1;
-    if (s.series) serManualCnt += 1;
+    if (Array.isArray(s.seriesList) && s.seriesList.length) serManualCnt += s.seriesList.length;
+    else if (s.series) serManualCnt += 1;
+    if (s.groupExcluded) grpManualCnt += 17;
+    if (Array.isArray(s.groups) && s.groups.length) grpManualCnt += s.groups.length;
   });
-  return `${parts.join('|')}|sm:${smSig}|ssm:${ssmSig}:${serExclCnt}:${serManualCnt}`;
+  return `${parts.join('|')}|sm:${smSig}|ssm:${ssmSig}:${serExclCnt}:${serManualCnt}|sgm:${sgmSig}:${grpManualCnt}`;
 }
 
 function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
@@ -424,6 +440,7 @@ function loadStateFromLocal() {
         youtubeVideos: parsed.youtubeVideos || [],
         songMeta: parsed.songMeta || {},
         streamSeriesMeta: parsed.streamSeriesMeta || {},
+        streamGroupMeta: parsed.streamGroupMeta || {},
         monthlyHighlights: parsed.monthlyHighlights || {},
         ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
       };
@@ -721,6 +738,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       youtubeVideos: parsed.youtubeVideos || [],
       songMeta: parsed.songMeta || {},
       streamSeriesMeta: parsed.streamSeriesMeta || {},
+      streamGroupMeta: parsed.streamGroupMeta || {},
       monthlyHighlights: parsed.monthlyHighlights || {},
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
     };
