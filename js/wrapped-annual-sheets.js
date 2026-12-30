@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v217)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v218)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -1771,6 +1771,26 @@
   // -------------------------------------------------------------------------
   // 4) 総合（1P目）とデザイン・フォントを完全統一した共通コンポーネント群
   // -------------------------------------------------------------------------
+  // KPIの補足行数（0行 / 1行 / 2行）に応じて無理な空白を作らない最適なKPI帯高さを算出
+  function measureKpiStripHeight(kpis) {
+    let maxSub = 0;
+    (kpis || []).forEach(k => {
+      if (k && String(k.sub2 || '').trim()) maxSub = Math.max(maxSub, 2);
+      else if (k && String(k.sub1 || '').trim()) maxSub = Math.max(maxSub, 1);
+    });
+    if (maxSub >= 2) return 58.2;
+    if (maxSub === 1) return 49.0;
+    return 38.8;
+  }
+
+  function applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark) {
+    const effKpiH = measureKpiStripHeight(kpis);
+    drawKpiStrip(ctx, frame.padX, frame.kpiY, frame.contentW, effKpiH, kpis, pal, isDark);
+    const bodyTop = frame.kpiY + effKpiH + 9.0;
+    const bodyH = frame.heightPt - bodyTop - (frame.padBot || 13.5);
+    return { bodyTop, bodyH };
+  }
+
   function drawKpiStrip(ctx, x, y, w, h, kpis, pal, isDark) {
     const n = kpis.length;
     if (!n) return;
@@ -2314,7 +2334,7 @@
       : '';
     const showDebutBadge = !!(opts && opts.showDebutBadge);
     const rankDotLegend = (showDebutBadge && visible.some(s => s && s.isDebut))
-      ? [{ marker: 'star', color: '#d97706', label: '当年LIVE初披露', textColor: isDark ? '#fcd34d' : '#b45309', boldText: true }]
+      ? [{ marker: 'star', color: '#d97706', label: '初披露', textColor: isDark ? '#fcd34d' : '#b45309', boldText: true }]
       : null;
     const headH = drawSectionHeader(ctx, x, y, w, title, pillTxt, '', pal, isDark, rankDotLegend);
     const bodyY = y + headH + 2.0;
@@ -2405,7 +2425,7 @@
 
   function drawStreamHeatmapBox(ctx, rect, hmCount, pal, isDark) {
     const { x, y, w, h } = rect;
-    const headH = drawSectionHeader(ctx, x, y, w, '時間帯 × 曜日 ヒートマップ', '単位：配信枠数', '', pal, isDark);
+    const headH = drawSectionHeader(ctx, x, y, w, '時間帯 × 曜日', '配信枠数', '', pal, isDark);
     const topY = y + headH + 3;
     const availH = Math.max(40, h - headH - 4);
     const labelW = 31;
@@ -2921,7 +2941,7 @@
   }
 
   function renderStreamingAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
-    const { padX, contentW, bodyTop, bodyH } = frame;
+    const { padX, contentW } = frame;
     const st = ds.streaming;
     const actPct = Math.round((st.activeDays / ds.calDays) * 100);
     const bestDay = st.maxDayObj;
@@ -2929,49 +2949,42 @@
     const avgM = Math.floor((st.avgSeconds % 3600) / 60);
 
     const effMonthsDiv = ds.monthsDiv || ds.endMonth;
-    const officialHrsNum = Number(st.officialHours1Str) || (st.totalSeconds / 3600);
     const kpis = [
       {
         label: '配信回数',
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(st.count), unit: '回' }],
-        sub1: `月平均 ${(st.count / effMonthsDiv).toFixed(1)}回 / 1日平均 ${(st.count / ds.calDays).toFixed(1)}回`,
-        sub2: `リンク結合後の実配信枠数`
+        sub1: `1日平均 ${(st.count / ds.calDays).toFixed(1)}回`
       },
       {
         label: '総配信時間',
         color: KPI_LABEL_COLORS.indigo,
         parts: [{ num: st.officialHours1Str || formatHours1(st.totalSeconds), unit: '時間' }],
-        sub1: `月平均 ${(officialHrsNum / effMonthsDiv).toFixed(1)}h / 1日平均 ${formatHoursJa(Math.round(st.totalSeconds / ds.calDays))}`,
-        sub2: `計 ${formatHoursJa(st.totalSeconds)}`
+        sub1: `1日平均 ${formatHoursJa(Math.round(st.totalSeconds / ds.calDays))}`
       },
       {
-        label: '1回あたり平均時間',
+        label: '1枠平均時間',
         color: KPI_LABEL_COLORS.teal,
         parts: avgH > 0
           ? [{ num: String(avgH), unit: '時間' }, { num: String(avgM).padStart(2, '0'), unit: '分' }]
           : [{ num: String(avgM), unit: '分' }],
-        sub1: `時間換算 ${(st.avgSeconds / 3600).toFixed(1)}h / 枠`,
-        sub2: `日換算 丸${(st.totalSeconds / 86400).toFixed(1)}日分 (${((st.totalSeconds / (ds.calDays * 86400)) * 100).toFixed(1)}%)`
+        sub1: `総計 丸${(st.totalSeconds / 86400).toFixed(1)}日分（${((st.totalSeconds / (ds.calDays * 86400)) * 100).toFixed(1)}%）`
       },
       {
-        label: '配信活動日数',
+        label: '配信日数',
         color: KPI_LABEL_COLORS.amber,
         parts: [{ num: String(st.activeDays), unit: `日 (${actPct}%)` }],
-        sub1: `最長連続 ${st.maxStreak}日配信`,
-        sub2: `配信日あたり平均 ${(st.count / Math.max(1, st.activeDays)).toFixed(1)}枠`
+        sub1: `最長連続 ${st.maxStreak}日 / 配信日平均 ${(st.count / Math.max(1, st.activeDays)).toFixed(1)}枠`
       },
       {
-        label: '最も長く配信した日',
+        label: '最長配信日',
         color: KPI_LABEL_COLORS.rose,
         parts: bestDay
           ? [{ num: `${String(bestDay.month).padStart(2, '0')}/${String(bestDay.day).padStart(2, '0')}`, unit: `(${bestDay.dow})` }]
-          : [{ num: '-', unit: '' }],
-        sub1: bestDay ? `1日合計 ${formatHoursJa(bestDay.totalSeconds)}（計${bestDay.count}枠）` : '-',
-        sub2: bestDay && bestDay.streams[0] ? truncText(ctx, bestDay.streams[0].title, 140) : ''
+          : [{ num: '-', unit: '' }]
       }
     ];
-    drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
+    const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
     // 配信タブの「枠の長さ」と同一区分＆「短め(水色) → 緑 → 黄 → 長め(赤)」グラデーション配色で統一
@@ -3005,7 +3018,7 @@
     const tW3 = contentW - tW1 - tW2 - colGap * 2;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tW1, h: topH }, {
-      title: '月別 配信回数',
+      title: '月別回数',
       summaryPill: st.officialCountSummaryPill,
       series: durSeriesCnt,
       legendOrder: durSeriesCnt,
@@ -3015,7 +3028,7 @@
     }, pal, isDark);
 
     drawMonthlyBarChart(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, {
-      title: '月別 配信時間 (h)',
+      title: '月別時間 (h)',
       summaryPill: st.officialHoursSummaryPill,
       series: durSeriesHrs,
       legendOrder: durSeriesHrs,
@@ -3115,7 +3128,7 @@
     drawMultiColumnItemGrid(
       ctx,
       { x: padX + bW1 + colGap, y: shortBoxY, w: bW2, h: shortBoxH },
-      `年間 最短配信 TOP${dispShortN}`,
+      `最短配信 TOP${dispShortN}`,
       `上位${dispShortN}枠`,
       shortestTopItems,
       {
@@ -3143,7 +3156,7 @@
       thumbPos: s.thumbPos
     }));
     const dispLongN = topLongSlice.length || 8;
-    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + bW2 + colGap * 2, y: botY, w: bW3, h: botH }, `年間 長時間配信 TOP${dispLongN}`, `上位${dispLongN}枠`, topStreamItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + bW2 + colGap * 2, y: botY, w: bW3, h: botH }, `長時間配信 TOP${dispLongN}`, `上位${dispLongN}枠`, topStreamItems, {
       cols: 1,
       withThumb: true,
       fixedThumbH: refThumbH,
@@ -3236,7 +3249,7 @@
         marker: 'star',
         dividerBefore: true,
         color: '#d97706',
-        label: 'LIVE初披露曲',
+        label: '初披露曲',
         textColor: isDark ? '#fcd34d' : '#b45309',
         boldText: true
       }] : [])
@@ -3244,7 +3257,7 @@
 
     const headH = drawSectionHeader(
       ctx, x, y, w,
-      'LIVE公演別 セットリスト一覧',
+      '公演別セットリスト',
       `全${n}公演`,
       '',
       pal, isDark,
@@ -3410,56 +3423,48 @@
   }
 
   function renderSingingStreamAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
-    const { padX, contentW, bodyTop, bodyH } = frame;
+    const { padX, contentW } = frame;
     const sl = ds.singingStream;
     const maxSongSess = sl.sessions.reduce((best, cur) => (!best || cur.songCount > best.songCount ? cur : best), null);
     const avgPerSess = sl.sessionCount > 0 ? (sl.rowsCount / sl.sessionCount).toFixed(1) : '0.0';
     const debutPct = sl.uniqueCount > 0 ? Math.round((sl.debutCount / sl.uniqueCount) * 100) : 0;
     const sumArr = arr => (arr || []).reduce((a, b) => a + b, 0);
-    const utaSessCnt = sl.sessions.filter(s => s.bucket === '歌枠').length;
-    const karaSessCnt = sl.sessions.filter(s => s.bucket === 'カラオケ').length;
     const utaSongCnt = sumArr(sl.monthlySongsByBucket['歌枠']);
     const karaSongCnt = sumArr(sl.monthlySongsByBucket['カラオケ']);
 
     const kpis = [
       {
-        label: '歌枠・カラオケ回数',
+        label: '実施回数',
         color: KPI_LABEL_COLORS.amber,
-        topBadge: `計${sl.rowsCount}曲`,
         parts: [{ num: String(sl.sessionCount), unit: '回' }],
-        sub1: `月平均 ${(sl.sessionCount / (ds.monthsDiv || ds.endMonth)).toFixed(1)}回 / 約${sl.sessionCount ? (ds.calDays / sl.sessionCount).toFixed(1) : '-'}日に1回`,
-        sub2: `歌枠 ${utaSessCnt}回 / カラオケ ${karaSessCnt}回`
+        sub1: sl.sessionCount > 0 ? `約${(ds.calDays / sl.sessionCount).toFixed(1)}日に1回` : ''
       },
       {
-        label: '総歌唱曲数（延べ）',
+        label: '総歌唱曲数',
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(sl.rowsCount), unit: '曲' }],
-        sub1: `月平均 ${(sl.rowsCount / (ds.monthsDiv || ds.endMonth)).toFixed(1)}曲`,
-        sub2: `歌枠 ${utaSongCnt}曲 / カラオケ ${karaSongCnt}曲`
+        sub1: `月平均 ${(sl.rowsCount / (ds.monthsDiv || ds.endMonth)).toFixed(1)}曲（歌枠 ${utaSongCnt} / カラオケ ${karaSongCnt}）`
       },
       {
-        label: 'ユニーク楽曲数',
+        label: 'ユニーク曲数',
         color: KPI_LABEL_COLORS.indigo,
         parts: [{ num: String(sl.uniqueCount), unit: '曲' }],
-        sub1: `平均リピート ${sl.uniqueCount ? (sl.rowsCount / sl.uniqueCount).toFixed(2) : '0'}回`,
-        sub2: '重複を除いた年間歌唱曲数'
+        sub1: `平均リピート ${sl.uniqueCount ? (sl.rowsCount / sl.uniqueCount).toFixed(2) : '0'}回`
       },
       {
-        label: '歌枠 初披露楽曲',
+        label: '初披露曲数',
         color: KPI_LABEL_COLORS.rose,
         parts: [{ num: String(sl.debutCount), unit: '曲' }],
-        sub1: `年間レパートリーの ${debutPct}%`,
-        sub2: '過去年から初めて歌った楽曲数'
+        sub1: `レパートリーの ${debutPct}%`
       },
       {
-        label: '1枠あたり平均曲数',
+        label: '1枠平均曲数',
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: avgPerSess, unit: '曲' }],
-        sub1: `全${sl.sessionCount}枠の平均歌唱曲数`,
-        sub2: maxSongSess ? `1枠最多 ${maxSongSess.songCount}曲 (${maxSongSess.dateOnly.slice(5)})` : ''
+        sub1: maxSongSess ? `1枠最多 ${maxSongSess.songCount}曲 (${maxSongSess.dateOnly.slice(5)})` : ''
       }
     ];
-    drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
+    const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
     const colUtawaku = resolveTabSyncedSetlistBucketColor('歌枠', isDark);
@@ -3469,7 +3474,6 @@
       { label: 'カラオケ', color: colKaraoke, values: sl.monthlySessByBucket['カラオケ'] }
     ];
 
-    // 上段：左＝月別 歌枠数 ／ 右＝最多歌唱曲ランキング（3列スリム表示：順位・タイトル・回数）
     const topH = Math.round(bodyH * 0.33);
     const midDivY = bodyTop + topH + 5.0;
     const botY = midDivY + 6.5;
@@ -3478,7 +3482,7 @@
     const tWRight = contentW - tWLeft - colGap;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tWLeft, h: topH }, {
-      title: '月別 歌枠数',
+      title: '月別回数',
       series: sessSeries,
       legendOrder: sessSeries,
       endMonth: ds.endMonth,
@@ -3528,13 +3532,11 @@
   }
 
   function renderSingingLiveAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
-    const { padX, contentW, bodyTop, bodyH } = frame;
+    const { padX, contentW } = frame;
     const sl = ds.singingLive;
+    const maxLiveSess = sl.sessions.reduce((best, cur) => (!best || cur.songCount > best.songCount ? cur : best), null);
     const avgPerSess = sl.sessionCount > 0 ? (sl.rowsCount / sl.sessionCount).toFixed(1) : '0.0';
     const sumArr = arr => (arr || []).reduce((a, b) => a + b, 0);
-    const soloSessCnt = sl.sessions.filter(s => s.bucket === 'LIVE(solo)').length;
-    const compSessCnt = sl.sessions.filter(s => s.bucket === 'LIVE(Comp)').length;
-    const guestSessCnt = sl.sessions.filter(s => s.bucket === 'LIVE(Guest)').length;
 
     const soloSongCnt = sumArr(sl.monthlySongsByBucket['LIVE(solo)']);
     const compSongCnt = sumArr(sl.monthlySongsByBucket['LIVE(Comp)']);
@@ -3542,43 +3544,36 @@
 
     const kpis = [
       {
-        label: '年間 LIVE公演数',
+        label: '公演数',
         color: KPI_LABEL_COLORS.violet,
-        topBadge: `計${sl.rowsCount}曲`,
-        parts: [{ num: String(sl.sessionCount), unit: '公演' }],
-        sub1: `solo ${soloSessCnt} / Comp ${compSessCnt} / Guest ${guestSessCnt}`,
-        sub2: 'セットリスト登録済みのLIVE公演'
+        parts: [{ num: String(sl.sessionCount), unit: '公演' }]
       },
       {
-        label: 'LIVE総披露曲数',
+        label: '総披露曲数',
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: String(sl.rowsCount), unit: '曲' }],
-        sub1: `solo ${soloSongCnt}曲 / Comp・Guest ${compSongCnt + guestSongCnt}曲`,
-        sub2: `月平均 ${(sl.rowsCount / (ds.monthsDiv || ds.endMonth)).toFixed(1)}曲`
+        sub1: `solo ${soloSongCnt}曲 / Comp・Guest ${compSongCnt + guestSongCnt}曲`
       },
       {
-        label: 'LIVEユニーク楽曲数',
+        label: 'ユニーク曲数',
         color: KPI_LABEL_COLORS.indigo,
         parts: [{ num: String(sl.uniqueCount), unit: '曲' }],
-        sub1: `平均披露 ${sl.uniqueCount ? (sl.rowsCount / sl.uniqueCount).toFixed(2) : '0'}回`,
-        sub2: '重複を除いたLIVE披露曲数'
+        sub1: `平均披露 ${sl.uniqueCount ? (sl.rowsCount / sl.uniqueCount).toFixed(2) : '0'}回`
       },
       {
-        label: 'LIVE初披露楽曲',
+        label: '初披露曲数',
         color: KPI_LABEL_COLORS.amber,
         parts: [{ num: String(sl.debutCount), unit: '曲' }],
-        sub1: `当年LIVEレパートリーの ${sl.uniqueCount ? Math.round((sl.debutCount / sl.uniqueCount) * 100) : 0}%`,
-        sub2: '過去LIVEから初めて披露した楽曲'
+        sub1: `レパートリーの ${sl.uniqueCount ? Math.round((sl.debutCount / sl.uniqueCount) * 100) : 0}%`
       },
       {
-        label: '1公演あたり平均曲数',
+        label: '1公演平均曲数',
         color: KPI_LABEL_COLORS.teal,
         parts: [{ num: avgPerSess, unit: '曲' }],
-        sub1: sl.collabRanked.length ? `LIVE共演歌唱 ${sl.collabRanked.length}名` : 'ソロ歌唱中心',
-        sub2: sl.collabRanked[0] ? `最多共演: ${sl.collabRanked[0].name} (${sl.collabRanked[0].count}曲)` : `全${sl.sessionCount}公演平均`
+        sub1: maxLiveSess ? `1公演最多 ${maxLiveSess.songCount}曲 (${maxLiveSess.dateOnly.slice(5)})` : ''
       }
     ];
-    drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
+    const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
     const sessSeries = [
@@ -3587,7 +3582,6 @@
       { label: 'Guest', color: resolveTabSyncedSetlistBucketColor('LIVE(Guest)', isDark), values: sl.monthlySessByBucket['LIVE(Guest)'] }
     ];
 
-    // 上段：左＝月別 LIVE公演数 ／ 右＝年間 LIVE最多披露曲ランキング（3列スリム表示＋初披露マーク付き）
     const topH = Math.round(bodyH * 0.295);
     const midDivY = bodyTop + topH + 4.8;
     const botY = midDivY + 5.8;
@@ -3596,7 +3590,7 @@
     const tWRight = contentW - tWLeft - colGap;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tWLeft, h: topH }, {
-      title: '月別 LIVE公演数',
+      title: '月別公演数',
       series: sessSeries,
       legendOrder: sessSeries,
       endMonth: ds.endMonth,
@@ -3608,7 +3602,7 @@
     drawCompactPlainRankingGrid(
       ctx,
       { x: padX + tWLeft + colGap, y: bodyTop, w: tWRight, h: topH },
-      '年間 LIVE最多披露曲ランキング',
+      '最多披露曲ランキング',
       sl.uniqueCount,
       sl.uniqueSongs,
       { cols: 3, showDebutBadge: true, emptyText: 'この年のLIVE記録はありません' },
@@ -3624,51 +3618,44 @@
   }
 
   function renderEventAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
-    const { padX, contentW, bodyTop, bodyH } = frame;
+    const { padX, contentW } = frame;
     const ev = ds.event;
 
     const liveCnt = ev.items.filter(e => /live|ライブ|ワンマン|ツアー|対バン|フェス/i.test(e.type)).length;
     const relEvCnt = ev.items.filter(e => /リリイベ|リリース/i.test(e.type)).length;
     const otherEvCnt = Math.max(0, ev.count - liveCnt - relEvCnt);
+    const collabEvCnt = ev.items.filter(e => Array.isArray(e.partners) && e.partners.length > 0).length;
 
     const kpis = [
       {
-        label: 'イベント',
+        label: '出演総数',
         color: KPI_LABEL_COLORS.rose,
         parts: [{ num: String(ev.count), unit: '回' }],
-        sub1: `月平均 ${(ev.count / (ds.monthsDiv || ds.endMonth)).toFixed(1)}回`,
-        sub2: ev.typeRanked.slice(0, 3).map(t => `${t.name} ${t.count}`).join(' / ') || '年間イベント出演'
+        sub1: ev.count > 0 ? `約${(ds.calDays / ev.count).toFixed(1)}日に1回` : ''
       },
       {
         label: 'LIVE公演',
         color: '#b54968',
-        parts: [{ num: String(liveCnt), unit: '公演' }],
-        sub1: 'ワンマン・ツアー・主催・ゲスト出演',
-        sub2: ev.count > 0 ? `全イベントの ${Math.round((liveCnt / ev.count) * 100)}%` : '-'
+        parts: [{ num: String(liveCnt), unit: '公演' }]
       },
       {
         label: 'リリースイベント',
         color: KPI_LABEL_COLORS.amber,
-        parts: [{ num: String(relEvCnt), unit: '回' }],
-        sub1: 'アルバム・シングル連動イベント',
-        sub2: ev.count > 0 ? `全イベントの ${Math.round((relEvCnt / ev.count) * 100)}%` : '-'
+        parts: [{ num: String(relEvCnt), unit: '回' }]
       },
       {
-        label: '特典会・ファンミ・他',
+        label: '特典会・他',
         color: KPI_LABEL_COLORS.blue,
-        parts: [{ num: String(otherEvCnt), unit: '回' }],
-        sub1: 'お話し会・特典会・ファンミ等',
-        sub2: ev.count > 0 ? `全イベントの ${Math.round((otherEvCnt / ev.count) * 100)}%` : '-'
+        parts: [{ num: String(otherEvCnt), unit: '回' }]
       },
       {
-        label: 'イベント共演活動者',
+        label: '共演活動者',
         color: KPI_LABEL_COLORS.teal,
         parts: [{ num: String(ev.collabRanked.length), unit: '名' }],
-        sub1: ev.collabRanked[0] ? `最多共演: ${ev.collabRanked[0].name} (${ev.collabRanked[0].count}回)` : '単独イベント中心',
-        sub2: ev.collabRanked.slice(1, 3).map(c => `${c.name}(${c.count})`).join(' / ') || '共演イベント集計'
+        sub1: collabEvCnt > 0 ? `共演イベント ${collabEvCnt}回` : ''
       }
     ];
-    drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
+    const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
     const evDonut = ev.typeRanked.map(t => ({
@@ -3682,7 +3669,7 @@
       values: ev.monthlyByType[t.name] || Array(12).fill(0)
     }));
 
-    const topH = Math.round(bodyH * 0.36);
+    const topH = Math.round(bodyH * 0.355);
     const midDivY = bodyTop + topH + 5.0;
     const botY = midDivY + 6.5;
     const botH = bodyTop + bodyH - botY;
@@ -3691,18 +3678,18 @@
     const tW3 = contentW - tW1 - tW2 - colGap * 2;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tW1, h: topH }, {
-      title: '月別 イベント推移',
+      title: '月別推移',
       series: evBarSeries,
       legendOrder: evBarSeries,
       endMonth: ds.endMonth,
       monthsDiv: ds.monthsDiv,
-      showAvg,
+      showAvg: false,
       unit: '回'
     }, pal, isDark);
 
     drawDonutBreakdown(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, '種別内訳', `全${ev.count}回`, evDonut, '全公演', `${ev.count}回`, pal, isDark);
 
-    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '主な共演活動者 TOP', `${ev.collabRanked.length}名`, ev.collabRanked.slice(0, 5).map(c => ({
+    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '共演活動者 TOP', `${ev.collabRanked.length}名`, ev.collabRanked.slice(0, 5).map(c => ({
       label: c.name, value: c.count, valueText: `${c.count}回`, color: '#d65872'
     })), { accentHex: '#d65872', compact: true, emptyText: '単独公演・特典会のみ' }, pal, isDark);
 
@@ -3724,11 +3711,11 @@
       thumbSrc: e.thumbSrc,
       thumbPos: e.thumbPos
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 イベント・LIVE出演 全件タイムライン', `全${ev.count}件`, evListItems, { cols, withThumb: true, accentHex: '#d65872' }, pal, isDark);
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, 'イベント一覧', `全${ev.count}件`, evListItems, { cols, withThumb: true, accentHex: '#d65872' }, pal, isDark);
   }
 
   function renderFullVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
-    const { padX, contentW, bodyTop, bodyH } = frame;
+    const { padX, contentW } = frame;
     const fv = ds.full;
 
     const soloCnt = fv.items.filter(v => /^solo$/i.test(v.type)).length;
@@ -3746,51 +3733,32 @@
 
     const kpis = [
       {
-        label: 'Full動画',
+        label: '投稿本数',
         color: KPI_LABEL_COLORS.purple,
-        parts: [{ num: String(fv.count), unit: '本' }],
-        sub1: `月平均 ${(fv.count / (ds.monthsDiv || ds.endMonth)).toFixed(1)}本 / 約${paceDays}日に1本`,
-        sub2: [
-          `Solo ${soloCnt}`,
-          `Collab ${colCnt}`,
-          origCnt ? `Orig ${origCnt}` : '',
-          liveActCnt ? `LiveAction ${liveActCnt}` : ''
-        ].filter(Boolean).join(' / ')
+        parts: [{ num: String(fv.count), unit: '本' }]
       },
       {
         label: '投稿ペース',
         color: KPI_LABEL_COLORS.indigo,
-        parts: fv.count > 0 ? [{ num: paceDays, unit: '日に1本' }] : [{ num: '-', unit: '' }],
-        sub1: `月平均 ${(fv.count / (ds.monthsDiv || ds.endMonth)).toFixed(2)}本ペース`,
-        sub2: `期間全 ${ds.calDays}日間の平均間隔`
+        parts: fv.count > 0 ? [{ num: paceDays, unit: '日に1本' }] : [{ num: '-', unit: '' }]
       },
       {
-        label: 'Solo（歌ってみた）',
+        label: 'Solo',
         color: KPI_LABEL_COLORS.violet,
-        parts: [{ num: String(soloCnt), unit: '本' }],
-        sub1: `全体の ${fv.count ? Math.round((soloCnt / fv.count) * 100) : 0}%`,
-        sub2: 'ソロ歌唱フル動画'
+        parts: [{ num: String(soloCnt), unit: '本' }]
       },
       {
-        label: 'Collab（コラボ歌唱）',
+        label: 'Collab',
         color: KPI_LABEL_COLORS.blue,
-        parts: [{ num: String(colCnt), unit: '本' }],
-        sub1: `共演ボーカル ${fv.collabRanked.length}名`,
-        sub2: fv.collabRanked[0] ? `最多共演: ${fv.collabRanked[0].name} (${fv.collabRanked[0].count}本)` : 'コラボ歌唱動画'
+        parts: [{ num: String(colCnt), unit: '本' }]
       },
       {
-        label: 'Original・Live Action他',
+        label: otherCnt > 0 ? 'Original・他' : 'Original・実写',
         color: liveActCnt > origCnt ? KPI_LABEL_COLORS.teal : KPI_LABEL_COLORS.rose,
-        parts: [{ num: String(origCnt + liveActCnt + otherCnt), unit: '本' }],
-        sub1: [
-          `Original ${origCnt}本`,
-          liveActCnt > 0 ? `Live Action ${liveActCnt}本` : '',
-          otherCnt > 0 ? `他 ${otherCnt}本` : ''
-        ].filter(Boolean).join(' / '),
-        sub2: 'オリジナル楽曲・実写MV'
+        parts: [{ num: String(origCnt + liveActCnt + otherCnt), unit: '本' }]
       }
     ];
-    drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
+    const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
     const fvDonut = [
@@ -3817,7 +3785,7 @@
     const tW3 = contentW - tW1 - tW2 - colGap * 2;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tW1, h: topH }, {
-      title: '月別 Full投稿数',
+      title: '月別投稿数',
       series: fvBarSeries,
       legendOrder: fvBarSeries,
       endMonth: ds.endMonth,
@@ -3826,7 +3794,7 @@
       unit: '本'
     }, pal, isDark);
 
-    drawDonutBreakdown(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, '種別比率', `全${fv.count}本`, fvDonut, '全投稿', `${fv.count}本`, pal, isDark);
+    drawDonutBreakdown(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, '種別内訳', `全${fv.count}本`, fvDonut, '全投稿', `${fv.count}本`, pal, isDark);
 
     const collabTopRows = fv.collabRanked.slice(0, 7).map(c => ({
       label: c.name,
@@ -3834,7 +3802,7 @@
       valueText: `${c.count}本`,
       color: ORIG_BAR_COLORS.collabBlue
     }));
-    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '主な共演ボーカル TOP', `${fv.collabRanked.length}名`, collabTopRows, {
+    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '共演ボーカル TOP', `${fv.collabRanked.length}名`, collabTopRows, {
       accentHex: ORIG_BAR_COLORS.collabBlue,
       compact: true,
       emptyText: 'コラボ歌唱動画はありません'
@@ -3865,7 +3833,7 @@
       ...(liveActCnt > 0 ? [{ color: colLiveAct, label: 'Live Action' }] : []),
       ...(otherCnt > 0 ? [{ color: colOther, label: 'その他' }] : [])
     ];
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Full動画 全投稿リスト', `全${fv.count}本`, fullItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '投稿一覧', `全${fv.count}本`, fullItems, {
       cols,
       withThumb: showFullThumbs,
       dotLegend: fullDotLegend,
@@ -3875,48 +3843,38 @@
   }
 
   function renderShortVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
-    const { padX, contentW, bodyTop, bodyH } = frame;
+    const { padX, contentW } = frame;
     const sv = ds.short;
     const paceDays = sv.count > 0 ? (ds.calDays / sv.count).toFixed(1) : '-';
 
     const kpis = [
       {
-        label: 'Short動画',
+        label: '投稿本数',
         color: KPI_LABEL_COLORS.blue,
-        parts: [{ num: String(sv.count), unit: '本' }],
-        sub1: `月平均 ${(sv.count / (ds.monthsDiv || ds.endMonth)).toFixed(1)}本 / 約${paceDays}日に1本`,
-        sub2: `Shortのみ ${sv.onlyCount} / Full関連 ${sv.fullRelCount}`
+        parts: [{ num: String(sv.count), unit: '本' }]
       },
       {
         label: '投稿ペース',
         color: KPI_LABEL_COLORS.indigo,
-        parts: sv.count > 0 ? [{ num: paceDays, unit: '日に1本' }] : [{ num: '-', unit: '' }],
-        sub1: `月平均 ${(sv.count / (ds.monthsDiv || ds.endMonth)).toFixed(2)}本ペース`,
-        sub2: `期間全 ${ds.calDays}日間の平均間隔`
+        parts: sv.count > 0 ? [{ num: paceDays, unit: '日に1本' }] : [{ num: '-', unit: '' }]
       },
       {
-        label: 'Shortのみ（単独歌唱）',
+        label: 'Shortのみ',
         color: KPI_LABEL_COLORS.purple,
-        parts: [{ num: String(sv.onlyCount), unit: '本' }],
-        sub1: `全体の ${sv.count ? Math.round((sv.onlyCount / sv.count) * 100) : 0}%`,
-        sub2: 'Short単独で公開した歌唱動画'
+        parts: [{ num: String(sv.onlyCount), unit: '本' }]
       },
       {
-        label: 'Full関連（MV連動）',
+        label: 'Full関連',
         color: '#4e8ec4',
-        parts: [{ num: String(sv.fullRelCount), unit: '本' }],
-        sub1: `全体の ${sv.count ? Math.round((sv.fullRelCount / sv.count) * 100) : 0}%`,
-        sub2: 'Full動画連動のShort動画'
+        parts: [{ num: String(sv.fullRelCount), unit: '本' }]
       },
       {
-        label: '原曲アーティスト数',
+        label: '原曲アーティスト',
         color: KPI_LABEL_COLORS.rose,
-        parts: [{ num: String(sv.composerRanked.length), unit: '組' }],
-        sub1: sv.composerRanked[0] ? `最多: ${sv.composerRanked[0].name} (${sv.composerRanked[0].count}本)` : '-',
-        sub2: sv.composerRanked.slice(1, 3).map(c => `${c.name}(${c.count})`).join(' / ') || '原曲Music集計'
+        parts: [{ num: String(sv.composerRanked.length), unit: '組' }]
       }
     ];
-    drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
+    const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
     const colShortOnly = isDark ? '#b064e8' : ORIG_BAR_COLORS.shortOnly;
@@ -3941,7 +3899,7 @@
     const tW3 = contentW - tW1 - tW2 - colGap * 2;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tW1, h: topH }, {
-      title: '月別 Short投稿数',
+      title: '月別投稿数',
       series: svBarSeries,
       legendOrder: svBarSeries,
       endMonth: ds.endMonth,
@@ -3952,7 +3910,7 @@
 
     drawDonutBreakdown(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, '分類内訳', `全${sv.count}本`, svDonut, '全投稿', `${sv.count}本`, pal, isDark);
 
-    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, 'Short Music TOP', `${sv.composerRanked.length}組`, sv.composerRanked.slice(0, 5).map(c => ({
+    drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, 'Music TOP', `${sv.composerRanked.length}組`, sv.composerRanked.slice(0, 5).map(c => ({
       label: c.name, value: c.count, valueText: `${c.count}本`, color: colFullRel
     })), { accentHex: colFullRel, compact: true }, pal, isDark);
 
@@ -3988,7 +3946,7 @@
       ? `集計${sv.count}本＋集計外${exclCnt}本`
       : `全${sv.count}本`;
 
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Short動画 全投稿リスト', shortListPill, shortItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '投稿一覧', shortListPill, shortItems, {
       cols,
       withThumb: showShortThumbs,
       minRowH: showShortThumbs ? 26.0 : (totalListCnt > 84 ? 11.0 : (cols >= 5 ? 11.8 : 13.8)),
@@ -3999,40 +3957,35 @@
   }
 
   function renderOtherAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
-    const { padX, contentW, bodyTop, bodyH } = frame;
+    const { padX, contentW } = frame;
     const ot = ds.other;
 
     const kpis = [
       {
-        label: 'Release（作品数）',
+        label: 'Release',
         color: '#b870c8',
         parts: [{ num: String(ot.releaseCount), unit: '作' }],
-        sub1: ot.relTotalAllTracks !== ot.relTotalSungTracks ? `歌唱 ${ot.relTotalSungTracks}曲 (全${ot.relTotalAllTracks}曲)` : `収録計 ${ot.relTotalSungTracks}曲`,
-        sub2: ot.relTypeRanked.map(r => `${r.name} ${r.count}`).join(' / ') || 'リリース作品集計'
+        sub1: ot.relTypeRanked.map(r => `${r.name} ${r.count}`).join(' / ')
       },
       {
-        label: '収録曲 配信形態内訳',
+        label: '収録曲数',
         color: KPI_LABEL_COLORS.teal,
         parts: [{ num: String(ot.relTotalSungTracks), unit: '曲' }],
-        sub1: `デジタル配信 ${ot.relDigitalTracks}曲`,
-        sub2: `CD限定収録 ${ot.relCdOnlyTracks}曲`
+        sub1: ot.relTotalSungTracks > 0 ? `デジタル ${ot.relDigitalTracks}曲 / CD限定 ${ot.relCdOnlyTracks}曲` : ''
       },
       {
-        label: 'Youtube（サブ・外部等）',
+        label: 'Youtube',
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: String(ot.youtubeCount), unit: '本' }],
-        sub1: ot.ytChRanked.slice(0, 2).map(c => `${c.name} ${c.count}`).join(' / ') || '該当なし',
-        sub2: ot.ytChRanked.slice(2, 4).map(c => `${c.name} ${c.count}`).join(' / ') || 'サブ・グループ・外部出演'
+        sub1: ot.ytChRanked.slice(0, 3).map(c => `${c.name} ${c.count}`).join(' / ')
       },
       {
-        label: 'Record・記念・備考',
+        label: '記念・備考',
         color: KPI_LABEL_COLORS.amber,
-        parts: [{ num: String(ot.recordCount), unit: '件' }],
-        sub1: ot.records[0] ? truncText(ctx, ot.records[0].title, 155) : '節目・グッズ・開設記録',
-        sub2: ot.records[1] ? truncText(ctx, ot.records[1].title, 155) : ''
+        parts: [{ num: String(ot.recordCount), unit: '件' }]
       }
     ];
-    drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
+    const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
     // 棒グラフからは備考を除外し、Release と Youtube の月別推移のみを描画（円グラフも廃止）
@@ -4050,7 +4003,7 @@
     const rightW = contentW - leftW - colGap;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: leftW, h: topH }, {
-      title: '月別 Release・Youtube推移',
+      title: '月別推移',
       series: otBarSeries,
       legendOrder: otBarSeries,
       endMonth: ds.endMonth,
@@ -4065,7 +4018,7 @@
       title: r.title,
       rightText: r.note
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX + leftW + colGap, y: bodyTop, w: rightW, h: topH }, 'Record・記念・備考', `全${ot.recordCount}件`, recTopItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX + leftW + colGap, y: bodyTop, w: rightW, h: topH }, '記念・備考', `全${ot.recordCount}件`, recTopItems, {
       cols: ot.recordCount >= 6 ? 2 : 1,
       maxRowH: 24,
       accentHex: '#d4864a',
@@ -4085,7 +4038,7 @@
       thumbSrc: r.thumbSrc,
       thumbPos: r.thumbPos
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: leftW, h: botH }, '年間 Release 一覧', `全${ot.releaseCount}作`, relItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: leftW, h: botH }, 'Release一覧', `全${ot.releaseCount}作`, relItems, {
       cols: ot.releaseCount > 6 ? 2 : 1,
       withThumb: true,
       squareThumb: true,
@@ -4104,7 +4057,7 @@
       thumbPos: v.thumbPos
     }));
     const showYtThumbs = ot.youtubeCount > 0 && ot.youtubeCount <= YOUTUBE_THUMB_MAX_ITEMS;
-    drawMultiColumnItemGrid(ctx, { x: padX + leftW + colGap, y: botY, w: rightW, h: botH }, '年間 Youtube（サブ・グループ・外部出演）一覧', `全${ot.youtubeCount}本`, ytItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX + leftW + colGap, y: botY, w: rightW, h: botH }, 'Youtube一覧', `全${ot.youtubeCount}本`, ytItems, {
       cols: showYtThumbs ? (ot.youtubeCount > 8 ? 2 : 1) : (ot.youtubeCount > 14 ? 2 : 1),
       withThumb: showYtThumbs,
       accentHex: '#4e8ec4',
@@ -4185,7 +4138,7 @@
 
     drawSimpleReportHeader(ctx, widthPt, headerHPt, padX, ds.year, ds.endMonth, def.bracketTitle, pal, isDark);
 
-    const frame = { widthPt, heightPt, headerHPt, padX, contentW, kpiY, kpiH, bodyTop, bodyH };
+    const frame = { widthPt, heightPt, headerHPt, padX, padBot, contentW, kpiY, kpiH, bodyTop, bodyH };
     if (sheetKey === 'streaming') renderStreamingAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
     else if (sheetKey === 'singing_stream') renderSingingStreamAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
     else if (sheetKey === 'singing_live') renderSingingLiveAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
@@ -4809,11 +4762,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v217AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v218AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v217AnnualHooked = true;
+      wrapped.__v218AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
