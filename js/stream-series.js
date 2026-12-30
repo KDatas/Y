@@ -2539,6 +2539,12 @@ function clearAllSetlistTypeOptions() {
     if (typeof FIXED_SETLIST_TYPE_COLORS === 'object' && FIXED_SETLIST_TYPE_COLORS) {
       Object.assign(FIXED_SETLIST_TYPE_COLORS, dark ? CALM_SETLIST_TYPE_COLORS_DARK : CALM_SETLIST_TYPE_COLORS_LIGHT);
     }
+    if (typeof FIXED_YOUTUBE_CHANNEL_COLORS === 'object' && FIXED_YOUTUBE_CHANNEL_COLORS) {
+      Object.assign(FIXED_YOUTUBE_CHANNEL_COLORS, dark ? UNIFIED_YOUTUBE_CH_COLORS_DARK : UNIFIED_YOUTUBE_CH_COLORS_LIGHT);
+    }
+    if (typeof FIXED_RELEASE_TYPE_COLORS === 'object' && FIXED_RELEASE_TYPE_COLORS) {
+      Object.assign(FIXED_RELEASE_TYPE_COLORS, dark ? UNIFIED_RELEASE_TYPE_COLORS_DARK : UNIFIED_RELEASE_TYPE_COLORS_LIGHT);
+    }
   }
 
   syncFixedStreamCatGlobalMap();
@@ -2573,6 +2579,76 @@ function clearAllSetlistTypeOptions() {
     fullRelDark:    '#678ed2'
   };
 
+  // クレジット別（Music/Illust/Movie/MIX）・Short Music・コラボ内訳等の多項目グラフ用16色ソフトハーモニーパレット
+  const MULTI_SLICE_HARMONY_LIGHT = [
+    '#a47ce0', '#72b8d6', '#6fb894', '#e6b368',
+    '#e27b90', '#799fe0', '#9ec082', '#e49670',
+    '#8588de', '#6ebbb4', '#dbbd78', '#e282b8',
+    '#86a8d8', '#82c2a6', '#be88ca', '#e07c76'
+  ];
+  const MULTI_SLICE_HARMONY_DARK = [
+    '#986ed6', '#5ba4c4', '#55a37e', '#d6a052',
+    '#d46880', '#678ed2', '#86aa6a', '#d2825b',
+    '#767ad0', '#52a29b', '#c6a862', '#d470aa',
+    '#6e92c4', '#64a88c', '#ae76bc', '#cc6862'
+  ];
+
+  // 時間帯別（朝・昼・夕方・夜・深夜）統一ソフトパレット
+  const CALM_TIME_OF_DAY_COLORS_LIGHT = {
+    '朝':   '#e8be6b',
+    '昼':   '#e6956e',
+    '夕方': '#e27b90',
+    '夜':   '#a47ce0',
+    '深夜': '#799fe0'
+  };
+  const CALM_TIME_OF_DAY_COLORS_DARK = {
+    '朝':   '#d6a854',
+    '昼':   '#d2825b',
+    '夕方': '#d46880',
+    '夜':   '#986ed6',
+    '深夜': '#678ed2'
+  };
+
+  // Youtubeチャンネル別 固定カラー（同じチャンネルは常に同じ色・外部チャンネルもチャンネル名ハッシュで一意固定）
+  const UNIFIED_YOUTUBE_CH_COLORS_LIGHT = {
+    '雪見サブ':     '#799fe0',
+    'モノパレ':     '#a47ce0',
+    'モノパレサブ': '#72b8d6',
+    '雪見':         '#e27b90',
+    '外部':         '#6fb894',
+    '外部出演':     '#6fb894',
+    'その他':       '#6fb894'
+  };
+  const UNIFIED_YOUTUBE_CH_COLORS_DARK = {
+    '雪見サブ':     '#678ed2',
+    'モノパレ':     '#986ed6',
+    'モノパレサブ': '#5ba4c4',
+    '雪見':         '#d46880',
+    '外部':         '#55a37e',
+    '外部出演':     '#55a37e',
+    'その他':       '#55a37e'
+  };
+  const EXTERNAL_YT_CH_POOL_LIGHT = ['#6fb894', '#e6b368', '#6ebbb4', '#e49670', '#8588de', '#be88ca', '#9ec082', '#e282b8'];
+  const EXTERNAL_YT_CH_POOL_DARK  = ['#55a37e', '#d6a052', '#52a29b', '#d2825b', '#767ad0', '#ae76bc', '#86aa6a', '#d470aa'];
+
+  // Release種別 固定カラー
+  const UNIFIED_RELEASE_TYPE_COLORS_LIGHT = {
+    'Single': '#a47ce0',
+    'Album':  '#be88ca',
+    'EP':     '#e27b90',
+    'Mini':   '#e27b90',
+    '参加':   '#72b8d6',
+    'その他': '#6fb894'
+  };
+  const UNIFIED_RELEASE_TYPE_COLORS_DARK = {
+    'Single': '#986ed6',
+    'Album':  '#ae76bc',
+    'EP':     '#d46880',
+    'Mini':   '#d46880',
+    '参加':   '#5ba4c4',
+    'その他': '#55a37e'
+  };
+
   // 枠の長さ 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）：彩度を抑えて目に優しく落ち着いたソフトグラデーション
   const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#8bc3da', '#769bcb', '#6eb090', '#9ec082', '#dbbd78', '#d89872', '#d47685'];
   const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#75aec6', '#5f87ba', '#549979', '#86aa6a', '#c6a862', '#c4845e', '#c06474'];
@@ -2587,10 +2663,22 @@ function clearAllSetlistTypeOptions() {
       ...Object.values(DISTINCT_STREAM_CAT_COLORS_DARK),
       ...Object.values(CALM_FULL_VIDEO_COLORS),
       ...Object.values(CALM_SHORT_CAT_COLORS),
+      ...MULTI_SLICE_HARMONY_LIGHT,
+      ...MULTI_SLICE_HARMONY_DARK,
+      ...Object.values(CALM_TIME_OF_DAY_COLORS_LIGHT),
+      ...Object.values(CALM_TIME_OF_DAY_COLORS_DARK),
+      ...Object.values(UNIFIED_YOUTUBE_CH_COLORS_LIGHT),
+      ...Object.values(UNIFIED_YOUTUBE_CH_COLORS_DARK),
+      ...EXTERNAL_YT_CH_POOL_LIGHT,
+      ...EXTERNAL_YT_CH_POOL_DARK,
+      ...Object.values(UNIFIED_RELEASE_TYPE_COLORS_LIGHT),
+      ...Object.values(UNIFIED_RELEASE_TYPE_COLORS_DARK),
       ...STREAM_DURATION_GRADIENT_STOPS_LIGHT,
       ...STREAM_DURATION_GRADIENT_STOPS_DARK,
       ...FALLBACK_DISTINCT_POOL_LIGHT,
-      ...FALLBACK_DISTINCT_POOL_DARK
+      ...FALLBACK_DISTINCT_POOL_DARK,
+      '#e4e7f0',
+      '#26213b'
     ].map(h => h.toLowerCase())
   );
 
@@ -2768,6 +2856,67 @@ function clearAllSetlistTypeOptions() {
     return '';
   }
 
+  function resolveCalmTimeOfDayHex(rawLabel, darkOpt) {
+    const canon = extractTimeOfDayCanonKey(rawLabel);
+    if (!canon) return null;
+    const dark = typeof darkOpt === 'boolean' ? darkOpt : (typeof isDarkMode === 'function' && isDarkMode());
+    const tbl = dark ? CALM_TIME_OF_DAY_COLORS_DARK : CALM_TIME_OF_DAY_COLORS_LIGHT;
+    return tbl[canon] || null;
+  }
+
+  function buildHarmoniousMultiSliceColors(labelsList, isDark) {
+    const pal = isDark ? MULTI_SLICE_HARMONY_DARK : MULTI_SLICE_HARMONY_LIGHT;
+    const slateHex = isDark ? '#8694a6' : '#9aa8ba';
+    const n = Array.isArray(labelsList) ? labelsList.length : 0;
+    return (labelsList || []).map((rawLbl, idx) => {
+      const s = String(rawLbl || '').trim();
+      if (/^(?:その他|他|other|others|未設定|不明|-)$/i.test(s)) {
+        return slateHex;
+      }
+      let pIdx = idx % pal.length;
+      // 最後のスライスが先頭スライスと同色になって隣接するのを防止
+      if (n > 2 && idx === n - 1 && pIdx === 0) {
+        pIdx = 2;
+      }
+      return pal[pIdx];
+    });
+  }
+
+  function resolveUnifiedYoutubeChannelHex(rawCh, darkOpt) {
+    const dark = typeof darkOpt === 'boolean' ? darkOpt : (typeof isDarkMode === 'function' && isDarkMode());
+    const tbl = dark ? UNIFIED_YOUTUBE_CH_COLORS_DARK : UNIFIED_YOUTUBE_CH_COLORS_LIGHT;
+    const rawStr = String(rawCh || '').trim();
+    const normCh = (typeof normalizeYoutubeChannelName === 'function' ? normalizeYoutubeChannelName(rawStr) : rawStr).trim();
+    const k = normCh || rawStr || '雪見サブ';
+
+    if (tbl[k]) return tbl[k];
+    if (/モノパレ.*サブ|mono\s*palette.*sub/i.test(k)) return tbl['モノパレサブ'];
+    if (/モノパレ|mono\s*palette/i.test(k)) return tbl['モノパレ'];
+    if (/雪見.*サブ|yukimi.*sub/i.test(k)) return tbl['雪見サブ'];
+    if (/^(?:雪見|yukimi)$/i.test(k)) return tbl['雪見'];
+    if (/^(?:外部|外部出演|その他|other)$/i.test(k)) return tbl['外部'];
+
+    // 個別の外部チャンネル名は行番号ではなく「チャンネル名」のハッシュで常に一意の固有色を返す
+    const cleanKey = k.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+    let h = 0;
+    for (let i = 0; i < cleanKey.length; i++) h = (h * 31 + cleanKey.charCodeAt(i)) >>> 0;
+    const extPool = dark ? EXTERNAL_YT_CH_POOL_DARK : EXTERNAL_YT_CH_POOL_LIGHT;
+    return extPool[h % extPool.length];
+  }
+
+  function resolveUnifiedReleaseTypeHex(rawTp, darkOpt) {
+    const dark = typeof darkOpt === 'boolean' ? darkOpt : (typeof isDarkMode === 'function' && isDarkMode());
+    const tbl = dark ? UNIFIED_RELEASE_TYPE_COLORS_DARK : UNIFIED_RELEASE_TYPE_COLORS_LIGHT;
+    const k = String(rawTp || '').trim();
+    if (!k) return tbl['Album'];
+    if (tbl[k]) return tbl[k];
+    if (/single|シングル/i.test(k)) return tbl['Single'];
+    if (/ep|mini|ミニ/i.test(k)) return tbl['EP'];
+    if (/album|アルバム/i.test(k)) return tbl['Album'];
+    if (/参加|コンピ|comp|feat|guest/i.test(k)) return tbl['参加'];
+    return tbl['その他'];
+  }
+
   // ドーナツグラフの実描画スライス配列（labels + colors）と横のHTML凡例スウォッチを1対1で完全一致させる共通同期関数
   const _latestDoughnutPaletteByLegendId = new Map();
   const _observedLegendContainers = new Set();
@@ -2934,6 +3083,8 @@ function clearAllSetlistTypeOptions() {
 
   window.getEventTypeColor = resolveDistinctEventTypeHex;
   window.getStreamCatColor = resolveDistinctStreamCatHex;
+  window.getYoutubeChannelColor = resolveUnifiedYoutubeChannelHex;
+  window.getReleaseTypeColor = resolveUnifiedReleaseTypeHex;
   if (typeof window.getFullTypeColor === 'function' && !window.getFullTypeColor.__v211CalmLiveAction) {
     const origGetFullCol = window.getFullTypeColor;
     const wrappedGetFullCol = function (type) {
@@ -2978,6 +3129,9 @@ function clearAllSetlistTypeOptions() {
         event: 'renderEventSection',
         singing: 'renderSingingSection',
         music: 'renderMusicSection',
+        release: 'renderReleaseSection',
+        youtube: 'renderYoutubeSection',
+        calendar: 'renderAutoCalSection',
         overview: 'renderOverviewSection'
       };
       const curTab = typeof activeTab !== 'undefined' ? String(activeTab || '') : '';
@@ -3546,15 +3700,69 @@ function clearAllSetlistTypeOptions() {
               datasets.some(ds => resolveCalmSetlistTypeHex(ds && ds.label, darkNow)));
 
           const isPlaceholderRing = isDoughnutOrPie && isPlaceholderChartLabels(labels);
-          if (isDoughnutOrPie && !isPlaceholderRing) {
+          if (isDoughnutOrPie) {
             datasets.forEach(ds => {
               if (!ds) return;
               ds.borderWidth = 0;
             });
           }
 
+          const isMultiSliceCreditDoughnut =
+            !isPlaceholderRing && (
+              canvasId === 'chartFullCredits' ||
+              canvasId === 'chartShortComposers' ||
+              (isDoughnutOrPie &&
+                canvasId !== 'chartStreamCat' &&
+                canvasId !== 'chartFullType' &&
+                canvasId !== 'chartShortType' &&
+                canvasId !== 'chartEventType')
+            );
+
+          const isTimeOfDayBarChart =
+            isBarChart && datasets.some(ds => ds && isTimeOfDayChartLabel(ds.label));
+
+          const isArchivePairChart =
+            canvasId === 'chartArchiveRadar' || canvasId === 'chartArchiveCompare';
+
           if (isPlaceholderRing) {
-            // 「データなし」等の空リングは色上書きせずそのまま保持
+            // 「データなし」（0本・該当なし）の空リングは主張を抑えたソフトグレーに統一
+            const emptyHex = darkNow ? '#26213b' : '#e4e7f0';
+            datasets.forEach(ds => {
+              if (!ds) return;
+              const len = Math.max(1, labels.length);
+              ds.backgroundColor = Array(len).fill(emptyHex);
+              ds.hoverBackgroundColor = Array(len).fill(emptyHex);
+              ds.borderWidth = 0;
+              ds.__v226LockedBg = ds.backgroundColor.slice();
+            });
+          } else if (isMultiSliceCreditDoughnut && datasets[0]) {
+            // クレジット別（Music/Illust/Movie/MIX）および Short Music の多色ドーナツを Result と同トーンの16色ソフトハーモニーに統一
+            const ds = datasets[0];
+            const sliceColors = buildHarmoniousMultiSliceColors(labels, darkNow);
+            ds.backgroundColor = sliceColors;
+            ds.hoverBackgroundColor = sliceColors.slice();
+            ds.borderWidth = 0;
+          } else if (isArchivePairChart) {
+            // 年度比較（活動バランス・月別比較）：基準年（ローズ）vs 比較対象年（スカイブルー）を統一トーンで描画
+            const pairHexes = darkNow ? ['#d46880', '#5ba4c4'] : ['#e27b90', '#72b8d6'];
+            datasets.forEach((ds, idx) => {
+              if (!ds) return;
+              const cHex = pairHexes[idx % pairHexes.length];
+              if (config.type === 'radar' || canvasId === 'chartArchiveRadar') {
+                const [r, g, b] = parseCssColorToRgba(cHex) || [226, 123, 144];
+                const fillRgba = `rgba(${r}, ${g}, ${b}, ${darkNow ? 0.22 : 0.16})`;
+                ds.borderColor = cHex;
+                ds.backgroundColor = fillRgba;
+                ds.pointBackgroundColor = cHex;
+                ds.pointBorderColor = darkNow ? '#161227' : '#ffffff';
+                ds.__v226LockedBg = fillRgba;
+                ds.__v226LockedBorder = cHex;
+                ds.__v230LockedPointBg = cHex;
+              } else {
+                ds.backgroundColor = cHex;
+                ds.borderColor = cHex;
+              }
+            });
           } else if (durationCatColorMap && datasets.length === 1) {
             // 配信タブ円グラフ（枠の長さモード）：棒グラフと同一の7段階パレットを適用し横の凡例スウォッチも同期
             const ds = datasets[0];
@@ -3570,26 +3778,25 @@ function clearAllSetlistTypeOptions() {
                 ds.borderColor = dHex;
               }
             });
+          } else if (isTimeOfDayBarChart) {
+            datasets.forEach(ds => {
+              if (!ds || ds.type === 'line') return;
+              const hit = resolveCalmTimeOfDayHex(ds.label, darkNow);
+              if (hit) {
+                ds.backgroundColor = hit;
+                ds.borderColor = hit;
+              }
+            });
           } else if (canvasId === 'chartStreamCat' && labels.length > 0 && datasets.length === 1) {
             const ds = datasets[0];
             const isTimeOfDayMode = labels.some(isTimeOfDayChartLabel);
             if (isTimeOfDayMode) {
-              // 配信タブ円グラフ（時間帯モード）：カテゴリ色ハッシュで上書きせず、上段の月別棒グラフ＆右側の時間帯凡例と色を完全一致させる
-              const monthlyBarInst = (typeof chartInstances === 'object' && chartInstances) ? chartInstances.streamMonthly : null;
-              const barColorByTod = new Map();
-              if (monthlyBarInst && monthlyBarInst.data && Array.isArray(monthlyBarInst.data.datasets)) {
-                monthlyBarInst.data.datasets.forEach(bds => {
-                  const canon = extractTimeOfDayCanonKey(bds && bds.label);
-                  if (canon && typeof bds.backgroundColor === 'string') {
-                    barColorByTod.set(canon, bds.backgroundColor);
-                  }
-                });
-              }
+              // 配信タブ円グラフ（時間帯モード）：時間帯ソフト5色パレットで棒グラフ＆横凡例と完全一致させる
               const origBg = Array.isArray(ds.backgroundColor) ? ds.backgroundColor : [];
               ds.backgroundColor = labels.map((lbl, idx) => {
-                const canon = extractTimeOfDayCanonKey(lbl);
-                if (canon && barColorByTod.has(canon)) return barColorByTod.get(canon);
-                const rawC = origBg[idx] || '#9c54de';
+                const hit = resolveCalmTimeOfDayHex(lbl, darkNow);
+                if (hit) return hit;
+                const rawC = origBg[idx] || '#a47ce0';
                 return formatCleanBarColor(rawC, rawC, true, true);
               });
               syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
@@ -3689,6 +3896,17 @@ function clearAllSetlistTypeOptions() {
                 ds.borderColor = ds.backgroundColor;
               });
             }
+          } else if ((canvasId === 'chartStyleYearlyTrend' || canvasId === 'chartStyleComparePair') && isBarChart) {
+            // 年間推移（コラボ内訳等の多系列スタイル棒グラフ）も16色ソフトハーモニーパレットで統一
+            const multiColors = buildHarmoniousMultiSliceColors(datasets.map(d => (d && d.label) || ''), darkNow);
+            datasets.forEach((ds, idx) => {
+              if (!ds || ds.type === 'line') return;
+              const cHex = multiColors[idx];
+              if (cHex) {
+                ds.backgroundColor = cHex;
+                ds.borderColor = cHex;
+              }
+            });
           } else if (isBarChart) {
             datasets.forEach(ds => {
               if (!ds || (ds.type && ds.type !== 'bar')) return;
@@ -3704,18 +3922,22 @@ function clearAllSetlistTypeOptions() {
           }
 
           const shouldLockCuratedColors = Boolean(
-            !isPlaceholderRing && (
-              durationCatColorMap ||
-              durationDsColorMap ||
-              canvasId === 'chartStreamCat' ||
-              isFullVideoTypeChart ||
-              isShortCatChart ||
-              isSetlistTypeChart ||
-              isStreamTagBarChart ||
-              canvasId === 'chartEventType' ||
-              canvasId === 'chartEventMonthly' ||
-              isEventStyleChart
-            )
+            isPlaceholderRing ||
+            isMultiSliceCreditDoughnut ||
+            isArchivePairChart ||
+            isTimeOfDayBarChart ||
+            durationCatColorMap ||
+            durationDsColorMap ||
+            canvasId === 'chartStreamCat' ||
+            canvasId === 'chartStyleYearlyTrend' ||
+            canvasId === 'chartStyleComparePair' ||
+            isFullVideoTypeChart ||
+            isShortCatChart ||
+            isSetlistTypeChart ||
+            isStreamTagBarChart ||
+            canvasId === 'chartEventType' ||
+            canvasId === 'chartEventMonthly' ||
+            isEventStyleChart
           );
 
           if (!isPlaceholderRing && config.type !== 'line' && config.type !== 'radar') {
@@ -3734,31 +3956,41 @@ function clearAllSetlistTypeOptions() {
           }
         }
       } catch (e) {}
-      const chartInst = origCreateChart.apply(this, arguments);
+      const retInst = origCreateChart.apply(this, arguments);
+      const realChartInst = retInst
+        || ((typeof chartInstances === 'object' && chartInstances && key) ? chartInstances[key] : null)
+        || ((typeof Chart !== 'undefined' && Chart && typeof Chart.getChart === 'function') ? Chart.getChart(canvasId) : null);
       try {
-        // origCreateChart (charts.js) 内部のライトモード彩度ブーストで蛍光色に書き換えられた場合は確定パレット色を復元
-        if (chartInst && chartInst.data && Array.isArray(chartInst.data.datasets)) {
+        // origCreateChart (charts.js) 内部のライトモード彩度ブーストで書き換えられた場合も実インスタンスから確定パレット色を復元
+        if (realChartInst && realChartInst.data && Array.isArray(realChartInst.data.datasets)) {
           let restoredAny = false;
-          chartInst.data.datasets.forEach((ds, idx) => {
+          realChartInst.data.datasets.forEach((ds, idx) => {
             const srcDs = (config && config.data && Array.isArray(config.data.datasets)) ? config.data.datasets[idx] : null;
             const lockedBg = (ds && ds.__v226LockedBg) || (srcDs && srcDs.__v226LockedBg);
             const lockedBorder = (ds && ds.__v226LockedBorder) || (srcDs && srcDs.__v226LockedBorder);
+            const lockedPointBg = (ds && ds.__v230LockedPointBg) || (srcDs && srcDs.__v230LockedPointBg);
             if (!lockedBg) return;
-            const curBgJson = JSON.stringify(ds.backgroundColor);
-            const lockBgJson = JSON.stringify(lockedBg);
-            if (curBgJson !== lockBgJson) {
+            if (JSON.stringify(ds.backgroundColor) !== JSON.stringify(lockedBg)) {
               ds.backgroundColor = Array.isArray(lockedBg) ? lockedBg.slice() : lockedBg;
-              ds.hoverBackgroundColor = Array.isArray(lockedBg) ? lockedBg.slice() : lockedBg;
-              if (lockedBorder !== undefined) {
-                ds.borderColor = Array.isArray(lockedBorder) ? lockedBorder.slice() : lockedBorder;
-              } else if (!Array.isArray(lockedBg) && typeof lockedBg === 'string') {
-                ds.borderColor = lockedBg;
+              if (config.type !== 'radar' && ds.type !== 'line') {
+                ds.hoverBackgroundColor = Array.isArray(lockedBg) ? lockedBg.slice() : lockedBg;
               }
               restoredAny = true;
             }
+            if (lockedBorder !== undefined && JSON.stringify(ds.borderColor) !== JSON.stringify(lockedBorder)) {
+              ds.borderColor = Array.isArray(lockedBorder) ? lockedBorder.slice() : lockedBorder;
+              restoredAny = true;
+            } else if (lockedBorder === undefined && !Array.isArray(lockedBg) && typeof lockedBg === 'string' && config.type !== 'radar' && ds.borderColor !== lockedBg) {
+              ds.borderColor = lockedBg;
+              restoredAny = true;
+            }
+            if (lockedPointBg !== undefined && ds.pointBackgroundColor !== lockedPointBg) {
+              ds.pointBackgroundColor = lockedPointBg;
+              restoredAny = true;
+            }
           });
-          if (restoredAny && typeof chartInst.update === 'function') {
-            chartInst.update('none');
+          if (restoredAny && typeof realChartInst.update === 'function') {
+            realChartInst.update('none');
           }
         }
 
@@ -3769,14 +4001,14 @@ function clearAllSetlistTypeOptions() {
         };
         const targetLegendId = legendMap[canvasId];
         if (targetLegendId && config && config.data && Array.isArray(config.data.datasets) && config.data.datasets[0]) {
-          const finalBg = (chartInst && chartInst.data && chartInst.data.datasets && chartInst.data.datasets[0] && chartInst.data.datasets[0].backgroundColor)
+          const finalBg = (realChartInst && realChartInst.data && realChartInst.data.datasets && realChartInst.data.datasets[0] && realChartInst.data.datasets[0].backgroundColor)
             || config.data.datasets[0].backgroundColor;
-          if (Array.isArray(finalBg) && finalBg.length > 0 && !isPlaceholderChartLabels(config.data.labels || [])) {
+          if (Array.isArray(finalBg) && finalBg.length > 0) {
             syncLegendContainerWithChart(targetLegendId, config.data.labels || [], finalBg);
           }
         }
       } catch (e) {}
-      return chartInst;
+      return retInst;
     };
     wrappedCreateChart.__evColorDistinctHooked = true;
     window.createChart = wrappedCreateChart;
@@ -3800,8 +4032,11 @@ function clearAllSetlistTypeOptions() {
     if ((chartInstances.eventType || chartInstances.eventMonthly) && typeof window.renderEventSection === 'function') {
       try { window.renderEventSection(); } catch (e) {}
     }
-    if ((chartInstances.fullMonthly || chartInstances.fullType) && typeof window.renderMusicSection === 'function') {
+    if ((chartInstances.fullMonthly || chartInstances.fullType || chartInstances.fullCredits || chartInstances.shortComposers) && typeof window.renderMusicSection === 'function') {
       try { window.renderMusicSection(); } catch (e) {}
+    }
+    if (typeof activeTab !== 'undefined' && activeTab === 'youtube' && typeof window.renderYoutubeSection === 'function') {
+      try { window.renderYoutubeSection(); } catch (e) {}
     }
     if ((chartInstances.streamMonthly || chartInstances.streamHoursMonthly) && typeof window.renderStreamingSection === 'function') {
       try { window.renderStreamingSection(); } catch (e) {}
@@ -6400,5 +6635,291 @@ function clearAllSetlistTypeOptions() {
   attachOverviewPrevYearHooks();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attachOverviewPrevYearHooks, { once: true });
+  }
+})();
+
+// =========================================================================
+// 配信ヒートマップ（#heatmapContainer）の色調を Result と同じソフトラベンダー系（#9470dc）に統一 (v230)
+// =========================================================================
+(function bindCalmStreamingHeatmapTone() {
+  function softenHeatmapDomCells() {
+    const wrap = document.getElementById('heatmapContainer');
+    if (!wrap) return;
+    const dark = typeof isDarkMode === 'function' && isDarkMode();
+    wrap.querySelectorAll('[style*="background"]').forEach(el => {
+      const bg = String(el.style.backgroundColor || '').trim();
+      if (!bg) return;
+      const m = bg.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)$/i);
+      if (!m) return;
+      const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+      const a = m[4] !== undefined ? Number(m[4]) : 1;
+      // 旧ビビッドパープル (147,51,234 / 168,85,247 / 192,38,211 等) を落ち着いた #9470dc (148,112,220) へ変換
+      if (b >= 195 && r >= 120 && g <= 102 && (b - g) >= 105) {
+        const calmAlpha = Math.round(Math.min(0.88, Math.max(0.12, a * (dark ? 0.84 : 0.88))) * 1000) / 1000;
+        el.style.backgroundColor = `rgba(148, 112, 220, ${calmAlpha})`;
+        if (!dark && calmAlpha < 0.56) {
+          el.style.color = '#241f36';
+        } else if (calmAlpha >= 0.56) {
+          el.style.color = '#ffffff';
+        }
+      }
+    });
+  }
+
+  function ensureHeatmapObserver() {
+    const wrap = document.getElementById('heatmapContainer');
+    if (!wrap || wrap.__v230CalmHmObserved || typeof MutationObserver !== 'function') return;
+    wrap.__v230CalmHmObserved = true;
+    const obs = new MutationObserver(() => softenHeatmapDomCells());
+    obs.observe(wrap, { childList: true, subtree: true });
+    softenHeatmapDomCells();
+  }
+
+  ensureHeatmapObserver();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', ensureHeatmapObserver, { once: true });
+  }
+})();
+
+// =========================================================================
+// 年度比較（年間推移 → 年度比較）：「活動バランス＝過去最大」＆「青色（比較対象年）＝-1年前」デフォルト連動 (v230)
+// =========================================================================
+(function bindArchiveDefaultRadarAndPrevYearSync() {
+  let _needsPairDefaultSync = true;
+  let _lastTargetSpecForCmp = '';
+  let _lastAvailSigForCmp = '';
+  let _syncingArchiveDefaults = false;
+
+  function hashHasExplicitRadarPair() {
+    const h = String((typeof location !== 'undefined' && location.hash) || '');
+    return /(?:^|[#&])radar=pair(?:&|$)/i.test(h);
+  }
+
+  function hashExplicitCompareYears() {
+    const h = String((typeof location !== 'undefined' && location.hash) || '');
+    const mA = h.match(/(?:^|[#&])a=(20\d{2})(?:&|$)/);
+    const mB = h.match(/(?:^|[#&])b=(20\d{2})(?:&|$)/);
+    return {
+      a: mA ? Number(mA[1]) : null,
+      b: mB ? Number(mB[1]) : null
+    };
+  }
+
+  function syncRadarScaleButtonsUI() {
+    const mode = (typeof radarScaleMode !== 'undefined' && radarScaleMode === 'pair') ? 'pair' : 'all';
+    if (typeof radarScaleMode !== 'undefined') radarScaleMode = mode;
+    const btnAll = document.getElementById('radarScaleBtn-all');
+    const btnPair = document.getElementById('radarScaleBtn-pair');
+    if (btnAll) btnAll.className = mode === 'all' ? 'seg-sm-on' : 'seg-sm-off';
+    if (btnPair) btnPair.className = mode === 'pair' ? 'seg-sm-on' : 'seg-sm-off';
+  }
+
+  function getOptionYearsNumeric(selectEl) {
+    if (!selectEl || !selectEl.options) return [];
+    return Array.from(selectEl.options)
+      .map(o => Number(o.value))
+      .filter(Number.isFinite);
+  }
+
+  function resolveDesiredBaseYearA(optYears) {
+    if (!optYears.length) return null;
+    if (!(typeof isAllYearsSelected === 'function' && isAllYearsSelected())) {
+      let selYs = [];
+      if (typeof getSelectedYearsList === 'function') {
+        selYs = (getSelectedYearsList() || []).map(Number).filter(Number.isFinite);
+      } else if (typeof selectedYear !== 'undefined') {
+        selYs = String(selectedYear || '').split(',').map(s => Number(s.trim())).filter(Number.isFinite);
+      }
+      if (selYs.length > 0) {
+        const primaryY = selYs.length === 1 ? selYs[0] : Math.max(...selYs);
+        if (optYears.includes(primaryY)) return primaryY;
+      }
+    }
+    if (typeof getDefaultVisualYear === 'function') {
+      const defY = Number(getDefaultVisualYear());
+      if (optYears.includes(defY)) return defY;
+    }
+    const curCalY = new Date().getFullYear();
+    const notFuture = optYears.filter(y => y <= curCalY);
+    return notFuture.length > 0 ? Math.max(...notFuture) : optYears[0];
+  }
+
+  // 基準年 yearA に対して「-1年前（yearA - 1）」を最優先で返す（データが無い場合のみ直近の過去年へフォールバック）
+  function resolvePrevComparisonYearB(optYears, yearA) {
+    const candidates = optYears.filter(y => y !== yearA);
+    if (!candidates.length) return yearA;
+    const directPrev = yearA - 1;
+    if (candidates.includes(directPrev)) return directPrev;
+    const older = candidates.filter(y => y < yearA);
+    if (older.length > 0) return Math.max(...older);
+    return candidates[0];
+  }
+
+  function applyDefaultPairToSelectsIfReady(respectHashParams) {
+    const selA = document.getElementById('cmpYearA');
+    const selB = document.getElementById('cmpYearB');
+    if (!selA || !selB) return false;
+    const optsA = getOptionYearsNumeric(selA);
+    const optsB = getOptionYearsNumeric(selB);
+    if (!optsA.length || !optsB.length) return false;
+
+    const hashPair = respectHashParams ? hashExplicitCompareYears() : { a: null, b: null };
+    const wantA = (hashPair.a && optsA.includes(hashPair.a))
+      ? hashPair.a
+      : resolveDesiredBaseYearA(optsA);
+    if (!wantA) return false;
+
+    const wantB = (hashPair.b && optsB.includes(hashPair.b) && hashPair.b !== wantA)
+      ? hashPair.b
+      : resolvePrevComparisonYearB(optsB, wantA);
+
+    let changed = false;
+    if (selA.value !== String(wantA)) {
+      selA.value = String(wantA);
+      changed = true;
+    }
+    if (wantB && selB.value !== String(wantB)) {
+      selB.value = String(wantB);
+      changed = true;
+    }
+    return changed;
+  }
+
+  function attachArchiveCompareDefaultHooks() {
+    // 初回起動時：URLハッシュで radar=pair が明示されていない限り「過去最大（all）」をデフォルト適用
+    if (!hashHasExplicitRadarPair() && typeof radarScaleMode !== 'undefined') {
+      radarScaleMode = 'all';
+    }
+    syncRadarScaleButtonsUI();
+
+    // 赤色（基準年 #cmpYearA）を手動変更した際も、青色（比較対象年 #cmpYearB）が自動で「-1年前」に切り替わるよう連動
+    const selA = document.getElementById('cmpYearA');
+    if (selA && !selA.__v230AutoPrevBHooked) {
+      selA.__v230AutoPrevBHooked = true;
+      selA.addEventListener('change', () => {
+        if (_syncingArchiveDefaults) return;
+        const selB = document.getElementById('cmpYearB');
+        const yA = Number(selA.value);
+        if (selB && Number.isFinite(yA)) {
+          const optsB = getOptionYearsNumeric(selB);
+          const wantB = resolvePrevComparisonYearB(optsB, yA);
+          if (wantB && selB.value !== String(wantB)) {
+            selB.value = String(wantB);
+          }
+        }
+        _needsPairDefaultSync = false;
+      }, true);
+    }
+
+    const selB = document.getElementById('cmpYearB');
+    if (selB && !selB.__v230ManualBHooked) {
+      selB.__v230ManualBHooked = true;
+      selB.addEventListener('change', () => {
+        if (_syncingArchiveDefaults) return;
+        _needsPairDefaultSync = false;
+      }, true);
+    }
+
+    // 上部ヘッダーの対象年変更やデータ再構築（refreshYearSelectors）時に、年度比較ペアも「選択年 vs -1年前」へ連動
+    if (typeof window.refreshYearSelectors === 'function' && !window.refreshYearSelectors.__v230CmpPrevHooked) {
+      const origRefreshYears = window.refreshYearSelectors;
+      const wrappedRefreshYears = function () {
+        const res = origRefreshYears.apply(this, arguments);
+        if (_needsPairDefaultSync) {
+          applyDefaultPairToSelectsIfReady(true);
+        }
+        return res;
+      };
+      wrappedRefreshYears.__v230CmpPrevHooked = true;
+      window.refreshYearSelectors = wrappedRefreshYears;
+    }
+
+    [
+      'applySelectedYearSpec',
+      'selectSingleTargetYear',
+      'selectCurrentTargetYearOnly',
+      'selectTargetYearAll'
+    ].forEach(fnName => {
+      if (typeof window[fnName] !== 'function' || window[fnName].__v230CmpResetHooked) return;
+      const origFn = window[fnName];
+      const wrappedFn = function () {
+        const beforeSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+        _needsPairDefaultSync = true;
+        const res = origFn.apply(this, arguments);
+        const afterSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+        if (afterSpec !== beforeSpec) {
+          _lastTargetSpecForCmp = afterSpec;
+          const changed = applyDefaultPairToSelectsIfReady(false);
+          if (changed && typeof activeTab !== 'undefined' && activeTab === 'overview' &&
+              typeof overviewSubMode !== 'undefined' && overviewSubMode === 'compare' &&
+              typeof window.renderArchiveSection === 'function') {
+            window.renderArchiveSection();
+          }
+        }
+        return res;
+      };
+      wrappedFn.__v230CmpResetHooked = true;
+      window[fnName] = wrappedFn;
+    });
+
+    if (typeof window.renderArchiveSection === 'function' && !window.renderArchiveSection.__v230CmpDefaultHooked) {
+      const origRenderArc = window.renderArchiveSection;
+      const wrappedRenderArc = function () {
+        const curSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+        const availSig = typeof getAvailableYears === 'function' ? (getAvailableYears() || []).join(',') : '';
+        if (!_syncingArchiveDefaults && (curSpec !== _lastTargetSpecForCmp || availSig !== _lastAvailSigForCmp)) {
+          _lastTargetSpecForCmp = curSpec;
+          _lastAvailSigForCmp = availSig;
+          _needsPairDefaultSync = true;
+        }
+
+        const shouldEnforce = !_syncingArchiveDefaults && _needsPairDefaultSync;
+        if (shouldEnforce) {
+          applyDefaultPairToSelectsIfReady(true);
+        }
+        syncRadarScaleButtonsUI();
+
+        const res = origRenderArc.apply(this, arguments);
+        syncRadarScaleButtonsUI();
+
+        // 初回描画時に origRenderArc 側でセレクト要素が生成・初期化された場合も確実に「基準年 vs -1年前」へ揃える
+        if (shouldEnforce) {
+          const sA = document.getElementById('cmpYearA');
+          const sB = document.getElementById('cmpYearB');
+          if (sA && sB && sA.options.length > 0 && sB.options.length > 0) {
+            _needsPairDefaultSync = false;
+            const adjustedAfter = applyDefaultPairToSelectsIfReady(true);
+            if (adjustedAfter) {
+              _syncingArchiveDefaults = true;
+              try {
+                origRenderArc.apply(this, arguments);
+                syncRadarScaleButtonsUI();
+              } finally {
+                _syncingArchiveDefaults = false;
+              }
+            }
+          }
+        }
+        return res;
+      };
+      wrappedRenderArc.__v230CmpDefaultHooked = true;
+      window.renderArchiveSection = wrappedRenderArc;
+    }
+
+    _lastTargetSpecForCmp = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+    _lastAvailSigForCmp = typeof getAvailableYears === 'function' ? (getAvailableYears() || []).join(',') : '';
+    if (applyDefaultPairToSelectsIfReady(true)) {
+      _needsPairDefaultSync = false;
+      if (typeof activeTab !== 'undefined' && activeTab === 'overview' &&
+          typeof overviewSubMode !== 'undefined' && overviewSubMode === 'compare' &&
+          typeof window.renderArchiveSection === 'function') {
+        try { window.renderArchiveSection(); } catch (e) {}
+      }
+    }
+  }
+
+  attachArchiveCompareDefaultHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachArchiveCompareDefaultHooks, { once: true });
   }
 })();

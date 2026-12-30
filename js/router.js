@@ -378,8 +378,8 @@
         if (styleShiftUnitMode === 'percent') {
           pairs.push(['unit', 'percent']);
         }
-        if (radarScaleMode === 'all') {
-          pairs.push(['radar', 'all']);
+        if (radarScaleMode === 'pair') {
+          pairs.push(['radar', 'pair']);
         }
       } else if (sub === 'history') {
         pairs.push(['frame', 'history']);
@@ -743,7 +743,7 @@
         if (overviewSubMode === 'compare') {
           archiveCompareMode = params.mode === 'cumulative' ? 'cumulative' : 'monthly';
           archiveInsightMode = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) || 'hours';
-          radarScaleMode = params.radar === 'all' ? 'all' : 'pair';
+          radarScaleMode = params.radar === 'pair' ? 'pair' : 'all';
         }
         if (typeof ARCHIVE_STYLE_SUBMODES !== 'undefined' && typeof getDefaultStyleModeForCategory === 'function') {
           const subModes = (ARCHIVE_STYLE_SUBMODES[archiveSelectedMetric] || []).map(s => s.mode);

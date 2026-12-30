@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v229)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v230)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -611,19 +611,36 @@
 
   function resolveTabSyncedReleaseColor(tp, isDark = false) {
     const k = cleanOneLine(tp || '');
-    if (/single/i.test(k)) return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
-    if (/ep|mini/i.test(k)) return isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral;
+    if (typeof getReleaseTypeColor === 'function') {
+      const c = getReleaseTypeColor(k, isDark);
+      if (c) return c;
+    }
+    if (/single|シングル/i.test(k)) return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
+    if (/ep|mini|ミニ/i.test(k)) return isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral;
+    if (/参加|コンピ|comp/i.test(k)) return isDark ? '#5ba4c4' : '#72b8d6';
     return isDark ? ORIG_BAR_COLORS.releaseDk : ORIG_BAR_COLORS.release;
   }
 
-  function resolveTabSyncedYoutubeChColor(ch, idx = 0, isDark = false) {
-    const k = cleanOneLine(ch || '');
-    if (/モノパレ/.test(k)) return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
-    if (/外部|コラボ|ゲスト/.test(k)) return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
-    const fbLight = [ORIG_BAR_COLORS.collabBlue, '#72b8d6', ORIG_BAR_COLORS.utawaku, ORIG_BAR_COLORS.origCoral];
-    const fbDark  = [ORIG_BAR_COLORS.collabBlueDk, '#5ba4c4', ORIG_BAR_COLORS.utawakuDk, ORIG_BAR_COLORS.origCoralDk];
-    const fb = isDark ? fbDark : fbLight;
-    return fb[idx % fb.length];
+  // Youtube一覧のバッジ色を行番号ではなく「チャンネル単位」で一意に固定（Youtubeタブ・カレンダーとも完全一致）
+  function resolveTabSyncedYoutubeChColor(ch, isDark = false) {
+    const k = cleanOneLine(ch || '') || '雪見サブ';
+    if (typeof getYoutubeChannelColor === 'function') {
+      const c = getYoutubeChannelColor(k, isDark);
+      if (c) return c;
+    }
+    if (/モノパレ.*サブ|mono\s*palette.*sub/i.test(k)) return isDark ? '#5ba4c4' : '#72b8d6';
+    if (/モノパレ|mono\s*palette/i.test(k)) return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
+    if (/雪見.*サブ|yukimi.*sub/i.test(k)) return isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue;
+    if (/^(?:雪見|yukimi)$/i.test(k)) return isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral;
+    if (/^(?:外部|外部出演|その他|other)$/i.test(k)) return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
+
+    const norm = k.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+    let h = 0;
+    for (let i = 0; i < norm.length; i++) h = (h * 31 + norm.charCodeAt(i)) >>> 0;
+    const extLight = ['#6fb894', '#e6b368', '#6ebbb4', '#e49670', '#8588de', '#be88ca', '#9ec082', '#e282b8'];
+    const extDark  = ['#55a37e', '#d6a052', '#52a29b', '#d2825b', '#767ad0', '#ae76bc', '#86aa6a', '#d470aa'];
+    const pool = isDark ? extDark : extLight;
+    return pool[h % pool.length];
   }
 
   function loadPrefs() {
@@ -4289,10 +4306,10 @@
       emptyText: 'この年のReleaseはありません'
     }, pal, isDark);
 
-    const ytItems = ot.youtubes.map((v, yIdx) => ({
+    const ytItems = ot.youtubes.map(v => ({
       date: v.dateDisp,
       badge: v.channel,
-      color: resolveTabSyncedYoutubeChColor(v.channel, yIdx, isDark),
+      color: resolveTabSyncedYoutubeChColor(v.channel, isDark),
       title: v.title,
       sub: v.partners.length ? `共演:${v.partners.join(', ')}` : '',
       rightText: v.kind !== '動画' ? v.kind : '',
@@ -5005,11 +5022,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v229AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v230AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v229AnnualHooked = true;
+      wrapped.__v230AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5112,7 +5129,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止 (v229)
+  // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止 (v230)
   //     - 右上の「YUKIMI ACTIVITY REPORT」および右下の日付（2026/12/31 等＋フッター線）を全シート・カレンダーから完全除去
   //     - 「2026年 Report」「2026年1月 Report | 一覧」等のフォント・太さ・文字サイズ比率を総合・種別7シート・カレンダーで完全統一
   // -------------------------------------------------------------------------
