@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v224)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v225)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -11,8 +11,8 @@
   const A4_H_PT = 595.28;
   const WIDE_W_PT = 960;
   const WIDE_H_PT = 540;
-  const SHORT_THUMB_MAX_ITEMS = 36;
-  const FULL_THUMB_MAX_ITEMS = 48;
+  const SHORT_THUMB_MAX_ITEMS = 45;
+  const FULL_THUMB_MAX_ITEMS = 55;
   const YOUTUBE_THUMB_MAX_ITEMS = 16;
   const DOW_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
   const DOW_MON_FIRST = ['月', '火', '水', '木', '金', '土', '日'];
@@ -415,6 +415,33 @@
   let _renderGen = 0;
   let _origRenderFns = {};
   let _activeSheetAccent = '#7c5cc4';
+
+  // 案B（タイポグラフィ＋区切り線型ヘッダー）の種別テキスト用に、白地・ダーク地双方で品よく映えるアクセント文字色を算出
+  function resolveProposalBTitleAccentColor(hexColor, isDark) {
+    const clean = String(hexColor || '#7c5cc4').replace('#', '').trim();
+    const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+    const num = parseInt(full, 16);
+    if (!Number.isFinite(num)) return isDark ? '#b794f4' : '#7c56cc';
+    let r = (num >> 16) & 255;
+    let g = (num >> 8) & 255;
+    let b = num & 255;
+    if (isDark) {
+      // ダーク背景上で沈まないよう明度を適度に引き上げる
+      r = Math.min(255, Math.round(r + (255 - r) * 0.34));
+      g = Math.min(255, Math.round(g + (255 - g) * 0.34));
+      b = Math.min(255, Math.round(b + (255 - b) * 0.34));
+    } else {
+      // 白背景上で薄すぎず黒ずまない鮮やかなトーンに整える
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (lum > 142) {
+        const k = 134 / lum;
+        r = Math.max(0, Math.round(r * k));
+        g = Math.max(0, Math.round(g * k));
+        b = Math.max(0, Math.round(b * k));
+      }
+    }
+    return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+  }
 
   // ライトモードの淡色バッジ背景上で文字がくっきり読める濃い同系色テキストカラーを算出
   function resolveReadableAccentTextHex(hexColor, isDark) {
@@ -2502,11 +2529,11 @@
     }
 
     const cols = Math.max(1, Number((opts && opts.cols) || 3));
-    const colGap = cols >= 6 ? 7.5 : (cols === 5 ? 9 : (cols === 4 ? 11 : 13));
+    const colGap = cols >= 6 ? 7.2 : (cols === 5 ? 8.2 : (cols === 4 ? 10.5 : 13));
     const colW = (w - colGap * (cols - 1)) / cols;
     const minRowH = (opts && opts.minRowH)
       ? Number(opts.minRowH)
-      : ((opts && opts.withThumb) ? ((opts && opts.squareThumb) ? 28 : 26) : ((opts && opts.twoLine) ? 22 : (cols >= 5 ? 12.2 : 14.2)));
+      : ((opts && opts.withThumb) ? ((opts && opts.squareThumb) ? 28 : 25) : ((opts && opts.twoLine) ? 22 : (cols >= 5 ? 12.2 : 14.2)));
     const maxRowsPerCol = Math.max(1, Math.floor(bodyH / minRowH));
     const cap = cols * maxRowsPerCol;
     const visible = items.slice(0, cap);
@@ -2518,7 +2545,7 @@
     }
 
     const usedRows = Math.max(1, Math.ceil(visible.length / cols));
-    const rowH = Math.min((opts && opts.maxRowH) || 46, bodyH / usedRows);
+    const rowH = Math.min((opts && opts.maxRowH) || 48, bodyH / usedRows);
 
     const usedCols = Math.min(cols, visible.length);
     if (usedCols >= 2) {
@@ -2543,13 +2570,19 @@
 
       let tx = cx;
       if (opts && opts.withThumb) {
+        const isLargeThumb = !!(opts && opts.largeThumb);
+        const rowPad = isLargeThumb ? 2.4 : 3.6;
+        const defaultCapH = opts.squareThumb ? 38 : (isLargeThumb ? 39.5 : 34);
+        const capThumbH = Number(opts.maxThumbH) > 0 ? Number(opts.maxThumbH) : defaultCapH;
+        // 5列表示やA4横比率でもテキスト領域が最低58%確保されるよう列幅に応じた上限を併用
+        const widthBoundH = opts.squareThumb ? (colW * 0.36) : ((colW * 0.40) * (9 / 16));
         const thH = opts.fixedThumbH
-          ? Math.max(14, Math.min(rowH - 2.6, Number(opts.fixedThumbH)))
-          : Math.max(16, Math.min(rowH - 4.0, (opts.squareThumb ? 34 : 31)));
+          ? Math.max(14, Math.min(rowH - 2.4, Number(opts.fixedThumbH)))
+          : Math.max(16, Math.min(rowH - rowPad, capThumbH, widthBoundH));
         const thW = opts.squareThumb ? thH : Math.round(thH * (16 / 9));
         const thY = ry + (rowH - thH) / 2;
-        drawThumbBox(ctx, it.thumbSrc, cx, thY, thW, thH, 1.6, it.thumbPos, isDark, it.dotColor || it.color || accent, it.fallbackLabel || it.badge || '');
-        tx = cx + thW + 5.5;
+        drawThumbBox(ctx, it.thumbSrc, cx, thY, thW, thH, 1.8, it.thumbPos, isDark, it.dotColor || it.color || accent, it.fallbackLabel || it.badge || '');
+        tx = cx + thW + (cols >= 5 ? 4.8 : 5.5);
       }
 
       const availW = Math.max(24, cx + colW - tx);
@@ -2558,7 +2591,7 @@
       if (isTwoLine) {
         const hasSub = !!String(it.sub || '').trim();
         const isTightThreeLine = hasSub && rowH >= 22.0 && rowH < 26.5;
-        const canWrapTwoSubLines = !!(opts && opts.neverTruncateRight && hasSub && rowH >= 31.0);
+        const canWrapTwoSubLines = !!(opts && opts.neverTruncateRight && hasSub && rowH >= 27.5);
 
         let wrappedSubLines = null;
         if (canWrapTwoSubLines) {
@@ -2584,9 +2617,12 @@
           }
         }
 
+        const probeTitlePt = isTightThreeLine ? 7.2 : (cols >= 4 ? 7.3 : 7.7);
+        ctx.font = `${it.mutedTitle ? 600 : 700} ${probeTitlePt}px "Inter", "Noto Sans JP", sans-serif`;
+        const willWrapSoloTitle = !hasSub && rowH >= 26.0 && ctx.measureText(String(it.title || '')).width > availW;
         const blockH = wrappedSubLines
-          ? 29.5
-          : (hasSub && rowH >= 26.5 ? 24.8 : (isTightThreeLine ? 21.0 : 18.2));
+          ? 28.0
+          : ((hasSub && rowH >= 26.5) || willWrapSoloTitle ? 24.8 : (isTightThreeLine ? 21.0 : 18.2));
         const topLineY = ry + Math.max(0.9, (rowH - blockH) / 2);
         const topMidOffset = isTightThreeLine ? 3.8 : 4.4;
         let lx = tx;
@@ -2624,7 +2660,7 @@
         }
 
         const titleY = topLineY + (isTightThreeLine ? 8.2 : 10.2);
-        const titlePt = isTightThreeLine ? 7.2 : (cols >= 4 ? 7.4 : 7.7);
+        const titlePt = isTightThreeLine ? 7.2 : (cols >= 4 ? 7.3 : 7.7);
         ctx.font = `${it.mutedTitle ? 600 : 700} ${titlePt}px "Inter", "Noto Sans JP", sans-serif`;
         ctx.fillStyle = it.mutedTitle ? (isDark ? '#cbd5e1' : '#334155') : pal.textMain;
         ctx.textBaseline = 'top';
@@ -2661,6 +2697,22 @@
           ctx.font = '500 6.5px "Inter", "Noto Sans JP", sans-serif';
           ctx.fillStyle = pal.textMuted;
           ctx.fillText(truncText(ctx, it.sub, Math.max(10, availW - tw - 4)), tx + tw + 3.5, titleY + 0.5);
+        } else if (rowH >= 26.0 && ctx.measureText(String(it.title || '')).width > availW) {
+          // 5列サムネ拡大時に長い曲名が1行で途切れないよう、サブ行がない枠では最大2行まで美しく折り返す
+          const fullT = String(it.title || '');
+          let splitPos = 0;
+          for (let ci = 1; ci <= fullT.length; ci++) {
+            if (ctx.measureText(fullT.slice(0, ci)).width <= availW) splitPos = ci;
+            else break;
+          }
+          if (splitPos > 0 && splitPos < fullT.length) {
+            const line1 = fullT.slice(0, splitPos);
+            const line2 = truncText(ctx, fullT.slice(splitPos).trimStart(), availW);
+            ctx.fillText(line1, tx, titleY - 0.8);
+            ctx.fillText(line2, tx, titleY + 7.4);
+          } else {
+            ctx.fillText(truncText(ctx, fullT, availW), tx, titleY);
+          }
         } else {
           ctx.fillText(truncText(ctx, it.title, availW), tx, titleY);
         }
@@ -2787,78 +2839,61 @@
   // -------------------------------------------------------------------------
   // 5) カテゴリ別シート（グラフ＋一覧・総合1P目と完全統一デザイン）レンダラー
   // -------------------------------------------------------------------------
-  // フラット＆アクセントライン基調を保ちつつ、左アクセントバー＋15pt太字タイトル＋種別カラーピル＋2トーン下線で明確に引き立つシートヘッダー
+  // 案B：タイポグラフィ（区切り線）型シートヘッダー（枠囲い・左縦バー・色下線を排し、「2026年 Report  |  ライブ」の文字と色で洗練表示）
   function drawSimpleReportHeader(ctx, widthPt, headerHPt, padX, year, endMonth, bracketTitle, accentHex, pal, isDark) {
     const customVal = (domEl('calExpCustomTitleInput')?.value || '').trim();
     const reportWord = customVal || 'Report';
     const periodStr = endMonth < 12 ? `${year}年(1〜${endMonth}月)` : `${year}年`;
     const mainTitleStr = `${periodStr} ${reportWord}`;
     const sheetAccent = accentHex || _activeSheetAccent || pal.headerBrandBar || '#7c5cc4';
-    const midY = headerHPt * 0.50;
+    const catTextColor = resolveProposalBTitleAccentColor(sheetAccent, isDark);
+    const midY = headerHPt * 0.51;
 
     ctx.save();
     ctx.fillStyle = pal.pageBg;
     ctx.fillRect(0, 0, widthPt, headerHPt);
 
-    // 1) 左端のシートテーマカラー縦アクセントバー
-    roundRectPath(ctx, padX, midY - 8.3, 3.6, 16.6, 1.4);
-    ctx.fillStyle = sheetAccent;
-    ctx.fill();
-
-    // 2) メイン年次・Reportタイトル（15.0pt Bold）
-    const titleX = padX + 8.8;
-    ctx.font = '700 15.0px "Inter", "Noto Sans JP", sans-serif';
+    // 1) メイン年次・Reportタイトル（左端 padX に揃えた 15.2pt Bold、小項目の左縦バーとも干渉しないクリーン配置）
+    ctx.font = '700 15.2px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = isDark ? '#f8fafc' : '#18132a';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(mainTitleStr, titleX, midY + 0.1);
-    let leftSpanRightX = titleX + ctx.measureText(mainTitleStr).width;
+    ctx.fillText(mainTitleStr, padX, midY + 0.1);
+    const mainW = ctx.measureText(mainTitleStr).width;
 
-    // 3) シート種別タグ（【Full動画】等の文字埋没を解消し、ソフトティントのアクセントピルで一目で識別可能に描画）
+    // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・シートテーマカラーの太字タイポグラフィ）
     if (bracketTitle) {
-      const bx = leftSpanRightX + 7.5;
-      ctx.font = '700 10.2px "Inter", "Noto Sans JP", sans-serif';
-      const bPadX = 7.8;
-      const bw = Math.ceil(ctx.measureText(bracketTitle).width) + bPadX * 2;
-      const bh = 17.2;
-      const by = midY - bh / 2;
-
-      roundRectPath(ctx, bx, by, bw, bh, 3.2);
-      ctx.fillStyle = hexToRgbaSafe(sheetAccent, isDark ? 0.24 : 0.12);
-      ctx.fill();
-      ctx.strokeStyle = hexToRgbaSafe(sheetAccent, isDark ? 0.54 : 0.34);
-      ctx.lineWidth = 0.85;
+      const sepX = padX + mainW + 10.0;
+      ctx.strokeStyle = hexToRgbaSafe(catTextColor, isDark ? 0.52 : 0.40);
+      ctx.lineWidth = 1.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sepX, midY - 6.8);
+      ctx.lineTo(sepX, midY + 6.8);
       ctx.stroke();
 
-      ctx.fillStyle = resolveReadableAccentTextHex(sheetAccent, isDark);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(bracketTitle, bx + bw / 2, midY + 0.15);
+      ctx.font = '700 14.8px "Inter", "Noto Sans JP", sans-serif';
+      ctx.fillStyle = catTextColor;
       ctx.textAlign = 'left';
-      leftSpanRightX = bx + bw;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bracketTitle, sepX + 10.0, midY + 0.15);
     }
 
-    // 4) 右端ブランド表記
+    // 3) 右端ブランド表記
     ctx.font = '700 7.2px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText('YUKIMI ACTIVITY REPORT', widthPt - padX, midY + 0.2);
 
-    // 5) 下部2トーン区切りライン（タイトル＋種別ピル直下をシートアクセント色で引き締め、右端までインセット細線で接続）
-    const lineY = headerHPt - 0.6;
-    ctx.strokeStyle = isDark ? '#2e274a' : '#dcd8ec';
-    ctx.lineWidth = 0.85;
+    // 4) 下部のニュートラルなインセット細線（KPIのカラー下線と競合しない単一細線）
+    const lineY = headerHPt - 0.5;
+    ctx.strokeStyle = pal.headerBorder || (isDark ? '#2a2444' : '#e3e1ee');
+    ctx.lineWidth = 0.8;
+    ctx.lineCap = 'butt';
     ctx.beginPath();
     ctx.moveTo(padX, lineY);
     ctx.lineTo(widthPt - padX, lineY);
-    ctx.stroke();
-
-    ctx.strokeStyle = sheetAccent;
-    ctx.lineWidth = 1.75;
-    ctx.beginPath();
-    ctx.moveTo(padX, lineY);
-    ctx.lineTo(Math.min(widthPt - padX, leftSpanRightX + 2), lineY);
     ctx.stroke();
 
     ctx.restore();
@@ -3876,7 +3911,7 @@
     }));
 
     const showFullThumbs = fv.count > 0 && fv.count <= FULL_THUMB_MAX_ITEMS;
-    const topH = Math.round(bodyH * (showFullThumbs ? 0.315 : 0.345));
+    const topH = Math.round(bodyH * (showFullThumbs ? 0.298 : 0.345));
     const midDivY = bodyTop + topH + 4.8;
     const botY = midDivY + 5.8;
     const botH = bodyTop + bodyH - botY;
@@ -3912,10 +3947,10 @@
     drawGridDividerLine(ctx, padX + tW1 + tW2 + colGap * 1.5, bodyTop, padX + tW1 + tW2 + colGap * 1.5, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX, midDivY, padX + contentW, midDivY, pal);
 
-    // 48本以下の年はすべてサムネイル付き（1〜10本=2列 / 11〜27本=3列 / 28〜48本=4列）で一覧表示
+    // 55本以下の年は5列ベースの大型サムネイル付き（1〜10本=2列 / 11〜18本=3列 / 19〜25本=4列 / 26〜55本=5列）で一覧表示
     const cols = showFullThumbs
-      ? (fv.count <= 10 ? 2 : (fv.count <= 27 ? 3 : 4))
-      : (fv.count > 56 ? 5 : 4);
+      ? (fv.count <= 10 ? 2 : (fv.count <= 18 ? 3 : (fv.count <= 25 ? 4 : 5)))
+      : (fv.count > 64 ? 5 : 4);
     const fullItems = fv.items.map(v => ({
       date: v.dateDisp,
       dotColor: resolveTabSyncedFullTypeColor(v.type, isDark),
@@ -3935,7 +3970,9 @@
     drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '投稿一覧', `全${fv.count}本`, fullItems, {
       cols,
       withThumb: showFullThumbs,
-      minRowH: showFullThumbs ? (fv.count > 40 ? 22.0 : 25.0) : 13.5,
+      largeThumb: showFullThumbs,
+      maxThumbH: 39.5,
+      minRowH: showFullThumbs ? (fv.count > 45 ? 23.0 : 25.0) : 13.5,
       dotLegend: fullDotLegend,
       neverTruncateRight: true,
       accentHex: ORIG_BAR_COLORS.utawaku
@@ -3990,7 +4027,9 @@
       { label: 'Full関連',  color: colFullRel,   values: sv.monthlyByCat['Full関連'] }
     ];
 
-    const topH = Math.round(bodyH * 0.34);
+    const allShortRowsProbe = (Array.isArray(sv.allListItems) && sv.allListItems.length) ? sv.allListItems : sv.items;
+    const willShowShortThumbs = allShortRowsProbe.length > 0 && allShortRowsProbe.length <= SHORT_THUMB_MAX_ITEMS;
+    const topH = Math.round(bodyH * (willShowShortThumbs ? 0.305 : 0.34));
     const midDivY = bodyTop + topH + 5.0;
     const botY = midDivY + 6.5;
     const botH = bodyTop + bodyH - botY;
@@ -4024,7 +4063,7 @@
     const exclCnt = Number(sv.excludedXCount) || 0;
     const showShortThumbs = totalListCnt > 0 && totalListCnt <= SHORT_THUMB_MAX_ITEMS;
     const cols = showShortThumbs
-      ? (totalListCnt <= 8 ? 2 : (totalListCnt <= 27 ? 3 : 4))
+      ? (totalListCnt <= 10 ? 2 : (totalListCnt <= 18 ? 3 : (totalListCnt <= 25 ? 4 : 5)))
       : (totalListCnt > 92 ? 6 : (totalListCnt > 52 ? 5 : (totalListCnt > 36 ? 4 : 3)));
 
     const shortItems = allShortRows.map(v => ({
@@ -4032,6 +4071,7 @@
       dotColor: v.isExcludedX ? colXExcl : (v.isFullRel ? colFullRel : colShortOnly),
       title: v.title,
       mutedTitle: !!v.isExcludedX,
+      sub: showShortThumbs && cols >= 5 ? (v.isExcludedX ? 'Xのみ' : v.composer) : '',
       rightText: cols >= 5 ? '' : (v.isExcludedX ? 'Xのみ' : v.composer),
       thumbSrc: v.thumbSrc,
       thumbPos: v.thumbPos,
@@ -4049,7 +4089,9 @@
     drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '投稿一覧', shortListPill, shortItems, {
       cols,
       withThumb: showShortThumbs,
-      minRowH: showShortThumbs ? 26.0 : (totalListCnt > 84 ? 11.0 : (cols >= 5 ? 11.8 : 13.8)),
+      largeThumb: showShortThumbs,
+      maxThumbH: 39.5,
+      minRowH: showShortThumbs ? (totalListCnt > 40 ? 23.5 : 25.5) : (totalListCnt > 84 ? 11.0 : (cols >= 5 ? 11.8 : 13.8)),
       dotLegend: shortDotLegend,
       accentHex: colShortOnly,
       emptyText: 'この年のShort動画投稿はありません'
@@ -4864,11 +4906,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v224AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v225AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v224AnnualHooked = true;
+      wrapped.__v225AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -4971,7 +5013,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v224)
+  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v225)
   //     - 再帰ロック＆ネイティブdrawImage呼び出しにより書き出しボタン（コピー/JPG/PNG/PDF）のスタック溢れを完全解消
   //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、ハイライトの総数行を維持
   // -------------------------------------------------------------------------
@@ -5187,49 +5229,42 @@
           }
         }
 
-        // 1) 活動サマリーと統一した左端の縦アクセントバー
-        const barH = hasSubTotals ? Math.min(hPt - 10, 24.0) : 16.4;
-        const barTopY = hasSubTotals ? (titleY - 7.4) : (titleY - barH / 2);
-        roundRectPath(ctx, padX, barTopY, 3.5, barH, 1.4);
-        ctx.fillStyle = sheetAccent;
-        ctx.fill();
+        const catTextColor = resolveProposalBTitleAccentColor(sheetAccent, isDark);
 
-        // 2) メインタイトル（例: 2026年1月 Report）
-        const titleX = padX + 8.6;
-        const mainTitlePt = (hasSubTotals && hPt < 38) ? 13.2 : 14.8;
+        // 1) 案B：メインタイトル（左端 padX に揃えた太字タイポグラフィ、例: 2026年1月 Report）
+        const mainTitlePt = (hasSubTotals && hPt < 38) ? 13.4 : 15.0;
         ctx.font = `700 ${mainTitlePt}px "Inter", "Noto Sans JP", sans-serif`;
         ctx.fillStyle = isDark ? '#f8fafc' : '#18132a';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        const fittedMain = truncText(ctx, tSpec.mainTitle, Math.max(70, rightLimitX - titleX - 64));
-        if (origProtoFillText) origProtoFillText.call(ctx, fittedMain, titleX, titleY + 0.1);
-        else ctx.fillText(fittedMain, titleX, titleY + 0.1);
-        let leftSpanRightX = titleX + ctx.measureText(fittedMain).width;
+        const fittedMain = truncText(ctx, tSpec.mainTitle, Math.max(70, rightLimitX - padX - 68));
+        if (origProtoFillText) origProtoFillText.call(ctx, fittedMain, padX, titleY + 0.1);
+        else ctx.fillText(fittedMain, padX, titleY + 0.1);
+        let leftSpanRightX = padX + ctx.measureText(fittedMain).width;
 
-        // 3) シート種別アクセントピル（カレンダー / 一覧 / ハイライト）
-        if (tSpec.badgeLabel && leftSpanRightX + 36 < rightLimitX) {
-          const bx = leftSpanRightX + 7.0;
-          const badgePt = (hasSubTotals && hPt < 38) ? 9.4 : 10.0;
-          ctx.font = `700 ${badgePt}px "Inter", "Noto Sans JP", sans-serif`;
-          const bPadX = 7.4;
-          const bw = Math.ceil(ctx.measureText(tSpec.badgeLabel).width) + bPadX * 2;
-          const bh = (hasSubTotals && hPt < 38) ? 15.6 : 16.8;
-          const by = titleY - bh / 2;
-
-          roundRectPath(ctx, bx, by, bw, bh, 3.0);
-          ctx.fillStyle = hexToRgbaSafe(sheetAccent, isDark ? 0.24 : 0.12);
-          ctx.fill();
-          ctx.strokeStyle = hexToRgbaSafe(sheetAccent, isDark ? 0.54 : 0.34);
-          ctx.lineWidth = 0.85;
+        // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・テーマカラー太字、例: カレンダー / 一覧 / ハイライト）
+        if (tSpec.badgeLabel && leftSpanRightX + 34 < rightLimitX) {
+          const sepGap = (hasSubTotals && hPt < 38) ? 8.5 : 9.8;
+          const sepX = leftSpanRightX + sepGap;
+          const sepHalfH = (hasSubTotals && hPt < 38) ? 6.0 : 6.7;
+          ctx.strokeStyle = hexToRgbaSafe(catTextColor, isDark ? 0.52 : 0.40);
+          ctx.lineWidth = 1.15;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(sepX, titleY - sepHalfH);
+          ctx.lineTo(sepX, titleY + sepHalfH);
           ctx.stroke();
 
-          ctx.fillStyle = resolveReadableAccentTextHex(sheetAccent, isDark);
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          if (origProtoFillText) origProtoFillText.call(ctx, tSpec.badgeLabel, bx + bw / 2, titleY + 0.15);
-          else ctx.fillText(tSpec.badgeLabel, bx + bw / 2, titleY + 0.15);
+          const catPt = (hasSubTotals && hPt < 38) ? 13.0 : 14.6;
+          ctx.font = `700 ${catPt}px "Inter", "Noto Sans JP", sans-serif`;
+          ctx.fillStyle = catTextColor;
           ctx.textAlign = 'left';
-          leftSpanRightX = bx + bw;
+          ctx.textBaseline = 'middle';
+          const catX = sepX + sepGap;
+          const fittedCat = truncText(ctx, tSpec.badgeLabel, Math.max(28, rightLimitX - catX));
+          if (origProtoFillText) origProtoFillText.call(ctx, fittedCat, catX, titleY + 0.15);
+          else ctx.fillText(fittedCat, catX, titleY + 0.15);
+          leftSpanRightX = catX + ctx.measureText(fittedCat).width;
         }
 
         if (tSpec.pageSuffix && leftSpanRightX + 24 < rightLimitX) {
@@ -5237,38 +5272,32 @@
           ctx.fillStyle = isDark ? '#cbd5e1' : '#64748b';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          const px = leftSpanRightX + 5.5;
+          const px = leftSpanRightX + 6.0;
           if (origProtoFillText) origProtoFillText.call(ctx, tSpec.pageSuffix, px, titleY + 0.15);
           else ctx.fillText(tSpec.pageSuffix, px, titleY + 0.15);
           leftSpanRightX = px + ctx.measureText(tSpec.pageSuffix).width;
         }
 
-        // 4) ハイライト専用：タイトル直下に月間の回数・時間総数を残して表示
+        // 3) ハイライト専用：タイトル直下に月間の回数・時間総数を残して表示
         if (hasSubTotals) {
           const subY = y0 + Math.min(hPt - 6.8, Math.max(titleY + 12.2, hPt * 0.75));
           ctx.font = '500 7.5px "Inter", "Noto Sans JP", sans-serif';
           ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          const fittedSub = truncText(ctx, totalsSubLine, wPt - padX - titleX);
-          if (origProtoFillText) origProtoFillText.call(ctx, fittedSub, titleX, subY);
-          else ctx.fillText(fittedSub, titleX, subY);
+          const fittedSub = truncText(ctx, totalsSubLine, wPt - padX * 2);
+          if (origProtoFillText) origProtoFillText.call(ctx, fittedSub, padX, subY);
+          else ctx.fillText(fittedSub, padX, subY);
         }
 
-        // 5) 活動サマリーと完全統一した2トーンインセット区切りライン
-        const lineY = y0 + hPt - 0.6;
-        ctx.strokeStyle = isDark ? '#2e274a' : '#dcd8ec';
-        ctx.lineWidth = 0.85;
+        // 4) 案B：ニュートラルな単一インセット細線
+        const lineY = y0 + hPt - 0.5;
+        ctx.strokeStyle = pal.headerBorder || (isDark ? '#2a2444' : '#e3e1ee');
+        ctx.lineWidth = 0.8;
+        ctx.lineCap = 'butt';
         ctx.beginPath();
         ctx.moveTo(padX, lineY);
         ctx.lineTo(wPt - padX, lineY);
-        ctx.stroke();
-
-        ctx.strokeStyle = sheetAccent;
-        ctx.lineWidth = 1.75;
-        ctx.beginPath();
-        ctx.moveTo(padX, lineY);
-        ctx.lineTo(Math.min(wPt - padX, leftSpanRightX + 2), lineY);
         ctx.stroke();
 
         ctx.restore();
