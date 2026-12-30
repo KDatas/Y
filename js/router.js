@@ -730,7 +730,8 @@
         if (selA && params.a && Array.from(selA.options).some(o => o.value === String(params.a))) {
           selA.value = String(params.a);
         }
-        if (selB && params.b && Array.from(selB.options).some(o => o.value === String(params.b))) {
+        const effAVal = String(params.a || (selA && selA.value) || '');
+        if (selB && params.b && String(params.b) !== effAVal && Array.from(selB.options).some(o => o.value === String(params.b))) {
           selB.value = String(params.b);
         }
         const legacyInsightMap = { pace: 'hours', records: 'hours', repertoire: 'songs' };
@@ -777,12 +778,17 @@
           selA.value = String(params.a);
           pairAdjusted = true;
         }
-        if (selB && params.b && selB.value !== String(params.b) && Array.from(selB.options).some(o => o.value === String(params.b))) {
+        const effAVal2 = String(params.a || (selA && selA.value) || '');
+        if (selB && params.b && String(params.b) !== effAVal2 && selB.value !== String(params.b) && Array.from(selB.options).some(o => o.value === String(params.b))) {
           selB.value = String(params.b);
           pairAdjusted = true;
         }
-        if (pairAdjusted && typeof window.renderArchiveSection === 'function') {
-          window.renderArchiveSection();
+        if (pairAdjusted) {
+          if (typeof window.__syncArchivePairFromDomSelects === 'function') {
+            window.__syncArchivePairFromDomSelects();
+          } else if (typeof window.renderArchiveSection === 'function') {
+            window.renderArchiveSection();
+          }
         }
       }
       if (targetTab === 'explorer') {
@@ -1144,7 +1150,7 @@
   if (typeof window.renderArchiveSection === 'function') {
     const origRenderArchive = window.renderArchiveSection;
     window.renderArchiveSection = function () {
-      if (_inUnifiedRenderAll && _archiveRenderedDuringAll) return;
+      if (_inUnifiedRenderAll && _archiveRenderedDuringAll && !window.__allowArchivePairSyncRerender) return;
       if (_inUnifiedRenderAll) _archiveRenderedDuringAll = true;
       const res = origRenderArchive.apply(this, arguments);
       syncOverviewHistoryMetricBtnsUI();
