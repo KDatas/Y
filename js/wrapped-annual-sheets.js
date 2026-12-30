@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v209)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v210)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -349,7 +349,26 @@
     return w;
   }
 
-  // 総合（1P目）と完全統一したセクションヘッダー（箱囲いなし・右端ソフトピル ＋ フラットな色ドット凡例）
+  // 初披露曲用のシャープな5角星ベクター描画（公演種別の●丸ドットと一目で区別でき、箱囲いを使わない）
+  function drawVectorStar(ctx, cx, cy, outerR, color) {
+    const innerR = outerR * 0.44;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = (i % 2 === 0) ? outerR : innerR;
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const px = cx + Math.cos(ang) * r;
+      const py = cy + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 総合（1P目）と完全統一したセクションヘッダー（箱囲いなし・右端ソフトピル ＋ ドット/星マーク凡例対応）
   function drawSectionHeader(ctx, x, y, w, title, rightPillText, subNoteText, pal, isDark, dotLegend = null) {
     ctx.save();
     ctx.font = '700 10.0px "Noto Sans JP", "Inter", sans-serif';
@@ -376,28 +395,52 @@
 
     if (Array.isArray(dotLegend) && dotLegend.length > 0) {
       const gapBetweenItems = 8.5;
-      const itemsW = dotLegend.map(d => {
-        const dotR = d.smallDot ? 1.8 : 2.5;
-        const dotToText = 4.0;
+      const dividerExtraW = 8.0;
+      const itemsMeta = dotLegend.map((d, idx) => {
+        const isStar = d.marker === 'star';
+        const iconW = isStar ? 6.8 : ((d.smallDot ? 1.8 : 2.5) * 2);
+        const iconToText = isStar ? 3.6 : 4.0;
+        const hasDiv = !!(d.dividerBefore && idx > 0);
         ctx.font = `${d.boldText ? 700 : 600} 7.0px "Noto Sans JP", "Inter", sans-serif`;
-        return dotR * 2 + dotToText + ctx.measureText(String(d.label || '')).width;
+        const textW = ctx.measureText(String(d.label || '')).width;
+        return {
+          isStar,
+          iconW,
+          iconToText,
+          hasDiv,
+          textW,
+          width: (hasDiv ? dividerExtraW : 0) + iconW + iconToText + textW
+        };
       });
-      const totalLegW = itemsW.reduce((a, b) => a + b, 0) + gapBetweenItems * (dotLegend.length - 1);
+      const totalLegW = itemsMeta.reduce((a, m) => a + m.width, 0) + gapBetweenItems * (dotLegend.length - 1);
       let lx = rightCursorX - totalLegW;
       dotLegend.forEach((d, idx) => {
-        const dotR = d.smallDot ? 1.8 : 2.5;
-        const dotToText = 4.0;
-        ctx.beginPath();
-        ctx.arc(lx + dotR, midY + 0.1, dotR, 0, Math.PI * 2);
-        ctx.fillStyle = d.color || pal.headerBrandBar;
-        ctx.fill();
+        const meta = itemsMeta[idx];
+        if (meta.hasDiv) {
+          ctx.strokeStyle = pal.gridStrongLine;
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.moveTo(lx + 2.0, midY - 4.2);
+          ctx.lineTo(lx + 2.0, midY + 4.4);
+          ctx.stroke();
+          lx += dividerExtraW;
+        }
+        if (meta.isStar) {
+          drawVectorStar(ctx, lx + meta.iconW / 2, midY + 0.1, 3.3, d.color || '#d97706');
+        } else {
+          const dotR = meta.iconW / 2;
+          ctx.beginPath();
+          ctx.arc(lx + dotR, midY + 0.1, dotR, 0, Math.PI * 2);
+          ctx.fillStyle = d.color || pal.headerBrandBar;
+          ctx.fill();
+        }
 
         ctx.font = `${d.boldText ? 700 : 600} 7.0px "Noto Sans JP", "Inter", sans-serif`;
         ctx.fillStyle = d.textColor || pal.textMuted;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(d.label || ''), lx + dotR * 2 + dotToText, midY + 0.2);
-        lx += itemsW[idx] + gapBetweenItems;
+        ctx.fillText(String(d.label || ''), lx + meta.iconW + meta.iconToText, midY + 0.2);
+        lx += (meta.iconW + meta.iconToText + meta.textW) + gapBetweenItems;
       });
     }
 
@@ -575,7 +618,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 3) 年間データ集計エンジン（重複タグ全集計・リンク合算・未歌唱除外・前年同期比）
+  // 3) 年間データ集計エンジン（重複タグ全集計・リンク合算・未歌唱除外・アンコール対応曲順ソート）
   // -------------------------------------------------------------------------
   function formatHoursJa(sec) {
     const tot = Math.max(0, Math.round(Number(sec) || 0));
@@ -595,18 +638,6 @@
 
   function formatHours1(sec) {
     return ((Number(sec) || 0) / 3600).toFixed(1);
-  }
-
-  function formatDeltaText(curVal, prevVal, unit = '', decimals = 0) {
-    if (prevVal === null || prevVal === undefined) return '';
-    const diff = curVal - prevVal;
-    const sign = diff > 0 ? '+' : '';
-    const numStr = decimals > 0 ? diff.toFixed(decimals) : String(Math.round(diff));
-    if (prevVal === 0) {
-      return curVal > 0 ? `前年比 +${decimals > 0 ? curVal.toFixed(decimals) : curVal}${unit}` : '前年と同数';
-    }
-    const pct = Math.round((diff / prevVal) * 100);
-    return `前年比 ${sign}${numStr}${unit} (${sign}${pct}%)`;
   }
 
   function countDaysInYearRange(year, endMonth) {
@@ -760,40 +791,6 @@
     return 'LIVE(Comp)';
   }
 
-  function computeQuickPeriodTotals(year, endMonth) {
-    const streams = collectMergedStreamsForPeriod(year, endMonth);
-    const streamSec = streams.reduce((a, s) => a + s.seconds, 0);
-    const slRows = (appData.setlist || []).filter(r => {
-      if (!r || Number(r.year) !== year || Number(r.month) > endMonth || Number(r.month) < 1) return false;
-      return !(typeof isSetlistRowExcluded === 'function' ? isSetlistRowExcluded(r) : !!(r.isExcluded || r.isNotSung));
-    });
-    const slStreamRows = slRows.filter(r => !isLiveSetlistRowType(r.type));
-    const slLiveRows = slRows.filter(r => isLiveSetlistRowType(r.type));
-    const sessKeyFn = r => `${String(r.dateStr || '').split(' ')[0]}__${cleanOneLine(r.streamTitle || '')}__${r.type || ''}`;
-    const songKeyFn = r => cleanOneLine(r.title).toLowerCase();
-
-    const events = (appData.events || []).filter(e => e && !e.isExcluded && Number(e.year) === year && Number(e.month) >= 1 && Number(e.month) <= endMonth);
-    const fulls = (appData.fullVideos || []).filter(v => {
-      if (!v || Number(v.year) !== year || Number(v.month) < 1 || Number(v.month) > endMonth) return false;
-      return !(typeof isFullVideoExcluded === 'function' ? isFullVideoExcluded(v) : !!v.isExcluded);
-    });
-    const shorts = (appData.shortVideos || []).filter(v => v && !v.isExcluded && Number(v.year) === year && Number(v.month) >= 1 && Number(v.month) <= endMonth);
-
-    return {
-      streamCount: streams.length,
-      streamSec,
-      slStreamSongCount: slStreamRows.length,
-      slStreamSessCount: new Set(slStreamRows.map(sessKeyFn)).size,
-      slStreamUniqCount: new Set(slStreamRows.map(songKeyFn).filter(Boolean)).size,
-      slLiveSongCount: slLiveRows.length,
-      slLiveSessCount: new Set(slLiveRows.map(sessKeyFn)).size,
-      slLiveUniqCount: new Set(slLiveRows.map(songKeyFn).filter(Boolean)).size,
-      eventCount: events.length,
-      fullCount: fulls.length,
-      shortCount: shorts.length
-    };
-  }
-
   function buildFullAnnualDataset(year, endMonth) {
     const y = Number(year);
     const em = Math.max(1, Math.min(12, Number(endMonth) || 12));
@@ -802,12 +799,6 @@
       Array.from(freqMap.entries())
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
-
-    const hasPrevYear =
-      (appData.streams || []).some(s => s && Number(s.year) === y - 1) ||
-      (appData.fullVideos || []).some(v => v && Number(v.year) === y - 1) ||
-      (appData.events || []).some(e => e && Number(e.year) === y - 1);
-    const prev = hasPrevYear ? computeQuickPeriodTotals(y - 1, em) : null;
 
     // 1) 配信集計（重複する全カテゴリタグを漏れなく集計）
     const streams = collectMergedStreamsForPeriod(y, em);
@@ -912,7 +903,6 @@
       const sessionsMap = new Map();
       const songsMap = new Map();
       const collabFreq = new Map();
-      let oneChorusCnt = 0;
 
       const resolveBkt = (rawType) => {
         if (wantLive) return classifyLiveSubBucket(rawType);
@@ -924,7 +914,6 @@
         const mIdx = (Number(r.month) || 1) - 1;
         const bkt = resolveBkt(r.type);
         monthlySongsByBucket[bkt][mIdx] += 1;
-        if (r.isOneChorus) oneChorusCnt += 1;
         splitCleanPersons(r.collab).forEach(p => collabFreq.set(p, (collabFreq.get(p) || 0) + 1));
 
         const dateOnly = String(r.dateStr || '').split(' ')[0];
@@ -964,17 +953,49 @@
         }
       });
 
-      const parseOrderVal = (r) => {
-        const to = r && r.trackOrder;
-        if (to === null || to === undefined || to === '') return 9999;
-        const m = String(to).match(/(\d+)/);
-        return m ? Number(m[1]) : 9999;
+      // 本編曲順（1, 2, ...）→ アンコール（EN1, EC1, アンコール...）→ Wアンコール → 曲順未設定（元配列順）の順に正確に並べる
+      const parseTrackOrderTuple = (r, fallbackIdx) => {
+        const raw = (r && r.trackOrder !== undefined && r && r.trackOrder !== null && String(r.trackOrder).trim() !== '')
+          ? r.trackOrder
+          : ((r && r.order !== undefined && r && r.order !== null && String(r.order).trim() !== '') ? r.order : null);
+        if (raw === null) return { tier: 3, num: fallbackIdx, sub: 0, idx: fallbackIdx };
+        const s = String(raw).normalize('NFKC').trim();
+        if (!s) return { tier: 3, num: fallbackIdx, sub: 0, idx: fallbackIdx };
+
+        if (/^(?:OP|SE|OPENING|INTRO)\b/i.test(s)) {
+          const mOp = s.match(/(\d+(?:\.\d+)?)/);
+          return { tier: -1, num: mOp ? Number(mOp[1]) : 0, sub: 0, idx: fallbackIdx };
+        }
+        const mWEn = s.match(/^(?:W\s*(?:EN|EC|ENC|ENCORE|アンコール)|ダブルアンコール|2ND\s*ENCORE)\s*[-.#:]?\s*(\d+(?:\.\d+)?)?/i);
+        if (mWEn) {
+          return { tier: 2, num: mWEn[1] ? Number(mWEn[1]) : 1, sub: 0, idx: fallbackIdx };
+        }
+        const mEn = s.match(/^(?:EN|EC|ENC|ENCORE|アンコール)\s*[-.#:]?\s*(\d+(?:\.\d+)?)?/i);
+        if (mEn) {
+          return { tier: 1, num: mEn[1] ? Number(mEn[1]) : 1, sub: 0, idx: fallbackIdx };
+        }
+        const mMain = s.match(/^(?:#|M|TR\.?|TRACK\s*)?\s*(\d+(?:\.\d+)?)(?:\s*[-_]\s*(\d+))?/i);
+        if (mMain) {
+          return { tier: 0, num: Number(mMain[1]), sub: mMain[2] ? Number(mMain[2]) : 0, idx: fallbackIdx };
+        }
+        return { tier: 2.5, num: fallbackIdx, sub: 0, idx: fallbackIdx };
       };
+
+      const sortRowsByExactTrackOrder = (rawArr) =>
+        rawArr
+          .map((r, i) => ({ r, key: parseTrackOrderTuple(r, i) }))
+          .sort((a, b) =>
+            (a.key.tier - b.key.tier) ||
+            (a.key.num - b.key.num) ||
+            (a.key.sub - b.key.sub) ||
+            (a.key.idx - b.key.idx)
+          )
+          .map(x => x.r);
 
       const partOrderRank = (titleStr) => {
         const s = String(titleStr || '');
-        if (/(?:[1１]部|昼公演|昼の部|day)/i.test(s)) return 1;
-        if (/(?:[2２]部|夜公演|夜の部|night)/i.test(s)) return 2;
+        if (/(?:[1１]部|昼公演|昼の部|\bday\b)/i.test(s)) return 1;
+        if (/(?:[2２]部|夜公演|夜の部|\bnight\b)/i.test(s)) return 2;
         if (/[3３]部/.test(s)) return 3;
         return 5;
       };
@@ -987,8 +1008,9 @@
       const seenScopedSongKeys = new Set(priorKeys);
       sessions.forEach(ss => {
         monthlySessByBucket[ss.bucket][ss.month - 1] += 1;
-        ss.rawRows.sort((a, b) => parseOrderVal(a) - parseOrderVal(b));
-        ss.orderedSongs = ss.rawRows.map(r => {
+        const orderedRaw = sortRowsByExactTrackOrder(ss.rawRows);
+        ss.rawRows = orderedRaw;
+        ss.orderedSongs = orderedRaw.map(r => {
           const t = cleanOneLine(r.title || '');
           if (!t) return null;
           const nk = normSongKey(t);
@@ -1011,7 +1033,6 @@
         uniqueSongs,
         uniqueCount: uniqueSongs.length,
         debutCount: uniqueSongs.filter(s => s.isDebut).length,
-        oneChorusCount: oneChorusCnt,
         monthlySongsByBucket,
         monthlySessByBucket,
         collabRanked: mapToRanked(collabFreq)
@@ -1205,7 +1226,6 @@
       year: y,
       endMonth: em,
       calDays,
-      prev,
       streaming: {
         count: streams.length,
         totalSeconds: totalStreamSec,
@@ -1732,7 +1752,7 @@
       : '';
     const showDebutBadge = !!(opts && opts.showDebutBadge);
     const rankDotLegend = (showDebutBadge && visible.some(s => s && s.isDebut))
-      ? [{ color: '#d97706', label: '当年LIVE初披露', textColor: isDark ? '#fcd34d' : '#b45309', boldText: true }]
+      ? [{ marker: 'star', color: '#d97706', label: '当年LIVE初披露', textColor: isDark ? '#fcd34d' : '#b45309', boldText: true }]
       : null;
     const headH = drawSectionHeader(ctx, x, y, w, title, pillTxt, '', pal, isDark, rankDotLegend);
     const bodyY = y + headH + 2.0;
@@ -1801,11 +1821,8 @@
 
       let tx = cx + 16.5;
       if (showDebutBadge && sg.isDebut) {
-        ctx.beginPath();
-        ctx.arc(tx + 2.3, midY + 0.1, 2.3, 0, Math.PI * 2);
-        ctx.fillStyle = '#d97706';
-        ctx.fill();
-        tx += 7.2;
+        drawVectorStar(ctx, tx + 3.1, midY + 0.1, 3.2, '#d97706');
+        tx += 8.2;
       }
       const availTitleW = Math.max(18, cx + colW - rw - 5.5 - tx);
       ctx.textAlign = 'left';
@@ -2276,7 +2293,6 @@
   function renderStreamingAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW, bodyTop, bodyH } = frame;
     const st = ds.streaming;
-    const p = ds.prev;
     const actPct = Math.round((st.activeDays / ds.calDays) * 100);
     const bestDay = st.maxDayObj;
     const avgH = Math.floor(st.avgSeconds / 3600);
@@ -2288,14 +2304,14 @@
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(st.count), unit: '回' }],
         sub1: `月平均 ${(st.count / ds.endMonth).toFixed(1)}回 / 1日平均 ${(st.count / ds.calDays).toFixed(1)}回`,
-        sub2: p ? formatDeltaText(st.count, p.streamCount, '回') : `リンク結合後の実配信枠数`
+        sub2: `リンク結合後の実配信枠数`
       },
       {
         label: '総配信時間',
         color: KPI_LABEL_COLORS.indigo,
         parts: [{ num: formatHours1(st.totalSeconds), unit: '時間' }],
         sub1: `月平均 ${(st.totalSeconds / 3600 / ds.endMonth).toFixed(1)}h / 1日平均 ${formatHoursJa(Math.round(st.totalSeconds / ds.calDays))}`,
-        sub2: p ? formatDeltaText(st.totalSeconds / 3600, (p.streamSec || 0) / 3600, 'h', 1) : `計 ${formatHoursJa(st.totalSeconds)}`
+        sub2: `計 ${formatHoursJa(st.totalSeconds)}`
       },
       {
         label: '1回あたり平均時間',
@@ -2457,10 +2473,10 @@
     drawGridDividerLine(ctx, padX + bW1 + bW2 + colGap * 1.5, botY, padX + bW1 + bW2 + colGap * 1.5, botY + botH, pal);
   }
 
-  // 公演ごとのセットリスト楽曲を「箱囲いなし・番号なし・スラッシュなし」のドット付き項目としてゆとりある間隔で行割り付けするヘルパー
+  // 公演ごとのセットリスト楽曲を曲順通りに左→右へ割り付け（箱なし・番号なし・初披露曲は★マークで公演種別●と明確に区別）
   function layoutBoxFreeConcertSongs(ctx, songObjs, maxW, fontPt) {
     if (!songObjs || !songObjs.length) return [];
-    const itemGapX = fontPt >= 6.8 ? 10.5 : 9.0;
+    const itemGapX = fontPt >= 7.2 ? 11.5 : (fontPt >= 6.8 ? 10.2 : 8.8);
 
     const lines = [];
     let curLine = [];
@@ -2468,17 +2484,17 @@
 
     songObjs.forEach(sg => {
       const isDeb = !!sg.isDebutHere;
-      const dotLeadW = isDeb ? 6.4 : 5.2;
+      const markLeadW = isDeb ? 7.8 : 5.0;
       ctx.font = `${isDeb ? 700 : 500} ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
       const rawTw = Math.ceil(ctx.measureText(sg.title).width);
-      const itemW = Math.min(maxW, dotLeadW + rawTw);
-      const availTitleW = Math.max(12, itemW - dotLeadW);
+      const itemW = Math.min(maxW, markLeadW + rawTw);
+      const availTitleW = Math.max(12, itemW - markLeadW);
 
       const entry = {
         title: sg.title,
         isDebut: isDeb,
         itemW,
-        dotLeadW,
+        markLeadW,
         availTitleW
       };
 
@@ -2499,19 +2515,17 @@
 
   function drawBoxFreeSongEntry(ctx, x, midY, entry, fontPt, isDark) {
     if (entry.isDebut) {
-      ctx.beginPath();
-      ctx.arc(x + 2.2, midY + 0.1, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#d97706';
-      ctx.fill();
+      const starR = fontPt >= 7.2 ? 3.3 : 3.0;
+      drawVectorStar(ctx, x + starR + 0.2, midY + 0.1, starR, '#d97706');
 
       ctx.font = `700 ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
       ctx.fillStyle = isDark ? '#fcd34d' : '#b45309';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(truncText(ctx, entry.title, entry.availTitleW), x + entry.dotLeadW, midY + 0.1);
+      ctx.fillText(truncText(ctx, entry.title, entry.availTitleW), x + entry.markLeadW, midY + 0.1);
     } else {
       ctx.beginPath();
-      ctx.arc(x + 1.8, midY + 0.1, 1.35, 0, Math.PI * 2);
+      ctx.arc(x + 1.7, midY + 0.1, 1.25, 0, Math.PI * 2);
       ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
       ctx.fill();
 
@@ -2519,11 +2533,11 @@
       ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(truncText(ctx, entry.title, entry.availTitleW), x + entry.dotLeadW, midY + 0.1);
+      ctx.fillText(truncText(ctx, entry.title, entry.availTitleW), x + entry.markLeadW, midY + 0.1);
     }
   }
 
-  // LIVE公演別セットリスト全幅セクション（箱囲いゼロ・番号ゼロ・スラッシュゼロ：線とドットと余白のみで整理）
+  // LIVE公演別セットリスト全幅セクション（公演種別＝●丸ドット ／ 初披露曲＝★星マーク、全公演とも曲順通りに左→右へ配置）
   function drawLiveSetlistFullSection(ctx, rect, sessions, pal, isDark) {
     const { x, y, w, h } = rect;
     const n = sessions.length;
@@ -2536,7 +2550,14 @@
       ...(hasSolo ? [{ color: ORIG_BAR_COLORS.utawaku, label: 'solo' }] : []),
       ...(hasComp ? [{ color: ORIG_BAR_COLORS.collabBlue, label: 'Comp' }] : []),
       ...(hasGuest ? [{ color: ORIG_BAR_COLORS.liveGuest, label: 'Guest' }] : []),
-      ...(hasAnyDebut ? [{ color: '#d97706', label: 'LIVE初披露曲', textColor: isDark ? '#fcd34d' : '#b45309', boldText: true }] : [])
+      ...(hasAnyDebut ? [{
+        marker: 'star',
+        dividerBefore: true,
+        color: '#d97706',
+        label: 'LIVE初披露曲',
+        textColor: isDark ? '#fcd34d' : '#b45309',
+        boldText: true
+      }] : [])
     ];
 
     const headH = drawSectionHeader(
@@ -2568,7 +2589,6 @@
     const colGap = cols >= 4 ? 11.0 : 15.0;
     const colW = (w - colGap * (cols - 1)) / cols;
 
-    // 公演見出し行（箱囲い・網掛け・バッジ枠を一切使わず、種別色ドット＋日付＋大きめ太字タイトル＋曲数＋下細線のみ）
     const drawCleanConcertHeader = (cx, cy, hdrH, titlePt, ss, idx) => {
       const bCol = ss.bucket === 'LIVE(solo)'
         ? ORIG_BAR_COLORS.utawaku
@@ -2610,73 +2630,13 @@
       ctx.stroke();
     };
 
-    // 1〜4公演の少公演年：番号なし・箱なしのすっきりした2列（または3列）整列リスト
-    if (n <= 4) {
-      const rowGap = 9.0;
-      const cellH = (bodyH - rowGap * (rows - 1)) / rows;
-      const usedCols = Math.min(cols, visible.length);
-
-      if (usedCols >= 2) {
-        ctx.strokeStyle = pal.colDivider;
-        ctx.lineWidth = 0.65;
-        for (let c = 1; c < usedCols; c++) {
-          const dx = x + c * colW + (c - 0.5) * colGap;
-          ctx.beginPath();
-          ctx.moveTo(dx, bodyY);
-          ctx.lineTo(dx, bodyY + rows * cellH + Math.max(0, rows - 1) * rowGap);
-          ctx.stroke();
-        }
-      }
-
-      visible.forEach((ss, idx) => {
-        const cIdx = idx % cols;
-        const rIdx = Math.floor(idx / cols);
-        const cx = x + cIdx * (colW + colGap);
-        const cy = bodyY + rIdx * (cellH + rowGap);
-        const songObjs = ss.orderedSongs || [];
-
-        const hdrH = 16.5;
-        drawCleanConcertHeader(cx, cy, hdrH, 9.4, ss, idx);
-
-        const songTopY = cy + hdrH + 3.5;
-        const availSongH = Math.max(12, cy + cellH - songTopY - 2.0);
-        if (songObjs.length > 0) {
-          const subCols = (cols === 1 && songObjs.length > 10) ? 3 : 2;
-          const subRows = Math.max(1, Math.ceil(songObjs.length / subCols));
-          const sGapX = 10.0;
-          const sColW = (colW - 4.0 - sGapX * (subCols - 1)) / subCols;
-          const sRowH = Math.min(16.0, Math.max(10.0, availSongH / subRows));
-          const fp = sRowH >= 13.5 ? 7.4 : 6.9;
-
-          songObjs.forEach((sg, si) => {
-            const sc = Math.floor(si / subRows);
-            const sr = si % subRows;
-            const sx = cx + 3.5 + sc * (sColW + sGapX);
-            const midY = songTopY + sr * sRowH + sRowH / 2;
-            const isDeb = !!sg.isDebutHere;
-            const dotLeadW = isDeb ? 6.8 : 5.4;
-
-            drawBoxFreeSongEntry(ctx, sx, midY, {
-              title: sg.title,
-              isDebut: isDeb,
-              dotLeadW,
-              availTitleW: Math.max(16, sColW - dotLeadW - 2.0)
-            }, fp, isDark);
-          });
-        }
-      });
-      ctx.restore();
-      return;
-    }
-
-    // 5公演以上：各行の曲数（行数）に応じて縦幅を動的に配分し、箱なし・番号なしのドット付き曲リストで全曲表示
-    const hdrH = rows >= 5 ? 13.4 : (rows === 4 ? 14.2 : 15.2);
-    const titlePt = rows >= 5 ? 8.4 : (rows === 4 ? 8.7 : 9.1);
-    const baseRowGap = rows >= 5 ? 4.8 : (rows === 4 ? 6.0 : 7.5);
+    const hdrH = rows >= 5 ? 13.4 : (rows === 4 ? 14.2 : (rows <= 2 ? 16.2 : 15.2));
+    const titlePt = rows >= 5 ? 8.4 : (rows === 4 ? 8.7 : (rows <= 2 ? 9.4 : 9.1));
+    const baseRowGap = rows >= 5 ? 4.8 : (rows === 4 ? 6.0 : 8.0);
     const songIndentX = 4.0;
     const songAreaW = colW - songIndentX - 1.0;
 
-    const candFonts = n <= 6 ? [7.4, 7.1, 6.8, 6.5] : [6.8, 6.6, 6.4, 6.1, 5.8, 5.5];
+    const candFonts = n <= 4 ? [8.0, 7.6, 7.2, 6.8] : (n <= 6 ? [7.4, 7.1, 6.8, 6.5] : [6.8, 6.6, 6.4, 6.1, 5.8, 5.5]);
     let chosenFp = candFonts[candFonts.length - 1];
     let chosenLineH = chosenFp + 2.8;
     let chosenLayouts = [];
@@ -2684,7 +2644,7 @@
 
     for (let fi = 0; fi < candFonts.length; fi++) {
       const fp = candFonts[fi];
-      const lineH = fp + (fp >= 6.8 ? 3.2 : 2.8);
+      const lineH = fp + (fp >= 7.4 ? 4.2 : (fp >= 6.8 ? 3.2 : 2.8));
       const layouts = visible.map(ss => layoutBoxFreeConcertSongs(ctx, ss.orderedSongs || [], songAreaW, fp));
       const rowHeights = [];
       for (let r = 0; r < rows; r++) {
@@ -2695,7 +2655,7 @@
             maxLines = Math.max(maxLines, layouts[idx].length);
           }
         }
-        rowHeights.push(hdrH + 2.2 + maxLines * lineH + 1.5);
+        rowHeights.push(hdrH + 2.5 + maxLines * lineH + 1.5);
       }
       const totalH = rowHeights.reduce((a, b) => a + b, 0) + Math.max(0, rows - 1) * baseRowGap;
       chosenFp = fp;
@@ -2740,7 +2700,7 @@
       }
     }
 
-    const itemGapX = chosenFp >= 6.8 ? 10.5 : 9.0;
+    const itemGapX = chosenFp >= 7.2 ? 11.5 : (chosenFp >= 6.8 ? 10.2 : 8.8);
 
     visible.forEach((ss, idx) => {
       const cIdx = idx % cols;
@@ -2752,8 +2712,8 @@
       drawCleanConcertHeader(cx, cy, hdrH, titlePt, ss, idx);
 
       const lines = chosenLayouts[idx] || [];
-      const songTopY = cy + hdrH + 2.2;
-      const availSongH = Math.max(chosenLineH, cellH - hdrH - 2.6);
+      const songTopY = cy + hdrH + 2.5;
+      const availSongH = Math.max(chosenLineH, cellH - hdrH - 2.8);
       const maxAllowedLines = Math.max(1, Math.floor((availSongH + 1.2) / chosenLineH));
 
       lines.slice(0, maxAllowedLines).forEach((lineEntries, li) => {
@@ -2772,7 +2732,7 @@
   function renderSingingStreamAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW, bodyTop, bodyH } = frame;
     const sl = ds.singingStream;
-    const p = ds.prev;
+    const maxSongSess = sl.sessions.reduce((best, cur) => (!best || cur.songCount > best.songCount ? cur : best), null);
     const avgPerSess = sl.sessionCount > 0 ? (sl.rowsCount / sl.sessionCount).toFixed(1) : '0.0';
     const debutPct = sl.uniqueCount > 0 ? Math.round((sl.debutCount / sl.uniqueCount) * 100) : 0;
     const sumArr = arr => (arr || []).reduce((a, b) => a + b, 0);
@@ -2795,14 +2755,14 @@
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(sl.rowsCount), unit: '曲' }],
         sub1: `月平均 ${(sl.rowsCount / ds.endMonth).toFixed(1)}曲`,
-        sub2: p ? formatDeltaText(sl.rowsCount, p.slStreamSongCount, '曲') : `歌枠 ${utaSongCnt}曲 / カラオケ ${karaSongCnt}曲`
+        sub2: `歌枠 ${utaSongCnt}曲 / カラオケ ${karaSongCnt}曲`
       },
       {
         label: 'ユニーク楽曲数',
         color: KPI_LABEL_COLORS.indigo,
         parts: [{ num: String(sl.uniqueCount), unit: '曲' }],
         sub1: `平均リピート ${sl.uniqueCount ? (sl.rowsCount / sl.uniqueCount).toFixed(2) : '0'}回`,
-        sub2: p ? formatDeltaText(sl.uniqueCount, p.slStreamUniqCount, '曲') : '重複を除いた年間歌唱曲数'
+        sub2: '重複を除いた年間歌唱曲数'
       },
       {
         label: '歌枠 初披露楽曲',
@@ -2815,8 +2775,8 @@
         label: '1枠あたり平均曲数',
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: avgPerSess, unit: '曲' }],
-        sub1: `フル歌唱 ${sl.rowsCount - sl.oneChorusCount}曲`,
-        sub2: `ワンコーラス ${sl.oneChorusCount}曲`
+        sub1: `全${sl.sessionCount}枠の平均歌唱曲数`,
+        sub2: maxSongSess ? `1枠最多 ${maxSongSess.songCount}曲 (${maxSongSess.dateOnly.slice(5)})` : ''
       }
     ];
     drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
@@ -2887,7 +2847,6 @@
   function renderSingingLiveAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW, bodyTop, bodyH } = frame;
     const sl = ds.singingLive;
-    const p = ds.prev;
     const avgPerSess = sl.sessionCount > 0 ? (sl.rowsCount / sl.sessionCount).toFixed(1) : '0.0';
     const sumArr = arr => (arr || []).reduce((a, b) => a + b, 0);
     const soloSessCnt = sl.sessions.filter(s => s.bucket === 'LIVE(solo)').length;
@@ -2905,21 +2864,21 @@
         topBadge: `計${sl.rowsCount}曲`,
         parts: [{ num: String(sl.sessionCount), unit: '公演' }],
         sub1: `solo ${soloSessCnt} / Comp ${compSessCnt} / Guest ${guestSessCnt}`,
-        sub2: p ? formatDeltaText(sl.sessionCount, p.slLiveSessCount, '公演') : 'セットリスト登録済みのLIVE公演'
+        sub2: 'セットリスト登録済みのLIVE公演'
       },
       {
         label: 'LIVE総披露曲数',
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: String(sl.rowsCount), unit: '曲' }],
         sub1: `solo ${soloSongCnt}曲 / Comp・Guest ${compSongCnt + guestSongCnt}曲`,
-        sub2: p ? formatDeltaText(sl.rowsCount, p.slLiveSongCount, '曲') : `月平均 ${(sl.rowsCount / ds.endMonth).toFixed(1)}曲`
+        sub2: `月平均 ${(sl.rowsCount / ds.endMonth).toFixed(1)}曲`
       },
       {
         label: 'LIVEユニーク楽曲数',
         color: KPI_LABEL_COLORS.indigo,
         parts: [{ num: String(sl.uniqueCount), unit: '曲' }],
         sub1: `平均披露 ${sl.uniqueCount ? (sl.rowsCount / sl.uniqueCount).toFixed(2) : '0'}回`,
-        sub2: p ? formatDeltaText(sl.uniqueCount, p.slLiveUniqCount, '曲') : '重複を除いたLIVE披露曲数'
+        sub2: '重複を除いたLIVE披露曲数'
       },
       {
         label: 'LIVE初披露楽曲',
@@ -2983,7 +2942,6 @@
   function renderEventAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW, bodyTop, bodyH } = frame;
     const ev = ds.event;
-    const p = ds.prev;
 
     const liveCnt = ev.items.filter(e => /live|ライブ|ワンマン|ツアー|対バン|フェス/i.test(e.type)).length;
     const relEvCnt = ev.items.filter(e => /リリイベ|リリース/i.test(e.type)).length;
@@ -2995,7 +2953,7 @@
         color: KPI_LABEL_COLORS.rose,
         parts: [{ num: String(ev.count), unit: '回' }],
         sub1: `月平均 ${(ev.count / ds.endMonth).toFixed(1)}回`,
-        sub2: p ? formatDeltaText(ev.count, p.eventCount, '回') : ev.typeRanked.slice(0, 3).map(t => `${t.name} ${t.count}`).join(' / ')
+        sub2: ev.typeRanked.slice(0, 3).map(t => `${t.name} ${t.count}`).join(' / ') || '年間イベント出演'
       },
       {
         label: 'LIVE公演',
@@ -3087,7 +3045,6 @@
   function renderFullVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW, bodyTop, bodyH } = frame;
     const fv = ds.full;
-    const p = ds.prev;
 
     const soloCnt = fv.items.filter(v => /^solo$/i.test(v.type)).length;
     const colCnt = fv.items.filter(v => /collab/i.test(v.type)).length;
@@ -3101,7 +3058,7 @@
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(fv.count), unit: '本' }],
         sub1: `月平均 ${(fv.count / ds.endMonth).toFixed(1)}本 / 約${paceDays}日に1本`,
-        sub2: p ? formatDeltaText(fv.count, p.fullCount, '本') : `Solo ${soloCnt} / Collab ${colCnt} / Original ${origCnt}`
+        sub2: `Solo ${soloCnt} / Collab ${colCnt} / Original ${origCnt}`
       },
       {
         label: '投稿ペース',
@@ -3213,7 +3170,6 @@
   function renderShortVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW, bodyTop, bodyH } = frame;
     const sv = ds.short;
-    const p = ds.prev;
     const paceDays = sv.count > 0 ? (ds.calDays / sv.count).toFixed(1) : '-';
 
     const kpis = [
@@ -3222,7 +3178,7 @@
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: String(sv.count), unit: '本' }],
         sub1: `月平均 ${(sv.count / ds.endMonth).toFixed(1)}本 / 約${paceDays}日に1本`,
-        sub2: p ? formatDeltaText(sv.count, p.shortCount, '本') : `Shortのみ ${sv.onlyCount} / Full関連 ${sv.fullRelCount}`
+        sub2: `Shortのみ ${sv.onlyCount} / Full関連 ${sv.fullRelCount}`
       },
       {
         label: '投稿ペース',
@@ -4071,11 +4027,11 @@
   // -------------------------------------------------------------------------
   function attachWrappedAnnualHooks() {
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v209AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v210AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v209AnnualHooked = true;
+      wrapped.__v210AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
