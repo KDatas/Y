@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v212)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v213)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -39,19 +39,20 @@
     release:      '#b565c8'    // Release
   };
 
-  // 枠の長さ（短め → 長め）：水色 → 緑 → 黄 →（橙）→ 赤 へ滑らかに変化する落ち着いたグラデーションパレット
-  const DURATION_STOPS_LIGHT = ['#56b4dc', '#48a89d', '#56ac7a', '#e2c054', '#e28c4e', '#dc5c68'];
-  const DURATION_STOPS_DARK  = ['#5ebce4', '#52b2a6', '#62b680', '#e4c45c', '#e69458', '#e26672'];
+  // 枠の長さ（短め → 長め）：7区分（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）すべてで隣との色相・明度差が明確な落ち着いた配色
+  const DURATION_STOPS_LIGHT = ['#6ac8f0', '#387fd6', '#2e9e68', '#8ec652', '#ebb838', '#e67635', '#d13b56'];
+  const DURATION_STOPS_DARK  = ['#76d2f8', '#468ce6', '#35ad73', '#98d158', '#f4c342', '#ef8242', '#e24864'];
 
   function getDurationGradientPalette(count, isDark) {
     const stops = isDark ? DURATION_STOPS_DARK : DURATION_STOPS_LIGHT;
     const n = Math.max(1, Number(count) || 1);
     if (n === 1) return [stops[0]];
-    if (n === 2) return [stops[0], stops[5]];
-    if (n === 3) return [stops[0], stops[2], stops[5]];
-    if (n === 4) return [stops[0], stops[2], stops[3], stops[5]]; // 水色 → 緑 → 黄 → 赤
-    if (n === 5) return [stops[0], stops[2], stops[3], stops[4], stops[5]]; // 水色 → 緑 → 黄 → 橙 → 赤
-    if (n === 6) return stops.slice();
+    if (n === 2) return [stops[0], stops[6]];
+    if (n === 3) return [stops[0], stops[2], stops[6]];
+    if (n === 4) return [stops[0], stops[2], stops[4], stops[6]];
+    if (n === 5) return [stops[0], stops[2], stops[4], stops[5], stops[6]];
+    if (n === 6) return [stops[0], stops[1], stops[2], stops[4], stops[5], stops[6]];
+    if (n === 7) return stops.slice();
     const toRgb = h => {
       const c = h.replace('#', '');
       return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
@@ -102,88 +103,120 @@
     return null;
   }
 
-  // 配信タブ本体と同じ「枠の長さ」区分を自動検出してResult側と100%一致させる
-  let _triedRuntimeDurationProbe = false;
-  function resolveUnifiedStreamDurationBuckets() {
-    if (Array.isArray(window.__capturedStreamDurationBuckets) && window.__capturedStreamDurationBuckets.length >= 2) {
-      return window.__capturedStreamDurationBuckets;
+  const DEFAULT_7_DURATION_BUCKETS = [
+    { label: '~30m',  minSec: 0,     maxSec: 1800 },
+    { label: '30m~',  minSec: 1800,  maxSec: 3600 },
+    { label: '1h~',   minSec: 3600,  maxSec: 5400 },
+    { label: '1.5h~', minSec: 5400,  maxSec: 7200 },
+    { label: '2h~',   minSec: 7200,  maxSec: 10800 },
+    { label: '3h~',   minSec: 10800, maxSec: 14400 },
+    { label: '4h~',   minSec: 14400, maxSec: Infinity }
+  ];
+
+  // 配信タブ本体（streaming.js）を非侵襲プローブし、月別回数・月別時間(h)の公式datasetsと集計バッジ文字列をそのまま取得
+  const _probedStreamingCache = new Map();
+  function probeOfficialStreamingTabStats(year, endMonth) {
+    const yNum = Number(year);
+    const emNum = Math.max(1, Math.min(12, Number(endMonth) || 12));
+    const dataSig = `${(typeof window !== 'undefined' && window.__LOADED_DATA_SIGNATURE__) || ''}_${(appData && Array.isArray(appData.streams)) ? appData.streams.length : 0}`;
+    const cacheKey = `${yNum}_${emNum}_${dataSig}`;
+    if (_probedStreamingCache.has(cacheKey)) {
+      return _probedStreamingCache.get(cacheKey);
     }
-    if (!_triedRuntimeDurationProbe && typeof streamMonthlyMode !== 'undefined' && typeof window.renderStreamingSection === 'function') {
-      _triedRuntimeDurationProbe = true;
-      const savedMode = streamMonthlyMode;
-      const snapIds = [
-        'streamCountChartTitle', 'streamMonthlySummary',
-        'streamHoursChartTitle', 'streamHoursSummary',
-        'stMonthlyModeBtn-time', 'stMonthlyModeBtn-duration', 'stMonthlyModeBtn-category',
-        'stResetDefaultBtn'
-      ];
-      const snaps = snapIds.map(id => {
-        const node = document.getElementById(id);
-        return node ? { node, text: node.textContent, cls: node.className, dis: node.disabled } : null;
+    if (typeof window.renderStreamingSection !== 'function' || typeof selectedYear === 'undefined') {
+      return null;
+    }
+
+    const snapIds = [
+      'streamCountChartTitle', 'streamMonthlySummary',
+      'streamHoursChartTitle', 'streamHoursSummary',
+      'streamCatTitle', 'legendStreamCat',
+      'streamHeatmapTitle', 'heatmapContainer',
+      'streamSummaryCards', 'streamTop10Title', 'streamTopDurationWrap',
+      'stMonthlyModeBtn-time', 'stMonthlyModeBtn-duration', 'stMonthlyModeBtn-category',
+      'stResetDefaultBtn'
+    ];
+    const domSnaps = snapIds.map(id => {
+      const node = document.getElementById(id);
+      return node ? { node, html: node.innerHTML, cls: node.className, dis: node.disabled } : null;
+    });
+
+    const prevSelYear = selectedYear;
+    const hasMonthlyMode = typeof streamMonthlyMode !== 'undefined';
+    const prevMonthlyMode = hasMonthlyMode ? streamMonthlyMode : 'time';
+    const hasFairFlag = typeof fairCompareEnabled !== 'undefined';
+    const prevFairFlag = hasFairFlag ? fairCompareEnabled : false;
+    const hasFairMonth = typeof fairCompareMonth !== 'undefined';
+    const prevFairMonth = hasFairMonth ? fairCompareMonth : 0;
+    const prevStreams = appData.streams;
+
+    let result = null;
+    try {
+      if (emNum < 12 && Array.isArray(prevStreams)) {
+        appData.streams = prevStreams.filter(s => !s || Number(s.year) !== yNum || (Number(s.month) || 1) <= emNum);
+      }
+      if (hasFairFlag) fairCompareEnabled = emNum < 12;
+      if (hasFairMonth && emNum < 12) fairCompareMonth = emNum;
+      selectedYear = String(yNum);
+      if (hasMonthlyMode) streamMonthlyMode = 'duration';
+
+      window.__capturedProbeStreamCharts = {};
+      window.__probingStreamDurationOnly = true;
+      window.renderStreamingSection();
+
+      const cntChart = window.__capturedProbeStreamCharts['chartStreamMonthly'];
+      const hrsChart = window.__capturedProbeStreamCharts['chartStreamHoursMonthly'];
+      const cntSummary = cleanOneLine(document.getElementById('streamMonthlySummary')?.textContent || '');
+      const hrsSummary = cleanOneLine(document.getElementById('streamHoursSummary')?.textContent || '');
+
+      if (cntChart && Array.isArray(cntChart.datasets) && cntChart.datasets.length >= 2) {
+        result = {
+          countDatasets: cntChart.datasets.map(ds => ({
+            label: ds.label,
+            values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
+          })),
+          hoursDatasets: (hrsChart && Array.isArray(hrsChart.datasets) ? hrsChart.datasets : []).map(ds => ({
+            label: ds.label,
+            values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
+          })),
+          countSummaryText: emNum === 12 ? cntSummary : '',
+          hoursSummaryText: emNum === 12 ? hrsSummary : ''
+        };
+        _probedStreamingCache.set(cacheKey, result);
+      }
+    } catch (e) {
+      result = null;
+    } finally {
+      window.__probingStreamDurationOnly = false;
+      appData.streams = prevStreams;
+      selectedYear = prevSelYear;
+      if (hasMonthlyMode) streamMonthlyMode = prevMonthlyMode;
+      if (hasFairFlag) fairCompareEnabled = prevFairFlag;
+      if (hasFairMonth) fairCompareMonth = prevFairMonth;
+      domSnaps.forEach(sn => {
+        if (!sn) return;
+        sn.node.innerHTML = sn.html;
+        sn.node.className = sn.cls;
+        sn.node.disabled = sn.dis;
       });
-      try {
-        window.__probingStreamDurationOnly = true;
-        streamMonthlyMode = 'duration';
-        window.renderStreamingSection();
-      } catch (e) {
-      } finally {
-        window.__probingStreamDurationOnly = false;
-        streamMonthlyMode = savedMode;
-        snaps.forEach(sn => {
-          if (!sn) return;
-          sn.node.textContent = sn.text;
-          sn.node.className = sn.cls;
-          sn.node.disabled = sn.dis;
-        });
-      }
-      if (Array.isArray(window.__capturedStreamDurationBuckets) && window.__capturedStreamDurationBuckets.length >= 2) {
-        return window.__capturedStreamDurationBuckets;
-      }
     }
-    const candidateFns = [
-      window.renderStreamingSection,
-      window.setStreamMonthlyMode,
-      window.renderArchiveSection,
-      window.onHeatmapAxisChange
-    ];
-    for (let i = 0; i < candidateFns.length; i++) {
-      const fn = candidateFns[i];
-      if (typeof fn !== 'function') continue;
-      try {
-        const src = Function.prototype.toString.call(fn);
-        const strLiterals = Array.from(src.matchAll(/['"]([^'"\r\n]{2,18})['"]/g)).map(m => m[1].trim());
-        const foundMap = new Map();
-        strLiterals.forEach(lit => {
-          if (/[{}$]/.test(lit)) return;
-          const rng = parseDurationLabelRangeSec(lit);
-          if (!rng) return;
-          const sig = `${rng.minSec}_${rng.maxSec}`;
-          if (!foundMap.has(sig)) {
-            foundMap.set(sig, { label: lit, minSec: rng.minSec, maxSec: rng.maxSec });
-          }
-        });
-        if (foundMap.size >= 3 && foundMap.size <= 7) {
-          const arr = Array.from(foundMap.values()).sort((a, b) => (a.minSec - b.minSec) || (a.maxSec - b.maxSec));
-          if (arr[0].minSec === 0 && !Number.isFinite(arr[arr.length - 1].maxSec)) {
-            let contiguous = true;
-            for (let k = 1; k < arr.length; k++) {
-              if (Math.abs(arr[k].minSec - arr[k - 1].maxSec) > 1) { contiguous = false; break; }
-            }
-            if (contiguous) {
-              window.__capturedStreamDurationBuckets = arr;
-              return arr;
-            }
-          }
+    return result;
+  }
+
+  function resolveUnifiedStreamDurationBuckets(yearOpt, endMonthOpt) {
+    if (yearOpt) {
+      probeOfficialStreamingTabStats(yearOpt, endMonthOpt || 12);
+    }
+    if (Array.isArray(window.__capturedStreamDurationBuckets) && window.__capturedStreamDurationBuckets.length >= 2) {
+      const closed = window.__capturedStreamDurationBuckets.map(b => ({ ...b }));
+      for (let i = 0; i < closed.length - 1; i++) {
+        if (!Number.isFinite(closed[i].maxSec) && closed[i + 1].minSec > closed[i].minSec) {
+          closed[i].maxSec = closed[i + 1].minSec;
         }
-      } catch (e) {}
+      }
+      return closed;
     }
-    return [
-      { label: '〜1時間',   minSec: 0,     maxSec: 3600 },
-      { label: '1〜2時間',  minSec: 3600,  maxSec: 7200 },
-      { label: '2〜3時間',  minSec: 7200,  maxSec: 10800 },
-      { label: '3〜4時間',  minSec: 10800, maxSec: 14400 },
-      { label: '4時間〜',   minSec: 14400, maxSec: Infinity }
-    ];
+    return DEFAULT_7_DURATION_BUCKETS.map(b => ({ ...b }));
   }
 
   window.__yukimiTabColorTheme = {
@@ -870,6 +903,36 @@
     return Math.max(1, Math.round((endUtc - startUtc) / 86400000) + 1);
   }
 
+  // タブ本体の月平均・1日平均と一致する期間除数（computeUnifiedPeriodSpan / getSingleYearMonthDivisor）を取得
+  function resolvePeriodDivisors(year, endMonth) {
+    const fullRangeDays = countDaysInYearRange(year, endMonth);
+    let monthsDiv = Math.max(1, endMonth);
+    let daysDiv = fullRangeDays;
+    if (typeof computeUnifiedPeriodSpan === 'function') {
+      try {
+        const sp = computeUnifiedPeriodSpan(String(year), endMonth < 12 ? endMonth : null);
+        if (sp && Number(sp.activeMonthsDiv) > 0) {
+          monthsDiv = Number(sp.activeMonthsDiv);
+        }
+        const candDays = Number(sp && (sp.activeDaysSpan || sp.elapsedDays || sp.spanDays || sp.totalDays || sp.days));
+        if (Number.isFinite(candDays) && candDays > 0) {
+          daysDiv = candDays;
+        } else if (endMonth === 12 && monthsDiv < 11.999) {
+          daysDiv = Math.max(1, Math.round((monthsDiv / 12) * fullRangeDays));
+        }
+      } catch (e) {}
+    } else if (endMonth === 12 && typeof getSingleYearMonthDivisor === 'function') {
+      try {
+        const md = Number(getSingleYearMonthDivisor(year));
+        if (Number.isFinite(md) && md > 0) {
+          monthsDiv = md;
+          if (md < 11.999) daysDiv = Math.max(1, Math.round((md / 12) * fullRangeDays));
+        }
+      } catch (e) {}
+    }
+    return { monthsDiv, daysDiv, fullRangeDays };
+  }
+
   function splitCleanPersons(raw) {
     if (typeof splitPersonNames === 'function') {
       return splitPersonNames(raw || '')
@@ -934,7 +997,9 @@
         if (!activeParts.length) return;
         const prim = activeParts[0];
         if (Number(prim.year) !== year || Number(prim.month) > endMonth || Number(prim.month) < 1) return;
-        const totSec = activeParts.reduce((acc, p) => acc + (typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600)), 0);
+        // 配信タブと同じく、リンク結合内の取り直し枠（isError=true で回数のみ除外された枠）の時間も含めて合算する
+        const durationParts = grp.filter(p => p && !p.isExcluded);
+        const totSec = durationParts.reduce((acc, p) => acc + (typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600)), 0);
         const thumbPart = activeParts.find(p => String(p.thumb || '').trim()) || grp.find(p => String(p.thumb || '').trim()) || prim;
         const unionTags = Array.from(new Set(activeParts.flatMap(p => Array.isArray(p.tags) ? p.tags : []).map(cleanOneLine).filter(Boolean)));
         const unionPartners = Array.from(new Set(activeParts.flatMap(p => splitCleanPersons(p.collab))));
@@ -1018,15 +1083,16 @@
   function buildFullAnnualDataset(year, endMonth) {
     const y = Number(year);
     const em = Math.max(1, Math.min(12, Number(endMonth) || 12));
-    const calDays = countDaysInYearRange(y, em);
+    const { monthsDiv, daysDiv: calDays, fullRangeDays } = resolvePeriodDivisors(y, em);
     const mapToRanked = (freqMap) =>
       Array.from(freqMap.entries())
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
 
-    // 1) 配信集計（配信タブと同一の「枠の長さ」区分 ＆ 重複する全カテゴリタグを集計）
+    // 1) 配信集計（配信タブ本体からプローブ取得した公式「枠の長さ」datasetsを優先使用し、数値と区分を100%一致させる）
+    const probedStreamTab = probeOfficialStreamingTabStats(y, em);
     const streams = collectMergedStreamsForPeriod(y, em);
-    const durationBuckets = resolveUnifiedStreamDurationBuckets();
+    const durationBuckets = resolveUnifiedStreamDurationBuckets(y, em);
     const stMonthlyCntByDur = {};
     const stMonthlyHrsByDur = {};
     durationBuckets.forEach(b => {
@@ -1478,13 +1544,49 @@
       };
     });
 
+    if (probedStreamTab) {
+      probedStreamTab.countDatasets.forEach(ds => {
+        if (ds.label) stMonthlyCntByDur[ds.label] = ds.values.slice();
+      });
+      probedStreamTab.hoursDatasets.forEach(ds => {
+        if (ds.label) stMonthlyHrsByDur[ds.label] = ds.values.slice();
+      });
+    }
+
+    // 配信タブの「月別 配信時間 (h)」バッジ（例: 709.5h / 月平均: 59.3h）と数値が0.1h単位まで完全一致するよう同期
+    let officialHours1Str = formatHours1(totalStreamSec);
+    let officialCountVal = streams.length;
+    if (probedStreamTab && probedStreamTab.hoursDatasets.length > 0) {
+      const sumProbedHrs = probedStreamTab.hoursDatasets.reduce(
+        (acc, ds) => acc + ds.values.slice(0, em).reduce((a, b) => a + (Number(b) || 0), 0),
+        0
+      );
+      if (probedStreamTab.hoursSummaryText) {
+        const mH = probedStreamTab.hoursSummaryText.match(/合計[：:]\s*(\d+(?:\.\d+)?)\s*h/i);
+        if (mH) officialHours1Str = Number(mH[1]).toFixed(1);
+        else if (sumProbedHrs > 0) officialHours1Str = sumProbedHrs.toFixed(1);
+      } else if (sumProbedHrs > 0) {
+        officialHours1Str = sumProbedHrs.toFixed(1);
+      }
+      const sumProbedCnt = probedStreamTab.countDatasets.reduce(
+        (acc, ds) => acc + ds.values.slice(0, em).reduce((a, b) => a + (Number(b) || 0), 0),
+        0
+      );
+      if (sumProbedCnt > 0) officialCountVal = Math.round(sumProbedCnt);
+    }
+
     return {
       year: y,
       endMonth: em,
+      monthsDiv,
       calDays,
+      fullRangeDays,
       streaming: {
-        count: streams.length,
+        count: officialCountVal,
         totalSeconds: totalStreamSec,
+        officialHours1Str,
+        officialCountSummaryPill: (probedStreamTab && probedStreamTab.countSummaryText) || '',
+        officialHoursSummaryPill: (probedStreamTab && probedStreamTab.hoursSummaryText) || '',
         avgSeconds: avgStreamSec,
         activeDays: stDayMap.size,
         maxStreak,
@@ -1678,7 +1780,7 @@
   function drawMonthlyBarChart(ctx, rect, opts, pal, isDark) {
     const { x, y, w, h } = rect;
     const {
-      title, summaryPill, series, legendOrder, endMonth = 12, showAvg = true,
+      title, summaryPill, series, legendOrder, endMonth = 12, monthsDiv,
       isFloat = false, unit = ''
     } = opts;
 
@@ -1690,9 +1792,10 @@
       for (let m = 0; m < 12; m++) totals[m] += Number(sr.values[m]) || 0;
     });
     const activeSum = totals.slice(0, endMonth).reduce((a, b) => a + b, 0);
-    const avgVal = endMonth > 0 ? activeSum / endMonth : 0;
+    const effDiv = (Number(monthsDiv) > 0) ? Number(monthsDiv) : Math.max(1, endMonth);
+    const avgVal = activeSum / effDiv;
 
-    const pillText = summaryPill !== undefined
+    const pillText = (summaryPill !== undefined && summaryPill !== '')
       ? summaryPill
       : `合計：${isFloat ? activeSum.toFixed(1) : Math.round(activeSum)}${unit} / 月平均：${avgVal.toFixed(1)}${unit}`;
 
@@ -1790,21 +1893,58 @@
       if (inRange && totals[m] > 0) {
         const nonZeroMonthSeries = drawSeries.filter(sr => (Number(sr.values[m]) || 0) > 0);
         let curBottom = plotBottom;
-        nonZeroMonthSeries.forEach(sr => {
+        const seamBounds = [];
+        nonZeroMonthSeries.forEach((sr, sIdx) => {
           const v = Number(sr.values[m]) || 0;
           const bh = Math.max(1.2, (v / yMax) * plotH);
           const by = curBottom - bh;
           ctx.fillStyle = sr.color;
-          ctx.fillRect(bx, by, barW, bh);
+          if (sIdx === nonZeroMonthSeries.length - 1 && bh >= 2.2) {
+            ctx.beginPath();
+            const rr = 1.5;
+            ctx.moveTo(bx, curBottom);
+            ctx.lineTo(bx, by + rr);
+            ctx.arcTo(bx, by, bx + rr, by, rr);
+            ctx.lineTo(bx + barW - rr, by);
+            ctx.arcTo(bx + barW, by, bx + barW, by + rr, rr);
+            ctx.lineTo(bx + barW, curBottom);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillRect(bx, by, barW, bh);
+          }
+          if (sIdx < nonZeroMonthSeries.length - 1) {
+            seamBounds.push({ y: by, hBelow: bh });
+          } else if (seamBounds.length > 0) {
+            seamBounds[seamBounds.length - 1].hAbove = bh;
+          }
+          if (sIdx > 0 && sIdx < nonZeroMonthSeries.length - 1) {
+            seamBounds[sIdx - 1].hAbove = bh;
+          }
           curBottom = by;
         });
 
-        ctx.font = '700 6.8px "Inter", "Noto Sans JP", sans-serif';
+        // 積み上げセグメント間の色の境目をくっきり分ける極細区切り線
+        if (seamBounds.length > 0) {
+          ctx.save();
+          ctx.strokeStyle = pal.pageBg;
+          seamBounds.forEach(sb => {
+            if (sb.hBelow < 1.0 || (sb.hAbove !== undefined && sb.hAbove < 1.0)) return;
+            ctx.lineWidth = (sb.hBelow >= 3.0 && (sb.hAbove === undefined || sb.hAbove >= 3.0)) ? 1.05 : 0.7;
+            ctx.beginPath();
+            ctx.moveTo(bx - 0.3, sb.y);
+            ctx.lineTo(bx + barW + 0.3, sb.y);
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+
+        ctx.font = isFloat ? '700 6.3px "Inter", "Noto Sans JP", sans-serif' : '700 6.8px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = pal.textMuted;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        const valStr = isFloat ? String(Math.round(totals[m])) : String(Math.round(totals[m]));
-        ctx.fillText(valStr, cx, Math.max(plotTop - 5, curBottom - 1.5));
+        const valStr = isFloat ? totals[m].toFixed(1) : String(Math.round(totals[m]));
+        ctx.fillText(valStr, cx, Math.max(plotTop - 6, curBottom - 1.5));
       }
 
       ctx.font = inRange ? '600 7.0px "Noto Sans JP", "Inter", sans-serif' : '500 6.8px "Noto Sans JP", sans-serif';
@@ -1856,6 +1996,7 @@
     const innerR = maxR * 0.60;
 
     let startAng = -Math.PI / 2;
+    const sliceBoundaryAngles = [];
     valid.forEach(it => {
       const sweep = (it.value / total) * Math.PI * 2;
       ctx.beginPath();
@@ -1864,8 +2005,21 @@
       ctx.closePath();
       ctx.fillStyle = it.color || '#9470dc';
       ctx.fill();
+      sliceBoundaryAngles.push(startAng);
       startAng += sweep;
     });
+    if (valid.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = pal.pageBg;
+      ctx.lineWidth = 1.1;
+      sliceBoundaryAngles.forEach(ang => {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * (innerR - 0.4), cy + Math.sin(ang) * (innerR - 0.4));
+        ctx.lineTo(cx + Math.cos(ang) * (maxR + 0.4), cy + Math.sin(ang) * (maxR + 0.4));
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -2587,19 +2741,21 @@
     const avgH = Math.floor(st.avgSeconds / 3600);
     const avgM = Math.floor((st.avgSeconds % 3600) / 60);
 
+    const effMonthsDiv = ds.monthsDiv || ds.endMonth;
+    const officialHrsNum = Number(st.officialHours1Str) || (st.totalSeconds / 3600);
     const kpis = [
       {
         label: '配信回数',
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(st.count), unit: '回' }],
-        sub1: `月平均 ${(st.count / ds.endMonth).toFixed(1)}回 / 1日平均 ${(st.count / ds.calDays).toFixed(1)}回`,
+        sub1: `月平均 ${(st.count / effMonthsDiv).toFixed(1)}回 / 1日平均 ${(st.count / ds.calDays).toFixed(1)}回`,
         sub2: `リンク結合後の実配信枠数`
       },
       {
         label: '総配信時間',
         color: KPI_LABEL_COLORS.indigo,
-        parts: [{ num: formatHours1(st.totalSeconds), unit: '時間' }],
-        sub1: `月平均 ${(st.totalSeconds / 3600 / ds.endMonth).toFixed(1)}h / 1日平均 ${formatHoursJa(Math.round(st.totalSeconds / ds.calDays))}`,
+        parts: [{ num: st.officialHours1Str || formatHours1(st.totalSeconds), unit: '時間' }],
+        sub1: `月平均 ${(officialHrsNum / effMonthsDiv).toFixed(1)}h / 1日平均 ${formatHoursJa(Math.round(st.totalSeconds / ds.calDays))}`,
         sub2: `計 ${formatHoursJa(st.totalSeconds)}`
       },
       {
@@ -2662,20 +2818,22 @@
     const tW3 = contentW - tW1 - tW2 - colGap * 2;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tW1, h: topH }, {
-      title: '月別 配信回数（枠の長さ）',
+      title: '月別 配信回数',
+      summaryPill: st.officialCountSummaryPill,
       series: durSeriesCnt,
       legendOrder: durSeriesCnt,
       endMonth: ds.endMonth,
-      showAvg: false,
+      monthsDiv: effMonthsDiv,
       unit: '回'
     }, pal, isDark);
 
     drawMonthlyBarChart(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, {
-      title: '月別 配信時間 (h)（枠の長さ）',
+      title: '月別 配信時間 (h)',
+      summaryPill: st.officialHoursSummaryPill,
       series: durSeriesHrs,
       legendOrder: durSeriesHrs,
       endMonth: ds.endMonth,
-      showAvg: false,
+      monthsDiv: effMonthsDiv,
       isFloat: true,
       unit: 'h'
     }, pal, isDark);
@@ -3032,14 +3190,14 @@
         color: KPI_LABEL_COLORS.amber,
         topBadge: `計${sl.rowsCount}曲`,
         parts: [{ num: String(sl.sessionCount), unit: '回' }],
-        sub1: `月平均 ${(sl.sessionCount / ds.endMonth).toFixed(1)}回 / 約${sl.sessionCount ? (ds.calDays / sl.sessionCount).toFixed(1) : '-'}日に1回`,
+        sub1: `月平均 ${(sl.sessionCount / (ds.monthsDiv || ds.endMonth)).toFixed(1)}回 / 約${sl.sessionCount ? (ds.calDays / sl.sessionCount).toFixed(1) : '-'}日に1回`,
         sub2: `歌枠 ${utaSessCnt}回 / カラオケ ${karaSessCnt}回`
       },
       {
         label: '総歌唱曲数（延べ）',
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(sl.rowsCount), unit: '曲' }],
-        sub1: `月平均 ${(sl.rowsCount / ds.endMonth).toFixed(1)}曲`,
+        sub1: `月平均 ${(sl.rowsCount / (ds.monthsDiv || ds.endMonth)).toFixed(1)}曲`,
         sub2: `歌枠 ${utaSongCnt}曲 / カラオケ ${karaSongCnt}曲`
       },
       {
@@ -3085,6 +3243,7 @@
       series: sessSeries,
       legendOrder: sessSeries,
       endMonth: ds.endMonth,
+      monthsDiv: ds.monthsDiv,
       showAvg,
       unit: '回'
     }, pal, isDark);
@@ -3156,7 +3315,7 @@
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: String(sl.rowsCount), unit: '曲' }],
         sub1: `solo ${soloSongCnt}曲 / Comp・Guest ${compSongCnt + guestSongCnt}曲`,
-        sub2: `月平均 ${(sl.rowsCount / ds.endMonth).toFixed(1)}曲`
+        sub2: `月平均 ${(sl.rowsCount / (ds.monthsDiv || ds.endMonth)).toFixed(1)}曲`
       },
       {
         label: 'LIVEユニーク楽曲数',
@@ -3202,6 +3361,7 @@
       series: sessSeries,
       legendOrder: sessSeries,
       endMonth: ds.endMonth,
+      monthsDiv: ds.monthsDiv,
       showAvg: false,
       unit: '公演'
     }, pal, isDark);
@@ -3237,7 +3397,7 @@
         label: 'イベント',
         color: KPI_LABEL_COLORS.rose,
         parts: [{ num: String(ev.count), unit: '回' }],
-        sub1: `月平均 ${(ev.count / ds.endMonth).toFixed(1)}回`,
+        sub1: `月平均 ${(ev.count / (ds.monthsDiv || ds.endMonth)).toFixed(1)}回`,
         sub2: ev.typeRanked.slice(0, 3).map(t => `${t.name} ${t.count}`).join(' / ') || '年間イベント出演'
       },
       {
@@ -3296,6 +3456,7 @@
       series: evBarSeries,
       legendOrder: evBarSeries,
       endMonth: ds.endMonth,
+      monthsDiv: ds.monthsDiv,
       showAvg,
       unit: '回'
     }, pal, isDark);
@@ -3349,7 +3510,7 @@
         label: 'Full動画',
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(fv.count), unit: '本' }],
-        sub1: `月平均 ${(fv.count / ds.endMonth).toFixed(1)}本 / 約${paceDays}日に1本`,
+        sub1: `月平均 ${(fv.count / (ds.monthsDiv || ds.endMonth)).toFixed(1)}本 / 約${paceDays}日に1本`,
         sub2: [
           `Solo ${soloCnt}`,
           `Collab ${colCnt}`,
@@ -3361,7 +3522,7 @@
         label: '投稿ペース',
         color: KPI_LABEL_COLORS.indigo,
         parts: fv.count > 0 ? [{ num: paceDays, unit: '日に1本' }] : [{ num: '-', unit: '' }],
-        sub1: `月平均 ${(fv.count / ds.endMonth).toFixed(2)}本ペース`,
+        sub1: `月平均 ${(fv.count / (ds.monthsDiv || ds.endMonth)).toFixed(2)}本ペース`,
         sub2: `期間全 ${ds.calDays}日間の平均間隔`
       },
       {
@@ -3421,6 +3582,7 @@
       series: fvBarSeries,
       legendOrder: fvBarSeries,
       endMonth: ds.endMonth,
+      monthsDiv: ds.monthsDiv,
       showAvg: false,
       unit: '本'
     }, pal, isDark);
@@ -3475,14 +3637,14 @@
         label: 'Short動画',
         color: KPI_LABEL_COLORS.blue,
         parts: [{ num: String(sv.count), unit: '本' }],
-        sub1: `月平均 ${(sv.count / ds.endMonth).toFixed(1)}本 / 約${paceDays}日に1本`,
+        sub1: `月平均 ${(sv.count / (ds.monthsDiv || ds.endMonth)).toFixed(1)}本 / 約${paceDays}日に1本`,
         sub2: `Shortのみ ${sv.onlyCount} / Full関連 ${sv.fullRelCount}`
       },
       {
         label: '投稿ペース',
         color: KPI_LABEL_COLORS.indigo,
         parts: sv.count > 0 ? [{ num: paceDays, unit: '日に1本' }] : [{ num: '-', unit: '' }],
-        sub1: `月平均 ${(sv.count / ds.endMonth).toFixed(2)}本ペース`,
+        sub1: `月平均 ${(sv.count / (ds.monthsDiv || ds.endMonth)).toFixed(2)}本ペース`,
         sub2: `期間全 ${ds.calDays}日間の平均間隔`
       },
       {
@@ -3536,6 +3698,7 @@
       series: svBarSeries,
       legendOrder: svBarSeries,
       endMonth: ds.endMonth,
+      monthsDiv: ds.monthsDiv,
       showAvg: false,
       unit: '本'
     }, pal, isDark);
@@ -3637,6 +3800,7 @@
       series: otBarSeries,
       legendOrder: otBarSeries,
       endMonth: ds.endMonth,
+      monthsDiv: ds.monthsDiv,
       showAvg: false,
       unit: '件'
     }, pal, isDark);
@@ -4377,11 +4541,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v212AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v213AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v212AnnualHooked = true;
+      wrapped.__v213AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });

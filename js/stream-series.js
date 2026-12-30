@@ -1779,6 +1779,7 @@ function enhanceStreamDomWithArchiveLinks() {
     if (typeof window.renderStreamLogsTable === 'function' && !window.renderStreamLogsTable.__arcLinkHooked) {
       const origLogs = window.renderStreamLogsTable;
       const wrappedLogs = function () {
+        if (window.__probingStreamDurationOnly) return;
         if (typeof streamGalleryThumbOnly !== 'undefined') streamGalleryThumbOnly = false;
         const res = origLogs.apply(this, arguments);
         try { enhanceStreamDomWithArchiveLinks(); } catch (e) { console.warn(e); }
@@ -2460,8 +2461,9 @@ function clearAllSetlistTypeOptions() {
     vocaloidDark:  '#5cb0c4'
   };
 
-  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#56b4dc', '#48a89d', '#56ac7a', '#e2c054', '#e28c4e', '#dc5c68'];
-  const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#5ebce4', '#52b2a6', '#62b680', '#e4c45c', '#e69458', '#e26672'];
+  // 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）で隣同士の明度・色相が明確に分かれる落ち着いたグラデーション
+  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#6ac8f0', '#387fd6', '#2e9e68', '#8ec652', '#ebb838', '#e67635', '#d13b56'];
+  const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#76d2f8', '#468ce6', '#35ad73', '#98d158', '#f4c342', '#ef8242', '#e24864'];
 
   const CURATED_HEX_SET = new Set(
     [
@@ -2481,11 +2483,12 @@ function clearAllSetlistTypeOptions() {
     const stops = isDark ? STREAM_DURATION_GRADIENT_STOPS_DARK : STREAM_DURATION_GRADIENT_STOPS_LIGHT;
     const n = Math.max(1, Number(count) || 1);
     if (n === 1) return [stops[0]];
-    if (n === 2) return [stops[0], stops[5]];
-    if (n === 3) return [stops[0], stops[2], stops[5]];
-    if (n === 4) return [stops[0], stops[2], stops[3], stops[5]];
-    if (n === 5) return [stops[0], stops[2], stops[3], stops[4], stops[5]];
-    if (n === 6) return stops.slice();
+    if (n === 2) return [stops[0], stops[6]];
+    if (n === 3) return [stops[0], stops[2], stops[6]];
+    if (n === 4) return [stops[0], stops[2], stops[4], stops[6]];
+    if (n === 5) return [stops[0], stops[2], stops[4], stops[5], stops[6]];
+    if (n === 6) return [stops[0], stops[1], stops[2], stops[4], stops[5], stops[6]];
+    if (n === 7) return stops.slice();
     return Array.from({ length: n }, (_, i) => stops[Math.min(stops.length - 1, Math.round((i / (n - 1)) * (stops.length - 1)))]);
   }
 
@@ -2523,6 +2526,12 @@ function clearAllSetlistTypeOptions() {
     });
     if (parsed.length < 2) return null;
     const ordered = parsed.slice().sort((a, b) => (a.minSec - b.minSec) || (a.maxSec - b.maxSec) || (a.idx - b.idx));
+    // 「30m~」「1h~」「1.5h~」等の下限のみ記載ラベルの上限（maxSec）を次区分の下限（ordered[i+1].minSec）で正確に閉じる
+    for (let i = 0; i < ordered.length - 1; i++) {
+      if (!Number.isFinite(ordered[i].maxSec) && ordered[i + 1].minSec > ordered[i].minSec) {
+        ordered[i].maxSec = ordered[i + 1].minSec;
+      }
+    }
     const pal = getStreamDurationPaletteByCount(ordered.length, isDark);
     const palLight = getStreamDurationPaletteByCount(ordered.length, false);
     const palDark = getStreamDurationPaletteByCount(ordered.length, true);
@@ -2955,6 +2964,108 @@ function clearAllSetlistTypeOptions() {
           });
         });
       }
+    },
+    afterDatasetsDraw(chart) {
+      if (!chart || !chart.data || !Array.isArray(chart.data.datasets) || !chart.ctx) return;
+      const scales = (chart.options && chart.options.scales) || {};
+      const isStacked = !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
+      if (!isStacked) return;
+
+      const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
+      const barMetas = [];
+      chart.data.datasets.forEach((ds, dsIdx) => {
+        const meta = chart.getDatasetMeta(dsIdx);
+        if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
+        const mType = meta.type || ds.type || chart.config.type;
+        if (mType === 'bar' && Array.isArray(meta.data) && meta.data.length) {
+          barMetas.push(meta);
+        }
+      });
+      if (barMetas.length < 2) return;
+
+      // キャンバス背面の背景色を取得し、積み上げセグメント間の境目にシャープな区切り線を描画
+      const dark = typeof isDarkMode === 'function' && isDarkMode();
+      let seamColor = dark ? '#0e0c18' : '#ffffff';
+      try {
+        let elNode = chart.canvas && chart.canvas.parentElement;
+        while (elNode && elNode !== document.documentElement) {
+          const bg = window.getComputedStyle(elNode).backgroundColor;
+          const m = bg && bg.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)/i);
+          if (m && (m[4] === undefined || Number(m[4]) > 0.65)) {
+            seamColor = `rgb(${m[1]}, ${m[2]}, ${m[3]})`;
+            break;
+          }
+          elNode = elNode.parentElement;
+        }
+      } catch (e) {}
+
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.strokeStyle = seamColor;
+      ctx.lineCap = 'butt';
+
+      if (!isHoriz) {
+        const colBuckets = new Map();
+        barMetas.forEach(meta => {
+          meta.data.forEach((barEl, dIdx) => {
+            if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width <= 0) return;
+            if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.base) || Math.abs(barEl.base - barEl.y) < 0.5) return;
+            const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
+            if (!colBuckets.has(colKey)) colBuckets.set(colKey, []);
+            colBuckets.get(colKey).push(barEl);
+          });
+        });
+
+        colBuckets.forEach(nonZero => {
+          if (nonZero.length < 2) return;
+          nonZero.sort((a, b) => Math.max(b.y, b.base) - Math.max(a.y, a.base));
+          for (let k = 0; k < nonZero.length - 1; k++) {
+            const lower = nonZero[k];
+            const upper = nonZero[k + 1];
+            const lowerH = Math.abs(lower.base - lower.y);
+            const upperH = Math.abs(upper.base - upper.y);
+            if (lowerH < 1.2 || upperH < 1.2) continue;
+            const seamY = Math.min(lower.y, lower.base);
+            const halfW = lower.width / 2;
+            ctx.lineWidth = (lowerH >= 3.5 && upperH >= 3.5) ? 1.35 : 0.85;
+            ctx.beginPath();
+            ctx.moveTo(lower.x - halfW - 0.4, seamY);
+            ctx.lineTo(lower.x + halfW + 0.4, seamY);
+            ctx.stroke();
+          }
+        });
+      } else {
+        const rowBuckets = new Map();
+        barMetas.forEach(meta => {
+          meta.data.forEach((barEl, dIdx) => {
+            if (!barEl || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.height) || barEl.height <= 0) return;
+            if (!Number.isFinite(barEl.x) || !Number.isFinite(barEl.base) || Math.abs(barEl.x - barEl.base) < 0.5) return;
+            const rowKey = `${dIdx}__${Math.round(barEl.y * 2)}`;
+            if (!rowBuckets.has(rowKey)) rowBuckets.set(rowKey, []);
+            rowBuckets.get(rowKey).push(barEl);
+          });
+        });
+
+        rowBuckets.forEach(nonZero => {
+          if (nonZero.length < 2) return;
+          nonZero.sort((a, b) => Math.min(a.x, a.base) - Math.min(b.x, b.base));
+          for (let k = 0; k < nonZero.length - 1; k++) {
+            const leftB = nonZero[k];
+            const rightB = nonZero[k + 1];
+            const leftW = Math.abs(leftB.x - leftB.base);
+            const rightW = Math.abs(rightB.x - rightB.base);
+            if (leftW < 1.2 || rightW < 1.2) continue;
+            const seamX = Math.max(leftB.x, leftB.base);
+            const halfH = leftB.height / 2;
+            ctx.lineWidth = (leftW >= 3.5 && rightW >= 3.5) ? 1.35 : 0.85;
+            ctx.beginPath();
+            ctx.moveTo(seamX, leftB.y - halfH - 0.4);
+            ctx.lineTo(seamX, leftB.y + halfH + 0.4);
+            ctx.stroke();
+          }
+        });
+      }
+      ctx.restore();
     }
   };
 
@@ -2964,10 +3075,20 @@ function clearAllSetlistTypeOptions() {
       if (window.__probingStreamDurationOnly) {
         try {
           const darkProbe = typeof isDarkMode === 'function' && isDarkMode();
-          const dsList = (config && config.data && Array.isArray(config.data.datasets))
-            ? config.data.datasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean)
-            : [];
+          const rawDatasets = (config && config.data && Array.isArray(config.data.datasets)) ? config.data.datasets : [];
+          const rawLabels = (config && config.data && Array.isArray(config.data.labels)) ? config.data.labels : [];
+          const dsList = rawDatasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean);
           if (dsList.length >= 2) buildDurationColorMapAndCache(dsList, darkProbe);
+          else if (canvasId === 'chartStreamCat' && rawLabels.length >= 2) buildDurationColorMapAndCache(rawLabels, darkProbe);
+
+          if (!window.__capturedProbeStreamCharts) window.__capturedProbeStreamCharts = {};
+          window.__capturedProbeStreamCharts[canvasId] = {
+            labels: rawLabels.slice(),
+            datasets: rawDatasets.map(ds => ({
+              label: String((ds && ds.label) || '').trim(),
+              data: Array.isArray(ds && ds.data) ? ds.data.map(v => Number(v) || 0) : []
+            }))
+          };
         } catch (e) {}
         return null;
       }
@@ -3039,10 +3160,22 @@ function clearAllSetlistTypeOptions() {
             ((canvasId === 'chartStyleYearlyTrend' || canvasId === 'chartStyleComparePair') &&
               datasets.some(ds => resolveCalmFullVideoTypeHex(ds && ds.label, darkNow)));
 
+          const pieSeamColor = darkNow ? '#0e0c18' : '#ffffff';
+          if (config.type === 'doughnut' || config.type === 'pie') {
+            datasets.forEach(ds => {
+              if (!ds) return;
+              const nonZeroSlices = Array.isArray(ds.data) ? ds.data.filter(v => (Number(v) || 0) > 0).length : 0;
+              ds.borderWidth = nonZeroSlices >= 2 ? 1.4 : 0;
+              ds.borderColor = pieSeamColor;
+            });
+          }
+
           if (durationCatColorMap && datasets.length === 1) {
             const ds = datasets[0];
+            const nonZeroSlices = Array.isArray(ds.data) ? ds.data.filter(v => (Number(v) || 0) > 0).length : 0;
             ds.backgroundColor = labels.map(lbl => durationCatColorMap.get(String(lbl || '').trim()) || formatCleanBarColor(resolveDistinctStreamCatHex(lbl), null, true, true));
-            ds.borderWidth = 0;
+            ds.borderWidth = nonZeroSlices >= 2 ? 1.4 : 0;
+            ds.borderColor = pieSeamColor;
             syncStreamCatLegendSwatches(durationCatColorMap);
           } else if (durationDsColorMap) {
             datasets.forEach(ds => {
@@ -3087,8 +3220,10 @@ function clearAllSetlistTypeOptions() {
             });
           } else if (canvasId === 'chartEventType' && labels.length > 0 && datasets.length === 1) {
             const ds = datasets[0];
+            const nonZeroSlices = Array.isArray(ds.data) ? ds.data.filter(v => (Number(v) || 0) > 0).length : 0;
             ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctEventTypeHex(lbl), null, true, true));
-            ds.borderWidth = 0;
+            ds.borderWidth = nonZeroSlices >= 2 ? 1.4 : 0;
+            ds.borderColor = pieSeamColor;
             ds.inflateAmount = 0;
           } else if (canvasId === 'chartEventMonthly' || isEventStyleChart) {
             const isMultiTypeSeries = datasets.some(ds =>
