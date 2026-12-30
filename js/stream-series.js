@@ -3201,7 +3201,16 @@ function clearAllSetlistTypeOptions() {
             }))
           };
         } catch (e) {}
-        return null;
+        return {
+          destroy() {},
+          update() {},
+          resize() {},
+          isDatasetVisible() { return true; },
+          getDatasetMeta() { return { data: [] }; },
+          data: (config && config.data) || { labels: [], datasets: [] },
+          options: (config && config.options) || {},
+          config: config || {}
+        };
       }
       try {
         removeDayOfWeekStyleSubmode();
@@ -5583,5 +5592,156 @@ function clearAllSetlistTypeOptions() {
   attachReleaseNotSungHooks();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attachReleaseNotSungHooks, { once: true });
+  }
+})();
+
+// =========================================================================
+// 配信リンク表示の拡張：件数だけでなくリンクされた配信タイトルも表示 (v215)
+// - renderStreamLinkBadge で連結枠数に加えて連結枠のタイトルを表示
+// - 単体配信の詳細モーダル（#detailModal）でも連結中の全枠タイトル・日時・時間を一覧表示
+// =========================================================================
+(function bindStreamLinkTitleDisplayEnhancement() {
+  function cleanTitleStr(raw) {
+    if (typeof cleanSingleLineField === 'function') return cleanSingleLineField(raw || '');
+    return String(raw == null ? '' : raw).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function escHtmlSafe(s) {
+    if (typeof escapeHtml === 'function') return escapeHtml(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getSortedLinkedGroup(item) {
+    if (!item || !item.linkId || !appData || !Array.isArray(appData.streams)) return [];
+    const lid = String(item.linkId || '').trim();
+    if (!lid) return [];
+    const grp = (typeof getLinkedStreamGroup === 'function')
+      ? getLinkedStreamGroup(item)
+      : appData.streams.filter(s => s && String(s.linkId || '').trim() === lid);
+    return (Array.isArray(grp) ? grp : [])
+      .filter(s => s && !s.isExcluded)
+      .slice()
+      .sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+  }
+
+  function formatSecBrief(sec) {
+    const tot = Math.max(0, Math.round(Number(sec) || 0));
+    const h = Math.floor(tot / 3600);
+    const m = Math.floor((tot % 3600) / 60);
+    const s = tot % 60;
+    if (h > 0) return `${h}時間${String(m).padStart(2, '0')}分`;
+    return `${m}分${String(s).padStart(2, '0')}秒`;
+  }
+
+  function hookRenderStreamLinkBadge() {
+    if (typeof window.renderStreamLinkBadge !== 'function' || window.renderStreamLinkBadge.__v215LinkTitleHooked) return;
+    const origBadgeFn = window.renderStreamLinkBadge;
+    const wrappedBadgeFn = function (item, isCompact) {
+      const grp = getSortedLinkedGroup(item);
+      if (grp.length < 2) {
+        return origBadgeFn.apply(this, arguments);
+      }
+      const selfUid = item && item._uid;
+      const selfTitle = cleanTitleStr((item && item.title) || '(無題)');
+      const others = grp.filter((p, idx) => (selfUid ? p._uid !== selfUid : idx > 0));
+      const otherTitles = (others.length ? others : grp.slice(1)).map((p, idx) => {
+        const t = cleanTitleStr(p.title || '(無題)');
+        return t === selfTitle ? `${t} (${idx + 2}枠目)` : t;
+      });
+      const summaryTitles = otherTitles.join(' ／ ');
+      const fullTooltip = grp.map((p, idx) => {
+        const sec = typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600);
+        return `[${idx + 1}/${grp.length}] ${p.dateStr || ''} ${cleanTitleStr(p.title || '(無題)')} (${formatSecBrief(sec)})`;
+      }).join('\n');
+
+      const maxWCls = isCompact ? 'max-w-[200px] sm:max-w-[260px]' : 'max-w-[230px] sm:max-w-[340px]';
+      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold align-middle ${maxWCls}" title="${escHtmlSafe(fullTooltip)}">` +
+        `<span class="shrink-0">🔗 ${grp.length}枠:</span>` +
+        `<span class="truncate font-semibold">${escHtmlSafe(summaryTitles)}</span>` +
+      `</span>`;
+    };
+    wrappedBadgeFn.__v215LinkTitleHooked = true;
+    window.renderStreamLinkBadge = wrappedBadgeFn;
+  }
+
+  function injectLinkedStreamsBreakdownIntoModal(streamItem) {
+    const grp = getSortedLinkedGroup(streamItem);
+    if (grp.length < 2) return;
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!bodyEl || bodyEl.querySelector('.v215-linked-streams-panel')) return;
+    if (bodyEl.querySelector('table.detail-modal-table')) return;
+
+    const totSec = grp.reduce((acc, p) => acc + (typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600)), 0);
+    const panel = document.createElement('div');
+    panel.className = 'v215-linked-streams-panel mt-3 pt-2.5 border-t border-slate-200/80 space-y-1.5 text-xs';
+    const rowsHtml = grp.map((p, idx) => {
+      const sec = typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600);
+      const t = cleanTitleStr(p.title || '(無題)');
+      return `<div class="flex items-center justify-between gap-2 px-2 py-1 rounded-[3px] bg-indigo-50/55 border border-indigo-200/60">` +
+        `<div class="min-w-0 flex items-center gap-1.5">` +
+          `<span class="shrink-0 px-1.5 py-0.2 rounded-[2px] bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold">${idx + 1}枠目</span>` +
+          `<span class="shrink-0 font-mono text-[10.5px] text-slate-500">${escHtmlSafe(p.dateStr || '')}</span>` +
+          `<span class="font-bold text-slate-800 truncate" title="${escHtmlSafe(t)}">${escHtmlSafe(t)}</span>` +
+        `</div>` +
+        `<span class="shrink-0 font-mono text-[10.5px] font-bold text-indigo-700">${escHtmlSafe(formatSecBrief(sec))}</span>` +
+      `</div>`;
+    }).join('');
+
+    panel.innerHTML =
+      `<div class="flex items-center justify-between gap-2 text-[11px] font-bold text-indigo-800">` +
+        `<span>🔗 リンク結合中の配信枠（${grp.length}枠）</span>` +
+        `<span class="font-mono text-[10.5px] text-slate-500">合算 ${escHtmlSafe(formatSecBrief(totSec))}</span>` +
+      `</div>` +
+      `<div class="space-y-1">${rowsHtml}</div>`;
+
+    const footerLinks = bodyEl.querySelector('.modal-bottom-right-links');
+    if (footerLinks) {
+      bodyEl.insertBefore(panel, footerLinks);
+    } else {
+      bodyEl.appendChild(panel);
+    }
+  }
+
+  function attachLinkTitleHooks() {
+    hookRenderStreamLinkBadge();
+
+    if (typeof window.openDirectRecordDetail === 'function' && !window.openDirectRecordDetail.__v215ModalLinkTitles) {
+      const origDirect = window.openDirectRecordDetail;
+      const wrappedDirect = function (kind, item) {
+        const res = origDirect.apply(this, arguments);
+        if (kind === 'stream' && item) {
+          try { injectLinkedStreamsBreakdownIntoModal(item); } catch (e) {}
+        }
+        return res;
+      };
+      wrappedDirect.__v215ModalLinkTitles = true;
+      window.openDirectRecordDetail = wrappedDirect;
+    }
+
+    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v215ModalLinkTitles) {
+      const origShow = window.showStreamDetailModal;
+      const wrappedShow = function (uidOrItem) {
+        const res = origShow.apply(this, arguments);
+        const st = (typeof uidOrItem === 'object' && uidOrItem)
+          ? uidOrItem
+          : ((appData && Array.isArray(appData.streams)) ? appData.streams.find(s => s && s._uid === uidOrItem) : null);
+        if (st) {
+          try { injectLinkedStreamsBreakdownIntoModal(st); } catch (e) {}
+        }
+        return res;
+      };
+      wrappedShow.__v215ModalLinkTitles = true;
+      window.showStreamDetailModal = wrappedShow;
+    }
+  }
+
+  attachLinkTitleHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachLinkTitleHooks, { once: true });
   }
 })();

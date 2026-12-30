@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v214)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v215)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -170,17 +170,38 @@
       const hrsSummary = cleanOneLine(document.getElementById('streamHoursSummary')?.textContent || '');
 
       if (cntChart && Array.isArray(cntChart.datasets) && cntChart.datasets.length >= 2) {
+        const countDatasets = cntChart.datasets.map(ds => ({
+          label: ds.label,
+          values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
+        }));
+        const hoursDatasets = (hrsChart && Array.isArray(hrsChart.datasets) ? hrsChart.datasets : []).map(ds => ({
+          label: ds.label,
+          values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
+        }));
+        const sumCnt = countDatasets.reduce((acc, ds) => acc + ds.values.reduce((a, b) => a + b, 0), 0);
+        const sumHrs = hoursDatasets.reduce((acc, ds) => acc + ds.values.reduce((a, b) => a + b, 0), 0);
+
+        // index.html の未描画初期テキスト（「合計：0回」「合計：0.0h」）を誤採用しないよう実数値と照合
+        let validCntSummary = '';
+        if (emNum === 12 && cntSummary) {
+          const mC = cntSummary.match(/合計[：:]\s*(\d+)\s*回/i);
+          if (mC && (Number(mC[1]) > 0 || sumCnt === 0) && Math.abs(Number(mC[1]) - sumCnt) <= 2) {
+            validCntSummary = cntSummary;
+          }
+        }
+        let validHrsSummary = '';
+        if (emNum === 12 && hrsSummary) {
+          const mH = hrsSummary.match(/合計[：:]\s*(\d+(?:\.\d+)?)\s*h/i);
+          if (mH && (Number(mH[1]) > 0 || sumHrs === 0) && Math.abs(Number(mH[1]) - sumHrs) <= 3.0) {
+            validHrsSummary = hrsSummary;
+          }
+        }
+
         result = {
-          countDatasets: cntChart.datasets.map(ds => ({
-            label: ds.label,
-            values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
-          })),
-          hoursDatasets: (hrsChart && Array.isArray(hrsChart.datasets) ? hrsChart.datasets : []).map(ds => ({
-            label: ds.label,
-            values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
-          })),
-          countSummaryText: emNum === 12 ? cntSummary : '',
-          hoursSummaryText: emNum === 12 ? hrsSummary : ''
+          countDatasets,
+          hoursDatasets,
+          countSummaryText: validCntSummary,
+          hoursSummaryText: validHrsSummary
         };
         _probedStreamingCache.set(cacheKey, result);
       }
@@ -1025,6 +1046,24 @@
         const thumbPart = activeParts.find(p => String(p.thumb || '').trim()) || grp.find(p => String(p.thumb || '').trim()) || prim;
         const unionTags = Array.from(new Set(activeParts.flatMap(p => Array.isArray(p.tags) ? p.tags : []).map(cleanOneLine).filter(Boolean)));
         const unionPartners = Array.from(new Set(activeParts.flatMap(p => splitCleanPersons(p.collab))));
+        const primTitle = cleanOneLine(prim.title || '(無題)');
+        const getPartSec = (p) => (typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600));
+        const linkedParts = durationParts.map((p, pIdx) => {
+          const rawT = cleanOneLine(p.title || '(無題)');
+          return {
+            uid: p._uid || '',
+            index: pIdx + 1,
+            isPrimary: p === prim,
+            title: rawT,
+            displayTitle: (p !== prim && rawT === primTitle) ? `${rawT} (${pIdx + 1}枠目)` : rawT,
+            seconds: getPartSec(p),
+            dateStr: String(p.dateStr || '')
+          };
+        });
+        const linkedExtraParts = linkedParts.filter(lp => !lp.isPrimary);
+        const linkedSubText = linkedExtraParts.length > 0
+          ? `🔗 ${linkedExtraParts.map(lp => lp.displayTitle).join(' ／ ')}`
+          : '';
         sessions.push({
           uid: prim._uid || '',
           raw: prim,
@@ -1037,14 +1076,17 @@
           })(),
           dateStr: String(prim.dateStr || ''),
           sortKey: String(prim.sortKey || ''),
-          title: cleanOneLine(prim.title || '(無題)'),
+          title: primTitle,
           seconds: totSec,
           tags: unionTags.length ? unionTags : ['雑談'],
           partners: unionPartners,
           thumbSrc: resolveRecordThumbSrc('stream', thumbPart),
           thumbPos: thumbPart.thumbPos || prim.thumbPos || '50% 50%',
-          isLinked: true,
-          linkedCount: grp.length
+          isLinked: linkedParts.length >= 2,
+          linkedCount: linkedParts.length,
+          linkedParts,
+          linkedExtraParts,
+          linkedSubText
         });
         return;
       }
@@ -1072,7 +1114,10 @@
         thumbSrc: resolveRecordThumbSrc('stream', s),
         thumbPos: s.thumbPos || '50% 50%',
         isLinked: false,
-        linkedCount: 1
+        linkedCount: 1,
+        linkedParts: [],
+        linkedExtraParts: [],
+        linkedSubText: ''
       });
     });
 
@@ -1575,7 +1620,7 @@
       });
     }
 
-    // 配信タブの「月別 配信時間 (h)」バッジ（例: 709.5h / 月平均: 59.3h）と数値が0.1h単位まで完全一致するよう同期
+    // 配信タブの「月別 配信時間 (h)」と数値を一致させつつ、初期プレースホルダの 0.0h 混入を確実に防止
     let officialHours1Str = formatHours1(totalStreamSec);
     let officialCountVal = streams.length;
     if (probedStreamTab && probedStreamTab.hoursDatasets.length > 0) {
@@ -1585,8 +1630,12 @@
       );
       if (probedStreamTab.hoursSummaryText) {
         const mH = probedStreamTab.hoursSummaryText.match(/合計[：:]\s*(\d+(?:\.\d+)?)\s*h/i);
-        if (mH) officialHours1Str = Number(mH[1]).toFixed(1);
-        else if (sumProbedHrs > 0) officialHours1Str = sumProbedHrs.toFixed(1);
+        const parsedH = mH ? Number(mH[1]) : 0;
+        if (parsedH > 0) {
+          officialHours1Str = parsedH.toFixed(1);
+        } else if (sumProbedHrs > 0) {
+          officialHours1Str = sumProbedHrs.toFixed(1);
+        }
       } else if (sumProbedHrs > 0) {
         officialHours1Str = sumProbedHrs.toFixed(1);
       }
@@ -1595,6 +1644,9 @@
         0
       );
       if (sumProbedCnt > 0) officialCountVal = Math.round(sumProbedCnt);
+    }
+    if (totalStreamSec > 0 && !(Number(officialHours1Str) > 0)) {
+      officialHours1Str = formatHours1(totalStreamSec);
     }
 
     return {
@@ -1817,7 +1869,8 @@
     const effDiv = (Number(monthsDiv) > 0) ? Number(monthsDiv) : Math.max(1, endMonth);
     const avgVal = activeSum / effDiv;
 
-    const pillText = (summaryPill !== undefined && summaryPill !== '')
+    const isZeroPlaceholderPill = activeSum > 0 && typeof summaryPill === 'string' && /合計[：:]\s*0(?:\.0+)?\s*(?:回|h|本|曲|件|公演)/i.test(summaryPill);
+    const pillText = (summaryPill !== undefined && summaryPill !== '' && !isZeroPlaceholderPill)
       ? summaryPill
       : `合計：${isFloat ? activeSum.toFixed(1) : Math.round(activeSum)}${unit} / 月平均：${avgVal.toFixed(1)}${unit}`;
 
@@ -2438,7 +2491,9 @@
 
       let tx = cx;
       if (opts && opts.withThumb) {
-        const thH = Math.max(16, Math.min(rowH - 4.0, (opts.squareThumb ? 34 : 31)));
+        const thH = opts.fixedThumbH
+          ? Math.max(14, Math.min(rowH - 2.6, Number(opts.fixedThumbH)))
+          : Math.max(16, Math.min(rowH - 4.0, (opts.squareThumb ? 34 : 31)));
         const thW = opts.squareThumb ? thH : Math.round(thH * (16 / 9));
         const thY = ry + (rowH - thH) / 2;
         drawThumbBox(ctx, it.thumbSrc, cx, thY, thW, thH, 1.6, it.thumbPos, isDark, it.color || accent, it.badge || '');
@@ -2450,8 +2505,8 @@
 
       if (isTwoLine) {
         const hasSub = !!String(it.sub || '').trim();
-        const blockH = hasSub && rowH >= 30 ? 25.5 : 18.5;
-        const topLineY = ry + Math.max(1.8, (rowH - blockH) / 2);
+        const blockH = hasSub && rowH >= 26.5 ? 25.0 : 18.5;
+        const topLineY = ry + Math.max(1.4, (rowH - blockH) / 2);
         let lx = tx;
         if (it.date) {
           ctx.font = '600 6.9px "Inter", "Noto Sans JP", sans-serif';
@@ -2482,11 +2537,11 @@
         ctx.font = '700 7.7px "Noto Sans JP", "Inter", sans-serif';
         ctx.fillStyle = pal.textMain;
         ctx.textBaseline = 'top';
-        if (hasSub && rowH >= 30) {
+        if (hasSub && rowH >= 26.5) {
           ctx.fillText(truncText(ctx, it.title, availW), tx, titleY - 0.8);
-          ctx.font = '500 6.8px "Noto Sans JP", "Inter", sans-serif';
-          ctx.fillStyle = pal.textMuted;
-          ctx.fillText(truncText(ctx, it.sub, availW), tx, titleY + 8.3);
+          ctx.font = it.subHighlight ? '600 6.6px "Noto Sans JP", "Inter", sans-serif' : '500 6.8px "Noto Sans JP", "Inter", sans-serif';
+          ctx.fillStyle = it.subHighlight ? (isDark ? '#c7d2fe' : '#4f46e5') : pal.textMuted;
+          ctx.fillText(truncText(ctx, it.sub, availW), tx, titleY + 8.1);
         } else if (hasSub) {
           const tStr = truncText(ctx, it.title, availW * 0.68);
           ctx.fillText(tStr, tx, titleY);
@@ -2668,13 +2723,41 @@
     ctx.restore();
   }
 
-  // 「最も長く配信した日」（網掛け・囲み枠なしのフラット表示 ＋ リンク結合枠は代表タイトル＋リンクバッジで明示）
-  function drawSingleBestDayBox(ctx, rect, bestDay, pal, isDark) {
+  // 「最も長く配信した日」の表示行リスト（リンク結合枠の各パートタイトル行を含む）を生成
+  function buildBestDayDisplayRows(bestDay) {
+    if (!bestDay || !Array.isArray(bestDay.streams)) return [];
+    const rows = [];
+    bestDay.streams.forEach(stItem => {
+      const hasExtras = !!(stItem.isLinked && Array.isArray(stItem.linkedExtraParts) && stItem.linkedExtraParts.length > 0);
+      rows.push({
+        kind: 'main',
+        title: stItem.title,
+        seconds: stItem.seconds,
+        isLinked: !!stItem.isLinked,
+        linkedCount: stItem.linkedCount || 1,
+        hasSubRows: hasExtras
+      });
+      if (hasExtras) {
+        stItem.linkedExtraParts.forEach((lp, lpIdx) => {
+          rows.push({
+            kind: 'linkSub',
+            title: lp.displayTitle || lp.title,
+            seconds: lp.seconds,
+            isLastSub: lpIdx === stItem.linkedExtraParts.length - 1
+          });
+        });
+      }
+    });
+    return rows;
+  }
+
+  // 「最も長く配信した日」（フラット表示 ＋ リンク結合枠は件数だけでなく連結された各枠のタイトルもすべて表示）
+  function drawSingleBestDayBox(ctx, rect, bestDay, displayRowsOpt, pal, isDark) {
     const { x, y, w, h } = rect;
     const rightPill = bestDay ? `合計：${formatHoursJa(bestDay.totalSeconds)} / ${bestDay.count}枠` : '';
     const headH = drawSectionHeader(ctx, x, y, w, '最も長く配信した日', rightPill, '', pal, isDark);
     const bodyY = y + headH + 2.0;
-    const bodyH = Math.max(24, h - headH - 2.5);
+    const bodyH = Math.max(24, h - headH - 2.0);
 
     ctx.save();
     if (!bestDay) {
@@ -2687,14 +2770,14 @@
       return;
     }
 
-    const headerBandY = bodyY + 8.5;
-    ctx.font = '800 9.6px "Inter", "Noto Sans JP", sans-serif';
+    const headerBandY = bodyY + 8.2;
+    ctx.font = '800 9.5px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = pal.textMain;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${bestDay.year}/${bestDay.dateDisp}`, x, headerBandY);
 
-    ctx.font = '800 9.6px "Inter", "Noto Sans JP", sans-serif';
+    ctx.font = '800 9.5px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = isDark ? '#d8b4fe' : '#6d28d9';
     ctx.textAlign = 'right';
     ctx.fillText(`${formatHoursJa(bestDay.totalSeconds)}（${bestDay.count}枠）`, x + w, headerBandY);
@@ -2703,54 +2786,96 @@
     ctx.strokeStyle = pal.rowLine;
     ctx.lineWidth = 0.65;
     ctx.beginPath();
-    ctx.moveTo(x, bodyY + 17.5);
-    ctx.lineTo(x + w, bodyY + 17.5);
+    ctx.moveTo(x, bodyY + 17.0);
+    ctx.lineTo(x + w, bodyY + 17.0);
     ctx.stroke();
 
-    const listTopY = bodyY + 19.5;
-    const remH = Math.max(12, bodyY + bodyH - listTopY - 1.0);
-    const maxShow = Math.max(1, Math.min(bestDay.streams.length, Math.floor(remH / 12.2)));
-    const lineH = Math.min(16.0, remH / maxShow);
+    const allRows = Array.isArray(displayRowsOpt) ? displayRowsOpt : buildBestDayDisplayRows(bestDay);
+    if (!allRows.length) {
+      ctx.restore();
+      return;
+    }
 
-    bestDay.streams.slice(0, maxShow).forEach((stItem, idx) => {
-      const ry = listTopY + idx * lineH;
-      const sy = ry + lineH / 2;
-      const durTxt = formatExactShortDurJa(stItem.seconds);
-      ctx.font = '600 6.9px "Inter", "Noto Sans JP", sans-serif';
-      const dw = ctx.measureText(durTxt).width;
-      ctx.fillStyle = pal.textMuted;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(durTxt, x + w, sy);
-      ctx.textAlign = 'left';
+    const listTopY = bodyY + 18.8;
+    const remH = Math.max(12, bodyY + bodyH - listTopY - 0.5);
+    const minUnitH = 11.2;
+    const maxShow = Math.max(1, Math.min(allRows.length, Math.floor((remH + 1.5) / minUnitH)));
+    const visibleRows = allRows.slice(0, maxShow);
 
-      let lx = x;
-      if (stItem.isLinked && stItem.linkedCount >= 2) {
-        const lpw = drawStreamLinkPillBadge(ctx, lx, sy - 4.6, 9.2, stItem.linkedCount, isDark, 6.0);
-        lx += lpw + 4.0;
+    const weights = visibleRows.map(r => (r.kind === 'linkSub' ? 0.80 : 1.0));
+    const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
+    const baseMainH = Math.min(16.8, remH / totalWeight);
+
+    let curY = listTopY;
+    visibleRows.forEach((row, idx) => {
+      const rowH = baseMainH * weights[idx];
+      const sy = curY + rowH / 2;
+
+      if (row.kind === 'linkSub') {
+        const durTxt = row.seconds > 0 ? `(${formatExactShortDurJa(row.seconds)})` : '';
+        let dw = 0;
+        if (durTxt) {
+          ctx.font = '500 6.4px "Inter", "Noto Sans JP", sans-serif';
+          dw = ctx.measureText(durTxt).width;
+          ctx.fillStyle = pal.textMuted;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(durTxt, x + w, sy);
+          ctx.textAlign = 'left';
+        }
+
+        const subLeft = x + 9.0;
+        ctx.font = '700 6.6px "Inter", "Noto Sans JP", sans-serif';
+        ctx.fillStyle = isDark ? '#a5b4fc' : '#6366f1';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('↳', subLeft, sy);
+
+        ctx.font = '600 6.8px "Noto Sans JP", "Inter", sans-serif';
+        ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
+        const extraCnt = (idx === maxShow - 1 && allRows.length > maxShow)
+          ? ` (+他${allRows.length - maxShow}件)`
+          : '';
+        ctx.fillText(truncText(ctx, `${row.title}${extraCnt}`, Math.max(20, x + w - (dw ? dw + 6.0 : 2.0) - (subLeft + 8.5))), subLeft + 8.5, sy);
       } else {
-        ctx.beginPath();
-        ctx.arc(lx + 2.2, sy, 1.7, 0, Math.PI * 2);
+        const durTxt = formatExactShortDurJa(row.seconds);
+        ctx.font = '600 6.9px "Inter", "Noto Sans JP", sans-serif';
+        const dw = ctx.measureText(durTxt).width;
         ctx.fillStyle = pal.textMuted;
-        ctx.fill();
-        lx += 6.8;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(durTxt, x + w, sy);
+        ctx.textAlign = 'left';
+
+        let lx = x;
+        if (row.isLinked && row.linkedCount >= 2) {
+          const lpw = drawStreamLinkPillBadge(ctx, lx, sy - 4.5, 9.0, row.linkedCount, isDark, 5.9);
+          lx += lpw + 3.8;
+        } else {
+          ctx.beginPath();
+          ctx.arc(lx + 2.2, sy, 1.7, 0, Math.PI * 2);
+          ctx.fillStyle = pal.textMuted;
+          ctx.fill();
+          lx += 6.8;
+        }
+
+        ctx.font = '600 7.4px "Noto Sans JP", "Inter", sans-serif';
+        ctx.fillStyle = pal.textMain;
+        const extraCnt = (idx === maxShow - 1 && allRows.length > maxShow)
+          ? ` (+他${allRows.length - maxShow}枠)`
+          : '';
+        ctx.fillText(truncText(ctx, `${row.title}${extraCnt}`, Math.max(24, x + w - dw - 6.0 - lx)), lx, sy);
       }
 
-      ctx.font = '600 7.4px "Noto Sans JP", "Inter", sans-serif';
-      ctx.fillStyle = pal.textMain;
-      const extraCnt = (idx === maxShow - 1 && bestDay.streams.length > maxShow)
-        ? ` (+他${bestDay.streams.length - maxShow}枠)`
-        : '';
-      ctx.fillText(truncText(ctx, `${stItem.title}${extraCnt}`, Math.max(24, x + w - dw - 6.0 - lx)), lx, sy);
-
-      if (idx < maxShow - 1) {
+      const nextRow = visibleRows[idx + 1];
+      if (nextRow && nextRow.kind === 'main') {
         ctx.strokeStyle = pal.rowLine;
         ctx.lineWidth = 0.5;
         ctx.beginPath();
-        ctx.moveTo(x, ry + lineH);
-        ctx.lineTo(x + w, ry + lineH);
+        ctx.moveTo(x, curY + rowH);
+        ctx.lineTo(x + w, curY + rowH);
         ctx.stroke();
       }
+      curY += rowH;
     });
     ctx.restore();
   }
@@ -2884,38 +3009,86 @@
 
     drawStreamHeatmapBox(ctx, { x: padX, y: botY, w: bW1, h: botH }, st.hmCount, pal, isDark);
 
-    // 右列「年間 長時間配信 TOP」の1枠あたりの行高（longRowH）を基準に「年間 最短配信 TOP3」のサムネ・行高・下端を完全一致させる
+    // 右列「年間 長時間配信 TOP」の1枠あたりの行高＆サムネ高を基準とし、
+    // 「最も長く配信した日」の実コンテンツ高さに応じて余白が出ないよう「年間 最短配信 TOP●●」の件数を動的に自動調整
     const topLongSlice = st.longest.slice(0, 8);
-    const shortSlice = st.shortest.slice(0, 3);
     const gridHeaderOverhead = 16.7; // drawSectionHeader(14.2) + 上下余白(2.5)
     const refRowsForScale = Math.max(6, topLongSlice.length || 8);
     const longRowH = Math.min(46, Math.max(24, (botH - gridHeaderOverhead) / refRowsForScale));
+    const refThumbH = Math.max(16, Math.min(longRowH - 4.0, 31));
+    const minShortRowH = refThumbH + 3.4;
 
-    const shortRowsCount = Math.max(1, shortSlice.length);
-    const shortBoxH = Math.min(Math.round(botH * 0.52), gridHeaderOverhead + shortRowsCount * longRowH);
-    const shortBoxY = botY + botH - shortBoxH;
-    const midSubDivY = shortBoxY - 5.2;
-    const dayBoxH = Math.max(64, midSubDivY - 4.8 - botY);
+    const bestDayRows = buildBestDayDisplayRows(bestDay);
+    const nMainRows = bestDayRows.filter(r => r.kind === 'main').length;
+    const nSubRows = bestDayRows.length - nMainRows;
+    const divGapAbove = 4.5;
+    const divGapBelow = 5.5;
+    const divTotalGap = divGapAbove + divGapBelow;
 
-    drawSingleBestDayBox(ctx, { x: padX + bW1 + colGap, y: botY, w: bW2, h: dayBoxH }, bestDay, pal, isDark);
+    const naturalDayH = bestDay
+      ? (16.2 + 18.8 + nMainRows * 14.8 + nSubRows * 11.8 + 1.2)
+      : 54.0;
+    const minReservedShortCnt = Math.min(2, Math.max(1, st.shortest.length));
+    const maxAllowedDayH = Math.max(54.0, botH - divTotalGap - (gridHeaderOverhead + minReservedShortCnt * minShortRowH));
+    let dayBoxH = Math.min(naturalDayH, maxAllowedDayH);
+
+    let shortAvailBodyH = Math.max(minShortRowH, (botH - dayBoxH - divTotalGap) - gridHeaderOverhead);
+    const maxFitShortCnt = Math.max(1, Math.floor(shortAvailBodyH / minShortRowH));
+    const idealShortCnt = Math.max(1, Math.min(maxFitShortCnt, Math.round(shortAvailBodyH / longRowH)));
+    const shortTopN = Math.min(st.shortest.length, Math.max(minReservedShortCnt, idealShortCnt));
+    const shortSlice = st.shortest.slice(0, Math.max(1, shortTopN));
+
+    if (shortSlice.length > 0 && bestDayRows.length > 0) {
+      const extraH = shortAvailBodyH - shortSlice.length * longRowH;
+      if (extraH > 1.5) {
+        const absorb = Math.min(extraH * 0.42, bestDayRows.length * 1.8, maxAllowedDayH - dayBoxH);
+        if (absorb > 0) {
+          dayBoxH += absorb;
+          shortAvailBodyH -= absorb;
+        }
+      }
+    }
+
+    const midSubDivY = botY + dayBoxH + divGapAbove;
+    const shortBoxY = midSubDivY + divGapBelow;
+    const shortBoxH = Math.max(40, (botY + botH) - shortBoxY);
+    const effShortRowH = shortSlice.length > 0
+      ? Math.max(minShortRowH, (shortBoxH - gridHeaderOverhead) / shortSlice.length)
+      : longRowH;
+
+    drawSingleBestDayBox(ctx, { x: padX + bW1 + colGap, y: botY, w: bW2, h: dayBoxH }, bestDay, bestDayRows, pal, isDark);
     drawGridDividerLine(ctx, padX + bW1 + colGap, midSubDivY, padX + bW1 + colGap + bW2, midSubDivY, pal);
 
-    const shortestTop3Items = shortSlice.map(s => ({
+    const shortestTopItems = shortSlice.map(s => ({
       date: `${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`,
       badge: s.tags[0] || '配信',
       color: resolveStreamTagColor(s.tags[0]),
       linkedCount: s.isLinked ? s.linkedCount : 1,
       title: s.title,
+      sub: s.linkedSubText || '',
+      subHighlight: !!s.linkedSubText,
       rightText: formatExactShortDurJa(s.seconds),
       thumbSrc: s.thumbSrc,
       thumbPos: s.thumbPos
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + colGap, y: shortBoxY, w: bW2, h: shortBoxH }, '年間 最短配信 TOP3', '上位3枠', shortestTop3Items, {
-      cols: 1,
-      withThumb: true,
-      maxRowH: longRowH,
-      accentHex: ORIG_BAR_COLORS.todNight
-    }, pal, isDark);
+    const dispShortN = shortSlice.length || 3;
+    drawMultiColumnItemGrid(
+      ctx,
+      { x: padX + bW1 + colGap, y: shortBoxY, w: bW2, h: shortBoxH },
+      `年間 最短配信 TOP${dispShortN}`,
+      `上位${dispShortN}枠`,
+      shortestTopItems,
+      {
+        cols: 1,
+        withThumb: true,
+        fixedThumbH: refThumbH,
+        minRowH: Math.max(20, Math.floor(effShortRowH) - 1),
+        maxRowH: Math.max(longRowH + 8, Math.ceil(effShortRowH) + 1),
+        accentHex: ORIG_BAR_COLORS.utawaku
+      },
+      pal,
+      isDark
+    );
 
     const topStreamItems = topLongSlice.map(s => ({
       date: `${String(s.month).padStart(2, '0')}/${String(s.day).padStart(2, '0')}`,
@@ -2923,6 +3096,8 @@
       color: resolveStreamTagColor(s.tags[0]),
       linkedCount: s.isLinked ? s.linkedCount : 1,
       title: s.title,
+      sub: s.linkedSubText || '',
+      subHighlight: !!s.linkedSubText,
       rightText: formatHoursJa(s.seconds),
       thumbSrc: s.thumbSrc,
       thumbPos: s.thumbPos
@@ -2930,6 +3105,7 @@
     drawMultiColumnItemGrid(ctx, { x: padX + bW1 + bW2 + colGap * 2, y: botY, w: bW3, h: botH }, '年間 長時間配信 TOP', `上位${topLongSlice.length}枠`, topStreamItems, {
       cols: 1,
       withThumb: true,
+      fixedThumbH: refThumbH,
       maxRowH: longRowH,
       accentHex: '#5584d4'
     }, pal, isDark);
@@ -3972,7 +4148,7 @@
     const want = new Set(sheetKeys);
     if (want.has('streaming')) {
       ds.streaming.longest.slice(0, 10).forEach(s => { if (s.thumbSrc) urls.add(s.thumbSrc); });
-      ds.streaming.shortest.slice(0, 4).forEach(s => { if (s.thumbSrc) urls.add(s.thumbSrc); });
+      ds.streaming.shortest.slice(0, 8).forEach(s => { if (s.thumbSrc) urls.add(s.thumbSrc); });
     }
     if (want.has('event')) {
       ds.event.items.forEach(e => { if (e.thumbSrc) urls.add(e.thumbSrc); });
@@ -4563,11 +4739,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v214AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v215AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v214AnnualHooked = true;
+      wrapped.__v215AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
