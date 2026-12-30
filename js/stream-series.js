@@ -2528,27 +2528,6 @@ function clearAllSetlistTypeOptions() {
 
   const DISTINCT_STREAM_CAT_COLORS = DISTINCT_STREAM_CAT_COLORS_LIGHT;
 
-  function syncFixedStreamCatGlobalMap() {
-    const dark = typeof isDarkMode === 'function' && isDarkMode();
-    if (typeof FIXED_STREAM_CAT_COLORS === 'object' && FIXED_STREAM_CAT_COLORS) {
-      Object.assign(FIXED_STREAM_CAT_COLORS, dark ? DISTINCT_STREAM_CAT_COLORS_DARK : DISTINCT_STREAM_CAT_COLORS_LIGHT);
-    }
-    if (typeof FIXED_EVENT_TYPE_COLORS === 'object' && FIXED_EVENT_TYPE_COLORS) {
-      Object.assign(FIXED_EVENT_TYPE_COLORS, dark ? DISTINCT_EVENT_TYPE_COLORS_DARK : DISTINCT_EVENT_TYPE_COLORS_LIGHT);
-    }
-    if (typeof FIXED_SETLIST_TYPE_COLORS === 'object' && FIXED_SETLIST_TYPE_COLORS) {
-      Object.assign(FIXED_SETLIST_TYPE_COLORS, dark ? CALM_SETLIST_TYPE_COLORS_DARK : CALM_SETLIST_TYPE_COLORS_LIGHT);
-    }
-    if (typeof FIXED_YOUTUBE_CHANNEL_COLORS === 'object' && FIXED_YOUTUBE_CHANNEL_COLORS) {
-      Object.assign(FIXED_YOUTUBE_CHANNEL_COLORS, dark ? UNIFIED_YOUTUBE_CH_COLORS_DARK : UNIFIED_YOUTUBE_CH_COLORS_LIGHT);
-    }
-    if (typeof FIXED_RELEASE_TYPE_COLORS === 'object' && FIXED_RELEASE_TYPE_COLORS) {
-      Object.assign(FIXED_RELEASE_TYPE_COLORS, dark ? UNIFIED_RELEASE_TYPE_COLORS_DARK : UNIFIED_RELEASE_TYPE_COLORS_LIGHT);
-    }
-  }
-
-  syncFixedStreamCatGlobalMap();
-
   const FALLBACK_DISTINCT_POOL_LIGHT = [
     '#74b8c2', '#e4ac6c', '#9094de', '#e088ae', '#84be84',
     '#78ace0', '#c88ec6', '#dc9c80', '#9aa8ba', '#a68ede'
@@ -2682,6 +2661,27 @@ function clearAllSetlistTypeOptions() {
     ].map(h => h.toLowerCase())
   );
 
+  function syncFixedStreamCatGlobalMap() {
+    const dark = typeof isDarkMode === 'function' && isDarkMode();
+    if (typeof FIXED_STREAM_CAT_COLORS === 'object' && FIXED_STREAM_CAT_COLORS) {
+      Object.assign(FIXED_STREAM_CAT_COLORS, dark ? DISTINCT_STREAM_CAT_COLORS_DARK : DISTINCT_STREAM_CAT_COLORS_LIGHT);
+    }
+    if (typeof FIXED_EVENT_TYPE_COLORS === 'object' && FIXED_EVENT_TYPE_COLORS) {
+      Object.assign(FIXED_EVENT_TYPE_COLORS, dark ? DISTINCT_EVENT_TYPE_COLORS_DARK : DISTINCT_EVENT_TYPE_COLORS_LIGHT);
+    }
+    if (typeof FIXED_SETLIST_TYPE_COLORS === 'object' && FIXED_SETLIST_TYPE_COLORS) {
+      Object.assign(FIXED_SETLIST_TYPE_COLORS, dark ? CALM_SETLIST_TYPE_COLORS_DARK : CALM_SETLIST_TYPE_COLORS_LIGHT);
+    }
+    if (typeof FIXED_YOUTUBE_CHANNEL_COLORS === 'object' && FIXED_YOUTUBE_CHANNEL_COLORS) {
+      Object.assign(FIXED_YOUTUBE_CHANNEL_COLORS, dark ? UNIFIED_YOUTUBE_CH_COLORS_DARK : UNIFIED_YOUTUBE_CH_COLORS_LIGHT);
+    }
+    if (typeof FIXED_RELEASE_TYPE_COLORS === 'object' && FIXED_RELEASE_TYPE_COLORS) {
+      Object.assign(FIXED_RELEASE_TYPE_COLORS, dark ? UNIFIED_RELEASE_TYPE_COLORS_DARK : UNIFIED_RELEASE_TYPE_COLORS_LIGHT);
+    }
+  }
+
+  syncFixedStreamCatGlobalMap();
+
   function getStreamDurationPaletteByCount(count, isDark) {
     if (window.__yukimiTabColorTheme && typeof window.__yukimiTabColorTheme.getDurationGradientPalette === 'function') {
       return window.__yukimiTabColorTheme.getDurationGradientPalette(count, isDark);
@@ -2743,7 +2743,7 @@ function clearAllSetlistTypeOptions() {
       const rng = parseStreamDurationLabelSec(cleanLbl);
       if (rng) parsed.push({ label: cleanLbl, minSec: rng.minSec, maxSec: rng.maxSec, idx });
     });
-    if (parsed.length < 2) return null;
+    if (parsed.length < (allowSchemaCache ? 2 : 1)) return null;
     const ordered = parsed.slice().sort((a, b) => (a.minSec - b.minSec) || (a.maxSec - b.maxSec) || (a.idx - b.idx));
     for (let i = 0; i < ordered.length - 1; i++) {
       if (!Number.isFinite(ordered[i].maxSec) && ordered[i + 1].minSec > ordered[i].minSec) {
@@ -3673,7 +3673,7 @@ function clearAllSetlistTypeOptions() {
             canvasId === 'chartStyleYearlyTrend' ||
             canvasId === 'chartStyleComparePair'
           ) ? buildDurationColorMapAndCache(dsLabelsList, darkNow, isPrimaryStreamDurBar) : null;
-          const durationCatColorMap = (canvasId === 'chartStreamCat' && labels.length >= 2)
+          const durationCatColorMap = (canvasId === 'chartStreamCat' && labels.length >= 1 && !isPlaceholderChartLabels(labels))
             ? buildDurationColorMapAndCache(labels, darkNow, false)
             : null;
 
@@ -3988,6 +3988,13 @@ function clearAllSetlistTypeOptions() {
               ds.pointBackgroundColor = lockedPointBg;
               restoredAny = true;
             }
+            const wantZeroBorder = (config && (config.type === 'doughnut' || config.type === 'pie')) ||
+              (ds && ds.type !== 'line' && config && config.options && config.options.scales &&
+                ((config.options.scales.x && config.options.scales.x.stacked) || (config.options.scales.y && config.options.scales.y.stacked)));
+            if (wantZeroBorder && ds.borderWidth !== 0) {
+              ds.borderWidth = 0;
+              restoredAny = true;
+            }
           });
           if (restoredAny && typeof realChartInst.update === 'function') {
             realChartInst.update('none');
@@ -4038,8 +4045,11 @@ function clearAllSetlistTypeOptions() {
     if (typeof activeTab !== 'undefined' && activeTab === 'youtube' && typeof window.renderYoutubeSection === 'function') {
       try { window.renderYoutubeSection(); } catch (e) {}
     }
-    if ((chartInstances.streamMonthly || chartInstances.streamHoursMonthly) && typeof window.renderStreamingSection === 'function') {
+    if ((chartInstances.streamMonthly || chartInstances.streamHoursMonthly || chartInstances.streamCat) && typeof window.renderStreamingSection === 'function') {
       try { window.renderStreamingSection(); } catch (e) {}
+    }
+    if ((chartInstances.ovStreams || chartInstances.ovFull) && typeof window.renderOverviewSection === 'function') {
+      try { window.renderOverviewSection(); } catch (e) {}
     }
     if ((chartInstances.setlistSessionsMonthly || chartInstances.setlistMonthly) && typeof window.renderSingingSection === 'function') {
       try { window.renderSingingSection(); } catch (e) {}
@@ -6289,26 +6299,54 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// 配信ヒートマップ（#heatmapContainer）の色調を Result と同じソフトラベンダー系（#9470dc）に統一 (v233)
+// 配信ヒートマップ（#heatmapContainer）の色調を Result と同じソフトラベンダー系（#9470dc）に統一 (v234)
 // =========================================================================
 (function bindCalmStreamingHeatmapTone() {
+  function parseAnyRgbOrHex(colStr) {
+    const s = String(colStr || '').trim();
+    if (!s) return null;
+    const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)$/i);
+    if (m) {
+      return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] !== undefined ? Number(m[4]) : 1 };
+    }
+    const hm = s.match(/^#([0-9a-f]{6})$/i);
+    if (hm) {
+      return {
+        r: parseInt(hm[1].slice(0, 2), 16),
+        g: parseInt(hm[1].slice(2, 4), 16),
+        b: parseInt(hm[1].slice(4, 6), 16),
+        a: 1
+      };
+    }
+    return null;
+  }
+
   function softenHeatmapDomCells() {
     const wrap = document.getElementById('heatmapContainer');
     if (!wrap) return;
     const dark = typeof isDarkMode === 'function' && isDarkMode();
     wrap.querySelectorAll('[style*="background"]').forEach(el => {
-      const bg = String(el.style.backgroundColor || '').trim();
-      if (!bg) return;
-      const m = bg.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)$/i);
-      if (!m) return;
-      const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
-      const a = m[4] !== undefined ? Number(m[4]) : 1;
-      if (b >= 195 && r >= 120 && g <= 102 && (b - g) >= 105) {
-        const calmAlpha = Math.round(Math.min(0.88, Math.max(0.12, a * (dark ? 0.84 : 0.88))) * 1000) / 1000;
-        el.style.backgroundColor = `rgba(148, 112, 220, ${calmAlpha})`;
-        if (!dark && calmAlpha < 0.56) {
+      const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
+      if (!parsed) return;
+      const { r, g, b, a } = parsed;
+      // 既に変換済みの #9470dc (148, 112, 220) はスキップ
+      if (r === 148 && g === 112 && b === 220) return;
+      // 旧ビビッドパープル系（rgba(147,51,234,a) / rgba(168,85,247,a) / #9800d8 / #7c00b0 等）を Result と同じ落ち着いた #9470dc へ変換
+      if (b >= 150 && r >= 60 && g <= 105 && (b - g) >= 75) {
+        let effRatio = a;
+        if (a >= 0.99 && b < 225) {
+          // 不透明RGBで濃淡表現されている場合も明度から比率を算出
+          effRatio = Math.max(0.16, Math.min(0.95, (b - 40) / 185));
+        }
+        const calmAlpha = Math.round(
+          (dark ? (0.14 + effRatio * 0.64) : (0.12 + effRatio * 0.72)) * 1000
+        ) / 1000;
+        el.style.backgroundColor = `rgba(148, 112, 220, ${Math.min(0.84, Math.max(0.12, calmAlpha))})`;
+        if (!dark && calmAlpha < 0.54) {
           el.style.color = '#241f36';
-        } else if (calmAlpha >= 0.56) {
+        } else if (dark && calmAlpha < 0.34) {
+          el.style.color = '#e2e8f0';
+        } else {
           el.style.color = '#ffffff';
         }
       }
@@ -6317,12 +6355,26 @@ function clearAllSetlistTypeOptions() {
 
   function ensureHeatmapObserver() {
     const wrap = document.getElementById('heatmapContainer');
-    if (!wrap || wrap.__v230CalmHmObserved || typeof MutationObserver !== 'function') return;
-    wrap.__v230CalmHmObserved = true;
-    const obs = new MutationObserver(() => softenHeatmapDomCells());
-    obs.observe(wrap, { childList: true, subtree: true });
+    if (wrap && !wrap.__v234CalmHmObserved && typeof MutationObserver === 'function') {
+      wrap.__v234CalmHmObserved = true;
+      const obs = new MutationObserver(() => softenHeatmapDomCells());
+      obs.observe(wrap, { childList: true, subtree: true });
+    }
     softenHeatmapDomCells();
   }
+
+  ['renderStreamingSection', 'onHeatmapAxisChange', 'setStreamHeatmapMetric', 'toggleThemeMode'].forEach(fnName => {
+    if (typeof window[fnName] === 'function' && !window[fnName].__v234CalmHmHooked) {
+      const orig = window[fnName];
+      const wrapped = function () {
+        const res = orig.apply(this, arguments);
+        ensureHeatmapObserver();
+        return res;
+      };
+      wrapped.__v234CalmHmHooked = true;
+      window[fnName] = wrapped;
+    }
+  });
 
   ensureHeatmapObserver();
   if (document.readyState === 'loading') {
