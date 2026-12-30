@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261230203932" />
+  <meta name="app-build-version" content="20261230205713" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261230203932';
+    window.__APP_BUILD_VERSION__ = '20261230205713';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261230203932" />
+  <link rel="stylesheet" href="./css/style.css?v=20261230205713" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1705,35 +1705,38 @@
             <div id="wrWlKpiUnitWrap" class="hidden inline-flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-500">ハイライト表記：</span><div class="seg-wrap"><button type="button" id="wrWlUnitBtn-daily" onclick="setWorkloadHighlightUnit('daily')" class="seg-btn-on">1日あたり</button><button type="button" id="wrWlUnitBtn-annual" onclick="setWorkloadHighlightUnit('annual')" class="seg-btn-off">年間時間</button></div></div>
           </div>
 
-          <!-- 活動サマリー用 書き出しアクション（単ページ ＋ 複数シート一括ZIP/PDF） -->
+          <!-- 活動サマリー用 書き出し・印刷アクション（単枚 ＋ 選択項目の印刷・一括ZIP/PDF） -->
           <div id="wrSummaryActionBtns" class="flex flex-wrap items-center gap-1 shrink-0 ml-auto">
-            <div id="wrBatchTargetWrap" class="relative">
-              <button type="button" id="wrBatchTargetBtn" onclick="toggleWrappedBatchTargetMenu(event)" class="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-[10.5px] font-bold text-slate-700 cursor-pointer whitespace-nowrap" title="一括PNG(ZIP)・一括PDFに含めるシートを選択">
-                <span id="wrBatchTargetBtnText">一括対象: 8枚</span><span class="text-[9px] opacity-70">▾</span>
-              </button>
-              <div id="wrBatchTargetMenu" class="hidden absolute right-0 mt-1.5 w-60 bg-white border border-purple-200 rounded-xl shadow-2xl z-50 p-2.5 text-xs text-slate-800 space-y-2" onclick="event.stopPropagation()">
-                <div class="flex items-center justify-between gap-1 pb-1.5 border-b border-slate-100 text-[10.5px]">
-                  <span class="font-bold text-purple-900">一括出力シート</span>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="selectWrappedBatchSheets('all')" class="font-bold text-purple-700 hover:underline cursor-pointer">全選択</button>
-                    <button type="button" onclick="selectWrappedBatchSheets('nonempty')" class="font-bold text-emerald-700 hover:underline cursor-pointer" title="この年に記録があるシートのみ選択">記録ありのみ</button>
-                  </div>
-                </div>
-                <div id="wrBatchTargetCheckList" class="space-y-1 text-[11px]"></div>
-              </div>
-            </div>
-
             <button type="button" onclick="copyWrappedAnnualSheetImage()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート画像をクリップボードにコピー">コピー</button>
-            <button type="button" onclick="downloadWrappedPng()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPNG保存">PNG</button>
-            <button type="button" onclick="downloadWrappedBatchZip()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="選択した複数シートを連番PNGのZIPで一括保存"><span id="wrBatchZipBtnText">PNG(ZIP)</span></button>
-            <button type="button" onclick="downloadWrappedPdf()" class="px-2 py-1 rounded-[4px] border border-purple-300 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPDF保存"><span id="wrSinglePdfBtnText">PDF(1枚)</span></button>
-            <button type="button" id="wrBatchPdfBtn" onclick="downloadWrappedBatchPdf()" class="px-2.5 py-1 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold shadow-sm cursor-pointer whitespace-nowrap" title="選択した複数シートを1つのPDFにまとめて一括保存"><span id="wrBatchPdfBtnText">一括PDF (8p·16:9)</span></button>
+            <button type="button" onclick="downloadWrappedPng()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPNG保存">PNG(1枚)</button>
+            <button type="button" onclick="downloadWrappedPdf()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPDF保存"><span id="wrSinglePdfBtnText">PDF(1枚)</span></button>
+            <span class="text-slate-300 text-xs select-none px-0.5">|</span>
+            <button type="button" onclick="downloadWrappedBatchZip()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="下のチェックで選択した項目を連番PNGのZIPで一括保存"><span id="wrBatchZipBtnText">PNG(ZIP·8)</span></button>
+            <button type="button" id="wrBatchPdfBtn" onclick="downloadWrappedBatchPdf()" class="px-2.5 py-1 rounded-[4px] border border-purple-600 bg-purple-50 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="下のチェックで選択した項目を1つのPDFにまとめて保存"><span id="wrBatchPdfBtnText">選択PDF (8p·16:9)</span></button>
+            <button type="button" id="wrPrintBtn" onclick="printWrappedAnnualSheets()" class="px-2.5 py-1 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold shadow-sm cursor-pointer whitespace-nowrap" title="下のチェックで選択した項目（総合〜その他）をまとめて印刷します (Ctrl+P)"><span id="wrPrintBtnText">🖨 印刷 (8枚)</span></button>
           </div>
 
           <!-- 作業量・時間換算ページ用の既存保存ボタン -->
           <div id="wrWorkloadActionBtns" class="hidden flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
             <button type="button" onclick="downloadWrappedPng()" class="px-3 py-1.5 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap">PNG保存</button>
             <button type="button" onclick="downloadWrappedPdf()" class="px-3.5 py-1.5 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap" title="表示中のサマリーをA4横向きのPDFとして保存">PDF保存 (A4横)</button>
+          </div>
+        </div>
+
+        <!-- 活動サマリー専用：印刷・一括出力する項目（総合〜その他）の選択バー -->
+        <div id="wrPrintSelectBar" class="px-3.5 py-1 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="font-bold text-slate-500 whitespace-nowrap">印刷・出力する項目：</span>
+            <div id="wrBatchTargetCheckList" class="flex flex-wrap items-center gap-x-3 gap-y-1"></div>
+          </div>
+          <div class="flex items-center gap-2 text-[10.5px] shrink-0 ml-auto">
+            <button type="button" onclick="selectWrappedBatchSheets('all')" class="font-bold text-purple-700 hover:underline cursor-pointer whitespace-nowrap">全選択</button>
+            <span class="text-slate-300 select-none">·</span>
+            <button type="button" onclick="selectWrappedBatchSheets('nonempty')" class="font-bold text-emerald-700 hover:underline cursor-pointer whitespace-nowrap" title="この年に記録がある項目のみ選択">記録ありのみ</button>
+            <span class="text-slate-300 select-none">·</span>
+            <button type="button" onclick="selectWrappedBatchSheets('current')" class="font-bold text-slate-600 hover:text-purple-700 hover:underline cursor-pointer whitespace-nowrap" title="現在プレビュー表示中の項目のみ選択">表示中のみ</button>
+            <span class="text-slate-300 select-none">·</span>
+            <button type="button" onclick="selectWrappedBatchSheets('none')" class="font-bold text-slate-400 hover:text-rose-600 hover:underline cursor-pointer whitespace-nowrap">クリア</button>
           </div>
         </div>
 
@@ -2119,36 +2122,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261230203932"></script>
-  <script src="./js/charts.js?v=20261230203932"></script>
-  <script src="./js/sample-data.js?v=20261230203932"></script>
-  <script src="./js/store.js?v=20261230203932"></script>
-  <script src="./js/parser.js?v=20261230203932"></script>
-  <script src="./js/core.js?v=20261230203932"></script>
-  <script src="./js/tabs/overview.js?v=20261230203932"></script>
-  <script src="./js/tabs/event.js?v=20261230203932"></script>
-  <script src="./js/tabs/music.js?v=20261230203932"></script>
-  <script src="./js/tabs/streaming.js?v=20261230203932"></script>
-  <script src="./js/tabs/singing.js?v=20261230203932"></script>
-  <script src="./js/tabs/release.js?v=20261230203932"></script>
-  <script src="./js/tabs/youtube.js?v=20261230203932"></script>
-  <script src="./js/tabs/archive.js?v=20261230203932"></script>
-  <script src="./js/modals.js?v=20261230203932"></script>
-  <script src="./js/tabs/calendar.js?v=20261230203932"></script>
-  <script src="./js/tabs/explorer.js?v=20261230203932"></script>
-  <script src="./js/wrapped.js?v=20261230203932"></script>
-  <script src="./js/wrapped-workload.js?v=20261230203932"></script>
-  <script src="./js/cal-export.js?v=20261230203932"></script>
-  <script src="./js/cal-export-highlight.js?v=20261230203932"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20261230203932"></script>
-  <script src="./js/main.js?v=20261230203932"></script>
-  <script src="./js/stream-series.js?v=20261230203932"></script>
-  <script src="./js/quick-search.js?v=20261230203932"></script>
-  <script src="./js/archive-insights.js?v=20261230203932"></script>
-  <script src="./js/variant-fixer.js?v=20261230203932"></script>
-  <script src="./js/create-entry.js?v=20261230203932"></script>
-  <script src="./js/url-autofill.js?v=20261230203932"></script>
-  <script src="./js/router.js?v=20261230203932"></script>
+  <script src="./js/config.js?v=20261230205713"></script>
+  <script src="./js/charts.js?v=20261230205713"></script>
+  <script src="./js/sample-data.js?v=20261230205713"></script>
+  <script src="./js/store.js?v=20261230205713"></script>
+  <script src="./js/parser.js?v=20261230205713"></script>
+  <script src="./js/core.js?v=20261230205713"></script>
+  <script src="./js/tabs/overview.js?v=20261230205713"></script>
+  <script src="./js/tabs/event.js?v=20261230205713"></script>
+  <script src="./js/tabs/music.js?v=20261230205713"></script>
+  <script src="./js/tabs/streaming.js?v=20261230205713"></script>
+  <script src="./js/tabs/singing.js?v=20261230205713"></script>
+  <script src="./js/tabs/release.js?v=20261230205713"></script>
+  <script src="./js/tabs/youtube.js?v=20261230205713"></script>
+  <script src="./js/tabs/archive.js?v=20261230205713"></script>
+  <script src="./js/modals.js?v=20261230205713"></script>
+  <script src="./js/tabs/calendar.js?v=20261230205713"></script>
+  <script src="./js/tabs/explorer.js?v=20261230205713"></script>
+  <script src="./js/wrapped.js?v=20261230205713"></script>
+  <script src="./js/wrapped-workload.js?v=20261230205713"></script>
+  <script src="./js/cal-export.js?v=20261230205713"></script>
+  <script src="./js/cal-export-highlight.js?v=20261230205713"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20261230205713"></script>
+  <script src="./js/main.js?v=20261230205713"></script>
+  <script src="./js/stream-series.js?v=20261230205713"></script>
+  <script src="./js/quick-search.js?v=20261230205713"></script>
+  <script src="./js/archive-insights.js?v=20261230205713"></script>
+  <script src="./js/variant-fixer.js?v=20261230205713"></script>
+  <script src="./js/create-entry.js?v=20261230205713"></script>
+  <script src="./js/url-autofill.js?v=20261230205713"></script>
+  <script src="./js/router.js?v=20261230205713"></script>
   <script>
     (function () {
       try {

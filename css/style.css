@@ -2980,8 +2980,8 @@ html.dark .st-multi-chip {
   border-radius: 1rem;
   box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
 }
-html.dark #wrBatchTargetMenu {
-  background-color: #1a152e !important;
-  border-color: #3d3363 !important;
-  color: #f1f5f9 !important;
+html.dark #wrPrintSelectBar {
+  background-color: #161227 !important;
+  border-color: #2d244b !important;
+  color: #e2e8f0 !important;
 }
