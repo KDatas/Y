@@ -2558,18 +2558,41 @@ function clearAllSetlistTypeOptions() {
     return map;
   }
 
+  function isKnownCustomFullVideoType(rawLabel) {
+    const k = String(rawLabel || '').trim();
+    if (!k || /^\d{4}\s*年?$/.test(k)) return false;
+    if (/^(?:vocaloid|ボカロ|xfd|クロスフェード|teaser|ティザー)$/i.test(k)) return true;
+    const low = k.toLowerCase();
+    for (const mapName of ['FIXED_FULL_TYPE_COLORS', 'FULL_TYPE_COLORS']) {
+      const m = window[mapName];
+      if (m && typeof m === 'object') {
+        if (Object.keys(m).some(key => key.trim().toLowerCase() === low)) return true;
+      }
+    }
+    if (typeof appData === 'object' && appData && Array.isArray(appData.fullVideos)) {
+      for (let i = 0; i < appData.fullVideos.length; i++) {
+        const vt = appData.fullVideos[i] && appData.fullVideos[i].type;
+        if (vt && String(vt).trim().toLowerCase() === low) return true;
+      }
+    }
+    return false;
+  }
+
   function resolveCalmFullVideoTypeHex(rawLabel, isDark) {
     const k = String(rawLabel || '').trim();
-    if (!k) return null;
+    if (!k || /^\d{4}\s*年?$/.test(k)) return null;
     if (/^(?:live\s*action|実写(?:動画|mv)?)$/i.test(k)) {
       return isDark ? CALM_FULL_VIDEO_COLORS.liveActionDark : CALM_FULL_VIDEO_COLORS.liveActionLight;
     }
     if (/^solo$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.soloDark : CALM_FULL_VIDEO_COLORS.soloLight;
     if (/^collab$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.collabDark : CALM_FULL_VIDEO_COLORS.collabLight;
     if (/^original$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.origDark : CALM_FULL_VIDEO_COLORS.origLight;
-    if (typeof window.__origConfigGetFullTypeColor === 'function') {
-      const origC = window.__origConfigGetFullTypeColor(k);
-      if (origC) return formatCleanBarColor(origC, origC, true, false);
+    if (isKnownCustomFullVideoType(k)) {
+      if (typeof window.__origConfigGetFullTypeColor === 'function') {
+        const origC = window.__origConfigGetFullTypeColor(k);
+        if (origC) return formatCleanBarColor(origC, origC, true, false);
+      }
+      return isDark ? CALM_FULL_VIDEO_COLORS.vocaloidDark : CALM_FULL_VIDEO_COLORS.vocaloidLight;
     }
     return null;
   }
@@ -3081,6 +3104,124 @@ function clearAllSetlistTypeOptions() {
     }
   };
 
+  const ALWAYS_INTEGER_COUNT_CANVAS_IDS = new Set([
+    'chartOvStreams',
+    'chartOvSinging',
+    'chartOvEvents',
+    'chartOvFull',
+    'chartOvShort',
+    'chartStreamMonthly',
+    'chartEventMonthly',
+    'chartFullMonthly',
+    'chartShortMonthly',
+    'chartSetlistSessionsMonthly',
+    'chartSetlistMonthly'
+  ]);
+
+  const NEVER_INTEGER_AXIS_CANVAS_IDS = new Set([
+    'chartOvHours',
+    'chartStreamHoursMonthly'
+  ]);
+
+  function shouldEnforceIntegerValueAxis(canvasId, config) {
+    if (!config || NEVER_INTEGER_AXIS_CANVAS_IDS.has(canvasId)) return false;
+    const cType = String(config.type || '').toLowerCase();
+    if (cType === 'doughnut' || cType === 'pie' || cType === 'radar' || cType === 'polararea') return false;
+    if (ALWAYS_INTEGER_COUNT_CANVAS_IDS.has(canvasId)) return true;
+
+    if (canvasId === 'chartArchiveCompare' || canvasId === 'chartStyleComparePair' || canvasId === 'chartStyleYearlyTrend') {
+      const curMetric = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? String(archiveSelectedMetric) : '';
+      if (curMetric !== 'hours') return true;
+      // 配信時間であっても「回数」や「100%構成比」モードで全データが整数の場合は整数目盛りにする
+      const dss = (config.data && Array.isArray(config.data.datasets)) ? config.data.datasets : [];
+      let hasNumber = false;
+      for (let i = 0; i < dss.length; i++) {
+        const arr = Array.isArray(dss[i] && dss[i].data) ? dss[i].data : [];
+        for (let j = 0; j < arr.length; j++) {
+          const v = arr[j];
+          if (v === null || v === undefined || v === '') continue;
+          const n = Number(v);
+          if (Number.isFinite(n)) {
+            hasNumber = true;
+            if (Math.abs(n - Math.round(n)) > 1e-4) return false;
+          }
+        }
+      }
+      return hasNumber;
+    }
+    return false;
+  }
+
+  function enforceIntegerCountAxisIfNeeded(canvasId, config) {
+    if (!shouldEnforceIntegerValueAxis(canvasId, config)) return;
+    config.options = config.options || {};
+    config.options.scales = config.options.scales || {};
+    const isHoriz = config.options.indexAxis === 'y';
+    const axisKey = isHoriz ? 'x' : 'y';
+    const scaleObj = config.options.scales[axisKey] || {};
+    config.options.scales[axisKey] = scaleObj;
+
+    scaleObj.beginAtZero = true;
+    scaleObj.ticks = scaleObj.ticks || {};
+    scaleObj.ticks.precision = 0;
+
+    // データ最大値を計算（積み上げ時は各インデックスの正値合計、通常時は各系列の最大値）
+    const dss = (config.data && Array.isArray(config.data.datasets)) ? config.data.datasets : [];
+    const isStacked = !!scaleObj.stacked;
+    let maxVal = 0;
+    if (isStacked) {
+      const sumsByIdx = new Map();
+      dss.forEach(ds => {
+        if (!ds || ds.hidden) return;
+        const arr = Array.isArray(ds.data) ? ds.data : [];
+        arr.forEach((v, idx) => {
+          const n = Number(v);
+          if (Number.isFinite(n) && n > 0) {
+            sumsByIdx.set(idx, (sumsByIdx.get(idx) || 0) + n);
+          }
+        });
+      });
+      sumsByIdx.forEach(sumV => { if (sumV > maxVal) maxVal = sumV; });
+    } else {
+      dss.forEach(ds => {
+        if (!ds || ds.hidden) return;
+        const arr = Array.isArray(ds.data) ? ds.data : [];
+        arr.forEach(v => {
+          const n = Number(v);
+          if (Number.isFinite(n) && n > maxVal) maxVal = n;
+        });
+      });
+    }
+
+    if (typeof scaleObj.max === 'number' && Number.isFinite(scaleObj.max) && !Number.isInteger(scaleObj.max)) {
+      scaleObj.max = Math.max(1, Math.ceil(scaleObj.max));
+    }
+    if (typeof scaleObj.suggestedMax === 'number' && Number.isFinite(scaleObj.suggestedMax)) {
+      scaleObj.suggestedMax = Math.max(1, Math.ceil(scaleObj.suggestedMax));
+    } else if (maxVal < 1 && scaleObj.max === undefined) {
+      scaleObj.suggestedMax = 1;
+    }
+
+    // 最大値が小さい場合（0〜8件）は 0.5 刻み等が絶対に出ないよう stepSize = 1 を明示
+    if (maxVal <= 8 && (scaleObj.max === undefined || scaleObj.max <= 10) && !scaleObj.ticks.stepSize) {
+      scaleObj.ticks.stepSize = 1;
+    }
+
+    if (!scaleObj.ticks.__v222IntCallbackWrapped) {
+      const origCb = typeof scaleObj.ticks.callback === 'function' ? scaleObj.ticks.callback : null;
+      const intCb = function (value, index, ticks) {
+        const num = Number(value);
+        if (Number.isFinite(num) && Math.abs(num - Math.round(num)) > 1e-6) {
+          return null;
+        }
+        if (origCb) return origCb.call(this, value, index, ticks);
+        return Number.isFinite(num) ? String(Math.round(num)) : value;
+      };
+      intCb.__v222IntCallbackWrapped = true;
+      scaleObj.ticks.callback = intCb;
+    }
+  }
+
   if (typeof window.createChart === 'function' && !window.createChart.__evColorDistinctHooked) {
     const origCreateChart = window.createChart;
     const wrappedCreateChart = function (key, canvasId, config) {
@@ -3167,31 +3308,35 @@ function clearAllSetlistTypeOptions() {
               hasKnownStreamTagDataset
             );
 
+          if (typeof window.__applyOvDefaultPrevYearOnConfig === 'function') {
+            window.__applyOvDefaultPrevYearOnConfig(canvasId, config);
+          }
+          enforceIntegerCountAxisIfNeeded(canvasId, config);
+
           const dsLabelsList = datasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean);
           const durationDsColorMap = (
             canvasId === 'chartStreamMonthly' ||
             canvasId === 'chartStreamHoursMonthly' ||
             canvasId === 'chartStyleYearlyTrend' ||
-            canvasId === 'chartStyleComparePair' ||
-            canvasId === 'chartOvStreams' ||
-            canvasId === 'chartOvHours'
+            canvasId === 'chartStyleComparePair'
           ) ? buildDurationColorMapAndCache(dsLabelsList, darkNow) : null;
           const durationCatColorMap = (canvasId === 'chartStreamCat' && labels.length >= 2)
             ? buildDurationColorMapAndCache(labels, darkNow)
             : null;
 
+          const curArchMetric = (typeof archiveSelectedMetric !== 'undefined' && archiveSelectedMetric) ? String(archiveSelectedMetric) : '';
           const isFullVideoTypeChart =
             canvasId === 'chartFullMonthly' ||
             canvasId === 'chartFullType' ||
-            canvasId === 'chartOvFull' ||
             ((canvasId === 'chartStyleYearlyTrend' || canvasId === 'chartStyleComparePair') &&
+              curArchMetric === 'full' &&
               datasets.some(ds => resolveCalmFullVideoTypeHex(ds && ds.label, darkNow)));
 
           const isShortCatChart =
             canvasId === 'chartShortMonthly' ||
             canvasId === 'chartShortType' ||
-            canvasId === 'chartOvShort' ||
             ((canvasId === 'chartStyleYearlyTrend' || canvasId === 'chartStyleComparePair') &&
+              curArchMetric === 'short' &&
               datasets.some(ds => resolveCalmShortCatHex(ds && ds.label, darkNow)));
 
           const isPlaceholderRing = isDoughnutOrPie && isPlaceholderChartLabels(labels);
@@ -3259,11 +3404,12 @@ function clearAllSetlistTypeOptions() {
               });
             } else {
               datasets.forEach(ds => {
-                const hit = resolveCalmFullVideoTypeHex(ds && ds.label, darkNow);
+                if (!ds || ds.type === 'line') return;
+                const hit = resolveCalmFullVideoTypeHex(ds.label, darkNow);
                 if (hit) {
                   ds.backgroundColor = hit;
                   ds.borderColor = hit;
-                } else if (ds && typeof ds.backgroundColor === 'string') {
+                } else if (typeof ds.backgroundColor === 'string') {
                   ds.backgroundColor = formatCleanBarColor(ds.backgroundColor, ds.backgroundColor, isStackedBar, false);
                   if (isStackedBar) ds.borderColor = ds.backgroundColor;
                 }
@@ -3281,11 +3427,12 @@ function clearAllSetlistTypeOptions() {
               });
             } else {
               datasets.forEach(ds => {
-                const hit = resolveCalmShortCatHex(ds && ds.label, darkNow);
+                if (!ds || ds.type === 'line') return;
+                const hit = resolveCalmShortCatHex(ds.label, darkNow);
                 if (hit) {
                   ds.backgroundColor = hit;
                   ds.borderColor = hit;
-                } else if (ds && typeof ds.backgroundColor === 'string') {
+                } else if (typeof ds.backgroundColor === 'string') {
                   ds.backgroundColor = formatCleanBarColor(ds.backgroundColor, ds.backgroundColor, isStackedBar, false);
                   if (isStackedBar) ds.borderColor = ds.backgroundColor;
                 }
@@ -3306,7 +3453,7 @@ function clearAllSetlistTypeOptions() {
             ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctEventTypeHex(lbl), null, true, true));
             ds.borderWidth = 0;
             ds.inflateAmount = 0;
-          } else if (canvasId === 'chartEventMonthly' || canvasId === 'chartOvEvents' || isEventStyleChart) {
+          } else if (canvasId === 'chartEventMonthly' || isEventStyleChart) {
             const isMultiTypeSeries = datasets.some(ds =>
               ds && ds.label && !/^\d{4}年/.test(String(ds.label).trim()) && !/^(イベント|イベント数|回数|件数|合計)$/.test(String(ds.label).trim())
             );
@@ -3338,9 +3485,9 @@ function clearAllSetlistTypeOptions() {
             });
           }
 
-          if (!isPlaceholderRing) {
+          if (!isPlaceholderRing && config.type !== 'line' && config.type !== 'radar') {
             datasets.forEach(ds => {
-              if (!ds || !ds.backgroundColor) return;
+              if (!ds || !ds.backgroundColor || ds.type === 'line' || ds.type === 'radar') return;
               if (Array.isArray(ds.backgroundColor)) {
                 ds.hoverBackgroundColor = ds.backgroundColor.slice();
               } else if (typeof ds.backgroundColor === 'string') {
@@ -5637,5 +5784,290 @@ function clearAllSetlistTypeOptions() {
   attachLinkTitleHooks();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', attachLinkTitleHooks, { once: true });
+  }
+})();
+
+// =========================================================================
+// 年間推移（月別推移）：対象年切替時の「前年（選択年 - 1）＆ 月別」デフォルト自動連動 (v222)
+// - 2026年選択時は2025年、2024年選択時は2023年など、常に対象年の「前年」の月別折れ線をデフォルト表示
+// - 手動で年ピルや「全年」「OFF」「累計」を切り替えた場合はその年を見ている間そのまま維持
+// =========================================================================
+(function bindOverviewDefaultPrevYearMonthlySync() {
+  const OV_MONTHLY_CHART_KEYS = ['ovStreams', 'ovHours', 'ovSinging', 'ovEvents', 'ovFull', 'ovShort'];
+  const OV_MONTHLY_CANVAS_SET = new Set([
+    'chartOvStreams', 'chartOvHours', 'chartOvSinging',
+    'chartOvEvents', 'chartOvFull', 'chartOvShort'
+  ]);
+
+  let _ovCompMode = 'default'; // 'default' (前年のみ) | 'all' | 'none' | 'custom'
+  let _lastTargetYearSpec = '';
+  let _lastDataAvailSig = '';
+  let _internalSyncing = false;
+
+  function getSelectedTargetYearsSorted() {
+    if (typeof isAllYearsSelected === 'function' && isAllYearsSelected()) return [];
+    const rawSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '').trim() : '';
+    if (!rawSpec || rawSpec === 'all') return [];
+    let ys = [];
+    if (typeof getSelectedYearsList === 'function') {
+      ys = (getSelectedYearsList() || []).map(Number).filter(Number.isFinite);
+    }
+    if (!ys.length) {
+      ys = rawSpec.split(',').map(s => Number(s.trim())).filter(Number.isFinite);
+    }
+    return Array.from(new Set(ys)).sort((a, b) => a - b);
+  }
+
+  function resolveDesiredPrevYear() {
+    const selYs = getSelectedTargetYearsSorted();
+    if (!selYs.length) return null;
+    // 単年選択（例: 2026 → 2025、2024 → 2023）／複数年選択時は最小年の前年
+    const baseY = selYs.length === 1 ? selYs[0] : selYs[0];
+    const directPrev = baseY - 1;
+    const avail = (typeof getAvailableYears === 'function' ? getAvailableYears() : [])
+      .map(Number)
+      .filter(y => Number.isFinite(y) && !selYs.includes(y));
+    if (!avail.length) return directPrev;
+    if (avail.includes(directPrev)) return directPrev;
+    const older = avail.filter(y => y < baseY);
+    return older.length > 0 ? Math.max(...older) : null;
+  }
+
+  function extractYearFromLabel(lbl) {
+    const m = String(lbl || '').trim().match(/^(20\d{2})\s*年?$/);
+    return m ? Number(m[1]) : null;
+  }
+
+  function urlHashExplicitlyRequestsCumulative() {
+    const h = String((typeof location !== 'undefined' && location.hash) || '');
+    return /(?:^|[#&])mode=cumulative(?:&|$)/i.test(h);
+  }
+
+  function syncMonthlyModeButtonsToCompare() {
+    if (typeof overviewChartMode !== 'undefined' && !urlHashExplicitlyRequestsCumulative()) {
+      overviewChartMode = 'compare';
+    }
+    const isCum = typeof overviewChartMode !== 'undefined' && overviewChartMode === 'cumulative';
+    const bCmp = document.getElementById('ovModeBtn-compare');
+    const bCum = document.getElementById('ovModeBtn-cumulative');
+    if (bCmp) bCmp.className = !isCum ? 'seg-btn-on' : 'seg-btn-off';
+    if (bCum) bCum.className = isCum ? 'seg-btn-on' : 'seg-btn-off';
+  }
+
+  function syncPresetButtonsToDefault() {
+    ['default', 'all', 'none'].forEach(k => {
+      const btn = document.getElementById(`ovYearPresetBtn-${k}`);
+      if (btn) btn.className = (k === 'default') ? 'seg-btn-on' : 'seg-btn-off';
+    });
+  }
+
+  // createChart 通過時にも default モードであれば「前年（wantPrevY）のみ表示」を保証
+  window.__applyOvDefaultPrevYearOnConfig = function (canvasId, config) {
+    if (_ovCompMode !== 'default' || !OV_MONTHLY_CANVAS_SET.has(canvasId)) return;
+    if (!config || !config.data || !Array.isArray(config.data.datasets)) return;
+    const wantPrevY = resolveDesiredPrevYear();
+    const selYs = getSelectedTargetYearsSorted();
+    if (!selYs.length) return;
+
+    config.data.datasets.forEach(ds => {
+      if (!ds || ds.type !== 'line') return;
+      const yNum = extractYearFromLabel(ds.label);
+      if (!yNum || selYs.includes(yNum)) return;
+      ds.hidden = (wantPrevY === null) ? true : (yNum !== wantPrevY);
+    });
+  };
+
+  function getCurrentlyVisibleLineYearsFromStatsOrCharts() {
+    const statIds = [
+      'ovStreamsLineStats', 'ovHoursLineStats', 'ovSingingLineStats',
+      'ovEventsLineStats', 'ovFullLineStats', 'ovShortLineStats'
+    ];
+    const fromChips = new Set();
+    let anyChipFound = false;
+    statIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.querySelectorAll('.ov-line-stat-chip').forEach(ch => {
+        const m = String(ch.textContent || '').match(/\b(20\d{2})年?\b/);
+        if (m) {
+          anyChipFound = true;
+          fromChips.add(Number(m[1]));
+        }
+      });
+    });
+    if (anyChipFound) return fromChips;
+
+    if (typeof chartInstances === 'object' && chartInstances) {
+      for (const ck of OV_MONTHLY_CHART_KEYS) {
+        const inst = chartInstances[ck];
+        if (inst && inst.data && Array.isArray(inst.data.datasets)) {
+          const vis = new Set();
+          inst.data.datasets.forEach((ds, idx) => {
+            if (ds && ds.type === 'line') {
+              const yNum = extractYearFromLabel(ds.label);
+              if (yNum && inst.isDatasetVisible(idx)) vis.add(yNum);
+            }
+          });
+          return vis;
+        }
+      }
+    }
+    return fromChips;
+  }
+
+  function findBatchPillForYear(yearNum) {
+    const wrap = document.getElementById('ovYearBatchPills');
+    if (!wrap || !yearNum) return null;
+    const targetStr = String(yearNum);
+    const pills = Array.from(wrap.querySelectorAll('button, .ov-year-pill'));
+    return pills.find(p => {
+      const m = String(p.textContent || '').trim().match(/^(20\d{2})\s*年?$/);
+      return m && m[1] === targetStr;
+    }) || null;
+  }
+
+  function reconcileOverviewDefaultPrevYearAfterRender(origSetStateFn) {
+    if (_internalSyncing || _ovCompMode !== 'default') return;
+    const selYs = getSelectedTargetYearsSorted();
+    if (!selYs.length) return;
+
+    const wantPrevY = resolveDesiredPrevYear();
+    const visYears = getCurrentlyVisibleLineYearsFromStatsOrCharts();
+    const pillForWant = wantPrevY ? findBatchPillForYear(wantPrevY) : null;
+
+    const alreadyExact = wantPrevY
+      ? (!pillForWant || (visYears.size === 1 && visYears.has(wantPrevY)))
+      : (visYears.size === 0);
+
+    if (alreadyExact) {
+      syncPresetButtonsToDefault();
+      return;
+    }
+
+    // overview.js 内部の比較年セットが前の対象年のまま残っていた場合、内部状態をクリアして前年ピル1つだけをONにする
+    if (typeof origSetStateFn === 'function') {
+      _internalSyncing = true;
+      try {
+        origSetStateFn('none');
+        if (wantPrevY) {
+          const freshPill = findBatchPillForYear(wantPrevY);
+          if (freshPill && typeof freshPill.click === 'function') {
+            freshPill.click();
+          }
+        }
+        syncPresetButtonsToDefault();
+      } finally {
+        _internalSyncing = false;
+      }
+    }
+  }
+
+  function attachOverviewPrevYearHooks() {
+    const origSetAllYears = typeof window.setOverviewAllYearsState === 'function'
+      ? window.setOverviewAllYearsState
+      : null;
+
+    if (origSetAllYears && !origSetAllYears.__v222PrevYearHooked) {
+      const wrappedSetAllYears = function (mode) {
+        if (!_internalSyncing) {
+          _ovCompMode = (mode === 'all' || mode === 'none') ? mode : 'default';
+        }
+        const res = origSetAllYears.apply(this, arguments);
+        if (!_internalSyncing && _ovCompMode === 'default') {
+          reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
+        }
+        return res;
+      };
+      wrappedSetAllYears.__v222PrevYearHooked = true;
+      window.setOverviewAllYearsState = wrappedSetAllYears;
+    }
+
+    // 個別年ピルを手動クリックしたときは custom モードへ移行し、手動比較を邪魔しない
+    const pillsWrap = document.getElementById('ovYearBatchPills');
+    if (pillsWrap && !pillsWrap.__v222PillClickHooked) {
+      pillsWrap.__v222PillClickHooked = true;
+      pillsWrap.addEventListener('click', (ev) => {
+        if (_internalSyncing) return;
+        const btn = ev.target && ev.target.closest && ev.target.closest('button, .ov-year-pill');
+        if (btn) {
+          _ovCompMode = 'custom';
+        }
+      }, true);
+    }
+
+    // 対象年を変更する公開関数が呼ばれた際、デフォルト（前年のみ・月別）へリセット
+    [
+      'applySelectedYearSpec',
+      'selectSingleTargetYear',
+      'selectCurrentTargetYearOnly',
+      'selectTargetYearAll'
+    ].forEach(fnName => {
+      if (typeof window[fnName] !== 'function' || window[fnName].__v222ResetPrevYearHooked) return;
+      const origFn = window[fnName];
+      const wrappedFn = function () {
+        const beforeSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+        // 先に比較モードを default（前年のみ）＆ 月別 に戻してから再描画させる
+        _ovCompMode = 'default';
+        syncMonthlyModeButtonsToCompare();
+        const res = origFn.apply(this, arguments);
+        const afterSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+        if (afterSpec !== beforeSpec) {
+          _lastTargetYearSpec = afterSpec;
+          if (origSetAllYears && typeof activeTab !== 'undefined' && activeTab === 'overview') {
+            _internalSyncing = true;
+            try { origSetAllYears('default'); } finally { _internalSyncing = false; }
+            reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
+          }
+        }
+        return res;
+      };
+      wrappedFn.__v222ResetPrevYearHooked = true;
+      window[fnName] = wrappedFn;
+    });
+
+    // renderOverviewSection 自体もフックし、URLハッシュ変更・初回JSON読込完了・別タブからの復帰時にも確実に「前年の月別」を同期
+    if (typeof window.renderOverviewSection === 'function' && !window.renderOverviewSection.__v222PrevYearHooked) {
+      const origRenderOv = window.renderOverviewSection;
+      const wrappedRenderOv = function () {
+        const curSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+        const availSig = typeof getAvailableYears === 'function' ? (getAvailableYears() || []).join(',') : '';
+        const yearOrDataChanged = (curSpec !== _lastTargetYearSpec) || (availSig !== _lastDataAvailSig);
+
+        if (!_internalSyncing && yearOrDataChanged) {
+          const prevSpecWasEmpty = !_lastTargetYearSpec;
+          _lastTargetYearSpec = curSpec;
+          _lastDataAvailSig = availSig;
+          _ovCompMode = 'default';
+          syncMonthlyModeButtonsToCompare();
+          if (origSetAllYears && !prevSpecWasEmpty) {
+            _internalSyncing = true;
+            try { origSetAllYears('default'); } finally { _internalSyncing = false; }
+          }
+        }
+
+        const res = origRenderOv.apply(this, arguments);
+
+        const isMonthlyPane = (typeof overviewSubMode === 'undefined' || overviewSubMode === 'monthly');
+        if (!_internalSyncing && isMonthlyPane && _ovCompMode === 'default') {
+          reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
+        }
+        return res;
+      };
+      wrappedRenderOv.__v222PrevYearHooked = true;
+      window.renderOverviewSection = wrappedRenderOv;
+    }
+
+    // 初回アタッチ時点で既に年間推移が表示されていれば一度整合チェックを実行
+    if (typeof activeTab !== 'undefined' && activeTab === 'overview') {
+      _lastTargetYearSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+      _lastDataAvailSig = typeof getAvailableYears === 'function' ? (getAvailableYears() || []).join(',') : '';
+      syncMonthlyModeButtonsToCompare();
+      reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
+    }
+  }
+
+  attachOverviewPrevYearHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachOverviewPrevYearHooks, { once: true });
   }
 })();
