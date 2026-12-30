@@ -199,6 +199,49 @@
     }) || null;
   }
 
+  let _userExplicitlyChangedYear = false;
+
+  // URL初回オープン時のデフォルト年を「現在の暦年（その年）」に統一（翌年以降の予定データがあっても今年を自動表示）
+  function computeCurrentCalendarTargetYear() {
+    if (typeof resolveCurrentCalendarDefaultYear === 'function') {
+      return resolveCurrentCalendarDefaultYear();
+    }
+    const currentY = new Date().getFullYear();
+    const avail = (typeof getAvailableYears === 'function' ? getAvailableYears() : [])
+      .map(Number)
+      .filter(Number.isFinite);
+    if (!avail.length || avail.includes(currentY)) return currentY;
+    const pastOrCur = avail.filter(y => y <= currentY);
+    return pastOrCur.length > 0 ? Math.max(...pastOrCur) : Math.max(...avail);
+  }
+
+  window.resolveStartupDefaultYear = computeCurrentCalendarTargetYear;
+
+  function syncInitialYearStateToCurrentYear(syncCalendarMonth = false) {
+    const targetY = computeCurrentCalendarTargetYear();
+    const targetYStr = String(targetY);
+    let changed = false;
+    if (String(selectedYear || '') !== targetYStr) {
+      selectedYear = targetYStr;
+      changed = true;
+    }
+    if (typeof autoCalYear !== 'undefined' && Number(autoCalYear) !== Number(targetY)) {
+      autoCalYear = Number(targetY);
+      changed = true;
+    }
+    if (syncCalendarMonth && typeof autoCalMonth !== 'undefined' && Number(targetY) === new Date().getFullYear()) {
+      autoCalMonth = new Date().getMonth() + 1;
+    }
+    if (typeof wrappedYear !== 'undefined') {
+      wrappedYear = Number(targetY);
+    }
+    const wrSel = document.getElementById('wrappedYearSelect');
+    if (wrSel && Array.from(wrSel.options || []).some(o => o.value === targetYStr)) {
+      wrSel.value = targetYStr;
+    }
+    return { targetY, changed };
+  }
+
   function buildHashFromCurrentState() {
     const tab = VALID_TABS.includes(activeTab) ? activeTab : 'overview';
     const pairs = [];
@@ -538,16 +581,15 @@
     // 1) 対象年（year=...）の復元
     const availYears = typeof getAvailableYears === 'function' ? getAvailableYears() : [];
     if (params.year) {
+      _userExplicitlyChangedYear = true;
       if (params.year === 'all') {
         selectedYear = 'all';
       } else if (typeof parseYearSpecList === 'function') {
         const ys = parseYearSpecList(params.year).filter(y => !availYears.length || availYears.includes(y));
         if (ys.length) selectedYear = ys.join(',');
       }
-    } else if (fromPopState && !String(rawHash || '').replace(/^#/, '').trim()) {
-      if (typeof resolveStartupDefaultYear === 'function') {
-        selectedYear = String(resolveStartupDefaultYear());
-      }
+    } else if (isInitialBoot || (fromPopState && !String(rawHash || '').replace(/^#/, '').trim())) {
+      syncInitialYearStateToCurrentYear(isInitialBoot && !params.ym && !params.y);
     }
     if (typeof refreshYearSelectors === 'function') {
       refreshYearSelectors();
@@ -888,6 +930,12 @@
   ].forEach(fnName => {
     wrapGlobalFn(fnName, () => {
       writeBrowserHistory(true);
+    });
+  });
+
+  ['applySelectedYearSpec', 'selectSingleTargetYear', 'selectTargetYearAll'].forEach(fnName => {
+    wrapGlobalFn(fnName, () => {
+      if (!_routerBooting) _userExplicitlyChangedYear = true;
     });
   });
 
@@ -1328,6 +1376,7 @@
     } finally {
       setTimeout(() => {
         _routerBooting = false;
+        window.resolveStartupDefaultYear = computeCurrentCalendarTargetYear;
         const bootHash = _initialBootHash || String(location.hash || '');
         if (bootHash && bootHash !== '#') {
           if (!appData || !appData.isSample) {
@@ -1336,6 +1385,11 @@
           applyRouteFromHash(bootHash, { isInitialBoot: true });
         } else {
           _pendingSampleDeepLinkHash = '';
+          if (!_userExplicitlyChangedYear) {
+            syncInitialYearStateToCurrentYear(true);
+            if (typeof refreshYearSelectors === 'function') refreshYearSelectors();
+            if (typeof renderAll === 'function') renderAll();
+          }
           writeBrowserHistory(false, '', []);
         }
       }, 0);

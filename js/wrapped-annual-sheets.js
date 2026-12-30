@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v203)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v204)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -1568,11 +1568,22 @@
     const visible = list.slice(0, maxItems);
     const rowH = Math.min(23, bodyH / maxItems);
 
+    let currentRank = 1;
+    let groupIdx = 0;
     visible.forEach((r, idx) => {
       const ry = bodyY + idx * rowH;
       const midY = ry + rowH / 2;
 
-      const rankNum = idx + 1;
+      if (idx === 0 || String(r.tag || '') !== String(visible[idx - 1].tag || '')) {
+        groupIdx = 0;
+        currentRank = 1;
+      } else {
+        groupIdx += 1;
+        if (Number(r.value) !== Number(visible[idx - 1].value)) {
+          currentRank = groupIdx + 1;
+        }
+      }
+      const rankNum = currentRank;
       ctx.font = '800 7.5px "Inter", sans-serif';
       ctx.fillStyle = rankNum === 1 ? '#d97706' : (rankNum === 2 ? '#64748b' : (rankNum === 3 ? '#b45309' : pal.textMuted));
       ctx.textAlign = 'center';
@@ -1659,6 +1670,17 @@
       }
     }
 
+    const tiedRanks = [];
+    list.forEach((sg, idx) => {
+      if (idx === 0) {
+        tiedRanks.push(1);
+      } else if (Number(sg.count) === Number(list[idx - 1].count)) {
+        tiedRanks.push(tiedRanks[idx - 1]);
+      } else {
+        tiedRanks.push(idx + 1);
+      }
+    });
+
     visible.forEach((sg, idx) => {
       const cIdx = Math.floor(idx / rowsPerCol);
       const rIdx = idx % rowsPerCol;
@@ -1666,7 +1688,7 @@
       const ry = bodyY + rIdx * rowH;
       const midY = ry + rowH / 2;
 
-      const rankNum = idx + 1;
+      const rankNum = tiedRanks[idx];
       ctx.font = '800 7.3px "Inter", sans-serif';
       ctx.fillStyle = rankNum === 1 ? '#d97706' : (rankNum === 2 ? '#64748b' : (rankNum === 3 ? '#b45309' : pal.textMuted));
       ctx.textAlign = 'center';
@@ -2677,7 +2699,7 @@
         label: 'LIVE公演',
         color: '#b54968',
         parts: [{ num: String(liveCnt), unit: '公演' }],
-        sub1: `LIVE披露曲 延べ ${ev.linkedSongTotal}曲`,
+        sub1: 'ワンマン・ツアー・主催・ゲスト出演',
         sub2: ev.count > 0 ? `全イベントの ${Math.round((liveCnt / ev.count) * 100)}%` : '-'
       },
       {
@@ -2751,10 +2773,9 @@
       title: e.title,
       sub: [
         e.partners.length ? `共演:${e.partners.join(', ')}` : '',
-        e.setlistCount ? `セトリ${e.setlistCount}曲` : '',
         e.note || ''
       ].filter(Boolean).join(' · '),
-      rightText: e.setlistCount ? `${e.setlistCount}曲` : '',
+      rightText: '',
       thumbSrc: e.thumbSrc,
       thumbPos: e.thumbPos
     }));
@@ -3192,7 +3213,7 @@
   function getActiveWrappedYearAndMonth() {
     const ySel = domEl('wrappedYearSelect');
     const mSel = domEl('wrappedEndMonthSelect');
-    const y = Number(ySel?.value) || (typeof wrappedYear !== 'undefined' ? Number(wrappedYear) : 2026);
+    const y = Number(ySel?.value) || (typeof wrappedYear !== 'undefined' ? Number(wrappedYear) : new Date().getFullYear());
     const em = Math.max(1, Math.min(12, Number(mSel?.value) || 12));
     return { year: y, endMonth: em };
   }
@@ -3675,11 +3696,11 @@
   // -------------------------------------------------------------------------
   function attachWrappedAnnualHooks() {
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v203AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v204AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v203AnnualHooked = true;
+      wrapped.__v204AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });

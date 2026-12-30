@@ -25,7 +25,17 @@ let appData = {
   ignoredVariants: { song: [], collab: [], credit: [] }
 };
 
-let selectedYear = '2026';
+function resolveCurrentCalendarDefaultYear() {
+  const currentY = new Date().getFullYear();
+  const avail = (typeof getAvailableYears === 'function' ? getAvailableYears() : [])
+    .map(Number)
+    .filter(Number.isFinite);
+  if (!avail.length || avail.includes(currentY)) return currentY;
+  const pastOrCur = avail.filter(y => y <= currentY);
+  return pastOrCur.length > 0 ? Math.max(...pastOrCur) : Math.max(...avail);
+}
+
+let selectedYear = String(new Date().getFullYear());
 let activeTab = 'overview';
 let overviewSubMode = 'monthly';     // 'monthly' (月別推移) | 'compare' (年度比較) | 'history' (歴代推移)
 let overviewChartMode = 'compare';
