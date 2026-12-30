@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出しシンプル見出しモジュール (v220)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v221)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -601,7 +601,7 @@
     const label = String(text || '').trim();
     if (!label) return 0;
     ctx.save();
-    ctx.font = `700 ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
+    ctx.font = `700 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
     const padX = 4.8;
     const w = Math.ceil(ctx.measureText(label).width) + padX * 2;
     roundRectPath(ctx, x, y, w, h, 2.0);
@@ -624,7 +624,7 @@
     const label = `${cnt}枠リンク`;
     const hexColor = '#6366f1';
     ctx.save();
-    ctx.font = `700 ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
+    ctx.font = `700 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
     const iconW = 7.6;
     const padX = 4.0;
     const gap = 2.4;
@@ -703,7 +703,7 @@
     const fontPt = numStr.length >= 2
       ? Math.max(5.5, Math.round(radius * 1.06 * 10) / 10)
       : Math.max(6.2, Math.round(radius * 1.20 * 10) / 10);
-    ctx.font = `800 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
+    ctx.font = `700 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
     ctx.fillStyle = fgCol;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -711,33 +711,33 @@
     ctx.restore();
   }
 
-  // 総合（1P目）と完全統一したセクションヘッダー（円グラフ凡例と同等サイズの種別●ドット・★星マーク凡例対応）
+  // 総合（1P目: 1600×900 = 960×540pt @ 0.6）とフォント・字の大きさを完全一致させたセクションヘッダー
   function drawSectionHeader(ctx, x, y, w, title, rightPillText, subNoteText, pal, isDark, dotLegend = null) {
     ctx.save();
-    ctx.font = '700 10.0px "Noto Sans JP", "Inter", sans-serif';
-    ctx.fillStyle = pal.headerFg;
+    ctx.font = '700 8.5px "Inter", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = isDark ? pal.headerFg : '#241f36';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const midY = y + 6.8;
+    const midY = y + 6.4;
     ctx.fillText(title, x, midY);
 
     let rightCursorX = x + w;
     if (rightPillText) {
-      ctx.font = '700 7.0px "Noto Sans JP", "Inter", sans-serif';
-      const pw = Math.ceil(ctx.measureText(rightPillText).width) + 11;
+      ctx.font = '700 6.4px "Inter", "Noto Sans JP", sans-serif';
+      const pw = Math.ceil(ctx.measureText(rightPillText).width) + 10.4;
       const px = rightCursorX - pw;
-      roundRectPath(ctx, px, midY - 6.0, pw, 12.0, 2.8);
+      roundRectPath(ctx, px, midY - 5.7, pw, 11.4, 2.6);
       ctx.fillStyle = pal.pillBg;
       ctx.fill();
       ctx.fillStyle = pal.pillFg;
       ctx.textAlign = 'center';
-      ctx.fillText(rightPillText, px + pw / 2, midY + 0.2);
+      ctx.fillText(rightPillText, px + pw / 2, midY + 0.15);
       ctx.textAlign = 'left';
-      rightCursorX = px - 10.5;
+      rightCursorX = px - 10.0;
     }
 
     if (Array.isArray(dotLegend) && dotLegend.length > 0) {
-      const legFontPt = 7.4;
+      const legFontPt = 7.0;
       const gapBetweenItems = 9.5;
       const dividerExtraW = 9.0;
       const itemsMeta = dotLegend.map((d, idx) => {
@@ -746,7 +746,7 @@
         const iconW = isStar ? 8.4 : ((d.smallDot ? 2.4 : 3.4) * 2);
         const iconToText = isStar ? 4.0 : 4.5;
         const hasDiv = !!(d.dividerBefore && idx > 0);
-        ctx.font = `${d.boldText ? 700 : 600} ${legFontPt}px "Noto Sans JP", "Inter", sans-serif`;
+        ctx.font = `${d.boldText ? 700 : 600} ${legFontPt}px "Inter", "Noto Sans JP", sans-serif`;
         const textW = ctx.measureText(String(d.label || '')).width;
         return {
           isStar,
@@ -780,7 +780,7 @@
           ctx.fill();
         }
 
-        ctx.font = `${d.boldText ? 700 : 600} ${legFontPt}px "Noto Sans JP", "Inter", sans-serif`;
+        ctx.font = `${d.boldText ? 700 : 600} ${legFontPt}px "Inter", "Noto Sans JP", sans-serif`;
         ctx.fillStyle = d.textColor || pal.textMain;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
@@ -791,7 +791,7 @@
 
     let usedH = 14.2;
     if (subNoteText) {
-      ctx.font = '600 6.7px "Noto Sans JP", "Inter", sans-serif';
+      ctx.font = '600 6.7px "Inter", "Noto Sans JP", sans-serif';
       ctx.fillStyle = pal.textMuted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -908,7 +908,7 @@
       ctx.fillStyle = hexToRgbaSafe(accentHex || '#7c5cc4', isDark ? 0.18 : 0.10);
       ctx.fillRect(x, y, w, h);
       if (fallbackText && w >= 24 && h >= 14) {
-        ctx.font = '700 7.0px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '700 7.0px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = hexToRgbaSafe(accentHex || '#7c5cc4', isDark ? 0.85 : 0.72);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -972,6 +972,14 @@
     return h > 0 ? `${h}時間${String(m).padStart(2, '0')}分` : `${m}分`;
   }
 
+  // 総合（1P目）の平均時間表示と1分単位まで一致させる分四捨五入フォーマッタ
+  function formatHoursJaRoundedMin(sec) {
+    const totMin = Math.max(0, Math.round((Number(sec) || 0) / 60));
+    const h = Math.floor(totMin / 60);
+    const m = totMin % 60;
+    return h > 0 ? `${h}時間${String(m).padStart(2, '0')}分` : `${m}分`;
+  }
+
   function formatExactShortDurJa(sec) {
     const tot = Math.max(0, Math.round(Number(sec) || 0));
     const h = Math.floor(tot / 3600);
@@ -991,34 +999,11 @@
     return Math.max(1, Math.round((endUtc - startUtc) / 86400000) + 1);
   }
 
-  // タブ本体の月平均・1日平均と一致する期間除数（computeUnifiedPeriodSpan / getSingleYearMonthDivisor）を取得
+  // Result「総合（1P目）」と月平均・1日平均・投稿ペースが完全一致する期間除数（対象月数・期間暦日数）を返す
   function resolvePeriodDivisors(year, endMonth) {
     const fullRangeDays = countDaysInYearRange(year, endMonth);
-    let monthsDiv = Math.max(1, endMonth);
-    let daysDiv = fullRangeDays;
-    if (typeof computeUnifiedPeriodSpan === 'function') {
-      try {
-        const sp = computeUnifiedPeriodSpan(String(year), endMonth < 12 ? endMonth : null);
-        if (sp && Number(sp.activeMonthsDiv) > 0) {
-          monthsDiv = Number(sp.activeMonthsDiv);
-        }
-        const candDays = Number(sp && (sp.activeDaysSpan || sp.elapsedDays || sp.spanDays || sp.totalDays || sp.days));
-        if (Number.isFinite(candDays) && candDays > 0) {
-          daysDiv = candDays;
-        } else if (endMonth === 12 && monthsDiv < 11.999) {
-          daysDiv = Math.max(1, Math.round((monthsDiv / 12) * fullRangeDays));
-        }
-      } catch (e) {}
-    } else if (endMonth === 12 && typeof getSingleYearMonthDivisor === 'function') {
-      try {
-        const md = Number(getSingleYearMonthDivisor(year));
-        if (Number.isFinite(md) && md > 0) {
-          monthsDiv = md;
-          if (md < 11.999) daysDiv = Math.max(1, Math.round((md / 12) * fullRangeDays));
-        }
-      } catch (e) {}
-    }
-    return { monthsDiv, daysDiv, fullRangeDays };
+    const monthsDiv = Math.max(1, Number(endMonth) || 12);
+    return { monthsDiv, daysDiv: fullRangeDays, fullRangeDays };
   }
 
   function splitCleanPersons(raw) {
@@ -1665,43 +1650,9 @@
       };
     });
 
-    if (probedStreamTab) {
-      probedStreamTab.countDatasets.forEach(ds => {
-        if (ds.label) stMonthlyCntByDur[ds.label] = ds.values.slice();
-      });
-      probedStreamTab.hoursDatasets.forEach(ds => {
-        if (ds.label) stMonthlyHrsByDur[ds.label] = ds.values.slice();
-      });
-    }
-
-    // 配信タブの「月別 配信時間 (h)」と数値を一致させつつ、初期プレースホルダの 0.0h 混入を確実に防止
-    let officialHours1Str = formatHours1(totalStreamSec);
-    let officialCountVal = streams.length;
-    if (probedStreamTab && probedStreamTab.hoursDatasets.length > 0) {
-      const sumProbedHrs = probedStreamTab.hoursDatasets.reduce(
-        (acc, ds) => acc + ds.values.slice(0, em).reduce((a, b) => a + (Number(b) || 0), 0),
-        0
-      );
-      if (probedStreamTab.hoursSummaryText) {
-        const mH = probedStreamTab.hoursSummaryText.match(/合計[：:]\s*(\d+(?:\.\d+)?)\s*h/i);
-        const parsedH = mH ? Number(mH[1]) : 0;
-        if (parsedH > 0) {
-          officialHours1Str = parsedH.toFixed(1);
-        } else if (sumProbedHrs > 0) {
-          officialHours1Str = sumProbedHrs.toFixed(1);
-        }
-      } else if (sumProbedHrs > 0) {
-        officialHours1Str = sumProbedHrs.toFixed(1);
-      }
-      const sumProbedCnt = probedStreamTab.countDatasets.reduce(
-        (acc, ds) => acc + ds.values.slice(0, em).reduce((a, b) => a + (Number(b) || 0), 0),
-        0
-      );
-      if (sumProbedCnt > 0) officialCountVal = Math.round(sumProbedCnt);
-    }
-    if (totalStreamSec > 0 && !(Number(officialHours1Str) > 0)) {
-      officialHours1Str = formatHours1(totalStreamSec);
-    }
+    // 「枠の長さ」区分定義のみ配信タブと共有し、時間・回数・月平均は未丸めの総秒数(totalStreamSec)から算出して「総合(1P目)」と0.1h単位まで完全一致させる
+    const officialHours1Str = formatHours1(totalStreamSec);
+    const officialCountVal = streams.length;
 
     return {
       year: y,
@@ -1713,8 +1664,8 @@
         count: officialCountVal,
         totalSeconds: totalStreamSec,
         officialHours1Str,
-        officialCountSummaryPill: (probedStreamTab && probedStreamTab.countSummaryText) || '',
-        officialHoursSummaryPill: (probedStreamTab && probedStreamTab.hoursSummaryText) || '',
+        officialCountSummaryPill: '',
+        officialHoursSummaryPill: '',
         avgSeconds: avgStreamSec,
         activeDays: stDayMap.size,
         maxStreak,
@@ -1801,15 +1752,15 @@
       if (k && String(k.sub2 || '').trim()) maxSub = Math.max(maxSub, 2);
       else if (k && String(k.sub1 || '').trim()) maxSub = Math.max(maxSub, 1);
     });
-    if (maxSub >= 2) return 58.2;
-    if (maxSub === 1) return 49.0;
-    return 38.8;
+    if (maxSub >= 2) return 56.4;
+    if (maxSub === 1) return 47.4;
+    return 37.6;
   }
 
   function applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark) {
     const effKpiH = measureKpiStripHeight(kpis);
     drawKpiStrip(ctx, frame.padX, frame.kpiY, frame.contentW, effKpiH, kpis, pal, isDark);
-    const bodyTop = frame.kpiY + effKpiH + 9.0;
+    const bodyTop = frame.kpiY + effKpiH + 8.6;
     const bodyH = frame.heightPt - bodyTop - (frame.padBot || 13.5);
     return { bodyTop, bodyH };
   }
@@ -1819,10 +1770,10 @@
     if (!n) return;
     ctx.save();
 
-    // 総合（1P目: 1600×900 = 960×540pt換算）と同一の項目間ギャップ・文字サイズ・行間・項目別アンダーバー
+    // 総合（1P目: 1600×900 = 960×540pt換算）と完全に同じフォント優先順(Inter先頭)・ウェイト(700)・サイズ・色
     const kpiGap = 12.0;
     const itemW = (w - kpiGap * (n - 1)) / n;
-    const barH = 2.0;
+    const barH = 1.8;
     const barY = y + h - barH;
 
     kpis.forEach((k, idx) => {
@@ -1830,49 +1781,49 @@
       const itemColor = k.color || pal.headerBrandBar;
       const maxInnerW = itemW - 2;
 
-      // 1行目：KPI項目ラベル（＋任意の右端ミニピル、総合の「歌枠回数 [計496曲]」と完全一致）
-      ctx.font = '700 7.5px "Noto Sans JP", "Inter", sans-serif';
+      // 1行目：KPI項目ラベル（総合と一致する 6.7pt Bold）
+      ctx.font = '700 6.7px "Inter", "Noto Sans JP", sans-serif';
       ctx.fillStyle = itemColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       let badgeOccupiedW = 0;
       if (k.topBadge) {
         ctx.save();
-        ctx.font = '700 6.5px "Noto Sans JP", "Inter", sans-serif';
-        const bw = Math.ceil(ctx.measureText(k.topBadge).width) + 8;
+        ctx.font = '700 6.1px "Inter", "Noto Sans JP", sans-serif';
+        const bw = Math.ceil(ctx.measureText(k.topBadge).width) + 7.6;
         const bx = cx + itemW - bw;
-        roundRectPath(ctx, bx, y + 4.3, bw, 10.6, 2.5);
+        roundRectPath(ctx, bx, y + 4.1, bw, 10.2, 2.4);
         ctx.fillStyle = hexToRgbaSafe(itemColor, isDark ? 0.22 : 0.14);
         ctx.fill();
         ctx.fillStyle = isDark ? '#fde68a' : itemColor;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(k.topBadge, bx + bw / 2, y + 9.7);
+        ctx.fillText(k.topBadge, bx + bw / 2, y + 9.2);
         ctx.restore();
         badgeOccupiedW = bw + 5;
       }
-      ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW), cx, y + 9.7);
+      ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW), cx, y + 9.2);
 
-      // 2行目：大数字 ＋ 小単位（総合の「510 回」「706.2 時間」と同一のフォント・サイズ・間隔）
+      // 2行目：大数字（700 16.8pt #20162e）＋ 小単位（700 6.9pt #7c8494）
       const parts = Array.isArray(k.parts) && k.parts.length
         ? k.parts
         : [{ num: String(k.num !== undefined ? k.num : (k.value || '')), unit: String(k.unit || '') }];
 
       let numPt = 16.8;
-      let unitPt = 8.2;
+      let unitPt = 6.9;
       const measureParts = (np, up) => {
         let tot = 0;
         parts.forEach((pt, pi) => {
           if (pt.num) {
-            ctx.font = `800 ${np}px "Inter", "Noto Sans JP", sans-serif`;
+            ctx.font = `700 ${np}px "Inter", "Noto Sans JP", sans-serif`;
             tot += ctx.measureText(pt.num).width;
           }
           if (pt.unit) {
-            if (pt.num) tot += 3.0;
-            ctx.font = `700 ${up}px "Noto Sans JP", "Inter", sans-serif`;
+            if (pt.num) tot += 2.6;
+            ctx.font = `700 ${up}px "Inter", "Noto Sans JP", sans-serif`;
             tot += ctx.measureText(pt.unit).width;
           }
-          if (pi < parts.length - 1) tot += 3.4;
+          if (pi < parts.length - 1) tot += 3.0;
         });
         return tot;
       };
@@ -1883,39 +1834,38 @@
         unitPt = Math.round(unitPt * sc * 10) / 10;
       }
 
-      const baseLineY = y + 30.2;
+      const baseLineY = y + 29.0;
       ctx.textBaseline = 'alphabetic';
       let curX = cx;
       parts.forEach((pt, pi) => {
         if (pt.num) {
-          ctx.font = `800 ${numPt}px "Inter", "Noto Sans JP", sans-serif`;
-          ctx.fillStyle = isDark ? '#f8fafc' : '#1e1c27';
+          ctx.font = `700 ${numPt}px "Inter", "Noto Sans JP", sans-serif`;
+          ctx.fillStyle = isDark ? '#f8fafc' : '#20162e';
           ctx.fillText(pt.num, curX, baseLineY);
           curX += ctx.measureText(pt.num).width;
         }
         if (pt.unit) {
-          if (pt.num) curX += 3.0;
-          ctx.font = `700 ${unitPt}px "Noto Sans JP", "Inter", sans-serif`;
-          ctx.fillStyle = isDark ? '#cbd5e1' : '#64748b';
+          if (pt.num) curX += 2.6;
+          ctx.font = `700 ${unitPt}px "Inter", "Noto Sans JP", sans-serif`;
+          ctx.fillStyle = isDark ? '#cbd5e1' : '#7c8494';
           ctx.fillText(pt.unit, curX, baseLineY - 0.3);
           curX += ctx.measureText(pt.unit).width;
         }
-        if (pi < parts.length - 1) curX += 3.4;
+        if (pi < parts.length - 1) curX += 3.0;
       });
 
-      // 3・4行目：2段サブテキスト（総合と同一の6.6pt・行間・下部余白）
-      ctx.font = '500 6.6px "Noto Sans JP", "Inter", sans-serif';
+      // 3・4行目：サブテキスト（総合と一致する 500 6.1pt #7c8594）
+      ctx.font = '500 6.1px "Inter", "Noto Sans JP", sans-serif';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = pal.textMuted;
+      ctx.fillStyle = isDark ? pal.textMuted : '#7c8594';
       if (k.sub1) {
-        ctx.fillText(truncText(ctx, k.sub1, maxInnerW), cx, y + 40.8);
+        ctx.fillText(truncText(ctx, k.sub1, maxInnerW), cx, y + 39.2);
       }
       if (k.sub2) {
-        ctx.fillText(truncText(ctx, k.sub2, maxInnerW), cx, y + 49.2);
+        ctx.fillText(truncText(ctx, k.sub2, maxInnerW), cx, y + 47.4);
       }
 
-      // 項目ごとの個別アンダーバー（グラデーションではなく総合と同じ項目単位の分割カラーバー）
-      roundRectPath(ctx, cx, barY, itemW, barH, 1.0);
+      roundRectPath(ctx, cx, barY, itemW, barH, 0.9);
       ctx.fillStyle = k.barColor || itemColor;
       ctx.fill();
     });
@@ -1980,25 +1930,25 @@
 
       if (prepared.length > 0) {
         ctx.save();
-        let legFp = 6.8;
-        let boxSz = 5.2;
-        let boxTextGap = 6.6;
-        let itemGap = 6.0;
+        let legFp = 6.1;
+        let boxSz = 4.8;
+        let boxTextGap = 6.1;
+        let itemGap = 5.6;
         const calcTotalW = (fp, btg, ig) => {
-          ctx.font = `600 ${fp}px "Noto Sans JP", "Inter", sans-serif`;
+          ctx.font = `600 ${fp}px "Inter", "Noto Sans JP", sans-serif`;
           return prepared.reduce((acc, it, idx) => acc + btg + ctx.measureText(it.text).width + (idx < prepared.length - 1 ? ig : 0), 0);
         };
         if (calcTotalW(legFp, boxTextGap, itemGap) > w) {
-          for (const candFp of [6.4, 6.0, 5.7, 5.4]) {
+          for (const candFp of [5.9, 5.6, 5.3]) {
             legFp = candFp;
-            boxSz = candFp >= 6.0 ? 4.8 : 4.4;
-            boxTextGap = boxSz + 1.5;
-            itemGap = candFp >= 6.0 ? 4.5 : 3.6;
+            boxSz = candFp >= 5.8 ? 4.6 : 4.3;
+            boxTextGap = boxSz + 1.4;
+            itemGap = candFp >= 5.8 ? 4.2 : 3.4;
             if (calcTotalW(legFp, boxTextGap, itemGap) <= w) break;
           }
         }
 
-        ctx.font = `600 ${legFp}px "Noto Sans JP", "Inter", sans-serif`;
+        ctx.font = `600 ${legFp}px "Inter", "Noto Sans JP", sans-serif`;
         let lx = x;
         let ly = y + 18.0;
         let lineCount = 1;
@@ -2083,7 +2033,7 @@
           curBottom = by;
         });
 
-        ctx.font = isFloat ? '700 6.3px "Inter", "Noto Sans JP", sans-serif' : '700 6.8px "Inter", "Noto Sans JP", sans-serif';
+        ctx.font = '700 6.1px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = pal.textMuted;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
@@ -2091,7 +2041,7 @@
         ctx.fillText(valStr, cx, Math.max(plotTop - 6, curBottom - 1.5));
       }
 
-      ctx.font = inRange ? '600 7.0px "Noto Sans JP", "Inter", sans-serif' : '500 6.8px "Noto Sans JP", sans-serif';
+      ctx.font = inRange ? '600 6.2px "Inter", "Noto Sans JP", sans-serif' : '500 6.0px "Inter", "Noto Sans JP", sans-serif';
       ctx.fillStyle = inRange ? pal.textMuted : hexToRgbaSafe(pal.textMuted, 0.4);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -2155,11 +2105,11 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (centerTop) {
-      ctx.font = `600 ${useTwoCols ? 6.2 : 6.7}px "Noto Sans JP", "Inter", sans-serif`;
+      ctx.font = `600 ${useTwoCols ? 6.2 : 6.7}px "Inter", "Noto Sans JP", sans-serif`;
       ctx.fillStyle = pal.textMuted;
       ctx.fillText(centerTop, cx, cy - 4.8);
     }
-    ctx.font = `800 ${useTwoCols ? 9.2 : 10.2}px "Inter", "Noto Sans JP", sans-serif`;
+    ctx.font = `700 ${useTwoCols ? 9.2 : 10.2}px "Inter", "Noto Sans JP", sans-serif`;
     ctx.fillStyle = pal.textMain;
     ctx.fillText(centerMain || String(total), cx, centerTop ? (cy + 4.5) : cy);
 
@@ -2187,7 +2137,7 @@
         ctx.fillText(valTxt, legX + legW, ry);
 
         ctx.textAlign = 'left';
-        ctx.font = '600 7.4px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '600 7.4px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = pal.textMain;
         ctx.fillText(truncText(ctx, it.label, Math.max(18, legW - vw - 12)), legX + 8.8, ry);
       });
@@ -2222,7 +2172,7 @@
         ctx.fillText(valTxt, cellX + cW, ry);
 
         ctx.textAlign = 'left';
-        ctx.font = '600 6.7px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '600 6.7px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = pal.textMain;
         ctx.fillText(truncText(ctx, it.label, Math.max(14, cW - vw - 9.5)), cellX + 7.2, ry);
       });
@@ -2289,7 +2239,7 @@
 
       const availTitleW = Math.max(20, x + w - rw - 8 - curLeft);
       ctx.textAlign = 'left';
-      ctx.font = '700 7.8px "Noto Sans JP", "Inter", sans-serif';
+      ctx.font = '700 7.8px "Inter", "Noto Sans JP", sans-serif';
       ctx.fillStyle = pal.textMain;
       ctx.fillText(truncText(ctx, r.label, availTitleW), curLeft, midY + 0.1);
 
@@ -2395,7 +2345,7 @@
       }
       const availTitleW = Math.max(18, cx + colW - rw - 5.5 - tx);
       ctx.textAlign = 'left';
-      ctx.font = '700 7.4px "Noto Sans JP", "Inter", sans-serif';
+      ctx.font = '700 7.4px "Inter", "Noto Sans JP", sans-serif';
       ctx.fillStyle = (showDebutBadge && sg.isDebut) ? (isDark ? '#fcd34d' : '#b45309') : pal.textMain;
       ctx.fillText(truncText(ctx, sg.title, availTitleW), tx, midY + 0.1);
 
@@ -2562,7 +2512,7 @@
 
         let wrappedSubLines = null;
         if (canWrapTwoSubLines) {
-          ctx.font = '500 6.3px "Noto Sans JP", "Inter", sans-serif';
+          ctx.font = '500 6.3px "Inter", "Noto Sans JP", sans-serif';
           if (ctx.measureText(it.sub).width > availW) {
             const tokens = String(it.sub).split(/,\s*/);
             if (tokens.length >= 2) {
@@ -2625,19 +2575,19 @@
 
         const titleY = topLineY + (isTightThreeLine ? 8.2 : 10.2);
         const titlePt = isTightThreeLine ? 7.2 : (cols >= 4 ? 7.4 : 7.7);
-        ctx.font = `${it.mutedTitle ? 600 : 700} ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
+        ctx.font = `${it.mutedTitle ? 600 : 700} ${titlePt}px "Inter", "Noto Sans JP", sans-serif`;
         ctx.fillStyle = it.mutedTitle ? (isDark ? '#cbd5e1' : '#334155') : pal.textMain;
         ctx.textBaseline = 'top';
 
         const drawFittedSubLine = (subStr, drawY, basePt) => {
           let sPt = basePt;
           const weight = it.subHighlight ? 600 : 500;
-          ctx.font = `${weight} ${sPt}px "Noto Sans JP", "Inter", sans-serif`;
+          ctx.font = `${weight} ${sPt}px "Inter", "Noto Sans JP", sans-serif`;
           if (opts && opts.neverTruncateRight) {
             const mw = ctx.measureText(subStr).width;
             if (mw > availW && mw > 0) {
               sPt = Math.max(4.7, Math.floor((availW / mw) * sPt * 10) / 10);
-              ctx.font = `${weight} ${sPt}px "Noto Sans JP", "Inter", sans-serif`;
+              ctx.font = `${weight} ${sPt}px "Inter", "Noto Sans JP", sans-serif`;
             }
             ctx.fillStyle = it.subHighlight ? (isDark ? '#c7d2fe' : '#4f46e5') : pal.textMuted;
             ctx.fillText(subStr, tx, drawY);
@@ -2658,7 +2608,7 @@
           const tStr = truncText(ctx, it.title, availW * 0.62);
           ctx.fillText(tStr, tx, titleY);
           const tw = ctx.measureText(tStr).width;
-          ctx.font = '500 6.5px "Noto Sans JP", "Inter", sans-serif';
+          ctx.font = '500 6.5px "Inter", "Noto Sans JP", sans-serif';
           ctx.fillStyle = pal.textMuted;
           ctx.fillText(truncText(ctx, it.sub, Math.max(10, availW - tw - 4)), tx + tw + 3.5, titleY + 0.5);
         } else {
@@ -2677,7 +2627,7 @@
         const availAfterPrefix = Math.max(30, colW - probeLeftW);
         ctx.font = '600 6.6px "Inter", "Noto Sans JP", sans-serif';
         const rawRightW = rTxt ? ctx.measureText(rTxt).width : 0;
-        ctx.font = '700 7.4px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '700 7.4px "Inter", "Noto Sans JP", sans-serif';
         const rawTitleW = ctx.measureText(String(it.title || '')).width;
 
         // 多人数コラボ等で右テキストが長く1行では曲名を圧迫する場合、行高があれば自動で2段に折り返して全員を省略せず表示
@@ -2704,7 +2654,7 @@
             ctx.fillText(it.date, lx, topY + 0.2);
             lx += ctx.measureText(it.date).width + 4.0;
           }
-          ctx.font = '700 7.3px "Noto Sans JP", "Inter", sans-serif';
+          ctx.font = '700 7.3px "Inter", "Noto Sans JP", sans-serif';
           ctx.fillStyle = pal.textMain;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
@@ -2765,7 +2715,7 @@
           }
 
           const denseFont = rowH < 13.4 ? 7.0 : 7.4;
-          ctx.font = `${it.mutedTitle ? 600 : 700} ${denseFont}px "Noto Sans JP", "Inter", sans-serif`;
+          ctx.font = `${it.mutedTitle ? 600 : 700} ${denseFont}px "Inter", "Noto Sans JP", sans-serif`;
           ctx.fillStyle = it.mutedTitle ? (isDark ? '#cbd5e1' : '#334155') : pal.textMain;
           ctx.textBaseline = 'middle';
           ctx.fillText(truncText(ctx, it.title, Math.max(14, cx + colW - rw - lx)), lx, midY + 0.1);
@@ -2797,8 +2747,8 @@
     ctx.fillStyle = pal.pageBg;
     ctx.fillRect(0, 0, widthPt, headerHPt);
 
-    ctx.font = '700 13.0px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = isDark ? '#f8fafc' : '#241f38';
+    ctx.font = '700 13.2px "Inter", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = isDark ? '#f8fafc' : '#241f36';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(titleStr, padX, headerHPt * 0.52);
@@ -2828,7 +2778,7 @@
     ctx.lineTo(widthPt - padX, heightPt - 11.5);
     ctx.stroke();
 
-    ctx.font = '500 6.8px "Inter", monospace';
+    ctx.font = '500 6.4px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
@@ -2883,14 +2833,13 @@
       return;
     }
 
-    // 見出しタイトルのすぐ右横に日付（例: 02/06(金)）を表示
-    ctx.font = '700 10.0px "Noto Sans JP", "Inter", sans-serif';
+    // 見出しタイトルのすぐ右横に日付（例: 02/06(金)）を表示（セクション見出しとフォント・サイズを完全統一）
+    ctx.font = '700 8.5px "Inter", "Noto Sans JP", sans-serif';
     const baseTitleW = ctx.measureText('最も長く配信した日').width;
-    ctx.font = '800 9.6px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = pal.headerFg;
+    ctx.fillStyle = isDark ? pal.headerFg : '#241f36';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(bestDay.dateDisp, x + baseTitleW + 7.5, y + 6.9);
+    ctx.fillText(bestDay.dateDisp, x + baseTitleW + 6.5, y + 6.4);
 
     const allRows = Array.isArray(displayRowsOpt) ? displayRowsOpt : buildBestDayDisplayRows(bestDay);
     if (!allRows.length) {
@@ -2932,7 +2881,7 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('↳', subLeft, sy);
 
-        ctx.font = '600 6.8px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '600 6.8px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
         const extraCnt = (idx === maxShow - 1 && allRows.length > maxShow)
           ? ` (+他${allRows.length - maxShow}件)`
@@ -2960,7 +2909,7 @@
           lx += 6.8;
         }
 
-        ctx.font = '600 7.4px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '600 7.4px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = pal.textMain;
         const extraCnt = (idx === maxShow - 1 && allRows.length > maxShow)
           ? ` (+他${allRows.length - maxShow}枠)`
@@ -2987,8 +2936,9 @@
     const st = ds.streaming;
     const actPct = Math.round((st.activeDays / ds.calDays) * 100);
     const bestDay = st.maxDayObj;
-    const avgH = Math.floor(st.avgSeconds / 3600);
-    const avgM = Math.floor((st.avgSeconds % 3600) / 60);
+    const avgTotMin = Math.max(0, Math.round(st.avgSeconds / 60));
+    const avgH = Math.floor(avgTotMin / 60);
+    const avgM = avgTotMin % 60;
 
     const effMonthsDiv = ds.monthsDiv || ds.endMonth;
     const kpis = [
@@ -3001,8 +2951,8 @@
       {
         label: '総配信時間',
         color: KPI_LABEL_COLORS.indigo,
-        parts: [{ num: st.officialHours1Str || formatHours1(st.totalSeconds), unit: '時間' }],
-        sub1: `1日平均 ${formatHoursJa(Math.round(st.totalSeconds / ds.calDays))}`
+        parts: [{ num: formatHours1(st.totalSeconds), unit: '時間' }],
+        sub1: `1日平均 ${formatHoursJaRoundedMin(st.totalSeconds / ds.calDays)}`
       },
       {
         label: '1枠平均時間',
@@ -3222,7 +3172,7 @@
     songObjs.forEach(sg => {
       const isDeb = !!sg.isDebutHere;
       const markLeadW = isDeb ? 7.8 : 5.0;
-      ctx.font = `${isDeb ? 700 : 500} ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
+      ctx.font = `${isDeb ? 700 : 500} ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
       const rawTw = Math.ceil(ctx.measureText(sg.title).width);
       const itemW = Math.min(maxW, markLeadW + rawTw);
       const availTitleW = Math.max(12, itemW - markLeadW);
@@ -3255,7 +3205,7 @@
       const starR = fontPt >= 7.2 ? 3.3 : 3.0;
       drawVectorStar(ctx, x + starR + 0.2, midY + 0.1, starR, '#d97706');
 
-      ctx.font = `700 ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
+      ctx.font = `700 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
       ctx.fillStyle = isDark ? '#fcd34d' : '#b45309';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -3266,7 +3216,7 @@
       ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
       ctx.fill();
 
-      ctx.font = `500 ${fontPt}px "Noto Sans JP", "Inter", sans-serif`;
+      ctx.font = `500 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
       ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -3383,7 +3333,7 @@
       ctx.fillText(cntTxt, cx + colW - 5.2, midY + 0.1);
       ctx.textAlign = 'left';
 
-      ctx.font = `800 ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
+      ctx.font = `700 ${titlePt}px "Inter", "Noto Sans JP", sans-serif`;
       ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
       ctx.fillText(truncText(ctx, ss.title, Math.max(20, cx + colW - 5.2 - cw - 5.5 - lx)), lx, midY);
     };
@@ -4164,9 +4114,9 @@
       }
     }
 
-    // 総合（1P目: 1600×900 = 960×540pt @ 0.6）と完全一致させた余白・ヘッダー・KPI帯寸法
-    const headerHPt = 30.0;
-    const padX = 20.4;
+    // 総合（1P目: 1600×900 = 960×540pt @ 0.6）と完全一致させた余白(38px*0.6=22.8pt)・ヘッダー・KPI帯寸法
+    const headerHPt = 30.6;
+    const padX = 22.8;
     const kpiY = headerHPt;
     const kpiH = 58.2;
     const bodyTop = kpiY + kpiH + 9.0;
@@ -4822,11 +4772,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v220AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v221AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v220AnnualHooked = true;
+      wrapped.__v221AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -4929,9 +4879,9 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの1行シンプル化 (v220)
-  //     - 左側の月タグとの「●月」重複および2行目の過剰な件数・英語・注釈を廃止
-  //     - 活動サマリーと統一した「2026年12月 Report【カレンダー】」形式の1行ヘッダーに統一
+  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v221)
+  //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、活動サマリーと同一デザイン・白背景・インセット下線に統一
+  //     - ハイライトのタイトル直下にあった配信回数・時間などの月間総数行は英語月名重複のみ除いてそのまま残す
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -4939,7 +4889,7 @@
       JULY: 7, AUGUST: 8, SEPTEMBER: 9, OCTOBER: 10, NOVEMBER: 11, DECEMBER: 12,
       JAN: 1, FEB: 2, MAR: 3, APR: 4, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12
     };
-    const MIGRATION_KEY = 'yukimi_cal_exp_clean_header_v220';
+    const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     function parseDarkFromBgColor(bgStr) {
       const s = String(bgStr || '').trim().toLowerCase();
@@ -4961,7 +4911,18 @@
       return false;
     }
 
-    function buildCleanCalExportTitle(tagText, rawHeading, rawSubLine) {
+    // ハイライト用の2行目テキストから先頭の英語月名・年月重複のみを取り除き、回数・時間の総数サマリーを残す
+    function extractHighlightTotalsSubLine(rawSubLine) {
+      let s = cleanOneLine(rawSubLine || '');
+      if (!s) return '';
+      s = s
+        .replace(/^(?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s*20\d{2}\s*[·・|/\-ー]?\s*/i, '')
+        .replace(/^20\d{2}\s*[年./-]\s*\d{1,2}\s*月?\s*[·・|/\-ー]?\s*/, '')
+        .trim();
+      return /(?:配信|歌枠|Event|イベント|Full|Short|Release|リリース|Youtube|\d+\s*(?:回|本|曲|件|時間|h))/i.test(s) ? s : '';
+    }
+
+    function buildCleanCalExportTitle(tagText, rawHeading, rawSubLine, forcedKind = '') {
       const sh = getShared();
       const st = (sh && typeof sh.getState === 'function') ? (sh.getState() || {}) : {};
       const tag = cleanOneLine(tagText || '');
@@ -4971,26 +4932,32 @@
 
       // 1) 年の抽出
       let year = 0;
-      const mYear = head.match(/(20\d{2})\s*年/) || tag.match(/^(20\d{2})/) || combined.match(/\b(20\d{2})\b/);
+      const mYear = head.match(/(20\d{2})\s*年/) || tag.match(/(20\d{2})\s*年?/) || combined.match(/\b(20\d{2})\b/);
       if (mYear) year = Number(mYear[1]);
       else if (Number(st.calExpYear) >= 2000) year = Number(st.calExpYear);
 
-      // 2) 月の抽出（tagText と heading の双方に「12月」があっても1回だけ採用）
+      // 2) 月の抽出（tag と head の両方に「1月」があっても1回のみ採用）
       let month = 0;
-      const mTagM = tag.match(/^(?:20\d{2}\s*[./年-]\s*)?(\d{1,2})\s*月?$/);
       const mHeadM = head.match(/(?:20\d{2}\s*[年./-]\s*)?(\d{1,2})\s*月/);
+      const mTagM = tag.match(/(?:20\d{2}\s*[年./-]\s*)?(\d{1,2})\s*月/);
+      const mTagDot = tag.match(/^20\d{2}\s*[./-]\s*(\d{1,2})$/);
+      const mTagBare = tag.match(/^(\d{1,2})$/);
       if (mHeadM && Number(mHeadM[1]) >= 1 && Number(mHeadM[1]) <= 12) {
         month = Number(mHeadM[1]);
       } else if (mTagM && Number(mTagM[1]) >= 1 && Number(mTagM[1]) <= 12) {
         month = Number(mTagM[1]);
+      } else if (mTagDot && Number(mTagDot[1]) >= 1 && Number(mTagDot[1]) <= 12) {
+        month = Number(mTagDot[1]);
+      } else if (mTagBare && Number(mTagBare[1]) >= 1 && Number(mTagBare[1]) <= 12) {
+        month = Number(mTagBare[1]);
       } else {
         const mEn = sub.toUpperCase().match(/\b(JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\b/);
         if (mEn && EN_MONTH_MAP[mEn[1]]) month = EN_MONTH_MAP[mEn[1]];
       }
 
-      // 3) 分割ページ番号（2ページ以上に分かれる場合のみ (1/2) 等を保持）
+      // 3) 分割ページ番号（2ページ以上に分かれる場合のみ (1/2) 等を付与）
       let pageFrac = '';
-      const mPage = `${head} ${sub}`.match(/(?:[(（\[]|\bPage\s*)(\d+\s*\/\s*\d+)[)）\]]?/i);
+      const mPage = combined.match(/(?:[(（\[]|\bPage\s*)(\d+\s*\/\s*\d+)[)）\]]?/i);
       if (mPage) {
         const normFrac = mPage[1].replace(/\s+/g, '');
         const parts = normFrac.split('/');
@@ -4998,23 +4965,26 @@
       }
 
       // 4) シート種別（【カレンダー】/【一覧】/【ハイライト】）
-      let kindBracket = '';
-      if (/ハイライト|Highlight/i.test(`${head} ${sub}`)) {
-        kindBracket = 'ハイライト';
-      } else if (/一覧|リスト|Schedule\s*List|\bList\b/i.test(`${head} ${sub}`)) {
-        kindBracket = '一覧';
-      } else if (/カレンダー|Calendar/i.test(`${head} ${sub}`)) {
-        kindBracket = 'カレンダー';
-      } else {
-        const gOn = domEl('calExpTypeBtn-grid')?.classList.contains('cal-exp-type-chk-on');
-        const lOn = domEl('calExpTypeBtn-list')?.classList.contains('cal-exp-type-chk-on');
-        const hOn = domEl('calExpTypeBtn-highlight')?.classList.contains('cal-exp-type-chk-on');
-        if (hOn && !gOn && !lOn) kindBracket = 'ハイライト';
-        else if (lOn && !gOn && !hOn) kindBracket = '一覧';
-        else if (gOn && !lOn && !hOn) kindBracket = 'カレンダー';
+      let kindBracket = forcedKind || '';
+      if (!kindBracket) {
+        if (/ハイライト|Highlight/i.test(combined)) {
+          kindBracket = 'ハイライト';
+        } else if (/一覧|リスト|Schedule\s*List|\bList\b/i.test(combined)) {
+          kindBracket = '一覧';
+        } else if (/カレンダー|Calendar/i.test(combined)) {
+          kindBracket = 'カレンダー';
+        } else {
+          const gOn = domEl('calExpTypeBtn-grid')?.classList.contains('cal-exp-type-chk-on');
+          const lOn = domEl('calExpTypeBtn-list')?.classList.contains('cal-exp-type-chk-on');
+          const hOn = domEl('calExpTypeBtn-highlight')?.classList.contains('cal-exp-type-chk-on');
+          if (hOn && !gOn && !lOn) kindBracket = 'ハイライト';
+          else if (lOn && !gOn) kindBracket = '一覧';
+          else if (gOn && !lOn) kindBracket = 'カレンダー';
+        }
       }
+      if (kindBracket === 'SKIP_TREND') kindBracket = '';
 
-      // 5) カスタム見出し（入力内に「2026年」や「12月」が含まれていても重複しないよう自動除去）
+      // 5) カスタム見出し（入力内に年月や既存の【一覧】等が含まれていても二重にならないよう整理）
       let customRaw = cleanOneLine(domEl('calExpCustomTitleInput')?.value || '');
       if (customRaw) {
         customRaw = customRaw
@@ -5029,8 +4999,8 @@
 
       const datePart = (year && month)
         ? `${year}年${month}月`
-        : (month ? `${month}月` : (year ? `${year}年` : tag));
-      const bracketPart = (kindBracket && !reportWord.includes(kindBracket))
+        : (month ? `${month}月` : (year ? `${year}年` : ''));
+      const bracketPart = (kindBracket && !reportWord.includes(`【${kindBracket}】`) && !reportWord.includes(kindBracket))
         ? `【${kindBracket}】`
         : '';
       const pagePart = pageFrac ? ` (${pageFrac})` : '';
@@ -5040,63 +5010,93 @@
 
     function isSummaryBadgesExplicitlyEnabled() {
       const chk = domEl('calExpOptSummary');
-      return !!(chk && chk.checked);
+      return !chk || !!chk.checked;
     }
 
-    function drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
+    function drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, rightPillsSnapshot = null, forcedKind = '') {
       const y0 = Number(topY) || 0;
       const wPt = Number(widthPt) || 841.89;
-      const hPt = Number(headerHPt) || 42;
-      const bgFill = (palOpt && palOpt.headerBg) || (palOpt && palOpt.pageBg) || '';
+      const hPt = Number(headerHPt) || 34;
+      const bgFill = (palOpt && palOpt.pageBg) || (palOpt && palOpt.headerBg) || '';
       const isDark = parseDarkFromBgColor(bgFill);
       const pal = { ...getPalette(isDark), ...(palOpt || {}) };
-      const titleStr = buildCleanCalExportTitle(tagText, heading, subLine);
-      const padX = 18.0;
-      const midY = y0 + hPt * 0.52;
+      const pageBg = isDark ? '#11131f' : '#ffffff';
+
+      const titleStr = buildCleanCalExportTitle(tagText, heading, subLine, forcedKind);
+      const isHighlightSheet = /【ハイライト】/.test(titleStr) || forcedKind === 'ハイライト';
+      const totalsSubLine = isHighlightSheet ? extractHighlightTotalsSubLine(subLine) : '';
+      const hasSubTotals = Boolean(totalsSubLine);
+      // 活動サマリー（960pt時に22.8pt）と同比率の左右インセット
+      const padX = Math.round(wPt * (22.8 / 960) * 10) / 10;
 
       const prevFlag = window.__inCleanCalHeaderDraw;
       window.__inCleanCalHeaderDraw = true;
       try {
         ctx.save();
-        ctx.fillStyle = pal.pageBg || pal.headerBg || (isDark ? '#11131f' : '#ffffff');
-        ctx.fillRect(0, y0, wPt, hPt);
+        ctx.fillStyle = pageBg;
+        ctx.fillRect(0, y0, wPt, hPt + 0.8);
 
+        const titleY = hasSubTotals
+          ? (y0 + Math.max(11.0, hPt * 0.34))
+          : (y0 + hPt * 0.52);
         let rightLimitX = wPt - padX;
-        const showBadges = isSummaryBadgesExplicitlyEnabled() && Array.isArray(badges) && badges.length > 0;
-        if (showBadges) {
-          let rx = wPt - padX;
-          badges.slice().reverse().forEach(b => {
-            const bTxt = cleanOneLine((b && (b.badgeText || b.label || b.text)) || '');
-            if (!bTxt) return;
-            const bHex = (b && (b.accent || b.fg || b.hex || b.color)) || '#7c5cc4';
-            ctx.font = '700 7.1px "Noto Sans JP", "Inter", sans-serif';
-            const bw = Math.ceil(ctx.measureText(bTxt).width) + 9.6;
-            if (rx - bw < wPt * 0.44) return;
-            rx -= bw;
-            drawPillBadge(ctx, rx, midY - 5.6, 11.2, bTxt, bHex, isDark, 7.1);
-            rx -= 4.2;
-          });
-          rightLimitX = rx - 6;
+
+        if (rightPillsSnapshot && rightPillsSnapshot.canvas && isSummaryBadgesExplicitlyEnabled()) {
+          // cal-export.js が描画した右側の種別集計ピルをそのまま縦中央に揃えて白背景上へ復元
+          const snap = rightPillsSnapshot;
+          const destY = y0 + (hPt - snap.heightPt) / 2 + snap.offsetYPt;
+          ctx.drawImage(snap.canvas, 0, 0, snap.canvas.width, snap.canvas.height, snap.leftPt, destY, snap.widthPt, snap.heightPt);
+          rightLimitX = snap.leftPt - 8;
         } else {
-          ctx.font = '700 7.4px "Inter", "Noto Sans JP", sans-serif';
-          ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
-          ctx.textAlign = 'right';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('YUKIMI ACTIVITY REPORT', wPt - padX, midY + 0.2);
-          rightLimitX = wPt - padX - ctx.measureText('YUKIMI ACTIVITY REPORT').width - 12;
+          const showBadges = !isHighlightSheet && isSummaryBadgesExplicitlyEnabled() && Array.isArray(badges) && badges.length > 0;
+          if (showBadges) {
+            let rx = wPt - padX;
+            badges.slice().reverse().forEach(b => {
+              const bTxt = cleanOneLine((b && (b.badgeText || b.label || b.text)) || '');
+              if (!bTxt) return;
+              const bHex = (b && (b.accent || b.fg || b.hex || b.color)) || '#7c5cc4';
+              ctx.font = '700 6.8px "Inter", "Noto Sans JP", sans-serif';
+              const bw = Math.ceil(ctx.measureText(bTxt).width) + 9.4;
+              if (rx - bw < wPt * 0.40) return;
+              rx -= bw;
+              drawPillBadge(ctx, rx, titleY - 5.4, 10.8, bTxt, bHex, isDark, 6.8);
+              rx -= 3.8;
+            });
+            rightLimitX = rx - 6;
+          } else {
+            ctx.font = '700 7.2px "Inter", "Noto Sans JP", sans-serif';
+            ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('YUKIMI ACTIVITY REPORT', wPt - padX, titleY + 0.15);
+            rightLimitX = wPt - padX - ctx.measureText('YUKIMI ACTIVITY REPORT').width - 12;
+          }
         }
 
-        ctx.font = '700 13.4px "Inter", "Noto Sans JP", sans-serif';
-        ctx.fillStyle = isDark ? '#f8fafc' : '#241f38';
+        // 活動サマリー（drawSimpleReportHeader）と完全一致するタイトルフォント・サイズ・文字色
+        const mainTitlePt = (hasSubTotals && hPt < 36) ? 12.0 : 13.2;
+        ctx.font = `700 ${mainTitlePt}px "Inter", "Noto Sans JP", sans-serif`;
+        ctx.fillStyle = isDark ? '#f8fafc' : '#241f36';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(truncText(ctx, titleStr, Math.max(80, rightLimitX - padX)), padX, midY);
+        ctx.fillText(truncText(ctx, titleStr, Math.max(80, rightLimitX - padX)), padX, titleY);
 
+        // ハイライト専用：タイトル直下に配信回数・時間などの総数サマリーを残して表示
+        if (hasSubTotals) {
+          const subY = y0 + Math.min(hPt - 6.8, Math.max(titleY + 11.8, hPt * 0.74));
+          ctx.font = '500 7.5px "Inter", "Noto Sans JP", sans-serif';
+          ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(truncText(ctx, totalsSubLine, wPt - padX * 2), padX, subY);
+        }
+
+        // 活動サマリーと同じ左右 padX インセットの細い区切り線
         ctx.strokeStyle = pal.headerBorder || (isDark ? '#2a2444' : '#e3e1ee');
         ctx.lineWidth = 0.8;
         ctx.beginPath();
-        ctx.moveTo(0, y0 + hPt - 0.4);
-        ctx.lineTo(wPt, y0 + hPt - 0.4);
+        ctx.moveTo(padX, y0 + hPt - 0.5);
+        ctx.lineTo(wPt - padX, y0 + hPt - 0.5);
         ctx.stroke();
         ctx.restore();
       } finally {
@@ -5104,28 +5104,66 @@
       }
     }
 
-    // 1) __calExpShared.drawExportHeaderBarPt を置換（cal-export-highlight.js 等の共有呼び出しに直接適用）
+    // 1) __calExpShared パレットのヘッダー背景色をページ背景（白 / ダーク）に揃え、drawExportHeaderBarPt を置換
     const sh = getShared();
     if (sh) {
-      sh.drawExportHeaderBarPt = drawCleanCalExportHeaderBarPt;
-      if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v220Clean) {
+      if (sh.CAL_EXP_PALETTES) {
+        if (sh.CAL_EXP_PALETTES.light) sh.CAL_EXP_PALETTES.light.headerBg = sh.CAL_EXP_PALETTES.light.pageBg || '#ffffff';
+        if (sh.CAL_EXP_PALETTES.dark) sh.CAL_EXP_PALETTES.dark.headerBg = sh.CAL_EXP_PALETTES.dark.pageBg || '#11131f';
+      }
+      sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
+        return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
+      };
+      if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v221Clean) {
         const origGetHeading = sh.getEffectiveHeadingText;
         const wrappedGetHeading = function () {
           const raw = origGetHeading.apply(this, arguments);
           return String(raw || '').replace(/(\d{1,2}月)\s+\1/g, '$1').trim();
         };
-        wrappedGetHeading.__v220Clean = true;
+        wrappedGetHeading.__v221Clean = true;
         sh.getEffectiveHeadingText = wrappedGetHeading;
       }
     }
 
-    // 2) cal-export.js 内部のローカル drawExportHeaderBarPt（カレンダー・一覧）が描画した2段ヘッダー帯を検知し、
-    //    プレビュー表示・画像コピー・PNG/JPG/ZIP・PDF出力のすべてで自動的に1行シンプル見出しへクリーン置換
+    // 2) cal-export.js 内部のローカルヘッダー描画（「2026年1月 Report」単一テキスト形式と2分割タグ形式の両方）を検知し、
+    //    直下の本文から【カレンダー】／【一覧】を自動判別して活動サマリーと同一デザインのヘッダーへクリーン置換
     function isTargetCalExportCanvas(cv) {
       if (!cv || typeof cv.width !== 'number') return false;
       const id = String(cv.id || '');
       if (id === 'wrappedCanvas' || id === 'wrappedCategoryCanvas' || /^chart/i.test(id)) return false;
       return true;
+    }
+
+    function inferCalSheetKindFromBand(band) {
+      const hdrJoined = (band.texts || []).filter(t => t.leftEdgeX < band.widthPt * 0.48).map(t => t.text).join(' ');
+      if (/ハイライト|Highlight/i.test(hdrJoined)) return 'ハイライト';
+      if (/一覧|リスト|Schedule\s*List|\bList\b/i.test(hdrJoined)) return '一覧';
+      if (/カレンダー|Calendar/i.test(hdrJoined)) return 'カレンダー';
+
+      const bodySample = band.bodyTexts || [];
+      const bodyJoined = bodySample.map(t => t.text).join(' ');
+      if (/配信回数/.test(bodyJoined) && /総配信時間/.test(bodyJoined)) {
+        return 'SKIP_TREND';
+      }
+
+      // カレンダーグリッドはヘッダー直下に7曜日の列見出し（日・月・火・水・木・金・土）が横に並ぶ
+      const dowXs = new Set();
+      bodySample.forEach(t => {
+        if (t.y <= band.topY + band.headerHPt + 48 && /^(?:[日月火水木金土]|SUN|MON|TUE|WED|THU|FRI|SAT)$/i.test(t.text.trim())) {
+          dowXs.add(Math.round(t.x / 18));
+        }
+      });
+      if (dowXs.size >= 5) return 'カレンダー';
+
+      // スケジュール一覧は「01/01(木)」「01/10 (土)」等の日付行が並ぶ
+      const hasListDates = bodySample.some(t => /^\d{1,2}\/\d{1,2}(?:\s*[(（][日月火水木金土][)）])?/.test(t.text.trim()));
+      if (hasListDates) return '一覧';
+
+      const gOn = domEl('calExpTypeBtn-grid')?.classList.contains('cal-exp-type-chk-on');
+      const lOn = domEl('calExpTypeBtn-list')?.classList.contains('cal-exp-type-chk-on');
+      if (lOn && !gOn) return '一覧';
+      if (gOn && !lOn) return 'カレンダー';
+      return 'カレンダー';
     }
 
     function flushPendingCalExportHeaders(cv) {
@@ -5134,52 +5172,135 @@
       if (!ctx) return;
 
       cv.__calExpPendingHeaders.forEach(band => {
-        if (!band || band.cleaned || !Array.isArray(band.texts) || band.texts.length < 2) return;
-        const leftTags = band.texts.filter(t => t.x >= 8 && t.x <= 46);
-        if (!leftTags.length) return;
-        const firstTag = leftTags[0];
-        if (!/^(?:\d{1,2}\s*月?|20\d{2}(?:[./年-]\d{1,2}月?)?|[A-Z]{3,9}\s*20\d{2})$/i.test(firstTag.text.trim())) {
+        if (!band || band.cleaned || !Array.isArray(band.texts) || !band.texts.length) return;
+
+        const leftTexts = band.texts
+          .filter(t => t.leftEdgeX < band.widthPt * 0.45 && !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim()))
+          .sort((a, b) => (a.x - b.x) || (a.y - b.y));
+        if (!leftTexts.length) return;
+
+        const leftCombined = leftTexts.map(t => t.text.trim()).join(' ');
+        // 年月またはReport見出しを含むヘッダー帯のみ対象
+        if (!/(?:20\d{2}|\d{1,2}\s*月|Report|スケジュール|カレンダー|一覧|ハイライト)/i.test(leftCombined)) {
           return;
         }
-        const midTexts = band.texts
-          .filter(t => t !== firstTag && t.x > firstTag.x + 8 && t.x < band.widthPt * 0.56)
-          .sort((a, b) => a.y - b.y);
-        if (!midTexts.length) return;
 
-        const rawHeading = midTexts[0].text;
-        const rawSubLine = midTexts.length >= 2 ? midTexts.slice(1).map(t => t.text).join(' ') : '';
-        const rightBadgeTexts = band.texts
-          .filter(t => t.x >= band.widthPt * 0.52)
-          .map(t => ({ text: t.text, color: t.color }));
+        const inferredKind = inferCalSheetKindFromBand(band);
+        if (inferredKind === 'SKIP_TREND') {
+          band.cleaned = true;
+          return;
+        }
+
+        let tagPart = '';
+        let headPart = '';
+        let subPart = '';
+        const firstTxt = leftTexts[0].text.trim();
+        if (leftTexts.length >= 2 && /^(?:\d{1,2}\s*月?|20\d{2}(?:[./年-]\d{1,2}月?)?|[A-Z]{3,9}\s*20\d{2})$/i.test(firstTxt)) {
+          tagPart = firstTxt;
+          const rest = leftTexts.slice(1).sort((a, b) => a.y - b.y);
+          headPart = rest[0].text.trim();
+          subPart = rest.length >= 2 ? rest.slice(1).map(t => t.text.trim()).join(' ') : '';
+        } else {
+          const byY = leftTexts.slice().sort((a, b) => a.y - b.y);
+          headPart = byY[0].text.trim();
+          subPart = byY.length >= 2 ? byY.slice(1).map(t => t.text.trim()).join(' ') : '';
+        }
+
+        const rightTexts = band.texts.filter(t =>
+          t.leftEdgeX >= band.widthPt * 0.45 &&
+          !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim())
+        );
 
         const isDark = parseDarkFromBgColor(band.bgColor);
         const pal = getPalette(isDark);
-        if (band.bgColor && /^#|rgb/i.test(band.bgColor)) {
-          pal.headerBg = band.bgColor;
-          pal.pageBg = band.bgColor;
+        pal.pageBg = isDark ? '#11131f' : '#ffffff';
+        pal.headerBg = pal.pageBg;
+
+        // 右側に種別件数ピルが描画されている場合はスナップショットを撮り、白地上で縦中央に揃えて再配置
+        let rightSnapshot = null;
+        if (rightTexts.length > 0 && isSummaryBadgesExplicitlyEnabled() && band.transform && band.transform.a > 0) {
+          try {
+            const scX = band.transform.a;
+            const scY = band.transform.d || scX;
+            const minLeftPt = Math.max(band.widthPt * 0.42, Math.min(...rightTexts.map(t => t.leftEdgeX)) - 9);
+            const cropTopPt = band.topY + 1.2;
+            const cropHPt = Math.max(10, band.headerHPt - 3.0);
+            const cropWPt = Math.max(20, band.widthPt - minLeftPt - 2);
+
+            const sx = Math.max(0, Math.round(minLeftPt * scX));
+            const sy = Math.max(0, Math.round(cropTopPt * scY));
+            const sw = Math.min(cv.width - sx, Math.round(cropWPt * scX));
+            const shPx = Math.min(cv.height - sy, Math.round(cropHPt * scY));
+
+            if (sw > 10 && shPx > 8) {
+              const snapCv = document.createElement('canvas');
+              snapCv.width = sw;
+              snapCv.height = shPx;
+              const sCtx = snapCv.getContext('2d');
+              sCtx.drawImage(cv, sx, sy, sw, shPx, 0, 0, sw, shPx);
+
+              // 旧ヘッダー背景色(#f8f9fd等)のピクセルを透過させて純白(#ffffff)ヘッダーに完全に馴染ませる
+              if (!isDark) {
+                try {
+                  const imgData = sCtx.getImageData(0, 0, sw, shPx);
+                  const d = imgData.data;
+                  for (let p = 0; p < d.length; p += 4) {
+                    if (d[p] >= 245 && d[p + 1] >= 245 && d[p + 2] >= 249) {
+                      d[p] = 255;
+                      d[p + 1] = 255;
+                      d[p + 2] = 255;
+                    }
+                  }
+                  sCtx.putImageData(imgData, 0, 0);
+                } catch (e) {}
+              }
+
+              const avgTextY = rightTexts.reduce((acc, t) => acc + t.y, 0) / rightTexts.length;
+              const relCenterInCrop = avgTextY - cropTopPt;
+              const shiftToCenterPt = (cropHPt / 2) - relCenterInCrop;
+
+              rightSnapshot = {
+                canvas: snapCv,
+                leftPt: minLeftPt,
+                widthPt: sw / scX,
+                heightPt: shPx / scY,
+                offsetYPt: Math.max(-4, Math.min(6, shiftToCenterPt))
+              };
+            }
+          } catch (e) {
+            rightSnapshot = null;
+          }
         }
 
-        ctx.save();
-        if (band.transform) {
-          ctx.setTransform(band.transform);
+        const prevFlag = window.__inCleanCalHeaderDraw;
+        window.__inCleanCalHeaderDraw = true;
+        try {
+          ctx.save();
+          if (band.transform) {
+            ctx.setTransform(band.transform);
+          }
+          drawCleanCalExportHeaderBarPt(
+            ctx,
+            band.topY,
+            band.widthPt,
+            band.headerHPt,
+            tagPart,
+            headPart,
+            subPart,
+            [],
+            pal,
+            rightSnapshot,
+            inferredKind
+          );
+          ctx.restore();
+        } finally {
+          window.__inCleanCalHeaderDraw = prevFlag;
         }
-        drawCleanCalExportHeaderBarPt(
-          ctx,
-          band.topY,
-          band.widthPt,
-          band.headerHPt,
-          firstTag.text,
-          rawHeading,
-          rawSubLine,
-          rightBadgeTexts,
-          pal
-        );
-        ctx.restore();
         band.cleaned = true;
       });
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v220CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v221CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
       const origFillRect = proto.fillRect;
       const origFillText = proto.fillText;
@@ -5189,36 +5310,38 @@
         const res = origFillRect.apply(this, arguments);
         if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
           const cv = this.canvas;
-          if (isTargetCalExportCanvas(cv) && Math.abs(x) < 0.5 && w >= 420 && h >= 26 && h <= 76) {
+          if (isTargetCalExportCanvas(cv) && Math.abs(x) < 0.5 && w >= 420) {
             try {
               const tr = this.getTransform();
-              if (tr && tr.a > 0 && Math.abs(w * tr.a - cv.width) <= 6) {
-                if (!Array.isArray(cv.__calExpPendingHeaders)) cv.__calExpPendingHeaders = [];
-                // 全画面背景クリア後の新規ヘッダー帯を記録
-                const existingIdx = cv.__calExpPendingHeaders.findIndex(b => Math.abs(b.topY - y) < 2);
-                const entry = {
-                  topY: y,
-                  widthPt: w,
-                  headerHPt: h,
-                  bgColor: typeof this.fillStyle === 'string' ? this.fillStyle : '',
-                  transform: tr,
-                  texts: [],
-                  cleaned: false
-                };
-                if (existingIdx >= 0) cv.__calExpPendingHeaders[existingIdx] = entry;
-                else cv.__calExpPendingHeaders.push(entry);
-
-                if (!cv.__calExpFlushScheduled) {
-                  cv.__calExpFlushScheduled = true;
-                  const runFlush = () => {
-                    cv.__calExpFlushScheduled = false;
-                    flushPendingCalExportHeaders(cv);
+              if (tr && tr.a > 0 && Math.abs(w * tr.a - cv.width) <= 8) {
+                if (h >= 24 && h <= 82) {
+                  if (!Array.isArray(cv.__calExpPendingHeaders)) cv.__calExpPendingHeaders = [];
+                  const existingIdx = cv.__calExpPendingHeaders.findIndex(b => Math.abs(b.topY - y) < 2);
+                  const entry = {
+                    topY: y,
+                    widthPt: w,
+                    headerHPt: h,
+                    bgColor: typeof this.fillStyle === 'string' ? this.fillStyle : '',
+                    transform: tr,
+                    texts: [],
+                    bodyTexts: [],
+                    cleaned: false
                   };
-                  if (typeof queueMicrotask === 'function') queueMicrotask(runFlush);
-                  else Promise.resolve().then(runFlush);
+                  if (existingIdx >= 0) cv.__calExpPendingHeaders[existingIdx] = entry;
+                  else cv.__calExpPendingHeaders.push(entry);
+
+                  if (!cv.__calExpFlushScheduled) {
+                    cv.__calExpFlushScheduled = true;
+                    const runFlush = () => {
+                      cv.__calExpFlushScheduled = false;
+                      flushPendingCalExportHeaders(cv);
+                    };
+                    if (typeof queueMicrotask === 'function') queueMicrotask(runFlush);
+                    else Promise.resolve().then(runFlush);
+                  }
+                } else if (Math.abs(y) < 0.5 && h > 180) {
+                  cv.__calExpPendingHeaders = [];
                 }
-              } else if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && tr && Math.abs(w * tr.a - cv.width) <= 6 && h > 200) {
-                cv.__calExpPendingHeaders = [];
               }
             } catch (e) {}
           }
@@ -5231,15 +5354,29 @@
           const cv = this.canvas;
           const bands = cv && cv.__calExpPendingHeaders;
           if (Array.isArray(bands) && bands.length > 0) {
-            for (let i = 0; i < bands.length; i++) {
+            const str = String(text == null ? '' : text);
+            const nx = Number(x) || 0;
+            const ny = Number(y) || 0;
+            let tw = 0;
+            try { tw = this.measureText(str).width || 0; } catch (e) {}
+            const align = this.textAlign || 'left';
+            const leftEdgeX = align === 'center' ? (nx - tw / 2) : (align === 'right' ? (nx - tw) : nx);
+
+            for (let i = bands.length - 1; i >= 0; i--) {
               const b = bands[i];
-              if (!b.cleaned && y >= b.topY - 1 && y <= b.topY + b.headerHPt + 1) {
+              if (b.cleaned) continue;
+              if (ny >= b.topY - 1 && ny <= b.topY + b.headerHPt + 1.5) {
                 b.texts.push({
-                  text: String(text == null ? '' : text),
-                  x: Number(x) || 0,
-                  y: Number(y) || 0,
+                  text: str,
+                  x: nx,
+                  y: ny,
+                  width: tw,
+                  leftEdgeX,
                   color: typeof this.fillStyle === 'string' ? this.fillStyle : ''
                 });
+                break;
+              } else if (ny > b.topY + b.headerHPt + 1.5 && ny <= b.topY + b.headerHPt + 125 && b.bodyTexts.length < 40) {
+                b.bodyTexts.push({ text: str, x: nx, y: ny });
                 break;
               }
             }
@@ -5255,10 +5392,10 @@
         return origDrawImage.apply(this, arguments);
       };
 
-      proto.__v220CalHdrHooked = true;
+      proto.__v221CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v220CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v221CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -5273,28 +5410,30 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v220CalExportHooked = true;
+      cProto.__v221CalExportHooked = true;
     }
 
-    // 3) 初回のみヘッダー右側の「件数集計を表示」をOFFにマイグレーションし、注釈バッジ過多を解消（表示設定からいつでもON可）
-    function syncDefaultCalSummaryOffOnce() {
+    // v220で一度OFFになった「件数集計を表示」を標準のON状態へ1回復元（以降はユーザーの表示設定をそのまま保持）
+    function restoreCalSummaryDefaultOnce() {
       try {
-        if (localStorage.getItem(MIGRATION_KEY) === '1') return;
-        localStorage.setItem(MIGRATION_KEY, '1');
-        const chk = domEl('calExpOptSummary');
-        if (chk && chk.checked) {
-          chk.checked = false;
-          if (typeof window.toggleCalExpOption === 'function') {
-            window.toggleCalExpOption('summary', false);
+        if (localStorage.getItem(RESTORE_SUMMARY_KEY) === '1') return;
+        localStorage.setItem(RESTORE_SUMMARY_KEY, '1');
+        if (localStorage.getItem('yukimi_cal_exp_clean_header_v220') === '1') {
+          const chk = domEl('calExpOptSummary');
+          if (chk && !chk.checked) {
+            chk.checked = true;
+            if (typeof window.toggleCalExpOption === 'function') {
+              window.toggleCalExpOption('summary', true);
+            }
           }
         }
       } catch (e) {}
     }
 
     if (document.readyState === 'loading') {
-      window.addEventListener('DOMContentLoaded', () => setTimeout(syncDefaultCalSummaryOffOnce, 0), { once: true });
+      window.addEventListener('DOMContentLoaded', () => setTimeout(restoreCalSummaryDefaultOnce, 0), { once: true });
     } else {
-      setTimeout(syncDefaultCalSummaryOffOnce, 0);
+      setTimeout(restoreCalSummaryDefaultOnce, 0);
     }
   })();
 
