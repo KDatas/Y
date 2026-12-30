@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v204)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v205)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -38,15 +38,15 @@
     release:    '#b870c8'    // Release
   };
 
-  // 総合（1P目）のKPIラベル配色トーンに合わせた各KPI見出しカラー
+  // 総合（1P目）のKPIラベル＆項目別アンダーバーと完全一致するソフトカラー
   const KPI_LABEL_COLORS = {
-    purple: '#8b5cf6',
-    indigo: '#6366f1',
-    amber:  '#d97706',
-    rose:   '#d65872',
-    violet: '#7c3aed',
-    blue:   '#3b82f6',
-    teal:   '#0d9488'
+    purple: '#9e6bc8',
+    indigo: '#8a8bcc',
+    amber:  '#ca995f',
+    rose:   '#bc5d71',
+    violet: '#9270c6',
+    blue:   '#6380c2',
+    teal:   '#4d9e86'
   };
 
   const DEFAULT_EVENT_TYPE_COLORS = {
@@ -1170,41 +1170,47 @@
     if (!n) return;
     ctx.save();
 
-    const cellW = w / n;
-    kpis.forEach((k, idx) => {
-      const cx = x + idx * cellW;
-      const maxInnerW = cellW - 10;
+    // 総合（1P目: 1600×900 = 960×540pt換算）と同一の項目間ギャップ・文字サイズ・行間・項目別アンダーバー
+    const kpiGap = 12.0;
+    const itemW = (w - kpiGap * (n - 1)) / n;
+    const barH = 2.0;
+    const barY = y + h - barH;
 
-      // 1行目：カラー付きKPIラベル（＋任意の右上ミニピル、総合の「歌枠回数 [計496曲]」と同スタイル）
-      ctx.font = '700 7.7px "Noto Sans JP", "Inter", sans-serif';
-      ctx.fillStyle = k.color || pal.headerBrandBar;
+    kpis.forEach((k, idx) => {
+      const cx = x + idx * (itemW + kpiGap);
+      const itemColor = k.color || pal.headerBrandBar;
+      const maxInnerW = itemW - 2;
+
+      // 1行目：KPI項目ラベル（＋任意の右端ミニピル、総合の「歌枠回数 [計496曲]」と完全一致）
+      ctx.font = '700 7.5px "Noto Sans JP", "Inter", sans-serif';
+      ctx.fillStyle = itemColor;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       let badgeOccupiedW = 0;
       if (k.topBadge) {
         ctx.save();
-        ctx.font = '700 6.7px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '700 6.5px "Noto Sans JP", "Inter", sans-serif';
         const bw = Math.ceil(ctx.measureText(k.topBadge).width) + 8;
-        const bx = cx + cellW - 12 - bw;
-        roundRectPath(ctx, bx, y + 3.2, bw, 10.6, 2.5);
-        ctx.fillStyle = hexToRgbaSafe(k.color || '#d97706', isDark ? 0.22 : 0.13);
+        const bx = cx + itemW - bw;
+        roundRectPath(ctx, bx, y + 4.3, bw, 10.6, 2.5);
+        ctx.fillStyle = hexToRgbaSafe(itemColor, isDark ? 0.22 : 0.14);
         ctx.fill();
-        ctx.fillStyle = isDark ? '#fde68a' : (k.color || '#b45309');
+        ctx.fillStyle = isDark ? '#fde68a' : itemColor;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(k.topBadge, bx + bw / 2, y + 8.6);
+        ctx.fillText(k.topBadge, bx + bw / 2, y + 9.7);
         ctx.restore();
-        badgeOccupiedW = bw + 6;
+        badgeOccupiedW = bw + 5;
       }
-      ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW), cx, y + 8.6);
+      ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW), cx, y + 9.7);
 
-      // 2行目：大数字 ＋ 小単位（総合の「510 回」「706.2 時間」と同一のベースライン揃えタイポグラフィ）
+      // 2行目：大数字 ＋ 小単位（総合の「510 回」「706.2 時間」と同一のフォント・サイズ・間隔）
       const parts = Array.isArray(k.parts) && k.parts.length
         ? k.parts
         : [{ num: String(k.num !== undefined ? k.num : (k.value || '')), unit: String(k.unit || '') }];
 
-      let numPt = 18.2;
-      let unitPt = 8.6;
+      let numPt = 16.8;
+      let unitPt = 8.2;
       const measureParts = (np, up) => {
         let tot = 0;
         parts.forEach((pt, pi) => {
@@ -1213,63 +1219,58 @@
             tot += ctx.measureText(pt.num).width;
           }
           if (pt.unit) {
-            if (pt.num) tot += 2.0;
+            if (pt.num) tot += 3.0;
             ctx.font = `700 ${up}px "Noto Sans JP", "Inter", sans-serif`;
             tot += ctx.measureText(pt.unit).width;
           }
-          if (pi < parts.length - 1) tot += 3.2;
+          if (pi < parts.length - 1) tot += 3.4;
         });
         return tot;
       };
-      let neededW = measureParts(numPt, unitPt);
+      const neededW = measureParts(numPt, unitPt);
       if (neededW > maxInnerW && neededW > 0) {
-        const sc = Math.max(0.70, maxInnerW / neededW);
+        const sc = Math.max(0.72, maxInnerW / neededW);
         numPt = Math.round(numPt * sc * 10) / 10;
         unitPt = Math.round(unitPt * sc * 10) / 10;
       }
 
-      const baseLineY = y + 29.2;
+      const baseLineY = y + 30.2;
       ctx.textBaseline = 'alphabetic';
       let curX = cx;
       parts.forEach((pt, pi) => {
         if (pt.num) {
           ctx.font = `800 ${numPt}px "Inter", "Noto Sans JP", sans-serif`;
-          ctx.fillStyle = pal.textMain;
+          ctx.fillStyle = isDark ? '#f8fafc' : '#1e1c27';
           ctx.fillText(pt.num, curX, baseLineY);
           curX += ctx.measureText(pt.num).width;
         }
         if (pt.unit) {
-          if (pt.num) curX += 2.2;
+          if (pt.num) curX += 3.0;
           ctx.font = `700 ${unitPt}px "Noto Sans JP", "Inter", sans-serif`;
-          ctx.fillStyle = pal.textUnit;
+          ctx.fillStyle = isDark ? '#cbd5e1' : '#64748b';
           ctx.fillText(pt.unit, curX, baseLineY - 0.3);
           curX += ctx.measureText(pt.unit).width;
         }
-        if (pi < parts.length - 1) curX += 3.2;
+        if (pi < parts.length - 1) curX += 3.4;
       });
 
-      // 3・4行目：2段サブテキスト（総合のKPI下2行と同一サイズ・行間）
-      ctx.font = '500 6.8px "Noto Sans JP", "Inter", sans-serif';
+      // 3・4行目：2段サブテキスト（総合と同一の6.6pt・行間・下部余白）
+      ctx.font = '500 6.6px "Noto Sans JP", "Inter", sans-serif';
       ctx.textBaseline = 'middle';
+      ctx.fillStyle = pal.textMuted;
       if (k.sub1) {
-        ctx.fillStyle = pal.textMuted;
-        ctx.fillText(truncText(ctx, k.sub1, maxInnerW), cx, y + 38.8);
+        ctx.fillText(truncText(ctx, k.sub1, maxInnerW), cx, y + 40.8);
       }
       if (k.sub2) {
-        ctx.fillStyle = pal.textMuted;
-        ctx.fillText(truncText(ctx, k.sub2, maxInnerW), cx, y + 47.6);
+        ctx.fillText(truncText(ctx, k.sub2, maxInnerW), cx, y + 49.2);
       }
+
+      // 項目ごとの個別アンダーバー（グラデーションではなく総合と同じ項目単位の分割カラーバー）
+      roundRectPath(ctx, cx, barY, itemW, barH, 1.0);
+      ctx.fillStyle = k.barColor || itemColor;
+      ctx.fill();
     });
 
-    // 下端のフル幅レインボーグラデーションライン（総合1P目のKPI下ラインと統一）
-    const grad = ctx.createLinearGradient(x, y + h, x + w, y + h);
-    grad.addColorStop(0.00, '#a672dc');
-    grad.addColorStop(0.25, '#868ae2');
-    grad.addColorStop(0.50, '#e0ac68');
-    grad.addColorStop(0.75, '#d46c8e');
-    grad.addColorStop(1.00, '#6ea4e2');
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, y + h - 1.8, w, 1.8);
     ctx.restore();
   }
 
@@ -1973,22 +1974,22 @@
     ctx.fillStyle = pal.pageBg;
     ctx.fillRect(0, 0, widthPt, headerHPt);
 
-    ctx.font = '800 13.2px "Noto Sans JP", "Inter", sans-serif';
-    ctx.fillStyle = pal.headerFg;
+    ctx.font = '700 13.0px "Inter", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = isDark ? '#f8fafc' : '#241f38';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(titleStr, padX, headerHPt * 0.52);
 
-    ctx.font = '700 7.8px "Inter", "Noto Sans JP", sans-serif';
+    ctx.font = '700 7.2px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
     ctx.textAlign = 'right';
-    ctx.fillText('YUKIMI ACTIVITY REPORT', widthPt - padX, headerHPt * 0.54);
+    ctx.fillText('YUKIMI ACTIVITY REPORT', widthPt - padX, headerHPt * 0.53);
 
     ctx.strokeStyle = pal.headerBorder;
     ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.moveTo(padX, headerHPt - 0.6);
-    ctx.lineTo(widthPt - padX, headerHPt - 0.6);
+    ctx.moveTo(padX, headerHPt - 0.5);
+    ctx.lineTo(widthPt - padX, headerHPt - 0.5);
     ctx.stroke();
     ctx.restore();
   }
@@ -2289,13 +2290,13 @@
     return { lines, fittedCount: songs.length };
   }
 
-  // LIVE公演別セットリスト全幅セクション（公演数に応じて2列曲目リストまたは複数行折り返しでセットリスト曲を最大限表示）
+  // LIVE公演別セットリスト全幅セクション（公演タイトル帯を大きく強調し、セットリスト曲名を小さめ・インデントで明確に区別）
   function drawLiveSetlistFullSection(ctx, rect, sessions, pal, isDark) {
     const { x, y, w, h } = rect;
     const n = sessions.length;
     const headH = drawSectionHeader(ctx, x, y, w, 'LIVE公演別 セットリスト一覧', `全${n}公演`, '', pal, isDark);
-    const bodyY = y + headH + 2.5;
-    const bodyH = Math.max(24, h - headH - 3.0);
+    const bodyY = y + headH + 3.0;
+    const bodyH = Math.max(24, h - headH - 3.5);
 
     ctx.save();
     if (!n) {
@@ -2309,13 +2310,16 @@
     }
 
     const cols = n <= 1 ? 1 : (n <= 4 ? 2 : (n <= 15 ? 3 : 4));
-    const maxRowsCap = Math.max(1, Math.floor(bodyH / 28));
+    const maxRowsCap = Math.max(1, Math.floor(bodyH / 30));
     const visible = sessions.slice(0, cols * maxRowsCap);
     const rows = Math.max(1, Math.ceil(visible.length / cols));
     const colGap = cols >= 4 ? 10.0 : 14.0;
-    const rowGap = rows >= 4 ? 3.5 : 6.5;
+    const rowGap = rows >= 5 ? 4.5 : (rows === 4 ? 6.5 : 8.5);
     const colW = (w - colGap * (cols - 1)) / cols;
     const cellH = (bodyH - rowGap * (rows - 1)) / rows;
+
+    // ページ内で表示形式を統一（少公演年のみ2列番号リスト、5公演以上の年は全公演を統一フォーマットで描画）
+    const useNumberedColumns = n <= 4;
 
     const usedCols = Math.min(cols, visible.length);
     if (usedCols >= 2) {
@@ -2346,126 +2350,129 @@
       const cntTxt = `${ss.songCount}曲${overflowNote}`;
 
       let songTopY;
-      if (cellH >= 92) {
-        // 公演数が少ない年（1〜6公演）：1行目＝日付＋種別＋曲数、2行目＝公演タイトルフル表示
-        const topMidY = cy + 6.0;
-        ctx.font = '600 7.1px "Inter", monospace';
+      if (cellH >= 95) {
+        // 少公演年（1〜4公演等）：背景ティント＋左アクセントバー付きの2段ヘッダー（公演タイトル 9.6px ExtraBold）
+        const hdrBoxH = 26.5;
+        roundRectPath(ctx, cx, cy, colW, hdrBoxH, 2.5);
+        ctx.fillStyle = hexToRgbaSafe(bCol, isDark ? 0.14 : 0.065);
+        ctx.fill();
+        roundRectPath(ctx, cx, cy, 2.6, hdrBoxH, 1.2);
+        ctx.fillStyle = bCol;
+        ctx.fill();
+
+        const topMidY = cy + 6.8;
+        ctx.font = '700 6.9px "Inter", monospace';
         ctx.fillStyle = pal.textMuted;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(dStr, cx, topMidY);
+        ctx.fillText(dStr, cx + 7.0, topMidY);
         const dw = ctx.measureText(dStr).width;
 
-        drawPillBadge(ctx, cx + dw + 5.0, topMidY - 4.8, 9.6, ss.bucket, bCol, isDark, 6.5);
+        drawPillBadge(ctx, cx + 7.0 + dw + 4.5, topMidY - 4.6, 9.2, ss.bucket, bCol, isDark, 6.2);
 
-        ctx.font = '700 7.2px "Inter", "Noto Sans JP", sans-serif';
+        ctx.font = '700 7.1px "Inter", "Noto Sans JP", sans-serif';
         ctx.fillStyle = pal.textMuted;
         ctx.textAlign = 'right';
-        ctx.fillText(cntTxt, cx + colW, topMidY);
+        ctx.fillText(cntTxt, cx + colW - 5.5, topMidY);
         ctx.textAlign = 'left';
 
-        ctx.font = '700 8.2px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = '800 9.6px "Noto Sans JP", "Inter", sans-serif';
         ctx.fillStyle = pal.textMain;
         ctx.textBaseline = 'middle';
-        ctx.fillText(truncText(ctx, ss.title, colW), cx, cy + 17.2);
+        ctx.fillText(truncText(ctx, ss.title, colW - 13), cx + 7.0, cy + 18.8);
 
-        ctx.strokeStyle = pal.rowLine;
-        ctx.lineWidth = 0.55;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy + 24.0);
-        ctx.lineTo(cx + colW, cy + 24.0);
-        ctx.stroke();
-
-        songTopY = cy + 26.8;
+        songTopY = cy + hdrBoxH + 3.5;
       } else {
-        // 公演数が多い年（7〜15+公演）：1行コンパクト見出しにしてセットリスト表示行数を最大化
-        const hdrMidY = cy + 5.6;
-        ctx.font = '600 6.8px "Inter", monospace';
+        // 中〜多公演年（5〜15+公演）：背景ティント＋左カラーバー付きの見出し帯で公演タイトル(8.3〜8.8px 太字)を曲名(6.2〜6.5px)より明確に大きく強調
+        const hdrBoxH = rows >= 5 ? 13.8 : 15.0;
+        const titlePt = rows >= 5 ? 8.3 : 8.7;
+        roundRectPath(ctx, cx, cy, colW, hdrBoxH, 2.2);
+        ctx.fillStyle = hexToRgbaSafe(bCol, isDark ? 0.14 : 0.065);
+        ctx.fill();
+        roundRectPath(ctx, cx, cy, 2.5, hdrBoxH, 1.1);
+        ctx.fillStyle = bCol;
+        ctx.fill();
+
+        const hdrMidY = cy + hdrBoxH / 2 + 0.1;
+        let lx = cx + 6.0;
+        ctx.font = '700 6.7px "Inter", monospace';
         ctx.fillStyle = pal.textMuted;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(dStr, cx, hdrMidY);
-        let lx = cx + ctx.measureText(dStr).width + 3.8;
+        ctx.fillText(dStr, lx, hdrMidY);
+        lx += ctx.measureText(dStr).width + 3.5;
 
-        const shortBadge = colW >= 285 ? ss.bucket : ss.bucket.replace(/^LIVE\(|\)$/g, '');
-        const pw = drawPillBadge(ctx, lx, hdrMidY - 4.5, 9.0, shortBadge, bCol, isDark, 6.2);
-        lx += pw + 4.0;
+        const shortBadge = ss.bucket.replace(/^LIVE\(|\)$/g, '');
+        const pw = drawPillBadge(ctx, lx, hdrMidY - 4.3, 8.6, shortBadge, bCol, isDark, 5.9);
+        lx += pw + 4.2;
 
-        ctx.font = '700 6.8px "Inter", "Noto Sans JP", sans-serif';
+        ctx.font = '700 6.7px "Inter", "Noto Sans JP", sans-serif';
         const cw = ctx.measureText(cntTxt).width;
         ctx.fillStyle = pal.textMuted;
         ctx.textAlign = 'right';
-        ctx.fillText(cntTxt, cx + colW, hdrMidY);
+        ctx.fillText(cntTxt, cx + colW - 4.5, hdrMidY);
         ctx.textAlign = 'left';
 
-        ctx.font = '700 7.5px "Noto Sans JP", "Inter", sans-serif';
+        ctx.font = `800 ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
         ctx.fillStyle = pal.textMain;
-        ctx.fillText(truncText(ctx, ss.title, Math.max(20, cx + colW - cw - 4.5 - lx)), lx, hdrMidY);
+        ctx.fillText(truncText(ctx, ss.title, Math.max(20, cx + colW - cw - 8.5 - lx)), lx, hdrMidY);
 
-        songTopY = cy + 12.6;
+        songTopY = cy + hdrBoxH + 2.6;
       }
 
-      const availSongH = Math.max(8, cy + cellH - songTopY - 1.5);
-      const subCols = (cols === 1 && songs.length > 10) ? 3 : 2;
-      const subRowsNeeded = Math.max(1, Math.ceil(songs.length / subCols));
+      const availSongH = Math.max(8, cy + cellH - songTopY - 1.0);
 
-      if (songs.length > 0 && (availSongH / subRowsNeeded) >= 10.5) {
-        // ゆとりがある場合は番号付き2列（または3列）トラックリストとして全曲を整列表示
-        const sRowH = Math.min(16.5, availSongH / subRowsNeeded);
+      if (useNumberedColumns && songs.length > 0) {
+        const subCols = (cols === 1 && songs.length > 10) ? 3 : 2;
+        const subRowsNeeded = Math.max(1, Math.ceil(songs.length / subCols));
+        const sRowH = Math.min(15.5, availSongH / subRowsNeeded);
         const sColGap = 8.0;
-        const sColW = (colW - sColGap * (subCols - 1)) / subCols;
+        const indentX = cx + 6.0;
+        const sColW = (colW - 6.0 - sColGap * (subCols - 1)) / subCols;
 
         songs.forEach((sgTitle, si) => {
           const sc = Math.floor(si / subRowsNeeded);
           const sr = si % subRowsNeeded;
-          const sx = cx + sc * (sColW + sColGap);
+          const sx = indentX + sc * (sColW + sColGap);
           const sy = songTopY + sr * sRowH + sRowH / 2;
 
-          ctx.font = '600 6.7px "Inter", monospace';
+          ctx.font = '600 6.2px "Inter", monospace';
           ctx.fillStyle = pal.textMuted;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.fillText(String(si + 1).padStart(2, '0'), sx, sy + 0.2);
 
-          ctx.font = '600 7.3px "Noto Sans JP", "Inter", sans-serif';
-          ctx.fillStyle = pal.textMain;
-          ctx.fillText(truncText(ctx, sgTitle, Math.max(16, sColW - 13.5)), sx + 12.5, sy + 0.1);
+          ctx.font = '500 6.9px "Noto Sans JP", "Inter", sans-serif';
+          ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
+          ctx.fillText(truncText(ctx, sgTitle, Math.max(16, sColW - 12.5)), sx + 11.5, sy + 0.1);
         });
       } else if (songs.length > 0) {
-        // 多公演年は枠高に合わせてフォントサイズを自動選択し、曲区切り折り返しで全曲を最大限表示
-        const candFonts = [7.1, 6.8, 6.5, 6.2, 5.9];
+        // 曲名は公演タイトル(8.3〜8.7px ExtraBold)より明確に小さい 6.3〜6.5px Medium ＋ 左インデント＋控えめなスレート色で描画
+        const indentLeft = 5.5;
+        const songAvailW = Math.max(24, colW - indentLeft - 2.0);
+        const candFonts = rows >= 5 ? [6.3, 6.1, 5.9, 5.7] : [6.4, 6.2, 6.0, 5.8];
         let chosenFp = candFonts[candFonts.length - 1];
         let chosenLines = [];
 
         for (let fi = 0; fi < candFonts.length; fi++) {
           const fp = candFonts[fi];
-          const lead = fp + 1.5;
+          const lead = fp + 1.55;
           const maxL = Math.max(1, Math.floor((availSongH + 1.2) / lead));
           ctx.font = `500 ${fp}px "Noto Sans JP", "Inter", sans-serif`;
-          const res = wrapSongTitlesBySlash(ctx, songs, colW - 1, maxL);
+          const res = wrapSongTitlesBySlash(ctx, songs, songAvailW, maxL);
           chosenFp = fp;
           chosenLines = res.lines;
           if (res.fittedCount >= songs.length) break;
         }
 
-        const lead = chosenFp + 1.5;
+        const lead = chosenFp + 1.55;
         ctx.font = `500 ${chosenFp}px "Noto Sans JP", "Inter", sans-serif`;
-        ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+        ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         chosenLines.forEach((ln, li) => {
-          ctx.fillText(ln, cx, songTopY + li * lead);
+          ctx.fillText(ln, cx + indentLeft, songTopY + li * lead);
         });
-      }
-
-      if (rIdx < rows - 1) {
-        const divY = cy + cellH + rowGap / 2;
-        ctx.strokeStyle = pal.rowLine;
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(cx, divY);
-        ctx.lineTo(cx + colW, divY);
-        ctx.stroke();
       }
     });
     ctx.restore();
@@ -2530,7 +2537,7 @@
     ];
 
     // 上段：左＝月別 歌枠数 ／ 右＝最多歌唱曲ランキング（3列スリム表示：順位・タイトル・回数）
-    const topH = Math.round(bodyH * 0.325);
+    const topH = Math.round(bodyH * 0.33);
     const midDivY = bodyTop + topH + 5.0;
     const botY = midDivY + 6.5;
     const botH = bodyTop + bodyH - botY;
@@ -2560,22 +2567,22 @@
     drawGridDividerLine(ctx, padX + tWLeft + colGap / 2, bodyTop, padX + tWLeft + colGap / 2, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX, midDivY, padX + contentW, midDivY, pal);
 
-    // 下段（横幅100%全幅）：歌枠・カラオケ セットリスト一覧
+    // 下段（横幅100%全幅）：歌枠・カラオケ 一覧（各枠のセトリ曲目プレビューは出さず、日付・種別・配信タイトル・曲数のみすっきり一覧表示）
     const sortedSess = sl.sessions.slice().sort((a, b) => a.sortKey.localeCompare(b.sortKey));
     const sCnt = sortedSess.length;
     const sessCols = sCnt <= 24 ? 2 : (sCnt <= 45 ? 3 : (sCnt <= 76 ? 4 : (sCnt <= 110 ? 5 : 6)));
-    const showSongPreview = sCnt > 0 && sCnt <= 36;
     const sessItems = sortedSess.map(ss => ({
       date: ss.dateOnly.slice(5),
       badge: ss.bucket,
       color: ss.bucket === 'カラオケ' ? '#d4864a' : ORIG_BAR_COLORS.utawaku,
       title: ss.title,
-      sub: showSongPreview && ss.orderedSongs.length ? ss.orderedSongs.map(x => x.title).join(' / ') : '',
+      sub: '',
       rightText: `${ss.songCount}曲`
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '歌枠・カラオケ セットリスト一覧', `全${sl.sessionCount}枠`, sessItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '歌枠・カラオケ 一覧', `全${sl.sessionCount}枠`, sessItems, {
       cols: sessCols,
-      twoLine: showSongPreview,
+      twoLine: false,
+      maxRowH: 21,
       minRowH: sessCols >= 5 ? 11.8 : 13.4,
       accentHex: ORIG_BAR_COLORS.utawaku,
       emptyText: 'この年の歌枠・カラオケ記録はありません'
@@ -3150,23 +3157,32 @@
       }
     }
 
-    // 総合（1P目）と揃えた余白・ヘッダー・KPI帯寸法
-    const headerHPt = 25.5;
-    const padX = 20.0;
-    const kpiY = headerHPt + 1.5;
-    const kpiH = 55.0;
-    const bodyTop = kpiY + kpiH + 7.5;
-    const padBot = 14.0;
+    // 総合（1P目: 1600×900 = 960×540pt @ 0.6）と完全一致させた余白・ヘッダー・KPI帯寸法
+    const headerHPt = 30.0;
+    const padX = 20.4;
+    const kpiY = headerHPt;
+    const kpiH = 58.2;
+    const bodyTop = kpiY + kpiH + 9.0;
+    const padBot = 13.5;
     const bodyH = heightPt - bodyTop - padBot;
     const contentW = widthPt - padX * 2;
 
+    // 画面プレビュー時（16:9）は元の #wrappedCanvas と実ピクセル解像度も揃えてタブ切替時のサイズ差をゼロにする
+    let effScale = scale;
+    if (opts.targetCanvas && ratio === '16_9') {
+      const origCv = domEl('wrappedCanvas');
+      if (origCv && origCv.width >= 960 && Math.abs((origCv.width / Math.max(1, origCv.height)) - (16 / 9)) < 0.05) {
+        effScale = origCv.width / widthPt;
+      }
+    }
+
     const targetCanvas = opts.targetCanvas || document.createElement('canvas');
-    targetCanvas.width = Math.round(widthPt * scale);
-    targetCanvas.height = Math.round(heightPt * scale);
+    targetCanvas.width = Math.round(widthPt * effScale);
+    targetCanvas.height = Math.round(heightPt * effScale);
 
     const ctx = targetCanvas.getContext('2d');
     ctx.save();
-    ctx.scale(scale, scale);
+    ctx.scale(effScale, effScale);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
@@ -3696,11 +3712,11 @@
   // -------------------------------------------------------------------------
   function attachWrappedAnnualHooks() {
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v204AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v205AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v204AnnualHooked = true;
+      wrapped.__v205AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });

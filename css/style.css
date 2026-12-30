@@ -2973,12 +2973,12 @@ html.dark .st-multi-chip {
 
 /* Result 活動サマリー：カテゴリ別年間シート（2P〜8P）専用キャンバス ＆ 一括メニュー（Light / Dark 対応） */
 #wrappedCategoryCanvas {
-  max-width: min(100%, 1380px);
+  max-width: 100%;
   max-height: calc(100dvh - 118px);
   width: auto;
   height: auto;
-  border-radius: 2px;
-  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.38);
+  border-radius: 1rem;
+  box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.45);
 }
 html.dark #wrBatchTargetMenu {
   background-color: #1a152e !important;
