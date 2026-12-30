@@ -6321,10 +6321,40 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
+  const HM_TOD_RANGE_SUB_MAP = {
+    '朝': '(5-10)',
+    '昼': '(10-16)',
+    '夕方': '(16-19)',
+    '夜': '(19-24)',
+    '深夜': '(0-5)'
+  };
+  let _patchingHeatmapDom = false;
+
   function softenHeatmapDomCells() {
+    if (_patchingHeatmapDom) return;
     const wrap = document.getElementById('heatmapContainer');
     if (!wrap) return;
+    _patchingHeatmapDom = true;
+    try {
     const dark = typeof isDarkMode === 'function' && isDarkMode();
+    // 時間帯軸の見出しセルが「朝」「昼」等の単体表記の場合は下に (5-10) 等の時間レンジを2段表示で補完
+    wrap.querySelectorAll('th, td').forEach(cell => {
+      if (cell.querySelector('.hm-tod-range-sub')) return;
+      if (cell.children && cell.children.length > 0) return;
+      const rawTxt = String(cell.textContent || '').trim();
+      const rangeSub = HM_TOD_RANGE_SUB_MAP[rawTxt];
+      if (!rangeSub) return;
+      cell.textContent = '';
+      const mainSpan = document.createElement('span');
+      mainSpan.className = 'block leading-tight';
+      mainSpan.textContent = rawTxt;
+      const subSpan = document.createElement('span');
+      subSpan.className = 'hm-tod-range-sub block text-[9.5px] font-medium opacity-75 font-mono leading-tight mt-0.5';
+      subSpan.textContent = rangeSub;
+      cell.appendChild(mainSpan);
+      cell.appendChild(subSpan);
+    });
+
     wrap.querySelectorAll('[style*="background"]').forEach(el => {
       const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
       if (!parsed) return;
@@ -6351,6 +6381,9 @@ function clearAllSetlistTypeOptions() {
         }
       }
     });
+    } finally {
+      _patchingHeatmapDom = false;
+    }
   }
 
   function ensureHeatmapObserver() {

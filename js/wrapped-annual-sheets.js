@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v234)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v235)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -16,13 +16,13 @@
   const YOUTUBE_THUMB_MAX_ITEMS = 16;
   const DOW_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
   const DOW_MON_FIRST = ['月', '火', '水', '木', '金', '土', '日'];
-  // 総合（1P目）の配信グラフ（月別 配信回数・配信時間）と完全一致する5時間帯区分（朝5-9 / 昼10-15 / 夕方16-18 / 夜19-23 / 深夜0-4）
+  // 総合（1P目）の配信グラフ（月別 配信回数・配信時間）と一致する5時間帯区分と時間レンジ表記
   const TIME_BANDS = [
-    { key: '朝',   label: '朝',   from: 5,  to: 10 },
-    { key: '昼',   label: '昼',   from: 10, to: 16 },
-    { key: '夕方', label: '夕方', from: 16, to: 19 },
-    { key: '夜',   label: '夜',   from: 19, to: 24 },
-    { key: '深夜', label: '深夜', from: 0,  to: 5  }
+    { key: '朝',   label: '朝',   rangeText: '(5-10)',  from: 5,  to: 10 },
+    { key: '昼',   label: '昼',   rangeText: '(10-16)', from: 10, to: 16 },
+    { key: '夕方', label: '夕方', rangeText: '(16-19)', from: 16, to: 19 },
+    { key: '夜',   label: '夜',   rangeText: '(19-24)', from: 19, to: 24 },
+    { key: '深夜', label: '深夜', rangeText: '(0-5)',   from: 0,  to: 5  }
   ];
 
   // 全タブ・全8シートで色相・明度・彩度を完全統一したマスターソフトパレット（Light＝ソフトパステル、Dark＝落ち着いた中彩度）
@@ -2535,7 +2535,7 @@
     const headH = drawSectionHeader(ctx, x, y, w, '時間帯 × 曜日', '配信枠数', '', pal, isDark);
     const topY = y + headH + 3;
     const availH = Math.max(40, h - headH - 4);
-    const labelW = 28;
+    const labelW = 31;
     const sumW = 28;
     const colHeaderH = 13.5;
     const cellW = (w - labelW - sumW) / 7;
@@ -2548,13 +2548,13 @@
     ctx.save();
     DOW_MON_FIRST.forEach((dLbl, c) => {
       const cx = x + labelW + c * cellW + cellW / 2;
-      ctx.font = '700 7.3px "Noto Sans JP", sans-serif';
+      ctx.font = '700 7.3px "Inter", "Noto Sans JP", sans-serif';
       ctx.fillStyle = c === 5 ? '#0284c7' : (c === 6 ? '#e11d48' : pal.textMuted);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(dLbl, cx, topY + colHeaderH / 2);
     });
-    ctx.font = '700 7.0px "Noto Sans JP", sans-serif';
+    ctx.font = '700 7.0px "Inter", "Noto Sans JP", sans-serif';
     ctx.fillStyle = pal.textMuted;
     ctx.textAlign = 'right';
     ctx.fillText('計', x + w - 2, topY + colHeaderH / 2);
@@ -2563,11 +2563,21 @@
       const ry = topY + colHeaderH + r * cellH;
       const midY = ry + cellH / 2;
 
-      ctx.font = '700 7.3px "Inter", "Noto Sans JP", sans-serif';
-      ctx.fillStyle = pal.textMuted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(tb.label, x + 1.0, midY);
+      if (tb.rangeText && cellH >= 18) {
+        ctx.font = '700 7.3px "Inter", "Noto Sans JP", sans-serif';
+        ctx.fillStyle = pal.textMuted;
+        ctx.fillText(tb.label, x + 0.5, midY - 4.3);
+
+        ctx.font = '500 5.9px "Inter", "Noto Sans JP", sans-serif';
+        ctx.fillStyle = isDark ? '#94a3b8' : '#718096';
+        ctx.fillText(tb.rangeText, x + 0.5, midY + 4.5);
+      } else {
+        ctx.font = '700 7.3px "Inter", "Noto Sans JP", sans-serif';
+        ctx.fillStyle = pal.textMuted;
+        ctx.fillText(tb.label, x + 0.5, midY);
+      }
 
       let rowSum = 0;
       for (let c = 0; c < 7; c++) {
@@ -5052,11 +5062,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v234AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v235AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v234AnnualHooked = true;
+      wrapped.__v235AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5160,7 +5170,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し (v234)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し (v235)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5424,7 +5434,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：下部余白を活用したタイトル自動折り返し描画 (v234)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：下部余白を活用したタイトル自動折り返し描画 (v235)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
