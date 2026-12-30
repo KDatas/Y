@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v227)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v228)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -25,27 +25,35 @@
     { label: '20-24', from: 20, to: 24 }
   ];
 
-  // 各タブ（動画・配信・セットリスト・イベント・リリース・Youtube）と完全統一したソフトクリア配色
+  // 全タブ・全8シートで色相・明度・彩度を完全統一したマスターソフトパレット（Light＝ソフトパステル、Dark＝落ち着いた中彩度）
   const ORIG_BAR_COLORS = {
-    utawaku:      '#9c54de',   // 歌枠 / Solo / LIVE(solo)（タブと統一したクリアパープル）
-    karaoke:      '#df9e48',   // カラオケ / 備考（タブと統一したアンバー）
-    collabBlue:   '#73a5e2',   // Collab / LIVE(Comp) / Full関連 / Youtube（タブと統一したソフトブルー）
-    origCoral:    '#e35d73',   // Original（タブと統一したコーラルレッド）
-    liveAction:   '#4d9e78',   // Live Action（蛍光感を抑えた落ち着いたセージグリーン）
-    liveActionDk: '#5ab088',   // Live Action (Dark)
-    vocaloid:     '#e36ab5',   // Vocaloid（他項目と明度を揃えたクリアなピンク）
-    vocaloidDk:   '#ee78bf',   // Vocaloid (Dark)
-    liveGuest:    '#4d9e78',   // LIVE(Guest)（落ち着いたグリーン）
-    shortOnly:    '#a452e0',   // Shortのみ（動画タブと統一したパープル）
-    shortFullRel: '#76a4e3',   // Full関連（動画タブと統一したブルー）
-    shortXOnly:   '#d4924a',   // Xのみ投稿・集計外（紫・水色と明確に見分けられる落ち着いたアンバー）
-    shortXOnlyDk: '#e2a45b',   // Xのみ投稿・集計外 (Dark)
-    release:      '#b565c8'    // Release
+    utawaku:        '#a47ce0',   // 歌枠 / Solo / Shortのみ (Light)
+    utawakuDk:      '#986ed6',   // 歌枠 / Solo / Shortのみ (Dark)
+    karaoke:        '#e6b368',   // カラオケ / リリイベ / 備考 (Light)
+    karaokeDk:      '#d6a052',   // カラオケ / リリイベ / 備考 (Dark)
+    collabBlue:     '#799fe0',   // Collab / LIVE(Comp) / 特典会 / Full関連 / Youtube (Light)
+    collabBlueDk:   '#678ed2',   // Collab / LIVE(Comp) / 特典会 / Full関連 / Youtube (Dark)
+    origCoral:      '#e27b90',   // Original / LIVE(solo) / Live (Light)
+    origCoralDk:    '#d46880',   // Original / LIVE(solo) / Live (Dark)
+    liveAction:     '#6fb894',   // Live Action / LIVE(Guest) / 雑談 (Light)
+    liveActionDk:   '#55a37e',   // Live Action / LIVE(Guest) / 雑談 (Dark)
+    vocaloid:       '#e282b8',   // Vocaloid / ツアー (Light)
+    vocaloidDk:     '#d470aa',   // Vocaloid / ツアー (Dark)
+    liveGuest:      '#6fb894',   // LIVE(Guest) (Light)
+    liveGuestDk:    '#55a37e',   // LIVE(Guest) (Dark)
+    shortOnly:      '#a47ce0',   // Shortのみ (Light)
+    shortOnlyDk:    '#986ed6',   // Shortのみ (Dark)
+    shortFullRel:   '#799fe0',   // Full関連 (Light)
+    shortFullRelDk: '#678ed2',   // Full関連 (Dark)
+    shortXOnly:     '#dfa25f',   // Xのみ投稿・集計外 (Light)
+    shortXOnlyDk:   '#d49854',   // Xのみ投稿・集計外 (Dark)
+    release:        '#be88ca',   // Release (Light)
+    releaseDk:      '#ae76bc'    // Release (Dark)
   };
 
-  // 枠の長さ（短め → 長め）：7区分（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）固定カラー（ライトは明るめソフトトーン、ダークは高視認トーン）
-  const DURATION_STOPS_LIGHT = ['#74cef2', '#5b9ae8', '#58bc8a', '#9fd268', '#f0c44e', '#ee8b52', '#e55f73'];
-  const DURATION_STOPS_DARK  = ['#76d2f8', '#468ce6', '#35ad73', '#98d158', '#f4c342', '#ef8242', '#e24864'];
+  // 枠の長さ（短め → 長め）：7区分（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）彩度を抑えて目に優しいソフトグラデーション
+  const DURATION_STOPS_LIGHT = ['#8bc3da', '#769bcb', '#6eb090', '#9ec082', '#dbbd78', '#d89872', '#d47685'];
+  const DURATION_STOPS_DARK  = ['#75aec6', '#5f87ba', '#549979', '#86aa6a', '#c6a862', '#c4845e', '#c06474'];
 
   function resolveCanonicalDurationBucketColor(minSecVal, isDark) {
     const stops = isDark ? DURATION_STOPS_DARK : DURATION_STOPS_LIGHT;
@@ -267,7 +275,7 @@
     liveActionDark: ORIG_BAR_COLORS.liveActionDk
   };
 
-  // main.js 初回描画および wrapped.js（総合1P目）描画より前に Live Action の蛍光グリーンを落ち着いた緑へ統一
+  // main.js 初回描画および wrapped.js（総合1P目）描画より前に動画種別カラーを統一マスターパレットへ接続
   (function applyEarlyGlobalLiveActionCalmGreen() {
     if (typeof window.getFullTypeColor === 'function' && !window.getFullTypeColor.__v211CalmLiveAction) {
       const origFn = window.getFullTypeColor;
@@ -278,9 +286,9 @@
         if (/^(?:live\s*action|実写(?:動画|mv)?)$/i.test(k)) {
           return dark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
         }
-        if (/^solo$/i.test(k)) return dark ? '#a868e6' : ORIG_BAR_COLORS.utawaku;
-        if (/^collab$/i.test(k)) return dark ? '#7eb0ea' : ORIG_BAR_COLORS.collabBlue;
-        if (/^original$/i.test(k)) return dark ? '#eb6c82' : ORIG_BAR_COLORS.origCoral;
+        if (/^solo$/i.test(k)) return dark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
+        if (/^collab$/i.test(k)) return dark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue;
+        if (/^original$/i.test(k)) return dark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral;
         if (/^(?:vocaloid|ボカロ)$/i.test(k)) return dark ? ORIG_BAR_COLORS.vocaloidDk : ORIG_BAR_COLORS.vocaloid;
         return origFn.apply(this, arguments);
       };
@@ -300,109 +308,132 @@
     });
   })();
 
-  // 総合（1P目）のKPIラベル＆項目別アンダーバーと完全一致するソフトカラー
+  // 全シート共通のソフトKPIラベル＆アンダーバー色
   const KPI_LABEL_COLORS = {
-    purple: '#9e6bc8',
-    indigo: '#8a8bcc',
-    amber:  '#ca995f',
-    rose:   '#bc5d71',
-    violet: '#9270c6',
-    blue:   '#6380c2',
-    teal:   '#4d9e86'
+    purple: '#9c72ce',
+    indigo: '#8688cc',
+    amber:  '#cf9e5e',
+    rose:   '#cc6e82',
+    violet: '#9674ca',
+    blue:   '#6c8ec9',
+    teal:   '#5ca68e'
   };
 
-  const DEFAULT_EVENT_TYPE_COLORS = {
-    'ライブ': '#d65872',
-    'Live': '#d65872',
-    'ワンマン': '#b54968',
-    'ワンマンライブ': '#b54968',
-    'ツアー': '#cf6e98',
-    '対バン': '#d4744e',
-    'LIVE (Guest)': '#866bd1',
-    'ゲスト': '#866bd1',
-    'フェス': '#b565c4',
-    'リリイベ': '#db9646',
-    'リリースイベント': '#db9646',
-    'ファンミ': '#3fa87a',
-    'ファンミーティング': '#3fa87a',
-    'Online Live': '#3caac0',
-    'オンラインライブ': '#3caac0',
-    'オンライン': '#3caac0',
-    '特典会': '#5b82d4',
-    'お話会': '#5177c9',
-    'チェキ会': '#5177c9',
-    'その他': '#758499'
+  const DEFAULT_EVENT_TYPE_COLORS_LIGHT = {
+    'ライブ': '#e27b90',
+    'Live': '#e27b90',
+    'ワンマン': '#d66d83',
+    'ワンマンライブ': '#d66d83',
+    'ツアー': '#e282b8',
+    '対バン': '#e49670',
+    'LIVE (Guest)': '#6fb894',
+    'ゲスト': '#6fb894',
+    'フェス': '#a47ce0',
+    'リリイベ': '#e6b368',
+    'リリースイベント': '#e6b368',
+    'ファンミ': '#6ebbb4',
+    'ファンミーティング': '#6ebbb4',
+    'Online Live': '#72b8d6',
+    'オンラインライブ': '#72b8d6',
+    'オンライン': '#72b8d6',
+    '特典会': '#799fe0',
+    'お話会': '#8588de',
+    'チェキ会': '#8588de',
+    'その他': '#9aa8ba'
+  };
+
+  const DEFAULT_EVENT_TYPE_COLORS_DARK = {
+    'ライブ': '#d46880',
+    'Live': '#d46880',
+    'ワンマン': '#c65a72',
+    'ワンマンライブ': '#c65a72',
+    'ツアー': '#d470aa',
+    '対バン': '#d2825b',
+    'LIVE (Guest)': '#55a37e',
+    'ゲスト': '#55a37e',
+    'フェス': '#986ed6',
+    'リリイベ': '#d6a052',
+    'リリースイベント': '#d6a052',
+    'ファンミ': '#52a29b',
+    'ファンミーティング': '#52a29b',
+    'Online Live': '#5ba4c4',
+    'オンラインライブ': '#5ba4c4',
+    'オンライン': '#5ba4c4',
+    '特典会': '#678ed2',
+    'お話会': '#767ad0',
+    'チェキ会': '#767ad0',
+    'その他': '#8694a6'
   };
 
   const DEFAULT_STREAM_TAG_COLORS_LIGHT = {
-    '雑談': '#75ca9b',
-    '歌枠': '#f0bd68',
-    'カラオケ': '#e8a862',
-    '弾き語り': '#dfb468',
-    'ゲーム': '#7da3ee',
-    'コラボ': '#70c4e8',
-    '企画': '#ec7ea6',
-    '参加型企画': '#e694bc',
-    'マシュマロ': '#f4a6d4',
-    '別枠': '#9caab8',
-    '削除済': '#c2c9d4',
-    'モノパレ': '#9f86e4',
-    'カメラ': '#ef976c',
-    '実写': '#ef976c',
-    '凸待ち': '#b884ea',
-    '飲酒': '#c68cd2',
-    'スペース': '#6ec5be',
-    'Space': '#6ec5be',
-    '告知': '#8384e6',
-    'YoutubeLive': '#ea6864',
-    'YouTubeLive': '#ea6864',
-    'YouTube Live': '#ea6864',
-    '記念': '#eea464',
-    '同時視聴': '#86a0e4',
-    '作業': '#82c4ac',
-    'メン限': '#c69e7e',
-    'その他': '#9aa7ba'
+    '雑談': '#6fb894',
+    '歌枠': '#e6b368',
+    'カラオケ': '#dea45e',
+    '弾き語り': '#d6af64',
+    'ゲーム': '#799fe0',
+    'コラボ': '#72b8d6',
+    '企画': '#e47e9e',
+    '参加型企画': '#e282b8',
+    'マシュマロ': '#eca0ca',
+    '別枠': '#9aa8ba',
+    '削除済': '#bcc5d1',
+    'モノパレ': '#987ee0',
+    'カメラ': '#e49670',
+    '実写': '#e49670',
+    '凸待ち': '#a47ce0',
+    '飲酒': '#be88ca',
+    'スペース': '#6ebbb4',
+    'Space': '#6ebbb4',
+    '告知': '#8588de',
+    'YoutubeLive': '#e0726e',
+    'YouTubeLive': '#e0726e',
+    'YouTube Live': '#e0726e',
+    '記念': '#e6a262',
+    '同時視聴': '#829ce0',
+    '作業': '#7ec0a8',
+    'メン限': '#c29c7e',
+    'その他': '#9aa8ba'
   };
 
   const DEFAULT_STREAM_TAG_COLORS_DARK = {
-    '雑談': '#4ea680',
-    '歌枠': '#e2a850',
-    'カラオケ': '#d4904c',
-    '弾き語り': '#c89c50',
-    'ゲーム': '#668ee0',
-    'コラボ': '#5ab2d8',
-    '企画': '#e26ba4',
-    '参加型企画': '#d67ea8',
-    'マシュマロ': '#ec98ca',
-    '別枠': '#8a98ab',
-    '削除済': '#a6b0bf',
-    'モノパレ': '#8c70d0',
-    'カメラ': '#dc8052',
-    '実写': '#dc8052',
-    '凸待ち': '#a66edc',
-    '飲酒': '#b674c0',
-    'スペース': '#48a59e',
-    'Space': '#48a59e',
-    '告知': '#7474d8',
-    'YoutubeLive': '#e0524e',
-    'YouTubeLive': '#e0524e',
-    'YouTube Live': '#e0524e',
-    '記念': '#dc924e',
-    '同時視聴': '#708ad0',
-    '作業': '#64a38e',
-    'メン限': '#b08664',
-    'その他': '#7f8da1'
+    '雑談': '#55a37e',
+    '歌枠': '#d6a052',
+    'カラオケ': '#ca8c4a',
+    '弾き語り': '#c2984e',
+    'ゲーム': '#678ed2',
+    'コラボ': '#5ba4c4',
+    '企画': '#d86a96',
+    '参加型企画': '#d470aa',
+    'マシュマロ': '#dc8eba',
+    '別枠': '#8694a6',
+    '削除済': '#a2acb9',
+    'モノパレ': '#8a6ece',
+    'カメラ': '#d2825b',
+    '実写': '#d2825b',
+    '凸待ち': '#986ed6',
+    '飲酒': '#ae76bc',
+    'スペース': '#52a29b',
+    'Space': '#52a29b',
+    '告知': '#767ad0',
+    'YoutubeLive': '#d45c58',
+    'YouTubeLive': '#d45c58',
+    'YouTube Live': '#d45c58',
+    '記念': '#d4904c',
+    '同時視聴': '#6e88cc',
+    '作業': '#62a08b',
+    'メン限': '#ac8464',
+    'その他': '#7e8ca0'
   };
 
   const SHEET_DEFS = [
-    { key: 'overview',       index: 1, tabLabel: '総合',           bracketTitle: '',               fileSlug: '01_活動サマリー',   accent: '#9470dc' },
-    { key: 'streaming',      index: 2, tabLabel: '配信',           bracketTitle: '配信',           fileSlug: '02_配信',           accent: '#9872de' },
-    { key: 'singing_stream', index: 3, tabLabel: '歌枠・カラオケ', bracketTitle: '歌枠・カラオケ', fileSlug: '03_歌枠・カラオケ', accent: '#9470dc' },
-    { key: 'singing_live',   index: 4, tabLabel: 'ライブ',         bracketTitle: 'ライブ',         fileSlug: '04_ライブ',         accent: '#7c3aed' },
-    { key: 'event',          index: 5, tabLabel: 'イベント',       bracketTitle: 'イベント',       fileSlug: '05_イベント',       accent: '#d65872' },
-    { key: 'full',           index: 6, tabLabel: 'Full',           bracketTitle: 'Full動画',       fileSlug: '06_Full動画',       accent: '#9470dc' },
-    { key: 'short',          index: 7, tabLabel: 'Short',          bracketTitle: 'Short動画',      fileSlug: '07_Short動画',      accent: '#5b84d4' },
-    { key: 'other',          index: 8, tabLabel: 'その他',         bracketTitle: 'その他',         fileSlug: '08_その他',         accent: '#b870c8' }
+    { key: 'overview',       index: 1, tabLabel: '総合',           bracketTitle: '',               fileSlug: '01_活動サマリー',   accent: '#9c74d8' },
+    { key: 'streaming',      index: 2, tabLabel: '配信',           bracketTitle: '配信',           fileSlug: '02_配信',           accent: '#9c74d8' },
+    { key: 'singing_stream', index: 3, tabLabel: '歌枠・カラオケ', bracketTitle: '歌枠・カラオケ', fileSlug: '03_歌枠・カラオケ', accent: '#9c74d8' },
+    { key: 'singing_live',   index: 4, tabLabel: 'ライブ',         bracketTitle: 'ライブ',         fileSlug: '04_ライブ',         accent: '#d87288' },
+    { key: 'event',          index: 5, tabLabel: 'イベント',       bracketTitle: 'イベント',       fileSlug: '05_イベント',       accent: '#d87288' },
+    { key: 'full',           index: 6, tabLabel: 'Full',           bracketTitle: 'Full動画',       fileSlug: '06_Full動画',       accent: '#9c74d8' },
+    { key: 'short',          index: 7, tabLabel: 'Short',          bracketTitle: 'Short動画',      fileSlug: '07_Short動画',      accent: '#7298d8' },
+    { key: 'other',          index: 8, tabLabel: 'その他',         bracketTitle: 'その他',         fileSlug: '08_その他',         accent: '#b680c4' }
   ];
 
   const FALLBACK_PALETTES = {
@@ -510,18 +541,26 @@
     return String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
-  function resolveEventColor(tp) {
+  function resolveEventColor(tp, isDarkOpt) {
+    const dark = typeof isDarkOpt === 'boolean' ? isDarkOpt : isCurrentThemeDark();
     const key = cleanOneLine(tp || 'Live') || 'Live';
     if (typeof getEventTypeColor === 'function') {
-      const c = getEventTypeColor(key);
+      const c = getEventTypeColor(key, dark);
       if (c) return c;
     }
-    if (DEFAULT_EVENT_TYPE_COLORS[key]) return DEFAULT_EVENT_TYPE_COLORS[key];
-    if (/リリイベ|リリース/i.test(key)) return '#db9646';
-    if (/特典会|お話会|チェキ/i.test(key)) return '#5b82d4';
-    if (/ファンミ/i.test(key)) return '#3fa87a';
-    if (/online|オンライン/i.test(key)) return '#3caac0';
-    return '#d65872';
+    const tbl = dark ? DEFAULT_EVENT_TYPE_COLORS_DARK : DEFAULT_EVENT_TYPE_COLORS_LIGHT;
+    if (tbl[key]) return tbl[key];
+    if (/リリイベ|リリース/i.test(key)) return tbl['リリイベ'];
+    if (/お話会|お話し会|チェキ|サイン/i.test(key)) return tbl['お話会'];
+    if (/特典会/i.test(key)) return tbl['特典会'];
+    if (/ファンミ/i.test(key)) return tbl['ファンミ'];
+    if (/online|オンライン/i.test(key)) return tbl['Online Live'];
+    if (/guest|ゲスト/i.test(key)) return tbl['LIVE (Guest)'];
+    if (/ワンマン/i.test(key)) return tbl['ワンマン'];
+    if (/ツアー/i.test(key)) return tbl['ツアー'];
+    if (/対バン/i.test(key)) return tbl['対バン'];
+    if (/フェス/i.test(key)) return tbl['フェス'];
+    return tbl['Live'];
   }
 
   function resolveStreamTagColor(tag, isDarkOpt) {
@@ -535,7 +574,7 @@
     if (tbl[key]) return tbl[key];
     const pool = dark
       ? ['#4f9da6', '#d18b4b', '#7378cf', '#cc6892', '#6ba368', '#4e8ec4', '#b870b5', '#c4795b']
-      : ['#74bcc4', '#eab06e', '#9296e6', '#e48ab2', '#88c686', '#78b0e2', '#cf92cc', '#dfa082'];
+      : ['#74b8c2', '#e4ac6c', '#9094de', '#e088ae', '#84be84', '#78ace0', '#c88ec6', '#dc9c80'];
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
     return pool[h % pool.length];
@@ -546,9 +585,9 @@
     if (/^(?:live\s*action|実写(?:動画|mv)?)$/i.test(k)) {
       return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
     }
-    if (/^solo$/i.test(k)) return isDark ? '#a868e6' : ORIG_BAR_COLORS.utawaku;
-    if (/^collab$/i.test(k)) return isDark ? '#7eb0ea' : ORIG_BAR_COLORS.collabBlue;
-    if (/^original$/i.test(k)) return isDark ? '#eb6c82' : ORIG_BAR_COLORS.origCoral;
+    if (/^solo$/i.test(k)) return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
+    if (/^collab$/i.test(k)) return isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue;
+    if (/^original$/i.test(k)) return isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral;
     if (/^(?:vocaloid|ボカロ)$/i.test(k)) {
       return isDark ? ORIG_BAR_COLORS.vocaloidDk : ORIG_BAR_COLORS.vocaloid;
     }
@@ -559,47 +598,31 @@
         return (!isDark && typeof getThemeDisplayColor === 'function') ? getThemeDisplayColor(c) : c;
       }
     }
-    return ORIG_BAR_COLORS.karaoke;
+    return isDark ? ORIG_BAR_COLORS.karaokeDk : ORIG_BAR_COLORS.karaoke;
   }
 
   function resolveTabSyncedSetlistBucketColor(bkt, isDark) {
-    const queryMap = {
-      '歌枠': '歌枠',
-      'カラオケ': 'カラオケ',
-      'LIVE(solo)': 'LIVE (solo)',
-      'LIVE(Comp)': 'LIVE (Comp)',
-      'LIVE(Guest)': 'LIVE (Guest)'
-    };
-    const qKey = queryMap[bkt] || bkt;
-    if (typeof getSetlistTypeColor === 'function') {
-      const raw = getSetlistTypeColor(qKey);
-      if (raw) {
-        if (/guest/i.test(qKey) && /^#(?:10b981|34d399|059669|48e9b3|4ce7b2)$/i.test(String(raw).trim())) {
-          return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveGuest;
-        }
-        return (!isDark && typeof getThemeDisplayColor === 'function') ? getThemeDisplayColor(raw) : raw;
-      }
-    }
-    if (bkt === 'カラオケ') return ORIG_BAR_COLORS.karaoke;
-    if (bkt === 'LIVE(Comp)') return isDark ? '#7eb0ea' : ORIG_BAR_COLORS.collabBlue;
-    if (bkt === 'LIVE(Guest)') return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveGuest;
-    return isDark ? '#a868e6' : ORIG_BAR_COLORS.utawaku;
+    if (bkt === 'カラオケ') return isDark ? ORIG_BAR_COLORS.karaokeDk : ORIG_BAR_COLORS.karaoke;
+    if (bkt === 'LIVE(solo)' || /^solo$/i.test(bkt)) return isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral;
+    if (bkt === 'LIVE(Comp)' || /^comp$/i.test(bkt)) return isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue;
+    if (bkt === 'LIVE(Guest)' || /^guest$/i.test(bkt)) return isDark ? ORIG_BAR_COLORS.liveGuestDk : ORIG_BAR_COLORS.liveGuest;
+    return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
   }
 
-  function resolveTabSyncedReleaseColor(tp) {
-    if (typeof getReleaseTypeColor === 'function') {
-      const c = getReleaseTypeColor(tp);
-      if (c) return typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(c) : c;
-    }
-    return ORIG_BAR_COLORS.release;
+  function resolveTabSyncedReleaseColor(tp, isDark = false) {
+    const k = cleanOneLine(tp || '');
+    if (/single/i.test(k)) return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
+    if (/ep|mini/i.test(k)) return isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral;
+    return isDark ? ORIG_BAR_COLORS.releaseDk : ORIG_BAR_COLORS.release;
   }
 
-  function resolveTabSyncedYoutubeChColor(ch, idx = 0) {
-    if (typeof getYoutubeChannelColor === 'function') {
-      const c = getYoutubeChannelColor(ch);
-      if (c) return typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(c) : c;
-    }
-    const fb = [ORIG_BAR_COLORS.collabBlue, '#52a382', '#9c54de', '#d65872'];
+  function resolveTabSyncedYoutubeChColor(ch, idx = 0, isDark = false) {
+    const k = cleanOneLine(ch || '');
+    if (/モノパレ/.test(k)) return isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku;
+    if (/外部|コラボ|ゲスト/.test(k)) return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
+    const fbLight = [ORIG_BAR_COLORS.collabBlue, '#72b8d6', ORIG_BAR_COLORS.utawaku, ORIG_BAR_COLORS.origCoral];
+    const fbDark  = [ORIG_BAR_COLORS.collabBlueDk, '#5ba4c4', ORIG_BAR_COLORS.utawakuDk, ORIG_BAR_COLORS.origCoralDk];
+    const fb = isDark ? fbDark : fbLight;
     return fb[idx % fb.length];
   }
 
@@ -3300,7 +3323,7 @@
         fixedThumbH: refThumbH,
         minRowH: Math.max(20, Math.floor(effShortRowH) - 1),
         maxRowH: Math.max(longRowH + 8, Math.ceil(effShortRowH) + 1),
-        accentHex: ORIG_BAR_COLORS.utawaku
+        accentHex: isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku
       },
       pal,
       isDark
@@ -3324,7 +3347,7 @@
       withThumb: true,
       fixedThumbH: refThumbH,
       maxRowH: longRowH,
-      accentHex: '#5584d4'
+      accentHex: isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue
     }, pal, isDark);
 
     drawGridDividerLine(ctx, padX + bW1 + colGap / 2, botY, padX + bW1 + colGap / 2, botY + botH, pal);
@@ -3460,9 +3483,9 @@
       ctx.clip();
 
       // 1) ベース網掛け（白背景・ダーク背景からくっきり浮き立つ種別ソフトティント）
-      ctx.fillStyle = isDark ? '#1a1830' : '#f3f2f9';
+      ctx.fillStyle = isDark ? '#1b192e' : '#f1eff6';
       ctx.fillRect(cx, cy, colW, hdrH);
-      ctx.fillStyle = hexToRgbaSafe(bCol, isDark ? 0.22 : 0.14);
+      ctx.fillStyle = hexToRgbaSafe(bCol, isDark ? 0.20 : 0.12);
       ctx.fillRect(cx, cy, colW, hdrH);
 
       // 2) 微細斜線ハッチング（文字の可読性を損なわない上品な45度ハッチング）
@@ -3712,7 +3735,7 @@
       twoLine: false,
       maxRowH: 21,
       minRowH: sessCols >= 5 ? 11.8 : 13.4,
-      accentHex: ORIG_BAR_COLORS.utawaku,
+      accentHex: isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku,
       emptyText: 'この年の歌枠・カラオケ記録はありません'
     }, pal, isDark);
   }
@@ -3819,7 +3842,7 @@
       },
       {
         label: 'LIVE公演',
-        color: '#b54968',
+        color: KPI_LABEL_COLORS.rose,
         parts: [{ num: String(liveCnt), unit: '公演' }]
       },
       {
@@ -3844,11 +3867,11 @@
     const evDonut = ev.typeRanked.map(t => ({
       label: t.name,
       value: t.count,
-      color: resolveEventColor(t.name)
+      color: resolveEventColor(t.name, isDark)
     }));
     const evBarSeries = ev.typeRanked.map(t => ({
       label: t.name,
-      color: resolveEventColor(t.name),
+      color: resolveEventColor(t.name, isDark),
       values: ev.monthlyByType[t.name] || Array(12).fill(0)
     }));
 
@@ -3873,8 +3896,8 @@
     drawDonutBreakdown(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, '種別内訳', `全${ev.count}回`, evDonut, '全公演', `${ev.count}回`, pal, isDark);
 
     drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '共演活動者 TOP', `${ev.collabRanked.length}名`, ev.collabRanked.slice(0, 5).map(c => ({
-      label: c.name, value: c.count, valueText: `${c.count}回`, color: '#d65872'
-    })), { accentHex: '#d65872', compact: true, emptyText: '単独公演・特典会のみ' }, pal, isDark);
+      label: c.name, value: c.count, valueText: `${c.count}回`, color: isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral
+    })), { accentHex: isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral, compact: true, emptyText: '単独公演・特典会のみ' }, pal, isDark);
 
     drawGridDividerLine(ctx, padX + tW1 + colGap / 2, bodyTop, padX + tW1 + colGap / 2, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX + tW1 + tW2 + colGap * 1.5, bodyTop, padX + tW1 + tW2 + colGap * 1.5, bodyTop + topH, pal);
@@ -3884,7 +3907,7 @@
     const evListItems = ev.items.map(e => ({
       date: e.dateDisp,
       badge: e.type,
-      color: resolveEventColor(e.type),
+      color: resolveEventColor(e.type, isDark),
       title: e.title,
       sub: [
         e.partners.length ? `共演:${e.partners.join(', ')}` : '',
@@ -3894,7 +3917,7 @@
       thumbSrc: e.thumbSrc,
       thumbPos: e.thumbPos
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, 'イベント一覧', `全${ev.count}件`, evListItems, { cols, withThumb: true, accentHex: '#d65872' }, pal, isDark);
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, 'イベント一覧', `全${ev.count}件`, evListItems, { cols, withThumb: true, accentHex: isDark ? ORIG_BAR_COLORS.origCoralDk : ORIG_BAR_COLORS.origCoral }, pal, isDark);
   }
 
   function renderFullVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark) {
@@ -3981,10 +4004,10 @@
       label: c.name,
       value: c.count,
       valueText: `${c.count}本`,
-      color: ORIG_BAR_COLORS.collabBlue
+      color: isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue
     }));
     drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, '共演ボーカル TOP', `${fv.collabRanked.length}名`, collabTopRows, {
-      accentHex: ORIG_BAR_COLORS.collabBlue,
+      accentHex: isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue,
       compact: true,
       emptyText: 'コラボ歌唱動画はありません'
     }, pal, isDark);
@@ -4021,7 +4044,7 @@
       minRowH: showFullThumbs ? (fv.count > 45 ? 23.0 : 25.0) : 13.5,
       dotLegend: fullDotLegend,
       neverTruncateRight: true,
-      accentHex: ORIG_BAR_COLORS.utawaku
+      accentHex: isDark ? ORIG_BAR_COLORS.utawakuDk : ORIG_BAR_COLORS.utawaku
     }, pal, isDark);
   }
 
@@ -4048,7 +4071,7 @@
       },
       {
         label: 'Full関連',
-        color: '#4e8ec4',
+        color: KPI_LABEL_COLORS.blue,
         parts: [{ num: String(sv.fullRelCount), unit: '本' }]
       },
       {
@@ -4060,8 +4083,8 @@
     const { bodyTop, bodyH } = applyAdaptiveKpiFrame(ctx, frame, kpis, pal, isDark);
 
     const colGap = 16;
-    const colShortOnly = isDark ? '#b064e8' : ORIG_BAR_COLORS.shortOnly;
-    const colFullRel = isDark ? '#82aee8' : ORIG_BAR_COLORS.shortFullRel;
+    const colShortOnly = isDark ? ORIG_BAR_COLORS.shortOnlyDk : ORIG_BAR_COLORS.shortOnly;
+    const colFullRel = isDark ? ORIG_BAR_COLORS.shortFullRelDk : ORIG_BAR_COLORS.shortFullRel;
     const colXExcl = isDark ? ORIG_BAR_COLORS.shortXOnlyDk : ORIG_BAR_COLORS.shortXOnly;
 
     const svDonut = [
@@ -4151,7 +4174,7 @@
     const kpis = [
       {
         label: 'Release',
-        color: '#b870c8',
+        color: isDark ? ORIG_BAR_COLORS.releaseDk : ORIG_BAR_COLORS.release,
         parts: [{ num: String(ot.releaseCount), unit: '作' }],
         sub1: ot.relTypeRanked.map(r => `${r.name} ${r.count}`).join(' / ')
       },
@@ -4178,8 +4201,8 @@
     const colGap = 16;
     // 棒グラフからは備考を除外し、Release と Youtube の月別推移のみを描画（円グラフも廃止）
     const otBarSeries = [
-      { label: 'Release', color: ORIG_BAR_COLORS.release,    values: ot.relMonthly },
-      { label: 'Youtube', color: ORIG_BAR_COLORS.collabBlue, values: ot.ytMonthly }
+      { label: 'Release', color: isDark ? ORIG_BAR_COLORS.releaseDk : ORIG_BAR_COLORS.release,       values: ot.relMonthly },
+      { label: 'Youtube', color: isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue, values: ot.ytMonthly }
     ];
 
     const topH = Math.round(bodyH * 0.34);
@@ -4202,14 +4225,14 @@
 
     const recTopItems = ot.records.map(r => ({
       date: r.dateDisp,
-      dotColor: ORIG_BAR_COLORS.karaoke,
+      dotColor: isDark ? ORIG_BAR_COLORS.karaokeDk : ORIG_BAR_COLORS.karaoke,
       title: r.title,
       rightText: r.note
     }));
     drawMultiColumnItemGrid(ctx, { x: padX + leftW + colGap, y: bodyTop, w: rightW, h: topH }, '記念・備考', `全${ot.recordCount}件`, recTopItems, {
       cols: ot.recordCount >= 6 ? 2 : 1,
       maxRowH: 24,
-      accentHex: '#d4864a',
+      accentHex: isDark ? ORIG_BAR_COLORS.karaokeDk : ORIG_BAR_COLORS.karaoke,
       emptyText: 'この年のRecord・備考はありません'
     }, pal, isDark);
 
@@ -4219,7 +4242,7 @@
     const relItems = ot.releases.map(r => ({
       date: r.dateDisp,
       badge: r.type,
-      color: resolveTabSyncedReleaseColor(r.type),
+      color: resolveTabSyncedReleaseColor(r.type, isDark),
       title: r.title,
       sub: r.tracksPreview.length > 1 ? `収録: ${r.tracksPreview.join(' / ')}` : [r.composer ? `Music:${r.composer}` : '', r.illustrator ? `Illust:${r.illustrator}` : ''].filter(Boolean).join(' · '),
       rightText: r.sungTrackCount !== r.allTrackCount ? `${r.sungTrackCount}曲(全${r.allTrackCount})` : `${r.sungTrackCount}曲`,
@@ -4230,14 +4253,14 @@
       cols: ot.releaseCount > 6 ? 2 : 1,
       withThumb: true,
       squareThumb: true,
-      accentHex: ORIG_BAR_COLORS.release,
+      accentHex: isDark ? ORIG_BAR_COLORS.releaseDk : ORIG_BAR_COLORS.release,
       emptyText: 'この年のReleaseはありません'
     }, pal, isDark);
 
     const ytItems = ot.youtubes.map((v, yIdx) => ({
       date: v.dateDisp,
       badge: v.channel,
-      color: resolveTabSyncedYoutubeChColor(v.channel, yIdx),
+      color: resolveTabSyncedYoutubeChColor(v.channel, yIdx, isDark),
       title: v.title,
       sub: v.partners.length ? `共演:${v.partners.join(', ')}` : '',
       rightText: v.kind !== '動画' ? v.kind : '',
@@ -4248,7 +4271,7 @@
     drawMultiColumnItemGrid(ctx, { x: padX + leftW + colGap, y: botY, w: rightW, h: botH }, 'Youtube一覧', `全${ot.youtubeCount}本`, ytItems, {
       cols: showYtThumbs ? (ot.youtubeCount > 8 ? 2 : 1) : (ot.youtubeCount > 14 ? 2 : 1),
       withThumb: showYtThumbs,
-      accentHex: '#4e8ec4',
+      accentHex: isDark ? ORIG_BAR_COLORS.collabBlueDk : ORIG_BAR_COLORS.collabBlue,
       emptyText: 'この年のYoutube動画記録はありません'
     }, pal, isDark);
 
@@ -4952,11 +4975,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v227AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v228AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v227AnnualHooked = true;
+      wrapped.__v228AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5059,7 +5082,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v227)
+  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v228)
   //     - 再帰ロック＆ネイティブdrawImage呼び出しにより書き出しボタン（コピー/JPG/PNG/PDF）のスタック溢れを完全解消
   //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、ハイライトの総数行を維持
   // -------------------------------------------------------------------------

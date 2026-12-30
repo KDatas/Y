@@ -2386,108 +2386,166 @@ function clearAllSetlistTypeOptions() {
 // - スタイル推移・スタイル比較から不要な「曜日別」を廃止
 // =========================================================================
 (function unifyDistinctEventAndStreamColorsAndCrispBars() {
-  const DISTINCT_EVENT_TYPE_COLORS = {
-    'ライブ': '#d65872',
-    'Live': '#d65872',
-    'ワンマン': '#b54968',
-    'ワンマンライブ': '#b54968',
-    'ツアー': '#cf6e98',
-    '対バン': '#d4744e',
-    'LIVE (Guest)': '#866bd1',
-    'ゲスト': '#866bd1',
-    'フェス': '#b565c4',
-    'リリイベ': '#db9646',
-    'リリースイベント': '#db9646',
-    'ファンミ': '#3fa87a',
-    'ファンミーティング': '#3fa87a',
-    'オンラインライブ': '#3caac0',
-    'Online Live': '#3caac0',
-    'オンライン': '#3caac0',
-    '特典会': '#5b82d4',
-    'お話会': '#5177c9',
-    'チェキ会': '#5177c9',
-    'その他': '#758499'
+  // 全タブ・全Resultシート共通の色相＆明度トーン体系（イベント・ライブ・歌枠・Full・Short・配信を同一色相・ソフトパステル明度で統一）
+  const DISTINCT_EVENT_TYPE_COLORS_LIGHT = {
+    'ライブ': '#e27b90',
+    'Live': '#e27b90',
+    'ワンマン': '#d66d83',
+    'ワンマンライブ': '#d66d83',
+    'ツアー': '#e282b8',
+    '対バン': '#e49670',
+    'LIVE (Guest)': '#6fb894',
+    'ゲスト': '#6fb894',
+    'フェス': '#a47ce0',
+    'リリイベ': '#e6b368',
+    'リリースイベント': '#e6b368',
+    'ファンミ': '#6ebbb4',
+    'ファンミーティング': '#6ebbb4',
+    'オンラインライブ': '#72b8d6',
+    'Online Live': '#72b8d6',
+    'オンライン': '#72b8d6',
+    '特典会': '#799fe0',
+    'お話会': '#8588de',
+    'チェキ会': '#8588de',
+    'その他': '#9aa8ba'
   };
 
-  // ライトモード用：暗さや蛍光感を排した明るく柔らかなパステル調の配信カテゴリ配色
+  const DISTINCT_EVENT_TYPE_COLORS_DARK = {
+    'ライブ': '#d46880',
+    'Live': '#d46880',
+    'ワンマン': '#c65a72',
+    'ワンマンライブ': '#c65a72',
+    'ツアー': '#d470aa',
+    '対バン': '#d2825b',
+    'LIVE (Guest)': '#55a37e',
+    'ゲスト': '#55a37e',
+    'フェス': '#986ed6',
+    'リリイベ': '#d6a052',
+    'リリースイベント': '#d6a052',
+    'ファンミ': '#52a29b',
+    'ファンミーティング': '#52a29b',
+    'オンラインライブ': '#5ba4c4',
+    'Online Live': '#5ba4c4',
+    'オンライン': '#5ba4c4',
+    '特典会': '#678ed2',
+    'お話会': '#767ad0',
+    'チェキ会': '#767ad0',
+    'その他': '#8694a6'
+  };
+
+  const DISTINCT_EVENT_TYPE_COLORS = DISTINCT_EVENT_TYPE_COLORS_LIGHT;
+
+  // セットリスト（歌枠・カラオケ・ライブ）：イベント＆Full動画と色相・明度を完全統一（蛍光シアン #57dfe1 や強すぎる赤ピンクを解消）
+  const CALM_SETLIST_TYPE_COLORS_LIGHT = {
+    '歌枠': '#a47ce0',
+    'カラオケ': '#e6b368',
+    'LIVE (solo)': '#e27b90',
+    'LIVE(solo)': '#e27b90',
+    'solo': '#e27b90',
+    'LIVE (Comp)': '#799fe0',
+    'LIVE(Comp)': '#799fe0',
+    'Comp': '#799fe0',
+    'LIVE (Guest)': '#6fb894',
+    'LIVE(Guest)': '#6fb894',
+    'Guest': '#6fb894'
+  };
+
+  const CALM_SETLIST_TYPE_COLORS_DARK = {
+    '歌枠': '#986ed6',
+    'カラオケ': '#d6a052',
+    'LIVE (solo)': '#d46880',
+    'LIVE(solo)': '#d46880',
+    'solo': '#d46880',
+    'LIVE (Comp)': '#678ed2',
+    'LIVE(Comp)': '#678ed2',
+    'Comp': '#678ed2',
+    'LIVE (Guest)': '#55a37e',
+    'LIVE(Guest)': '#55a37e',
+    'Guest': '#55a37e'
+  };
+
+  // ライトモード用：他シートと色相・ソフトパステル明度を統一した配信カテゴリ配色
   const DISTINCT_STREAM_CAT_COLORS_LIGHT = {
-    '雑談': '#75ca9b',
-    '歌枠': '#f0bd68',
-    'カラオケ': '#e8a862',
-    '弾き語り': '#dfb468',
-    'ゲーム': '#7da3ee',
-    'コラボ': '#70c4e8',
-    '企画': '#ec7ea6',
-    '参加型企画': '#e694bc',
-    '別枠': '#9caab8',
-    'モノパレ': '#9f86e4',
-    'カメラ': '#ef976c',
-    '実写': '#ef976c',
-    '凸待ち': '#b884ea',
-    '飲酒': '#c68cd2',
-    'スペース': '#6ec5be',
-    'Space': '#6ec5be',
-    '告知': '#8384e6',
-    'YouTubeLive': '#ea6864',
-    'YouTube Live': '#ea6864',
-    '記念': '#eea464',
-    '同時視聴': '#86a0e4',
-    '作業': '#82c4ac',
-    'メン限': '#c69e7e',
-    'YoutubeLive': '#ea6864',
-    'マシュマロ': '#f4a6d4',
-    '削除済': '#c2c9d4',
-    'その他': '#9aa7ba'
+    '雑談': '#6fb894',
+    '歌枠': '#e6b368',
+    'カラオケ': '#dea45e',
+    '弾き語り': '#d6af64',
+    'ゲーム': '#799fe0',
+    'コラボ': '#72b8d6',
+    '企画': '#e47e9e',
+    '参加型企画': '#e282b8',
+    '別枠': '#9aa8ba',
+    'モノパレ': '#987ee0',
+    'カメラ': '#e49670',
+    '実写': '#e49670',
+    '凸待ち': '#a47ce0',
+    '飲酒': '#be88ca',
+    'スペース': '#6ebbb4',
+    'Space': '#6ebbb4',
+    '告知': '#8588de',
+    'YouTubeLive': '#e0726e',
+    'YouTube Live': '#e0726e',
+    '記念': '#e6a262',
+    '同時視聴': '#829ce0',
+    '作業': '#7ec0a8',
+    'メン限': '#c29c7e',
+    'YoutubeLive': '#e0726e',
+    'マシュマロ': '#eca0ca',
+    '削除済': '#bcc5d1',
+    'その他': '#9aa8ba'
   };
 
-  // ダークモード用：落ち着いた発色を維持しつつ「企画（ローズピンク）」と「YoutubeLive（スカーレット赤）」を明確に分離
+  // ダークモード用：落ち着いた発色を維持し「企画（ローズピンク）」と「YoutubeLive（ウォームレッド）」を明確に分離
   const DISTINCT_STREAM_CAT_COLORS_DARK = {
-    '雑談': '#4ea680',
-    '歌枠': '#e2a850',
-    'カラオケ': '#d4904c',
-    '弾き語り': '#c89c50',
-    'ゲーム': '#668ee0',
-    'コラボ': '#5ab2d8',
-    '企画': '#e26ba4',
-    '参加型企画': '#d67ea8',
-    '別枠': '#8a98ab',
-    'モノパレ': '#8c70d0',
-    'カメラ': '#dc8052',
-    '実写': '#dc8052',
-    '凸待ち': '#a66edc',
-    '飲酒': '#b674c0',
-    'スペース': '#48a59e',
-    'Space': '#48a59e',
-    '告知': '#7474d8',
-    'YouTubeLive': '#e0524e',
-    'YouTube Live': '#e0524e',
-    '記念': '#dc924e',
-    '同時視聴': '#708ad0',
-    '作業': '#64a38e',
-    'メン限': '#b08664',
-    'YoutubeLive': '#e0524e',
-    'マシュマロ': '#ec98ca',
-    '削除済': '#a6b0bf',
-    'その他': '#7f8da1'
+    '雑談': '#55a37e',
+    '歌枠': '#d6a052',
+    'カラオケ': '#ca8c4a',
+    '弾き語り': '#c2984e',
+    'ゲーム': '#678ed2',
+    'コラボ': '#5ba4c4',
+    '企画': '#d86a96',
+    '参加型企画': '#d470aa',
+    '別枠': '#8694a6',
+    'モノパレ': '#8a6ece',
+    'カメラ': '#d2825b',
+    '実写': '#d2825b',
+    '凸待ち': '#986ed6',
+    '飲酒': '#ae76bc',
+    'スペース': '#52a29b',
+    'Space': '#52a29b',
+    '告知': '#767ad0',
+    'YouTubeLive': '#d45c58',
+    'YouTube Live': '#d45c58',
+    '記念': '#d4904c',
+    '同時視聴': '#6e88cc',
+    '作業': '#62a08b',
+    'メン限': '#ac8464',
+    'YoutubeLive': '#d45c58',
+    'マシュマロ': '#dc8eba',
+    '削除済': '#a2acb9',
+    'その他': '#7e8ca0'
   };
 
   const DISTINCT_STREAM_CAT_COLORS = DISTINCT_STREAM_CAT_COLORS_LIGHT;
 
   function syncFixedStreamCatGlobalMap() {
+    const dark = typeof isDarkMode === 'function' && isDarkMode();
     if (typeof FIXED_STREAM_CAT_COLORS === 'object' && FIXED_STREAM_CAT_COLORS) {
-      const dark = typeof isDarkMode === 'function' && isDarkMode();
       Object.assign(FIXED_STREAM_CAT_COLORS, dark ? DISTINCT_STREAM_CAT_COLORS_DARK : DISTINCT_STREAM_CAT_COLORS_LIGHT);
+    }
+    if (typeof FIXED_EVENT_TYPE_COLORS === 'object' && FIXED_EVENT_TYPE_COLORS) {
+      Object.assign(FIXED_EVENT_TYPE_COLORS, dark ? DISTINCT_EVENT_TYPE_COLORS_DARK : DISTINCT_EVENT_TYPE_COLORS_LIGHT);
+    }
+    if (typeof FIXED_SETLIST_TYPE_COLORS === 'object' && FIXED_SETLIST_TYPE_COLORS) {
+      Object.assign(FIXED_SETLIST_TYPE_COLORS, dark ? CALM_SETLIST_TYPE_COLORS_DARK : CALM_SETLIST_TYPE_COLORS_LIGHT);
     }
   }
 
-  if (typeof FIXED_EVENT_TYPE_COLORS === 'object' && FIXED_EVENT_TYPE_COLORS) {
-    Object.assign(FIXED_EVENT_TYPE_COLORS, DISTINCT_EVENT_TYPE_COLORS);
-  }
   syncFixedStreamCatGlobalMap();
 
   const FALLBACK_DISTINCT_POOL_LIGHT = [
-    '#74bcc4', '#eab06e', '#9296e6', '#e48ab2', '#88c686',
-    '#78b0e2', '#cf92cc', '#dfa082', '#9aa8bc', '#aa92e2'
+    '#74b8c2', '#e4ac6c', '#9094de', '#e088ae', '#84be84',
+    '#78ace0', '#c88ec6', '#dc9c80', '#9aa8ba', '#a68ede'
   ];
   const FALLBACK_DISTINCT_POOL_DARK = [
     '#4f9da6', '#d18b4b', '#7378cf', '#cc6892', '#6ba368',
@@ -2496,32 +2554,35 @@ function clearAllSetlistTypeOptions() {
   const FALLBACK_DISTINCT_POOL = FALLBACK_DISTINCT_POOL_DARK;
 
   const CALM_FULL_VIDEO_COLORS = {
-    soloLight: '#9c54de',
-    soloDark:  '#a868e6',
-    collabLight: '#73a5e2',
-    collabDark:  '#7eb0ea',
-    origLight: '#e35d73',
-    origDark:  '#eb6c82',
-    liveActionLight: '#4d9e78',
-    liveActionDark:  '#5ab088',
-    vocaloidLight: '#e36ab5',
-    vocaloidDark:  '#ee78bf'
+    soloLight: '#a47ce0',
+    soloDark:  '#986ed6',
+    collabLight: '#799fe0',
+    collabDark:  '#678ed2',
+    origLight: '#e27b90',
+    origDark:  '#d46880',
+    liveActionLight: '#6fb894',
+    liveActionDark:  '#55a37e',
+    vocaloidLight: '#e282b8',
+    vocaloidDark:  '#d470aa'
   };
 
   const CALM_SHORT_CAT_COLORS = {
-    shortOnlyLight: '#a452e0',
-    shortOnlyDark:  '#b064e8',
-    fullRelLight:   '#76a4e3',
-    fullRelDark:    '#82aee8'
+    shortOnlyLight: '#a47ce0',
+    shortOnlyDark:  '#986ed6',
+    fullRelLight:   '#799fe0',
+    fullRelDark:    '#678ed2'
   };
 
-  // 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）：ライトモードは明るめソフトトーン、ダークモードは視認性の高いクリアトーン
-  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#74cef2', '#5b9ae8', '#58bc8a', '#9fd268', '#f0c44e', '#ee8b52', '#e55f73'];
-  const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#76d2f8', '#468ce6', '#35ad73', '#98d158', '#f4c342', '#ef8242', '#e24864'];
+  // 枠の長さ 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）：彩度を抑えて目に優しく落ち着いたソフトグラデーション
+  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#8bc3da', '#769bcb', '#6eb090', '#9ec082', '#dbbd78', '#d89872', '#d47685'];
+  const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#75aec6', '#5f87ba', '#549979', '#86aa6a', '#c6a862', '#c4845e', '#c06474'];
 
   const CURATED_HEX_SET = new Set(
     [
-      ...Object.values(DISTINCT_EVENT_TYPE_COLORS),
+      ...Object.values(DISTINCT_EVENT_TYPE_COLORS_LIGHT),
+      ...Object.values(DISTINCT_EVENT_TYPE_COLORS_DARK),
+      ...Object.values(CALM_SETLIST_TYPE_COLORS_LIGHT),
+      ...Object.values(CALM_SETLIST_TYPE_COLORS_DARK),
       ...Object.values(DISTINCT_STREAM_CAT_COLORS_LIGHT),
       ...Object.values(DISTINCT_STREAM_CAT_COLORS_DARK),
       ...Object.values(CALM_FULL_VIDEO_COLORS),
@@ -2669,6 +2730,20 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
+  function resolveCalmSetlistTypeHex(rawLabel, darkOpt) {
+    const dark = typeof darkOpt === 'boolean' ? darkOpt : (typeof isDarkMode === 'function' && isDarkMode());
+    const tbl = dark ? CALM_SETLIST_TYPE_COLORS_DARK : CALM_SETLIST_TYPE_COLORS_LIGHT;
+    const k = String(rawLabel || '').trim();
+    if (!k || /^\d{4}\s*年?$/.test(k)) return null;
+    if (tbl[k]) return tbl[k];
+    if (/歌枠/.test(k)) return tbl['歌枠'];
+    if (/カラオケ/.test(k)) return tbl['カラオケ'];
+    if (/live.*solo|^solo$/i.test(k)) return tbl['LIVE (solo)'];
+    if (/live.*comp|^comp$/i.test(k)) return tbl['LIVE (Comp)'];
+    if (/live.*guest|^guest$/i.test(k)) return tbl['LIVE (Guest)'];
+    return null;
+  }
+
   function isPlaceholderChartLabels(labelsList) {
     return (
       Array.isArray(labelsList) &&
@@ -2792,28 +2867,31 @@ function clearAllSetlistTypeOptions() {
     return pool[h % pool.length];
   }
 
-  function resolveDistinctEventTypeHex(type) {
+  function resolveDistinctEventTypeHex(type, darkOpt) {
+    const dark = typeof darkOpt === 'boolean' ? darkOpt : (typeof isDarkMode === 'function' && isDarkMode());
+    const tbl = dark ? DISTINCT_EVENT_TYPE_COLORS_DARK : DISTINCT_EVENT_TYPE_COLORS_LIGHT;
     const k = String(type || '').trim();
-    if (!k) return '#d65872';
-    if (DISTINCT_EVENT_TYPE_COLORS[k]) return DISTINCT_EVENT_TYPE_COLORS[k];
+    if (!k) return tbl['Live'];
+    if (tbl[k]) return tbl[k];
 
     const norm = k.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-    for (const [key, val] of Object.entries(DISTINCT_EVENT_TYPE_COLORS)) {
+    for (const [key, val] of Object.entries(tbl)) {
       if (key.normalize('NFKC').toLowerCase().replace(/\s+/g, '') === norm) return val;
     }
 
-    if (/オンライン|online|配信ライブ|無観客/i.test(k)) return '#3caac0';
-    if (/ファンミ|fan\s*meeting/i.test(k)) return '#3fa87a';
-    if (/リリイベ|リリース/i.test(k)) return '#db9646';
-    if (/特典会|お話会|お話し会|トーク会|チェキ|サイン|握手/i.test(k)) return '#5b82d4';
-    if (/guest|ゲスト|客演/i.test(k)) return '#866bd1';
-    if (/ワンマン|oneman/i.test(k)) return '#b54968';
-    if (/ツアー|tour/i.test(k)) return '#cf6e98';
-    if (/対バン|2man|3man|ツーマン|スリーマン/i.test(k)) return '#d4744e';
-    if (/フェス|fes/i.test(k)) return '#b565c4';
-    if (/ライブ|live/i.test(k)) return '#d65872';
-    if (/その他|other/i.test(k)) return '#758499';
-    return hashFallbackColor(norm);
+    if (/オンライン|online|配信ライブ|無観客/i.test(k)) return tbl['Online Live'];
+    if (/ファンミ|fan\s*meeting/i.test(k)) return tbl['ファンミ'];
+    if (/リリイベ|リリース/i.test(k)) return tbl['リリイベ'];
+    if (/お話会|お話し会|トーク会|チェキ|サイン|握手/i.test(k)) return tbl['お話会'];
+    if (/特典会/i.test(k)) return tbl['特典会'];
+    if (/guest|ゲスト|客演/i.test(k)) return tbl['LIVE (Guest)'];
+    if (/ワンマン|oneman/i.test(k)) return tbl['ワンマン'];
+    if (/ツアー|tour/i.test(k)) return tbl['ツアー'];
+    if (/対バン|2man|3man|ツーマン|スリーマン/i.test(k)) return tbl['対バン'];
+    if (/フェス|fes/i.test(k)) return tbl['フェス'];
+    if (/ライブ|live/i.test(k)) return tbl['Live'];
+    if (/その他|other/i.test(k)) return tbl['その他'];
+    return hashFallbackColor(norm, dark);
   }
 
   function resolveDistinctStreamCatHex(tag, darkOpt) {
@@ -2878,32 +2956,38 @@ function clearAllSetlistTypeOptions() {
     window.getShortCatColor = wrappedGetShortCol;
   }
 
-  if (typeof window.getSetlistTypeColor === 'function' && !window.getSetlistTypeColor.__v214CalmGuest) {
+  if (typeof window.getSetlistTypeColor === 'function' && !window.getSetlistTypeColor.__v228UnifiedSetlist) {
     const origGetSlCol = window.getSetlistTypeColor;
-    const wrappedGetSlCol = function (tp) {
-      const out = origGetSlCol.apply(this, arguments);
-      if (/guest/i.test(String(tp || '')) && /^#(?:10b981|34d399|059669|48e9b3|4ce7b2)$/i.test(String(out || '').trim())) {
-        const dark = typeof isDarkMode === 'function' && isDarkMode();
-        return dark ? CALM_FULL_VIDEO_COLORS.liveActionDark : CALM_FULL_VIDEO_COLORS.liveActionLight;
-      }
-      return out;
+    const wrappedGetSlCol = function (tp, darkOpt) {
+      const dark = typeof darkOpt === 'boolean' ? darkOpt : (typeof isDarkMode === 'function' && isDarkMode());
+      const hit = resolveCalmSetlistTypeHex(tp, dark);
+      return hit || origGetSlCol.apply(this, arguments);
     };
-    wrappedGetSlCol.__v214CalmGuest = true;
+    wrappedGetSlCol.__v228UnifiedSetlist = true;
     window.getSetlistTypeColor = wrappedGetSlCol;
   }
 
-  if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v227StreamThemeSync) {
+  if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v228UnifiedThemeSync) {
     const origToggleTheme = window.toggleThemeMode;
     const wrappedToggleTheme = function () {
       setTimeout(syncFixedStreamCatGlobalMap, 0);
       const res = origToggleTheme.apply(this, arguments);
       syncFixedStreamCatGlobalMap();
-      if (typeof window.renderStreamingSection === 'function' && typeof activeTab !== 'undefined' && activeTab === 'streaming') {
-        try { window.renderStreamingSection(); } catch (e) {}
+      const tabRenderMap = {
+        streaming: 'renderStreamingSection',
+        event: 'renderEventSection',
+        singing: 'renderSingingSection',
+        music: 'renderMusicSection',
+        overview: 'renderOverviewSection'
+      };
+      const curTab = typeof activeTab !== 'undefined' ? String(activeTab || '') : '';
+      const fnName = tabRenderMap[curTab];
+      if (fnName && typeof window[fnName] === 'function') {
+        try { window[fnName](); } catch (e) {}
       }
       return res;
     };
-    wrappedToggleTheme.__v227StreamThemeSync = true;
+    wrappedToggleTheme.__v228UnifiedThemeSync = true;
     window.toggleThemeMode = wrappedToggleTheme;
   }
 
@@ -3454,6 +3538,13 @@ function clearAllSetlistTypeOptions() {
               curArchMetric === 'short' &&
               datasets.some(ds => resolveCalmShortCatHex(ds && ds.label, darkNow)));
 
+          const isSetlistTypeChart =
+            canvasId === 'chartSetlistSessionsMonthly' ||
+            canvasId === 'chartSetlistMonthly' ||
+            ((canvasId === 'chartStyleYearlyTrend' || canvasId === 'chartStyleComparePair') &&
+              curArchMetric === 'songs' &&
+              datasets.some(ds => resolveCalmSetlistTypeHex(ds && ds.label, darkNow)));
+
           const isPlaceholderRing = isDoughnutOrPie && isPlaceholderChartLabels(labels);
           if (isDoughnutOrPie && !isPlaceholderRing) {
             datasets.forEach(ds => {
@@ -3553,6 +3644,18 @@ function clearAllSetlistTypeOptions() {
                 }
               });
             }
+          } else if (isSetlistTypeChart) {
+            datasets.forEach(ds => {
+              if (!ds || ds.type === 'line') return;
+              const hit = resolveCalmSetlistTypeHex(ds.label, darkNow);
+              if (hit) {
+                ds.backgroundColor = hit;
+                ds.borderColor = hit;
+              } else if (typeof ds.backgroundColor === 'string') {
+                ds.backgroundColor = formatCleanBarColor(ds.backgroundColor, ds.backgroundColor, isStackedBar, false);
+                if (isStackedBar) ds.borderColor = ds.backgroundColor;
+              }
+            });
           } else if (isStreamTagBarChart) {
             datasets.forEach(ds => {
               const lbl = String((ds && ds.label) || '').trim();
@@ -3565,7 +3668,7 @@ function clearAllSetlistTypeOptions() {
             });
           } else if (canvasId === 'chartEventType' && labels.length > 0 && datasets.length === 1) {
             const ds = datasets[0];
-            ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctEventTypeHex(lbl), null, true, true));
+            ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctEventTypeHex(lbl, darkNow), null, true, true));
             ds.borderWidth = 0;
             ds.inflateAmount = 0;
           } else if (canvasId === 'chartEventMonthly' || isEventStyleChart) {
@@ -3578,8 +3681,8 @@ function clearAllSetlistTypeOptions() {
                 if (!lbl || /^\d{4}年/.test(lbl)) return;
                 const isKnownChannel = lbl === 'リアル' || lbl === 'オンライン';
                 const hex = isKnownChannel
-                  ? (lbl === 'リアル' ? '#d45d72' : '#5389cf')
-                  : resolveDistinctEventTypeHex(lbl);
+                  ? (lbl === 'リアル' ? (darkNow ? '#d46880' : '#e27b90') : (darkNow ? '#678ed2' : '#799fe0'))
+                  : resolveDistinctEventTypeHex(lbl, darkNow);
                 if (!Array.isArray(ds.backgroundColor)) {
                   ds.backgroundColor = formatCleanBarColor(hex, ds.backgroundColor, true, true);
                 }
@@ -3607,6 +3710,7 @@ function clearAllSetlistTypeOptions() {
               canvasId === 'chartStreamCat' ||
               isFullVideoTypeChart ||
               isShortCatChart ||
+              isSetlistTypeChart ||
               isStreamTagBarChart ||
               canvasId === 'chartEventType' ||
               canvasId === 'chartEventMonthly' ||
@@ -3701,6 +3805,9 @@ function clearAllSetlistTypeOptions() {
     }
     if ((chartInstances.streamMonthly || chartInstances.streamHoursMonthly) && typeof window.renderStreamingSection === 'function') {
       try { window.renderStreamingSection(); } catch (e) {}
+    }
+    if ((chartInstances.setlistSessionsMonthly || chartInstances.setlistMonthly) && typeof window.renderSingingSection === 'function') {
+      try { window.renderSingingSection(); } catch (e) {}
     }
     if ((chartInstances.styleYearlyTrend || chartInstances.styleComparePair) && typeof window.renderArchiveSection === 'function') {
       try { window.renderArchiveSection(); } catch (e) {}
