@@ -1791,6 +1791,7 @@ function enhanceStreamDomWithArchiveLinks() {
       const orig = window.renderStreamingSection;
       const wrapped = function () {
         const res = orig.apply(this, arguments);
+        if (window.__probingStreamDurationOnly) return res;
         try { renderStreamSeriesSection(); } catch (e) { console.warn(e); }
         try { enhanceStreamDomWithArchiveLinks(); } catch (e) { console.warn(e); }
         return res;
@@ -2446,13 +2447,129 @@ function clearAllSetlistTypeOptions() {
     '#4e8ec4', '#b870b5', '#c4795b', '#7c8ba1', '#8e74c9'
   ];
 
+  const CALM_FULL_VIDEO_COLORS = {
+    soloLight: '#9c54de',
+    soloDark:  '#a868e6',
+    collabLight: '#73a5e2',
+    collabDark:  '#7eb0ea',
+    origLight: '#e35d73',
+    origDark:  '#eb6c82',
+    liveActionLight: '#4d9e78',
+    liveActionDark:  '#5ab088',
+    vocaloidLight: '#4c9eb2',
+    vocaloidDark:  '#5cb0c4'
+  };
+
+  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#56b4dc', '#48a89d', '#56ac7a', '#e2c054', '#e28c4e', '#dc5c68'];
+  const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#5ebce4', '#52b2a6', '#62b680', '#e4c45c', '#e69458', '#e26672'];
+
   const CURATED_HEX_SET = new Set(
     [
       ...Object.values(DISTINCT_EVENT_TYPE_COLORS),
       ...Object.values(DISTINCT_STREAM_CAT_COLORS),
+      ...Object.values(CALM_FULL_VIDEO_COLORS),
+      ...STREAM_DURATION_GRADIENT_STOPS_LIGHT,
+      ...STREAM_DURATION_GRADIENT_STOPS_DARK,
       ...FALLBACK_DISTINCT_POOL
     ].map(h => h.toLowerCase())
   );
+
+  function getStreamDurationPaletteByCount(count, isDark) {
+    if (window.__yukimiTabColorTheme && typeof window.__yukimiTabColorTheme.getDurationGradientPalette === 'function') {
+      return window.__yukimiTabColorTheme.getDurationGradientPalette(count, isDark);
+    }
+    const stops = isDark ? STREAM_DURATION_GRADIENT_STOPS_DARK : STREAM_DURATION_GRADIENT_STOPS_LIGHT;
+    const n = Math.max(1, Number(count) || 1);
+    if (n === 1) return [stops[0]];
+    if (n === 2) return [stops[0], stops[5]];
+    if (n === 3) return [stops[0], stops[2], stops[5]];
+    if (n === 4) return [stops[0], stops[2], stops[3], stops[5]];
+    if (n === 5) return [stops[0], stops[2], stops[3], stops[4], stops[5]];
+    if (n === 6) return stops.slice();
+    return Array.from({ length: n }, (_, i) => stops[Math.min(stops.length - 1, Math.round((i / (n - 1)) * (stops.length - 1)))]);
+  }
+
+  function parseStreamDurationLabelSec(rawLabel) {
+    if (window.__yukimiTabColorTheme && typeof window.__yukimiTabColorTheme.parseDurationLabelRangeSec === 'function') {
+      return window.__yukimiTabColorTheme.parseDurationLabelRangeSec(rawLabel);
+    }
+    const s = String(rawLabel || '').normalize('NFKC').trim();
+    if (!s || /(?:朝|昼|夕|夜|深夜|時(?!間))/.test(s) || /^\d{1,2}\s*[-~〜]\s*\d{1,2}$/.test(s)) return null;
+    const sNorm = s.replace(/(\d+)\s*時間\s*(\d+)\s*分/g, (_, h, m) => `${Number(h) + Number(m) / 60}時間`);
+    if (!/(?:時間|分|\d\s*(?:h|hr|hrs|m|min|mins)\b)/i.test(sNorm)) return null;
+    const toSec = (numStr, unitStr, fb) => {
+      const v = Number(numStr) || 0;
+      const u = String(unitStr || fb || 'h').trim().toLowerCase();
+      return /^(?:分|m|min|mins)$/.test(u) ? v * 60 : v * 3600;
+    };
+    const mRng = sNorm.match(/(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)?\s*[~〜\-ー－]+\s*(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)?/i);
+    if (mRng) {
+      const u2 = mRng[4] || mRng[2] || 'h';
+      return { minSec: toSec(mRng[1], mRng[2] || u2, u2), maxSec: toSec(mRng[3], u2, 'h') };
+    }
+    const mLt = sNorm.match(/(?:^[~〜<＜≦≤]\s*(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)|(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)\s*(?:未満|以下))/i);
+    if (mLt) return { minSec: 0, maxSec: toSec(mLt[1] || mLt[3], mLt[2] || mLt[4], 'h') };
+    const mGt = sNorm.match(/(?:[>＞≧≥]\s*(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)|(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)\s*(?:[~〜+＋]|以上|超))/i);
+    if (mGt) return { minSec: toSec(mGt[1] || mGt[3], mGt[2] || mGt[4], 'h'), maxSec: Infinity };
+    return null;
+  }
+
+  function buildDurationColorMapAndCache(rawLabels, isDark) {
+    const parsed = [];
+    (rawLabels || []).forEach((lbl, idx) => {
+      const cleanLbl = String(lbl || '').trim();
+      const rng = parseStreamDurationLabelSec(cleanLbl);
+      if (rng) parsed.push({ label: cleanLbl, minSec: rng.minSec, maxSec: rng.maxSec, idx });
+    });
+    if (parsed.length < 2) return null;
+    const ordered = parsed.slice().sort((a, b) => (a.minSec - b.minSec) || (a.maxSec - b.maxSec) || (a.idx - b.idx));
+    const pal = getStreamDurationPaletteByCount(ordered.length, isDark);
+    const palLight = getStreamDurationPaletteByCount(ordered.length, false);
+    const palDark = getStreamDurationPaletteByCount(ordered.length, true);
+    const map = new Map();
+    ordered.forEach((it, rank) => { map.set(it.label, pal[rank]); });
+    window.__capturedStreamDurationBuckets = ordered.map((it, rank) => ({
+      label: it.label,
+      minSec: it.minSec,
+      maxSec: it.maxSec,
+      colorLight: palLight[rank],
+      colorDark: palDark[rank]
+    }));
+    return map;
+  }
+
+  function resolveCalmFullVideoTypeHex(rawLabel, isDark) {
+    const k = String(rawLabel || '').trim();
+    if (!k) return null;
+    if (/^(?:live\s*action|実写(?:動画|mv)?)$/i.test(k)) {
+      return isDark ? CALM_FULL_VIDEO_COLORS.liveActionDark : CALM_FULL_VIDEO_COLORS.liveActionLight;
+    }
+    if (/^solo$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.soloDark : CALM_FULL_VIDEO_COLORS.soloLight;
+    if (/^collab$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.collabDark : CALM_FULL_VIDEO_COLORS.collabLight;
+    if (/^original$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.origDark : CALM_FULL_VIDEO_COLORS.origLight;
+    if (/^(?:vocaloid|ボカロ)$/i.test(k)) return isDark ? CALM_FULL_VIDEO_COLORS.vocaloidDark : CALM_FULL_VIDEO_COLORS.vocaloidLight;
+    return null;
+  }
+
+  function syncStreamCatLegendSwatches(colorMap) {
+    if (!colorMap || !colorMap.size) return;
+    const apply = () => {
+      const leg = document.getElementById('legendStreamCat');
+      if (!leg) return;
+      Array.from(leg.children || []).forEach(rowEl => {
+        const txt = String(rowEl.textContent || '');
+        for (const [lbl, col] of colorMap.entries()) {
+          if (txt.includes(lbl)) {
+            const swatch = rowEl.querySelector('span[style*="background"], div[style*="background"], i[style*="background"]');
+            if (swatch) swatch.style.backgroundColor = col;
+            break;
+          }
+        }
+      });
+    };
+    apply();
+    setTimeout(apply, 0);
+  }
 
   function hashFallbackColor(normStr) {
     let h = 0;
@@ -2518,6 +2635,16 @@ function clearAllSetlistTypeOptions() {
 
   window.getEventTypeColor = resolveDistinctEventTypeHex;
   window.getStreamCatColor = resolveDistinctStreamCatHex;
+  if (typeof window.getFullTypeColor === 'function' && !window.getFullTypeColor.__v211CalmLiveAction) {
+    const origGetFullCol = window.getFullTypeColor;
+    const wrappedGetFullCol = function (type) {
+      const dark = typeof isDarkMode === 'function' && isDarkMode();
+      const hit = resolveCalmFullVideoTypeHex(type, dark);
+      return hit || origGetFullCol.apply(this, arguments);
+    };
+    wrappedGetFullCol.__v211CalmLiveAction = true;
+    window.getFullTypeColor = wrappedGetFullCol;
+  }
 
   // スタイル推移・スタイル比較から不要な「曜日別」を除外
   function removeDayOfWeekStyleSubmode() {
@@ -2630,10 +2757,39 @@ function clearAllSetlistTypeOptions() {
   }
 
   // ライトモード色補正で蛍光色（高明度×高彩度）に化けるのを防止し、調整済み固有色はそのまま維持
+  function isNeonMintOrEmeraldRgb(r, g, b) {
+    const [h, s, l] = rgbToHsl(r, g, b);
+    const deg = h * 360;
+    return deg >= 138 && deg <= 174 && s > 0.52 && l > 0.36;
+  }
+
+  if (typeof window.getThemeDisplayColor === 'function' && !window.getThemeDisplayColor.__v212CalmMint) {
+    const origGetThemeCol = window.getThemeDisplayColor;
+    const wrappedGetThemeCol = function (col) {
+      const dark = typeof isDarkMode === 'function' && isDarkMode();
+      const rawP = parseCssColorToRgba(col);
+      if (rawP && isNeonMintOrEmeraldRgb(rawP[0], rawP[1], rawP[2])) {
+        return dark ? CALM_FULL_VIDEO_COLORS.liveActionDark : CALM_FULL_VIDEO_COLORS.liveActionLight;
+      }
+      const out = origGetThemeCol.apply(this, arguments);
+      const outP = parseCssColorToRgba(out);
+      if (outP && isNeonMintOrEmeraldRgb(outP[0], outP[1], outP[2])) {
+        return dark ? CALM_FULL_VIDEO_COLORS.liveActionDark : CALM_FULL_VIDEO_COLORS.liveActionLight;
+      }
+      return out;
+    };
+    wrappedGetThemeCol.__v212CalmMint = true;
+    window.getThemeDisplayColor = wrappedGetThemeCol;
+  }
+
   if (typeof window.softenColorForLightMode === 'function' && !window.softenColorForLightMode.__v166CleanHooked) {
     const origSoften = window.softenColorForLightMode;
     const wrappedSoften = function (col) {
       const s = String(col || '').trim().toLowerCase();
+      const rawP = parseCssColorToRgba(s);
+      if ((rawP && isNeonMintOrEmeraldRgb(rawP[0], rawP[1], rawP[2])) || /^#(?:10b981|34d399|059669|2dd4bf|14b8a6|48e9b3|4ce7b2|00e5a3)$/.test(s)) {
+        return CALM_FULL_VIDEO_COLORS.liveActionLight;
+      }
       if (CURATED_HEX_SET.has(s)) return col;
       const out = origSoften.apply(this, arguments);
       const parsed = parseCssColorToRgba(out);
@@ -2805,6 +2961,16 @@ function clearAllSetlistTypeOptions() {
   if (typeof window.createChart === 'function' && !window.createChart.__evColorDistinctHooked) {
     const origCreateChart = window.createChart;
     const wrappedCreateChart = function (key, canvasId, config) {
+      if (window.__probingStreamDurationOnly) {
+        try {
+          const darkProbe = typeof isDarkMode === 'function' && isDarkMode();
+          const dsList = (config && config.data && Array.isArray(config.data.datasets))
+            ? config.data.datasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean)
+            : [];
+          if (dsList.length >= 2) buildDurationColorMapAndCache(dsList, darkProbe);
+        } catch (e) {}
+        return null;
+      }
       try {
         removeDayOfWeekStyleSubmode();
 
@@ -2852,7 +3018,61 @@ function clearAllSetlistTypeOptions() {
               datasets.some(ds => /^(雑談|歌枠|ゲーム|企画|コラボ)$/.test(String((ds && ds.label) || '').trim()))
             );
 
-          if (canvasId === 'chartStreamCat' && labels.length > 0 && datasets.length === 1) {
+          const darkNow = typeof isDarkMode === 'function' && isDarkMode();
+          const dsLabelsList = datasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean);
+          const durationDsColorMap = (
+            canvasId === 'chartStreamMonthly' ||
+            canvasId === 'chartStreamHoursMonthly' ||
+            canvasId === 'chartStyleYearlyTrend' ||
+            canvasId === 'chartStyleComparePair' ||
+            canvasId === 'chartOvStreams' ||
+            canvasId === 'chartOvHours'
+          ) ? buildDurationColorMapAndCache(dsLabelsList, darkNow) : null;
+          const durationCatColorMap = (canvasId === 'chartStreamCat' && labels.length >= 2)
+            ? buildDurationColorMapAndCache(labels, darkNow)
+            : null;
+
+          const isFullVideoTypeChart =
+            canvasId === 'chartFullMonthly' ||
+            canvasId === 'chartFullType' ||
+            canvasId === 'chartOvFull' ||
+            ((canvasId === 'chartStyleYearlyTrend' || canvasId === 'chartStyleComparePair') &&
+              datasets.some(ds => resolveCalmFullVideoTypeHex(ds && ds.label, darkNow)));
+
+          if (durationCatColorMap && datasets.length === 1) {
+            const ds = datasets[0];
+            ds.backgroundColor = labels.map(lbl => durationCatColorMap.get(String(lbl || '').trim()) || formatCleanBarColor(resolveDistinctStreamCatHex(lbl), null, true, true));
+            ds.borderWidth = 0;
+            syncStreamCatLegendSwatches(durationCatColorMap);
+          } else if (durationDsColorMap) {
+            datasets.forEach(ds => {
+              const lbl = String((ds && ds.label) || '').trim();
+              const dHex = durationDsColorMap.get(lbl);
+              if (dHex) {
+                ds.backgroundColor = dHex;
+                ds.borderColor = dHex;
+              }
+            });
+          } else if (isFullVideoTypeChart) {
+            if (datasets.length === 1 && labels.length > 0 && (config.type === 'doughnut' || config.type === 'pie')) {
+              const ds = datasets[0];
+              const origBg = Array.isArray(ds.backgroundColor) ? ds.backgroundColor : [];
+              ds.backgroundColor = labels.map((lbl, idx) =>
+                resolveCalmFullVideoTypeHex(lbl, darkNow) || origBg[idx] || '#9c54de'
+              );
+            } else {
+              datasets.forEach(ds => {
+                const hit = resolveCalmFullVideoTypeHex(ds && ds.label, darkNow);
+                if (hit) {
+                  ds.backgroundColor = hit;
+                  ds.borderColor = hit;
+                } else if (ds && typeof ds.backgroundColor === 'string') {
+                  ds.backgroundColor = formatCleanBarColor(ds.backgroundColor, ds.backgroundColor, isStackedBar, false);
+                  if (isStackedBar) ds.borderColor = ds.backgroundColor;
+                }
+              });
+            }
+          } else if (canvasId === 'chartStreamCat' && labels.length > 0 && datasets.length === 1) {
             const ds = datasets[0];
             ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctStreamCatHex(lbl), null, true, true));
           } else if (isStreamTagBarChart) {
@@ -2926,6 +3146,12 @@ function clearAllSetlistTypeOptions() {
   if (typeof chartInstances !== 'undefined' && chartInstances) {
     if ((chartInstances.eventType || chartInstances.eventMonthly) && typeof window.renderEventSection === 'function') {
       try { window.renderEventSection(); } catch (e) {}
+    }
+    if ((chartInstances.fullMonthly || chartInstances.fullType) && typeof window.renderMusicSection === 'function') {
+      try { window.renderMusicSection(); } catch (e) {}
+    }
+    if ((chartInstances.streamMonthly || chartInstances.streamHoursMonthly) && typeof window.renderStreamingSection === 'function') {
+      try { window.renderStreamingSection(); } catch (e) {}
     }
     if ((chartInstances.styleYearlyTrend || chartInstances.styleComparePair) && typeof window.renderArchiveSection === 'function') {
       try { window.renderArchiveSection(); } catch (e) {}

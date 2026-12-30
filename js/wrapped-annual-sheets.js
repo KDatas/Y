@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v210)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v212)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -22,21 +22,205 @@
     { label: '20-24', from: 20, to: 24 }
   ];
 
-  // 元の活動サマリー1P目（総合）の棒グラフ・KPIと完全一致するソフトクリア配色
+  // 各タブ（動画・配信・セットリスト・イベント・リリース・Youtube）と完全統一したソフトクリア配色
   const ORIG_BAR_COLORS = {
-    todMorning: '#dec468',   // 朝 (5-9)
-    todDay:     '#5cb894',   // 昼 (10-15)
-    todEvening: '#e07276',   // 夕方 (16-18)
-    todNight:   '#9872de',   // 夜 (19-23)
-    todLate:    '#6ea8df',   // 深夜 (0-4)
-    utawaku:    '#9470dc',   // 歌枠 / Solo / LIVE(solo)
-    karaoke:    '#e0b468',   // カラオケ / 実写・他 / 備考
-    collabBlue: '#6ca8dc',   // Collab / LIVE(Comp) / Full関連 / Youtube
-    origCoral:  '#e07078',   // Original
-    liveGuest:  '#5cb894',   // LIVE(Guest)
-    shortOnly:  '#a674e0',   // Shortのみ
-    release:    '#b870c8'    // Release
+    utawaku:      '#9c54de',   // 歌枠 / Solo / LIVE(solo)（タブと統一したクリアパープル）
+    karaoke:      '#df9e48',   // カラオケ / 備考（タブと統一したアンバー）
+    collabBlue:   '#73a5e2',   // Collab / LIVE(Comp) / Full関連 / Youtube（タブと統一したソフトブルー）
+    origCoral:    '#e35d73',   // Original（タブと統一したコーラルレッド）
+    liveAction:   '#4d9e78',   // Live Action（蛍光感を抑えた落ち着いたセージグリーン）
+    liveActionDk: '#5ab088',   // Live Action (Dark)
+    vocaloid:     '#4c9eb2',   // Vocaloid・他
+    liveGuest:    '#4d9e78',   // LIVE(Guest)（落ち着いたグリーン）
+    shortOnly:    '#a452e0',   // Shortのみ（動画タブと統一したパープル）
+    shortFullRel: '#76a4e3',   // Full関連（動画タブと統一したブルー）
+    shortXOnly:   '#d4924a',   // Xのみ投稿・集計外（紫・水色と明確に見分けられる落ち着いたアンバー）
+    shortXOnlyDk: '#e2a45b',   // Xのみ投稿・集計外 (Dark)
+    release:      '#b565c8'    // Release
   };
+
+  // 枠の長さ（短め → 長め）：水色 → 緑 → 黄 →（橙）→ 赤 へ滑らかに変化する落ち着いたグラデーションパレット
+  const DURATION_STOPS_LIGHT = ['#56b4dc', '#48a89d', '#56ac7a', '#e2c054', '#e28c4e', '#dc5c68'];
+  const DURATION_STOPS_DARK  = ['#5ebce4', '#52b2a6', '#62b680', '#e4c45c', '#e69458', '#e26672'];
+
+  function getDurationGradientPalette(count, isDark) {
+    const stops = isDark ? DURATION_STOPS_DARK : DURATION_STOPS_LIGHT;
+    const n = Math.max(1, Number(count) || 1);
+    if (n === 1) return [stops[0]];
+    if (n === 2) return [stops[0], stops[5]];
+    if (n === 3) return [stops[0], stops[2], stops[5]];
+    if (n === 4) return [stops[0], stops[2], stops[3], stops[5]]; // 水色 → 緑 → 黄 → 赤
+    if (n === 5) return [stops[0], stops[2], stops[3], stops[4], stops[5]]; // 水色 → 緑 → 黄 → 橙 → 赤
+    if (n === 6) return stops.slice();
+    const toRgb = h => {
+      const c = h.replace('#', '');
+      return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+    };
+    const rgbs = stops.map(toRgb);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const pos = (i / (n - 1)) * (rgbs.length - 1);
+      const lo = Math.floor(pos);
+      const hi = Math.min(rgbs.length - 1, lo + 1);
+      const t = pos - lo;
+      const r = Math.round(rgbs[lo][0] * (1 - t) + rgbs[hi][0] * t);
+      const g = Math.round(rgbs[lo][1] * (1 - t) + rgbs[hi][1] * t);
+      const b = Math.round(rgbs[lo][2] * (1 - t) + rgbs[hi][2] * t);
+      out.push(`#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`);
+    }
+    return out;
+  }
+
+  function parseDurationLabelRangeSec(rawLabel) {
+    const s = String(rawLabel || '').normalize('NFKC').trim();
+    if (!s || /(?:朝|昼|夕|夜|深夜|時(?!間))/.test(s) || /^\d{1,2}\s*[-~〜]\s*\d{1,2}$/.test(s)) {
+      return null;
+    }
+    const sNorm = s.replace(/(\d+)\s*時間\s*(\d+)\s*分/g, (_, h, m) => `${Number(h) + Number(m) / 60}時間`);
+    if (!/(?:時間|分|\d\s*(?:h|hr|hrs|m|min|mins)\b)/i.test(sNorm)) return null;
+
+    const toSec = (numStr, unitStr, fallbackUnit) => {
+      const v = Number(numStr) || 0;
+      const u = String(unitStr || fallbackUnit || 'h').trim().toLowerCase();
+      return /^(?:分|m|min|mins)$/.test(u) ? v * 60 : v * 3600;
+    };
+
+    const mRng = sNorm.match(/(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)?\s*[~〜\-ー－]+\s*(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)?/i);
+    if (mRng) {
+      const u2 = mRng[4] || mRng[2] || 'h';
+      const u1 = mRng[2] || u2;
+      return { minSec: toSec(mRng[1], u1, u2), maxSec: toSec(mRng[3], u2, 'h') };
+    }
+    const mLt = sNorm.match(/(?:^[~〜<＜≦≤]\s*(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)|(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)\s*(?:未満|以下))/i);
+    if (mLt) {
+      return { minSec: 0, maxSec: toSec(mLt[1] || mLt[3], mLt[2] || mLt[4], 'h') };
+    }
+    const mGt = sNorm.match(/(?:[>＞≧≥]\s*(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)|(\d+(?:\.\d+)?)\s*(時間|分|hrs?|h|mins?|m)\s*(?:[~〜+＋]|以上|超))/i);
+    if (mGt) {
+      return { minSec: toSec(mGt[1] || mGt[3], mGt[2] || mGt[4], 'h'), maxSec: Infinity };
+    }
+    return null;
+  }
+
+  // 配信タブ本体と同じ「枠の長さ」区分を自動検出してResult側と100%一致させる
+  let _triedRuntimeDurationProbe = false;
+  function resolveUnifiedStreamDurationBuckets() {
+    if (Array.isArray(window.__capturedStreamDurationBuckets) && window.__capturedStreamDurationBuckets.length >= 2) {
+      return window.__capturedStreamDurationBuckets;
+    }
+    if (!_triedRuntimeDurationProbe && typeof streamMonthlyMode !== 'undefined' && typeof window.renderStreamingSection === 'function') {
+      _triedRuntimeDurationProbe = true;
+      const savedMode = streamMonthlyMode;
+      const snapIds = [
+        'streamCountChartTitle', 'streamMonthlySummary',
+        'streamHoursChartTitle', 'streamHoursSummary',
+        'stMonthlyModeBtn-time', 'stMonthlyModeBtn-duration', 'stMonthlyModeBtn-category',
+        'stResetDefaultBtn'
+      ];
+      const snaps = snapIds.map(id => {
+        const node = document.getElementById(id);
+        return node ? { node, text: node.textContent, cls: node.className, dis: node.disabled } : null;
+      });
+      try {
+        window.__probingStreamDurationOnly = true;
+        streamMonthlyMode = 'duration';
+        window.renderStreamingSection();
+      } catch (e) {
+      } finally {
+        window.__probingStreamDurationOnly = false;
+        streamMonthlyMode = savedMode;
+        snaps.forEach(sn => {
+          if (!sn) return;
+          sn.node.textContent = sn.text;
+          sn.node.className = sn.cls;
+          sn.node.disabled = sn.dis;
+        });
+      }
+      if (Array.isArray(window.__capturedStreamDurationBuckets) && window.__capturedStreamDurationBuckets.length >= 2) {
+        return window.__capturedStreamDurationBuckets;
+      }
+    }
+    const candidateFns = [
+      window.renderStreamingSection,
+      window.setStreamMonthlyMode,
+      window.renderArchiveSection,
+      window.onHeatmapAxisChange
+    ];
+    for (let i = 0; i < candidateFns.length; i++) {
+      const fn = candidateFns[i];
+      if (typeof fn !== 'function') continue;
+      try {
+        const src = Function.prototype.toString.call(fn);
+        const strLiterals = Array.from(src.matchAll(/['"]([^'"\r\n]{2,18})['"]/g)).map(m => m[1].trim());
+        const foundMap = new Map();
+        strLiterals.forEach(lit => {
+          if (/[{}$]/.test(lit)) return;
+          const rng = parseDurationLabelRangeSec(lit);
+          if (!rng) return;
+          const sig = `${rng.minSec}_${rng.maxSec}`;
+          if (!foundMap.has(sig)) {
+            foundMap.set(sig, { label: lit, minSec: rng.minSec, maxSec: rng.maxSec });
+          }
+        });
+        if (foundMap.size >= 3 && foundMap.size <= 7) {
+          const arr = Array.from(foundMap.values()).sort((a, b) => (a.minSec - b.minSec) || (a.maxSec - b.maxSec));
+          if (arr[0].minSec === 0 && !Number.isFinite(arr[arr.length - 1].maxSec)) {
+            let contiguous = true;
+            for (let k = 1; k < arr.length; k++) {
+              if (Math.abs(arr[k].minSec - arr[k - 1].maxSec) > 1) { contiguous = false; break; }
+            }
+            if (contiguous) {
+              window.__capturedStreamDurationBuckets = arr;
+              return arr;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    return [
+      { label: '〜1時間',   minSec: 0,     maxSec: 3600 },
+      { label: '1〜2時間',  minSec: 3600,  maxSec: 7200 },
+      { label: '2〜3時間',  minSec: 7200,  maxSec: 10800 },
+      { label: '3〜4時間',  minSec: 10800, maxSec: 14400 },
+      { label: '4時間〜',   minSec: 14400, maxSec: Infinity }
+    ];
+  }
+
+  window.__yukimiTabColorTheme = {
+    getDurationGradientPalette,
+    parseDurationLabelRangeSec,
+    resolveUnifiedStreamDurationBuckets,
+    liveActionLight: ORIG_BAR_COLORS.liveAction,
+    liveActionDark: ORIG_BAR_COLORS.liveActionDk
+  };
+
+  // main.js 初回描画および wrapped.js（総合1P目）描画より前に Live Action の蛍光グリーンを落ち着いた緑へ統一
+  (function applyEarlyGlobalLiveActionCalmGreen() {
+    if (typeof window.getFullTypeColor === 'function' && !window.getFullTypeColor.__v211CalmLiveAction) {
+      const origFn = window.getFullTypeColor;
+      const wrappedFn = function (type) {
+        const k = String(type || '').trim();
+        const dark = typeof isDarkMode === 'function' && isDarkMode();
+        if (/^(?:live\s*action|実写(?:動画|mv)?)$/i.test(k)) {
+          return dark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
+        }
+        if (/^solo$/i.test(k)) return dark ? '#a868e6' : ORIG_BAR_COLORS.utawaku;
+        if (/^collab$/i.test(k)) return dark ? '#7eb0ea' : ORIG_BAR_COLORS.collabBlue;
+        if (/^original$/i.test(k)) return dark ? '#eb6c82' : ORIG_BAR_COLORS.origCoral;
+        return origFn.apply(this, arguments);
+      };
+      wrappedFn.__v211CalmLiveAction = true;
+      window.getFullTypeColor = wrappedFn;
+    }
+    ['FIXED_FULL_TYPE_COLORS', 'FULL_TYPE_COLORS', 'VIDEO_TYPE_COLORS'].forEach(mapName => {
+      const obj = window[mapName];
+      if (obj && typeof obj === 'object') {
+        ['Live Action', 'Live action', 'live action', '実写', '実写動画'].forEach(k => {
+          if (k in obj || mapName.includes('FULL')) obj[k] = ORIG_BAR_COLORS.liveAction;
+        });
+      }
+    });
+  })();
 
   // 総合（1P目）のKPIラベル＆項目別アンダーバーと完全一致するソフトカラー
   const KPI_LABEL_COLORS = {
@@ -188,15 +372,55 @@
 
   function resolveStreamTagColor(tag) {
     const key = cleanOneLine(tag || '雑談') || '雑談';
-    if (DEFAULT_STREAM_TAG_COLORS[key]) return DEFAULT_STREAM_TAG_COLORS[key];
     if (typeof getStreamCatColor === 'function') {
       const c = getStreamCatColor(key);
       if (c) return c;
     }
+    if (DEFAULT_STREAM_TAG_COLORS[key]) return DEFAULT_STREAM_TAG_COLORS[key];
     const pool = ['#4f9da6', '#d18b4b', '#7378cf', '#cc6892', '#6ba368', '#4e8ec4', '#b870b5', '#c4795b'];
     let h = 0;
     for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
     return pool[h % pool.length];
+  }
+
+  function resolveTabSyncedFullTypeColor(tp, isDark) {
+    const k = cleanOneLine(tp || 'Solo');
+    if (/^(?:live\s*action|実写(?:動画|mv)?)$/i.test(k)) {
+      return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
+    }
+    if (/^solo$/i.test(k)) return isDark ? '#a868e6' : ORIG_BAR_COLORS.utawaku;
+    if (/collab/i.test(k)) return isDark ? '#7eb0ea' : ORIG_BAR_COLORS.collabBlue;
+    if (/original/i.test(k)) return isDark ? '#eb6c82' : ORIG_BAR_COLORS.origCoral;
+    if (/vocaloid|ボカロ/i.test(k)) return isDark ? '#5cb0c4' : ORIG_BAR_COLORS.vocaloid;
+    if (typeof getFullTypeColor === 'function') {
+      const c = getFullTypeColor(k);
+      if (c) return c;
+    }
+    return ORIG_BAR_COLORS.karaoke;
+  }
+
+  function resolveTabSyncedSetlistBucketColor(bkt, isDark) {
+    if (bkt === 'カラオケ') return ORIG_BAR_COLORS.karaoke;
+    if (bkt === 'LIVE(Comp)') return isDark ? '#7eb0ea' : ORIG_BAR_COLORS.collabBlue;
+    if (bkt === 'LIVE(Guest)') return isDark ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveGuest;
+    return isDark ? '#a868e6' : ORIG_BAR_COLORS.utawaku;
+  }
+
+  function resolveTabSyncedReleaseColor(tp) {
+    if (typeof getReleaseTypeColor === 'function') {
+      const c = getReleaseTypeColor(tp);
+      if (c) return typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(c) : c;
+    }
+    return ORIG_BAR_COLORS.release;
+  }
+
+  function resolveTabSyncedYoutubeChColor(ch, idx = 0) {
+    if (typeof getYoutubeChannelColor === 'function') {
+      const c = getYoutubeChannelColor(ch);
+      if (c) return typeof getThemeDisplayColor === 'function' ? getThemeDisplayColor(c) : c;
+    }
+    const fb = [ORIG_BAR_COLORS.collabBlue, '#52a382', '#9c54de', '#d65872'];
+    return fb[idx % fb.length];
   }
 
   function loadPrefs() {
@@ -800,10 +1024,26 @@
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
 
-    // 1) 配信集計（重複する全カテゴリタグを漏れなく集計）
+    // 1) 配信集計（配信タブと同一の「枠の長さ」区分 ＆ 重複する全カテゴリタグを集計）
     const streams = collectMergedStreamsForPeriod(y, em);
-    const stMonthlyByTod = { '朝': Array(12).fill(0), '昼': Array(12).fill(0), '夕方': Array(12).fill(0), '夜': Array(12).fill(0), '深夜': Array(12).fill(0) };
-    const stMonthlyHrsByTod = { '朝': Array(12).fill(0), '昼': Array(12).fill(0), '夕方': Array(12).fill(0), '夜': Array(12).fill(0), '深夜': Array(12).fill(0) };
+    const durationBuckets = resolveUnifiedStreamDurationBuckets();
+    const stMonthlyCntByDur = {};
+    const stMonthlyHrsByDur = {};
+    durationBuckets.forEach(b => {
+      stMonthlyCntByDur[b.label] = Array(12).fill(0);
+      stMonthlyHrsByDur[b.label] = Array(12).fill(0);
+    });
+    const pickDurationBucketLabel = (secVal) => {
+      const s = Math.max(0, Number(secVal) || 0);
+      for (let i = 0; i < durationBuckets.length; i++) {
+        const b = durationBuckets[i];
+        if (s >= b.minSec && (s < b.maxSec || i === durationBuckets.length - 1)) {
+          return b.label;
+        }
+      }
+      return durationBuckets[durationBuckets.length - 1].label;
+    };
+
     const stAllTagFreq = new Map();
     let stTotalTagHits = 0;
     const hmCount = Array.from({ length: 6 }, () => Array(7).fill(0));
@@ -811,9 +1051,9 @@
 
     streams.forEach(s => {
       const mIdx = s.month - 1;
-      const tod = classifyTimeOfDayBucket(s.hour);
-      stMonthlyByTod[tod][mIdx] += 1;
-      stMonthlyHrsByTod[tod][mIdx] += s.seconds / 3600;
+      const durLbl = pickDurationBucketLabel(s.seconds);
+      stMonthlyCntByDur[durLbl][mIdx] += 1;
+      stMonthlyHrsByDur[durLbl][mIdx] += s.seconds / 3600;
 
       // 1枠に付与されている全カテゴリタグ（重複あり）をすべて集計
       const frameTags = (Array.isArray(s.tags) && s.tags.length) ? s.tags : ['雑談'];
@@ -1083,7 +1323,7 @@
       };
     });
 
-    // 4) Full動画集計
+    // 4) Full動画集計（Live Action も動画タブと同一分類・落ち着いた緑で独立集計）
     const fulls = (appData.fullVideos || [])
       .filter(v => {
         if (!v || Number(v.year) !== y || Number(v.month) < 1 || Number(v.month) > em) return false;
@@ -1096,6 +1336,7 @@
       'Solo': Array(12).fill(0),
       'Collab': Array(12).fill(0),
       'Original': Array(12).fill(0),
+      'Live Action': Array(12).fill(0),
       'その他': Array(12).fill(0)
     };
     const fvCollabFreq = new Map();
@@ -1107,6 +1348,7 @@
       if (/^solo$/i.test(tp)) fvMonthlyByType['Solo'][mIdx] += 1;
       else if (/collab/i.test(tp)) fvMonthlyByType['Collab'][mIdx] += 1;
       else if (/original/i.test(tp)) fvMonthlyByType['Original'][mIdx] += 1;
+      else if (/^(?:live\s*action|実写(?:動画|mv)?)$/i.test(tp)) fvMonthlyByType['Live Action'][mIdx] += 1;
       else fvMonthlyByType['その他'][mIdx] += 1;
 
       const partners = typeof getVideoCollabPartners === 'function' ? getVideoCollabPartners(v) : splitCleanPersons(v.vocal);
@@ -1122,11 +1364,14 @@
       };
     });
 
-    // 5) Short動画集計
-    const shorts = (appData.shortVideos || [])
-      .filter(v => v && !v.isExcluded && Number(v.year) === y && Number(v.month) >= 1 && Number(v.month) <= em)
+    // 5) Short動画集計（集計対象のKPI・グラフは !isExcluded のみを集計し、下段の全投稿リストには集計除外のXのみ投稿も併載）
+    const allPeriodShorts = (appData.shortVideos || [])
+      .filter(v => v && Number(v.year) === y && Number(v.month) >= 1 && Number(v.month) <= em)
       .slice()
       .sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+
+    const shorts = allPeriodShorts.filter(v => !v.isExcluded);
+    const excludedXShorts = allPeriodShorts.filter(v => !!v.isExcluded);
 
     const svMonthlyByCat = { 'Shortのみ': Array(12).fill(0), 'Full関連': Array(12).fill(0) };
     const svCompFreq = new Map();
@@ -1141,11 +1386,22 @@
       splitCleanPersons(v.composer).forEach(p => svCompFreq.set(p, (svCompFreq.get(p) || 0) + 1));
       return {
         dateDisp: `${String(v.month).padStart(2, '0')}/${String(v.day).padStart(2, '0')}`,
+        sortKey: String(v.sortKey || ''),
         title: cleanOneLine(v.title || '(無題)'),
         isFullRel,
+        isExcludedX: false,
         composer: cleanOneLine(v.composer || '')
       };
     });
+
+    const enrichedAllListShorts = allPeriodShorts.map(v => ({
+      dateDisp: `${String(v.month).padStart(2, '0')}/${String(v.day).padStart(2, '0')}`,
+      sortKey: String(v.sortKey || ''),
+      title: cleanOneLine(v.title || '(無題)'),
+      isFullRel: !v.isExcluded && v.category === 'Full関連',
+      isExcludedX: !!v.isExcluded,
+      composer: cleanOneLine(v.composer || '')
+    }));
 
     // 6) その他（Release・Youtube・Record）集計
     const releases = (appData.releases || [])
@@ -1233,8 +1489,9 @@
         activeDays: stDayMap.size,
         maxStreak,
         maxDayObj: topDays[0] || null,
-        monthlyByTod: stMonthlyByTod,
-        monthlyHrsByTod: stMonthlyHrsByTod,
+        durationBuckets,
+        monthlyCntByDur: stMonthlyCntByDur,
+        monthlyHrsByDur: stMonthlyHrsByDur,
         allTagsRanked: mapToRanked(stAllTagFreq),
         totalTagHits: stTotalTagHits,
         hmCount,
@@ -1260,7 +1517,9 @@
       },
       short: {
         items: enrichedShorts,
+        allListItems: enrichedAllListShorts,
         count: enrichedShorts.length,
+        excludedXCount: excludedXShorts.length,
         onlyCount: svOnlyCnt,
         fullRelCount: svFullRelCnt,
         monthlyByCat: svMonthlyByCat,
@@ -1439,34 +1698,63 @@
 
     drawSectionHeader(ctx, x, y, w, title, pillText, '', pal, isDark);
 
-    // タイトル直下に「■ 朝 (97)  ■ 昼 (14)...」形式で左寄せ凡例を描画（総合1P目と完全一致）
+    // タイトル直下に左寄せ凡例を描画（枠の長さ5〜6区分でも右端が見切れないよう文字サイズ・間隔を自動フィット＆必要時2段折り返し）
     const legItems = (legendOrder || drawSeries.slice().reverse()).filter(sr => sr && Array.isArray(sr.values));
     let plotTop = y + 23;
     if (legItems.length >= 1) {
-      ctx.save();
-      let lx = x;
-      const ly = y + 18.2;
+      const prepared = [];
       legItems.forEach(sr => {
         const srSum = sr.values.slice(0, endMonth).reduce((a, b) => a + (Number(b) || 0), 0);
         if (legItems.length > 2 && srSum <= 0) return;
         const valDisp = isFloat ? `${Math.round(srSum)}${unit}` : `${Math.round(srSum)}`;
-        const lblTxt = `${sr.label} (${valDisp})`;
-        ctx.font = '600 6.8px "Noto Sans JP", "Inter", sans-serif';
-        const itemW = 7.5 + ctx.measureText(lblTxt).width + 6.5;
-        if (lx + itemW > x + w + 2) return;
-
-        roundRectPath(ctx, lx, ly - 2.8, 5.4, 5.4, 1.0);
-        ctx.fillStyle = sr.color;
-        ctx.fill();
-
-        ctx.fillStyle = pal.textMuted;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(lblTxt, lx + 7.2, ly + 0.1);
-        lx += itemW;
+        prepared.push({ color: sr.color, text: `${sr.label} (${valDisp})` });
       });
-      ctx.restore();
-      plotTop = y + 29.5;
+
+      if (prepared.length > 0) {
+        ctx.save();
+        let legFp = 6.8;
+        let boxSz = 5.2;
+        let boxTextGap = 6.6;
+        let itemGap = 6.0;
+        const calcTotalW = (fp, btg, ig) => {
+          ctx.font = `600 ${fp}px "Noto Sans JP", "Inter", sans-serif`;
+          return prepared.reduce((acc, it, idx) => acc + btg + ctx.measureText(it.text).width + (idx < prepared.length - 1 ? ig : 0), 0);
+        };
+        if (calcTotalW(legFp, boxTextGap, itemGap) > w) {
+          for (const candFp of [6.4, 6.0, 5.7, 5.4]) {
+            legFp = candFp;
+            boxSz = candFp >= 6.0 ? 4.8 : 4.4;
+            boxTextGap = boxSz + 1.5;
+            itemGap = candFp >= 6.0 ? 4.5 : 3.6;
+            if (calcTotalW(legFp, boxTextGap, itemGap) <= w) break;
+          }
+        }
+
+        ctx.font = `600 ${legFp}px "Noto Sans JP", "Inter", sans-serif`;
+        let lx = x;
+        let ly = y + 18.0;
+        let lineCount = 1;
+        prepared.forEach(it => {
+          const tw = ctx.measureText(it.text).width;
+          const fullItemW = boxTextGap + tw;
+          if (lx > x && lx + fullItemW > x + w + 2 && lineCount < 2) {
+            lx = x;
+            ly += legFp + 2.4;
+            lineCount += 1;
+          }
+          roundRectPath(ctx, lx, ly - boxSz / 2, boxSz, boxSz, 1.0);
+          ctx.fillStyle = it.color;
+          ctx.fill();
+
+          ctx.fillStyle = pal.textMuted;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(it.text, lx + boxTextGap, ly + 0.1);
+          lx += fullItemW + itemGap;
+        });
+        ctx.restore();
+        plotTop = y + (lineCount >= 2 ? 36.5 : 29.5);
+      }
     }
 
     const plotLeft = x + 2;
@@ -2132,8 +2420,9 @@
             ctx.textAlign = 'left';
           }
 
-          ctx.font = '700 7.4px "Noto Sans JP", "Inter", sans-serif';
-          ctx.fillStyle = pal.textMain;
+          const denseFont = rowH < 13.4 ? 7.0 : 7.4;
+          ctx.font = `${it.mutedTitle ? 600 : 700} ${denseFont}px "Noto Sans JP", "Inter", sans-serif`;
+          ctx.fillStyle = it.mutedTitle ? (isDark ? '#cbd5e1' : '#334155') : pal.textMain;
           ctx.textBaseline = 'middle';
           ctx.fillText(truncText(ctx, it.title, Math.max(14, cx + colW - rw - lx)), lx, midY + 0.1);
         }
@@ -2342,23 +2631,19 @@
     drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
 
     const colGap = 16;
-    const todSeriesCnt = [
-      { label: '深夜', color: ORIG_BAR_COLORS.todLate,    values: st.monthlyByTod['深夜'] },
-      { label: '夜',   color: ORIG_BAR_COLORS.todNight,   values: st.monthlyByTod['夜'] },
-      { label: '夕方', color: ORIG_BAR_COLORS.todEvening, values: st.monthlyByTod['夕方'] },
-      { label: '昼',   color: ORIG_BAR_COLORS.todDay,     values: st.monthlyByTod['昼'] },
-      { label: '朝',   color: ORIG_BAR_COLORS.todMorning, values: st.monthlyByTod['朝'] }
-    ];
-    const todLegendCnt = [todSeriesCnt[4], todSeriesCnt[3], todSeriesCnt[2], todSeriesCnt[1], todSeriesCnt[0]];
-
-    const todSeriesHrs = [
-      { label: '深夜', color: ORIG_BAR_COLORS.todLate,    values: st.monthlyHrsByTod['深夜'] },
-      { label: '夜',   color: ORIG_BAR_COLORS.todNight,   values: st.monthlyHrsByTod['夜'] },
-      { label: '夕方', color: ORIG_BAR_COLORS.todEvening, values: st.monthlyHrsByTod['夕方'] },
-      { label: '昼',   color: ORIG_BAR_COLORS.todDay,     values: st.monthlyHrsByTod['昼'] },
-      { label: '朝',   color: ORIG_BAR_COLORS.todMorning, values: st.monthlyHrsByTod['朝'] }
-    ];
-    const todLegendHrs = [todSeriesHrs[4], todSeriesHrs[3], todSeriesHrs[2], todSeriesHrs[1], todSeriesHrs[0]];
+    // 配信タブの「枠の長さ」と同一区分＆「短め(水色) → 緑 → 黄 → 長め(赤)」グラデーション配色で統一
+    const durBuckets = st.durationBuckets || resolveUnifiedStreamDurationBuckets();
+    const durPalette = getDurationGradientPalette(durBuckets.length, isDark);
+    const durSeriesCnt = durBuckets.map((b, idx) => ({
+      label: b.label,
+      color: durPalette[idx],
+      values: (st.monthlyCntByDur && st.monthlyCntByDur[b.label]) || Array(12).fill(0)
+    }));
+    const durSeriesHrs = durBuckets.map((b, idx) => ({
+      label: b.label,
+      color: durPalette[idx],
+      values: (st.monthlyHrsByDur && st.monthlyHrsByDur[b.label]) || Array(12).fill(0)
+    }));
 
     // 重複する全カテゴリタグをすべてドーナツ＆2列凡例に収録
     const catDonutItems = st.allTagsRanked.map(t => ({
@@ -2377,20 +2662,20 @@
     const tW3 = contentW - tW1 - tW2 - colGap * 2;
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tW1, h: topH }, {
-      title: '月別 配信回数',
-      series: todSeriesCnt,
-      legendOrder: todLegendCnt,
+      title: '月別 配信回数（枠の長さ）',
+      series: durSeriesCnt,
+      legendOrder: durSeriesCnt,
       endMonth: ds.endMonth,
-      showAvg,
+      showAvg: false,
       unit: '回'
     }, pal, isDark);
 
     drawMonthlyBarChart(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, {
-      title: '月別 配信時間 (h)',
-      series: todSeriesHrs,
-      legendOrder: todLegendHrs,
+      title: '月別 配信時間 (h)（枠の長さ）',
+      series: durSeriesHrs,
+      legendOrder: durSeriesHrs,
       endMonth: ds.endMonth,
-      showAvg,
+      showAvg: false,
       isFloat: true,
       unit: 'h'
     }, pal, isDark);
@@ -3049,8 +3334,15 @@
     const soloCnt = fv.items.filter(v => /^solo$/i.test(v.type)).length;
     const colCnt = fv.items.filter(v => /collab/i.test(v.type)).length;
     const origCnt = fv.items.filter(v => /original/i.test(v.type)).length;
-    const otherCnt = fv.count - soloCnt - colCnt - origCnt;
+    const liveActCnt = fv.items.filter(v => /^(?:live\s*action|実写(?:動画|mv)?)$/i.test(v.type)).length;
+    const otherCnt = Math.max(0, fv.count - soloCnt - colCnt - origCnt - liveActCnt);
     const paceDays = fv.count > 0 ? (ds.calDays / fv.count).toFixed(1) : '-';
+
+    const colSolo = resolveTabSyncedFullTypeColor('Solo', isDark);
+    const colCollab = resolveTabSyncedFullTypeColor('Collab', isDark);
+    const colOrig = resolveTabSyncedFullTypeColor('Original', isDark);
+    const colLiveAct = resolveTabSyncedFullTypeColor('Live Action', isDark);
+    const colOther = resolveTabSyncedFullTypeColor('Vocaloid', isDark);
 
     const kpis = [
       {
@@ -3058,7 +3350,12 @@
         color: KPI_LABEL_COLORS.purple,
         parts: [{ num: String(fv.count), unit: '本' }],
         sub1: `月平均 ${(fv.count / ds.endMonth).toFixed(1)}本 / 約${paceDays}日に1本`,
-        sub2: `Solo ${soloCnt} / Collab ${colCnt} / Original ${origCnt}`
+        sub2: [
+          `Solo ${soloCnt}`,
+          `Collab ${colCnt}`,
+          origCnt ? `Orig ${origCnt}` : '',
+          liveActCnt ? `LiveAction ${liveActCnt}` : ''
+        ].filter(Boolean).join(' / ')
       },
       {
         label: '投稿ペース',
@@ -3082,10 +3379,14 @@
         sub2: fv.collabRanked[0] ? `最多共演: ${fv.collabRanked[0].name} (${fv.collabRanked[0].count}本)` : 'コラボ歌唱動画'
       },
       {
-        label: 'Original・実写ほか',
-        color: KPI_LABEL_COLORS.rose,
-        parts: [{ num: String(origCnt + otherCnt), unit: '本' }],
-        sub1: `Original ${origCnt}本${otherCnt > 0 ? ` / 他 ${otherCnt}本` : ''}`,
+        label: 'Original・Live Action他',
+        color: liveActCnt > origCnt ? KPI_LABEL_COLORS.teal : KPI_LABEL_COLORS.rose,
+        parts: [{ num: String(origCnt + liveActCnt + otherCnt), unit: '本' }],
+        sub1: [
+          `Original ${origCnt}本`,
+          liveActCnt > 0 ? `Live Action ${liveActCnt}本` : '',
+          otherCnt > 0 ? `他 ${otherCnt}本` : ''
+        ].filter(Boolean).join(' / '),
         sub2: 'オリジナル楽曲・実写MV'
       }
     ];
@@ -3093,16 +3394,18 @@
 
     const colGap = 16;
     const fvDonut = [
-      { label: 'Solo',     value: soloCnt,  color: ORIG_BAR_COLORS.utawaku },
-      { label: 'Collab',   value: colCnt,   color: ORIG_BAR_COLORS.collabBlue },
-      { label: 'Original', value: origCnt,  color: ORIG_BAR_COLORS.origCoral },
-      { label: '実写・他', value: otherCnt, color: ORIG_BAR_COLORS.karaoke }
+      { label: 'Solo',        value: soloCnt,    color: colSolo },
+      { label: 'Collab',      value: colCnt,     color: colCollab },
+      { label: 'Original',    value: origCnt,    color: colOrig },
+      { label: 'Live Action', value: liveActCnt, color: colLiveAct },
+      { label: 'その他',      value: otherCnt,   color: colOther }
     ];
     const fvBarSeries = [
-      { label: 'Solo',     color: ORIG_BAR_COLORS.utawaku,    values: fv.monthlyByType['Solo'] },
-      { label: 'Collab',   color: ORIG_BAR_COLORS.collabBlue, values: fv.monthlyByType['Collab'] },
-      { label: 'Original', color: ORIG_BAR_COLORS.origCoral,  values: fv.monthlyByType['Original'] },
-      { label: '他',       color: ORIG_BAR_COLORS.karaoke,    values: fv.monthlyByType['その他'] }
+      { label: 'Solo',        color: colSolo,    values: fv.monthlyByType['Solo'] },
+      { label: 'Collab',      color: colCollab,  values: fv.monthlyByType['Collab'] },
+      { label: 'Original',    color: colOrig,    values: fv.monthlyByType['Original'] },
+      { label: 'Live Action', color: colLiveAct, values: fv.monthlyByType['Live Action'] },
+      { label: '他',          color: colOther,   values: fv.monthlyByType['その他'] }
     ];
 
     const topH = Math.round(bodyH * 0.35);
@@ -3141,23 +3444,18 @@
     drawGridDividerLine(ctx, padX, midDivY, padX + contentW, midDivY, pal);
 
     const cols = fv.count > 36 ? 4 : 3;
-    const resolveFullDotColor = (tp) => {
-      if (/^solo$/i.test(tp)) return ORIG_BAR_COLORS.utawaku;
-      if (/collab/i.test(tp)) return ORIG_BAR_COLORS.collabBlue;
-      if (/original/i.test(tp)) return ORIG_BAR_COLORS.origCoral;
-      return ORIG_BAR_COLORS.karaoke;
-    };
     const fullItems = fv.items.map(v => ({
       date: v.dateDisp,
-      dotColor: resolveFullDotColor(v.type),
+      dotColor: resolveTabSyncedFullTypeColor(v.type, isDark),
       title: v.title,
       rightText: v.partners.length ? `コラボ: ${v.partners.join(', ')}` : ''
     }));
     const fullDotLegend = [
-      { color: ORIG_BAR_COLORS.utawaku, label: 'Solo' },
-      { color: ORIG_BAR_COLORS.collabBlue, label: 'Collab' },
-      { color: ORIG_BAR_COLORS.origCoral, label: 'Original' },
-      ...(otherCnt > 0 ? [{ color: ORIG_BAR_COLORS.karaoke, label: '実写・他' }] : [])
+      { color: colSolo, label: 'Solo' },
+      { color: colCollab, label: 'Collab' },
+      ...(origCnt > 0 ? [{ color: colOrig, label: 'Original' }] : []),
+      ...(liveActCnt > 0 ? [{ color: colLiveAct, label: 'Live Action' }] : []),
+      ...(otherCnt > 0 ? [{ color: colOther, label: 'その他' }] : [])
     ];
     drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Full動画 全投稿リスト', `全${fv.count}本`, fullItems, {
       cols,
@@ -3212,13 +3510,17 @@
     drawKpiStrip(ctx, padX, frame.kpiY, contentW, frame.kpiH, kpis, pal, isDark);
 
     const colGap = 16;
+    const colShortOnly = isDark ? '#b064e8' : ORIG_BAR_COLORS.shortOnly;
+    const colFullRel = isDark ? '#82aee8' : ORIG_BAR_COLORS.shortFullRel;
+    const colXExcl = isDark ? ORIG_BAR_COLORS.shortXOnlyDk : ORIG_BAR_COLORS.shortXOnly;
+
     const svDonut = [
-      { label: 'Shortのみ', value: sv.onlyCount,    color: ORIG_BAR_COLORS.shortOnly },
-      { label: 'Full関連',  value: sv.fullRelCount, color: ORIG_BAR_COLORS.collabBlue }
+      { label: 'Shortのみ', value: sv.onlyCount,    color: colShortOnly },
+      { label: 'Full関連',  value: sv.fullRelCount, color: colFullRel }
     ];
     const svBarSeries = [
-      { label: 'Shortのみ', color: ORIG_BAR_COLORS.shortOnly,  values: sv.monthlyByCat['Shortのみ'] },
-      { label: 'Full関連',  color: ORIG_BAR_COLORS.collabBlue, values: sv.monthlyByCat['Full関連'] }
+      { label: 'Shortのみ', color: colShortOnly, values: sv.monthlyByCat['Shortのみ'] },
+      { label: 'Full関連',  color: colFullRel,   values: sv.monthlyByCat['Full関連'] }
     ];
 
     const topH = Math.round(bodyH * 0.34);
@@ -3234,35 +3536,47 @@
       series: svBarSeries,
       legendOrder: svBarSeries,
       endMonth: ds.endMonth,
-      showAvg,
+      showAvg: false,
       unit: '本'
     }, pal, isDark);
 
     drawDonutBreakdown(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, '分類内訳', `全${sv.count}本`, svDonut, '全投稿', `${sv.count}本`, pal, isDark);
 
     drawRankedBarList(ctx, { x: padX + tW1 + tW2 + colGap * 2, y: bodyTop, w: tW3, h: topH }, 'Short Music TOP', `${sv.composerRanked.length}組`, sv.composerRanked.slice(0, 5).map(c => ({
-      label: c.name, value: c.count, valueText: `${c.count}本`, color: ORIG_BAR_COLORS.collabBlue
-    })), { accentHex: ORIG_BAR_COLORS.collabBlue, compact: true }, pal, isDark);
+      label: c.name, value: c.count, valueText: `${c.count}本`, color: colFullRel
+    })), { accentHex: colFullRel, compact: true }, pal, isDark);
 
     drawGridDividerLine(ctx, padX + tW1 + colGap / 2, bodyTop, padX + tW1 + colGap / 2, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX + tW1 + tW2 + colGap * 1.5, bodyTop, padX + tW1 + tW2 + colGap * 1.5, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX, midDivY, padX + contentW, midDivY, pal);
 
-    const cols = sv.count > 52 ? 5 : (sv.count > 36 ? 4 : 3);
-    const shortItems = sv.items.map(v => ({
+    // 下段一覧には集計から除外しているXのみ投稿のタイトルも日付順で併載
+    const allShortRows = (Array.isArray(sv.allListItems) && sv.allListItems.length) ? sv.allListItems : sv.items;
+    const totalListCnt = allShortRows.length;
+    const exclCnt = Number(sv.excludedXCount) || 0;
+    const cols = totalListCnt > 92 ? 6 : (totalListCnt > 52 ? 5 : (totalListCnt > 36 ? 4 : 3));
+
+    const shortItems = allShortRows.map(v => ({
       date: v.dateDisp,
-      dotColor: v.isFullRel ? ORIG_BAR_COLORS.collabBlue : ORIG_BAR_COLORS.shortOnly,
+      dotColor: v.isExcludedX ? colXExcl : (v.isFullRel ? colFullRel : colShortOnly),
       title: v.title,
-      rightText: cols >= 5 ? '' : v.composer
+      mutedTitle: !!v.isExcludedX,
+      rightText: cols >= 5 ? '' : (v.isExcludedX ? 'Xのみ' : v.composer)
     }));
     const shortDotLegend = [
-      { color: ORIG_BAR_COLORS.shortOnly, label: 'Shortのみ' },
-      { color: ORIG_BAR_COLORS.collabBlue, label: 'Full関連' }
+      { color: colShortOnly, label: 'Shortのみ' },
+      { color: colFullRel, label: 'Full関連' },
+      ...(exclCnt > 0 ? [{ color: colXExcl, label: `Xのみ・集計外 (${exclCnt})`, dividerBefore: true }] : [])
     ];
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Short動画 全投稿リスト', `全${sv.count}本`, shortItems, {
+    const shortListPill = exclCnt > 0
+      ? `集計${sv.count}本＋集計外${exclCnt}本`
+      : `全${sv.count}本`;
+
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Short動画 全投稿リスト', shortListPill, shortItems, {
       cols,
+      minRowH: totalListCnt > 84 ? 11.0 : (cols >= 5 ? 11.8 : 13.8),
       dotLegend: shortDotLegend,
-      accentHex: ORIG_BAR_COLORS.shortOnly,
+      accentHex: colShortOnly,
       emptyText: 'この年のShort動画投稿はありません'
     }, pal, isDark);
   }
@@ -3346,7 +3660,7 @@
     const relItems = ot.releases.map(r => ({
       date: r.dateDisp,
       badge: r.type,
-      color: ORIG_BAR_COLORS.release,
+      color: resolveTabSyncedReleaseColor(r.type),
       title: r.title,
       sub: r.tracksPreview.length > 1 ? `収録: ${r.tracksPreview.join(' / ')}` : [r.composer ? `Music:${r.composer}` : '', r.illustrator ? `Illust:${r.illustrator}` : ''].filter(Boolean).join(' · '),
       rightText: r.sungTrackCount !== r.allTrackCount ? `${r.sungTrackCount}曲(全${r.allTrackCount})` : `${r.sungTrackCount}曲`,
@@ -3361,10 +3675,10 @@
       emptyText: 'この年のReleaseはありません'
     }, pal, isDark);
 
-    const ytItems = ot.youtubes.map(v => ({
+    const ytItems = ot.youtubes.map((v, yIdx) => ({
       date: v.dateDisp,
       badge: v.channel,
-      color: '#4e8ec4',
+      color: resolveTabSyncedYoutubeChColor(v.channel, yIdx),
       title: v.title,
       sub: v.partners.length ? `共演:${v.partners.join(', ')}` : '',
       rightText: v.kind !== '動画' ? v.kind : '',
@@ -3525,7 +3839,7 @@
     if (sheetKey === 'singing_live') return ds.singingLive.rowsCount > 0;
     if (sheetKey === 'event') return ds.event.count > 0;
     if (sheetKey === 'full') return ds.full.count > 0;
-    if (sheetKey === 'short') return ds.short.count > 0;
+    if (sheetKey === 'short') return (ds.short.count + (ds.short.excludedXCount || 0)) > 0;
     if (sheetKey === 'other') return (ds.other.releaseCount + ds.other.youtubeCount + ds.other.recordCount) > 0;
     return true;
   }
@@ -4025,13 +4339,49 @@
   // -------------------------------------------------------------------------
   // 9) 既存 wrapped.js グローバル関数との非破壊フック統合
   // -------------------------------------------------------------------------
+  function ensureOrigWrappedCanvasCalmGreenFilter() {
+    const origCv = domEl('wrappedCanvas');
+    if (!origCv || origCv.__v212CalmCtxHooked) return;
+    const ctx = origCv.getContext('2d');
+    if (!ctx) return;
+    const proto = Object.getPrototypeOf(ctx);
+    const desc = Object.getOwnPropertyDescriptor(proto, 'fillStyle');
+    if (desc && typeof desc.set === 'function' && typeof desc.get === 'function') {
+      Object.defineProperty(ctx, 'fillStyle', {
+        configurable: true,
+        enumerable: true,
+        get() { return desc.get.call(this); },
+        set(val) {
+          let nextVal = val;
+          if (typeof val === 'string') {
+            const s = val.trim().toLowerCase();
+            if (/^#(?:10b981|34d399|059669|2dd4bf|14b8a6|48e9b3|4ce7b2|00e5a3)$/.test(s)) {
+              nextVal = isCurrentThemeDark() ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
+            } else {
+              const m = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+              if (m) {
+                const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+                if (g > 175 && b > 115 && r < 110 && (g - r) > 75) {
+                  nextVal = isCurrentThemeDark() ? ORIG_BAR_COLORS.liveActionDk : ORIG_BAR_COLORS.liveAction;
+                }
+              }
+            }
+          }
+          desc.set.call(this, nextVal);
+        }
+      });
+      origCv.__v212CalmCtxHooked = true;
+    }
+  }
+
   function attachWrappedAnnualHooks() {
+    ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v210AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v212AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v210AnnualHooked = true;
+      wrapped.__v212AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
