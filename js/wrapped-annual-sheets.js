@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v216)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v217)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -2802,13 +2802,13 @@
     return rows;
   }
 
-  // 「最も長く配信した日」（フラット表示 ＋ リンク結合枠は件数だけでなく連結された各枠のタイトルもすべて表示）
+  // 「最も長く配信した日」（見出し横に日付 MM/DD(曜) を並記し、重複する2行目サマリー行を廃止したフラット表示）
   function drawSingleBestDayBox(ctx, rect, bestDay, displayRowsOpt, pal, isDark) {
     const { x, y, w, h } = rect;
     const rightPill = bestDay ? `合計：${formatHoursJa(bestDay.totalSeconds)} / ${bestDay.count}枠` : '';
     const headH = drawSectionHeader(ctx, x, y, w, '最も長く配信した日', rightPill, '', pal, isDark);
     const bodyY = y + headH + 2.0;
-    const bodyH = Math.max(24, h - headH - 2.0);
+    const bodyH = Math.max(20, h - headH - 2.0);
 
     ctx.save();
     if (!bestDay) {
@@ -2821,25 +2821,14 @@
       return;
     }
 
-    const headerBandY = bodyY + 8.2;
-    ctx.font = '800 9.5px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = pal.textMain;
+    // 見出しタイトルのすぐ右横に日付（例: 02/06(金)）を表示
+    ctx.font = '700 10.0px "Noto Sans JP", "Inter", sans-serif';
+    const baseTitleW = ctx.measureText('最も長く配信した日').width;
+    ctx.font = '800 9.6px "Inter", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = pal.headerFg;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${bestDay.year}/${bestDay.dateDisp}`, x, headerBandY);
-
-    ctx.font = '800 9.5px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = isDark ? '#d8b4fe' : '#6d28d9';
-    ctx.textAlign = 'right';
-    ctx.fillText(`${formatHoursJa(bestDay.totalSeconds)}（${bestDay.count}枠）`, x + w, headerBandY);
-    ctx.textAlign = 'left';
-
-    ctx.strokeStyle = pal.rowLine;
-    ctx.lineWidth = 0.65;
-    ctx.beginPath();
-    ctx.moveTo(x, bodyY + 17.0);
-    ctx.lineTo(x + w, bodyY + 17.0);
-    ctx.stroke();
+    ctx.fillText(bestDay.dateDisp, x + baseTitleW + 7.5, y + 6.9);
 
     const allRows = Array.isArray(displayRowsOpt) ? displayRowsOpt : buildBestDayDisplayRows(bestDay);
     if (!allRows.length) {
@@ -2847,7 +2836,7 @@
       return;
     }
 
-    const listTopY = bodyY + 18.8;
+    const listTopY = bodyY;
     const remH = Math.max(12, bodyY + bodyH - listTopY - 0.5);
     const minUnitH = 11.2;
     const maxShow = Math.max(1, Math.min(allRows.length, Math.floor((remH + 1.5) / minUnitH)));
@@ -3077,10 +3066,10 @@
     const divTotalGap = divGapAbove + divGapBelow;
 
     const naturalDayH = bestDay
-      ? (16.2 + 18.8 + nMainRows * 14.8 + nSubRows * 11.8 + 1.2)
-      : 54.0;
+      ? (16.2 + nMainRows * 15.0 + nSubRows * 11.8 + 1.0)
+      : 44.0;
     const minReservedShortCnt = Math.min(2, Math.max(1, st.shortest.length));
-    const maxAllowedDayH = Math.max(54.0, botH - divTotalGap - (gridHeaderOverhead + minReservedShortCnt * minShortRowH));
+    const maxAllowedDayH = Math.max(44.0, botH - divTotalGap - (gridHeaderOverhead + minReservedShortCnt * minShortRowH));
     let dayBoxH = Math.min(naturalDayH, maxAllowedDayH);
 
     let shortAvailBodyH = Math.max(minShortRowH, (botH - dayBoxH - divTotalGap) - gridHeaderOverhead);
@@ -3153,7 +3142,8 @@
       thumbSrc: s.thumbSrc,
       thumbPos: s.thumbPos
     }));
-    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + bW2 + colGap * 2, y: botY, w: bW3, h: botH }, '年間 長時間配信 TOP', `上位${topLongSlice.length}枠`, topStreamItems, {
+    const dispLongN = topLongSlice.length || 8;
+    drawMultiColumnItemGrid(ctx, { x: padX + bW1 + bW2 + colGap * 2, y: botY, w: bW3, h: botH }, `年間 長時間配信 TOP${dispLongN}`, `上位${dispLongN}枠`, topStreamItems, {
       cols: 1,
       withThumb: true,
       fixedThumbH: refThumbH,
@@ -3500,7 +3490,7 @@
     drawCompactPlainRankingGrid(
       ctx,
       { x: padX + tWLeft + colGap, y: bodyTop, w: tWRight, h: topH },
-      '歌枠・カラオケ 最多歌唱曲ランキング',
+      '最多歌唱曲ランキング',
       sl.uniqueCount,
       sl.uniqueSongs,
       { cols: 3, emptyText: 'この年の歌枠・カラオケ記録はありません' },
@@ -3526,7 +3516,7 @@
       { color: colUtawaku, label: '歌枠' },
       { color: colKaraoke, label: 'カラオケ' }
     ];
-    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '歌枠・カラオケ 一覧', `全${sl.sessionCount}枠`, sessItems, {
+    drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '日付一覧', `全${sl.sessionCount}枠`, sessItems, {
       cols: sessCols,
       dotLegend: singingDotLegend,
       twoLine: false,
@@ -4819,11 +4809,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v216AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v217AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v216AnnualHooked = true;
+      wrapped.__v217AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
