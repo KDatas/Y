@@ -2970,3 +2970,16 @@ html.dark .st-multi-chip {
   color: #e9d5ff !important;
   border-color: #5b4399 !important;
 }
+
+/* Result 活動サマリー：7シート切替・16:9/A4横統一プレビュー枠（Light / Dark 対応） */
+#wrappedCanvas.is-annual-sheet {
+  max-width: min(100%, 1380px);
+  max-height: calc(100dvh - 118px);
+  border-radius: 2px !important;
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.38);
+}
+html.dark #wrBatchTargetMenu {
+  background-color: #1a152e !important;
+  border-color: #3d3363 !important;
+  color: #f1f5f9 !important;
+}
