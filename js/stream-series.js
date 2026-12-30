@@ -3308,8 +3308,8 @@ function clearAllSetlistTypeOptions() {
               hasKnownStreamTagDataset
             );
 
-          if (typeof window.__applyOvDefaultPrevYearOnConfig === 'function') {
-            window.__applyOvDefaultPrevYearOnConfig(canvasId, config);
+          if (typeof window.__bindOvMonthlyLegendClickBridge === 'function') {
+            window.__bindOvMonthlyLegendClickBridge(canvasId, config);
           }
           enforceIntegerCountAxisIfNeeded(canvasId, config);
 
@@ -5788,9 +5788,10 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// 年間推移（月別推移）：対象年切替時の「前年（選択年 - 1）＆ 月別」デフォルト自動連動 (v222)
-// - 2026年選択時は2025年、2024年選択時は2023年など、常に対象年の「前年」の月別折れ線をデフォルト表示
-// - 手動で年ピルや「全年」「OFF」「累計」を切り替えた場合はその年を見ている間そのまま維持
+// 年間推移（月別推移）：上部一括年ピル（#ovYearBatchPills）＆ 前年デフォルト表示の完全同期 (v223)
+// - createChart での ds.hidden 単独書き換えを廃止し、overview.js 本体の年ピル状態を通じて
+//   上部一括ソート/フィルタバー（2025年ON・2027年OFF等）・集計バッジ・6つの月別グラフを100%一致させる
+// - グラフ下部の凡例クリック時も上部一括ピルと連動して全6グラフを一括切替
 // =========================================================================
 (function bindOverviewDefaultPrevYearMonthlySync() {
   const OV_MONTHLY_CHART_KEYS = ['ovStreams', 'ovHours', 'ovSinging', 'ovEvents', 'ovFull', 'ovShort'];
@@ -5800,6 +5801,7 @@ function clearAllSetlistTypeOptions() {
   ]);
 
   let _ovCompMode = 'default'; // 'default' (前年のみ) | 'all' | 'none' | 'custom'
+  let _needsPrevYearApply = true;
   let _lastTargetYearSpec = '';
   let _lastDataAvailSig = '';
   let _internalSyncing = false;
@@ -5821,8 +5823,7 @@ function clearAllSetlistTypeOptions() {
   function resolveDesiredPrevYear() {
     const selYs = getSelectedTargetYearsSorted();
     if (!selYs.length) return null;
-    // 単年選択（例: 2026 → 2025、2024 → 2023）／複数年選択時は最小年の前年
-    const baseY = selYs.length === 1 ? selYs[0] : selYs[0];
+    const baseY = selYs[0];
     const directPrev = baseY - 1;
     const avail = (typeof getAvailableYears === 'function' ? getAvailableYears() : [])
       .map(Number)
@@ -5854,179 +5855,245 @@ function clearAllSetlistTypeOptions() {
     if (bCum) bCum.className = isCum ? 'seg-btn-on' : 'seg-btn-off';
   }
 
-  function syncPresetButtonsToDefault() {
-    ['default', 'all', 'none'].forEach(k => {
-      const btn = document.getElementById(`ovYearPresetBtn-${k}`);
-      if (btn) btn.className = (k === 'default') ? 'seg-btn-on' : 'seg-btn-off';
-    });
-  }
-
-  // createChart 通過時にも default モードであれば「前年（wantPrevY）のみ表示」を保証
-  window.__applyOvDefaultPrevYearOnConfig = function (canvasId, config) {
-    if (_ovCompMode !== 'default' || !OV_MONTHLY_CANVAS_SET.has(canvasId)) return;
-    if (!config || !config.data || !Array.isArray(config.data.datasets)) return;
-    const wantPrevY = resolveDesiredPrevYear();
-    const selYs = getSelectedTargetYearsSorted();
-    if (!selYs.length) return;
-
-    config.data.datasets.forEach(ds => {
-      if (!ds || ds.type !== 'line') return;
-      const yNum = extractYearFromLabel(ds.label);
-      if (!yNum || selYs.includes(yNum)) return;
-      ds.hidden = (wantPrevY === null) ? true : (yNum !== wantPrevY);
-    });
-  };
-
-  function getCurrentlyVisibleLineYearsFromStatsOrCharts() {
-    const statIds = [
-      'ovStreamsLineStats', 'ovHoursLineStats', 'ovSingingLineStats',
-      'ovEventsLineStats', 'ovFullLineStats', 'ovShortLineStats'
-    ];
-    const fromChips = new Set();
-    let anyChipFound = false;
-    statIds.forEach(id => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.querySelectorAll('.ov-line-stat-chip').forEach(ch => {
-        const m = String(ch.textContent || '').match(/\b(20\d{2})年?\b/);
-        if (m) {
-          anyChipFound = true;
-          fromChips.add(Number(m[1]));
-        }
-      });
-    });
-    if (anyChipFound) return fromChips;
-
-    if (typeof chartInstances === 'object' && chartInstances) {
-      for (const ck of OV_MONTHLY_CHART_KEYS) {
-        const inst = chartInstances[ck];
-        if (inst && inst.data && Array.isArray(inst.data.datasets)) {
-          const vis = new Set();
-          inst.data.datasets.forEach((ds, idx) => {
-            if (ds && ds.type === 'line') {
-              const yNum = extractYearFromLabel(ds.label);
-              if (yNum && inst.isDatasetVisible(idx)) vis.add(yNum);
-            }
-          });
-          return vis;
+  function getBatchYearPillEntries() {
+    const wrap = document.getElementById('ovYearBatchPills');
+    if (!wrap) return [];
+    const nodes = Array.from(wrap.querySelectorAll('button, .ov-year-pill, [onclick]'));
+    const out = [];
+    const seen = new Set();
+    nodes.forEach(node => {
+      const m = String(node.textContent || '').trim().match(/^(20\d{2})\s*年?$/);
+      if (m) {
+        const yNum = Number(m[1]);
+        if (!seen.has(yNum)) {
+          seen.add(yNum);
+          out.push({ year: yNum, el: node });
         }
       }
-    }
-    return fromChips;
+    });
+    return out;
   }
 
   function findBatchPillForYear(yearNum) {
-    const wrap = document.getElementById('ovYearBatchPills');
-    if (!wrap || !yearNum) return null;
-    const targetStr = String(yearNum);
-    const pills = Array.from(wrap.querySelectorAll('button, .ov-year-pill'));
-    return pills.find(p => {
-      const m = String(p.textContent || '').trim().match(/^(20\d{2})\s*年?$/);
-      return m && m[1] === targetStr;
-    }) || null;
+    if (!yearNum) return null;
+    const hit = getBatchYearPillEntries().find(e => e.year === Number(yearNum));
+    return hit ? hit.el : null;
   }
 
-  function reconcileOverviewDefaultPrevYearAfterRender(origSetStateFn) {
+  // 全6個の月別グラフから現在表示中（visible）の比較折れ線年セットを取得
+  function getVisibleLineYearsAcrossAllMonthlyCharts() {
+    const vis = new Set();
+    if (typeof chartInstances !== 'object' || !chartInstances) return vis;
+    OV_MONTHLY_CHART_KEYS.forEach(ck => {
+      const inst = chartInstances[ck];
+      if (!inst || !inst.data || !Array.isArray(inst.data.datasets)) return;
+      inst.data.datasets.forEach((ds, idx) => {
+        if (ds && ds.type === 'line') {
+          const yNum = extractYearFromLabel(ds.label);
+          if (yNum && inst.isDatasetVisible(idx)) {
+            vis.add(yNum);
+          }
+        }
+      });
+    });
+    return vis;
+  }
+
+  function setPresetButtonHighlight(activeKey) {
+    ['default', 'all', 'none'].forEach(k => {
+      const btn = document.getElementById(`ovYearPresetBtn-${k}`);
+      if (btn) btn.className = (k === activeKey) ? 'seg-btn-on' : 'seg-btn-off';
+    });
+  }
+
+  function syncPresetHighlightFromCurrentSelection() {
+    const pillEntries = getBatchYearPillEntries();
+    const vis = getVisibleLineYearsAcrossAllMonthlyCharts();
+    const wantPrevY = resolveDesiredPrevYear();
+
+    if (vis.size === 0) {
+      setPresetButtonHighlight('none');
+      return;
+    }
+    if (wantPrevY !== null && vis.size === 1 && vis.has(wantPrevY)) {
+      setPresetButtonHighlight('default');
+      return;
+    }
+    if (pillEntries.length > 0 && pillEntries.every(p => vis.has(p.year))) {
+      setPresetButtonHighlight('all');
+      return;
+    }
+    setPresetButtonHighlight('');
+  }
+
+  // グラフ下部の比較年凡例クリック時も上部一括ピル（#ovYearBatchPills）を経由させ、上部バーと全6グラフの表示を常に一致させる
+  window.__bindOvMonthlyLegendClickBridge = function (canvasId, config) {
+    if (!OV_MONTHLY_CANVAS_SET.has(canvasId) || !config) return;
+    config.options = config.options || {};
+    config.options.plugins = config.options.plugins || {};
+    config.options.plugins.legend = config.options.plugins.legend || {};
+    const leg = config.options.plugins.legend;
+    if (leg.onClick && leg.onClick.__v223OvLegendBridged) return;
+
+    const defaultChartLegendClick = (typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend)
+      ? Chart.defaults.plugins.legend.onClick
+      : null;
+    const origOnClick = typeof leg.onClick === 'function' ? leg.onClick : defaultChartLegendClick;
+
+    const bridgedOnClick = function (evt, legendItem, legend) {
+      try {
+        const ch = legend && legend.chart;
+        const dsIdx = legendItem && legendItem.datasetIndex;
+        const ds = (ch && ch.data && Array.isArray(ch.data.datasets)) ? ch.data.datasets[dsIdx] : null;
+        if (ds && ds.type === 'line') {
+          const yNum = extractYearFromLabel(ds.label);
+          const pill = yNum ? findBatchPillForYear(yNum) : null;
+          if (pill && typeof pill.click === 'function') {
+            _ovCompMode = 'custom';
+            _needsPrevYearApply = false;
+            pill.click();
+            syncPresetHighlightFromCurrentSelection();
+            return;
+          }
+        }
+      } catch (e) {}
+      if (typeof origOnClick === 'function') {
+        return origOnClick.call(this, evt, legendItem, legend);
+      }
+    };
+    bridgedOnClick.__v223OvLegendBridged = true;
+    leg.onClick = bridgedOnClick;
+  };
+
+  // overview.js 本体のコントロール（none → 前年ピル1回クリック）を使って内部状態・上部ピル・全6グラフを同時に「前年のみ」へ揃える
+  function applyExactPrevYearViaOverviewUI(origSetStateFn) {
+    if (_internalSyncing || typeof origSetStateFn !== 'function') return false;
+    const selYs = getSelectedTargetYearsSorted();
+    if (!selYs.length) {
+      _needsPrevYearApply = false;
+      return false;
+    }
+    const pillEntries = getBatchYearPillEntries();
+    if (!pillEntries.length) {
+      return false;
+    }
+
+    const wantPrevY = resolveDesiredPrevYear();
+    _internalSyncing = true;
+    try {
+      origSetStateFn('none');
+      if (wantPrevY !== null) {
+        const freshPill = findBatchPillForYear(wantPrevY);
+        if (freshPill && typeof freshPill.click === 'function') {
+          freshPill.click();
+        }
+      }
+      _needsPrevYearApply = false;
+      setPresetButtonHighlight(wantPrevY !== null ? 'default' : 'none');
+      return true;
+    } finally {
+      _internalSyncing = false;
+    }
+  }
+
+  function ensureDefaultPrevYearSyncedAfterRender(origSetStateFn) {
     if (_internalSyncing || _ovCompMode !== 'default') return;
     const selYs = getSelectedTargetYearsSorted();
     if (!selYs.length) return;
+    const pillEntries = getBatchYearPillEntries();
+    if (!pillEntries.length) return;
 
     const wantPrevY = resolveDesiredPrevYear();
-    const visYears = getCurrentlyVisibleLineYearsFromStatsOrCharts();
-    const pillForWant = wantPrevY ? findBatchPillForYear(wantPrevY) : null;
+    const vis = getVisibleLineYearsAcrossAllMonthlyCharts();
+    const wantHasPill = wantPrevY !== null && pillEntries.some(p => p.year === wantPrevY);
 
-    const alreadyExact = wantPrevY
-      ? (!pillForWant || (visYears.size === 1 && visYears.has(wantPrevY)))
-      : (visYears.size === 0);
-
-    if (alreadyExact) {
-      syncPresetButtonsToDefault();
+    const exactMatch = !_needsPrevYearApply && (
+      wantHasPill
+        ? (vis.size === 1 && vis.has(wantPrevY))
+        : (vis.size === 0)
+    );
+    if (exactMatch) {
+      setPresetButtonHighlight(wantHasPill ? 'default' : 'none');
       return;
     }
-
-    // overview.js 内部の比較年セットが前の対象年のまま残っていた場合、内部状態をクリアして前年ピル1つだけをONにする
-    if (typeof origSetStateFn === 'function') {
-      _internalSyncing = true;
-      try {
-        origSetStateFn('none');
-        if (wantPrevY) {
-          const freshPill = findBatchPillForYear(wantPrevY);
-          if (freshPill && typeof freshPill.click === 'function') {
-            freshPill.click();
-          }
-        }
-        syncPresetButtonsToDefault();
-      } finally {
-        _internalSyncing = false;
-      }
-    }
+    applyExactPrevYearViaOverviewUI(origSetStateFn);
   }
 
   function attachOverviewPrevYearHooks() {
-    const origSetAllYears = typeof window.setOverviewAllYearsState === 'function'
+    const origSetAllYears = (typeof window.setOverviewAllYearsState === 'function' && !window.setOverviewAllYearsState.__v223OrigRef)
       ? window.setOverviewAllYearsState
-      : null;
+      : (window.setOverviewAllYearsState && window.setOverviewAllYearsState.__v223OrigRef) || null;
 
-    if (origSetAllYears && !origSetAllYears.__v222PrevYearHooked) {
+    if (origSetAllYears && !window.setOverviewAllYearsState.__v223PrevYearHooked) {
       const wrappedSetAllYears = function (mode) {
-        if (!_internalSyncing) {
-          _ovCompMode = (mode === 'all' || mode === 'none') ? mode : 'default';
+        if (_internalSyncing) {
+          return origSetAllYears.apply(this, arguments);
+        }
+        if (mode === 'all' || mode === 'none') {
+          _ovCompMode = mode;
+          _needsPrevYearApply = false;
+          const res = origSetAllYears.apply(this, arguments);
+          setPresetButtonHighlight(mode);
+          return res;
+        }
+        // mode === 'default'（「前年のみ」ボタン押下時）：2027年等の未来年に吸われず確実に選択年-1（前年）をONにする
+        _ovCompMode = 'default';
+        _needsPrevYearApply = true;
+        if (applyExactPrevYearViaOverviewUI(origSetAllYears)) {
+          return;
         }
         const res = origSetAllYears.apply(this, arguments);
-        if (!_internalSyncing && _ovCompMode === 'default') {
-          reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
-        }
+        ensureDefaultPrevYearSyncedAfterRender(origSetAllYears);
         return res;
       };
-      wrappedSetAllYears.__v222PrevYearHooked = true;
+      wrappedSetAllYears.__v223PrevYearHooked = true;
+      wrappedSetAllYears.__v223OrigRef = origSetAllYears;
       window.setOverviewAllYearsState = wrappedSetAllYears;
     }
 
-    // 個別年ピルを手動クリックしたときは custom モードへ移行し、手動比較を邪魔しない
+    // 上部一括バーの個別年ピルを手動クリックした際は custom モードへ移行し、クリック後の選択状態に合わせてプリセット表示を更新
     const pillsWrap = document.getElementById('ovYearBatchPills');
-    if (pillsWrap && !pillsWrap.__v222PillClickHooked) {
-      pillsWrap.__v222PillClickHooked = true;
+    if (pillsWrap && !pillsWrap.__v223PillClickHooked) {
+      pillsWrap.__v223PillClickHooked = true;
       pillsWrap.addEventListener('click', (ev) => {
         if (_internalSyncing) return;
-        const btn = ev.target && ev.target.closest && ev.target.closest('button, .ov-year-pill');
+        const btn = ev.target && ev.target.closest && ev.target.closest('button, .ov-year-pill, [onclick]');
         if (btn) {
           _ovCompMode = 'custom';
+          _needsPrevYearApply = false;
+          setTimeout(syncPresetHighlightFromCurrentSelection, 0);
         }
       }, true);
     }
 
-    // 対象年を変更する公開関数が呼ばれた際、デフォルト（前年のみ・月別）へリセット
+    // 対象年を切り替えた際はデフォルト（前年のみ・月別）へリセット
     [
       'applySelectedYearSpec',
       'selectSingleTargetYear',
       'selectCurrentTargetYearOnly',
       'selectTargetYearAll'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v222ResetPrevYearHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v223ResetPrevYearHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         const beforeSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
-        // 先に比較モードを default（前年のみ）＆ 月別 に戻してから再描画させる
         _ovCompMode = 'default';
+        _needsPrevYearApply = true;
         syncMonthlyModeButtonsToCompare();
         const res = origFn.apply(this, arguments);
         const afterSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
         if (afterSpec !== beforeSpec) {
           _lastTargetYearSpec = afterSpec;
-          if (origSetAllYears && typeof activeTab !== 'undefined' && activeTab === 'overview') {
-            _internalSyncing = true;
-            try { origSetAllYears('default'); } finally { _internalSyncing = false; }
-            reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
-          }
+          ensureDefaultPrevYearSyncedAfterRender(origSetAllYears);
         }
         return res;
       };
-      wrappedFn.__v222ResetPrevYearHooked = true;
+      wrappedFn.__v223ResetPrevYearHooked = true;
       window[fnName] = wrappedFn;
     });
 
-    // renderOverviewSection 自体もフックし、URLハッシュ変更・初回JSON読込完了・別タブからの復帰時にも確実に「前年の月別」を同期
-    if (typeof window.renderOverviewSection === 'function' && !window.renderOverviewSection.__v222PrevYearHooked) {
+    // renderOverviewSection 完了時に上部一括ピルと月別グラフ双方を「前年（選択年 - 1）」で完全同期
+    if (typeof window.renderOverviewSection === 'function' && !window.renderOverviewSection.__v223PrevYearHooked) {
       const origRenderOv = window.renderOverviewSection;
       const wrappedRenderOv = function () {
         const curSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
@@ -6034,36 +6101,34 @@ function clearAllSetlistTypeOptions() {
         const yearOrDataChanged = (curSpec !== _lastTargetYearSpec) || (availSig !== _lastDataAvailSig);
 
         if (!_internalSyncing && yearOrDataChanged) {
-          const prevSpecWasEmpty = !_lastTargetYearSpec;
           _lastTargetYearSpec = curSpec;
           _lastDataAvailSig = availSig;
           _ovCompMode = 'default';
+          _needsPrevYearApply = true;
           syncMonthlyModeButtonsToCompare();
-          if (origSetAllYears && !prevSpecWasEmpty) {
-            _internalSyncing = true;
-            try { origSetAllYears('default'); } finally { _internalSyncing = false; }
-          }
         }
 
         const res = origRenderOv.apply(this, arguments);
 
         const isMonthlyPane = (typeof overviewSubMode === 'undefined' || overviewSubMode === 'monthly');
-        if (!_internalSyncing && isMonthlyPane && _ovCompMode === 'default') {
-          reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
+        if (!_internalSyncing && isMonthlyPane) {
+          if (_ovCompMode === 'default') {
+            ensureDefaultPrevYearSyncedAfterRender(origSetAllYears);
+          } else {
+            syncPresetHighlightFromCurrentSelection();
+          }
         }
         return res;
       };
-      wrappedRenderOv.__v222PrevYearHooked = true;
+      wrappedRenderOv.__v223PrevYearHooked = true;
       window.renderOverviewSection = wrappedRenderOv;
     }
 
-    // 初回アタッチ時点で既に年間推移が表示されていれば一度整合チェックを実行
-    if (typeof activeTab !== 'undefined' && activeTab === 'overview') {
-      _lastTargetYearSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
-      _lastDataAvailSig = typeof getAvailableYears === 'function' ? (getAvailableYears() || []).join(',') : '';
-      syncMonthlyModeButtonsToCompare();
-      reconcileOverviewDefaultPrevYearAfterRender(origSetAllYears);
-    }
+    // 初回ロード時点で既に描画済みの年間推移があれば即座に上部ピル＆グラフを前年（2025年等）に同期
+    _lastTargetYearSpec = typeof selectedYear !== 'undefined' ? String(selectedYear || '') : '';
+    _lastDataAvailSig = typeof getAvailableYears === 'function' ? (getAvailableYears() || []).join(',') : '';
+    syncMonthlyModeButtonsToCompare();
+    ensureDefaultPrevYearSyncedAfterRender(origSetAllYears);
   }
 
   attachOverviewPrevYearHooks();

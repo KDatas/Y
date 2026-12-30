@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v222)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v223)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -4772,11 +4772,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v222AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v223AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v222AnnualHooked = true;
+      wrapped.__v223AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -4879,9 +4879,9 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v222)
-  //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、活動サマリーと同一デザイン・白背景・インセット下線に統一
-  //     - ハイライトのタイトル直下にあった配信回数・時間などの月間総数行は英語月名重複のみ除いてそのまま残す
+  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v223)
+  //     - 再帰ロック＆ネイティブdrawImage呼び出しにより書き出しボタン（コピー/JPG/PNG/PDF）のスタック溢れを完全解消
+  //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、ハイライトの総数行を維持
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -4890,6 +4890,16 @@
       JAN: 1, FEB: 2, MAR: 3, APR: 4, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12
     };
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
+
+    const origProtoFillRect = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.fillRect
+      : null;
+    const origProtoFillText = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.fillText
+      : null;
+    const origProtoDrawImage = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.drawImage
+      : null;
 
     function parseDarkFromBgColor(bgStr) {
       const s = String(bgStr || '').trim().toLowerCase();
@@ -4919,7 +4929,7 @@
         .replace(/^(?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s*20\d{2}\s*[·・|/\-ー]?\s*/i, '')
         .replace(/^20\d{2}\s*[年./-]\s*\d{1,2}\s*月?\s*[·・|/\-ー]?\s*/, '')
         .trim();
-      return /(?:配信|歌枠|Event|イベント|Full|Short|Release|リリース|Youtube|\d+\s*(?:回|本|曲|件|時間|h))/i.test(s) ? s : '';
+      return /(?:配信\s*\d+|歌枠\s*\d+|Event\s*\d+|イベント\s*\d+|Full\s*\d+|Short\s*\d+)/i.test(s) ? s : '';
     }
 
     function buildCleanCalExportTitle(tagText, rawHeading, rawSubLine, forcedKind = '') {
@@ -4930,13 +4940,11 @@
       const sub = cleanOneLine(rawSubLine || '');
       const combined = `${tag} ${head} ${sub}`;
 
-      // 1) 年の抽出
       let year = 0;
       const mYear = head.match(/(20\d{2})\s*年/) || tag.match(/(20\d{2})\s*年?/) || combined.match(/\b(20\d{2})\b/);
       if (mYear) year = Number(mYear[1]);
       else if (Number(st.calExpYear) >= 2000) year = Number(st.calExpYear);
 
-      // 2) 月の抽出（tag と head の両方に「1月」があっても1回のみ採用）
       let month = 0;
       const mHeadM = head.match(/(?:20\d{2}\s*[年./-]\s*)?(\d{1,2})\s*月/);
       const mTagM = tag.match(/(?:20\d{2}\s*[年./-]\s*)?(\d{1,2})\s*月/);
@@ -4955,19 +4963,17 @@
         if (mEn && EN_MONTH_MAP[mEn[1]]) month = EN_MONTH_MAP[mEn[1]];
       }
 
-      // 3) 分割ページ番号（2ページ以上に分かれる場合のみ (1/2) 等を付与）
       let pageFrac = '';
-      const mPage = combined.match(/(?:[(（\[]|\bPage\s*)(\d+\s*\/\s*\d+)[)）\]]?/i);
+      const mPage = `${head} ${tag}`.match(/(?:[(（\[]|\bPage\s*)(\d+\s*\/\s*\d+)[)）\]]?/i);
       if (mPage) {
         const normFrac = mPage[1].replace(/\s+/g, '');
         const parts = normFrac.split('/');
         if (Number(parts[1]) >= 2) pageFrac = normFrac;
       }
 
-      // 4) シート種別（【カレンダー】/【一覧】/【ハイライト】）
       let kindBracket = forcedKind || '';
       if (!kindBracket) {
-        if (/ハイライト|Highlight/i.test(combined)) {
+        if (/ハイライト|Highlight/i.test(combined) || extractHighlightTotalsSubLine(sub)) {
           kindBracket = 'ハイライト';
         } else if (/一覧|リスト|Schedule\s*List|\bList\b/i.test(combined)) {
           kindBracket = '一覧';
@@ -4984,7 +4990,6 @@
       }
       if (kindBracket === 'SKIP_TREND') kindBracket = '';
 
-      // 5) カスタム見出し（入力内に年月や既存の【一覧】等が含まれていても二重にならないよう整理）
       let customRaw = cleanOneLine(domEl('calExpCustomTitleInput')?.value || '');
       if (customRaw) {
         customRaw = customRaw
@@ -5026,7 +5031,6 @@
       const isHighlightSheet = /【ハイライト】/.test(titleStr) || forcedKind === 'ハイライト';
       const totalsSubLine = isHighlightSheet ? extractHighlightTotalsSubLine(subLine) : '';
       const hasSubTotals = Boolean(totalsSubLine);
-      // 活動サマリー（960pt時に22.8pt）と同比率の左右インセット
       const padX = Math.round(wPt * (22.8 / 960) * 10) / 10;
 
       const prevFlag = window.__inCleanCalHeaderDraw;
@@ -5034,7 +5038,8 @@
       try {
         ctx.save();
         ctx.fillStyle = pageBg;
-        ctx.fillRect(0, y0, wPt, hPt + 0.8);
+        if (origProtoFillRect) origProtoFillRect.call(ctx, 0, y0, wPt, hPt + 0.8);
+        else ctx.fillRect(0, y0, wPt, hPt + 0.8);
 
         const titleY = hasSubTotals
           ? (y0 + Math.max(11.0, hPt * 0.34))
@@ -5042,10 +5047,13 @@
         let rightLimitX = wPt - padX;
 
         if (rightPillsSnapshot && rightPillsSnapshot.canvas && isSummaryBadgesExplicitlyEnabled()) {
-          // cal-export.js が描画した右側の種別集計ピルをそのまま縦中央に揃えて白背景上へ復元
           const snap = rightPillsSnapshot;
           const destY = y0 + (hPt - snap.heightPt) / 2 + snap.offsetYPt;
-          ctx.drawImage(snap.canvas, 0, 0, snap.canvas.width, snap.canvas.height, snap.leftPt, destY, snap.widthPt, snap.heightPt);
+          if (origProtoDrawImage) {
+            origProtoDrawImage.call(ctx, snap.canvas, 0, 0, snap.canvas.width, snap.canvas.height, snap.leftPt, destY, snap.widthPt, snap.heightPt);
+          } else {
+            ctx.drawImage(snap.canvas, 0, 0, snap.canvas.width, snap.canvas.height, snap.leftPt, destY, snap.widthPt, snap.heightPt);
+          }
           rightLimitX = snap.leftPt - 8;
         } else {
           const showBadges = !isHighlightSheet && isSummaryBadgesExplicitlyEnabled() && Array.isArray(badges) && badges.length > 0;
@@ -5068,30 +5076,33 @@
             ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
-            ctx.fillText('YUKIMI ACTIVITY REPORT', wPt - padX, titleY + 0.15);
-            rightLimitX = wPt - padX - ctx.measureText('YUKIMI ACTIVITY REPORT').width - 12;
+            const brandTxt = 'YUKIMI ACTIVITY REPORT';
+            if (origProtoFillText) origProtoFillText.call(ctx, brandTxt, wPt - padX, titleY + 0.15);
+            else ctx.fillText(brandTxt, wPt - padX, titleY + 0.15);
+            rightLimitX = wPt - padX - ctx.measureText(brandTxt).width - 12;
           }
         }
 
-        // 活動サマリー（drawSimpleReportHeader）と完全一致するタイトルフォント・サイズ・文字色
         const mainTitlePt = (hasSubTotals && hPt < 36) ? 12.0 : 13.2;
         ctx.font = `700 ${mainTitlePt}px "Inter", "Noto Sans JP", sans-serif`;
         ctx.fillStyle = isDark ? '#f8fafc' : '#241f36';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(truncText(ctx, titleStr, Math.max(80, rightLimitX - padX)), padX, titleY);
+        const fittedTitle = truncText(ctx, titleStr, Math.max(80, rightLimitX - padX));
+        if (origProtoFillText) origProtoFillText.call(ctx, fittedTitle, padX, titleY);
+        else ctx.fillText(fittedTitle, padX, titleY);
 
-        // ハイライト専用：タイトル直下に配信回数・時間などの総数サマリーを残して表示
         if (hasSubTotals) {
           const subY = y0 + Math.min(hPt - 6.8, Math.max(titleY + 11.8, hPt * 0.74));
           ctx.font = '500 7.5px "Inter", "Noto Sans JP", sans-serif';
           ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(truncText(ctx, totalsSubLine, wPt - padX * 2), padX, subY);
+          const fittedSub = truncText(ctx, totalsSubLine, wPt - padX * 2);
+          if (origProtoFillText) origProtoFillText.call(ctx, fittedSub, padX, subY);
+          else ctx.fillText(fittedSub, padX, subY);
         }
 
-        // 活動サマリーと同じ左右 padX インセットの細い区切り線
         ctx.strokeStyle = pal.headerBorder || (isDark ? '#2a2444' : '#e3e1ee');
         ctx.lineWidth = 0.8;
         ctx.beginPath();
@@ -5104,7 +5115,6 @@
       }
     }
 
-    // 1) __calExpShared パレットのヘッダー背景色をページ背景（白 / ダーク）に揃え、drawExportHeaderBarPt を置換
     const sh = getShared();
     if (sh) {
       if (sh.CAL_EXP_PALETTES) {
@@ -5114,19 +5124,17 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v221Clean) {
+      if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v223Clean) {
         const origGetHeading = sh.getEffectiveHeadingText;
         const wrappedGetHeading = function () {
           const raw = origGetHeading.apply(this, arguments);
           return String(raw || '').replace(/(\d{1,2}月)\s+\1/g, '$1').trim();
         };
-        wrappedGetHeading.__v221Clean = true;
+        wrappedGetHeading.__v223Clean = true;
         sh.getEffectiveHeadingText = wrappedGetHeading;
       }
     }
 
-    // 2) cal-export.js 内部のローカルヘッダー描画（「2026年1月 Report」単一テキスト形式と2分割タグ形式の両方）を検知し、
-    //    直下の本文から【カレンダー】／【一覧】を自動判別して活動サマリーと同一デザインのヘッダーへクリーン置換
     function isTargetCalExportCanvas(cv) {
       if (!cv || typeof cv.width !== 'number') return false;
       const id = String(cv.id || '');
@@ -5134,9 +5142,11 @@
       return true;
     }
 
-    function inferCalSheetKindFromBand(band) {
-      const hdrJoined = (band.texts || []).filter(t => t.leftEdgeX < band.widthPt * 0.48).map(t => t.text).join(' ');
-      if (/ハイライト|Highlight/i.test(hdrJoined)) return 'ハイライト';
+    function inferCalSheetKindFromBand(band, subCandidate) {
+      const hdrJoined = (band.texts || []).filter(t => t.leftEdgeX < band.widthPt * 0.55).map(t => t.text).join(' ');
+      if (/ハイライト|Highlight/i.test(hdrJoined) || extractHighlightTotalsSubLine(subCandidate || hdrJoined)) {
+        return 'ハイライト';
+      }
       if (/一覧|リスト|Schedule\s*List|\bList\b/i.test(hdrJoined)) return '一覧';
       if (/カレンダー|Calendar/i.test(hdrJoined)) return 'カレンダー';
 
@@ -5146,7 +5156,6 @@
         return 'SKIP_TREND';
       }
 
-      // カレンダーグリッドはヘッダー直下に7曜日の列見出し（日・月・火・水・木・金・土）が横に並ぶ
       const dowXs = new Set();
       bodySample.forEach(t => {
         if (t.y <= band.topY + band.headerHPt + 48 && /^(?:[日月火水木金土]|SUN|MON|TUE|WED|THU|FRI|SAT)$/i.test(t.text.trim())) {
@@ -5155,126 +5164,128 @@
       });
       if (dowXs.size >= 5) return 'カレンダー';
 
-      // スケジュール一覧は「01/01(木)」「01/10 (土)」等の日付行が並ぶ
       const hasListDates = bodySample.some(t => /^\d{1,2}\/\d{1,2}(?:\s*[(（][日月火水木金土][)）])?/.test(t.text.trim()));
       if (hasListDates) return '一覧';
 
       const gOn = domEl('calExpTypeBtn-grid')?.classList.contains('cal-exp-type-chk-on');
       const lOn = domEl('calExpTypeBtn-list')?.classList.contains('cal-exp-type-chk-on');
+      const hOn = domEl('calExpTypeBtn-highlight')?.classList.contains('cal-exp-type-chk-on');
+      if (hOn && !gOn && !lOn) return 'ハイライト';
       if (lOn && !gOn) return '一覧';
       if (gOn && !lOn) return 'カレンダー';
       return 'カレンダー';
     }
 
     function flushPendingCalExportHeaders(cv) {
-      if (!cv || !Array.isArray(cv.__calExpPendingHeaders) || !cv.__calExpPendingHeaders.length) return;
+      if (!cv || cv.__calExpFlushingNow) return;
+      if (!Array.isArray(cv.__calExpPendingHeaders) || !cv.__calExpPendingHeaders.length) return;
+      const pendingList = cv.__calExpPendingHeaders.filter(b => b && !b.cleaned);
+      if (!pendingList.length) return;
       const ctx = cv.getContext('2d');
       if (!ctx) return;
 
-      cv.__calExpPendingHeaders.forEach(band => {
-        if (!band || band.cleaned || !Array.isArray(band.texts) || !band.texts.length) return;
-
-        const leftTexts = band.texts
-          .filter(t => t.leftEdgeX < band.widthPt * 0.45 && !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim()))
-          .sort((a, b) => (a.x - b.x) || (a.y - b.y));
-        if (!leftTexts.length) return;
-
-        const leftCombined = leftTexts.map(t => t.text.trim()).join(' ');
-        // 年月またはReport見出しを含むヘッダー帯のみ対象
-        if (!/(?:20\d{2}|\d{1,2}\s*月|Report|スケジュール|カレンダー|一覧|ハイライト)/i.test(leftCombined)) {
-          return;
-        }
-
-        const inferredKind = inferCalSheetKindFromBand(band);
-        if (inferredKind === 'SKIP_TREND') {
+      cv.__calExpFlushingNow = true;
+      const prevFlag = window.__inCleanCalHeaderDraw;
+      window.__inCleanCalHeaderDraw = true;
+      try {
+        pendingList.forEach(band => {
+          // 最初に処理済みマークを付与し、内部描画からの再帰呼び出しを100%遮断
           band.cleaned = true;
-          return;
-        }
+          if (!Array.isArray(band.texts) || !band.texts.length) return;
 
-        let tagPart = '';
-        let headPart = '';
-        let subPart = '';
-        const firstTxt = leftTexts[0].text.trim();
-        if (leftTexts.length >= 2 && /^(?:\d{1,2}\s*月?|20\d{2}(?:[./年-]\d{1,2}月?)?|[A-Z]{3,9}\s*20\d{2})$/i.test(firstTxt)) {
-          tagPart = firstTxt;
-          const rest = leftTexts.slice(1).sort((a, b) => a.y - b.y);
-          headPart = rest[0].text.trim();
-          subPart = rest.length >= 2 ? rest.slice(1).map(t => t.text.trim()).join(' ') : '';
-        } else {
-          const byY = leftTexts.slice().sort((a, b) => a.y - b.y);
-          headPart = byY[0].text.trim();
-          subPart = byY.length >= 2 ? byY.slice(1).map(t => t.text.trim()).join(' ') : '';
-        }
+          const leftTexts = band.texts
+            .filter(t => t.leftEdgeX < band.widthPt * 0.45 && !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim()))
+            .sort((a, b) => (a.x - b.x) || (a.y - b.y));
+          if (!leftTexts.length) return;
 
-        const rightTexts = band.texts.filter(t =>
-          t.leftEdgeX >= band.widthPt * 0.45 &&
-          !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim())
-        );
-
-        const isDark = parseDarkFromBgColor(band.bgColor);
-        const pal = getPalette(isDark);
-        pal.pageBg = isDark ? '#11131f' : '#ffffff';
-        pal.headerBg = pal.pageBg;
-
-        // 右側に種別件数ピルが描画されている場合はスナップショットを撮り、白地上で縦中央に揃えて再配置
-        let rightSnapshot = null;
-        if (rightTexts.length > 0 && isSummaryBadgesExplicitlyEnabled() && band.transform && band.transform.a > 0) {
-          try {
-            const scX = band.transform.a;
-            const scY = band.transform.d || scX;
-            const minLeftPt = Math.max(band.widthPt * 0.42, Math.min(...rightTexts.map(t => t.leftEdgeX)) - 9);
-            const cropTopPt = band.topY + 1.2;
-            const cropHPt = Math.max(10, band.headerHPt - 3.0);
-            const cropWPt = Math.max(20, band.widthPt - minLeftPt - 2);
-
-            const sx = Math.max(0, Math.round(minLeftPt * scX));
-            const sy = Math.max(0, Math.round(cropTopPt * scY));
-            const sw = Math.min(cv.width - sx, Math.round(cropWPt * scX));
-            const shPx = Math.min(cv.height - sy, Math.round(cropHPt * scY));
-
-            if (sw > 10 && shPx > 8) {
-              const snapCv = document.createElement('canvas');
-              snapCv.width = sw;
-              snapCv.height = shPx;
-              const sCtx = snapCv.getContext('2d');
-              sCtx.drawImage(cv, sx, sy, sw, shPx, 0, 0, sw, shPx);
-
-              // 旧ヘッダー背景色(#f8f9fd等)のピクセルを透過させて純白(#ffffff)ヘッダーに完全に馴染ませる
-              if (!isDark) {
-                try {
-                  const imgData = sCtx.getImageData(0, 0, sw, shPx);
-                  const d = imgData.data;
-                  for (let p = 0; p < d.length; p += 4) {
-                    if (d[p] >= 245 && d[p + 1] >= 245 && d[p + 2] >= 249) {
-                      d[p] = 255;
-                      d[p + 1] = 255;
-                      d[p + 2] = 255;
-                    }
-                  }
-                  sCtx.putImageData(imgData, 0, 0);
-                } catch (e) {}
-              }
-
-              const avgTextY = rightTexts.reduce((acc, t) => acc + t.y, 0) / rightTexts.length;
-              const relCenterInCrop = avgTextY - cropTopPt;
-              const shiftToCenterPt = (cropHPt / 2) - relCenterInCrop;
-
-              rightSnapshot = {
-                canvas: snapCv,
-                leftPt: minLeftPt,
-                widthPt: sw / scX,
-                heightPt: shPx / scY,
-                offsetYPt: Math.max(-4, Math.min(6, shiftToCenterPt))
-              };
-            }
-          } catch (e) {
-            rightSnapshot = null;
+          const leftCombined = leftTexts.map(t => t.text.trim()).join(' ');
+          if (!/(?:20\d{2}|\d{1,2}\s*月|Report|スケジュール|カレンダー|一覧|ハイライト)/i.test(leftCombined)) {
+            return;
           }
-        }
 
-        const prevFlag = window.__inCleanCalHeaderDraw;
-        window.__inCleanCalHeaderDraw = true;
-        try {
+          let tagPart = '';
+          let headPart = '';
+          let subPart = '';
+          const firstTxt = leftTexts[0].text.trim();
+          if (leftTexts.length >= 2 && /^(?:\d{1,2}\s*月?|20\d{2}(?:[./年-]\d{1,2}月?)?|[A-Z]{3,9}\s*20\d{2})$/i.test(firstTxt)) {
+            tagPart = firstTxt;
+            const rest = leftTexts.slice(1).sort((a, b) => a.y - b.y);
+            headPart = rest[0].text.trim();
+            subPart = rest.length >= 2 ? rest.slice(1).map(t => t.text.trim()).join(' ') : '';
+          } else {
+            const byY = leftTexts.slice().sort((a, b) => a.y - b.y);
+            headPart = byY[0].text.trim();
+            subPart = byY.length >= 2 ? byY.slice(1).map(t => t.text.trim()).join(' ') : '';
+          }
+
+          const inferredKind = inferCalSheetKindFromBand(band, subPart);
+          if (inferredKind === 'SKIP_TREND') return;
+
+          const rightTexts = band.texts.filter(t =>
+            t.leftEdgeX >= band.widthPt * 0.45 &&
+            !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim())
+          );
+
+          const isDark = parseDarkFromBgColor(band.bgColor);
+          const pal = getPalette(isDark);
+          pal.pageBg = isDark ? '#11131f' : '#ffffff';
+          pal.headerBg = pal.pageBg;
+
+          let rightSnapshot = null;
+          if (inferredKind !== 'ハイライト' && rightTexts.length > 0 && isSummaryBadgesExplicitlyEnabled() && origProtoDrawImage && band.transform && band.transform.a > 0) {
+            try {
+              const scX = band.transform.a;
+              const scY = band.transform.d || scX;
+              const minLeftPt = Math.max(band.widthPt * 0.42, Math.min(...rightTexts.map(t => t.leftEdgeX)) - 9);
+              const cropTopPt = band.topY + 1.2;
+              const cropHPt = Math.max(10, band.headerHPt - 3.0);
+              const cropWPt = Math.max(20, band.widthPt - minLeftPt - 2);
+
+              const sx = Math.max(0, Math.round(minLeftPt * scX));
+              const sy = Math.max(0, Math.round(cropTopPt * scY));
+              const sw = Math.min(cv.width - sx, Math.round(cropWPt * scX));
+              const shPx = Math.min(cv.height - sy, Math.round(cropHPt * scY));
+
+              if (sw > 10 && shPx > 8) {
+                const snapCv = document.createElement('canvas');
+                snapCv.width = sw;
+                snapCv.height = shPx;
+                const sCtx = snapCv.getContext('2d');
+                // フック非経由のネイティブ drawImage で退避
+                origProtoDrawImage.call(sCtx, cv, sx, sy, sw, shPx, 0, 0, sw, shPx);
+
+                if (!isDark) {
+                  try {
+                    const imgData = sCtx.getImageData(0, 0, sw, shPx);
+                    const d = imgData.data;
+                    for (let p = 0; p < d.length; p += 4) {
+                      if (d[p] >= 245 && d[p + 1] >= 245 && d[p + 2] >= 249) {
+                        d[p] = 255;
+                        d[p + 1] = 255;
+                        d[p + 2] = 255;
+                      }
+                    }
+                    sCtx.putImageData(imgData, 0, 0);
+                  } catch (e) {}
+                }
+
+                const avgTextY = rightTexts.reduce((acc, t) => acc + t.y, 0) / rightTexts.length;
+                const relCenterInCrop = avgTextY - cropTopPt;
+                const shiftToCenterPt = (cropHPt / 2) - relCenterInCrop;
+
+                rightSnapshot = {
+                  canvas: snapCv,
+                  leftPt: minLeftPt,
+                  widthPt: sw / scX,
+                  heightPt: shPx / scY,
+                  offsetYPt: Math.max(-4, Math.min(6, shiftToCenterPt))
+                };
+              }
+            } catch (e) {
+              rightSnapshot = null;
+            }
+          }
+
           ctx.save();
           if (band.transform) {
             ctx.setTransform(band.transform);
@@ -5293,24 +5304,21 @@
             inferredKind
           );
           ctx.restore();
-        } finally {
-          window.__inCleanCalHeaderDraw = prevFlag;
-        }
-        band.cleaned = true;
-      });
+        });
+      } finally {
+        window.__inCleanCalHeaderDraw = prevFlag;
+        cv.__calExpFlushingNow = false;
+      }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v221CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v223CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
-      const origFillRect = proto.fillRect;
-      const origFillText = proto.fillText;
-      const origDrawImage = proto.drawImage;
 
       proto.fillRect = function (x, y, w, h) {
-        const res = origFillRect.apply(this, arguments);
+        const res = origProtoFillRect.apply(this, arguments);
         if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
           const cv = this.canvas;
-          if (isTargetCalExportCanvas(cv) && Math.abs(x) < 0.5 && w >= 420) {
+          if (isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow && Math.abs(x) < 0.5 && w >= 420) {
             try {
               const tr = this.getTransform();
               if (tr && tr.a > 0 && Math.abs(w * tr.a - cv.width) <= 8) {
@@ -5334,7 +5342,7 @@
                     cv.__calExpFlushScheduled = true;
                     const runFlush = () => {
                       cv.__calExpFlushScheduled = false;
-                      flushPendingCalExportHeaders(cv);
+                      try { flushPendingCalExportHeaders(cv); } catch (e) {}
                     };
                     if (typeof queueMicrotask === 'function') queueMicrotask(runFlush);
                     else Promise.resolve().then(runFlush);
@@ -5352,7 +5360,7 @@
       proto.fillText = function (text, x, y) {
         if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
           const cv = this.canvas;
-          const bands = cv && cv.__calExpPendingHeaders;
+          const bands = cv && !cv.__calExpFlushingNow && cv.__calExpPendingHeaders;
           if (Array.isArray(bands) && bands.length > 0) {
             const str = String(text == null ? '' : text);
             const nx = Number(x) || 0;
@@ -5382,38 +5390,41 @@
             }
           }
         }
-        return origFillText.apply(this, arguments);
+        return origProtoFillText.apply(this, arguments);
       };
 
       proto.drawImage = function (imgSrc) {
-        if (imgSrc && typeof HTMLCanvasElement !== 'undefined' && imgSrc instanceof HTMLCanvasElement && imgSrc.__calExpPendingHeaders) {
-          flushPendingCalExportHeaders(imgSrc);
+        if (!window.__inCleanCalHeaderDraw && imgSrc && typeof HTMLCanvasElement !== 'undefined' && imgSrc instanceof HTMLCanvasElement && imgSrc.__calExpPendingHeaders && !imgSrc.__calExpFlushingNow) {
+          try { flushPendingCalExportHeaders(imgSrc); } catch (e) {}
         }
-        return origDrawImage.apply(this, arguments);
+        return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v221CalHdrHooked = true;
+      proto.__v223CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v221CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v223CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
 
       cProto.toDataURL = function () {
-        if (this.__calExpPendingHeaders) flushPendingCalExportHeaders(this);
+        if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
+          try { flushPendingCalExportHeaders(this); } catch (e) {}
+        }
         return origToDataURL.apply(this, arguments);
       };
       if (typeof origToBlob === 'function') {
         cProto.toBlob = function () {
-          if (this.__calExpPendingHeaders) flushPendingCalExportHeaders(this);
+          if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
+            try { flushPendingCalExportHeaders(this); } catch (e) {}
+          }
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v221CalExportHooked = true;
+      cProto.__v223CalExportHooked = true;
     }
 
-    // v220で一度OFFになった「件数集計を表示」を標準のON状態へ1回復元（以降はユーザーの表示設定をそのまま保持）
     function restoreCalSummaryDefaultOnce() {
       try {
         if (localStorage.getItem(RESTORE_SUMMARY_KEY) === '1') return;
