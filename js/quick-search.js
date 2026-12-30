@@ -287,6 +287,7 @@
       if (!rel) return;
       const tp = cleanSingleLineField(rel.type || 'Album') || 'Album';
       const tracks = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(rel) : [];
+      const notSungCnt = tracks.filter(t => t && t.isNotSung).length;
       const dispTitle = (tracks.length === 1 && tracks[0].title)
         ? cleanSingleLineField(tracks[0].title)
         : cleanSingleLineField(rel.title || '(無題)');
@@ -302,7 +303,7 @@
         dateDisp: String(rel.dateStr || ''),
         sortKey: String(rel.sortKey || '').padEnd(12, '0'),
         subText: [
-          tracks.length >= 2 ? `全${tracks.length}曲` : '',
+          tracks.length >= 2 ? (notSungCnt > 0 ? `${tracks.length - notSungCnt}曲(全${tracks.length}曲)` : `全${tracks.length}曲`) : '',
           rel.illustrator ? `Illust:${cleanSingleLineField(rel.illustrator)}` : '',
           partners.length ? `参加:${partners.join(', ')}` : '',
           tracks.length >= 2 ? trackTitles.slice(0, 5).join(' / ') : cleanSingleLineField(rel.note || '')
@@ -411,7 +412,7 @@
       if (hitTracks.length) {
         const trLabels = hitTracks.slice(0, 4).map((tr, i) => {
           const ord = typeof formatReleaseTrackOrderLabel === 'function' ? formatReleaseTrackOrderLabel(tr.order, i + 1) : '';
-          return `${ord ? `${ord} ` : ''}${tr.title}`;
+          return `${ord ? `${ord} ` : ''}${tr.title}${tr.isNotSung ? ' (未歌唱)' : ''}`;
         });
         return `一致収録曲: ${trLabels.join(' / ')}${hitTracks.length > 4 ? ` ほか${hitTracks.length - 4}曲` : ''}`;
       }

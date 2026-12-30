@@ -3994,3 +3994,309 @@ function clearAllSetlistTypeOptions() {
     window.addEventListener('DOMContentLoaded', attachExplorerDetailOrigHooks, { once: true });
   }
 })();
+
+// =========================================================================
+// Release収録曲ごとの「未歌唱（isNotSung）」表示・集計除外連動 ＆ コメント表示シンプル化補完 (v196)
+// - Setlistの未歌唱と同様、グループ盤・コンピ盤等で雪見さんが歌唱していない収録曲を記録として残しつつ集計から除外
+// - Releaseカード・一覧・詳細モーダルの収録曲コメント装飾をシンプルな補足テキストに統一
+// =========================================================================
+(function bindReleaseNotSungAndSimpleTrackComments() {
+  let _releaseNotSungMaskDepth = 0;
+  let _savedRealReleases = null;
+
+  window.isReleaseTrackNotSung = function (tr) {
+    return !!(tr && tr.isNotSung);
+  };
+
+  // 1) getReleaseEffectiveTracks に isNotSung フラグ保持 ＆ マスク実行時の未歌唱除外を付与
+  if (typeof window.getReleaseEffectiveTracks === 'function' && !window.getReleaseEffectiveTracks.__v196NotSungHooked) {
+    const origGetTracks = window.getReleaseEffectiveTracks;
+    const wrappedGetTracks = function (rel) {
+      if (!rel) return [];
+      if (rel._hadExplicitTracks && (!Array.isArray(rel.tracks) || rel.tracks.length === 0)) {
+        return [];
+      }
+      const res = origGetTracks.apply(this, arguments);
+      if (!Array.isArray(res)) return [];
+      const rawTracks = Array.isArray(rel.tracks)
+        ? rel.tracks.filter(t => t && String(t.title || '').trim())
+        : [];
+      const mapped = res.map((tr, idx) => {
+        if (!tr || typeof tr !== 'object') return tr;
+        const rawMatch = rawTracks[idx] || rawTracks.find(rt =>
+          String(rt.order ?? '') === String(tr.order ?? '') &&
+          String(rt.title || '').trim() === String(tr.title || '').trim()
+        );
+        const notSung = !!(tr.isNotSung || (rawMatch && rawMatch.isNotSung));
+        return notSung !== !!tr.isNotSung ? { ...tr, isNotSung: notSung } : tr;
+      });
+      return _releaseNotSungMaskDepth > 0
+        ? mapped.filter(tr => !window.isReleaseTrackNotSung(tr))
+        : mapped;
+    };
+    wrappedGetTracks.__v196NotSungHooked = true;
+    window.getReleaseEffectiveTracks = wrappedGetTracks;
+  }
+
+  // 2) getReleaseCollabPartners から雪見さん未歌唱トラック（isNotSung）の参加者を除外
+  if (typeof window.getReleaseCollabPartners === 'function' && !window.getReleaseCollabPartners.__v196NotSungHooked) {
+    const origGetPartners = window.getReleaseCollabPartners;
+    const wrappedGetPartners = function (rel) {
+      if (!rel) return [];
+      const rawTracks = Array.isArray(rel.tracks) ? rel.tracks : [];
+      if (!rawTracks.some(t => t && t.isNotSung)) {
+        return origGetPartners.apply(this, arguments);
+      }
+      const cloneRel = {
+        ...rel,
+        tracks: rawTracks.filter(t => t && !t.isNotSung),
+        _hadExplicitTracks: true
+      };
+      return origGetPartners.call(this, cloneRel);
+    };
+    wrappedGetPartners.__v196NotSungHooked = true;
+    window.getReleaseCollabPartners = wrappedGetPartners;
+  }
+
+  // 3) インデックス（楽曲・コラボ・クレジット）・歌枠未歌唱レパートリー・Wrapped 集計中は未歌唱トラックを除外
+  function runWithReleaseNotSungMasked(fn, thisArg, args) {
+    if (typeof appData === 'undefined' || !appData || !Array.isArray(appData.releases)) {
+      return fn.apply(thisArg, args);
+    }
+    const hasAnyNotSung = appData.releases.some(rel =>
+      rel && Array.isArray(rel.tracks) && rel.tracks.some(t => t && t.isNotSung)
+    );
+    if (!hasAnyNotSung) {
+      return fn.apply(thisArg, args);
+    }
+    if (_releaseNotSungMaskDepth === 0) {
+      _savedRealReleases = appData.releases;
+      appData.releases = _savedRealReleases.map(rel => {
+        if (!rel || !Array.isArray(rel.tracks) || !rel.tracks.some(t => t && t.isNotSung)) return rel;
+        return {
+          ...rel,
+          tracks: rel.tracks.filter(t => t && !t.isNotSung),
+          _hadExplicitTracks: true
+        };
+      });
+    }
+    _releaseNotSungMaskDepth += 1;
+    try {
+      return fn.apply(thisArg, args);
+    } finally {
+      _releaseNotSungMaskDepth -= 1;
+      if (_releaseNotSungMaskDepth === 0 && _savedRealReleases) {
+        appData.releases = _savedRealReleases;
+        _savedRealReleases = null;
+      }
+    }
+  }
+
+  function wrapFnWithReleaseNotSungMask(fnName) {
+    if (typeof window[fnName] !== 'function' || window[fnName].__v196RelNotSungMasked) return;
+    const orig = window[fnName];
+    const wrapped = function () {
+      return runWithReleaseNotSungMasked(orig, this, arguments);
+    };
+    wrapped.__v196RelNotSungMasked = true;
+    Object.keys(orig).forEach(k => {
+      if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+    });
+    window[fnName] = wrapped;
+  }
+
+  // 4) Releaseタブ（カード・リスト・ジャケット）＆ Release詳細モーダルのDOMへ「未歌唱」バッジ・曲数内訳・シンプルコメントを反映
+  function buildReleaseNotSungBadgeNode() {
+    const wrap = document.createElement('span');
+    wrap.dataset.relNotsungBadge = '1';
+    wrap.className = 'inline-flex items-center shrink-0';
+    if (typeof renderNotSungBadge === 'function') {
+      wrap.innerHTML = renderNotSungBadge(true);
+    } else {
+      wrap.innerHTML = '<span class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[9.5px] font-bold sl-notsung-tag shrink-0 whitespace-nowrap" title="雪見さん未歌唱曲（集計対象外）">未歌唱</span>';
+    }
+    return wrap;
+  }
+
+  function simplifyTrackCommentNodes(containerEl, allTracks) {
+    if (!containerEl) return;
+    const commentSet = new Set(
+      (allTracks || []).map(t => String((t && (t.comment || t.note)) || '').trim()).filter(Boolean)
+    );
+    if (!commentSet.size) return;
+    Array.from(containerEl.querySelectorAll('.rel-track-row div, .rel-track-row span, table tbody td div')).forEach(node => {
+      if (node.classList && node.classList.contains('rel-track-comment-box')) return;
+      if (node.children && node.children.length > 0) return;
+      const tx = String(node.textContent || '').trim();
+      if (tx && commentSet.has(tx)) {
+        node.classList.add('rel-track-comment-box');
+      }
+    });
+  }
+
+  function enhanceReleaseContainerDom(containerEl, rel) {
+    if (!containerEl || !rel) return;
+    const allTracks = typeof window.getReleaseEffectiveTracks === 'function'
+      ? window.getReleaseEffectiveTracks(rel)
+      : (Array.isArray(rel.tracks) ? rel.tracks : []);
+    if (!allTracks.length) return;
+
+    simplifyTrackCommentNodes(containerEl, allTracks);
+
+    const notSungCnt = allTracks.filter(t => t && t.isNotSung).length;
+    if (notSungCnt <= 0) return;
+    const sungCnt = allTracks.length - notSungCnt;
+
+    // ヘッダー・一覧セルの「全10曲」「10曲」を「8曲 (全10曲)」形式に更新
+    Array.from(containerEl.querySelectorAll('span, div, td')).forEach(node => {
+      if (node.children && node.children.length > 0) return;
+      if (node.closest('.rel-track-grid')) return;
+      const tx = String(node.textContent || '').trim();
+      const m = tx.match(/^全?\s*(\d+)\s*曲$/);
+      if (m && Number(m[1]) === allTracks.length) {
+        node.textContent = `${sungCnt}曲 (全${allTracks.length}曲)`;
+      }
+    });
+
+    const trackRows = Array.from(containerEl.querySelectorAll('.rel-track-row'));
+    trackRows.forEach((rowEl, rIdx) => {
+      if (rowEl.dataset.relNotSungChecked === '1') return;
+      rowEl.dataset.relNotSungChecked = '1';
+
+      let matchedTrack = null;
+      const rowText = String(rowEl.textContent || '');
+      if (trackRows.length === allTracks.length && allTracks[rIdx] && rowText.includes(String(allTracks[rIdx].title || '').trim())) {
+        matchedTrack = allTracks[rIdx];
+      } else {
+        matchedTrack = allTracks.find((t, i) => {
+          if (!t || !t.title) return false;
+          const ordLbl = typeof formatReleaseTrackOrderLabel === 'function'
+            ? formatReleaseTrackOrderLabel(t.order, i + 1)
+            : `Tr.${String(t.order ?? (i + 1)).padStart(2, '0')}`;
+          return (!ordLbl || rowText.includes(ordLbl)) && rowText.includes(String(t.title).trim());
+        }) || null;
+      }
+
+      if (!matchedTrack || !matchedTrack.isNotSung) return;
+
+      rowEl.classList.add('rel-track-notsung');
+      if (!rowEl.querySelector('[data-rel-notsung-badge="1"]')) {
+        const badgeNode = buildReleaseNotSungBadgeNode();
+        const edTag = rowEl.querySelector('.rel-cdonly-tag, .rel-digital-tag');
+        if (edTag) {
+          edTag.insertAdjacentElement('afterend', badgeNode);
+        } else {
+          const cleanT = String(matchedTrack.title || '').trim();
+          const titleNode = Array.from(rowEl.querySelectorAll('span, div, button')).find(el =>
+            (!el.children || el.children.length > 0) && String(el.textContent || '').trim() === cleanT
+          );
+          if (titleNode) titleNode.insertAdjacentElement('afterend', badgeNode);
+        }
+      }
+
+      Array.from(rowEl.querySelectorAll('[onclick*="jumpExplorerToSong"]')).forEach(btn => {
+        btn.classList.add('hidden');
+      });
+    });
+  }
+
+  function syncReleaseTabNotSungDom() {
+    const relBody = document.getElementById('releaseBodyContainer');
+    if (!relBody || typeof appData !== 'object' || !appData || !Array.isArray(appData.releases)) return;
+    const visited = new Set();
+    Array.from(relBody.querySelectorAll('[onclick*="openSingleReleaseModal"]')).forEach(node => {
+      const oc = String(node.getAttribute('onclick') || '');
+      const m = oc.match(/openSingleReleaseModal\(\s*['"]([^'"]+)['"]\s*\)/);
+      if (!m) return;
+      const uid = m[1];
+      const rel = appData.releases.find(r => r && r._uid === uid);
+      if (!rel) return;
+      const root = node.closest('tr') ||
+        node.closest('#releaseBodyContainer > div > div, #releaseBodyContainer > div > article') ||
+        node;
+      if (visited.has(root)) return;
+      visited.add(root);
+      enhanceReleaseContainerDom(root, rel);
+    });
+  }
+
+  function syncSingleReleaseModalNotSungDom(uidHint) {
+    const modalBody = document.getElementById('detailModalBody');
+    if (!modalBody || typeof appData !== 'object' || !appData || !Array.isArray(appData.releases)) return;
+    const uid = uidHint || window._activeSingleReleaseModalUid || '';
+    if (!uid) return;
+    const rel = appData.releases.find(r => r && r._uid === uid);
+    if (rel) enhanceReleaseContainerDom(modalBody, rel);
+  }
+
+  function attachReleaseNotSungHooks() {
+    [
+      'renderExplorerSection',
+      'renderExplorerDirectoryAndDetail',
+      'selectExplorerItemByIdx',
+      'setExplorerMode',
+      'setExplorerPeriodScope',
+      'setExplorerSubFilter',
+      'onExplorerSearchInput',
+      'onExplorerSortChange',
+      'jumpExplorerToSong',
+      'jumpExplorerToCollab',
+      'jumpExplorerToCreator',
+      'renderSetlistSection',
+      'filterSetlistDisplay',
+      'openWrappedModal',
+      'onWrappedEndMonthChange'
+    ].forEach(wrapFnWithReleaseNotSungMask);
+
+    ['renderReleaseSection', 'renderReleaseBodyOnly', 'setReleaseViewMode'].forEach(fnName => {
+      if (typeof window[fnName] !== 'function' || window[fnName].__v196RelDomHooked) return;
+      const orig = window[fnName];
+      const wrapped = function () {
+        const res = orig.apply(this, arguments);
+        try { syncReleaseTabNotSungDom(); } catch (e) {}
+        return res;
+      };
+      wrapped.__v196RelDomHooked = true;
+      Object.keys(orig).forEach(k => {
+        if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+      });
+      window[fnName] = wrapped;
+    });
+
+    if (typeof window.openSingleReleaseModal === 'function' && !window.openSingleReleaseModal.__v196RelModalHooked) {
+      const origModal = window.openSingleReleaseModal;
+      const wrappedModal = function (uid) {
+        const res = origModal.apply(this, arguments);
+        try { syncSingleReleaseModalNotSungDom(uid); } catch (e) {}
+        return res;
+      };
+      wrappedModal.__v196RelModalHooked = true;
+      Object.keys(origModal).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedModal)) wrappedModal[k] = origModal[k];
+      });
+      window.openSingleReleaseModal = wrappedModal;
+    }
+
+    const relBody = document.getElementById('releaseBodyContainer');
+    if (relBody && typeof MutationObserver === 'function' && !relBody.__v196RelObserverAttached) {
+      relBody.__v196RelObserverAttached = true;
+      let scheduled = false;
+      const obs = new MutationObserver(() => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(() => {
+          scheduled = false;
+          try { syncReleaseTabNotSungDom(); } catch (e) {}
+        });
+      });
+      obs.observe(relBody, { childList: true, subtree: true });
+    }
+
+    try { syncReleaseTabNotSungDom(); } catch (e) {}
+  }
+
+  attachReleaseNotSungHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachReleaseNotSungHooks, { once: true });
+  }
+})();

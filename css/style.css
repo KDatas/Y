@@ -1988,16 +1988,33 @@ html.dark .border-amber-300 {
   border-color: rgba(245, 158, 11, 0.5) !important;
 }
 
-/* リリース曲ごとコメント表示（ダークモード補正） */
+/* リリース曲ごとコメント表示（背景塗り・左線を廃したシンプルな補足テキスト表示）＆ 未歌唱トラック行トーン */
 .rel-track-comment-box {
-  color: #6b21a8;
-  background-color: rgba(168, 85, 247, 0.06);
-  border-left: 2px solid #c084fc;
+  color: #64748b !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-left: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin-top: 1px !important;
+  border-radius: 0 !important;
+  font-size: 10.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.4 !important;
 }
 html.dark .rel-track-comment-box {
-  color: #e9d5ff !important;
-  background-color: rgba(168, 85, 247, 0.14) !important;
-  border-left-color: #a855f7 !important;
+  color: #94a3b8 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-left: none !important;
+}
+.rel-track-row.rel-track-notsung {
+  opacity: 0.72;
+}
+html.dark .rel-track-row.rel-track-notsung {
+  opacity: 0.68;
 }
 
 /* ヘッダー Light / Dark 切替アイコンボタン（メインタブと同系統の線画SVGアイコン） */

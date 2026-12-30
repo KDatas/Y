@@ -199,6 +199,14 @@ function computeLoadedDataSignature(dataObj) {
       const sk = String(it.sortKey || '');
       if (sk > maxSk) maxSk = sk;
       if (it.isExcluded || it.isError || it.isNotSung) exclCnt += 1;
+      if (k === 'releases' && Array.isArray(it.tracks)) {
+        for (let ti = 0; ti < it.tracks.length; ti++) {
+          const tr = it.tracks[ti];
+          if (!tr) continue;
+          if (tr.isNotSung) exclCnt += 1;
+          metaChecksum = (metaChecksum * 31 + (tr.title ? tr.title.length : 0) + (tr.isCdOnly ? 7 : 0) + (tr.isNotSung ? 13 : 0) + (tr.comment ? tr.comment.length : 0)) >>> 0;
+        }
+      }
       const u = typeof it.url === 'string' ? it.url.trim() : '';
       if (u) {
         urlCnt += 1;

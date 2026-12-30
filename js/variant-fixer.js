@@ -399,7 +399,8 @@
       if (!rel) return;
       registerRole('release', rel, 'illustration', rel.illustrator);
       getReleaseEffectiveTracks(rel).forEach(tr => {
-        if (tr && tr.composer) {
+        if (!tr || tr.isNotSung) return;
+        if (tr.composer) {
           registerRole('release', rel, 'music', tr.composer);
           const trTitle = cleanSingleLineField(tr.title || '');
           if (trTitle) {
@@ -541,6 +542,7 @@
     (appData.releases || []).forEach(rel => {
       if (!rel) return;
       getReleaseEffectiveTracks(rel).forEach(tr => {
+        if (!tr || tr.isNotSung) return;
         const t = cleanSingleLineField(tr && tr.title);
         if (!t) return;
         relTitlesSet.add(t);
@@ -601,6 +603,7 @@
       const sk = String(rel.sortKey || '').slice(0, 8);
       const ds = String(rel.dateStr || '').split(' ')[0];
       getReleaseEffectiveTracks(rel).forEach(tr => {
+        if (!tr || tr.isNotSung) return;
         const title = cleanSingleLineField(tr && tr.title);
         if (!title) return;
         const rec = ensureEntry(title);

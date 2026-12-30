@@ -2011,7 +2011,7 @@
           item.title, item.dateStr, item.streamTitle, item.type, item.category, item.channel, item.kind, (finderKind === 'youtube' ? getYoutubeDisplayBadgeLabel(item) : ''),
           item.url, item.composer, item.illustrator, item.movie, item.mix, item.note, item.vocal, item.collab, item.endDateStr, item.series, (sInfoForQ ? sInfoForQ.name : ''),
           Array.isArray(item.tags) ? item.tags.join(' ') : '',
-          Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.comment || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'}`).join(' ') : ''
+          Array.isArray(item.tracks) ? item.tracks.map(t => `${t.title || ''} ${t.composer || ''} ${t.collab || ''} ${t.comment || ''} ${t.isCdOnly ? 'cd限定' : 'デジタル'} ${t.isNotSung ? '未歌唱' : ''}`).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -2033,6 +2033,7 @@
       const dateStr = escapeHtml(item.dateStr || '');
       let subBadge = '';
       let collabBadgeHtml = '';
+      let relNotSungBadgeHtml = '';
       if (finderKind === 'stream') {
         subBadge = escapeHtml((item.tags || []).join('・'));
         const stCols = typeof getStreamCollabPartners === 'function' ? getStreamCollabPartners(item) : splitPersonNames(item.collab || '');
@@ -2054,7 +2055,13 @@
         if (item.collab) collabBadgeHtml = renderCollabPartnerBadge(item.collab);
       } else if (finderKind === 'release') {
         const trs = typeof getReleaseEffectiveTracks === 'function' ? getReleaseEffectiveTracks(item) : [];
-        subBadge = escapeHtml(`${item.type || 'Album'}${trs.length ? ` · ${trs.length}曲` : ''}`);
+        const notSungCnt = trs.filter(t => t && t.isNotSung).length;
+        const sungCnt = trs.length - notSungCnt;
+        const trCntLbl = trs.length ? (notSungCnt > 0 ? ` · ${sungCnt}曲 (全${trs.length}曲)` : ` · ${trs.length}曲`) : '';
+        subBadge = escapeHtml(`${item.type || 'Album'}${trCntLbl}`);
+        if (notSungCnt > 0 && typeof renderNotSungBadge === 'function') {
+          relNotSungBadgeHtml = renderNotSungBadge(true, `未歌唱×${notSungCnt}`);
+        }
         const rCols = typeof getReleaseCollabPartners === 'function' ? getReleaseCollabPartners(item) : [];
         if (rCols.length) collabBadgeHtml = renderCollabPartnerBadge(rCols.join(', '));
       } else if (finderKind === 'record' || finderKind === 'notice') {
@@ -2167,6 +2174,7 @@
             <span>${dateStr}</span>
             ${durBadgeHtml}
             ${subBadge ? `<span class="font-sans font-bold text-purple-700 truncate">${subBadge}</span>` : ''}
+            ${relNotSungBadgeHtml ? `<span class="font-sans">${relNotSungBadgeHtml}</span>` : ''}
             ${collabBadgeHtml ? `<span class="font-sans">${collabBadgeHtml}</span>` : ''}
             ${streamLinkBadgeHtml ? `<span class="font-sans">${streamLinkBadgeHtml}</span>` : ''}
             ${excl ? `<span class="font-sans font-bold text-rose-500">(除外)</span>` : ''}
@@ -2242,6 +2250,7 @@
       if (!rel) return;
       splitPersonNames(rel.illustrator).forEach(x => illusts.push(x));
       getReleaseEffectiveTracks(rel).forEach(tr => {
+        if (!tr || tr.isNotSung) return;
         splitPersonNames(tr.composer).forEach(x => composers.push(x));
       });
     });
@@ -2263,7 +2272,7 @@
     const allSongTitles = [];
     (appData.fullVideos || []).forEach(v => { if (v && v.title) allSongTitles.push(String(v.title).trim()); });
     (appData.setlist || []).forEach(r => { if (r && !isSetlistRowNotSung(r) && r.title) allSongTitles.push(String(r.title).trim()); });
-    (appData.releases || []).forEach(rel => getReleaseEffectiveTracks(rel).forEach(tr => { if (tr.title) allSongTitles.push(tr.title); }));
+    (appData.releases || []).forEach(rel => getReleaseEffectiveTracks(rel).forEach(tr => { if (tr && !tr.isNotSung && tr.title) allSongTitles.push(tr.title); }));
     fill('dlCollabPartners', collabPartners);
     fill('dlMergeSongTitles', allSongTitles);
     fill('dlMergeCreditNames', [...composers, ...illusts, ...movies, ...mixers]);
@@ -2293,6 +2302,7 @@
       });
       (appData.releases || []).forEach(rel => {
         getReleaseEffectiveTracks(rel).forEach(tr => {
+          if (!tr || tr.isNotSung) return;
           splitPersonNames(tr.composer || '').forEach(n => {
             if (!n || /^(-|－)$/.test(n)) return;
             counts[n] = (counts[n] || 0) + 1;
@@ -3636,6 +3646,7 @@
     });
     (appData.releases || []).forEach(rel => {
       getReleaseEffectiveTracks(rel).forEach(tr => {
+        if (!tr || tr.isNotSung) return;
         const t = cleanSingleLineField(tr && tr.title);
         if (!t) return;
         releaseTitlesSet.add(t);
@@ -3985,17 +3996,21 @@
           <div class="relative flex-1 min-w-[115px]">
             <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
           </div>
-          <div data-sl-status="${idx}" class="shrink-0">${(!isReleaseMode && row.isNotSung) ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
+          <div data-sl-status="${idx}" class="shrink-0">${row.isNotSung ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(row.title, 'applyRowCanonicalSong', idx)}</div>
           ${isReleaseMode
-            ? `<div class="relative w-20 sm:w-24 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
+            ? `<div class="relative w-20 shrink-0"><input type="text" autocomplete="off" data-sl-composer="${idx}" value="${escapeHtml(String(row.composer || ''))}" placeholder="Music(任意)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のMusic担当（任意）" /></div>`
             : ''}
-          <div class="relative w-20 sm:w-24 shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
+          <div class="relative ${isReleaseMode ? 'w-20' : 'w-20 sm:w-24'} shrink-0"><input type="text" autocomplete="off" data-sl-collab="${idx}" value="${escapeHtml(String(row.collab || ''))}" placeholder="コラボ(複数可)" class="w-full px-2 py-1.5 border border-purple-200 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" title="この曲のコラボ（候補から複数人選択・カンマ区切り可）" /></div>
           ${isReleaseMode
             ? `<div class="tr-ed-wrap shrink-0" title="この曲の収録形態（デジタル配信あり / CD限定）">
                 <button type="button" data-sl-ed-dig="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, false)" class="tr-ed-btn ${!row.isCdOnly ? 'tr-ed-dig-on' : 'tr-ed-off'}">デジタル</button>
                 <button type="button" data-sl-ed-cd="${idx}" onclick="setSlBuilderRowCdOnly(${idx}, true)" class="tr-ed-btn ${row.isCdOnly ? 'tr-ed-cd-on' : 'tr-ed-off'}">CD限定</button>
               </div>
-              <button type="button" data-sl-cmt-btn="${idx}" onclick="toggleSlBuilderRowComment(${idx})" class="px-1.5 py-1 rounded-[3px] border ${hasComment ? 'border-purple-400 bg-purple-100 text-purple-800' : (showCommentRow ? 'border-purple-300 bg-purple-50 text-purple-700' : 'border-slate-200 bg-white text-slate-400 hover:text-purple-700 hover:border-purple-200')} text-[10.5px] font-bold cursor-pointer shrink-0 transition" title="この曲のコメント・メモを入力">${hasComment ? '💬済' : '💬'}</button>`
+              <button type="button" data-sl-cmt-btn="${idx}" onclick="toggleSlBuilderRowComment(${idx})" class="px-1.5 py-1 rounded-[3px] border ${hasComment ? 'border-purple-400 bg-purple-100 text-purple-800' : (showCommentRow ? 'border-purple-300 bg-purple-50 text-purple-700' : 'border-slate-200 bg-white text-slate-400 hover:text-purple-700 hover:border-purple-200')} text-[10.5px] font-bold cursor-pointer shrink-0 transition" title="この曲のコメント・メモを入力">${hasComment ? '💬済' : '💬'}</button>
+              <label data-sl-notsung-lbl="${idx}" class="inline-flex items-center gap-1 px-1.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap ${row.isNotSung ? 'sl-notsung-chk-on' : ''}" title="グループ盤・コラボ盤などで雪見さんが歌唱していない曲（楽曲数・カルテ・コラボ集計には含めず、収録曲リスト上にのみ記録を残します）">
+                <input type="checkbox" data-sl-notsung="${idx}" ${row.isNotSung ? 'checked' : ''} class="rounded border-amber-400 text-amber-600 w-3.5 h-3.5 cursor-pointer" />
+                <span>未歌唱</span>
+              </label>`
             : `<label class="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50/50 text-[10px] font-bold text-slate-600 cursor-pointer shrink-0 select-none whitespace-nowrap" title="ワンコーラス歌唱の場合はチェック">
                 <input type="checkbox" data-sl-onechorus="${idx}" ${row.isOneChorus ? 'checked' : ''} class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
                 <span>ワンコーラス</span>
@@ -4090,14 +4105,14 @@
       const statusBox = wrap.querySelector(`[data-sl-status="${idx}"]`);
       inp.addEventListener('input', () => {
         slBuilderRows[idx].title = inp.value;
-        if (statusBox) statusBox.innerHTML = (!isReleaseMode && slBuilderRows[idx].isNotSung) ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(inp.value, 'applyRowCanonicalSong', idx);
+        if (statusBox) statusBox.innerHTML = slBuilderRows[idx].isNotSung ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(inp.value, 'applyRowCanonicalSong', idx);
       });
       bindSongSuggestEvents(
         inp,
         (selectedTitle) => {
           inp.value = selectedTitle;
           slBuilderRows[idx].title = selectedTitle;
-          if (statusBox) statusBox.innerHTML = (!isReleaseMode && slBuilderRows[idx].isNotSung) ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(selectedTitle, 'applyRowCanonicalSong', idx);
+          if (statusBox) statusBox.innerHTML = slBuilderRows[idx].isNotSung ? '<span class="text-[10px] font-bold text-amber-600 whitespace-nowrap">集計対象外</span>' : buildSongMatchStatusHtml(selectedTitle, 'applyRowCanonicalSong', idx);
           if (idx + 1 < titleInputs.length) titleInputs[idx + 1].focus();
           else addSlBuilderRow(true);
         },
@@ -4390,6 +4405,7 @@
               comment: cmt,
               showComment: !!cmt,
               isOneChorus: false,
+              isNotSung: !!tr.isNotSung,
               isCdOnly: !!tr.isCdOnly
             };
           })
@@ -4833,6 +4849,7 @@
         if (r.collab) tr.collab = r.collab;
         if (r.comment) tr.comment = r.comment;
         if (r.isCdOnly) tr.isCdOnly = true;
+        if (r.isNotSung) tr.isNotSung = true;
         return tr;
       });
       const fields = {
