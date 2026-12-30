@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20261230183828" />
+  <meta name="app-build-version" content="20261230185102" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20261230183828';
+    window.__APP_BUILD_VERSION__ = '20261230185102';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -99,7 +99,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20261230183828" />
+  <link rel="stylesheet" href="./css/style.css?v=20261230185102" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -1661,7 +1661,7 @@
         <button type="button" onclick="closeWrappedModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-100 text-slate-600 hover:text-purple-900 font-bold text-xs cursor-pointer shrink-0" title="Resultを閉じる (Esc)"><span>✕</span><span>閉じる</span></button>
       </div>
 
-      <!-- ペイン1：活動サマリー（元の6指標サマリー ＋ カテゴリ別7シート・案C構成切替・16:9/A4横対応） ／ 作業量・時間換算 -->
+      <!-- ペイン1：活動サマリー（元の6指標サマリー ＋ カテゴリ別7シート・グラフ＋一覧形式・16:9/A4横対応） ／ 作業量・時間換算 -->
       <div id="wrAnnualBodyPane" class="flex-1 min-h-0 flex flex-col">
         <div class="px-3.5 py-1.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-1.5 bg-slate-50/70 shrink-0">
           <div class="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -1675,13 +1675,6 @@
               <button type="button" id="wrSheetBtn-full" onclick="setWrappedAnnualSheet('full')" class="seg-sm-off">Full</button>
               <button type="button" id="wrSheetBtn-short" onclick="setWrappedAnnualSheet('short')" class="seg-sm-off">Short</button>
               <button type="button" id="wrSheetBtn-other" onclick="setWrappedAnnualSheet('other')" class="seg-sm-off" title="Release・Youtube・Record（備考）の年間まとめ">その他</button>
-            </div>
-
-            <!-- 案C：構成モード切替（各カテゴリシート選択時） -->
-            <div id="wrSumModeWrap" class="hidden seg-wrap-sm" title="シート構成を切り替え（グラフ＋一覧 ／ 分析・ランキング特化 ／ 年間一覧カタログ）">
-              <button type="button" id="wrSumModeBtn-hybrid" onclick="setWrappedAnnualViewMode('hybrid')" class="seg-sm-on">グラフ＋一覧</button>
-              <button type="button" id="wrSumModeBtn-analytics" onclick="setWrappedAnnualViewMode('analytics')" class="seg-sm-off">分析・ランキング</button>
-              <button type="button" id="wrSumModeBtn-catalog" onclick="setWrappedAnnualViewMode('catalog')" class="seg-sm-off">年間一覧</button>
             </div>
 
             <!-- カテゴリシート選択時 ＆ 一括出力用 比率切替（16:9 ／ A4横） -->
@@ -2120,36 +2113,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20261230183828"></script>
-  <script src="./js/charts.js?v=20261230183828"></script>
-  <script src="./js/sample-data.js?v=20261230183828"></script>
-  <script src="./js/store.js?v=20261230183828"></script>
-  <script src="./js/parser.js?v=20261230183828"></script>
-  <script src="./js/core.js?v=20261230183828"></script>
-  <script src="./js/tabs/overview.js?v=20261230183828"></script>
-  <script src="./js/tabs/event.js?v=20261230183828"></script>
-  <script src="./js/tabs/music.js?v=20261230183828"></script>
-  <script src="./js/tabs/streaming.js?v=20261230183828"></script>
-  <script src="./js/tabs/singing.js?v=20261230183828"></script>
-  <script src="./js/tabs/release.js?v=20261230183828"></script>
-  <script src="./js/tabs/youtube.js?v=20261230183828"></script>
-  <script src="./js/tabs/archive.js?v=20261230183828"></script>
-  <script src="./js/modals.js?v=20261230183828"></script>
-  <script src="./js/tabs/calendar.js?v=20261230183828"></script>
-  <script src="./js/tabs/explorer.js?v=20261230183828"></script>
-  <script src="./js/wrapped.js?v=20261230183828"></script>
-  <script src="./js/wrapped-workload.js?v=20261230183828"></script>
-  <script src="./js/cal-export.js?v=20261230183828"></script>
-  <script src="./js/cal-export-highlight.js?v=20261230183828"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20261230183828"></script>
-  <script src="./js/main.js?v=20261230183828"></script>
-  <script src="./js/stream-series.js?v=20261230183828"></script>
-  <script src="./js/quick-search.js?v=20261230183828"></script>
-  <script src="./js/archive-insights.js?v=20261230183828"></script>
-  <script src="./js/variant-fixer.js?v=20261230183828"></script>
-  <script src="./js/create-entry.js?v=20261230183828"></script>
-  <script src="./js/url-autofill.js?v=20261230183828"></script>
-  <script src="./js/router.js?v=20261230183828"></script>
+  <script src="./js/config.js?v=20261230185102"></script>
+  <script src="./js/charts.js?v=20261230185102"></script>
+  <script src="./js/sample-data.js?v=20261230185102"></script>
+  <script src="./js/store.js?v=20261230185102"></script>
+  <script src="./js/parser.js?v=20261230185102"></script>
+  <script src="./js/core.js?v=20261230185102"></script>
+  <script src="./js/tabs/overview.js?v=20261230185102"></script>
+  <script src="./js/tabs/event.js?v=20261230185102"></script>
+  <script src="./js/tabs/music.js?v=20261230185102"></script>
+  <script src="./js/tabs/streaming.js?v=20261230185102"></script>
+  <script src="./js/tabs/singing.js?v=20261230185102"></script>
+  <script src="./js/tabs/release.js?v=20261230185102"></script>
+  <script src="./js/tabs/youtube.js?v=20261230185102"></script>
+  <script src="./js/tabs/archive.js?v=20261230185102"></script>
+  <script src="./js/modals.js?v=20261230185102"></script>
+  <script src="./js/tabs/calendar.js?v=20261230185102"></script>
+  <script src="./js/tabs/explorer.js?v=20261230185102"></script>
+  <script src="./js/wrapped.js?v=20261230185102"></script>
+  <script src="./js/wrapped-workload.js?v=20261230185102"></script>
+  <script src="./js/cal-export.js?v=20261230185102"></script>
+  <script src="./js/cal-export-highlight.js?v=20261230185102"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20261230185102"></script>
+  <script src="./js/main.js?v=20261230185102"></script>
+  <script src="./js/stream-series.js?v=20261230185102"></script>
+  <script src="./js/quick-search.js?v=20261230185102"></script>
+  <script src="./js/archive-insights.js?v=20261230185102"></script>
+  <script src="./js/variant-fixer.js?v=20261230185102"></script>
+  <script src="./js/create-entry.js?v=20261230185102"></script>
+  <script src="./js/url-autofill.js?v=20261230185102"></script>
+  <script src="./js/router.js?v=20261230185102"></script>
   <script>
     (function () {
       try {
