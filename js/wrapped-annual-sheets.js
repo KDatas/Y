@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v218)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v219)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -3284,50 +3284,73 @@
     const colGap = cols >= 4 ? 11.0 : 15.0;
     const colW = (w - colGap * (cols - 1)) / cols;
 
+    // ライブタイトル行のみを種別カラーの網掛け＋微細斜線ハッチング＋左アクセントバーで明確に際立たせる（曲リスト側は箱なしを維持）
     const drawCleanConcertHeader = (cx, cy, hdrH, titlePt, ss, idx) => {
       const bCol = resolveTabSyncedSetlistBucketColor(ss.bucket, isDark);
       const dStr = ss.dateOnly.slice(5);
       const overflowNote = (idx === visible.length - 1 && n > visible.length) ? ` (+他${n - visible.length}公演)` : '';
       const cntTxt = `${ss.songCount}曲${overflowNote}`;
-      const midY = cy + hdrH * 0.46;
+      const midY = cy + hdrH / 2 + 0.1;
 
+      ctx.save();
+      roundRectPath(ctx, cx, cy, colW, hdrH, 2.4);
+      ctx.clip();
+
+      // 1) ベース網掛け（白背景・ダーク背景からくっきり浮き立つ種別ソフトティント）
+      ctx.fillStyle = isDark ? '#1a1830' : '#f3f2f9';
+      ctx.fillRect(cx, cy, colW, hdrH);
+      ctx.fillStyle = hexToRgbaSafe(bCol, isDark ? 0.22 : 0.14);
+      ctx.fillRect(cx, cy, colW, hdrH);
+
+      // 2) 微細斜線ハッチング（文字の可読性を損なわない上品な45度ハッチング）
+      ctx.strokeStyle = hexToRgbaSafe(bCol, isDark ? 0.12 : 0.075);
+      ctx.lineWidth = 0.55;
+      const hatchStep = 5.2;
       ctx.beginPath();
-      ctx.arc(cx + 3.1, midY, 3.0, 0, Math.PI * 2);
-      ctx.fillStyle = bCol;
-      ctx.fill();
+      for (let hx = cx - hdrH; hx < cx + colW + hdrH; hx += hatchStep) {
+        ctx.moveTo(hx, cy + hdrH);
+        ctx.lineTo(hx + hdrH, cy);
+      }
+      ctx.stroke();
 
-      let lx = cx + 9.2;
-      ctx.font = '600 6.9px "Inter", monospace';
-      ctx.fillStyle = pal.textMuted;
+      // 3) 左端の種別ソリッドアクセントバー（solo / Comp / Guest を一目で識別）
+      ctx.fillStyle = bCol;
+      ctx.fillRect(cx, cy, 3.0, hdrH);
+      ctx.restore();
+
+      // 4) 見出し帯の外枠ボーダー
+      ctx.save();
+      roundRectPath(ctx, cx, cy, colW, hdrH, 2.4);
+      ctx.strokeStyle = hexToRgbaSafe(bCol, isDark ? 0.45 : 0.30);
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      ctx.restore();
+
+      let lx = cx + 7.2;
+      ctx.font = '700 6.9px "Inter", monospace';
+      ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(dStr, lx, midY + 0.1);
-      lx += ctx.measureText(dStr).width + 5.2;
+      lx += ctx.measureText(dStr).width + 5.0;
 
-      ctx.font = '600 6.8px "Inter", "Noto Sans JP", sans-serif';
+      ctx.font = '700 6.8px "Inter", "Noto Sans JP", sans-serif';
       const cw = ctx.measureText(cntTxt).width;
-      ctx.fillStyle = pal.textMuted;
+      ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
       ctx.textAlign = 'right';
-      ctx.fillText(cntTxt, cx + colW, midY + 0.1);
+      ctx.fillText(cntTxt, cx + colW - 5.2, midY + 0.1);
       ctx.textAlign = 'left';
 
       ctx.font = `800 ${titlePt}px "Noto Sans JP", "Inter", sans-serif`;
-      ctx.fillStyle = pal.textMain;
-      ctx.fillText(truncText(ctx, ss.title, Math.max(20, cx + colW - cw - 6.0 - lx)), lx, midY);
-
-      ctx.strokeStyle = pal.rowLine;
-      ctx.lineWidth = 0.65;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + hdrH - 0.5);
-      ctx.lineTo(cx + colW, cy + hdrH - 0.5);
-      ctx.stroke();
+      ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+      ctx.fillText(truncText(ctx, ss.title, Math.max(20, cx + colW - 5.2 - cw - 5.5 - lx)), lx, midY);
     };
 
-    const hdrH = rows >= 5 ? 13.4 : (rows === 4 ? 14.2 : (rows <= 2 ? 16.2 : 15.2));
-    const titlePt = rows >= 5 ? 8.4 : (rows === 4 ? 8.7 : (rows <= 2 ? 9.4 : 9.1));
-    const baseRowGap = rows >= 5 ? 4.8 : (rows === 4 ? 6.0 : 8.0);
-    const songIndentX = 4.0;
-    const songAreaW = colW - songIndentX - 1.0;
+    const hdrH = rows >= 5 ? 14.6 : (rows === 4 ? 15.4 : (rows <= 2 ? 17.2 : 16.2));
+    const titlePt = rows >= 5 ? 8.4 : (rows === 4 ? 8.7 : (rows <= 2 ? 9.5 : 9.1));
+    const baseRowGap = rows >= 5 ? 5.6 : (rows === 4 ? 6.8 : 8.8);
+    const songIndentX = 4.5;
+    const songAreaW = colW - songIndentX - 1.5;
 
     const candFonts = n <= 4 ? [8.0, 7.6, 7.2, 6.8] : (n <= 6 ? [7.4, 7.1, 6.8, 6.5] : [6.8, 6.6, 6.4, 6.1, 5.8, 5.5]);
     let chosenFp = candFonts[candFonts.length - 1];
@@ -3348,7 +3371,7 @@
             maxLines = Math.max(maxLines, layouts[idx].length);
           }
         }
-        rowHeights.push(hdrH + 2.5 + maxLines * lineH + 1.5);
+        rowHeights.push(hdrH + 3.2 + maxLines * lineH + 1.5);
       }
       const totalH = rowHeights.reduce((a, b) => a + b, 0) + Math.max(0, rows - 1) * baseRowGap;
       chosenFp = fp;
@@ -3405,8 +3428,8 @@
       drawCleanConcertHeader(cx, cy, hdrH, titlePt, ss, idx);
 
       const lines = chosenLayouts[idx] || [];
-      const songTopY = cy + hdrH + 2.5;
-      const availSongH = Math.max(chosenLineH, cellH - hdrH - 2.8);
+      const songTopY = cy + hdrH + 3.2;
+      const availSongH = Math.max(chosenLineH, cellH - hdrH - 3.4);
       const maxAllowedLines = Math.max(1, Math.floor((availSongH + 1.2) / chosenLineH));
 
       lines.slice(0, maxAllowedLines).forEach((lineEntries, li) => {
@@ -4762,11 +4785,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v218AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v219AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v218AnnualHooked = true;
+      wrapped.__v219AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
