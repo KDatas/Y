@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v215)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力モジュール (v216)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -11,6 +11,9 @@
   const A4_H_PT = 595.28;
   const WIDE_W_PT = 960;
   const WIDE_H_PT = 540;
+  const SHORT_THUMB_MAX_ITEMS = 27;
+  const FULL_THUMB_MAX_ITEMS = 27;
+  const YOUTUBE_THUMB_MAX_ITEMS = 16;
   const DOW_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
   const DOW_MON_FIRST = ['月', '火', '水', '木', '金', '土', '日'];
   const TIME_BANDS = [
@@ -668,7 +671,43 @@
     ctx.restore();
   }
 
-  // 総合（1P目）と完全統一したセクションヘッダー（箱囲いなし・右端ソフトピル ＋ ドット/星マーク凡例対応）
+  // タブ画面のランキング（1位ゴールド・2位シルバー・3位ブロンズ・4位以降ソフトパープル丸バッジ）と統一した順位バッジ描画
+  function drawTabStyleRankBadge(ctx, cx, cy, radius, rankNum, isDark) {
+    let bgCol;
+    let fgCol;
+    if (rankNum === 1) {
+      bgCol = isDark ? '#eab308' : '#e6b400';
+      fgCol = '#ffffff';
+    } else if (rankNum === 2) {
+      bgCol = isDark ? '#8b99af' : '#94a3b8';
+      fgCol = '#ffffff';
+    } else if (rankNum === 3) {
+      bgCol = isDark ? '#c2560c' : '#b84a06';
+      fgCol = '#ffffff';
+    } else {
+      bgCol = isDark ? 'rgba(168, 85, 247, 0.25)' : '#f3e8ff';
+      fgCol = isDark ? '#e9d5ff' : '#8619d4';
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = bgCol;
+    ctx.fill();
+
+    const numStr = String(rankNum);
+    const fontPt = numStr.length >= 2
+      ? Math.max(5.5, Math.round(radius * 1.06 * 10) / 10)
+      : Math.max(6.2, Math.round(radius * 1.20 * 10) / 10);
+    ctx.font = `800 ${fontPt}px "Inter", "Noto Sans JP", sans-serif`;
+    ctx.fillStyle = fgCol;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(numStr, cx, cy + 0.25);
+    ctx.restore();
+  }
+
+  // 総合（1P目）と完全統一したセクションヘッダー（円グラフ凡例と同等サイズの種別●ドット・★星マーク凡例対応）
   function drawSectionHeader(ctx, x, y, w, title, rightPillText, subNoteText, pal, isDark, dotLegend = null) {
     ctx.save();
     ctx.font = '700 10.0px "Noto Sans JP", "Inter", sans-serif';
@@ -690,18 +729,20 @@
       ctx.textAlign = 'center';
       ctx.fillText(rightPillText, px + pw / 2, midY + 0.2);
       ctx.textAlign = 'left';
-      rightCursorX = px - 10.0;
+      rightCursorX = px - 10.5;
     }
 
     if (Array.isArray(dotLegend) && dotLegend.length > 0) {
-      const gapBetweenItems = 8.5;
-      const dividerExtraW = 8.0;
+      const legFontPt = 7.4;
+      const gapBetweenItems = 9.5;
+      const dividerExtraW = 9.0;
       const itemsMeta = dotLegend.map((d, idx) => {
         const isStar = d.marker === 'star';
-        const iconW = isStar ? 6.8 : ((d.smallDot ? 1.8 : 2.5) * 2);
-        const iconToText = isStar ? 3.6 : 4.0;
+        // 円グラフの凡例（6.0×6.0pt 四角 = 面積36pt²）と視覚サイズを揃えた直径6.8pt（半径3.4pt = 面積36.3pt²）の●ドット
+        const iconW = isStar ? 8.4 : ((d.smallDot ? 2.4 : 3.4) * 2);
+        const iconToText = isStar ? 4.0 : 4.5;
         const hasDiv = !!(d.dividerBefore && idx > 0);
-        ctx.font = `${d.boldText ? 700 : 600} 7.0px "Noto Sans JP", "Inter", sans-serif`;
+        ctx.font = `${d.boldText ? 700 : 600} ${legFontPt}px "Noto Sans JP", "Inter", sans-serif`;
         const textW = ctx.measureText(String(d.label || '')).width;
         return {
           isStar,
@@ -718,15 +759,15 @@
         const meta = itemsMeta[idx];
         if (meta.hasDiv) {
           ctx.strokeStyle = pal.gridStrongLine;
-          ctx.lineWidth = 0.75;
+          ctx.lineWidth = 0.8;
           ctx.beginPath();
-          ctx.moveTo(lx + 2.0, midY - 4.2);
-          ctx.lineTo(lx + 2.0, midY + 4.4);
+          ctx.moveTo(lx + 2.5, midY - 4.6);
+          ctx.lineTo(lx + 2.5, midY + 4.8);
           ctx.stroke();
           lx += dividerExtraW;
         }
         if (meta.isStar) {
-          drawVectorStar(ctx, lx + meta.iconW / 2, midY + 0.1, 3.3, d.color || '#d97706');
+          drawVectorStar(ctx, lx + meta.iconW / 2, midY + 0.1, 4.2, d.color || '#d97706');
         } else {
           const dotR = meta.iconW / 2;
           ctx.beginPath();
@@ -735,8 +776,8 @@
           ctx.fill();
         }
 
-        ctx.font = `${d.boldText ? 700 : 600} 7.0px "Noto Sans JP", "Inter", sans-serif`;
-        ctx.fillStyle = d.textColor || pal.textMuted;
+        ctx.font = `${d.boldText ? 700 : 600} ${legFontPt}px "Noto Sans JP", "Inter", sans-serif`;
+        ctx.fillStyle = d.textColor || pal.textMain;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(d.label || ''), lx + meta.iconW + meta.iconToText, midY + 0.2);
@@ -785,14 +826,14 @@
       if (direct) return direct;
     }
     const rawThumb = String(item.thumbUrl || item.thumb || '').trim();
-    if (rawThumb) return rawThumb;
     const url = String(item.url || '').trim();
-    if (url && typeof getVideoThumbnailInfo === 'function') {
+    if (typeof getVideoThumbnailInfo === 'function' && (url || rawThumb)) {
       try {
-        const info = getVideoThumbnailInfo(url, '');
+        const info = getVideoThumbnailInfo(url, rawThumb);
         if (info && info.thumbUrl) return String(info.thumbUrl).trim();
       } catch (e) {}
     }
+    if (rawThumb) return rawThumb;
     const ytId = extractYoutubeIdFallback(url);
     if (ytId) return `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`;
     return '';
@@ -1493,7 +1534,9 @@
         title: cleanOneLine(v.title || '(無題)'),
         type: tp,
         composer: cleanOneLine(v.composer || ''),
-        partners
+        partners,
+        thumbSrc: resolveRecordThumbSrc('full', v),
+        thumbPos: v.thumbPos || '50% 50%'
       };
     });
 
@@ -1523,7 +1566,9 @@
         title: cleanOneLine(v.title || '(無題)'),
         isFullRel,
         isExcludedX: false,
-        composer: cleanOneLine(v.composer || '')
+        composer: cleanOneLine(v.composer || ''),
+        thumbSrc: resolveRecordThumbSrc('short', v),
+        thumbPos: v.thumbPos || '50% 50%'
       };
     });
 
@@ -1533,7 +1578,9 @@
       title: cleanOneLine(v.title || '(無題)'),
       isFullRel: !v.isExcluded && v.category === 'Full関連',
       isExcludedX: !!v.isExcluded,
-      composer: cleanOneLine(v.composer || '')
+      composer: cleanOneLine(v.composer || ''),
+      thumbSrc: resolveRecordThumbSrc('short', v),
+      thumbPos: v.thumbPos || '50% 50%'
     }));
 
     // 6) その他（Release・Youtube・Record）集計
@@ -2214,20 +2261,18 @@
         }
       }
       const rankNum = currentRank;
-      ctx.font = '800 7.5px "Inter", sans-serif';
-      ctx.fillStyle = rankNum === 1 ? '#d97706' : (rankNum === 2 ? '#64748b' : (rankNum === 3 ? '#b45309' : pal.textMuted));
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(rankNum), x + 7.0, midY + 0.2);
+      const badgeR = Math.min(6.4, Math.max(5.1, (rowH - 3.4) / 2));
+      drawTabStyleRankBadge(ctx, x + badgeR + 0.5, midY, badgeR, rankNum, isDark);
 
       ctx.font = '700 7.6px "Inter", "Noto Sans JP", sans-serif';
       const rightStr = String(r.valueText || r.value || '');
       const rw = ctx.measureText(rightStr).width;
       ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = pal.textMain;
       ctx.fillText(rightStr, x + w - 2, midY + 0.2);
 
-      let curLeft = x + 18.5;
+      let curLeft = x + badgeR * 2 + 5.2;
       if (r.tag) {
         const pw = drawPillBadge(ctx, curLeft, midY - 4.8, 9.6, r.tag, r.color || accent, isDark, 6.5);
         curLeft += pw + 4;
@@ -2323,23 +2368,21 @@
       const midY = ry + rowH / 2;
 
       const rankNum = tiedRanks[idx];
-      ctx.font = '800 7.3px "Inter", sans-serif';
-      ctx.fillStyle = rankNum === 1 ? '#d97706' : (rankNum === 2 ? '#64748b' : (rankNum === 3 ? '#b45309' : pal.textMuted));
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(rankNum), cx + 6.8, midY + 0.2);
+      const badgeR = Math.min(5.8, Math.max(4.8, (rowH - 3.0) / 2));
+      drawTabStyleRankBadge(ctx, cx + badgeR + 0.4, midY, badgeR, rankNum, isDark);
 
       const cntStr = `${sg.count}回`;
       ctx.font = '700 7.3px "Inter", "Noto Sans JP", sans-serif';
       const rw = ctx.measureText(cntStr).width;
       ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = pal.textMain;
       ctx.fillText(cntStr, cx + colW - 1.5, midY + 0.2);
 
-      let tx = cx + 16.5;
+      let tx = cx + badgeR * 2 + 4.4;
       if (showDebutBadge && sg.isDebut) {
-        drawVectorStar(ctx, tx + 3.1, midY + 0.1, 3.2, '#d97706');
-        tx += 8.2;
+        drawVectorStar(ctx, tx + 3.4, midY + 0.1, 3.5, '#d97706');
+        tx += 8.6;
       }
       const availTitleW = Math.max(18, cx + colW - rw - 5.5 - tx);
       ctx.textAlign = 'left';
@@ -2496,7 +2539,7 @@
           : Math.max(16, Math.min(rowH - 4.0, (opts.squareThumb ? 34 : 31)));
         const thW = opts.squareThumb ? thH : Math.round(thH * (16 / 9));
         const thY = ry + (rowH - thH) / 2;
-        drawThumbBox(ctx, it.thumbSrc, cx, thY, thW, thH, 1.6, it.thumbPos, isDark, it.color || accent, it.badge || '');
+        drawThumbBox(ctx, it.thumbSrc, cx, thY, thW, thH, 1.6, it.thumbPos, isDark, it.dotColor || it.color || accent, it.fallbackLabel || it.badge || '');
         tx = cx + thW + 5.5;
       }
 
@@ -2508,6 +2551,13 @@
         const blockH = hasSub && rowH >= 26.5 ? 25.0 : 18.5;
         const topLineY = ry + Math.max(1.4, (rowH - blockH) / 2);
         let lx = tx;
+        if (it.dotColor) {
+          ctx.beginPath();
+          ctx.arc(lx + 2.9, topLineY + 4.5, 2.9, 0, Math.PI * 2);
+          ctx.fillStyle = it.dotColor;
+          ctx.fill();
+          lx += 8.2;
+        }
         if (it.date) {
           ctx.font = '600 6.9px "Inter", "Noto Sans JP", sans-serif';
           ctx.fillStyle = pal.textMuted;
@@ -2526,7 +2576,7 @@
         if (it.rightText || it.extraNote) {
           const rt = it.extraNote ? `${it.rightText ? it.rightText + ' ' : ''}(${it.extraNote})` : it.rightText;
           ctx.font = '600 6.8px "Inter", "Noto Sans JP", sans-serif';
-          ctx.fillStyle = pal.textMuted;
+          ctx.fillStyle = it.extraNote ? '#d97706' : pal.textMuted;
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
           ctx.fillText(truncText(ctx, rt, availW * 0.48), cx + colW, topLineY + 4.5);
@@ -2534,8 +2584,8 @@
         }
 
         const titleY = topLineY + 10.6;
-        ctx.font = '700 7.7px "Noto Sans JP", "Inter", sans-serif';
-        ctx.fillStyle = pal.textMain;
+        ctx.font = `${it.mutedTitle ? 600 : 700} 7.7px "Noto Sans JP", "Inter", sans-serif`;
+        ctx.fillStyle = it.mutedTitle ? (isDark ? '#cbd5e1' : '#334155') : pal.textMain;
         ctx.textBaseline = 'top';
         if (hasSub && rowH >= 26.5) {
           ctx.fillText(truncText(ctx, it.title, availW), tx, titleY - 0.8);
@@ -2557,7 +2607,7 @@
           ? (it.rightText ? `${it.rightText} (${it.extraNote})` : it.extraNote)
           : (it.rightText || '');
         let probeLeftW = 0;
-        if (it.dotColor) probeLeftW += 7.2;
+        if (it.dotColor) probeLeftW += 8.0;
         if (it.date) {
           ctx.font = '600 6.8px "Inter", monospace';
           probeLeftW += ctx.measureText(it.date).width + 4.0;
@@ -2580,10 +2630,10 @@
           let lx = tx;
           if (it.dotColor) {
             ctx.beginPath();
-            ctx.arc(lx + 2.4, topY, 2.2, 0, Math.PI * 2);
+            ctx.arc(lx + 2.9, topY, 2.8, 0, Math.PI * 2);
             ctx.fillStyle = it.dotColor;
             ctx.fill();
-            lx += 7.2;
+            lx += 8.0;
           }
           if (it.date) {
             ctx.font = '600 6.7px "Inter", monospace';
@@ -2614,11 +2664,12 @@
           const midY = ry + rowH / 2;
           let lx = tx;
           if (it.dotColor) {
+            const dotR = rowH < 13.4 ? 2.5 : 2.8;
             ctx.beginPath();
-            ctx.arc(lx + 2.4, midY, 2.2, 0, Math.PI * 2);
+            ctx.arc(lx + dotR + 0.1, midY, dotR, 0, Math.PI * 2);
             ctx.fillStyle = it.dotColor;
             ctx.fill();
-            lx += 7.2;
+            lx += dotR * 2 + 2.4;
           }
           if (it.date) {
             ctx.font = '600 6.8px "Inter", monospace';
@@ -3238,11 +3289,11 @@
       const midY = cy + hdrH * 0.46;
 
       ctx.beginPath();
-      ctx.arc(cx + 2.6, midY, 2.5, 0, Math.PI * 2);
+      ctx.arc(cx + 3.1, midY, 3.0, 0, Math.PI * 2);
       ctx.fillStyle = bCol;
       ctx.fill();
 
-      let lx = cx + 8.2;
+      let lx = cx + 9.2;
       ctx.font = '600 6.9px "Inter", monospace';
       ctx.fillStyle = pal.textMuted;
       ctx.textAlign = 'left';
@@ -3803,12 +3854,19 @@
     drawGridDividerLine(ctx, padX + tW1 + tW2 + colGap * 1.5, bodyTop, padX + tW1 + tW2 + colGap * 1.5, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX, midDivY, padX + contentW, midDivY, pal);
 
-    const cols = fv.count > 36 ? 4 : 3;
+    const showFullThumbs = fv.count > 0 && fv.count <= FULL_THUMB_MAX_ITEMS;
+    const cols = showFullThumbs
+      ? (fv.count <= 8 ? 2 : 3)
+      : (fv.count > 36 ? 4 : 3);
     const fullItems = fv.items.map(v => ({
       date: v.dateDisp,
       dotColor: resolveTabSyncedFullTypeColor(v.type, isDark),
       title: v.title,
-      rightText: v.partners.length ? `コラボ: ${v.partners.join(', ')}` : ''
+      sub: showFullThumbs && v.partners.length ? `コラボ: ${v.partners.join(', ')}` : '',
+      rightText: !showFullThumbs && v.partners.length ? `コラボ: ${v.partners.join(', ')}` : '',
+      thumbSrc: v.thumbSrc,
+      thumbPos: v.thumbPos,
+      fallbackLabel: v.type || 'Full'
     }));
     const fullDotLegend = [
       { color: colSolo, label: 'Solo' },
@@ -3819,6 +3877,7 @@
     ];
     drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Full動画 全投稿リスト', `全${fv.count}本`, fullItems, {
       cols,
+      withThumb: showFullThumbs,
       dotLegend: fullDotLegend,
       neverTruncateRight: true,
       accentHex: ORIG_BAR_COLORS.utawaku
@@ -3911,18 +3970,24 @@
     drawGridDividerLine(ctx, padX + tW1 + tW2 + colGap * 1.5, bodyTop, padX + tW1 + tW2 + colGap * 1.5, bodyTop + topH, pal);
     drawGridDividerLine(ctx, padX, midDivY, padX + contentW, midDivY, pal);
 
-    // 下段一覧には集計から除外しているXのみ投稿のタイトルも日付順で併載
+    // 下段一覧には集計から除外しているXのみ投稿のタイトルも日付順で併載（件数が少ない年は自動でサムネイル付き表示）
     const allShortRows = (Array.isArray(sv.allListItems) && sv.allListItems.length) ? sv.allListItems : sv.items;
     const totalListCnt = allShortRows.length;
     const exclCnt = Number(sv.excludedXCount) || 0;
-    const cols = totalListCnt > 92 ? 6 : (totalListCnt > 52 ? 5 : (totalListCnt > 36 ? 4 : 3));
+    const showShortThumbs = totalListCnt > 0 && totalListCnt <= SHORT_THUMB_MAX_ITEMS;
+    const cols = showShortThumbs
+      ? (totalListCnt <= 8 ? 2 : 3)
+      : (totalListCnt > 92 ? 6 : (totalListCnt > 52 ? 5 : (totalListCnt > 36 ? 4 : 3)));
 
     const shortItems = allShortRows.map(v => ({
       date: v.dateDisp,
       dotColor: v.isExcludedX ? colXExcl : (v.isFullRel ? colFullRel : colShortOnly),
       title: v.title,
       mutedTitle: !!v.isExcludedX,
-      rightText: cols >= 5 ? '' : (v.isExcludedX ? 'Xのみ' : v.composer)
+      rightText: cols >= 5 ? '' : (v.isExcludedX ? 'Xのみ' : v.composer),
+      thumbSrc: v.thumbSrc,
+      thumbPos: v.thumbPos,
+      fallbackLabel: v.isExcludedX ? 'X' : 'Short'
     }));
     const shortDotLegend = [
       { color: colShortOnly, label: 'Shortのみ' },
@@ -3935,7 +4000,8 @@
 
     drawMultiColumnItemGrid(ctx, { x: padX, y: botY, w: contentW, h: botH }, '年間 Short動画 全投稿リスト', shortListPill, shortItems, {
       cols,
-      minRowH: totalListCnt > 84 ? 11.0 : (cols >= 5 ? 11.8 : 13.8),
+      withThumb: showShortThumbs,
+      minRowH: showShortThumbs ? 26.0 : (totalListCnt > 84 ? 11.0 : (cols >= 5 ? 11.8 : 13.8)),
       dotLegend: shortDotLegend,
       accentHex: colShortOnly,
       emptyText: 'この年のShort動画投稿はありません'
@@ -4047,9 +4113,10 @@
       thumbSrc: v.thumbSrc,
       thumbPos: v.thumbPos
     }));
+    const showYtThumbs = ot.youtubeCount > 0 && ot.youtubeCount <= YOUTUBE_THUMB_MAX_ITEMS;
     drawMultiColumnItemGrid(ctx, { x: padX + leftW + colGap, y: botY, w: rightW, h: botH }, '年間 Youtube（サブ・グループ・外部出演）一覧', `全${ot.youtubeCount}本`, ytItems, {
-      cols: ot.youtubeCount > 14 ? 2 : 1,
-      withThumb: ot.youtubeCount > 0 && ot.youtubeCount <= 7,
+      cols: showYtThumbs ? (ot.youtubeCount > 8 ? 2 : 1) : (ot.youtubeCount > 14 ? 2 : 1),
+      withThumb: showYtThumbs,
       accentHex: '#4e8ec4',
       emptyText: 'この年のYoutube動画記録はありません'
     }, pal, isDark);
@@ -4153,9 +4220,22 @@
     if (want.has('event')) {
       ds.event.items.forEach(e => { if (e.thumbSrc) urls.add(e.thumbSrc); });
     }
+    if (want.has('full') && ds.full.count > 0 && ds.full.count <= FULL_THUMB_MAX_ITEMS) {
+      ds.full.items.forEach(v => { if (v.thumbSrc) urls.add(v.thumbSrc); });
+    }
+    if (want.has('short')) {
+      const allShortRows = (Array.isArray(ds.short.allListItems) && ds.short.allListItems.length)
+        ? ds.short.allListItems
+        : ds.short.items;
+      if (allShortRows.length > 0 && allShortRows.length <= SHORT_THUMB_MAX_ITEMS) {
+        allShortRows.forEach(v => { if (v.thumbSrc) urls.add(v.thumbSrc); });
+      }
+    }
     if (want.has('other')) {
       ds.other.releases.forEach(r => { if (r.thumbSrc) urls.add(r.thumbSrc); });
-      ds.other.youtubes.slice(0, 10).forEach(v => { if (v.thumbSrc) urls.add(v.thumbSrc); });
+      if (ds.other.youtubeCount > 0 && ds.other.youtubeCount <= YOUTUBE_THUMB_MAX_ITEMS) {
+        ds.other.youtubes.forEach(v => { if (v.thumbSrc) urls.add(v.thumbSrc); });
+      }
     }
     return Array.from(urls).filter(u => u && !_imgCache.has(u));
   }
@@ -4739,11 +4819,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v215AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v216AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v215AnnualHooked = true;
+      wrapped.__v216AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
