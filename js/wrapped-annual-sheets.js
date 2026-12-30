@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v228)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v229)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -1909,7 +1909,7 @@
     const effKpiH = measureKpiStripHeight(kpis);
     drawKpiStrip(ctx, frame.padX, frame.kpiY, frame.contentW, effKpiH, kpis, pal, isDark);
     const bodyTop = frame.kpiY + effKpiH + 8.6;
-    const bodyH = frame.heightPt - bodyTop - (frame.padBot || 13.5);
+    const bodyH = frame.heightPt - bodyTop - (frame.padBot || 10.0);
     return { bodyTop, bodyH };
   }
 
@@ -2910,53 +2910,104 @@
   // -------------------------------------------------------------------------
   // 5) カテゴリ別シート（グラフ＋一覧・総合1P目と完全統一デザイン）レンダラー
   // -------------------------------------------------------------------------
-  // 案B：タイポグラフィ（区切り線）型シートヘッダー（枠囲い・左縦バー・色文字を排し、「2026年 Report  |  ライブ」をすべて黒字で統一表示）
+  // カスタム見出し入力がある場合の年月重複除去 ＆ デフォルト「Report」統一ヘルパー
+  function resolveUnifiedReportWord() {
+    let customRaw = cleanOneLine(domEl('calExpCustomTitleInput')?.value || '');
+    if (customRaw) {
+      customRaw = customRaw
+        .replace(/20\d{2}\s*年\s*/g, '')
+        .replace(/20\d{2}\s*[./-]\s*\d{1,2}\s*/g, '')
+        .replace(/(?:^|\s)\d{1,2}\s*月(?:の)?\s*/g, ' ')
+        .trim();
+    }
+    return (!customRaw || /^(?:活動\s*)?Report$/i.test(customRaw)) ? 'Report' : customRaw;
+  }
+
+  // 総合・種別7シート・カレンダー（カレンダー／一覧／ハイライト）で文字サイズ比率・フォント・太さ・黒字を完全統一する共通タイトル描画
+  const UNIFIED_REPORT_TITLE_BASE_PT = 15.0; // WIDE_W_PT(960pt)基準で15.0pt (=1600px基準で25.0px)
+
+  function drawUnifiedTitleTextAndPipe(ctx, x, midY, mainTitleStr, kindLabelStr, pageSuffixStr, maxRightX, wScale, isDark, rawTextDrawFn, rawStrokeFn) {
+    const sc = Number(wScale) > 0 ? Number(wScale) : 1;
+    const titlePx = Math.round(UNIFIED_REPORT_TITLE_BASE_PT * sc * 100) / 100;
+    const titleInk = isDark ? '#f8fafc' : '#18132a';
+    const drawTxt = typeof rawTextDrawFn === 'function' ? rawTextDrawFn : (s, tx, ty) => ctx.fillText(s, tx, ty);
+    const runStroke = typeof rawStrokeFn === 'function' ? rawStrokeFn : () => ctx.stroke();
+
+    ctx.font = `700 ${titlePx}px "Inter", "Noto Sans JP", sans-serif`;
+    ctx.fillStyle = titleInk;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const reserveForKind = kindLabelStr ? (74 * sc) : 0;
+    const fittedMain = truncText(ctx, mainTitleStr, Math.max(70 * sc, maxRightX - x - reserveForKind));
+    drawTxt(fittedMain, x, midY + 0.1 * sc);
+    let cursorX = x + ctx.measureText(fittedMain).width;
+
+    if (kindLabelStr && cursorX + 32 * sc < maxRightX) {
+      const sepGap = 9.8 * sc;
+      const sepX = cursorX + sepGap;
+      const sepHalfH = 6.7 * sc;
+
+      ctx.save();
+      ctx.strokeStyle = isDark ? '#475569' : '#cbd5e1';
+      ctx.lineWidth = 1.15 * sc;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sepX, midY - sepHalfH);
+      ctx.lineTo(sepX, midY + sepHalfH);
+      runStroke();
+      ctx.restore();
+
+      ctx.font = `700 ${titlePx}px "Inter", "Noto Sans JP", sans-serif`;
+      ctx.fillStyle = titleInk;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const catX = sepX + sepGap;
+      const fittedKind = truncText(ctx, kindLabelStr, Math.max(24 * sc, maxRightX - catX));
+      drawTxt(fittedKind, catX, midY + 0.1 * sc);
+      cursorX = catX + ctx.measureText(fittedKind).width;
+    }
+
+    if (pageSuffixStr && cursorX + 22 * sc < maxRightX) {
+      const pagePx = Math.round(9.6 * sc * 100) / 100;
+      ctx.font = `700 ${pagePx}px "Inter", "Noto Sans JP", sans-serif`;
+      ctx.fillStyle = isDark ? '#cbd5e1' : '#64748b';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const px = cursorX + 6.0 * sc;
+      drawTxt(pageSuffixStr, px, midY + 0.1 * sc);
+      cursorX = px + ctx.measureText(pageSuffixStr).width;
+    }
+
+    return cursorX;
+  }
+
+  // 案B：タイポグラフィ（区切り線）型シートヘッダー（右上ブランド表記なし・総合およびカレンダーと文字サイズ比率＆フォント完全一致）
   function drawSimpleReportHeader(ctx, widthPt, headerHPt, padX, year, endMonth, bracketTitle, accentHex, pal, isDark) {
-    const customVal = (domEl('calExpCustomTitleInput')?.value || '').trim();
-    const reportWord = customVal || 'Report';
+    const reportWord = resolveUnifiedReportWord();
     const periodStr = endMonth < 12 ? `${year}年(1〜${endMonth}月)` : `${year}年`;
     const mainTitleStr = `${periodStr} ${reportWord}`;
-    const titleInk = isDark ? '#f8fafc' : '#18132a';
+    const wScale = widthPt / WIDE_W_PT;
     const midY = headerHPt * 0.51;
 
     ctx.save();
     ctx.fillStyle = pal.pageBg;
     ctx.fillRect(0, 0, widthPt, headerHPt);
 
-    // 1) メイン年次・Reportタイトル（左端 padX に揃えた 15.2pt 黒太字）
-    ctx.font = '700 15.2px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = titleInk;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(mainTitleStr, padX, midY + 0.1);
-    const mainW = ctx.measureText(mainTitleStr).width;
+    drawUnifiedTitleTextAndPipe(
+      ctx,
+      padX,
+      midY,
+      mainTitleStr,
+      bracketTitle || '',
+      '',
+      widthPt - padX,
+      wScale,
+      isDark,
+      null,
+      null
+    );
 
-    // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・同じく黒太字で統一）
-    if (bracketTitle) {
-      const sepX = padX + mainW + 10.0;
-      ctx.strokeStyle = isDark ? '#475569' : '#cbd5e1';
-      ctx.lineWidth = 1.15;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(sepX, midY - 6.8);
-      ctx.lineTo(sepX, midY + 6.8);
-      ctx.stroke();
-
-      ctx.font = '700 14.8px "Inter", "Noto Sans JP", sans-serif';
-      ctx.fillStyle = titleInk;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(bracketTitle, sepX + 10.0, midY + 0.15);
-    }
-
-    // 3) 右端ブランド表記
-    ctx.font = '700 7.2px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('YUKIMI ACTIVITY REPORT', widthPt - padX, midY + 0.2);
-
-    // 4) 下部のニュートラルなインセット細線（KPIのカラー下線と競合しない単一細線）
     const lineY = headerHPt - 0.5;
     ctx.strokeStyle = pal.headerBorder || (isDark ? '#2a2444' : '#e3e1ee');
     ctx.lineWidth = 0.8;
@@ -2966,25 +3017,6 @@
     ctx.lineTo(widthPt - padX, lineY);
     ctx.stroke();
 
-    ctx.restore();
-  }
-
-  function drawSubtleFooterDate(ctx, widthPt, heightPt, padX, pal, isDark) {
-    const now = new Date();
-    const ds = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
-    ctx.save();
-    ctx.strokeStyle = pal.sectionDivider;
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(padX, heightPt - 11.5);
-    ctx.lineTo(widthPt - padX, heightPt - 11.5);
-    ctx.stroke();
-
-    ctx.font = '500 6.4px "Inter", "Noto Sans JP", sans-serif';
-    ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(ds, widthPt - padX, heightPt - 1.8);
     ctx.restore();
   }
 
@@ -4321,7 +4353,7 @@
     const kpiY = headerHPt + 0.6;
     const kpiH = 56.4;
     const bodyTop = kpiY + kpiH + 8.6;
-    const padBot = 13.5;
+    const padBot = 10.0;
     const bodyH = heightPt - bodyTop - padBot;
     const contentW = widthPt - padX * 2;
 
@@ -4357,8 +4389,6 @@
     else if (sheetKey === 'full') renderFullVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
     else if (sheetKey === 'short') renderShortVideoAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
     else renderOtherAnnualSheet(ctx, frame, ds, showAvg, pal, isDark);
-
-    drawSubtleFooterDate(ctx, widthPt, heightPt, padX, pal, isDark);
 
     ctx.restore();
     return { canvas: targetCanvas, widthPt, heightPt };
@@ -4975,11 +5005,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v228AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v229AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v228AnnualHooked = true;
+      wrapped.__v229AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5082,9 +5112,9 @@
   }
 
   // -------------------------------------------------------------------------
-  // 10) カレンダー書き出し（カレンダー・一覧・ハイライト）見出しの活動サマリー統一 (v228)
-  //     - 再帰ロック＆ネイティブdrawImage呼び出しにより書き出しボタン（コピー/JPG/PNG/PDF）のスタック溢れを完全解消
-  //     - カレンダー／一覧／ハイライトすべてに【カレンダー】【一覧】【ハイライト】を明記し、ハイライトの総数行を維持
+  // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止 (v229)
+  //     - 右上の「YUKIMI ACTIVITY REPORT」および右下の日付（2026/12/31 等＋フッター線）を全シート・カレンダーから完全除去
+  //     - 「2026年 Report」「2026年1月 Report | 一覧」等のフォント・太さ・文字サイズ比率を総合・種別7シート・カレンダーで完全統一
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5102,6 +5132,18 @@
       : null;
     const origProtoDrawImage = (typeof CanvasRenderingContext2D !== 'undefined')
       ? CanvasRenderingContext2D.prototype.drawImage
+      : null;
+    const origProtoMoveTo = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.moveTo
+      : null;
+    const origProtoLineTo = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.lineTo
+      : null;
+    const origProtoBeginPath = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.beginPath
+      : null;
+    const origProtoStroke = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.stroke
       : null;
 
     function parseDarkFromBgColor(bgStr) {
@@ -5122,6 +5164,19 @@
         return (Number(rm[1]) + Number(rm[2]) + Number(rm[3])) / 3 < 128;
       }
       return false;
+    }
+
+    // 右上に表示されていたブランド表記判定
+    function isTopRightBrandWatermark(str) {
+      return /^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(String(str || '').trim());
+    }
+
+    // 右下フッターに表示されていた生成日付判定（例: "2026/12/31", "Generated: 2026-12-31"）
+    function isFooterGeneratedDateText(str) {
+      const s = String(str || '').trim();
+      if (!s) return false;
+      if (/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(s)) return true;
+      return /^(?:Generated(?:\s+on)?[:\s]*)?20\d{2}\s*[./\-年]\s*\d{1,2}\s*[./\-月]\s*\d{1,2}日?(?:\s+\d{1,2}:\d{2})?$/i.test(s);
     }
 
     // ハイライト用の2行目テキストから先頭の英語月名・年月重複のみを取り除き、回数・時間の総数サマリーを残す
@@ -5193,18 +5248,7 @@
       }
       if (kindBracket === 'SKIP_TREND') kindBracket = '';
 
-      let customRaw = cleanOneLine(domEl('calExpCustomTitleInput')?.value || '');
-      if (customRaw) {
-        customRaw = customRaw
-          .replace(/20\d{2}\s*年\s*/g, '')
-          .replace(/20\d{2}\s*[./-]\s*\d{1,2}\s*/g, '')
-          .replace(/(?:^|\s)\d{1,2}\s*月(?:の)?\s*/g, ' ')
-          .trim();
-      }
-      const reportWord = (!customRaw || /^(?:活動\s*)?Report$/i.test(customRaw))
-        ? 'Report'
-        : customRaw;
-
+      const reportWord = resolveUnifiedReportWord();
       const datePart = (year && month)
         ? `${year}年${month}月`
         : (month ? `${month}月` : (year ? `${year}年` : ''));
@@ -5213,17 +5257,13 @@
         ? kindBracket
         : '';
       const pageSuffix = pageFrac ? `(${pageFrac})` : '';
-      const accentHex = kindBracket === 'ハイライト'
-        ? '#8b5cf6'
-        : (kindBracket === '一覧' ? '#6366f1' : '#7c5cc4');
 
       return {
         mainTitle,
         badgeLabel,
         pageSuffix,
         kindBracket,
-        accentHex,
-        fullText: `${mainTitle}${badgeLabel ? `【${badgeLabel}】` : ''}${pageSuffix ? ' ' + pageSuffix : ''}`
+        fullText: `${mainTitle}${badgeLabel ? ` | ${badgeLabel}` : ''}${pageSuffix ? ' ' + pageSuffix : ''}`
       };
     }
 
@@ -5242,11 +5282,12 @@
       const pageBg = isDark ? '#11131f' : '#ffffff';
 
       const tSpec = buildCleanCalExportTitle(tagText, heading, subLine, forcedKind);
-      const sheetAccent = tSpec.accentHex || '#7c5cc4';
       const isHighlightSheet = tSpec.kindBracket === 'ハイライト' || forcedKind === 'ハイライト';
       const totalsSubLine = isHighlightSheet ? extractHighlightTotalsSubLine(subLine) : '';
       const hasSubTotals = Boolean(totalsSubLine);
-      const padX = Math.round(wPt * (22.8 / 960) * 10) / 10;
+      // 総合・種別7シートと完全に同じ横幅基準スケール (wPt / 960) を適用し、ハイライト時も縮小せず同一サイズで描画
+      const wScale = Math.max(0.76, wPt / WIDE_W_PT);
+      const padX = Math.round(wPt * (16.0 / 841.89) * 10) / 10;
 
       const prevFlag = window.__inCleanCalHeaderDraw;
       window.__inCleanCalHeaderDraw = true;
@@ -5257,8 +5298,8 @@
         else ctx.fillRect(0, y0, wPt, hPt + 0.8);
 
         const titleY = hasSubTotals
-          ? (y0 + Math.max(11.4, hPt * 0.34))
-          : (y0 + hPt * 0.50);
+          ? (y0 + Math.max(10.6 * wScale, hPt * 0.34))
+          : (y0 + hPt * 0.51);
         let rightLimitX = wPt - padX;
 
         if (rightPillsSnapshot && rightPillsSnapshot.canvas && isSummaryBadgesExplicitlyEnabled()) {
@@ -5286,71 +5327,30 @@
               rx -= 3.8;
             });
             rightLimitX = rx - 6;
-          } else {
-            ctx.font = '700 7.2px "Inter", "Noto Sans JP", sans-serif';
-            ctx.fillStyle = isDark ? '#64748b' : '#94a3b8';
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'middle';
-            const brandTxt = 'YUKIMI ACTIVITY REPORT';
-            if (origProtoFillText) origProtoFillText.call(ctx, brandTxt, wPt - padX, titleY + 0.15);
-            else ctx.fillText(brandTxt, wPt - padX, titleY + 0.15);
-            rightLimitX = wPt - padX - ctx.measureText(brandTxt).width - 12;
           }
+          // 右上の「YUKIMI ACTIVITY REPORT」は描画しない
         }
 
-        const titleInk = isDark ? '#f8fafc' : '#18132a';
+        // 1) 総合・種別7シートと完全に同一のフォント・文字サイズ比率・黒太字でタイトル＋区切り線「|」＋種別名を描画
+        drawUnifiedTitleTextAndPipe(
+          ctx,
+          padX,
+          titleY,
+          tSpec.mainTitle,
+          tSpec.badgeLabel,
+          tSpec.pageSuffix,
+          rightLimitX,
+          wScale,
+          isDark,
+          origProtoFillText ? (s, tx, ty) => origProtoFillText.call(ctx, s, tx, ty) : null,
+          origProtoStroke ? () => origProtoStroke.call(ctx) : null
+        );
 
-        // 1) 案B：メインタイトル（左端 padX に揃えた黒太字タイポグラフィ、例: 2026年1月 Report）
-        const mainTitlePt = (hasSubTotals && hPt < 38) ? 13.4 : 15.0;
-        ctx.font = `700 ${mainTitlePt}px "Inter", "Noto Sans JP", sans-serif`;
-        ctx.fillStyle = titleInk;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        const fittedMain = truncText(ctx, tSpec.mainTitle, Math.max(70, rightLimitX - padX - 68));
-        if (origProtoFillText) origProtoFillText.call(ctx, fittedMain, padX, titleY + 0.1);
-        else ctx.fillText(fittedMain, padX, titleY + 0.1);
-        let leftSpanRightX = padX + ctx.measureText(fittedMain).width;
-
-        // 2) 縦区切り線「|」＋ シート種別タイトル（枠なし・同じく黒太字で統一、例: カレンダー / 一覧 / ハイライト）
-        if (tSpec.badgeLabel && leftSpanRightX + 34 < rightLimitX) {
-          const sepGap = (hasSubTotals && hPt < 38) ? 8.5 : 9.8;
-          const sepX = leftSpanRightX + sepGap;
-          const sepHalfH = (hasSubTotals && hPt < 38) ? 6.0 : 6.7;
-          ctx.strokeStyle = isDark ? '#475569' : '#cbd5e1';
-          ctx.lineWidth = 1.15;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(sepX, titleY - sepHalfH);
-          ctx.lineTo(sepX, titleY + sepHalfH);
-          ctx.stroke();
-
-          const catPt = (hasSubTotals && hPt < 38) ? 13.0 : 14.6;
-          ctx.font = `700 ${catPt}px "Inter", "Noto Sans JP", sans-serif`;
-          ctx.fillStyle = titleInk;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          const catX = sepX + sepGap;
-          const fittedCat = truncText(ctx, tSpec.badgeLabel, Math.max(28, rightLimitX - catX));
-          if (origProtoFillText) origProtoFillText.call(ctx, fittedCat, catX, titleY + 0.15);
-          else ctx.fillText(fittedCat, catX, titleY + 0.15);
-          leftSpanRightX = catX + ctx.measureText(fittedCat).width;
-        }
-
-        if (tSpec.pageSuffix && leftSpanRightX + 24 < rightLimitX) {
-          ctx.font = '700 9.4px "Inter", "Noto Sans JP", sans-serif';
-          ctx.fillStyle = isDark ? '#cbd5e1' : '#64748b';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          const px = leftSpanRightX + 6.0;
-          if (origProtoFillText) origProtoFillText.call(ctx, tSpec.pageSuffix, px, titleY + 0.15);
-          else ctx.fillText(tSpec.pageSuffix, px, titleY + 0.15);
-          leftSpanRightX = px + ctx.measureText(tSpec.pageSuffix).width;
-        }
-
-        // 3) ハイライト専用：タイトル直下に月間の回数・時間総数を残して表示
+        // 2) ハイライト専用：タイトル直下に月間の回数・時間総数を残して表示
         if (hasSubTotals) {
-          const subY = y0 + Math.min(hPt - 6.8, Math.max(titleY + 12.2, hPt * 0.75));
-          ctx.font = '500 7.5px "Inter", "Noto Sans JP", sans-serif';
+          const subY = y0 + Math.min(hPt - 5.2 * wScale, Math.max(titleY + 13.0 * wScale, hPt * 0.76));
+          const subPt = Math.round(7.6 * wScale * 100) / 100;
+          ctx.font = `500 ${subPt}px "Inter", "Noto Sans JP", sans-serif`;
           ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
@@ -5359,7 +5359,7 @@
           else ctx.fillText(fittedSub, padX, subY);
         }
 
-        // 4) 案B：ニュートラルな単一インセット細線
+        // 3) 案B：ニュートラルな単一インセット細線
         const lineY = y0 + hPt - 0.5;
         ctx.strokeStyle = pal.headerBorder || (isDark ? '#2a2444' : '#e3e1ee');
         ctx.lineWidth = 0.8;
@@ -5367,12 +5367,126 @@
         ctx.beginPath();
         ctx.moveTo(padX, lineY);
         ctx.lineTo(wPt - padX, lineY);
-        ctx.stroke();
+        if (origProtoStroke) origProtoStroke.call(ctx);
+        else ctx.stroke();
 
         ctx.restore();
       } finally {
         window.__inCleanCalHeaderDraw = prevFlag;
       }
+    }
+
+    // -----------------------------------------------------------------------
+    // #wrappedCanvas（総合 ／ 作業量・時間換算）のタイトルフォント・サイズ統一 ＆ フッター日付消去
+    // -----------------------------------------------------------------------
+    function polishOrigWrappedCanvas(cv) {
+      if (!cv || cv.id !== 'wrappedCanvas' || cv.__wrPolishingNow) return;
+      if (cv.width < 300 || cv.height < 200) return;
+      const meta = cv.__wrMeta;
+      if (!meta || meta.polished) return;
+      const ctx = cv.getContext('2d');
+      if (!ctx) return;
+
+      cv.__wrPolishingNow = true;
+      const prevFlag = window.__inCleanCalHeaderDraw;
+      window.__inCleanCalHeaderDraw = true;
+      try {
+        meta.polished = true;
+        const isDark = meta.bgStyle ? parseDarkFromBgColor(meta.bgStyle) : isCurrentThemeDark();
+        const pageBg = (meta.bgStyle && /^#|rgb/i.test(meta.bgStyle))
+          ? meta.bgStyle
+          : (isDark ? '#11131f' : '#ffffff');
+        const isPortrait = cv.height > cv.width * 1.05;
+        const wScale = isPortrait ? (cv.width / 720) : (cv.width / WIDE_W_PT);
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+        // 1) 右下の日付およびフッター区切り線領域を背景色でクリア（棒グラフの月ラベルは絶対に侵食しない範囲）
+        if (meta.footerLineY > cv.height * 0.91 || meta.footerDateY > cv.height * 0.91) {
+          const baseClearY = meta.footerLineY > 0
+            ? (meta.footerLineY - 2)
+            : (meta.footerDateY - Math.round(14 * wScale));
+          const safeClearY = Math.max(Math.round(cv.height * 0.962), Math.floor(baseClearY));
+          ctx.fillStyle = pageBg;
+          if (origProtoFillRect) origProtoFillRect.call(ctx, 0, safeClearY, cv.width, cv.height - safeClearY);
+          else ctx.fillRect(0, safeClearY, cv.width, cv.height - safeClearY);
+        }
+
+        // 2) 上部タイトルを種別7シート・カレンダーと完全同一のフォント・文字サイズ比率・黒字で再描画
+        const onSummary = isSummaryTopPageActive();
+        const singleLeftTitle = (meta.leftHeaderTexts && meta.leftHeaderTexts.length === 1)
+          ? meta.leftHeaderTexts[0].text.trim()
+          : '';
+        if (onSummary || singleLeftTitle) {
+          const padXPx = meta.headerPadX > 8
+            ? meta.headerPadX
+            : Math.round(22.8 * (cv.width / WIDE_W_PT));
+          let hdrLineY = meta.headerLineY > 18
+            ? meta.headerLineY
+            : Math.round(31.6 * wScale);
+          if (meta.firstKpiTextY > 24 && hdrLineY > meta.firstKpiTextY - 6) {
+            hdrLineY = Math.max(22, meta.firstKpiTextY - 8);
+          }
+
+          let mainTitleStr = '';
+          let kindStr = '';
+          if (onSummary) {
+            const { year, endMonth } = getActiveWrappedYearAndMonth();
+            const reportWord = resolveUnifiedReportWord();
+            const periodStr = endMonth < 12 ? `${year}年(1〜${endMonth}月)` : `${year}年`;
+            mainTitleStr = `${periodStr} ${reportWord}`;
+          } else {
+            mainTitleStr = singleLeftTitle;
+          }
+
+          ctx.fillStyle = pageBg;
+          if (origProtoFillRect) origProtoFillRect.call(ctx, 0, 0, cv.width, hdrLineY + 1.5);
+          else ctx.fillRect(0, 0, cv.width, hdrLineY + 1.5);
+
+          drawUnifiedTitleTextAndPipe(
+            ctx,
+            padXPx,
+            hdrLineY * 0.51,
+            mainTitleStr,
+            kindStr,
+            '',
+            cv.width - padXPx,
+            wScale,
+            isDark,
+            origProtoFillText ? (s, tx, ty) => origProtoFillText.call(ctx, s, tx, ty) : null,
+            origProtoStroke ? () => origProtoStroke.call(ctx) : null
+          );
+
+          ctx.strokeStyle = isDark ? '#2a2444' : '#e3e1ee';
+          ctx.lineWidth = Math.max(1, 0.8 * wScale);
+          ctx.lineCap = 'butt';
+          if (origProtoBeginPath) origProtoBeginPath.call(ctx);
+          else ctx.beginPath();
+          if (origProtoMoveTo) origProtoMoveTo.call(ctx, padXPx, hdrLineY);
+          else ctx.moveTo(padXPx, hdrLineY);
+          if (origProtoLineTo) origProtoLineTo.call(ctx, cv.width - padXPx, hdrLineY);
+          else ctx.lineTo(cv.width - padXPx, hdrLineY);
+          if (origProtoStroke) origProtoStroke.call(ctx);
+          else ctx.stroke();
+        }
+
+        ctx.restore();
+      } finally {
+        window.__inCleanCalHeaderDraw = prevFlag;
+        cv.__wrPolishingNow = false;
+      }
+    }
+
+    function scheduleWrappedCanvasPolish(cv) {
+      if (!cv || cv.__wrPolishScheduled) return;
+      cv.__wrPolishScheduled = true;
+      const run = () => {
+        cv.__wrPolishScheduled = false;
+        try { polishOrigWrappedCanvas(cv); } catch (e) {}
+      };
+      if (typeof queueMicrotask === 'function') queueMicrotask(run);
+      else Promise.resolve().then(run);
     }
 
     const sh = getShared();
@@ -5384,13 +5498,13 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v223Clean) {
+      if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
         const origGetHeading = sh.getEffectiveHeadingText;
         const wrappedGetHeading = function () {
           const raw = origGetHeading.apply(this, arguments);
           return String(raw || '').replace(/(\d{1,2}月)\s+\1/g, '$1').trim();
         };
-        wrappedGetHeading.__v223Clean = true;
+        wrappedGetHeading.__v229Clean = true;
         sh.getEffectiveHeadingText = wrappedGetHeading;
       }
     }
@@ -5449,12 +5563,11 @@
       window.__inCleanCalHeaderDraw = true;
       try {
         pendingList.forEach(band => {
-          // 最初に処理済みマークを付与し、内部描画からの再帰呼び出しを100%遮断
           band.cleaned = true;
           if (!Array.isArray(band.texts) || !band.texts.length) return;
 
           const leftTexts = band.texts
-            .filter(t => t.leftEdgeX < band.widthPt * 0.45 && !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim()))
+            .filter(t => t.leftEdgeX < band.widthPt * 0.45 && !isTopRightBrandWatermark(t.text))
             .sort((a, b) => (a.x - b.x) || (a.y - b.y));
           if (!leftTexts.length) return;
 
@@ -5483,7 +5596,7 @@
 
           const rightTexts = band.texts.filter(t =>
             t.leftEdgeX >= band.widthPt * 0.45 &&
-            !/^YUKIMI\s+ACTIVITY\s+REPORT$/i.test(t.text.trim())
+            !isTopRightBrandWatermark(t.text)
           );
 
           const isDark = parseDarkFromBgColor(band.bgColor);
@@ -5511,7 +5624,6 @@
                 snapCv.width = sw;
                 snapCv.height = shPx;
                 const sCtx = snapCv.getContext('2d');
-                // フック非経由のネイティブ drawImage で退避
                 origProtoDrawImage.call(sCtx, cv, sx, sy, sw, shPx, 0, 0, sw, shPx);
 
                 if (!isDark) {
@@ -5571,10 +5683,104 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v223CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v229CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
+      proto.beginPath = function () {
+        if (this.canvas && this.canvas.id === 'wrappedCanvas') {
+          this.__wrPathSegCount = 0;
+          this.__wrHorizSeg = null;
+        }
+        return origProtoBeginPath.apply(this, arguments);
+      };
+
+      proto.moveTo = function (x, y) {
+        if (this.canvas && this.canvas.id === 'wrappedCanvas') {
+          this.__wrLastMove = { x: Number(x) || 0, y: Number(y) || 0 };
+        }
+        return origProtoMoveTo.apply(this, arguments);
+      };
+
+      proto.lineTo = function (x, y) {
+        if (this.canvas && this.canvas.id === 'wrappedCanvas' && this.__wrLastMove) {
+          const nx = Number(x) || 0;
+          const ny = Number(y) || 0;
+          this.__wrPathSegCount = (this.__wrPathSegCount || 0) + 1;
+          if (this.__wrPathSegCount === 1 && Math.abs(ny - this.__wrLastMove.y) <= 1.0) {
+            this.__wrHorizSeg = { x0: this.__wrLastMove.x, x1: nx, y: ny };
+          } else {
+            this.__wrHorizSeg = null;
+          }
+        }
+        return origProtoLineTo.apply(this, arguments);
+      };
+
+      proto.stroke = function () {
+        if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+          const cv = this.canvas;
+          if (cv && cv.id === 'wrappedCanvas' && !cv.__wrPolishingNow && this.__wrHorizSeg && cv.__wrMeta) {
+            try {
+              const tr = this.getTransform();
+              const scX = (tr && tr.a) || 1;
+              const scY = (tr && tr.d) || scX;
+              const x0Dev = this.__wrHorizSeg.x0 * scX + ((tr && tr.e) || 0);
+              const x1Dev = this.__wrHorizSeg.x1 * scX + ((tr && tr.e) || 0);
+              const yDev = this.__wrHorizSeg.y * scY + ((tr && tr.f) || 0);
+              const spanW = Math.abs(x1Dev - x0Dev);
+              if (spanW >= cv.width * 0.75) {
+                if (yDev >= 18 && yDev <= cv.height * 0.13) {
+                  cv.__wrMeta.headerLineY = yDev;
+                  cv.__wrMeta.headerPadX = Math.max(0, Math.min(x0Dev, x1Dev));
+                } else if (yDev >= cv.height * 0.945) {
+                  // 右下日付の上のフッター区切り線は描画自体を抑止
+                  cv.__wrMeta.footerLineY = yDev;
+                  return;
+                }
+              }
+            } catch (e) {}
+          }
+        }
+        return origProtoStroke.apply(this, arguments);
+      };
+
       proto.fillRect = function (x, y, w, h) {
+        if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+          const cv = this.canvas;
+          if (cv && cv.id === 'wrappedCanvas' && !cv.__wrPolishingNow) {
+            try {
+              const tr = this.getTransform();
+              const scX = (tr && tr.a) || 1;
+              const scY = (tr && tr.d) || scX;
+              const xDev = (Number(x) || 0) * scX + ((tr && tr.e) || 0);
+              const yDev = (Number(y) || 0) * scY + ((tr && tr.f) || 0);
+              const wDev = (Number(w) || 0) * scX;
+              const hDev = (Number(h) || 0) * scY;
+
+              if (xDev <= 2 && yDev <= 2 && wDev >= cv.width - 6 && hDev >= cv.height - 6) {
+                cv.__wrMeta = {
+                  bgStyle: typeof this.fillStyle === 'string' ? this.fillStyle : '',
+                  headerLineY: 0,
+                  headerPadX: 0,
+                  firstKpiTextY: 0,
+                  footerLineY: 0,
+                  footerDateY: 0,
+                  leftHeaderTexts: [],
+                  polished: false
+                };
+                scheduleWrappedCanvasPolish(cv);
+              } else if (cv.__wrMeta && hDev > 0 && hDev <= 3.5 && wDev >= cv.width * 0.75) {
+                if (yDev >= 18 && yDev <= cv.height * 0.13) {
+                  cv.__wrMeta.headerLineY = yDev;
+                  cv.__wrMeta.headerPadX = Math.max(0, xDev);
+                } else if (yDev >= cv.height * 0.945) {
+                  cv.__wrMeta.footerLineY = yDev;
+                  return;
+                }
+              }
+            } catch (e) {}
+          }
+        }
+
         const res = origProtoFillRect.apply(this, arguments);
         if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
           const cv = this.canvas;
@@ -5582,7 +5788,7 @@
             try {
               const tr = this.getTransform();
               if (tr && tr.a > 0 && Math.abs(w * tr.a - cv.width) <= 8) {
-                if (h >= 24 && h <= 82) {
+                if (h >= 20 && h <= 96) {
                   if (!Array.isArray(cv.__calExpPendingHeaders)) cv.__calExpPendingHeaders = [];
                   const existingIdx = cv.__calExpPendingHeaders.findIndex(b => Math.abs(b.topY - y) < 2);
                   const entry = {
@@ -5620,32 +5826,86 @@
       proto.fillText = function (text, x, y) {
         if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
           const cv = this.canvas;
-          const bands = cv && !cv.__calExpFlushingNow && cv.__calExpPendingHeaders;
-          if (Array.isArray(bands) && bands.length > 0) {
-            const str = String(text == null ? '' : text);
-            const nx = Number(x) || 0;
-            const ny = Number(y) || 0;
-            let tw = 0;
-            try { tw = this.measureText(str).width || 0; } catch (e) {}
-            const align = this.textAlign || 'left';
-            const leftEdgeX = align === 'center' ? (nx - tw / 2) : (align === 'right' ? (nx - tw) : nx);
+          const str = String(text == null ? '' : text);
 
-            for (let i = bands.length - 1; i >= 0; i--) {
-              const b = bands[i];
-              if (b.cleaned) continue;
-              if (ny >= b.topY - 1 && ny <= b.topY + b.headerHPt + 1.5) {
-                b.texts.push({
-                  text: str,
-                  x: nx,
-                  y: ny,
-                  width: tw,
-                  leftEdgeX,
-                  color: typeof this.fillStyle === 'string' ? this.fillStyle : ''
-                });
-                break;
-              } else if (ny > b.topY + b.headerHPt + 1.5 && ny <= b.topY + b.headerHPt + 125 && b.bodyTexts.length < 40) {
-                b.bodyTexts.push({ text: str, x: nx, y: ny });
-                break;
+          // A) #wrappedCanvas（総合 ／ 作業量・時間換算）：右上表記と右下日付を抑止し、タイトル情報を記録
+          if (cv && cv.id === 'wrappedCanvas' && !cv.__wrPolishingNow) {
+            try {
+              const tr = this.getTransform();
+              const scX = (tr && tr.a) || 1;
+              const scY = (tr && tr.d) || scX;
+              const xDev = (Number(x) || 0) * scX + ((tr && tr.e) || 0);
+              const yDev = (Number(y) || 0) * scY + ((tr && tr.f) || 0);
+
+              if (isTopRightBrandWatermark(str)) {
+                scheduleWrappedCanvasPolish(cv);
+                return;
+              }
+              if (yDev >= cv.height * 0.93 && isFooterGeneratedDateText(str)) {
+                if (cv.__wrMeta) cv.__wrMeta.footerDateY = yDev;
+                scheduleWrappedCanvasPolish(cv);
+                return;
+              }
+              if (yDev <= cv.height * 0.11 && xDev >= cv.width * 0.65 && isFooterGeneratedDateText(str)) {
+                scheduleWrappedCanvasPolish(cv);
+                return;
+              }
+              if (cv.__wrMeta) {
+                const hdrLim = cv.__wrMeta.headerLineY > 18 ? (cv.__wrMeta.headerLineY + 1) : (cv.height * 0.068);
+                if (yDev <= hdrLim && xDev < cv.width * 0.45 && str.trim()) {
+                  cv.__wrMeta.leftHeaderTexts.push({ text: str, xDev, yDev });
+                  scheduleWrappedCanvasPolish(cv);
+                } else if (yDev > hdrLim && yDev <= cv.height * 0.18 && !cv.__wrMeta.firstKpiTextY && str.trim()) {
+                  cv.__wrMeta.firstKpiTextY = yDev;
+                }
+              }
+            } catch (e) {}
+          }
+
+          // B) カレンダー書き出しキャンバス：右上ブランド表記・右下フッター日付を抑止し、ヘッダー帯テキストを収集
+          if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
+            try {
+              const tr = this.getTransform();
+              const scX = (tr && tr.a) || 1;
+              const scY = (tr && tr.d) || scX;
+              const xDev = (Number(x) || 0) * scX + ((tr && tr.e) || 0);
+              const yDev = (Number(y) || 0) * scY + ((tr && tr.f) || 0);
+              const align = this.textAlign || 'left';
+
+              if (isTopRightBrandWatermark(str)) {
+                return;
+              }
+              if (cv.height >= 240 && yDev >= cv.height - 28 * scY && (align === 'right' || xDev >= cv.width * 0.72) && isFooterGeneratedDateText(str)) {
+                return;
+              }
+            } catch (e) {}
+
+            const bands = cv.__calExpPendingHeaders;
+            if (Array.isArray(bands) && bands.length > 0) {
+              const nx = Number(x) || 0;
+              const ny = Number(y) || 0;
+              let tw = 0;
+              try { tw = this.measureText(str).width || 0; } catch (e) {}
+              const align = this.textAlign || 'left';
+              const leftEdgeX = align === 'center' ? (nx - tw / 2) : (align === 'right' ? (nx - tw) : nx);
+
+              for (let i = bands.length - 1; i >= 0; i--) {
+                const b = bands[i];
+                if (b.cleaned) continue;
+                if (ny >= b.topY - 1 && ny <= b.topY + b.headerHPt + 1.5) {
+                  b.texts.push({
+                    text: str,
+                    x: nx,
+                    y: ny,
+                    width: tw,
+                    leftEdgeX,
+                    color: typeof this.fillStyle === 'string' ? this.fillStyle : ''
+                  });
+                  break;
+                } else if (ny > b.topY + b.headerHPt + 1.5 && ny <= b.topY + b.headerHPt + 125 && b.bodyTexts.length < 40) {
+                  b.bodyTexts.push({ text: str, x: nx, y: ny });
+                  break;
+                }
               }
             }
           }
@@ -5654,35 +5914,43 @@
       };
 
       proto.drawImage = function (imgSrc) {
-        if (!window.__inCleanCalHeaderDraw && imgSrc && typeof HTMLCanvasElement !== 'undefined' && imgSrc instanceof HTMLCanvasElement && imgSrc.__calExpPendingHeaders && !imgSrc.__calExpFlushingNow) {
-          try { flushPendingCalExportHeaders(imgSrc); } catch (e) {}
+        if (!window.__inCleanCalHeaderDraw && imgSrc && typeof HTMLCanvasElement !== 'undefined' && imgSrc instanceof HTMLCanvasElement) {
+          if (imgSrc.id === 'wrappedCanvas' && !imgSrc.__wrPolishingNow) {
+            try { polishOrigWrappedCanvas(imgSrc); } catch (e) {}
+          } else if (imgSrc.__calExpPendingHeaders && !imgSrc.__calExpFlushingNow) {
+            try { flushPendingCalExportHeaders(imgSrc); } catch (e) {}
+          }
         }
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v223CalHdrHooked = true;
+      proto.__v229CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v223CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v229CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
 
       cProto.toDataURL = function () {
-        if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
+        if (this.id === 'wrappedCanvas' && !this.__wrPolishingNow) {
+          try { polishOrigWrappedCanvas(this); } catch (e) {}
+        } else if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
           try { flushPendingCalExportHeaders(this); } catch (e) {}
         }
         return origToDataURL.apply(this, arguments);
       };
       if (typeof origToBlob === 'function') {
         cProto.toBlob = function () {
-          if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
+          if (this.id === 'wrappedCanvas' && !this.__wrPolishingNow) {
+            try { polishOrigWrappedCanvas(this); } catch (e) {}
+          } else if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
             try { flushPendingCalExportHeaders(this); } catch (e) {}
           }
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v223CalExportHooked = true;
+      cProto.__v229CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
