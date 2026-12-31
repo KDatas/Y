@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v239)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v240)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -5062,11 +5062,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v239AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v240AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v239AnnualHooked = true;
+      wrapped.__v240AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5170,7 +5170,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v239)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v240)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5227,7 +5227,7 @@
       : null;
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v239)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v240)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -5761,31 +5761,21 @@
       'リリイベ', 'リリースイベント', 'ファンミ', 'Online Live', 'オンラインライブ', '特典会', 'お話会', 'チェキ会', 'その他'
     ];
 
-    function resolveCalHeaderEventPillStyle(rawType, isDark) {
-      const k = cleanOneLine(rawType || 'Live') || 'Live';
-      const baseHex = resolveEventColor(k, isDark);
+    // カレンダー・一覧内のイベントバッジ（リリイベ・特典会・Live すべて共通のローズ系ピル配色）と完全一致するスタイルを返す
+    function resolveCalHeaderEventPillStyle(_rawType, isDark) {
       if (isDark) {
         return {
-          bgCss: hexToRgbaSafe(baseHex, 0.24),
-          borderCss: hexToRgbaSafe(baseHex, 0.50),
-          fgCss: '#f1f5f9',
-          baseHex
+          bgCss: 'rgba(244, 63, 94, 0.22)',
+          borderCss: 'rgba(251, 113, 133, 0.46)',
+          fgCss: '#fecdd3',
+          baseHex: '#f43f5e'
         };
       }
-      let fgHex = resolveReadableAccentTextHex(baseHex, false);
-      if (/特典会|お話会|チェキ/i.test(k)) fgHex = '#1e429f';
-      else if (/リリイベ|リリース/i.test(k)) fgHex = '#92400e';
-      else if (/ファンミ|online|オンライン/i.test(k)) fgHex = '#0f5e6e';
-      else if (/guest|ゲスト/i.test(k)) fgHex = '#065f46';
-      else if (/フェス/i.test(k)) fgHex = '#5b21b6';
-      else if (/対バン/i.test(k)) fgHex = '#9a3412';
-      else if (/ツアー/i.test(k)) fgHex = '#9d174d';
-      else if (/live|ライブ|ワンマン/i.test(k)) fgHex = '#96173a';
       return {
-        bgCss: hexToRgbaSafe(baseHex, 0.16),
-        borderCss: hexToRgbaSafe(baseHex, 0.36),
-        fgCss: fgHex,
-        baseHex
+        bgCss: 'rgb(252, 230, 236)',
+        borderCss: 'rgb(237, 194, 204)',
+        fgCss: 'rgb(146, 23, 57)',
+        baseHex: '#e11d48'
       };
     }
 
@@ -5962,9 +5952,10 @@
               const bTxt = cleanOneLine((b && (b.badgeText || b.label || b.text)) || '');
               const mLive = bTxt.match(/^Live\s+(\d+)$/i);
               if (mLive && tSpec.year && tSpec.month) {
+                const origEvHex = (b && (b.accent || b.fg || b.hex || b.color)) || '';
                 const rep = getMonthEventBreakdownBadges(tSpec.year, tSpec.month, Number(mLive[1]), isDark);
                 if (rep && rep.length) {
-                  rep.forEach(rb => expandedBadges.push({ label: rb.label, color: rb.baseHex }));
+                  rep.forEach(rb => expandedBadges.push({ label: rb.label, color: origEvHex || rb.baseHex }));
                   return;
                 }
               }
@@ -6029,7 +6020,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v239)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v240)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -7227,7 +7218,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v239TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v240TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -7243,10 +7234,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v239TruncTracked = true;
+        wrappedShTrunc.__v240TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v239RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v240RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -7265,7 +7256,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v239RectTracked = true;
+        wrappedSharpRect.__v240RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -7339,14 +7330,19 @@
       const scY = band.transform.d || scX;
       const sortedRight = rightTexts.slice().sort((a, b) => a.leftEdgeX - b.leftEdgeX);
 
-      // ヘッダー帯内に記録されたピル矩形（重複除去・左から昇順）
+      // ヘッダー帯内に記録されたピル矩形（同一Xの fill / stroke 情報をマージして左から昇順）
       const dedupPills = [];
       (band.headerPillRects || [])
         .filter(r => r.x >= band.widthPt * 0.34 && r.w >= 20 && r.w <= 135 && r.h >= 10 && r.h <= 24)
         .sort((a, b) => a.x - b.x)
         .forEach(r => {
-          if (!dedupPills.length || Math.abs(r.x - dedupPills[dedupPills.length - 1].x) > 2.0) {
-            dedupPills.push(r);
+          const prev = dedupPills.length ? dedupPills[dedupPills.length - 1] : null;
+          if (!prev || Math.abs(r.x - prev.x) > 2.0) {
+            dedupPills.push({ ...r });
+          } else {
+            if (r.fillCss && !prev.fillCss) prev.fillCss = r.fillCss;
+            if (r.strokeCss && !prev.strokeCss) prev.strokeCss = r.strokeCss;
+            if (r.lineWidth && !prev.lineWidth) prev.lineWidth = r.lineWidth;
           }
         });
 
@@ -7510,7 +7506,22 @@
         origProtoDrawImage.call(oCtx, snapCv, rSrcX, 0, rSrcW, shPx, rDstX, 0, rSrcW, shPx);
       }
 
-      // 3) 中央スロットに実イベント種別ピル（特典会 3 / リリイベ 4 / Live 1 等）をベクター描画
+      // 元の「Live N」ピルに描画されていた実塗色・枠線色・文字色を優先採用し、カレンダー内イベントピルと100%同色に揃える
+      let sampledFillCss = (matchedPill && matchedPill.fillCss) || '';
+      let sampledStrokeCss = (matchedPill && matchedPill.strokeCss) || '';
+      const sampledLineW = (matchedPill && matchedPill.lineWidth > 0) ? matchedPill.lineWidth : 0.75;
+      const sampledFgCss = (liveTextFirst && liveTextFirst.color) || '';
+
+      if (!sampledFillCss) {
+        try {
+          const probeX = Math.max(0, Math.min(sw - 1, Math.round((liveBoxLeftPt - minLeftPt + 3.2) * scX)));
+          const probeY = Math.max(0, Math.min(shPx - 1, Math.round((pillTopInCropPt + 2.6) * scY)));
+          const p = sCtx.getImageData(probeX, probeY, 1, 1).data;
+          if (p[3] > 200) sampledFillCss = `rgb(${p[0]}, ${p[1]}, ${p[2]})`;
+        } catch (e) {}
+      }
+
+      // 3) 中央スロットに実イベント種別ピル（リリイベ 4 / 特典会 3 / Live 1 等）をカレンダーと同一配色でベクター描画
       oCtx.save();
       oCtx.scale(scX, scY);
       oCtx.font = pillFont;
@@ -7520,15 +7531,15 @@
         const tw = measureRawWidth(oCtx, b.label);
         const pw = Math.ceil(tw + pillPadX * 2);
         roundRectPath(oCtx, curXPt, pillTopInCropPt, pw, pillH, 3.0);
-        oCtx.fillStyle = b.bgCss;
+        oCtx.fillStyle = sampledFillCss || b.bgCss;
         if (origProtoFill) origProtoFill.call(oCtx);
         else oCtx.fill();
-        oCtx.strokeStyle = b.borderCss;
-        oCtx.lineWidth = 0.75;
+        oCtx.strokeStyle = sampledStrokeCss || b.borderCss;
+        oCtx.lineWidth = sampledLineW;
         if (origProtoStroke) origProtoStroke.call(oCtx);
         else oCtx.stroke();
 
-        oCtx.fillStyle = b.fgCss;
+        oCtx.fillStyle = sampledFgCss || b.fgCss;
         oCtx.textAlign = 'center';
         oCtx.textBaseline = 'middle';
         if (origProtoFillText) origProtoFillText.call(oCtx, b.label, curXPt + pw / 2, pillMidInCropPt + 0.15);
@@ -7720,7 +7731,7 @@
       }
     }
 
-    function recordPathBBoxIntoCalBand(ctx) {
+    function recordPathBBoxIntoCalBand(ctx, opKind = '') {
       const cv = ctx && ctx.canvas;
       const bb = ctx && ctx.__calPathBBox;
       if (!cv || !bb || !isTargetCalExportCanvas(cv) || cv.__calExpFlushingNow) return;
@@ -7728,8 +7739,16 @@
       const ph = bb.maxY - bb.minY;
       const b = getActiveCalBandForY(cv, bb.minY);
       if (!b) return;
-      if (!b.headerCleaned && bb.minY >= b.topY - 1 && bb.maxY <= b.topY + b.headerHPt + 1.5 && pw >= 20 && pw <= 135 && ph >= 10 && ph <= 24 && b.headerPillRects.length < 48) {
-        b.headerPillRects.push({ x: bb.minX, y: bb.minY, w: pw, h: ph });
+      if (!b.headerCleaned && bb.minY >= b.topY - 1 && bb.maxY <= b.topY + b.headerHPt + 1.5 && pw >= 20 && pw <= 135 && ph >= 10 && ph <= 24 && b.headerPillRects.length < 64) {
+        b.headerPillRects.push({
+          x: bb.minX,
+          y: bb.minY,
+          w: pw,
+          h: ph,
+          fillCss: (opKind === 'fill' && typeof ctx.fillStyle === 'string') ? ctx.fillStyle : '',
+          strokeCss: (opKind === 'stroke' && typeof ctx.strokeStyle === 'string') ? ctx.strokeStyle : '',
+          lineWidth: opKind === 'stroke' ? (Number(ctx.lineWidth) || 0) : 0
+        });
       } else if (ph <= 1.6 && pw >= 45 && b.hLines.length < 260) {
         b.hLines.push({ x0: bb.minX, x1: bb.maxX, y: (bb.minY + bb.maxY) / 2 });
       } else if (pw <= 1.6 && ph >= 55 && b.vLines.length < 90) {
@@ -7739,7 +7758,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v239CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v240CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -7871,7 +7890,7 @@
       if (origProtoFill) {
         proto.fill = function () {
           if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
-            recordPathBBoxIntoCalBand(this);
+            recordPathBBoxIntoCalBand(this, 'fill');
           }
           return origProtoFill.apply(this, arguments);
         };
@@ -7900,7 +7919,7 @@
               }
             } catch (e) {}
           } else if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
-            recordPathBBoxIntoCalBand(this);
+            recordPathBBoxIntoCalBand(this, 'stroke');
           }
         }
         return origProtoStroke.apply(this, arguments);
@@ -8154,10 +8173,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v239CalHdrHooked = true;
+      proto.__v240CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v239CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v240CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -8180,7 +8199,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v239CalExportHooked = true;
+      cProto.__v240CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -8233,8 +8252,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v239PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v239PhraseObserved = true;
+      if (prevEl && !prevEl.__v240PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v240PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -8249,7 +8268,7 @@
         obs.observe(prevEl, { childList: true, characterData: true, subtree: true });
       }
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v239PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v240PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -8267,7 +8286,7 @@
             }
           }
         };
-        wrappedCopyPhrase.__v239PhraseSynced = true;
+        wrappedCopyPhrase.__v240PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
