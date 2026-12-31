@@ -1729,7 +1729,11 @@ function enhanceStreamDomWithArchiveLinks() {
         tr.dataset.rowClickBound = '1';
         tr.classList.add('cursor-pointer', 'hover:bg-purple-50/40');
         tr.addEventListener('click', (ev) => {
-          if (ev.target && ev.target.closest && ev.target.closest('a, button')) return;
+          if (ev.target && ev.target.closest) {
+            if (typeof window.__findSetlistActionTrigger === 'function' && window.__findSetlistActionTrigger(ev.target)) return;
+            const hitAct = ev.target.closest('a, button, input, select, textarea, label, [onclick]');
+            if (hitAct && hitAct !== tr) return;
+          }
           if (typeof window.openSingleStreamModal === 'function') {
             window.openSingleStreamModal(st._uid);
           }
@@ -1750,7 +1754,11 @@ function enhanceStreamDomWithArchiveLinks() {
       row.dataset.rowClickBound = '1';
       row.classList.add('cursor-pointer');
       row.addEventListener('click', (ev) => {
-        if (ev.target && ev.target.closest && ev.target.closest('a, button')) return;
+        if (ev.target && ev.target.closest) {
+          if (typeof window.__findSetlistActionTrigger === 'function' && window.__findSetlistActionTrigger(ev.target)) return;
+          const hitAct = ev.target.closest('a, button, input, select, textarea, label, [onclick]');
+          if (hitAct && hitAct !== row) return;
+        }
         if (typeof window.openSingleStreamModal === 'function') {
           window.openSingleStreamModal(st._uid);
         }
@@ -5054,7 +5062,7 @@ function clearAllSetlistTypeOptions() {
     const clean = String(rawTxt || '').replace(/\s+/g, '').trim();
     if (!clean || clean === '↗') return true;
     if (/^https?:\/\//i.test(clean)) return true;
-    if (anchorEl.classList && (anchorEl.classList.contains('stream-ext-link-pill') || anchorEl.classList.contains('ev-setlist-btn'))) {
+    if (anchorEl.classList && anchorEl.classList.contains('stream-ext-link-pill')) {
       return true;
     }
     return /^(?:アーカイブ|録画|ツイキャス|TwitCasting|YouTube|ニコニコ(?:動画)?|X(?:\(Twitter\))?|Twitter|配信(?:を開く|で見る|リンク|アーカイブ)?|動画(?:を開く|で見る|を見る|を視聴)?|視聴(?:する)?|開く|詳細(?:リンク|ページ|を見る|を開く)?|関連(?:リンク|URL|ページ)|特設(?:サイト|ページ|・配信.*)?|販売(?:ページ|サイト)?|配信・特設.*|本家.*|原曲.*|外部リンク|公式(?:サイト|ページ)?|リンク|URL)(?:を開く|で見る|を見る|で視聴|へ)?[↗›>]*$/i.test(clean);
@@ -5103,6 +5111,112 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
+  function findSetlistActionTrigger(targetNode) {
+    if (!targetNode || typeof targetNode.closest !== 'function') return null;
+    if (targetNode.closest('nav, thead, #mainTabNav, #editModal, #wrappedModal, #imageLightboxOverlay')) return null;
+
+    // 1) 明示的なセットリスト起動属性・専用クラス（<button> / <span> / <a> いずれにも対応）
+    const explicit = targetNode.closest(
+      '[onclick*="openStreamSetlistModal"], [onclick*="openEventSetlistModal"], [onclick*="showSetlistDetailModal"], .ev-setlist-btn, [data-open-setlist]'
+    );
+    if (explicit && !/^(?:TR|TBODY|TABLE|THEAD|SECTION|MAIN)$/i.test(explicit.tagName)) {
+      return explicit;
+    }
+
+    // 2) カレンダー等のセトリ補助表示（onclick付き、または個別予定行・カード内）
+    const calSub = targetNode.closest('.cal-setlist-sub');
+    if (calSub && !/^(?:TR|TBODY|TABLE)$/i.test(calSub.tagName)) {
+      if (calSub.getAttribute('onclick') || calSub.closest('tr, [onclick*="openAutoCalItemDetail"], .mv-gallery-card')) {
+        return calSub;
+      }
+    }
+
+    // 3) title="セットリストを開く" 等を持つピル／ボタン要素
+    const titled = targetNode.closest('[title*="セットリスト"], [aria-label*="セットリスト"]');
+    if (
+      titled &&
+      !/^(?:TR|TD|TH|TBODY|TABLE|SECTION|MAIN)$/i.test(titled.tagName) &&
+      !(titled.querySelector && titled.querySelector('img, canvas, table, tr, td'))
+    ) {
+      return titled;
+    }
+
+    // 4) 「Setlist (14) ›」等のテキストを持つピル要素（内側 <span> クリック時は外側のボタン／ピル要素まで辿る）
+    if (!targetNode.closest('tbody tr, .mv-gallery-card, [onclick*="openAutoCalItemDetail"], #detailModalBody')) {
+      return null;
+    }
+    let cur = targetNode.nodeType === 1 ? targetNode : targetNode.parentElement;
+    let bestMatch = null;
+    while (cur && cur !== document.body) {
+      if (/^(?:TD|TH|TR|TBODY|TABLE|SECTION|MAIN)$/i.test(cur.tagName)) break;
+      if (cur.id === 'detailModalBody' || (cur.classList && cur.classList.contains('mv-gallery-card'))) break;
+      if (cur.querySelector && cur.querySelector('img, canvas, table, tr, td')) break;
+      const tx = String(cur.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/^(?:🎤\s*)?(?:Setlist|セットリスト|セトリ)\s*[(（]\s*\d+(?:\s*曲)?\s*[)）]\s*[›▸>»]?$/i.test(tx)) {
+        bestMatch = cur;
+      }
+      cur = cur.parentElement;
+    }
+    return bestMatch;
+  }
+
+  window.__findSetlistActionTrigger = findSetlistActionTrigger;
+
+  function executeDirectSetlistOpenFromTrigger(triggerEl, ev) {
+    if (!triggerEl) return false;
+    const oc = String(triggerEl.getAttribute('onclick') || '');
+
+    // 1) onclick に既に openStreamSetlistModal / openEventSetlistModal / showSetlistDetailModal が指定されている場合
+    if (/\b(?:openStreamSetlistModal|openEventSetlistModal|showSetlistDetailModal)\b/.test(oc)) {
+      if (typeof triggerEl.onclick === 'function') {
+        triggerEl.onclick.call(triggerEl, ev);
+        return true;
+      }
+      const mSt = oc.match(/openStreamSetlistModal\(\s*(['"])([^'"]+)\1\s*\)/);
+      if (mSt && typeof window.openStreamSetlistModal === 'function') {
+        window.openStreamSetlistModal(mSt[2]);
+        return true;
+      }
+      const mEv = oc.match(/openEventSetlistModal\(\s*(['"])([\s\S]*?)\1\s*,\s*(['"])([\s\S]*?)\3\s*\)/);
+      if (mEv && typeof window.openEventSetlistModal === 'function') {
+        window.openEventSetlistModal(mEv[2], mEv[4]);
+        return true;
+      }
+    }
+
+    // 2) onclick に st_xxx / ev_xxx の UID がある場合（詳細モーダル関数が割当られていた場合でもセトリを直接開く）
+    const mUid = oc.match(/['"]((st|ev)_[A-Za-z0-9_-]+)['"]/);
+    if (mUid) {
+      if (mUid[2] === 'st' && typeof window.openStreamSetlistModal === 'function') {
+        window.openStreamSetlistModal(mUid[1]);
+        return true;
+      }
+      if (mUid[2] === 'ev' && typeof window.openEventSetlistModal === 'function' && appData && Array.isArray(appData.events)) {
+        const evHit = appData.events.find(x => x && x._uid === mUid[1]);
+        if (evHit) {
+          window.openEventSetlistModal(evHit.dateStr || '', cleanSingleLineField(evHit.title || ''));
+          return true;
+        }
+      }
+    }
+
+    // 3) 親の行（<tr>）・カード・予定行から対象配信／イベントを特定してセットリストモーダルを直接起動
+    const rowOrCard = triggerEl.closest('tr, .mv-gallery-card, [onclick*="openAutoCalItemDetail"], [onclick]');
+    const matched = rowOrCard ? findRecordByUidOrRowText(rowOrCard) : null;
+    if (matched && matched.item) {
+      if (matched.kind === 'stream' && matched.item._uid && typeof window.openStreamSetlistModal === 'function') {
+        window.openStreamSetlistModal(matched.item._uid);
+        return true;
+      }
+      if (matched.kind === 'event' && typeof window.openEventSetlistModal === 'function') {
+        window.openEventSetlistModal(matched.item.dateStr || '', cleanSingleLineField(matched.item.title || ''));
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function bindClickableContainerIfNeeded(containerEl, matched) {
     if (!containerEl || !matched || containerEl.getAttribute('onclick') || containerEl.dataset.modalRowBound) return;
     if (containerEl.querySelector && containerEl.querySelector('[onclick*="openSingleReleaseModal"]')) return;
@@ -5110,7 +5224,11 @@ function clearAllSetlistTypeOptions() {
     containerEl.classList.add('cursor-pointer');
     if (containerEl.tagName === 'TR') containerEl.classList.add('hover:bg-purple-50/40');
     containerEl.addEventListener('click', (ev) => {
-      if (ev.target && ev.target.closest && ev.target.closest('button, input, select, textarea, a')) return;
+      if (ev.target && ev.target.closest) {
+        if (findSetlistActionTrigger(ev.target)) return;
+        const hitAct = ev.target.closest('button, input, select, textarea, a, label, [onclick]');
+        if (hitAct && hitAct !== containerEl) return;
+      }
       openModalForMatchedRecord(matched);
     });
   }
@@ -5250,8 +5368,24 @@ function clearAllSetlistTypeOptions() {
       }
     });
 
+    // モーダル内が複数作品・配信の一覧テーブル（日時＋タイトル列を持つ table.detail-modal-table）か判定
+    const isMultiWorkListTableModal = Array.from(bodyEl.querySelectorAll('table.detail-modal-table')).some(tbl => {
+      const headRow = tbl.querySelector('thead tr');
+      if (!headRow) return false;
+      const joinedHead = Array.from(headRow.children).map(th => String(th.textContent || '').trim()).join('|');
+      const hasDateCol = /(?:日付|投稿日|配信日時|日時|開催日|リリース日)/.test(joinedHead);
+      const hasTitleCol = /タイトル/.test(joinedHead);
+      const isNonWork = /(?:曲名|曲順|コラボ・共演相手|クリエイター)/.test(joinedHead);
+      return hasDateCol && hasTitleCol && !isNonWork;
+    });
+    if (isMultiWorkListTableModal) {
+      _lastModalSingleRecordCtx = null;
+    }
+
     // URLなし行も含め、一覧テーブルモーダル内の各行クリックで個別詳細モーダルを開けるよう補完
-    const effSingleCtx = _activeSingleRecordCtx || (!bodyEl.querySelector('table.detail-modal-table') ? _lastModalSingleRecordCtx : null);
+    const effSingleCtx = isMultiWorkListTableModal
+      ? null
+      : (_activeSingleRecordCtx || (!bodyEl.querySelector('table.detail-modal-table') ? _lastModalSingleRecordCtx : null));
     if (!effSingleCtx) {
       Array.from(bodyEl.querySelectorAll('table.detail-modal-table tbody tr')).forEach(tr => {
         if (tr.getAttribute('onclick') || tr.dataset.modalRowBound) return;
@@ -5536,15 +5670,10 @@ function clearAllSetlistTypeOptions() {
       kind: 'stream',
       item: (appData && Array.isArray(appData.streams) ? appData.streams : []).find(x => x && x._uid === uid) || null
     }));
-    wrapSingleOpener('showStreamDetailModal', (titleOrUid, partsArg) => {
-      if (Array.isArray(partsArg) && partsArg[0]) return { kind: 'stream', item: partsArg[0] };
-      if (titleOrUid && typeof titleOrUid === 'object') return { kind: 'stream', item: titleOrUid };
-      if (typeof titleOrUid === 'string' && appData && Array.isArray(appData.streams)) {
-        const hit = appData.streams.find(x => x && x._uid === titleOrUid);
-        if (hit) return { kind: 'stream', item: hit };
-      }
-      return null;
-    });
+    wrapSingleOpener('openStreamSetlistModal', (uid) => ({
+      kind: 'stream',
+      item: (appData && Array.isArray(appData.streams) ? appData.streams : []).find(x => x && x._uid === uid) || null
+    }));
     wrapSingleOpener('openSingleVideoModal', (kind, uid) => ({
       kind: kind === 'short' ? 'short' : 'full',
       item: ((appData && Array.isArray(kind === 'short' ? appData.shortVideos : appData.fullVideos))
@@ -5592,6 +5721,24 @@ function clearAllSetlistTypeOptions() {
         });
       });
       obs.observe(mainEl, { childList: true, subtree: true });
+    }
+
+    // 一覧（テーブル行・モーダル一覧・ギャラリーカード・カレンダー予定行）内の「Setlist (N) ›」ボタン押下時は
+    // 親行の個別詳細モーダル遷移へ伝播させず、キャプチャ段階でセットリストを直接開く (v245)
+    if (!document.__v245DirectSetlistCaptureBound) {
+      document.__v245DirectSetlistCaptureBound = true;
+      document.addEventListener('click', (ev) => {
+        const t = ev && ev.target;
+        if (!t) return;
+        const triggerEl = findSetlistActionTrigger(t);
+        if (!triggerEl) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === 'function') {
+          ev.stopImmediatePropagation();
+        }
+        executeDirectSetlistOpenFromTrigger(triggerEl, ev);
+      }, true);
     }
 
     try { stripMainTabExternalLinks(mainEl); } catch (e) {}

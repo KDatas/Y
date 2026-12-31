@@ -3172,3 +3172,10 @@ html.dark .tc-edit-status-pill.is-active {
 #kpiSongsBadge {
   display: none !important;
 }
+
+/* 一覧内のセットリスト直接起動ボタンのクリック領域・カーソル保証 (v245) */
+[onclick*="openStreamSetlistModal"],
+[onclick*="openEventSetlistModal"],
+.ev-setlist-btn {
+  cursor: pointer;
+}

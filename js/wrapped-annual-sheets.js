@@ -5268,6 +5268,8 @@
       'renderStreamSeriesSection',
       'renderCalendarSection',
       'renderAutoCalendar',
+      'openStreamSetlistModal',
+      'openEventSetlistModal',
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
