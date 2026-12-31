@@ -225,8 +225,9 @@ function computeLoadedDataSignature(dataObj) {
       }
       const tm = typeof it.time === 'string' ? it.time.trim() : '';
       const th = typeof it.thumbUrl === 'string' ? it.thumbUrl.trim() : (typeof it.thumb === 'string' ? it.thumb.trim() : '');
-      if (tm || th) {
-        metaChecksum = (metaChecksum * 33 + sk.length + (tm ? tm.charCodeAt(tm.length - 1) : 0) + (th ? th.length : 0)) >>> 0;
+      const arcSt = typeof it.archiveStatus === 'string' ? it.archiveStatus.trim() : '';
+      if (tm || th || arcSt) {
+        metaChecksum = (metaChecksum * 33 + sk.length + (tm ? tm.charCodeAt(tm.length - 1) : 0) + (th ? th.length : 0) + (arcSt ? arcSt.charCodeAt(0) * 7 : 0)) >>> 0;
       }
     }
     return `${k}:${arr.length}:${exclCnt}:${urlCnt}:${urlChecksum.toString(36)}:${metaChecksum.toString(36)}:${maxSk}`;
@@ -323,6 +324,11 @@ function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
       if (loc) {
         if (hUrl && !String(loc.url || '').trim()) {
           loc.url = hUrl;
+          merged += 1;
+        }
+        const hArcSt = typeof hs.archiveStatus === 'string' ? hs.archiveStatus.trim() : '';
+        if (hArcSt && !String(loc.archiveStatus || '').trim()) {
+          loc.archiveStatus = hArcSt;
           merged += 1;
         }
         const hSec = Number(hs.seconds) || 0;

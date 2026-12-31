@@ -2985,3 +2985,185 @@ html.dark #wrPrintSelectBar {
   border-color: #2d244b !important;
   color: #e2e8f0 !important;
 }
+
+/* ツイキャス公開状態（公開 ／ 鍵＝パスワード付 ／ 非公開バッジ）外部リンク「↗」＆編集UI (v241) */
+.tc-vis-link-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+.tc-vis-link-group.has-quick-btn .modal-discreet-ext-link {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tc-vis-lock-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11.5px;
+  height: 11.5px;
+  color: #64748b;
+  flex-shrink: 0;
+  transform: translateY(-0.2px);
+}
+.modal-discreet-ext-link:hover .tc-vis-lock-icon {
+  color: #6b21a8;
+}
+html.dark .tc-vis-lock-icon {
+  color: #94a3b8;
+}
+html.dark .modal-discreet-ext-link:hover .tc-vis-lock-icon {
+  color: #e9d5ff;
+}
+#imageLightboxOverlay .tc-vis-lock-icon {
+  color: #e9d5ff;
+}
+#imageLightboxOverlay a.lb-compact-link-btn:hover .tc-vis-lock-icon {
+  color: #ffffff;
+}
+.tc-vis-private-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5px 4.5px;
+  border-radius: 2.5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+  background-color: #272e3a;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+html.dark .tc-vis-private-chip {
+  color: #f8fafc;
+  background-color: #475569;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+#imageLightboxOverlay .tc-vis-private-chip {
+  background-color: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+.modal-discreet-ext-link.is-tc-password,
+.modal-discreet-ext-link.is-tc-private {
+  gap: 4px;
+}
+.modal-discreet-ext-link.is-tc-private {
+  color: #475569;
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+}
+.modal-discreet-ext-link.is-tc-private:hover {
+  color: #334155;
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
+}
+html.dark .modal-discreet-ext-link.is-tc-private {
+  color: #cbd5e1 !important;
+  background-color: #1e2433 !important;
+  border-color: #3b4459 !important;
+}
+html.dark .modal-discreet-ext-link.is-tc-private:hover {
+  color: #f8fafc !important;
+  background-color: #2b3347 !important;
+  border-color: #64748b !important;
+}
+.tc-vis-quick-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5.5px;
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #64748b;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.tc-vis-quick-cycle-btn:hover {
+  color: #6b21a8;
+  background-color: #ede9fe;
+  border-color: #c4b5fd;
+}
+html.dark .tc-vis-quick-cycle-btn {
+  color: #94a3b8 !important;
+  background-color: #1a152b !important;
+  border-color: #322850 !important;
+}
+html.dark .tc-vis-quick-cycle-btn:hover {
+  color: #e9d5ff !important;
+  background-color: #2e2352 !important;
+  border-color: #6d28d9 !important;
+}
+#imageLightboxOverlay a.lb-compact-link-btn.has-tc-vis:not(.hidden) {
+  width: auto !important;
+  min-width: 28px !important;
+  padding: 0 7.5px !important;
+  gap: 4px !important;
+}
+.tc-edit-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5.5px 8.5px;
+  border-radius: 6px;
+  background-color: #faf8ff;
+  border: 1px solid #e9d5ff;
+}
+html.dark .tc-edit-status-bar {
+  background-color: #1b1530;
+  border-color: #3b2d60;
+}
+.tc-edit-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 8.5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #64748b;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+.tc-edit-status-pill:hover {
+  color: #5b21b6;
+  border-color: #c4b5fd;
+  background-color: #f5f3ff;
+}
+.tc-edit-status-pill.is-active {
+  color: #ffffff;
+  background-color: #7c3aed;
+  border-color: #6d28d9;
+}
+.tc-edit-status-pill.is-active .tc-vis-lock-icon {
+  color: #ffffff;
+}
+html.dark .tc-edit-status-pill {
+  color: #94a3b8;
+  background-color: #131022;
+  border-color: #332952;
+}
+html.dark .tc-edit-status-pill:hover {
+  color: #e9d5ff;
+  background-color: #241c40;
+  border-color: #6d28d9;
+}
+html.dark .tc-edit-status-pill.is-active {
+  color: #ffffff;
+  background-color: #7c3aed;
+  border-color: #8b5cf6;
+}

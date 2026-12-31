@@ -1854,8 +1854,9 @@ function enhanceStreamDomWithArchiveLinks() {
           const cat = cleanSingleLineField(s.seriesCat || '');
           const excl = !!s.seriesExcluded;
           const u = cleanSingleLineField(s.url || '');
-          if (!ser && !cat && !excl && !u) return;
-          const payload = { series: ser, seriesCat: cat, seriesExcluded: excl, url: u };
+          const arcSt = cleanSingleLineField(s.archiveStatus || '');
+          if (!ser && !cat && !excl && !u && !arcSt) return;
+          const payload = { series: ser, seriesCat: cat, seriesExcluded: excl, url: u, archiveStatus: arcSt };
           const sk = String(s.sortKey || '');
           const nt = normalizeSeriesCompareKey(s.title || '');
           if (sk && nt) bySkTitle.set(`${sk}__${nt}`, payload);
@@ -1874,6 +1875,7 @@ function enhanceStreamDomWithArchiveLinks() {
           if (!s.seriesCat && (hit.seriesCat === 'game' || hit.seriesCat === 'project')) s.seriesCat = hit.seriesCat;
           if (hit.seriesExcluded) s.seriesExcluded = true;
           if (!s.url && hit.url) s.url = hit.url;
+          if (!s.archiveStatus && hit.archiveStatus) s.archiveStatus = hit.archiveStatus;
         });
       }
       return res;
@@ -4515,12 +4517,389 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
+// ツイキャス公開・パスワード付（鍵）・非公開 ステータス判定 ＆ リンク「↗」表示・編集連携 (v241)
+// =========================================================================
+(function bindTwitCastingArchiveVisibilitySystem() {
+  // ツイキャスのアーカイブ一覧と同じシルエットの南京錠SVG（鍵穴スリット付き）
+  const TC_PADLOCK_SVG_HTML =
+    '<span class="tc-vis-lock-icon" aria-hidden="true">' +
+      '<svg viewBox="0 0 16 16" width="11.5" height="11.5" fill="none">' +
+        '<path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M5 5.25a3 3 0 1 1 6 0V7h.75C12.72 7 13.5 7.78 13.5 8.75v4.5c0 .97-.78 1.75-1.75 1.75h-7.5c-.97 0-1.75-.78-1.75-1.75v-4.5C2.5 7.78 3.28 7 4.25 7H5V5.25Zm1.5 0a1.5 1.5 0 0 1 3 0V7h-3V5.25ZM8 9.4a.85.85 0 0 0-.55 1.5v1.2a.55.55 0 1 0 1.1 0v-1.2A.85.85 0 0 0 8 9.4Z"/>' +
+      '</svg>' +
+    '</span>';
+
+  const TC_PRIVATE_BADGE_HTML = '<span class="tc-vis-private-chip">非公開</span>';
+
+  function normalizeTcMovieKey(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (!s) return '';
+    const m = s.match(/twitcasting\.tv\/([^/\s?#]+)\/movie\/(\d+)/i);
+    if (m) return `tc:${m[1].toLowerCase()}/${m[2]}`;
+    if (/twitcasting\.tv/i.test(s)) return s.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+    return '';
+  }
+
+  function normalizeTwitCastingArchiveStatus(rawVal) {
+    const s = String(rawVal || '').trim().toLowerCase();
+    if (!s) return '';
+    if (s === 'password' || s === 'locked' || s === 'lock' || s === 'pass' || s === 'パスワード' || s === 'パスワード付' || s === '鍵') {
+      return 'password';
+    }
+    if (s === 'private' || s === 'unpublished' || s === 'hidden' || s === '非公開') {
+      return 'private';
+    }
+    if (s === 'public' || s === 'open' || s === '公開') {
+      return 'public';
+    }
+    return '';
+  }
+
+  function hasAutoPasswordHintInStream(streamItem) {
+    if (!streamItem || typeof streamItem !== 'object') return false;
+    const text = `${streamItem.title || ''} ${streamItem.note || ''}`;
+    return /合言葉|合い言葉|パスワード付|パス付/.test(text);
+  }
+
+  function findStreamByTwitCastingUrl(rawUrl) {
+    const tcKey = normalizeTcMovieKey(rawUrl);
+    if (!tcKey || typeof appData !== 'object' || !appData || !Array.isArray(appData.streams)) return null;
+    for (let i = 0; i < appData.streams.length; i++) {
+      const st = appData.streams[i];
+      if (!st) continue;
+      const u = typeof resolveStreamArchiveUrl === 'function'
+        ? resolveStreamArchiveUrl(st)
+        : String(st.url || '').trim();
+      if (u && normalizeTcMovieKey(u) === tcKey) return st;
+    }
+    return null;
+  }
+
+  function resolveTwitCastingVisibility(streamItem, rawUrl = '') {
+    const effStream = streamItem || (rawUrl ? findStreamByTwitCastingUrl(rawUrl) : null);
+    const u = String(rawUrl || (effStream && effStream.url) || '').trim();
+    if (u && !/twitcasting\.tv/i.test(u)) return 'public';
+    if (!u && !effStream) return 'public';
+
+    const explicit = normalizeTwitCastingArchiveStatus(effStream && effStream.archiveStatus);
+    if (explicit) return explicit;
+
+    if (hasAutoPasswordHintInStream(effStream)) return 'password';
+    return 'public';
+  }
+
+  function applyTwitCastingVisibilityToStream(streamItem, nextStatusRaw) {
+    if (!streamItem || typeof streamItem !== 'object') return false;
+    const norm = normalizeTwitCastingArchiveStatus(nextStatusRaw) || 'public';
+    const prevEff = resolveTwitCastingVisibility(streamItem, streamItem.url || '');
+
+    if (norm === 'password') {
+      streamItem.archiveStatus = 'password';
+    } else if (norm === 'private') {
+      streamItem.archiveStatus = 'private';
+    } else {
+      // タイトルに「合言葉」が含まれる枠を明示的に「公開」へ上書きした場合のみ 'public' を保持し、通常の公開枠はプロパティを省略
+      if (hasAutoPasswordHintInStream(streamItem)) {
+        streamItem.archiveStatus = 'public';
+      } else {
+        delete streamItem.archiveStatus;
+      }
+    }
+    return resolveTwitCastingVisibility(streamItem, streamItem.url || '') !== prevEff;
+  }
+
+  function getTwitCastingVisBadgeHtml(visState) {
+    if (visState === 'private') return TC_PRIVATE_BADGE_HTML;
+    if (visState === 'password') return TC_PADLOCK_SVG_HTML;
+    return '';
+  }
+
+  function canShowLocalTcVisQuickToggle() {
+    if (typeof isLocalEnvironment === 'function' && isLocalEnvironment()) return true;
+    if (typeof hasUnexportedLocalEdits === 'function' && hasUnexportedLocalEdits()) return true;
+    return false;
+  }
+
+  function cycleTwitCastingVisibilityOnStream(streamItem, afterChangedCb) {
+    if (!streamItem || typeof streamItem !== 'object') return;
+    const cur = resolveTwitCastingVisibility(streamItem, streamItem.url || '');
+    const next = cur === 'public' ? 'password' : (cur === 'password' ? 'private' : 'public');
+    applyTwitCastingVisibilityToStream(streamItem, next);
+
+    if (typeof window.markPendingChanges === 'function') {
+      window.markPendingChanges(1);
+    } else if (typeof saveStateToLocal === 'function') {
+      saveStateToLocal(true);
+    }
+
+    if (typeof afterChangedCb === 'function') {
+      afterChangedCb(next);
+    }
+    if (typeof showToast === 'function') {
+      const msg = next === 'password'
+        ? '🔒 ツイキャスを「パスワード付」に設定しました'
+        : (next === 'private' ? '🚫 ツイキャスを「非公開」に設定しました' : 'ツイキャスを「公開」に設定しました');
+      showToast(msg);
+    }
+  }
+
+  window.normalizeTwitCastingArchiveStatus = normalizeTwitCastingArchiveStatus;
+  window.resolveTwitCastingVisibility = resolveTwitCastingVisibility;
+  window.applyTwitCastingVisibilityToStream = applyTwitCastingVisibilityToStream;
+  window.__findStreamByTwitCastingUrl = findStreamByTwitCastingUrl;
+  window.__getTwitCastingVisBadgeHtml = getTwitCastingVisBadgeHtml;
+  window.__canShowLocalTcVisQuickToggle = canShowLocalTcVisQuickToggle;
+  window.__cycleTwitCastingVisibilityOnStream = cycleTwitCastingVisibilityOnStream;
+
+  // -------------------------------------------------------------------------
+  // 新規登録・データ編集モーダル（#editModal）への「ツイキャス公開状態」3択ピル自動マウント
+  // -------------------------------------------------------------------------
+  let _editModalTcState = {
+    activeUrlInput: null,
+    targetUid: '',
+    selectedStatus: 'public',
+    userTouched: false
+  };
+  let _mountingEditTcBar = false;
+
+  function resolveEditingStreamInModal(editModalEl, urlInputEl) {
+    if (!appData || !Array.isArray(appData.streams)) return null;
+    try {
+      if (typeof currentEditTarget !== 'undefined' && currentEditTarget) {
+        const cet = currentEditTarget;
+        if (cet._uid && String(cet._uid).startsWith('st_')) {
+          const hit = appData.streams.find(s => s && s._uid === cet._uid);
+          if (hit) return hit;
+        }
+        const candUid = cet.uid || (cet.item && cet.item._uid) || '';
+        if (candUid) {
+          const hit = appData.streams.find(s => s && s._uid === candUid);
+          if (hit) return hit;
+        }
+        if ((cet.type === 'stream' || cet.kind === 'stream' || cet.col === 'streams') && Number.isInteger(cet.index) && appData.streams[cet.index]) {
+          return appData.streams[cet.index];
+        }
+      }
+    } catch (e) {}
+
+    if (editModalEl) {
+      const uidCarrier = editModalEl.querySelector('[data-edit-uid^="st_"], [data-uid^="st_"]');
+      if (uidCarrier) {
+        const uVal = uidCarrier.getAttribute('data-edit-uid') || uidCarrier.getAttribute('data-uid') || '';
+        const hit = appData.streams.find(s => s && s._uid === uVal);
+        if (hit) return hit;
+      }
+    }
+
+    const urlVal = urlInputEl ? String(urlInputEl.value || '').trim() : '';
+    if (urlVal && /twitcasting\.tv/i.test(urlVal)) {
+      return findStreamByTwitCastingUrl(urlVal);
+    }
+    return null;
+  }
+
+  function findEditModalStreamUrlInput(editModalEl) {
+    if (!editModalEl || editModalEl.classList.contains('hidden')) return null;
+    const inputs = Array.from(editModalEl.querySelectorAll('input[type="url"], input[type="text"]')).filter(inp => {
+      if (inp.disabled || inp.readOnly) return false;
+      const meta = `${inp.id || ''} ${inp.name || ''} ${inp.placeholder || ''}`.toLowerCase();
+      if (/search|filter|検索|絞り込み|origurl|本家/.test(meta)) return false;
+      if (inp.type === 'url') return true;
+      return /\burl\b|twitcasting|リンク/.test(meta);
+    });
+    if (!inputs.length) return null;
+    return inputs.find(inp => /twitcasting\.tv/i.test(String(inp.value || '')) || /twitcasting/i.test(inp.placeholder || '')) || inputs[0];
+  }
+
+  function isEditModalInStreamContext(editModalEl, urlInputEl, matchedStream) {
+    if (matchedStream) return true;
+    const urlVal = String((urlInputEl && urlInputEl.value) || '').trim();
+    if (/twitcasting\.tv/i.test(urlVal)) return true;
+    if (/twitcasting/i.test(String((urlInputEl && urlInputEl.placeholder) || ''))) return true;
+    // モーダル内で選択中の種別タブが「配信」かつ他サービスのURLがまだ入っていない場合も表示
+    if (!urlVal) {
+      const activeTypeTab = editModalEl.querySelector('.seg-btn-on, .seg-sm-on, [aria-selected="true"], .bg-purple-700, .bg-purple-600');
+      if (activeTypeTab && /^配信(?:枠)?$/.test(String(activeTypeTab.textContent || '').trim())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function updateEditTcBarActivePills(barEl, activeStatus) {
+    if (!barEl) return;
+    Array.from(barEl.querySelectorAll('[data-tc-status]')).forEach(btn => {
+      const st = btn.getAttribute('data-tc-status');
+      btn.classList.toggle('is-active', st === activeStatus);
+      btn.setAttribute('aria-pressed', st === activeStatus ? 'true' : 'false');
+    });
+  }
+
+  function syncEditModalTwitCastingStatusUI() {
+    if (_mountingEditTcBar) return;
+    const editModalEl = document.getElementById('editModal');
+    if (!editModalEl || editModalEl.classList.contains('hidden')) {
+      _editModalTcState = { activeUrlInput: null, targetUid: '', selectedStatus: 'public', userTouched: false };
+      return;
+    }
+
+    const urlInp = findEditModalStreamUrlInput(editModalEl);
+    const existingBar = editModalEl.querySelector('.tc-edit-status-bar');
+    if (!urlInp) {
+      if (existingBar) existingBar.remove();
+      _editModalTcState = { activeUrlInput: null, targetUid: '', selectedStatus: 'public', userTouched: false };
+      return;
+    }
+
+    const matchedStream = resolveEditingStreamInModal(editModalEl, urlInp);
+    const shouldShow = isEditModalInStreamContext(editModalEl, urlInp, matchedStream);
+    if (!shouldShow) {
+      if (existingBar) existingBar.remove();
+      return;
+    }
+
+    const curUid = (matchedStream && matchedStream._uid) || '';
+    const inputChanged = (_editModalTcState.activeUrlInput !== urlInp) || (_editModalTcState.targetUid !== curUid && !_editModalTcState.userTouched);
+    if (inputChanged) {
+      _editModalTcState = {
+        activeUrlInput: urlInp,
+        targetUid: curUid,
+        selectedStatus: resolveTwitCastingVisibility(matchedStream, urlInp.value || ''),
+        userTouched: false
+      };
+    }
+
+    _mountingEditTcBar = true;
+    try {
+      let bar = existingBar;
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'tc-edit-status-bar';
+        bar.innerHTML =
+          '<span class="text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">ツイキャス公開状態</span>' +
+          '<div class="inline-flex flex-wrap items-center gap-1">' +
+            '<button type="button" data-tc-status="public" class="tc-edit-status-pill">公開</button>' +
+            `<button type="button" data-tc-status="password" class="tc-edit-status-pill">${TC_PADLOCK_SVG_HTML}<span>パスワード付</span></button>` +
+            '<button type="button" data-tc-status="private" class="tc-edit-status-pill">非公開</button>' +
+          '</div>';
+
+        bar.addEventListener('click', (ev) => {
+          const btn = ev.target && ev.target.closest ? ev.target.closest('[data-tc-status]') : null;
+          if (!btn) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const chosen = btn.getAttribute('data-tc-status') || 'public';
+          _editModalTcState.selectedStatus = chosen;
+          _editModalTcState.userTouched = true;
+          updateEditTcBarActivePills(bar, chosen);
+        });
+
+        const anchorParent = (urlInp.parentElement && /^(?:DIV|SPAN)$/i.test(urlInp.parentElement.tagName) && urlInp.parentElement.classList.contains('flex'))
+          ? urlInp.parentElement
+          : urlInp;
+        anchorParent.insertAdjacentElement('afterend', bar);
+      }
+      updateEditTcBarActivePills(bar, _editModalTcState.selectedStatus);
+    } finally {
+      _mountingEditTcBar = false;
+    }
+  }
+
+  function flushPendingEditModalTcVisibilityToData() {
+    if (!_editModalTcState.activeUrlInput) return false;
+    if (!appData || !Array.isArray(appData.streams)) return false;
+
+    const urlVal = String(_editModalTcState.activeUrlInput.value || '').trim();
+    let targetStream = null;
+    if (_editModalTcState.targetUid) {
+      targetStream = appData.streams.find(s => s && s._uid === _editModalTcState.targetUid) || null;
+    }
+    if (!targetStream && urlVal && /twitcasting\.tv/i.test(urlVal)) {
+      targetStream = findStreamByTwitCastingUrl(urlVal);
+    }
+    if (!targetStream) return false;
+
+    if (!_editModalTcState.userTouched && !/twitcasting\.tv/i.test(urlVal || targetStream.url || '')) {
+      return false;
+    }
+    return applyTwitCastingVisibilityToStream(targetStream, _editModalTcState.selectedStatus);
+  }
+
+  function attachEditModalAndPersistenceHooks() {
+    const editModalEl = document.getElementById('editModal');
+    if (editModalEl && !editModalEl.__v241TcVisObserved && typeof MutationObserver === 'function') {
+      editModalEl.__v241TcVisObserved = true;
+      const obs = new MutationObserver(() => syncEditModalTwitCastingStatusUI());
+      obs.observe(editModalEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+
+      editModalEl.addEventListener('input', (ev) => {
+        const t = ev && ev.target;
+        if (t && t.tagName === 'INPUT') {
+          syncEditModalTwitCastingStatusUI();
+        }
+      });
+
+      // 「保存」「登録」「更新」ボタン押下時に、他の項目を変更していなくても公開状態の変更を確実に反映
+      editModalEl.addEventListener('click', (ev) => {
+        if (!_editModalTcState.userTouched) return;
+        const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+        if (!btn || btn.hasAttribute('data-tc-status')) return;
+        const label = String(btn.textContent || '').trim();
+        if (btn.type === 'submit' || /^(?:保存|保存する|更新|更新する|登録|登録する|追加|追加する)$/.test(label)) {
+          setTimeout(() => {
+            const changed = flushPendingEditModalTcVisibilityToData();
+            if (changed) {
+              if (typeof window.markPendingChanges === 'function') window.markPendingChanges(0);
+              else if (typeof saveStateToLocal === 'function') saveStateToLocal(true);
+            }
+          }, 0);
+        }
+      });
+    }
+
+    // create-entry.js 側が saveStateToLocal / markPendingChanges を呼んだ瞬間に、シリアライズ直前で archiveStatus を書き込む
+    if (typeof window.saveStateToLocal === 'function' && !window.saveStateToLocal.__v241TcVisHooked) {
+      const origSaveLocal = window.saveStateToLocal;
+      const wrappedSaveLocal = function (isUserEdit) {
+        if (isUserEdit && _editModalTcState.activeUrlInput) {
+          try { flushPendingEditModalTcVisibilityToData(); } catch (e) {}
+        }
+        return origSaveLocal.apply(this, arguments);
+      };
+      wrappedSaveLocal.__v241TcVisHooked = true;
+      window.saveStateToLocal = wrappedSaveLocal;
+    }
+
+    if (typeof window.markPendingChanges === 'function' && !window.markPendingChanges.__v241TcVisHooked) {
+      const origMarkPending = window.markPendingChanges;
+      const wrappedMarkPending = function () {
+        if (_editModalTcState.activeUrlInput) {
+          try { flushPendingEditModalTcVisibilityToData(); } catch (e) {}
+        }
+        return origMarkPending.apply(this, arguments);
+      };
+      wrappedMarkPending.__v241TcVisHooked = true;
+      window.markPendingChanges = wrappedMarkPending;
+    }
+
+    syncEditModalTwitCastingStatusUI();
+  }
+
+  attachEditModalAndPersistenceHooks();
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', attachEditModalAndPersistenceHooks, { once: true });
+  } else {
+    setTimeout(attachEditModalAndPersistenceHooks, 0);
+  }
+})();
+
+// =========================================================================
 // 外部リンク（ツイキャス・YouTube・ニコニコ・X等）のモーダル限定表示 ＆ 右下小サイズ配置 (v189)
 // - メイン画面（各タブの一覧・ギャラリー・ランキング・インデックス履歴行）からは直接外部リンクを出さずモーダル起動に統一
 // - 個別詳細モーダル（#detailModal）では外部リンクを右下に小さめ（.modal-discreet-ext-link）に集約表示
 // =========================================================================
 (function bindModalOnlyBottomRightDiscreetLinks() {
   let _activeSingleRecordCtx = null; // { kind, item }
+  let _lastModalSingleRecordCtx = null;
 
   function compactExternalLinkBaseLabel(rawUrl, fallbackText) {
     const u = String(rawUrl || '').trim();
@@ -4870,7 +5249,8 @@ function clearAllSetlistTypeOptions() {
     });
 
     // URLなし行も含め、一覧テーブルモーダル内の各行クリックで個別詳細モーダルを開けるよう補完
-    if (!_activeSingleRecordCtx) {
+    const effSingleCtx = _activeSingleRecordCtx || (!bodyEl.querySelector('table.detail-modal-table') ? _lastModalSingleRecordCtx : null);
+    if (!effSingleCtx) {
       Array.from(bodyEl.querySelectorAll('table.detail-modal-table tbody tr')).forEach(tr => {
         if (tr.getAttribute('onclick') || tr.dataset.modalRowBound) return;
         const matched = findRecordByUidOrRowText(tr);
@@ -4967,18 +5347,39 @@ function clearAllSetlistTypeOptions() {
     });
 
     // B) 個別詳細モーダル本体（および単一セトリモーダル上部等、一覧テーブル外のリンク）を回収して右下へ小さく配置
-    const collectedEntries = []; // { url, normKey, baseLabel }
+    const collectedEntries = []; // { url, normKey, baseLabel, streamRef }
     const seenNormKeys = new Set();
-    const pushCollected = (rawUrl, hintLabel) => {
+    const resolveStreamForCollectedUrl = (rawUrl, explicitStreamRef) => {
+      if (explicitStreamRef) return explicitStreamRef;
+      if (!/twitcasting\.tv/i.test(String(rawUrl || ''))) return null;
+      if (typeof window.__findStreamByTwitCastingUrl === 'function') {
+        const byFn = window.__findStreamByTwitCastingUrl(rawUrl);
+        if (byFn) return byFn;
+      }
+      const hit = findRecordByExternalUrl(rawUrl);
+      if (hit && hit.kind === 'stream' && hit.item) return hit.item;
+      if (_activeSingleRecordCtx && _activeSingleRecordCtx.kind === 'stream' && _activeSingleRecordCtx.item) {
+        return _activeSingleRecordCtx.item;
+      }
+      return null;
+    };
+    const pushCollected = (rawUrl, hintLabel, explicitStreamRef = null) => {
       const u = String(rawUrl || '').trim();
       if (!/^https?:\/\//i.test(u)) return;
       const nk = normalizeLookupUrl(u) || u;
-      if (seenNormKeys.has(nk)) return;
+      if (seenNormKeys.has(nk)) {
+        if (explicitStreamRef) {
+          const prev = collectedEntries.find(x => x.normKey === nk);
+          if (prev && !prev.streamRef) prev.streamRef = explicitStreamRef;
+        }
+        return;
+      }
       seenNormKeys.add(nk);
       collectedEntries.push({
         url: u,
         normKey: nk,
-        baseLabel: compactExternalLinkBaseLabel(u, hintLabel)
+        baseLabel: compactExternalLinkBaseLabel(u, hintLabel),
+        streamRef: resolveStreamForCollectedUrl(u, explicitStreamRef)
       });
     };
 
@@ -4987,7 +5388,7 @@ function clearAllSetlistTypeOptions() {
       const href = String(a.getAttribute('href') || '').trim();
       if (!/^https?:\/\//i.test(href)) return;
       const rawTxt = String(a.textContent || '').trim();
-      pushCollected(href, rawTxt);
+      pushCollected(href, rawTxt, null);
 
       if (isStandaloneLinkActionAnchor(a, rawTxt)) {
         removeAnchorAndEmptyWrapper(a, bodyEl);
@@ -4997,8 +5398,8 @@ function clearAllSetlistTypeOptions() {
     });
 
     // レコード情報からリンクを確実に補完（連結された複数枠のツイキャスURLや本家URLにも対応）
-    if (_activeSingleRecordCtx && _activeSingleRecordCtx.item) {
-      const { kind, item } = _activeSingleRecordCtx;
+    if (effSingleCtx && effSingleCtx.item) {
+      const { kind, item } = effSingleCtx;
       if (kind === 'stream') {
         const linkedGrp = typeof getLinkedStreamGroup === 'function' ? getLinkedStreamGroup(item) : [item];
         (Array.isArray(linkedGrp) && linkedGrp.length ? linkedGrp : [item]).forEach(stPart => {
@@ -5006,11 +5407,11 @@ function clearAllSetlistTypeOptions() {
           const u = typeof resolveStreamArchiveUrl === 'function'
             ? resolveStreamArchiveUrl(stPart)
             : String(stPart.url || '').trim();
-          if (u) pushCollected(u, '');
+          if (u) pushCollected(u, '', stPart);
         });
       } else {
         const mainUrl = String(item.url || '').trim();
-        if (mainUrl) pushCollected(mainUrl, kind === 'release' ? '特設・配信リンク' : '');
+        if (mainUrl) pushCollected(mainUrl, kind === 'release' ? '特設・配信リンク' : '', null);
       }
 
       if (kind === 'full' || kind === 'short') {
@@ -5019,7 +5420,7 @@ function clearAllSetlistTypeOptions() {
           (typeof getSongOrigUrl === 'function' ? getSongOrigUrl(item.title || '') : '') ||
           ''
         ).trim();
-        if (origUrl) pushCollected(origUrl, '本家');
+        if (origUrl) pushCollected(origUrl, '本家', null);
       }
     }
 
@@ -5035,28 +5436,72 @@ function clearAllSetlistTypeOptions() {
     const footer = document.createElement('div');
     footer.className = 'modal-bottom-right-links';
     const isSingleLink = collectedEntries.length === 1;
+    const showQuickToggle = typeof window.__canShowLocalTcVisQuickToggle === 'function' && window.__canShowLocalTcVisQuickToggle();
+
     collectedEntries.forEach(e => {
       let disp = e.baseLabel;
       if (labelTotals[e.baseLabel] > 1) {
         labelSeq[e.baseLabel] = (labelSeq[e.baseLabel] || 0) + 1;
         disp = `${e.baseLabel} (${labelSeq[e.baseLabel]})`;
       }
+      const isTc = /twitcasting\.tv/i.test(e.url);
+      const tcVis = (isTc && typeof window.resolveTwitCastingVisibility === 'function')
+        ? window.resolveTwitCastingVisibility(e.streamRef, e.url)
+        : 'public';
+      const visBadgeHtml = (isTc && typeof window.__getTwitCastingVisBadgeHtml === 'function')
+        ? window.__getTwitCastingVisBadgeHtml(tcVis)
+        : '';
+      const visStatusTip = tcVis === 'private'
+        ? ' [非公開]'
+        : (tcVis === 'password' ? ' [パスワード付]' : '');
+
       const link = document.createElement('a');
       link.href = e.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.className = 'modal-discreet-ext-link';
+      link.className = 'modal-discreet-ext-link' +
+        (tcVis === 'password' ? ' is-tc-password' : (tcVis === 'private' ? ' is-tc-private' : ''));
       if (isSingleLink) {
-        link.innerHTML = `<span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
+        link.innerHTML = `${visBadgeHtml}<span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
       } else {
         const shortMobilePrefix = /^本家/.test(disp)
           ? '本家 '
           : (labelTotals[e.baseLabel] > 1 ? `${labelSeq[e.baseLabel]} ` : '');
-        link.innerHTML = `<span class="sm:hidden">${escapeHtml(shortMobilePrefix)}</span><span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
+        link.innerHTML = `${visBadgeHtml}<span class="sm:hidden">${escapeHtml(shortMobilePrefix)}</span><span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
       }
-      link.title = `${disp} (${e.url})`;
-      link.setAttribute('aria-label', disp);
-      footer.appendChild(link);
+      link.title = `${disp}${visStatusTip} (${e.url})`;
+      link.setAttribute('aria-label', `${disp}${visStatusTip}`);
+
+      if (isTc && e.streamRef && showQuickToggle && typeof window.__cycleTwitCastingVisibilityOnStream === 'function') {
+        const grpWrap = document.createElement('span');
+        grpWrap.className = 'tc-vis-link-group has-quick-btn';
+        grpWrap.appendChild(link);
+
+        const qBtn = document.createElement('button');
+        qBtn.type = 'button';
+        qBtn.className = 'tc-vis-quick-cycle-btn';
+        const curName = tcVis === 'private' ? '非公開' : (tcVis === 'password' ? 'パスワード付' : '公開');
+        const nextName = tcVis === 'public' ? 'パスワード付' : (tcVis === 'password' ? '非公開' : '公開');
+        qBtn.textContent = '▾';
+        qBtn.title = `公開状態を切替（現在: ${curName} → 次: ${nextName}）`;
+        qBtn.setAttribute('aria-label', qBtn.title);
+        qBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          window.__cycleTwitCastingVisibilityOnStream(e.streamRef, () => {
+            try {
+              if (typeof window.__refreshLinkedStreamsBreakdownInModal === 'function') {
+                window.__refreshLinkedStreamsBreakdownInModal(e.streamRef);
+              }
+            } catch (err) {}
+            relocateDetailModalLinksToBottomRight();
+          });
+        });
+        grpWrap.appendChild(qBtn);
+        footer.appendChild(grpWrap);
+      } else {
+        footer.appendChild(link);
+      }
     });
     bodyEl.appendChild(footer);
   }
@@ -5068,6 +5513,7 @@ function clearAllSetlistTypeOptions() {
       const wrapped = function () {
         const prevCtx = _activeSingleRecordCtx;
         _activeSingleRecordCtx = resolveCtxFn.apply(this, arguments) || prevCtx || null;
+        if (_activeSingleRecordCtx) _lastModalSingleRecordCtx = _activeSingleRecordCtx;
         try {
           const res = orig.apply(this, arguments);
           relocateDetailModalLinksToBottomRight();
@@ -5110,6 +5556,7 @@ function clearAllSetlistTypeOptions() {
     if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v189DiscreetLinkHooked) {
       const origOpen = window.openDetailModal;
       const wrappedOpen = function () {
+        if (!_activeSingleRecordCtx) _lastModalSingleRecordCtx = null;
         const res = origOpen.apply(this, arguments);
         try { relocateDetailModalLinksToBottomRight(); } catch (e) {}
         return res;
@@ -5263,18 +5710,39 @@ function clearAllSetlistTypeOptions() {
     const allAnchors = Array.from(overlay.querySelectorAll('a'));
     const linkEl = allAnchors.find(a => closeBtns.some(cb => cb.parentElement === a.parentElement)) || allAnchors[0] || null;
     if (linkEl) {
+      const href = String(linkEl.getAttribute('href') || '').trim();
       const rawTxt = String(linkEl.textContent || '').trim();
-      if (rawTxt && rawTxt !== '↗') {
+      if (rawTxt && rawTxt !== '↗' && !/非公開/.test(rawTxt)) {
         const cleanTip = rawTxt.replace(/\s*↗\s*$/g, '').trim() || 'リンクを開く';
-        linkEl.title = cleanTip;
-        linkEl.setAttribute('aria-label', cleanTip);
-      } else if (!linkEl.title) {
-        linkEl.title = 'リンクを開く';
+        linkEl.dataset.baseLbTip = cleanTip;
       }
-      if (rawTxt !== '↗') {
-        linkEl.textContent = '↗';
+      const baseTip = linkEl.dataset.baseLbTip || linkEl.title || 'リンクを開く';
+      const isTc = /twitcasting\.tv/i.test(href);
+      const stMatch = (isTc && typeof window.__findStreamByTwitCastingUrl === 'function')
+        ? window.__findStreamByTwitCastingUrl(href)
+        : null;
+      const tcVis = (isTc && typeof window.resolveTwitCastingVisibility === 'function')
+        ? window.resolveTwitCastingVisibility(stMatch, href)
+        : 'public';
+
+      if (isTc && (tcVis === 'password' || tcVis === 'private') && typeof window.__getTwitCastingVisBadgeHtml === 'function') {
+        const badgeHtml = window.__getTwitCastingVisBadgeHtml(tcVis);
+        const visLabel = tcVis === 'private' ? '（非公開）' : '（パスワード付）';
+        linkEl.innerHTML = `${badgeHtml}<span>↗</span>`;
+        linkEl.classList.add('lb-compact-link-btn', 'has-tc-vis');
+        const fullTip = `${baseTip.replace(/（(?:非公開|パスワード付)）/g, '')}${visLabel}`;
+        linkEl.title = fullTip;
+        linkEl.setAttribute('aria-label', fullTip);
+      } else {
+        linkEl.classList.remove('has-tc-vis');
+        if (rawTxt !== '↗' || linkEl.children.length > 0) {
+          linkEl.textContent = '↗';
+        }
+        const cleanBase = baseTip.replace(/（(?:非公開|パスワード付)）/g, '') || 'リンクを開く';
+        linkEl.title = cleanBase;
+        linkEl.setAttribute('aria-label', cleanBase);
+        linkEl.classList.add('lb-compact-link-btn');
       }
-      linkEl.classList.add('lb-compact-link-btn');
     }
 
     const captionCloseBtn = closeBtns.find(b => linkEl && b.parentElement === linkEl.parentElement) || closeBtns[closeBtns.length - 1] || null;
@@ -6234,10 +6702,18 @@ function clearAllSetlistTypeOptions() {
     const rowsHtml = grp.map((p, idx) => {
       const sec = typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600);
       const t = cleanTitleStr(p.title || '(無題)');
+      const pUrl = typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(p) : String(p.url || '').trim();
+      const pVis = (/twitcasting\.tv/i.test(pUrl) && typeof window.resolveTwitCastingVisibility === 'function')
+        ? window.resolveTwitCastingVisibility(p, pUrl)
+        : 'public';
+      const pVisBadge = (pVis !== 'public' && typeof window.__getTwitCastingVisBadgeHtml === 'function')
+        ? window.__getTwitCastingVisBadgeHtml(pVis)
+        : '';
       return `<div class="flex items-center justify-between gap-2 px-2 py-1 rounded-[3px] bg-indigo-50/55 border border-indigo-200/60">` +
         `<div class="min-w-0 flex items-center gap-1.5">` +
           `<span class="shrink-0 px-1.5 py-0.2 rounded-[2px] bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold">${idx + 1}枠目</span>` +
           `<span class="shrink-0 font-mono text-[10.5px] text-slate-500">${escHtmlSafe(p.dateStr || '')}</span>` +
+          pVisBadge +
           `<span class="font-bold text-slate-800 truncate" title="${escHtmlSafe(t)}">${escHtmlSafe(t)}</span>` +
         `</div>` +
         `<span class="shrink-0 font-mono text-[10.5px] font-bold text-indigo-700">${escHtmlSafe(formatSecBrief(sec))}</span>` +
@@ -6258,6 +6734,13 @@ function clearAllSetlistTypeOptions() {
       bodyEl.appendChild(panel);
     }
   }
+
+  window.__refreshLinkedStreamsBreakdownInModal = function (streamItem) {
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!bodyEl) return;
+    bodyEl.querySelectorAll('.v215-linked-streams-panel').forEach(n => n.remove());
+    injectLinkedStreamsBreakdownIntoModal(streamItem);
+  };
 
   function attachLinkTitleHooks() {
     hookRenderStreamLinkBadge();
