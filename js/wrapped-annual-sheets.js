@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v235)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v236)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -5062,11 +5062,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v235AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v236AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v235AnnualHooked = true;
+      wrapped.__v236AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5170,7 +5170,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し (v235)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v236)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5204,12 +5204,204 @@
     const origProtoLineTo = (typeof CanvasRenderingContext2D !== 'undefined')
       ? CanvasRenderingContext2D.prototype.lineTo
       : null;
+    const origProtoArcTo = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.arcTo
+      : null;
+    const origProtoArc = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.arc
+      : null;
+    const origProtoQuadTo = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.quadraticCurveTo
+      : null;
+    const origProtoBezierTo = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.bezierCurveTo
+      : null;
     const origProtoBeginPath = (typeof CanvasRenderingContext2D !== 'undefined')
       ? CanvasRenderingContext2D.prototype.beginPath
       : null;
     const origProtoStroke = (typeof CanvasRenderingContext2D !== 'undefined')
       ? CanvasRenderingContext2D.prototype.stroke
       : null;
+    const origProtoFill = (typeof CanvasRenderingContext2D !== 'undefined')
+      ? CanvasRenderingContext2D.prototype.fill
+      : null;
+
+    // -----------------------------------------------------------------------
+    // 全キャンバス横断の省略タイトル全文復元システム
+    // (1) __calExpShared.truncateCanvasText フック
+    // (2) measureText 全文候補履歴（二分探索で「…」無し部分文字列を計測する場合や別計測用canvasにも対応・fillRectで消去しない）
+    // (3) appData 実データ辞書（文字数slice等で measureText を通らない省略も100%全文復元）
+    // -----------------------------------------------------------------------
+    const _globalTruncMap = new Map(); // truncatedStr -> { fullText, maxW }
+    const _recentMeasuredRoots = [];   // 直近に計測された全文候補リスト（末尾が最新）
+    let _lastMeasuredRootStr = '';
+    let _cachedAppDataTitles = null;
+    let _cachedAppDataSig = '';
+
+    function rememberGlobalTruncMapping(truncStr, fullStr, maxW = 0) {
+      const ts = String(truncStr || '');
+      const fs = String(fullStr || '').trim();
+      if (!ts || !fs || ts === fs || fs.length <= ts.replace(/(?:…+|‥+|\.{2,3})$/, '').length) return;
+      const prev = _globalTruncMap.get(ts);
+      _globalTruncMap.set(ts, {
+        fullText: fs,
+        maxW: Number(maxW) > 0 ? Number(maxW) : ((prev && prev.maxW) || 0)
+      });
+      if (_globalTruncMap.size > 4500) {
+        const firstKey = _globalTruncMap.keys().next().value;
+        if (firstKey !== undefined) _globalTruncMap.delete(firstKey);
+      }
+    }
+
+    function findFullFromRecentMeasuredRoots(prefix) {
+      if (!prefix || prefix.length < 2) return '';
+      for (let i = _recentMeasuredRoots.length - 1; i >= 0; i--) {
+        const cand = _recentMeasuredRoots[i];
+        if (cand.length > prefix.length && cand.startsWith(prefix)) {
+          return cand;
+        }
+      }
+      return '';
+    }
+
+    function recordMeasuredCandidateString(rawStr) {
+      const s = String(rawStr == null ? '' : rawStr);
+      if (s.length < 2) return;
+      const mEll = s.match(/(…+|‥+|\.{2,3})$/);
+      if (mEll) {
+        const prefix = s.slice(0, mEll.index);
+        if (prefix.length >= 2) {
+          const hit = findFullFromRecentMeasuredRoots(prefix);
+          if (hit) rememberGlobalTruncMapping(s, hit, 0);
+        }
+        return;
+      }
+      // 直前の全文候補の部分文字列（二分探索や1文字ずつの計測）であれば全文候補を上書きしない
+      if (_lastMeasuredRootStr && _lastMeasuredRootStr.length > s.length && _lastMeasuredRootStr.startsWith(s)) {
+        return;
+      }
+      for (let i = _recentMeasuredRoots.length - 1; i >= Math.max(0, _recentMeasuredRoots.length - 4); i--) {
+        const r = _recentMeasuredRoots[i];
+        if (r.length > s.length && r.startsWith(s)) return;
+      }
+      if (s.length >= 4) {
+        _lastMeasuredRootStr = s;
+        const existIdx = _recentMeasuredRoots.indexOf(s);
+        if (existIdx >= 0) _recentMeasuredRoots.splice(existIdx, 1);
+        _recentMeasuredRoots.push(s);
+        if (_recentMeasuredRoots.length > 500) _recentMeasuredRoots.shift();
+      }
+    }
+
+    function ensureAppDataTitleIndex() {
+      if (typeof appData !== 'object' || !appData) return [];
+      const sig = [
+        (appData.streams || []).length,
+        (appData.events || []).length,
+        (appData.fullVideos || []).length,
+        (appData.shortVideos || []).length,
+        (appData.releases || []).length,
+        (appData.youtubeVideos || []).length,
+        (appData.records || []).length,
+        (appData.setlist || []).length
+      ].join(':');
+      if (_cachedAppDataTitles && _cachedAppDataSig === sig) return _cachedAppDataTitles;
+
+      const entries = [];
+      const pushEntry = (rawTitle, y, m) => {
+        const t = cleanOneLine(rawTitle || '');
+        if (t && t.length >= 4) {
+          entries.push({ title: t, year: Number(y) || 0, month: Number(m) || 0 });
+        }
+      };
+
+      (appData.streams || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
+      (appData.events || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
+      (appData.fullVideos || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
+      (appData.shortVideos || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
+      (appData.releases || []).forEach(it => {
+        if (!it) return;
+        pushEntry(it.title, it.year, it.month);
+        if (Array.isArray(it.tracks) && it.tracks.length === 1 && it.tracks[0]) {
+          pushEntry(it.tracks[0].title, it.year, it.month);
+        }
+      });
+      (appData.youtubeVideos || []).forEach(it => {
+        if (!it) return;
+        pushEntry(it.title, it.year, it.month);
+        const ch = cleanOneLine(it.channel || '');
+        if (ch) pushEntry(`[${ch}] ${cleanOneLine(it.title || '')}`, it.year, it.month);
+      });
+      (appData.records || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
+      (appData.setlist || []).forEach(it => {
+        if (!it) return;
+        pushEntry(it.streamTitle || it.title, it.year, it.month);
+      });
+
+      _cachedAppDataSig = sig;
+      _cachedAppDataTitles = entries;
+      return entries;
+    }
+
+    function resolveFullTitleFromAppData(prefix, yearHint = 0, monthHint = 0) {
+      const entries = ensureAppDataTitleIndex();
+      if (!entries.length || !prefix) return '';
+
+      // 先頭に時刻（21:00 ）や記号（● / ★）やタグ（[雑談] ）が付いている場合も分離して照合
+      const mLead = prefix.match(/^((?:\d{1,2}:\d{2}\s+)?(?:[●・★☆✦▸▹]\s*)?(?:[\[【][^\]】]{1,12}[\]】]\s*)?)/);
+      const leadCandidates = mLead && mLead[1] ? ['', mLead[1]] : [''];
+
+      for (const lead of leadCandidates) {
+        const core = prefix.slice(lead.length);
+        if (core.length < 3) continue;
+        let bestSameYM = '';
+        let bestAny = '';
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          if (e.title.length > core.length && e.title.startsWith(core)) {
+            const fullCand = lead + e.title;
+            if (yearHint && monthHint && e.year === yearHint && e.month === monthHint) {
+              if (!bestSameYM || fullCand.length < bestSameYM.length) bestSameYM = fullCand;
+            } else if (!bestAny || fullCand.length < bestAny.length) {
+              bestAny = fullCand;
+            }
+          }
+        }
+        if (bestSameYM || bestAny) return bestSameYM || bestAny;
+      }
+      return '';
+    }
+
+    function resolveTruncatedTextInfo(drawnStr, yearHint = 0, monthHint = 0) {
+      const s = String(drawnStr || '');
+      if (!s || s.length < 3) return null;
+      if (_globalTruncMap.has(s)) {
+        const rec = _globalTruncMap.get(s);
+        if (rec && rec.fullText && rec.fullText !== s) {
+          return { fullText: rec.fullText, maxW: rec.maxW || 0 };
+        }
+      }
+      const mEll = s.match(/(…+|‥+|\.{2,3})$/);
+      if (!mEll) return null;
+      const ell = mEll[1];
+      const prefix = s.slice(0, mEll.index);
+      if (prefix.length < 2) return null;
+
+      // 1) measureText 履歴から照合
+      const hitMeasured = findFullFromRecentMeasuredRoots(prefix);
+      if (hitMeasured && hitMeasured !== s && (ell === '…' || ell === '‥' || !hitMeasured.startsWith(s))) {
+        rememberGlobalTruncMapping(s, hitMeasured, 0);
+        return { fullText: hitMeasured, maxW: 0 };
+      }
+
+      // 2) appData 辞書から照合（元々 "..." で終わる非省略タイトルは誤判定しない）
+      const hitApp = resolveFullTitleFromAppData(prefix, yearHint, monthHint);
+      if (hitApp && hitApp !== s && (ell === '…' || ell === '‥' || !hitApp.startsWith(s))) {
+        rememberGlobalTruncMapping(s, hitApp, 0);
+        return { fullText: hitApp, maxW: 0 };
+      }
+      return null;
+    }
 
     function parseDarkFromBgColor(bgStr) {
       const s = String(bgStr || '').trim().toLowerCase();
@@ -5321,6 +5513,8 @@
       const pageSuffix = pageFrac ? `(${pageFrac})` : '';
 
       return {
+        year,
+        month,
         mainTitle,
         badgeLabel,
         pageSuffix,
@@ -5434,12 +5628,12 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：下部余白を活用したタイトル自動折り返し描画 (v235)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v236)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
 
-    function parseFontSizePtFromCss(fontStr, fallbackPt = 8.5) {
+    function parseFontSizePtFromCss(fontStr, fallbackPt = 8.4) {
       const m = String(fontStr || '').match(/(\d+(?:\.\d+)?)px/i);
       return m ? Math.max(5.5, Number(m[1])) : fallbackPt;
     }
@@ -5464,21 +5658,25 @@
       return lo > 0 ? (s.slice(0, lo) + '…') : '…';
     }
 
-    function wrapTitleLinesForSpareSpace(ctx, fullText, maxW, maxLines) {
+    // 1行目と2行目以降で異なる最大幅（カレンダーセル内の時刻・タグ下スペース活用用）にも対応した禁則配慮ラッパー
+    function wrapTitleLinesVarWidth(ctx, fullText, firstLineMaxW, nextLineMaxW, maxLines) {
       const s = String(fullText || '').trim();
       if (!s) return [''];
-      if (maxLines <= 1 || maxW <= 14) return [truncateOneLineExact(ctx, s, maxW)];
-      if (measureRawWidth(ctx, s) <= maxW) return [s];
+      const w1 = Math.max(14, Number(firstLineMaxW) || 40);
+      const wN = Math.max(14, Number(nextLineMaxW) || w1);
+      if (maxLines <= 1) return [truncateOneLineExact(ctx, s, w1)];
+      if (measureRawWidth(ctx, s) <= w1) return [s];
 
       const lines = [];
       let rem = s;
       for (let li = 0; li < maxLines; li++) {
         if (!rem) break;
+        const curMaxW = li === 0 ? w1 : wN;
         if (li === maxLines - 1) {
-          lines.push(truncateOneLineExact(ctx, rem, maxW));
+          lines.push(truncateOneLineExact(ctx, rem, curMaxW));
           break;
         }
-        if (measureRawWidth(ctx, rem) <= maxW) {
+        if (measureRawWidth(ctx, rem) <= curMaxW) {
           lines.push(rem);
           break;
         }
@@ -5486,7 +5684,7 @@
         let hi = rem.length;
         while (lo < hi) {
           const mid = Math.ceil((lo + hi) / 2);
-          if (measureRawWidth(ctx, rem.slice(0, mid)) <= maxW) lo = mid;
+          if (measureRawWidth(ctx, rem.slice(0, mid)) <= curMaxW) lo = mid;
           else hi = mid - 1;
         }
         let cut = Math.max(1, lo);
@@ -5497,48 +5695,68 @@
         lines.push(rem.slice(0, cut));
         rem = rem.slice(cut).trimStart();
       }
-      return lines.length ? lines : [truncateOneLineExact(ctx, s, maxW)];
+      return lines.length ? lines : [truncateOneLineExact(ctx, s, w1)];
     }
 
-    function allocateExtraLinesRoundRobin(candidates, budgetLines, maxCapLines = 4) {
-      let remBudget = Math.max(0, Math.floor(budgetLines));
-      if (!remBudget || !candidates.length) return 0;
-      let used = 0;
-      for (let passTarget = 2; passTarget <= maxCapLines && remBudget > 0; passTarget++) {
+    // 可能な限り多くの省略タイトルがまず2段目（2行）を使えるよう優先配分し、さらに余裕があれば3〜4行目を配分
+    function allocateExtraHeightBudget(candidates, totalAvailPt, firstExtraH, nextExtraH, maxCapLines = 4) {
+      let remPt = Math.max(0, Number(totalAvailPt) || 0);
+      let usedPt = 0;
+      if (remPt < firstExtraH - 0.35 || !candidates.length) return 0;
+
+      for (let passTarget = 2; passTarget <= maxCapLines; passTarget++) {
+        const stepCost = passTarget === 2 ? firstExtraH : nextExtraH;
+        if (remPt + 0.35 < stepCost) break;
         let progressed = false;
-        for (let i = 0; i < candidates.length && remBudget > 0; i++) {
+        for (let i = 0; i < candidates.length; i++) {
           const c = candidates[i];
           if (c.neededLines >= passTarget && c.allocLines < passTarget) {
+            if (remPt + 0.35 < stepCost) break;
             c.allocLines += 1;
-            remBudget -= 1;
-            used += 1;
+            remPt -= stepCost;
+            usedPt += stepCost;
             progressed = true;
           }
         }
         if (!progressed) break;
       }
-      return used;
+      return usedPt;
     }
 
-    // 1) 「一覧（スケジュールリスト）」の各列で下に余白がある場合、省略されたタイトルを複数行に折り返して再配置
-    function reflowCalExportScheduleListColumns(cv, ctx, band, isDark, pageEndYPt) {
+    // 遅延解決：fillText 時点で未解決だった省略文字列も reflow 実行時に再照合して取りこぼしをゼロにする
+    function hydrateTruncatedFlagsForTexts(textsArr, yearHint, monthHint) {
+      (textsArr || []).forEach(t => {
+        if (!t || (t.isTruncated && t.fullText)) return;
+        const info = resolveTruncatedTextInfo(t.text, yearHint, monthHint);
+        if (info && info.fullText && info.fullText !== t.text) {
+          t.isTruncated = true;
+          t.fullText = info.fullText;
+          if (info.maxW > 0) t.truncMaxW = info.maxW;
+        }
+      });
+    }
+
+    // 1) 「一覧（スケジュールリスト）」の各列で余白を活用したタイトル2段（〜4段）折り返し再描画
+    function reflowCalExportScheduleListColumns(cv, ctx, band, isDark, pageEndYPt, yearHint, monthHint) {
       const allTexts = Array.isArray(band.allBodyTexts) ? band.allBodyTexts : [];
-      if (allTexts.length < 2 || !allTexts.some(t => t.isTruncated && t.fullText)) return;
+      if (allTexts.length < 2) return;
+      hydrateTruncatedFlagsForTexts(allTexts, yearHint, monthHint);
+      if (!allTexts.some(t => t.isTruncated && t.fullText)) return;
       if (!origProtoDrawImage || !origProtoFillRect || !origProtoFillText || !band.transform) return;
 
       const scX = band.transform.a || 1;
       const scY = band.transform.d || scX;
       const wPt = band.widthPt;
       const bodyTopPt = band.topY + band.headerHPt + 1.5;
-      const pageBotLimitPt = pageEndYPt - 10.0;
-      if (pageBotLimitPt <= bodyTopPt + 40) return;
+      const pageBotLimitPt = pageEndYPt - 5.5;
+      if (pageBotLimitPt <= bodyTopPt + 36) return;
 
       const pageBg = isDark ? '#11131f' : '#ffffff';
       const padX = Math.round(wPt * (16.0 / 841.89) * 10) / 10;
 
       // 縦の列区切り線を抽出（1〜3列）
       const rawVXs = (band.vLines || [])
-        .filter(vl => vl.x > 60 && vl.x < wPt - 60 && vl.y1 > bodyTopPt + 40 && vl.y0 < pageBotLimitPt)
+        .filter(vl => vl.x > 60 && vl.x < wPt - 60 && vl.y1 > bodyTopPt + 36 && vl.y0 < pageBotLimitPt)
         .map(vl => vl.x)
         .sort((a, b) => a - b);
       const divXs = [];
@@ -5551,12 +5769,11 @@
         const edges = [Math.max(4, padX - 4), ...divXs, wPt - Math.max(4, padX - 4)];
         for (let c = 0; c < edges.length - 1; c++) {
           columns.push({
-            left: c === 0 ? edges[c] : edges[c] + 3.0,
-            right: c === edges.length - 2 ? edges[c + 1] : edges[c + 1] - 3.0
+            left: c === 0 ? edges[c] : edges[c] + 2.5,
+            right: c === edges.length - 2 ? edges[c + 1] : edges[c + 1] - 2.5
           });
         }
       } else {
-        // 縦線がない場合は日付テキストのX位置クラスタから列を推定
         const dateXs = allTexts
           .filter(t => /^\d{1,2}\/\d{1,2}/.test(t.text.trim()))
           .map(t => t.leftEdgeX)
@@ -5569,7 +5786,7 @@
           for (let c = 0; c < colStarts.length; c++) {
             columns.push({
               left: Math.max(4, colStarts[c] - 4),
-              right: c < colStarts.length - 1 ? (colStarts[c + 1] - 8) : (wPt - Math.max(4, padX - 4))
+              right: c < colStarts.length - 1 ? (colStarts[c + 1] - 7) : (wPt - Math.max(4, padX - 4))
             });
           }
         } else {
@@ -5577,12 +5794,14 @@
         }
       }
 
+      let maxExtendedColBottomPt = 0;
+
       columns.forEach(col => {
         const colW = col.right - col.left;
         if (colW < 100) return;
 
         const colTexts = allTexts
-          .filter(t => t.leftEdgeX >= col.left - 3 && t.leftEdgeX < col.right - 4 && t.y >= bodyTopPt && t.y <= pageBotLimitPt + 6)
+          .filter(t => t.leftEdgeX >= col.left - 3 && t.leftEdgeX < col.right - 3 && t.y >= bodyTopPt && t.y <= pageBotLimitPt + 6)
           .sort((a, b) => (a.y - b.y) || (a.leftEdgeX - b.leftEdgeX));
         if (colTexts.length < 2 || !colTexts.some(t => t.isTruncated && t.fullText)) return;
 
@@ -5594,9 +5813,9 @@
           if (!s) return;
           const isDate = /^\d{1,2}\/\d{1,2}/.test(s);
           const isTime = /^\d{1,2}:\d{2}$/.test(s);
-          const fp = parseFontSizePtFromCss(t.font, 8.5);
-          const hasSiblingAtSameY = colTexts.some(o => o !== t && Math.abs(o.y - t.y) <= 2.4);
-          if (!isDate && !isTime && !t.isTruncated && !hasSiblingAtSameY && t.leftEdgeX < col.left + 44 && fp <= 7.6) {
+          const fp = parseFontSizePtFromCss(t.font, 8.4);
+          const hasSiblingAtSameY = colTexts.some(o => o !== t && Math.abs(o.y - t.y) <= 2.5);
+          if (!isDate && !isTime && !t.isTruncated && !hasSiblingAtSameY && t.leftEdgeX < col.left + 46 && fp <= 7.6) {
             holidaySubs.push(t);
           } else {
             mainTexts.push(t);
@@ -5604,7 +5823,6 @@
         });
         if (!mainTexts.length) return;
 
-        // 同一行のテキスト（日付・時刻・分類バッジ・タイトル）をY座標でグループ化
         const rows = [];
         mainTexts.forEach(t => {
           const last = rows[rows.length - 1];
@@ -5612,29 +5830,36 @@
             last.texts.push(t);
             last.midY = last.texts.reduce((a, x) => a + x.y, 0) / last.texts.length;
           } else {
-            rows.push({ texts: [t], midY: t.y, holidaySub: null, titleEntry: null, allocLines: 1, neededLines: 1, effMaxW: 0 });
+            rows.push({
+              texts: [t],
+              midY: t.y,
+              holidaySub: null,
+              titleEntry: null,
+              allocLines: 1,
+              neededLines: 1,
+              untruncateSingleLine: false,
+              effMaxW: 0
+            });
           }
         });
         if (!rows.length) return;
 
         holidaySubs.forEach(hs => {
-          let owner = null;
           for (let i = rows.length - 1; i >= 0; i--) {
-            if (rows[i].midY <= hs.y && hs.y - rows[i].midY <= 13.5) {
-              owner = rows[i];
+            if (rows[i].midY <= hs.y && hs.y - rows[i].midY <= 14.0) {
+              rows[i].holidaySub = hs;
               break;
             }
           }
-          if (owner) owner.holidaySub = hs;
         });
 
-        // この列内の日付区切り横線を取得
+        // この列内の日付区切り横線を取得（先頭行より下の区切り線のみ）
         const colHLines = [];
         (band.hLines || [])
           .filter(hl => {
             const ovLeft = Math.max(col.left, hl.x0);
             const ovRight = Math.min(col.right, hl.x1);
-            return (ovRight - ovLeft) >= colW * 0.45 && hl.y > rows[0].midY && hl.y < pageBotLimitPt;
+            return (ovRight - ovLeft) >= colW * 0.42 && hl.y > rows[0].midY + 2.0 && hl.y < pageBotLimitPt;
           })
           .sort((a, b) => a.y - b.y)
           .forEach(hl => {
@@ -5643,7 +5868,6 @@
             }
           });
 
-        // 各行のタイトル要素を特定
         rows.forEach(rw => {
           const truncHit = rw.texts.find(t => t.isTruncated && t.fullText);
           if (truncHit) {
@@ -5660,55 +5884,70 @@
           }
         });
 
-        // 同日内の行ピッチと折り返し行送りを算出
         const sameDayDeltas = [];
         for (let i = 0; i < rows.length - 1; i++) {
           const yA = rows[i].midY, yB = rows[i + 1].midY;
           const hasDiv = colHLines.some(hy => hy > yA + 1 && hy < yB - 1);
-          if (!hasDiv && (yB - yA) >= 9.0 && (yB - yA) <= 20.0) {
+          if (!hasDiv && (yB - yA) >= 9.0 && (yB - yA) <= 21.0) {
             sameDayDeltas.push(yB - yA);
           }
         }
         sameDayDeltas.sort((a, b) => a - b);
-        const sampleFontPt = parseFontSizePtFromCss((rows.find(r => r.titleEntry)?.titleEntry || mainTexts[0]).font, 8.5);
+        const sampleFontPt = parseFontSizePtFromCss((rows.find(r => r.titleEntry)?.titleEntry || mainTexts[0]).font, 8.4);
         const stdRowH = sameDayDeltas.length
           ? sameDayDeltas[Math.floor(sameDayDeltas.length / 2)]
           : Math.max(12.2, sampleFontPt * 1.55);
-        const lineAdv = Math.round(Math.max(sampleFontPt * 1.22, Math.min(stdRowH * 0.84, sampleFontPt + 2.4)) * 100) / 100;
+
+        // 2段表示時の行送りと1行目の微上シフト（既存1行スロット内の余白を活かしてより多くの行を2段化可能にする）
+        const lineAdv = Math.round(Math.max(sampleFontPt * 1.16, Math.min(stdRowH * 0.80, sampleFontPt + 1.8)) * 100) / 100;
+        const upShift = Math.round(Math.min(1.9, sampleFontPt * 0.20) * 100) / 100;
+        const firstExtraH = Math.round(Math.max(sampleFontPt * 0.88, lineAdv - upShift * 1.10) * 100) / 100;
 
         const lastRow = rows[rows.length - 1];
         const lastRowBotPt = Math.max(
-          lastRow.midY + stdRowH * 0.56,
-          lastRow.holidaySub ? (lastRow.holidaySub.y + 4.8) : 0
+          lastRow.midY + stdRowH * 0.54,
+          lastRow.holidaySub ? (lastRow.holidaySub.y + 4.6) : 0
         );
-        const sparePt = pageBotLimitPt - lastRowBotPt;
-        if (sparePt < lineAdv - 0.4) return;
+        const rawSparePt = Math.max(0, pageBotLimitPt - lastRowBotPt);
 
-        // 省略された行ごとに必要行数を計測
+        // 各省略行について：列右端までの余裕幅で1行全文が収まるか、2〜4行への折り返しが必要かを判定
         const truncCandidates = [];
+        let hasSingleLineFix = false;
         rows.forEach(rw => {
           const te = rw.titleEntry;
           if (!te || !te.isTruncated || !te.fullText) return;
           ctx.font = te.font;
-          const geomMaxW = Math.max(28, (col.right - 1.5) - te.x);
-          const effMaxW = te.truncMaxW
-            ? Math.min(geomMaxW + 1.5, te.truncMaxW)
-            : (te.truncFailW ? Math.min(geomMaxW, te.truncFailW - 0.3) : geomMaxW);
-          const probeLines = wrapTitleLinesForSpareSpace(ctx, te.fullText, effMaxW, 4);
+          const safeColMaxW = Math.max(28, (col.right - 3.5) - te.x);
+          const effMaxW = te.truncMaxW > 0
+            ? Math.max(te.truncMaxW, safeColMaxW)
+            : safeColMaxW;
+          rw.effMaxW = effMaxW;
+
+          if (measureRawWidth(ctx, te.fullText) <= effMaxW) {
+            // 残り1〜2文字等で安全幅内に1行のまま全文収まる場合は高さ消費ゼロで「…」を解消
+            rw.untruncateSingleLine = true;
+            hasSingleLineFix = true;
+            return;
+          }
+          const probeLines = wrapTitleLinesVarWidth(ctx, te.fullText, effMaxW, effMaxW, 4);
           if (probeLines.length >= 2) {
-            rw.effMaxW = effMaxW;
             rw.neededLines = probeLines.length;
             truncCandidates.push(rw);
           }
         });
-        if (!truncCandidates.length) return;
 
-        const budgetLines = Math.floor((sparePt + 0.4) / lineAdv);
-        const usedExtraLines = allocateExtraLinesRoundRobin(truncCandidates, budgetLines, 4);
-        if (usedExtraLines <= 0) return;
+        // 日付区切り線前後の余白を最大1.5ptずつ緩やかに詰めることで、余白がわずかに足りない列でも2段折り返し数を最大化
+        const numDivTransitions = colHLines.length;
+        const maxDivCompressTotal = numDivTransitions * 1.5;
+        const totalAvailBudgetPt = rawSparePt + maxDivCompressTotal;
 
-        // 列のスナップショットを退避して上から順に再配置
-        const snapTopPt = Math.max(bodyTopPt, rows[0].midY - stdRowH * 0.62);
+        const usedExtraPt = allocateExtraHeightBudget(truncCandidates, totalAvailBudgetPt, firstExtraH, lineAdv, 4);
+        if (usedExtraPt <= 0 && !hasSingleLineFix) return;
+
+        const neededCompressPt = Math.max(0, Math.min(maxDivCompressTotal, usedExtraPt - rawSparePt));
+        const compressPerDivPt = numDivTransitions > 0 ? (neededCompressPt / numDivTransitions) : 0;
+
+        const snapTopPt = Math.max(bodyTopPt, rows[0].midY - stdRowH * 0.60);
         const snapBotPt = Math.min(cv.height / scY - 1, lastRowBotPt + 1.5);
         const sx = Math.max(0, Math.floor(col.left * scX));
         const sy = Math.max(0, Math.floor(snapTopPt * scY));
@@ -5727,7 +5966,6 @@
         const actualTopPt = sy / scY;
         const actualWPt = sw / scX;
 
-        // 時刻・バッジ・タイトルの左端から日付ガター右端を算出（祝日サブテキスト保護用）
         const nonDateLeftXs = mainTexts
           .filter(t => !/^\d{1,2}\/\d{1,2}/.test(t.text.trim()))
           .map(t => (t.textAlign === 'center' ? (t.leftEdgeX - 6) : t.leftEdgeX))
@@ -5750,8 +5988,7 @@
           origProtoDrawImage.call(ctx, colSnap, pxX, pxY, pxW, pxH, pxX / scX + actualLeftPt, dstTopPt + (cT - srcTopPt), pxW / scX, pxH / scY);
         };
 
-        // 列領域を背景色でクリア
-        const clearBotPt = Math.min(cv.height / scY - 1.5, snapBotPt + usedExtraLines * lineAdv + 3.0);
+        const clearBotPt = Math.min(cv.height / scY - 1.0, snapBotPt + Math.max(0, usedExtraPt - neededCompressPt) + 3.0);
         ctx.fillStyle = pageBg;
         origProtoFillRect.call(ctx, actualLeftPt, actualTopPt, actualWPt, clearBotPt - actualTopPt);
 
@@ -5767,14 +6004,17 @@
             ? colHLines.find(hy => hy > rw.midY + 0.8 && hy < rows[i + 1].midY - 0.8)
             : null;
 
+          if (prevDiv && compressPerDivPt > 0) {
+            cumShiftPt -= compressPerDivPt * 0.5;
+          }
+
           const rTop = i === 0
             ? actualTopPt
-            : (prevDiv ? (prevDiv + 1.2) : ((rows[i - 1].midY + rw.midY) / 2));
+            : (prevDiv ? (prevDiv + 1.1) : ((rows[i - 1].midY + rw.midY) / 2));
           const rBot = i === rows.length - 1
             ? snapBotPt
-            : (nextDiv ? (nextDiv - 1.2) : ((rw.midY + rows[i + 1].midY) / 2));
+            : (nextDiv ? (nextDiv - 1.1) : ((rw.midY + rows[i + 1].midY) / 2));
 
-          // 直前行の祝日サブテキストが左ガターの下部まで伸びている場合は右レーンのみコピーして重なりを防止
           if (protectedGutterBottomSrcPt > rTop + 0.2) {
             const splitY = Math.min(rBot, protectedGutterBottomSrcPt);
             copyStripFromSnap(dateGutterRightPt, actualLeftPt + actualWPt, rTop, splitY, rTop + cumShiftPt);
@@ -5786,7 +6026,7 @@
           }
 
           if (rw.holidaySub) {
-            const holBot = Math.min(nextDiv ? (nextDiv - 1.2) : snapBotPt, rw.holidaySub.y + 4.6);
+            const holBot = Math.min(nextDiv ? (nextDiv - 1.1) : snapBotPt, rw.holidaySub.y + 4.6);
             if (holBot > rBot + 0.3) {
               copyStripFromSnap(actualLeftPt, dateGutterRightPt, rBot, holBot, rBot + cumShiftPt);
               protectedGutterBottomSrcPt = holBot;
@@ -5795,52 +6035,94 @@
             protectedGutterBottomSrcPt = -1;
           }
 
-          if (rw.allocLines >= 2 && rw.titleEntry) {
+          if (rw.untruncateSingleLine && rw.titleEntry) {
+            const te = rw.titleEntry;
+            ctx.fillStyle = pageBg;
+            origProtoFillRect.call(
+              ctx,
+              te.x - 0.8,
+              rTop + cumShiftPt,
+              Math.max(10, (actualLeftPt + actualWPt) - (te.x - 0.8)),
+              (rBot - rTop) + 0.4
+            );
+            ctx.font = te.font;
+            ctx.fillStyle = te.fillStyle || (isDark ? '#f8fafc' : '#1e293b');
+            ctx.textAlign = 'left';
+            ctx.textBaseline = te.textBaseline || 'middle';
+            origProtoFillText.call(ctx, te.fullText, te.x, te.y + cumShiftPt);
+          } else if (rw.allocLines >= 2 && rw.titleEntry) {
             const te = rw.titleEntry;
             ctx.font = te.font;
-            const wrapped = wrapTitleLinesForSpareSpace(ctx, te.fullText, rw.effMaxW, rw.allocLines);
+            const wrapped = wrapTitleLinesVarWidth(ctx, te.fullText, rw.effMaxW, rw.effMaxW, rw.allocLines);
             if (wrapped.length >= 2) {
-              const extraH = (wrapped.length - 1) * lineAdv;
+              const rowExtraH = firstExtraH + Math.max(0, wrapped.length - 2) * lineAdv;
               ctx.fillStyle = pageBg;
               origProtoFillRect.call(
                 ctx,
                 te.x - 0.8,
                 rTop + cumShiftPt,
                 Math.max(10, (actualLeftPt + actualWPt) - (te.x - 0.8)),
-                (rBot - rTop) + extraH + 0.6
+                (rBot - rTop) + rowExtraH + 0.8
               );
 
               ctx.font = te.font;
               ctx.fillStyle = te.fillStyle || (isDark ? '#f8fafc' : '#1e293b');
               ctx.textAlign = 'left';
               ctx.textBaseline = te.textBaseline || 'middle';
+              const firstLineY = te.y + cumShiftPt - upShift;
               wrapped.forEach((lnStr, li) => {
-                origProtoFillText.call(ctx, lnStr, te.x, te.y + cumShiftPt + li * lineAdv);
+                origProtoFillText.call(ctx, lnStr, te.x, firstLineY + li * lineAdv);
               });
-              cumShiftPt += extraH;
+              cumShiftPt += rowExtraH;
             }
           }
 
           if (nextDiv) {
-            copyStripFromSnap(actualLeftPt, actualLeftPt + actualWPt, nextDiv - 1.2, nextDiv + 1.2, (nextDiv - 1.2) + cumShiftPt);
+            if (compressPerDivPt > 0) {
+              cumShiftPt -= compressPerDivPt * 0.5;
+            }
+            copyStripFromSnap(actualLeftPt, actualLeftPt + actualWPt, nextDiv - 1.1, nextDiv + 1.1, (nextDiv - 1.1) + cumShiftPt);
           }
         }
+
+        maxExtendedColBottomPt = Math.max(maxExtendedColBottomPt, snapBotPt + cumShiftPt);
       });
+
+      // 折り返しによって列の下端が元の縦区切り線下端より少し伸びた場合、縦区切り線も自然な長さまで延長
+      if (divXs.length >= 1 && maxExtendedColBottomPt > bodyTopPt + 40 && origProtoBeginPath && origProtoMoveTo && origProtoLineTo && origProtoStroke) {
+        const pal = getPalette(isDark);
+        ctx.save();
+        ctx.strokeStyle = pal.colDivider || pal.headerBorder || (isDark ? '#241f3b' : '#e5e3ef');
+        ctx.lineWidth = 0.75;
+        ctx.setLineDash([]);
+        divXs.forEach(vx => {
+          const origMaxY = Math.max(bodyTopPt, ...(band.vLines || []).filter(vl => Math.abs(vl.x - vx) < 4).map(vl => vl.y1));
+          if (maxExtendedColBottomPt > origMaxY + 1) {
+            origProtoBeginPath.call(ctx);
+            origProtoMoveTo.call(ctx, vx, origMaxY - 0.5);
+            origProtoLineTo.call(ctx, vx, Math.min(pageEndYPt - 4.5, maxExtendedColBottomPt));
+            origProtoStroke.call(ctx);
+          }
+        });
+        ctx.restore();
+      }
     }
 
-    // 2) 「カレンダー（月間7列グリッド）」の各日付セルで下に余白がある場合、省略されたタイトルをセル内で折り返して表示
-    function reflowCalExportGridCells(cv, ctx, band, isDark, pageEndYPt) {
+    // 2) 「カレンダー（月間7列グリッド）」の各日付セルで余白を活用したタイトル2段（〜4段）折り返し再描画
+    function reflowCalExportGridCells(cv, ctx, band, isDark, pageEndYPt, yearHint, monthHint) {
       const allTexts = Array.isArray(band.allBodyTexts) ? band.allBodyTexts : [];
-      if (allTexts.length < 7 || !allTexts.some(t => t.isTruncated && t.fullText)) return;
+      if (allTexts.length < 7) return;
+      hydrateTruncatedFlagsForTexts(allTexts, yearHint, monthHint);
+      if (!allTexts.some(t => t.isTruncated && t.fullText)) return;
       if (!origProtoDrawImage || !origProtoFillRect || !origProtoFillText || !band.transform) return;
 
       const scX = band.transform.a || 1;
       const scY = band.transform.d || scX;
       const bodyTopPt = band.topY + band.headerHPt;
 
-      // 7曜日の列見出しから正確な7列X座標を特定
+      // 7曜日の列見出しから7列のX座標を特定
       const dowTexts = allTexts
-        .filter(t => t.y >= bodyTopPt && t.y <= bodyTopPt + 46 && /^(?:[日月火水木金土]|SUN|MON|TUE|WED|THU|FRI|SAT)$/i.test(t.text.trim()))
+        .filter(t => t.y >= bodyTopPt - 2 && t.y <= bodyTopPt + 58 && /^(?:[(（]?[日月火水木金土](?:曜日|曜)?[)）]?|SUN|MON|TUE|WED|THU|FRI|SAT)$/i.test(t.text.trim()))
         .map(t => ({ cx: t.leftEdgeX + t.width / 2, y: t.y }))
         .sort((a, b) => a.cx - b.cx);
 
@@ -5852,58 +6134,101 @@
       });
       if (dowCenters.length !== 7) return;
 
-      const colW = (dowCenters[6].cx - dowCenters[0].cx) / 6;
+      let colW = (dowCenters[6].cx - dowCenters[0].cx) / 6;
       if (colW < 55) return;
-      const gridLeftPt = dowCenters[0].cx - colW / 2;
+      let gridLeftPt = dowCenters[0].cx - colW / 2;
       const dowHeaderMaxY = Math.max(...dowCenters.map(d => d.y));
 
-      // 週ごとの行境界Y座標を収集（セル矩形 & 横グリッド線）
+      // セル矩形が捕捉できている場合はその実座標で gridLeftPt と colW を精密補正
+      const matchingCellRects = (band.rects || []).filter(r =>
+        r.y >= dowHeaderMaxY - 3 && r.y <= pageEndYPt && Math.abs(r.w - colW) <= 10 && r.h >= 30
+      );
+      if (matchingCellRects.length >= 7) {
+        const minCellX = Math.min(...matchingCellRects.map(r => r.x));
+        const medCellW = matchingCellRects.map(r => r.w).sort((a, b) => a - b)[Math.floor(matchingCellRects.length / 2)];
+        if (Math.abs(minCellX - gridLeftPt) <= 12) {
+          gridLeftPt = minCellX;
+          colW = medCellW;
+        }
+      }
+
+      // 週ごとの行境界Y座標を収集（1: パス/矩形境界、2: 横グリッド線、3: 日付番号テキストYクラスタからのフォールバック）
       const candRowYs = [];
+      matchingCellRects.forEach(r => {
+        candRowYs.push(r.y, r.y + r.h);
+      });
       (band.rects || []).forEach(r => {
-        if (r.y >= dowHeaderMaxY - 2 && r.y <= pageEndYPt) {
-          if (Math.abs(r.w - colW) <= 8 && r.h >= 34) {
-            candRowYs.push(r.y, r.y + r.h);
-          } else if (r.w >= colW * 6.2 && r.h >= 120) {
-            candRowYs.push(r.y, r.y + r.h);
-          }
+        if (r.y >= dowHeaderMaxY - 3 && r.y <= pageEndYPt && r.w >= colW * 6.0 && r.h >= 110) {
+          candRowYs.push(r.y, r.y + r.h);
         }
       });
       (band.hLines || []).forEach(hl => {
-        if ((hl.x1 - hl.x0) >= colW * 6.1 && hl.y >= dowHeaderMaxY + 1 && hl.y <= pageEndYPt) {
+        if ((hl.x1 - hl.x0) >= colW * 5.8 && hl.y >= dowHeaderMaxY + 1 && hl.y <= pageEndYPt) {
           candRowYs.push(hl.y);
         }
       });
       candRowYs.sort((a, b) => a - b);
-      const rowYs = [];
+      let rowYs = [];
       candRowYs.forEach(ry => {
         if (!rowYs.length || ry - rowYs[rowYs.length - 1] > 24) {
           rowYs.push(ry);
         }
       });
+
+      // フォールバック：日付番号（1〜31）のY座標クラスタから週境界を算出
+      if (rowYs.length < 4) {
+        const dayNumYs = allTexts
+          .filter(t => t.y > dowHeaderMaxY + 2 && t.y < pageEndYPt - 15 && /^(?:[1-9]|[12]\d|3[01])日?$/.test(t.text.trim()))
+          .map(t => t.y)
+          .sort((a, b) => a - b);
+        const weekHeaderYs = [];
+        dayNumYs.forEach(dy => {
+          if (!weekHeaderYs.length || dy - weekHeaderYs[weekHeaderYs.length - 1] > 28) {
+            weekHeaderYs.push(dy);
+          }
+        });
+        if (weekHeaderYs.length >= 4) {
+          const weekPitch = (weekHeaderYs[weekHeaderYs.length - 1] - weekHeaderYs[0]) / (weekHeaderYs.length - 1);
+          const topOffset = Math.min(14, Math.max(6, weekHeaderYs[0] - (dowHeaderMaxY + 6)));
+          rowYs = weekHeaderYs.map(wy => wy - topOffset);
+          rowYs.push(Math.min(pageEndYPt - 5, rowYs[rowYs.length - 1] + weekPitch));
+        }
+      }
       if (rowYs.length < 4) return;
 
       const defaultCellBg = isDark ? '#11131f' : '#ffffff';
 
-      function sampleSolidRegionCss(leftPt, rightPt, topPt, botPt) {
+      // Lightモードでは上位明度ピクセル、Darkモードでは下位明度ピクセルを採用することで文字インクや微細罫線を除外して正確な背景色を抽出
+      function sampleCleanBackgroundCss(leftPt, rightPt, topPt, botPt, fallbackCss) {
         try {
           const pxL = Math.max(0, Math.round(leftPt * scX));
           const pxR = Math.min(cv.width, Math.round(rightPt * scX));
           const pxT = Math.max(0, Math.round(topPt * scY));
           const pxB = Math.min(cv.height, Math.round(botPt * scY));
-          if (pxR - pxL < 6 || pxB - pxT < 3) return defaultCellBg;
-          const midY = Math.floor((pxT + pxB) / 2);
-          const data = ctx.getImageData(pxL + 2, midY, Math.min(24, pxR - pxL - 4), 1).data;
-          let rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            rMin = Math.min(rMin, data[i]); rMax = Math.max(rMax, data[i]);
-            gMin = Math.min(gMin, data[i + 1]); gMax = Math.max(gMax, data[i + 1]);
-            bMin = Math.min(bMin, data[i + 2]); bMax = Math.max(bMax, data[i + 2]);
+          const wPx = pxR - pxL;
+          const hPx = pxB - pxT;
+          if (wPx < 4 || hPx < 2) return fallbackCss;
+
+          const samples = [];
+          const stepY = Math.max(1, Math.floor(hPx / 4));
+          const stepX = Math.max(1, Math.floor(wPx / 8));
+          const img = ctx.getImageData(pxL, pxT, wPx, hPx).data;
+          for (let y = 0; y < hPx; y += stepY) {
+            for (let x = 0; x < wPx; x += stepX) {
+              const idx = (y * wPx + x) * 4;
+              const r = img[idx], g = img[idx + 1], b = img[idx + 2];
+              samples.push({ r, g, b, lum: r + g + b });
+            }
           }
-          // ハッチングや画像がある場合は均一色ではないので null を返して安全にスキップ
-          if ((rMax - rMin) > 10 || (gMax - gMin) > 10 || (bMax - bMin) > 10) return null;
-          return `rgb(${data[0]}, ${data[1]}, ${data[2]})`;
+          if (!samples.length) return fallbackCss;
+          samples.sort((a, b) => a.lum - b.lum);
+          const pickIdx = isDark
+            ? Math.min(samples.length - 1, Math.floor(samples.length * 0.15))
+            : Math.max(0, Math.floor(samples.length * 0.85));
+          const p = samples[pickIdx];
+          return `rgb(${p.r}, ${p.g}, ${p.b})`;
         } catch (e) {
-          return defaultCellBg;
+          return fallbackCss;
         }
       }
 
@@ -5911,39 +6236,48 @@
         const cTop = rowYs[r];
         const cBot = rowYs[r + 1];
         const cellH = cBot - cTop;
-        if (cellH < 36) continue;
+        if (cellH < 34) continue;
 
         for (let c = 0; c < 7; c++) {
           const cLeft = gridLeftPt + c * colW;
           const cRight = cLeft + colW;
 
           const cellTexts = allTexts
-            .filter(t => t.leftEdgeX >= cLeft - 0.5 && t.leftEdgeX < cRight - 1.5 && t.y > cTop + 0.5 && t.y < cBot - 0.5)
+            .filter(t => t.leftEdgeX >= cLeft - 0.8 && t.leftEdgeX < cRight - 1.2 && t.y > cTop + 0.5 && t.y < cBot - 0.5)
             .sort((a, b) => (a.y - b.y) || (a.leftEdgeX - b.leftEdgeX));
 
           if (!cellTexts.length || !cellTexts.some(t => t.isTruncated && t.fullText)) continue;
-          // 「+他N件」等のオーバーフロー表示があるセルは既に満杯なので対象外
           if (cellTexts.some(t => /^(?:\+\s*他\s*\d+|ほか\s*\d+|\+\s*\d+\s*件)/.test(t.text.trim()))) continue;
 
-          // 日付番号（セル最上部）とセル内サムネイル画像の範囲を保護
+          // 日付番号・祝日ラベルおよびセル内サムネイル画像の下端より下にあるテキスト行のみを安全に折り返し対象とする
           let itemsStartTopPt = cTop + 2.0;
-          const dayNumEntry = cellTexts.find(t => t.y <= cTop + 20 && /^\d{1,2}日?$/.test(t.text.trim()));
+          const dayNumEntry = cellTexts.find(t => t.y <= cTop + 22 && /^(?:[1-9]|[12]\d|3[01])日?$/.test(t.text.trim()));
           if (dayNumEntry) {
-            const headerLineTexts = cellTexts.filter(t => Math.abs(t.y - dayNumEntry.y) <= 3.0 && !t.isTruncated);
+            const headerLineTexts = cellTexts.filter(t => Math.abs(t.y - dayNumEntry.y) <= 3.2 && !t.isTruncated);
             const maxHdrY = Math.max(...headerLineTexts.map(t => t.y));
-            itemsStartTopPt = Math.max(itemsStartTopPt, maxHdrY + 5.8);
+            itemsStartTopPt = Math.max(itemsStartTopPt, maxHdrY + 5.6);
+
+            // 日付番号直下に単独の小さな祝日名行がある場合も保護
+            const subHol = cellTexts.find(t =>
+              !t.isTruncated &&
+              t.y > maxHdrY + 2.5 &&
+              t.y <= maxHdrY + 10.5 &&
+              t.text.trim().length <= 7 &&
+              parseFontSizePtFromCss(t.font, 7.2) <= 6.8 &&
+              !cellTexts.some(o => o !== t && Math.abs(o.y - t.y) <= 2.4) &&
+              /(?:日|分|節|休日|振替)/.test(t.text)
+            );
+            if (subHol) {
+              itemsStartTopPt = Math.max(itemsStartTopPt, subHol.y + 5.0);
+            }
           }
 
-          let cellBottomLimitPt = cBot - 2.4;
+          const cellBottomLimitPt = cBot - 2.2;
           (band.images || []).forEach(im => {
             const ovX = Math.min(cRight, im.x + im.w) - Math.max(cLeft, im.x);
             const ovY = Math.min(cBot, im.y + im.h) - Math.max(cTop, im.y);
             if (ovX > 4 && ovY > 4) {
-              if (im.y + im.h <= cTop + cellH * 0.68) {
-                itemsStartTopPt = Math.max(itemsStartTopPt, im.y + im.h + 1.6);
-              } else {
-                cellBottomLimitPt = Math.min(cellBottomLimitPt, im.y - 1.6);
-              }
+              itemsStartTopPt = Math.max(itemsStartTopPt, im.y + im.h + 1.8);
             }
           });
 
@@ -5957,7 +6291,17 @@
               last.texts.push(t);
               last.midY = last.texts.reduce((a, x) => a + x.y, 0) / last.texts.length;
             } else {
-              rows.push({ texts: [t], midY: t.y, titleEntry: null, allocLines: 1, neededLines: 1, effMaxW: 0 });
+              rows.push({
+                texts: [t],
+                midY: t.y,
+                titleEntry: null,
+                allocLines: 1,
+                neededLines: 1,
+                untruncateSingleLine: false,
+                wLine1: 0,
+                wLine2: 0,
+                line2X: 0
+              });
             }
           });
           if (!rows.length) continue;
@@ -5976,46 +6320,67 @@
           const rowDeltas = [];
           for (let i = 0; i < rows.length - 1; i++) {
             const d = rows[i + 1].midY - rows[i].midY;
-            if (d >= 7.5 && d <= 22.0) rowDeltas.push(d);
+            if (d >= 7.2 && d <= 24.0) rowDeltas.push(d);
           }
           rowDeltas.sort((a, b) => a - b);
           const stdRowH = rowDeltas.length
             ? rowDeltas[Math.floor(rowDeltas.length / 2)]
-            : Math.max(10.5, sampleFp * 1.52);
-          const lineAdv = Math.round(Math.max(sampleFp * 1.18, Math.min(stdRowH * 0.84, sampleFp + 2.0)) * 100) / 100;
+            : Math.max(10.5, sampleFp * 1.50);
+          const lineAdv = Math.round(Math.max(sampleFp * 1.15, Math.min(stdRowH * 0.82, sampleFp + 1.6)) * 100) / 100;
+          const upShift = Math.round(Math.min(1.0, sampleFp * 0.14) * 100) / 100;
+          const firstExtraH = Math.round(Math.max(sampleFp * 0.88, lineAdv - upShift) * 100) / 100;
 
-          const lastItemBotPt = rows[rows.length - 1].midY + stdRowH * 0.54;
-          const sparePt = cellBottomLimitPt - lastItemBotPt;
-          if (sparePt < lineAdv - 0.3) continue;
-
-          const cellBgCss = sampleSolidRegionCss(cLeft + 3.0, cRight - 3.0, lastItemBotPt + 1.0, cellBottomLimitPt);
-          if (!cellBgCss) continue;
+          const lastItemBotPt = rows[rows.length - 1].midY + stdRowH * 0.52;
+          const sparePt = Math.max(0, cellBottomLimitPt - lastItemBotPt);
 
           const truncCandidates = [];
+          let hasSingleLineFix = false;
           rows.forEach(rw => {
             const te = rw.titleEntry;
             if (!te || !te.isTruncated || !te.fullText) return;
             ctx.font = te.font;
-            const geomMaxW = Math.max(20, (cRight - 2.6) - te.x);
-            const effMaxW = te.truncMaxW
-              ? Math.min(geomMaxW + 1.2, te.truncMaxW)
-              : (te.truncFailW ? Math.min(geomMaxW, te.truncFailW - 0.3) : geomMaxW);
-            const probeLines = wrapTitleLinesForSpareSpace(ctx, te.fullText, effMaxW, 4);
+
+            const rightTextLimitX = cRight - 2.6;
+            const wLine1 = Math.max(16, rightTextLimitX - te.x);
+            // 2行目以降は時刻やタグの下のスペースも使えるようセル内左端（左アクセントバーの内側）から開始
+            const minRowTextX = Math.min(...rw.texts.map(t =>
+              t.textAlign === 'center' ? Math.max(cLeft + 4.8, t.leftEdgeX - 3.2) : t.leftEdgeX
+            ));
+            const line2X = rw.texts.length >= 2
+              ? Math.max(cLeft + 5.0, Math.min(te.x, minRowTextX))
+              : te.x;
+            const wLine2 = Math.max(wLine1, rightTextLimitX - line2X);
+
+            rw.wLine1 = wLine1;
+            rw.wLine2 = wLine2;
+            rw.line2X = line2X;
+
+            if (measureRawWidth(ctx, te.fullText) <= wLine1) {
+              rw.untruncateSingleLine = true;
+              hasSingleLineFix = true;
+              return;
+            }
+            const probeLines = wrapTitleLinesVarWidth(ctx, te.fullText, wLine1, wLine2, 4);
             if (probeLines.length >= 2) {
-              rw.effMaxW = effMaxW;
               rw.neededLines = probeLines.length;
               truncCandidates.push(rw);
             }
           });
-          if (!truncCandidates.length) continue;
 
-          const budgetLines = Math.floor((sparePt + 0.3) / lineAdv);
-          const usedExtraLines = allocateExtraLinesRoundRobin(truncCandidates, budgetLines, 4);
-          if (usedExtraLines <= 0) continue;
+          const usedExtraPt = allocateExtraHeightBudget(truncCandidates, sparePt, firstExtraH, lineAdv, 4);
+          if (usedExtraPt <= 0 && !hasSingleLineFix) continue;
 
-          const snapLeftPt = cLeft + 1.2;
-          const snapRightPt = cRight - 1.2;
-          const snapTopPt = Math.max(itemsStartTopPt - 0.5, rows[0].midY - stdRowH * 0.56);
+          const cellBgCss = sampleCleanBackgroundCss(
+            cLeft + 4.0,
+            cRight - 4.0,
+            Math.min(cellBottomLimitPt - 2.0, lastItemBotPt + 1.2),
+            cellBottomLimitPt,
+            defaultCellBg
+          );
+
+          const snapLeftPt = cLeft + 1.1;
+          const snapRightPt = cRight - 1.1;
+          const snapTopPt = Math.max(itemsStartTopPt - 0.4, rows[0].midY - stdRowH * 0.55);
           const snapBotPt = Math.min(cellBottomLimitPt, lastItemBotPt + 0.8);
 
           const sx = Math.max(0, Math.floor(snapLeftPt * scX));
@@ -6035,28 +6400,54 @@
           const actTPt = sy / scY;
           const actWPt = sw / scX;
 
-          const copyCellSlice = (srcTopPt, srcBotPt, dstTopPt, dstHPtOpt) => {
-            const cT = Math.max(actTPt, srcTopPt);
-            const cB = Math.min(actTPt + shPx / scY, srcBotPt);
-            if (cB - cT <= 0.25) return;
-            const py = Math.max(0, Math.round((cT - actTPt) * scY));
-            const ph = Math.min(shPx - py, Math.max(1, Math.round((cB - cT) * scY)));
-            const outH = dstHPtOpt !== undefined ? dstHPtOpt : (ph / scY);
-            origProtoDrawImage.call(ctx, cellSnap, 0, py, sw, ph, actLPt, dstTopPt, actWPt, outH);
-          };
-
-          const sampleRowBgAtTitle = (te, rTopPt, rBotPt) => {
+          // 退避済みのスナップショット上から各アイテムチップの正確な内部背景色を抽出
+          const sampleRowChipBgFromSnap = (te, midYPt) => {
             try {
-              const probeX = Math.max(0, Math.min(sw - 1, Math.round((te.x + 2.0 - actLPt) * scX)));
-              const probeY = Math.max(0, Math.min(shPx - 1, Math.round((rTopPt + 1.1 - actTPt) * scY)));
-              const p = sCtx.getImageData(probeX, probeY, 1, 1).data;
-              return `rgb(${p[0]}, ${p[1]}, ${p[2]})`;
+              const relL = Math.max(0, Math.round((te.x - actLPt) * scX));
+              const relR = Math.min(sw, Math.round((actWPt - 2.4) * scX));
+              const relT = Math.max(0, Math.round((midYPt - 2.4 - actTPt) * scY));
+              const relB = Math.min(shPx, Math.round((midYPt + 2.4 - actTPt) * scY));
+              const rwPx = relR - relL, rhPx = relB - relT;
+              if (rwPx < 4 || rhPx < 2) return cellBgCss;
+              const d = sCtx.getImageData(relL, relT, rwPx, rhPx).data;
+              const samples = [];
+              for (let p = 0; p < d.length; p += 16) {
+                samples.push({ r: d[p], g: d[p + 1], b: d[p + 2], lum: d[p] + d[p + 1] + d[p + 2] });
+              }
+              if (!samples.length) return cellBgCss;
+              samples.sort((a, b) => a.lum - b.lum);
+              const pick = isDark
+                ? samples[Math.min(samples.length - 1, Math.floor(samples.length * 0.12))]
+                : samples[Math.max(0, Math.floor(samples.length * 0.88))];
+              return `rgb(${pick.r}, ${pick.g}, ${pick.b})`;
             } catch (e) {
               return cellBgCss;
             }
           };
 
-          // セル内のアイテム領域をセル背景色でクリア
+          const copySnapRect = (srcLeftPt, srcRightPt, srcTopPt, srcBotPt, dstLeftPt, dstTopPt, dstWPtOpt, dstHPtOpt) => {
+            const cL = Math.max(actLPt, srcLeftPt);
+            const cR = Math.min(actLPt + actWPt, srcRightPt);
+            const cT = Math.max(actTPt, srcTopPt);
+            const cB = Math.min(actTPt + shPx / scY, srcBotPt);
+            if (cR - cL <= 0.25 || cB - cT <= 0.25) return;
+            const pxX = Math.max(0, Math.round((cL - actLPt) * scX));
+            const pxY = Math.max(0, Math.round((cT - actTPt) * scY));
+            const pxW = Math.min(sw - pxX, Math.max(1, Math.round((cR - cL) * scX)));
+            const pxH = Math.min(shPx - pxY, Math.max(1, Math.round((cB - cT) * scY)));
+            origProtoDrawImage.call(
+              ctx,
+              cellSnap,
+              pxX, pxY, pxW, pxH,
+              dstLeftPt !== undefined ? dstLeftPt : cL,
+              dstTopPt,
+              dstWPtOpt !== undefined ? dstWPtOpt : (pxW / scX),
+              dstHPtOpt !== undefined ? dstHPtOpt : (pxH / scY)
+            );
+          };
+
+          const rowChipBgs = rows.map(rw => rw.titleEntry ? sampleRowChipBgFromSnap(rw.titleEntry, rw.midY) : cellBgCss);
+
           ctx.fillStyle = cellBgCss;
           origProtoFillRect.call(ctx, actLPt, actTPt, actWPt, Math.max(10, cellBottomLimitPt - actTPt));
 
@@ -6066,44 +6457,77 @@
             const rTop = i === 0 ? actTPt : ((rows[i - 1].midY + rw.midY) / 2);
             const rBot = i === rows.length - 1 ? snapBotPt : ((rw.midY + rows[i + 1].midY) / 2);
             const sliceH = rBot - rTop;
+            const rowChipBg = rowChipBgs[i];
+            const clearRightPt = Math.max((rw.titleEntry ? rw.titleEntry.x : actLPt) + 10, (actLPt + actWPt) - 1.5);
+
+            if (rw.untruncateSingleLine && rw.titleEntry) {
+              const te = rw.titleEntry;
+              copySnapRect(actLPt, actLPt + actWPt, rTop, rBot, actLPt, rTop + cumShiftPt);
+              ctx.fillStyle = rowChipBg;
+              origProtoFillRect.call(ctx, te.x - 0.5, rTop + 1.0 + cumShiftPt, clearRightPt - (te.x - 0.5), Math.max(5, sliceH - 2.0));
+              ctx.font = te.font;
+              ctx.fillStyle = te.fillStyle || (isDark ? '#f8fafc' : '#1e293b');
+              ctx.textAlign = 'left';
+              ctx.textBaseline = te.textBaseline || 'middle';
+              origProtoFillText.call(ctx, te.fullText, te.x, te.y + cumShiftPt);
+              continue;
+            }
 
             if (rw.allocLines >= 2 && rw.titleEntry) {
               const te = rw.titleEntry;
               ctx.font = te.font;
-              const wrapped = wrapTitleLinesForSpareSpace(ctx, te.fullText, rw.effMaxW, rw.allocLines);
+              const wrapped = wrapTitleLinesVarWidth(ctx, te.fullText, rw.wLine1, rw.wLine2, rw.allocLines);
               if (wrapped.length >= 2) {
-                const extraH = (wrapped.length - 1) * lineAdv;
-                const rowChipBg = sampleRowBgAtTitle(te, rTop, rBot);
+                const rowExtraH = firstExtraH + Math.max(0, wrapped.length - 2) * lineAdv;
                 const capBotH = Math.min(2.0, sliceH * 0.22);
+                const innerLeftPt = Math.max(actLPt + 3.6, rw.line2X - 0.8);
 
-                // 9スライス縦拡張（背景ピル・左アクセントバー・角丸下端を維持したまま行高を拡張）
-                copyCellSlice(rTop, rBot - capBotH, rTop + cumShiftPt);
-                copyCellSlice(rBot - capBotH - 0.6, rBot - capBotH, (rBot - capBotH) + cumShiftPt, extraH + 0.3);
-                copyCellSlice(rBot - capBotH, rBot, (rBot - capBotH) + cumShiftPt + extraH);
+                // 1) 上段（時刻・分類ピル・上角丸枠）は1:1等倍でそのままコピー（ピルが縦伸びしない）
+                copySnapRect(actLPt, actLPt + actWPt, rTop, rBot - capBotH, actLPt, rTop + cumShiftPt);
 
-                const clearRightPt = Math.max(te.x + 12, (actLPt + actWPt) - 1.6);
+                // 2) 追加された2段目領域：左端アクセントバー＆右端枠線のみ中心から縦延長し、内部はチップ背景色で均一塗り
+                const midBandTop = Math.max(rTop + 1.5, rw.midY - 1.0);
+                const midBandBot = Math.min(rBot - capBotH, rw.midY + 1.0);
+                copySnapRect(actLPt, innerLeftPt, midBandTop, midBandBot, actLPt, (rBot - capBotH) + cumShiftPt - 0.2, innerLeftPt - actLPt, rowExtraH + 0.5);
+                copySnapRect(clearRightPt, actLPt + actWPt, midBandTop, midBandBot, clearRightPt, (rBot - capBotH) + cumShiftPt - 0.2, (actLPt + actWPt) - clearRightPt, rowExtraH + 0.5);
+
+                ctx.fillStyle = rowChipBg;
+                origProtoFillRect.call(
+                  ctx,
+                  innerLeftPt,
+                  (rBot - capBotH) + cumShiftPt - 0.3,
+                  Math.max(8, clearRightPt - innerLeftPt),
+                  rowExtraH + 0.7
+                );
+
+                // 3) 下端キャップ（下角丸枠＋行間余白）を1:1等倍でコピー
+                copySnapRect(actLPt, actLPt + actWPt, rBot - capBotH, rBot, actLPt, (rBot - capBotH) + cumShiftPt + rowExtraH);
+
+                // 4) 1行目の旧省略タイトル領域のみチップ背景色でクリアし、1行目〜N行目をシャープに描画
                 ctx.fillStyle = rowChipBg;
                 origProtoFillRect.call(
                   ctx,
                   te.x - 0.5,
-                  rTop + 1.0 + cumShiftPt,
-                  clearRightPt - (te.x - 0.5),
-                  Math.max(6, sliceH + extraH - 2.2)
+                  rTop + 1.1 + cumShiftPt,
+                  Math.max(8, clearRightPt - (te.x - 0.5)),
+                  Math.max(5, sliceH - capBotH - 1.0)
                 );
 
                 ctx.font = te.font;
                 ctx.fillStyle = te.fillStyle || (isDark ? '#f8fafc' : '#1e293b');
                 ctx.textAlign = 'left';
                 ctx.textBaseline = te.textBaseline || 'middle';
+                const firstLineY = te.y + cumShiftPt - upShift;
                 wrapped.forEach((lnStr, li) => {
-                  origProtoFillText.call(ctx, lnStr, te.x, te.y + cumShiftPt + li * lineAdv);
+                  const drawX = li === 0 ? te.x : rw.line2X;
+                  origProtoFillText.call(ctx, lnStr, drawX, firstLineY + li * lineAdv);
                 });
 
-                cumShiftPt += extraH;
+                cumShiftPt += rowExtraH;
                 continue;
               }
             }
-            copyCellSlice(rTop, rBot, rTop + cumShiftPt);
+            copySnapRect(actLPt, actLPt + actWPt, rTop, rBot, actLPt, rTop + cumShiftPt);
           }
         }
       }
@@ -6237,22 +6661,36 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v233TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v236TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
+          const fullS = String(text == null ? '' : text);
           const out = origShTrunc.apply(this, arguments);
-          try {
-            const cv = ctx && ctx.canvas;
-            const fullS = String(text == null ? '' : text);
-            if (cv && isTargetCalExportCanvas(cv) && out && out !== fullS && String(out).endsWith('…')) {
-              if (!cv.__calExpTruncMap) cv.__calExpTruncMap = new Map();
-              cv.__calExpTruncMap.set(String(out), { fullText: fullS, maxW: Number(maxW) || 0, failW: 0 });
-            }
-          } catch (e) {}
+          if (out && out !== fullS) {
+            rememberGlobalTruncMapping(String(out), fullS, Number(maxW) || 0);
+          }
           return out;
         };
-        wrappedShTrunc.__v233TruncTracked = true;
+        wrappedShTrunc.__v236TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
+      }
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v236RectTracked) {
+        const origSharpRect = sh.drawSharpRoundedRect;
+        const wrappedSharpRect = function (ctx, x, y, w, h, r) {
+          try {
+            const cv = ctx && ctx.canvas;
+            if (cv && !window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
+              const nw = Number(w) || 0, nh = Number(h) || 0, ny = Number(y) || 0;
+              const b = getActiveCalBandForY(cv, ny);
+              if (b && nw >= 42 && nh >= 28 && b.rects.length < 220) {
+                b.rects.push({ x: Number(x) || 0, y: ny, w: nw, h: nh });
+              }
+            }
+          } catch (e) {}
+          return origSharpRect.apply(this, arguments);
+        };
+        wrappedSharpRect.__v236RectTracked = true;
+        sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
         const origGetHeading = sh.getEffectiveHeadingText;
@@ -6282,7 +6720,9 @@
         return 'SKIP_TREND';
       }
 
-      const bodySample = band.bodyTexts || [];
+      const bodySample = (Array.isArray(band.allBodyTexts) && band.allBodyTexts.length)
+        ? band.allBodyTexts.slice(0, 80)
+        : (band.bodyTexts || []);
       const bodyJoined = bodySample.map(t => t.text).join(' ');
       if (/配信回数/.test(bodyJoined) && /総配信時間/.test(bodyJoined)) {
         return 'SKIP_TREND';
@@ -6290,7 +6730,7 @@
 
       const dowXs = new Set();
       bodySample.forEach(t => {
-        if (t.y <= band.topY + band.headerHPt + 48 && /^(?:[日月火水木金土]|SUN|MON|TUE|WED|THU|FRI|SAT)$/i.test(t.text.trim())) {
+        if (t.y <= band.topY + band.headerHPt + 58 && /^(?:[(（]?[日月火水木金土](?:曜日|曜)?[)）]?|SUN|MON|TUE|WED|THU|FRI|SAT)$/i.test(t.text.trim())) {
           dowXs.add(Math.round(t.x / 18));
         }
       });
@@ -6308,11 +6748,16 @@
       return 'カレンダー';
     }
 
-    function flushPendingCalExportHeaders(cv) {
+    // 2フェーズフラッシュ：非同期 await を挟む描画でもヘッダー整形(headerCleaned)と本文折り返し(bodyReflowed)が両方確実に実行される
+    function flushPendingCalExportHeaders(cv, allowBodyReflow = true) {
       if (!cv || cv.__calExpFlushingNow) return;
+      if (cv.__calExpBodyReflowTimer && allowBodyReflow) {
+        clearTimeout(cv.__calExpBodyReflowTimer);
+        cv.__calExpBodyReflowTimer = null;
+      }
       if (!Array.isArray(cv.__calExpPendingHeaders) || !cv.__calExpPendingHeaders.length) return;
       const allBands = cv.__calExpPendingHeaders.slice().sort((a, b) => a.topY - b.topY);
-      const pendingList = allBands.filter(b => b && !b.cleaned);
+      const pendingList = allBands.filter(b => b && (!b.headerCleaned || (allowBodyReflow && !b.bodyReflowed && b.allBodyTexts && b.allBodyTexts.length > 0)));
       if (!pendingList.length) return;
       const ctx = cv.getContext('2d');
       if (!ctx) return;
@@ -6322,132 +6767,153 @@
       window.__inCleanCalHeaderDraw = true;
       try {
         pendingList.forEach(band => {
-          band.cleaned = true;
           if (!Array.isArray(band.texts) || !band.texts.length) return;
 
-          const leftTexts = band.texts
-            .filter(t => t.leftEdgeX < band.widthPt * 0.45 && !isTopRightBrandWatermark(t.text))
-            .sort((a, b) => (a.x - b.x) || (a.y - b.y));
-          if (!leftTexts.length) return;
-
-          const leftCombined = leftTexts.map(t => t.text.trim()).join(' ');
-          if (!/(?:20\d{2}|\d{1,2}\s*月|Report|スケジュール|カレンダー|一覧|ハイライト)/i.test(leftCombined)) {
-            return;
-          }
-
-          let tagPart = '';
-          let headPart = '';
-          let subPart = '';
-          const firstTxt = leftTexts[0].text.trim();
-          if (leftTexts.length >= 2 && /^(?:\d{1,2}\s*月?|20\d{2}(?:[./年-]\d{1,2}月?)?|[A-Z]{3,9}\s*20\d{2})$/i.test(firstTxt)) {
-            tagPart = firstTxt;
-            const rest = leftTexts.slice(1).sort((a, b) => a.y - b.y);
-            headPart = rest[0].text.trim();
-            subPart = rest.length >= 2 ? rest.slice(1).map(t => t.text.trim()).join(' ') : '';
-          } else {
-            const byY = leftTexts.slice().sort((a, b) => a.y - b.y);
-            headPart = byY[0].text.trim();
-            subPart = byY.length >= 2 ? byY.slice(1).map(t => t.text.trim()).join(' ') : '';
-          }
-
-          const inferredKind = inferCalSheetKindFromBand(band, subPart);
-          if (inferredKind === 'SKIP_TREND') return;
-
-          const rightTexts = band.texts.filter(t =>
-            t.leftEdgeX >= band.widthPt * 0.45 &&
-            !isTopRightBrandWatermark(t.text)
-          );
-
-          const isDark = parseDarkFromBgColor(band.bgColor);
-          const pal = getPalette(isDark);
-          pal.pageBg = isDark ? '#11131f' : '#ffffff';
-          pal.headerBg = pal.pageBg;
-
-          let rightSnapshot = null;
-          if (inferredKind !== 'ハイライト' && rightTexts.length > 0 && isSummaryBadgesExplicitlyEnabled() && origProtoDrawImage && band.transform && band.transform.a > 0) {
-            try {
-              const scX = band.transform.a;
-              const scY = band.transform.d || scX;
-              const minLeftPt = Math.max(band.widthPt * 0.42, Math.min(...rightTexts.map(t => t.leftEdgeX)) - 9);
-              const cropTopPt = band.topY + 1.2;
-              const cropHPt = Math.max(10, band.headerHPt - 3.0);
-              const cropWPt = Math.max(20, band.widthPt - minLeftPt - 2);
-
-              const sx = Math.max(0, Math.round(minLeftPt * scX));
-              const sy = Math.max(0, Math.round(cropTopPt * scY));
-              const sw = Math.min(cv.width - sx, Math.round(cropWPt * scX));
-              const shPx = Math.min(cv.height - sy, Math.round(cropHPt * scY));
-
-              if (sw > 10 && shPx > 8) {
-                const snapCv = document.createElement('canvas');
-                snapCv.__isAnnualSummaryCanvas = true;
-                snapCv.width = sw;
-                snapCv.height = shPx;
-                const sCtx = snapCv.getContext('2d');
-                origProtoDrawImage.call(sCtx, cv, sx, sy, sw, shPx, 0, 0, sw, shPx);
-
-                if (!isDark) {
-                  try {
-                    const imgData = sCtx.getImageData(0, 0, sw, shPx);
-                    const d = imgData.data;
-                    for (let p = 0; p < d.length; p += 4) {
-                      if (d[p] >= 245 && d[p + 1] >= 245 && d[p + 2] >= 249) {
-                        d[p] = 255;
-                        d[p + 1] = 255;
-                        d[p + 2] = 255;
-                      }
-                    }
-                    sCtx.putImageData(imgData, 0, 0);
-                  } catch (e) {}
-                }
-
-                const avgTextY = rightTexts.reduce((acc, t) => acc + t.y, 0) / rightTexts.length;
-                const relCenterInCrop = avgTextY - cropTopPt;
-                const shiftToCenterPt = (cropHPt / 2) - relCenterInCrop;
-
-                rightSnapshot = {
-                  canvas: snapCv,
-                  leftPt: minLeftPt,
-                  widthPt: sw / scX,
-                  heightPt: shPx / scY,
-                  offsetYPt: Math.max(-4, Math.min(6, shiftToCenterPt))
-                };
-              }
-            } catch (e) {
-              rightSnapshot = null;
+          if (!band.parsedMeta) {
+            const leftTexts = band.texts
+              .filter(t => t.leftEdgeX < band.widthPt * 0.45 && !isTopRightBrandWatermark(t.text))
+              .sort((a, b) => (a.x - b.x) || (a.y - b.y));
+            if (!leftTexts.length) {
+              band.headerCleaned = true;
+              band.bodyReflowed = true;
+              return;
             }
+            const leftCombined = leftTexts.map(t => t.text.trim()).join(' ');
+            if (!/(?:20\d{2}|\d{1,2}\s*月|Report|スケジュール|カレンダー|一覧|ハイライト)/i.test(leftCombined)) {
+              band.headerCleaned = true;
+              band.bodyReflowed = true;
+              return;
+            }
+            let tagPart = '';
+            let headPart = '';
+            let subPart = '';
+            const firstTxt = leftTexts[0].text.trim();
+            if (leftTexts.length >= 2 && /^(?:\d{1,2}\s*月?|20\d{2}(?:[./年-]\d{1,2}月?)?|[A-Z]{3,9}\s*20\d{2})$/i.test(firstTxt)) {
+              tagPart = firstTxt;
+              const rest = leftTexts.slice(1).sort((a, b) => a.y - b.y);
+              headPart = rest[0].text.trim();
+              subPart = rest.length >= 2 ? rest.slice(1).map(t => t.text.trim()).join(' ') : '';
+            } else {
+              const byY = leftTexts.slice().sort((a, b) => a.y - b.y);
+              headPart = byY[0].text.trim();
+              subPart = byY.length >= 2 ? byY.slice(1).map(t => t.text.trim()).join(' ') : '';
+            }
+            const isDark = parseDarkFromBgColor(band.bgColor);
+            const tSpec = buildCleanCalExportTitle(tagPart, headPart, subPart, '');
+            band.parsedMeta = { tagPart, headPart, subPart, isDark, year: tSpec.year, month: tSpec.month };
+          }
+
+          const meta = band.parsedMeta;
+          const inferredKind = inferCalSheetKindFromBand(band, meta.subPart);
+          if (inferredKind === 'SKIP_TREND') {
+            band.headerCleaned = true;
+            band.bodyReflowed = true;
+            return;
           }
 
           ctx.save();
           if (band.transform) {
             ctx.setTransform(band.transform);
           }
-          drawCleanCalExportHeaderBarPt(
-            ctx,
-            band.topY,
-            band.widthPt,
-            band.headerHPt,
-            tagPart,
-            headPart,
-            subPart,
-            [],
-            pal,
-            rightSnapshot,
-            inferredKind
-          );
 
-          // 下部に余白がある場合、一覧・カレンダー双方で省略されたタイトルを可能な限り折り返して再描画
-          const bandIdxInAll = allBands.indexOf(band);
-          const nextBand = bandIdxInAll >= 0 && bandIdxInAll + 1 < allBands.length ? allBands[bandIdxInAll + 1] : null;
-          const scY = (band.transform && (band.transform.d || band.transform.a)) || 1;
-          const pageEndYPt = nextBand ? nextBand.topY : (cv.height / scY);
-          try {
-            if (inferredKind === '一覧') {
-              reflowCalExportScheduleListColumns(cv, ctx, band, isDark, pageEndYPt);
-            } else if (inferredKind === 'カレンダー') {
-              reflowCalExportGridCells(cv, ctx, band, isDark, pageEndYPt);
+          // フェーズ1：ヘッダー整形（まだ実行していない場合、または本文描画後に種別判定が確定した場合）
+          if (!band.headerCleaned || (band.drawnHeaderKind && band.drawnHeaderKind !== inferredKind)) {
+            band.headerCleaned = true;
+            const rightTexts = band.texts.filter(t =>
+              t.leftEdgeX >= band.widthPt * 0.45 &&
+              !isTopRightBrandWatermark(t.text)
+            );
+            const pal = getPalette(meta.isDark);
+            pal.pageBg = meta.isDark ? '#11131f' : '#ffffff';
+            pal.headerBg = pal.pageBg;
+
+            let rightSnapshot = band.savedRightSnapshot || null;
+            if (!rightSnapshot && inferredKind !== 'ハイライト' && rightTexts.length > 0 && isSummaryBadgesExplicitlyEnabled() && origProtoDrawImage && band.transform && band.transform.a > 0) {
+              try {
+                const scX = band.transform.a;
+                const scY = band.transform.d || scX;
+                const minLeftPt = Math.max(band.widthPt * 0.42, Math.min(...rightTexts.map(t => t.leftEdgeX)) - 9);
+                const cropTopPt = band.topY + 1.2;
+                const cropHPt = Math.max(10, band.headerHPt - 3.0);
+                const cropWPt = Math.max(20, band.widthPt - minLeftPt - 2);
+
+                const sx = Math.max(0, Math.round(minLeftPt * scX));
+                const sy = Math.max(0, Math.round(cropTopPt * scY));
+                const sw = Math.min(cv.width - sx, Math.round(cropWPt * scX));
+                const shPx = Math.min(cv.height - sy, Math.round(cropHPt * scY));
+
+                if (sw > 10 && shPx > 8) {
+                  const snapCv = document.createElement('canvas');
+                  snapCv.__isAnnualSummaryCanvas = true;
+                  snapCv.width = sw;
+                  snapCv.height = shPx;
+                  const sCtx = snapCv.getContext('2d');
+                  origProtoDrawImage.call(sCtx, cv, sx, sy, sw, shPx, 0, 0, sw, shPx);
+
+                  if (!meta.isDark) {
+                    try {
+                      const imgData = sCtx.getImageData(0, 0, sw, shPx);
+                      const d = imgData.data;
+                      for (let p = 0; p < d.length; p += 4) {
+                        if (d[p] >= 245 && d[p + 1] >= 245 && d[p + 2] >= 249) {
+                          d[p] = 255;
+                          d[p + 1] = 255;
+                          d[p + 2] = 255;
+                        }
+                      }
+                      sCtx.putImageData(imgData, 0, 0);
+                    } catch (e) {}
+                  }
+
+                  const avgTextY = rightTexts.reduce((acc, t) => acc + t.y, 0) / rightTexts.length;
+                  const relCenterInCrop = avgTextY - cropTopPt;
+                  const shiftToCenterPt = (cropHPt / 2) - relCenterInCrop;
+
+                  rightSnapshot = {
+                    canvas: snapCv,
+                    leftPt: minLeftPt,
+                    widthPt: sw / scX,
+                    heightPt: shPx / scY,
+                    offsetYPt: Math.max(-4, Math.min(6, shiftToCenterPt))
+                  };
+                  band.savedRightSnapshot = rightSnapshot;
+                }
+              } catch (e) {
+                rightSnapshot = null;
+              }
             }
-          } catch (e) {}
+
+            drawCleanCalExportHeaderBarPt(
+              ctx,
+              band.topY,
+              band.widthPt,
+              band.headerHPt,
+              meta.tagPart,
+              meta.headPart,
+              meta.subPart,
+              [],
+              pal,
+              rightSnapshot,
+              inferredKind
+            );
+            band.drawnHeaderKind = inferredKind;
+          }
+
+          // フェーズ2：本文描画完了後の余白活用マルチライン折り返し
+          if (allowBodyReflow && !band.bodyReflowed && Array.isArray(band.allBodyTexts) && band.allBodyTexts.length > 0) {
+            band.bodyReflowed = true;
+            const bandIdxInAll = allBands.indexOf(band);
+            const nextBand = bandIdxInAll >= 0 && bandIdxInAll + 1 < allBands.length ? allBands[bandIdxInAll + 1] : null;
+            const scY = (band.transform && (band.transform.d || band.transform.a)) || 1;
+            const pageEndYPt = nextBand ? nextBand.topY : (cv.height / scY);
+            try {
+              if (inferredKind === '一覧') {
+                reflowCalExportScheduleListColumns(cv, ctx, band, meta.isDark, pageEndYPt, meta.year, meta.month);
+              } else if (inferredKind === 'カレンダー') {
+                reflowCalExportGridCells(cv, ctx, band, meta.isDark, pageEndYPt, meta.year, meta.month);
+              }
+            } catch (e) {}
+          }
 
           ctx.restore();
         });
@@ -6457,47 +6923,70 @@
       }
     }
 
-    function getActiveUnflushedBand(cv, yPt) {
+    function scheduleCalBodyReflowSettle(cv) {
+      if (!cv) return;
+      if (cv.__calExpBodyReflowTimer) {
+        clearTimeout(cv.__calExpBodyReflowTimer);
+      }
+      cv.__calExpBodyReflowTimer = setTimeout(() => {
+        cv.__calExpBodyReflowTimer = null;
+        try { flushPendingCalExportHeaders(cv, true); } catch (e) {}
+      }, 0);
+    }
+
+    function getActiveCalBandForY(cv, yPt) {
       const bands = cv && !cv.__calExpFlushingNow && cv.__calExpPendingHeaders;
       if (!Array.isArray(bands) || !bands.length) return null;
       for (let i = bands.length - 1; i >= 0; i--) {
         const b = bands[i];
-        if (!b.cleaned && yPt >= b.topY - 2) return b;
+        if (!b.bodyReflowed && yPt >= b.topY - 2) return b;
       }
       return null;
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v233CalHdrHooked) {
+    function extendCtxPathBBox(ctx, x, y) {
+      const nx = Number(x), ny = Number(y);
+      if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+      let bb = ctx.__calPathBBox;
+      if (!bb) {
+        bb = { minX: nx, minY: ny, maxX: nx, maxY: ny };
+        ctx.__calPathBBox = bb;
+      } else {
+        if (nx < bb.minX) bb.minX = nx;
+        if (ny < bb.minY) bb.minY = ny;
+        if (nx > bb.maxX) bb.maxX = nx;
+        if (ny > bb.maxY) bb.maxY = ny;
+      }
+    }
+
+    function recordPathBBoxIntoCalBand(ctx) {
+      const cv = ctx && ctx.canvas;
+      const bb = ctx && ctx.__calPathBBox;
+      if (!cv || !bb || !isTargetCalExportCanvas(cv) || cv.__calExpFlushingNow) return;
+      const pw = bb.maxX - bb.minX;
+      const ph = bb.maxY - bb.minY;
+      const b = getActiveCalBandForY(cv, bb.minY);
+      if (!b) return;
+      if (ph <= 1.6 && pw >= 45 && b.hLines.length < 260) {
+        b.hLines.push({ x0: bb.minX, x1: bb.maxX, y: (bb.minY + bb.maxY) / 2 });
+      } else if (pw <= 1.6 && ph >= 55 && b.vLines.length < 90) {
+        b.vLines.push({ x: (bb.minX + bb.maxX) / 2, y0: bb.minY, y1: bb.maxY });
+      } else if (pw >= 42 && ph >= 28 && b.rects.length < 220) {
+        b.rects.push({ x: bb.minX, y: bb.minY, w: pw, h: ph });
+      }
+    }
+
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v236CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
         proto.measureText = function (text) {
           const res = origProtoMeasureText.apply(this, arguments);
-          if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+          if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly && !window.__inAnnualSheetRender) {
             const cv = this.canvas;
-            if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
-              const s = String(text == null ? '' : text);
-              if (s.length >= 2) {
-                if (!s.endsWith('…')) {
-                  cv.__calExpLastFullProbe = { text: s, width: res.width || 0, failW: 0 };
-                } else if (cv.__calExpLastFullProbe) {
-                  const prefix = s.slice(0, -1);
-                  const fp = cv.__calExpLastFullProbe;
-                  if (prefix.length >= 1 && fp.text.startsWith(prefix) && fp.text.length > prefix.length) {
-                    if (!cv.__calExpTruncMap) cv.__calExpTruncMap = new Map();
-                    const prevRec = cv.__calExpTruncMap.get(s);
-                    cv.__calExpTruncMap.set(s, {
-                      fullText: fp.text,
-                      maxW: (prevRec && prevRec.maxW) || 0,
-                      probeW: res.width || 0,
-                      probeLen: prefix.length,
-                      probeState: fp
-                    });
-                    if (!fp.probesByLen) fp.probesByLen = new Map();
-                    fp.probesByLen.set(prefix.length, res.width || 0);
-                  }
-                }
-              }
+            // 計測専用のオフスクリーンキャンバス（id無しの小キャンバス）での事前省略計測も逃さず全文候補を記録
+            if (!cv || (!cv.__isAnnualSummaryCanvas && cv.id !== 'wrappedCanvas' && cv.id !== 'wrappedCategoryCanvas' && !/^chart/i.test(String(cv.id || '')))) {
+              recordMeasuredCandidateString(text);
             }
           }
           return res;
@@ -6505,31 +6994,30 @@
       }
 
       proto.beginPath = function () {
-        if (this.canvas) {
-          this.__calPathSegCount = 0;
-          this.__calSingleSeg = null;
-          if (this.canvas.id === 'wrappedCanvas') {
-            this.__wrPathSegCount = 0;
-            this.__wrHorizSeg = null;
-          }
+        this.__calPathSegCount = 0;
+        this.__calSingleSeg = null;
+        this.__calPathBBox = null;
+        if (this.canvas && this.canvas.id === 'wrappedCanvas') {
+          this.__wrPathSegCount = 0;
+          this.__wrHorizSeg = null;
         }
         return origProtoBeginPath.apply(this, arguments);
       };
 
       proto.moveTo = function (x, y) {
-        const pt = { x: Number(x) || 0, y: Number(y) || 0 };
-        if (this.canvas) {
-          this.__calLastMove = pt;
-          if (this.canvas.id === 'wrappedCanvas') {
-            this.__wrLastMove = pt;
-          }
+        const nx = Number(x) || 0, ny = Number(y) || 0;
+        const pt = { x: nx, y: ny };
+        this.__calLastMove = pt;
+        extendCtxPathBBox(this, nx, ny);
+        if (this.canvas && this.canvas.id === 'wrappedCanvas') {
+          this.__wrLastMove = pt;
         }
         return origProtoMoveTo.apply(this, arguments);
       };
 
       proto.lineTo = function (x, y) {
-        const nx = Number(x) || 0;
-        const ny = Number(y) || 0;
+        const nx = Number(x) || 0, ny = Number(y) || 0;
+        extendCtxPathBBox(this, nx, ny);
         if (this.canvas && this.__calLastMove) {
           this.__calPathSegCount = (this.__calPathSegCount || 0) + 1;
           if (this.__calPathSegCount === 1) {
@@ -6549,15 +7037,51 @@
         return origProtoLineTo.apply(this, arguments);
       };
 
+      if (origProtoArcTo) {
+        proto.arcTo = function (x1, y1, x2, y2, radius) {
+          extendCtxPathBBox(this, x1, y1);
+          extendCtxPathBBox(this, x2, y2);
+          return origProtoArcTo.apply(this, arguments);
+        };
+      }
+
+      if (origProtoArc) {
+        proto.arc = function (x, y, r) {
+          const cx = Number(x) || 0, cy = Number(y) || 0, rad = Math.abs(Number(r) || 0);
+          extendCtxPathBBox(this, cx - rad, cy - rad);
+          extendCtxPathBBox(this, cx + rad, cy + rad);
+          return origProtoArc.apply(this, arguments);
+        };
+      }
+
+      if (origProtoQuadTo) {
+        proto.quadraticCurveTo = function (cpx, cpy, x, y) {
+          extendCtxPathBBox(this, cpx, cpy);
+          extendCtxPathBBox(this, x, y);
+          return origProtoQuadTo.apply(this, arguments);
+        };
+      }
+
+      if (origProtoBezierTo) {
+        proto.bezierCurveTo = function (cp1x, cp1y, cp2x, cp2y, x, y) {
+          extendCtxPathBBox(this, cp1x, cp1y);
+          extendCtxPathBBox(this, cp2x, cp2y);
+          extendCtxPathBBox(this, x, y);
+          return origProtoBezierTo.apply(this, arguments);
+        };
+      }
+
       if (origProtoRect) {
         proto.rect = function (x, y, w, h) {
+          const nx = Number(x) || 0, ny = Number(y) || 0, nw = Number(w) || 0, nh = Number(h) || 0;
+          extendCtxPathBBox(this, nx, ny);
+          extendCtxPathBBox(this, nx + nw, ny + nh);
           if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
             const cv = this.canvas;
             if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
-              const nw = Number(w) || 0, nh = Number(h) || 0, ny = Number(y) || 0;
-              const b = getActiveUnflushedBand(cv, ny);
-              if (b && nw >= 45 && nh >= 28 && b.rects.length < 160) {
-                b.rects.push({ x: Number(x) || 0, y: ny, w: nw, h: nh });
+              const b = getActiveCalBandForY(cv, ny);
+              if (b && nw >= 42 && nh >= 28 && b.rects.length < 220) {
+                b.rects.push({ x: nx, y: ny, w: nw, h: nh });
               }
             }
           }
@@ -6571,13 +7095,22 @@
             const cv = this.canvas;
             if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
               const nw = Number(w) || 0, nh = Number(h) || 0, ny = Number(y) || 0;
-              const b = getActiveUnflushedBand(cv, ny);
-              if (b && nw >= 45 && nh >= 28 && b.rects.length < 160) {
+              const b = getActiveCalBandForY(cv, ny);
+              if (b && nw >= 42 && nh >= 28 && b.rects.length < 220) {
                 b.rects.push({ x: Number(x) || 0, y: ny, w: nw, h: nh });
               }
             }
           }
           return origProtoStrokeRect.apply(this, arguments);
+        };
+      }
+
+      if (origProtoFill) {
+        proto.fill = function () {
+          if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+            recordPathBBoxIntoCalBand(this);
+          }
+          return origProtoFill.apply(this, arguments);
         };
       }
 
@@ -6603,18 +7136,8 @@
                 }
               }
             } catch (e) {}
-          } else if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow && this.__calSingleSeg) {
-            const seg = this.__calSingleSeg;
-            const b = getActiveUnflushedBand(cv, Math.min(seg.y0, seg.y1));
-            if (b) {
-              const dx = Math.abs(seg.x1 - seg.x0);
-              const dy = Math.abs(seg.y1 - seg.y0);
-              if (dy <= 1.2 && dx >= 45 && b.hLines.length < 240) {
-                b.hLines.push({ x0: Math.min(seg.x0, seg.x1), x1: Math.max(seg.x0, seg.x1), y: (seg.y0 + seg.y1) / 2 });
-              } else if (dx <= 1.2 && dy >= 70 && b.vLines.length < 80) {
-                b.vLines.push({ x: (seg.x0 + seg.x1) / 2, y0: Math.min(seg.y0, seg.y1), y1: Math.max(seg.y0, seg.y1) });
-              }
-            }
+          } else if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
+            recordPathBBoxIntoCalBand(this);
           }
         }
         return origProtoStroke.apply(this, arguments);
@@ -6667,7 +7190,7 @@
               try {
                 const tr = this.getTransform();
                 if (tr && tr.a > 0 && Math.abs(nw * tr.a - cv.width) <= 8) {
-                  if (nh >= 20 && nh <= 96) {
+                  if (nh >= 20 && nh <= 115) {
                     if (!Array.isArray(cv.__calExpPendingHeaders)) cv.__calExpPendingHeaders = [];
                     const existingIdx = cv.__calExpPendingHeaders.findIndex(b => Math.abs(b.topY - ny) < 2);
                     const entry = {
@@ -6683,7 +7206,9 @@
                       vLines: [],
                       rects: [],
                       images: [],
-                      cleaned: false
+                      headerCleaned: false,
+                      bodyReflowed: false,
+                      parsedMeta: null
                     };
                     if (existingIdx >= 0) cv.__calExpPendingHeaders[existingIdx] = entry;
                     else cv.__calExpPendingHeaders.push(entry);
@@ -6692,25 +7217,26 @@
                       cv.__calExpFlushScheduled = true;
                       const runFlush = () => {
                         cv.__calExpFlushScheduled = false;
-                        try { flushPendingCalExportHeaders(cv); } catch (e) {}
+                        try { flushPendingCalExportHeaders(cv, false); } catch (e) {}
+                        scheduleCalBodyReflowSettle(cv);
                       };
                       if (typeof queueMicrotask === 'function') queueMicrotask(runFlush);
                       else Promise.resolve().then(runFlush);
                     }
                   } else if (Math.abs(ny) < 0.5 && nh > 180) {
+                    // 新規ページ背景クリア：ヘッダー帯配列のみリセットし、事前計測された _globalTruncMap は消去せず保持！
                     cv.__calExpPendingHeaders = [];
-                    if (cv.__calExpTruncMap) cv.__calExpTruncMap.clear();
                   }
                 }
               } catch (e) {}
             } else {
-              const b = getActiveUnflushedBand(cv, ny);
+              const b = getActiveCalBandForY(cv, ny);
               if (b) {
-                if (nh <= 1.5 && nw >= 45 && b.hLines.length < 240) {
+                if (nh <= 1.6 && nw >= 45 && b.hLines.length < 260) {
                   b.hLines.push({ x0: nx, x1: nx + nw, y: ny + nh / 2 });
-                } else if (nw <= 1.5 && nh >= 70 && b.vLines.length < 80) {
+                } else if (nw <= 1.6 && nh >= 55 && b.vLines.length < 90) {
                   b.vLines.push({ x: nx + nw / 2, y0: ny, y1: ny + nh });
-                } else if (nw >= 45 && nh >= 34 && nw < b.widthPt * 0.5 && b.rects.length < 160) {
+                } else if (nw >= 42 && nh >= 28 && nw < b.widthPt * 0.5 && b.rects.length < 220) {
                   b.rects.push({ x: nx, y: ny, w: nw, h: nh });
                 }
               }
@@ -6786,46 +7312,33 @@
               const align = this.textAlign || 'left';
               const leftEdgeX = align === 'center' ? (nx - tw / 2) : (align === 'right' ? (nx - tw) : nx);
 
-              let isTruncated = false;
-              let fullText = '';
-              let truncMaxW = 0;
-              let truncFailW = 0;
-              if (str.endsWith('…') && cv.__calExpTruncMap && cv.__calExpTruncMap.has(str)) {
-                const rec = cv.__calExpTruncMap.get(str);
-                if (rec && rec.fullText && rec.fullText !== str) {
-                  isTruncated = true;
-                  fullText = rec.fullText;
-                  truncMaxW = rec.maxW || 0;
-                  if (!truncMaxW && rec.probeState && rec.probeState.probesByLen && rec.probeLen >= 1) {
-                    truncFailW = rec.probeState.probesByLen.get(rec.probeLen + 1) || 0;
-                  }
-                }
-              }
-
               for (let i = bands.length - 1; i >= 0; i--) {
                 const b = bands[i];
-                if (b.cleaned) continue;
                 if (ny >= b.topY - 1 && ny <= b.topY + b.headerHPt + 1.5) {
-                  b.texts.push({
-                    text: str,
-                    x: nx,
-                    y: ny,
-                    width: tw,
-                    leftEdgeX,
-                    color: typeof this.fillStyle === 'string' ? this.fillStyle : ''
-                  });
+                  if (!b.headerCleaned) {
+                    b.texts.push({
+                      text: str,
+                      x: nx,
+                      y: ny,
+                      width: tw,
+                      leftEdgeX,
+                      color: typeof this.fillStyle === 'string' ? this.fillStyle : ''
+                    });
+                  }
                   break;
-                } else if (ny > b.topY + b.headerHPt + 1.5) {
-                  if (ny <= b.topY + b.headerHPt + 125 && b.bodyTexts.length < 40) {
+                } else if (ny > b.topY + b.headerHPt + 1.5 && !b.bodyReflowed) {
+                  if (ny <= b.topY + b.headerHPt + 125 && b.bodyTexts.length < 50) {
                     b.bodyTexts.push({ text: str, x: nx, y: ny });
                   }
-                  if (b.allBodyTexts.length < 1800) {
+                  if (b.allBodyTexts.length < 2200) {
+                    const yHint = (b.parsedMeta && b.parsedMeta.year) || 0;
+                    const mHint = (b.parsedMeta && b.parsedMeta.month) || 0;
+                    const tInfo = resolveTruncatedTextInfo(str, yHint, mHint);
                     b.allBodyTexts.push({
                       text: str,
-                      fullText,
-                      isTruncated,
-                      truncMaxW,
-                      truncFailW,
+                      fullText: tInfo ? tInfo.fullText : '',
+                      isTruncated: Boolean(tInfo && tInfo.fullText),
+                      truncMaxW: tInfo ? (tInfo.maxW || 0) : 0,
                       x: nx,
                       y: ny,
                       width: tw,
@@ -6835,6 +7348,7 @@
                       textAlign: align,
                       textBaseline: this.textBaseline || 'alphabetic'
                     });
+                    scheduleCalBodyReflowSettle(cv);
                   }
                   break;
                 }
@@ -6851,7 +7365,7 @@
             if (imgSrc.id === 'wrappedCanvas' && !imgSrc.__wrPolishingNow) {
               try { polishOrigWrappedCanvas(imgSrc); } catch (e) {}
             } else if (imgSrc.__calExpPendingHeaders && !imgSrc.__calExpFlushingNow) {
-              try { flushPendingCalExportHeaders(imgSrc); } catch (e) {}
+              try { flushPendingCalExportHeaders(imgSrc, true); } catch (e) {}
             }
           }
           const dstCv = this.canvas;
@@ -6865,9 +7379,10 @@
               dw = Number(arguments[3]) || 0; dh = Number(arguments[4]) || 0;
             }
             if (dw > 6 && dh > 6) {
-              const b = getActiveUnflushedBand(dstCv, dy);
-              if (b && b.images.length < 160) {
+              const b = getActiveCalBandForY(dstCv, dy);
+              if (b && b.images.length < 180) {
                 b.images.push({ x: dx, y: dy, w: dw, h: dh });
+                scheduleCalBodyReflowSettle(dstCv);
               }
             }
           }
@@ -6875,10 +7390,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v233CalHdrHooked = true;
+      proto.__v236CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v233CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v236CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -6887,7 +7402,7 @@
         if (this.id === 'wrappedCanvas' && !this.__wrPolishingNow) {
           try { polishOrigWrappedCanvas(this); } catch (e) {}
         } else if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
-          try { flushPendingCalExportHeaders(this); } catch (e) {}
+          try { flushPendingCalExportHeaders(this, true); } catch (e) {}
         }
         return origToDataURL.apply(this, arguments);
       };
@@ -6896,12 +7411,12 @@
           if (this.id === 'wrappedCanvas' && !this.__wrPolishingNow) {
             try { polishOrigWrappedCanvas(this); } catch (e) {}
           } else if (this.__calExpPendingHeaders && !this.__calExpFlushingNow) {
-            try { flushPendingCalExportHeaders(this); } catch (e) {}
+            try { flushPendingCalExportHeaders(this, true); } catch (e) {}
           }
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v233CalExportHooked = true;
+      cProto.__v236CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
