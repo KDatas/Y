@@ -4604,7 +4604,9 @@ function clearAllSetlistTypeOptions() {
         delete streamItem.archiveStatus;
       }
     }
-    return resolveTwitCastingVisibility(streamItem, streamItem.url || '') !== prevEff;
+    const changed = resolveTwitCastingVisibility(streamItem, streamItem.url || '') !== prevEff;
+    if (changed) streamItem._localArcEdited = true;
+    return changed;
   }
 
   function getTwitCastingVisBadgeHtml(visState) {
@@ -5534,6 +5536,15 @@ function clearAllSetlistTypeOptions() {
       kind: 'stream',
       item: (appData && Array.isArray(appData.streams) ? appData.streams : []).find(x => x && x._uid === uid) || null
     }));
+    wrapSingleOpener('showStreamDetailModal', (titleOrUid, partsArg) => {
+      if (Array.isArray(partsArg) && partsArg[0]) return { kind: 'stream', item: partsArg[0] };
+      if (titleOrUid && typeof titleOrUid === 'object') return { kind: 'stream', item: titleOrUid };
+      if (typeof titleOrUid === 'string' && appData && Array.isArray(appData.streams)) {
+        const hit = appData.streams.find(x => x && x._uid === titleOrUid);
+        if (hit) return { kind: 'stream', item: hit };
+      }
+      return null;
+    });
     wrapSingleOpener('openSingleVideoModal', (kind, uid) => ({
       kind: kind === 'short' ? 'short' : 'full',
       item: ((appData && Array.isArray(kind === 'short' ? appData.shortVideos : appData.fullVideos))

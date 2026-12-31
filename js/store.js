@@ -159,9 +159,17 @@ function backfillMissingXVideoPostTimes(dataObj) {
 
 function clearTransientSanitizeFlags(dataObj) {
   if (!dataObj || typeof dataObj !== 'object') return false;
-  const hadTransient = !!(dataObj._repairedSingleTitlesCount || dataObj._restoredYoutubeAutoExclCount);
+  let hadTransient = !!(dataObj._repairedSingleTitlesCount || dataObj._restoredYoutubeAutoExclCount);
   delete dataObj._repairedSingleTitlesCount;
   delete dataObj._restoredYoutubeAutoExclCount;
+  if (Array.isArray(dataObj.streams)) {
+    dataObj.streams.forEach(s => {
+      if (s && s._localArcEdited) {
+        delete s._localArcEdited;
+        hadTransient = true;
+      }
+    });
+  }
   return hadTransient;
 }
 
@@ -327,8 +335,10 @@ function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
           merged += 1;
         }
         const hArcSt = typeof hs.archiveStatus === 'string' ? hs.archiveStatus.trim() : '';
-        if (hArcSt && !String(loc.archiveStatus || '').trim()) {
-          loc.archiveStatus = hArcSt;
+        const lArcSt = typeof loc.archiveStatus === 'string' ? loc.archiveStatus.trim() : '';
+        if (!loc._localArcEdited && hArcSt !== lArcSt) {
+          if (hArcSt) loc.archiveStatus = hArcSt;
+          else delete loc.archiveStatus;
           merged += 1;
         }
         const hSec = Number(hs.seconds) || 0;
@@ -1324,7 +1334,7 @@ function updateUnusedThumbCountBadgeUI() {
 async function ensureProjectDirectoryHandle() {
   const canUseDirPicker = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
   if (!canUseDirPicker) {
-    showToast('⚠️ この開き方ではフォルダ操作に対応していません（localhost または「未使用サムネを整理.bat」をご利用ください）');
+    showToast('⚠️ この開き方ではフォルダ操作に対応していません（localhost または「データ取得・管理.bat」をご利用ください）');
     return null;
   }
   let dirHandle = cachedProjectDirHandle;
