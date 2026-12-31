@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v238)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v239)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -5062,11 +5062,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v238AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v239AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v238AnnualHooked = true;
+      wrapped.__v239AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5170,7 +5170,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v238)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v239)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5227,7 +5227,7 @@
       : null;
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v238)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v239)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -5389,8 +5389,31 @@
         }
       }
 
+      const startYMD = (y && m && d) ? (y * 10000 + m * 100 + d) : 0;
+      let endYMD = startYMD;
+      const endRaw = String((it && (it.endDate || it.endDateStr || '')) || '').trim();
+      if (endRaw) {
+        const me = endRaw.match(/(20\d{2})\D+(\d{1,2})\D+(\d{1,2})/);
+        if (me) {
+          endYMD = Math.max(startYMD, Number(me[1]) * 10000 + Number(me[2]) * 100 + Number(me[3]));
+        }
+      } else if (ds && /[〜~\-ー]/.test(ds)) {
+        const parts = ds.split(/[〜~\-ー]/);
+        if (parts.length >= 2) {
+          const meFull = parts[1].match(/(20\d{2})\D+(\d{1,2})\D+(\d{1,2})/);
+          const meMD = !meFull ? parts[1].match(/(\d{1,2})\/(\d{1,2})/) : null;
+          if (meFull) {
+            endYMD = Math.max(startYMD, Number(meFull[1]) * 10000 + Number(meFull[2]) * 100 + Number(meFull[3]));
+          } else if (meMD && y) {
+            const emNum = Number(meMD[1]), edNum = Number(meMD[2]);
+            const eyNum = (m === 12 && emNum === 1) ? (y + 1) : y;
+            endYMD = Math.max(startYMD, eyNum * 10000 + emNum * 100 + edNum);
+          }
+        }
+      }
+
       const effSortKey = sk || `${String(y).padStart(4, '0')}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}${tm ? tm.replace(':', '') : '9999'}`;
-      return { year: y, month: m, day: d, time: tm, sortKey: effSortKey };
+      return { year: y, month: m, day: d, startYMD, endYMD, time: tm, sortKey: effSortKey };
     }
 
     // appData 全コレクションを「年・月・日・時刻・種別バッジ・公演順」付きで昇順インデックス化
@@ -5428,6 +5451,8 @@
           year: dt.year,
           month: dt.month,
           day: dt.day,
+          startYMD: dt.startYMD,
+          endYMD: dt.endYMD,
           time: dt.time,
           sortKey: dt.sortKey,
           partRank: computeTitlePartOrderRank(t),
@@ -5562,17 +5587,23 @@
           const fullCand = lead + r.title;
           if (ell && ell.startsWith('.') && fullCand.startsWith(s)) continue;
 
-          let sc = exactPrefix ? 60 : 20;
+          // 日付（年・月・日）が判明しているセル・行では、別の日・別の月のレコードへのすり替わりを100%遮断（期間指定のメンテナンス通知のみ範囲許容）
+          if (yHint && mHint && dHint && r.year && r.month && r.day) {
+            const targetYMD = yHint * 10000 + mHint * 100 + dHint;
+            if (r.endYMD > r.startYMD && r.startYMD > 0) {
+              if (targetYMD < r.startYMD || targetYMD > r.endYMD) continue;
+            } else if (r.year !== yHint || r.month !== mHint || r.day !== dHint) {
+              continue;
+            }
+          } else if (yHint && mHint && r.year && r.month && !(r.endYMD > r.startYMD)) {
+            if (r.year !== yHint || r.month !== mHint) continue;
+          }
 
-          if (yHint && r.year) {
-            sc += (r.year === yHint) ? 1500 : -4500;
-          }
-          if (mHint && r.month) {
-            sc += (r.month === mHint) ? 1500 : -4500;
-          }
-          if (dHint && r.day) {
-            // 日付（DD）が一致するレコードを最優先し、別の日（例: 02/11 に対する 02/23 東京）は厳格に除外
-            sc += (r.day === dHint) ? 10000 : -9000;
+          let sc = exactPrefix ? 60 : 20;
+          if (yHint && r.year === yHint) sc += 1500;
+          if (mHint && r.month === mHint) sc += 1500;
+          if (dHint && (r.day === dHint || (r.endYMD > r.startYMD && (yHint * 10000 + mHint * 100 + dHint) >= r.startYMD && (yHint * 10000 + mHint * 100 + dHint) <= r.endYMD))) {
+            sc += 10000;
           }
 
           if (tHint) {
@@ -5629,16 +5660,18 @@
         return { fullText: bestFullText, maxW };
       }
 
-      // appData 外の自由記述文字列等のフォールバック：このページの描画順 FIFO キューから順番に取り出す（上書きによる末尾化けを防止）
-      const fifoQ = _renderFifoTruncQueues.get(s);
-      if (fifoQ && fifoQ.length > 0) {
-        const nextItem = fifoQ.shift();
-        if (nextItem && nextItem.fullText && nextItem.fullText !== s) {
-          return { fullText: nextItem.fullText, maxW: nextItem.maxW || maxW };
-        }
-      }
+      // 観測された全文候補が1種類のみ（一意に確定できる単発文字列）の場合のみフォールバック採用し、複数話あるシリーズでの誤置換を防止
       if (obsEntry && obsEntry.fullList.length === 1 && obsEntry.fullList[0] !== s) {
         return { fullText: obsEntry.fullList[0], maxW };
+      }
+      if (!dHint) {
+        const fifoQ = _renderFifoTruncQueues.get(s);
+        if (fifoQ && fifoQ.length > 0) {
+          const nextItem = fifoQ.shift();
+          if (nextItem && nextItem.fullText && nextItem.fullText !== s) {
+            return { fullText: nextItem.fullText, maxW: nextItem.maxW || maxW };
+          }
+        }
       }
       return null;
     }
@@ -5996,7 +6029,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v238)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v239)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -6547,10 +6580,61 @@
       const scY = band.transform.d || scX;
       const bodyTopPt = band.topY + band.headerHPt;
 
-      // 7曜日の列見出し（「日 SUN」等の日英併記含む）から7列のX座標を特定
+      // 2桁日付（10〜31）が先頭1文字（1〜3）に誤マッチしない厳格な日付番号パーサー
+      function parseCalendarCellDayToken(rawText) {
+        const s = String(rawText || '').trim();
+        const m = s.match(/^(?:(\d{1,2})\/)?(3[01]|[12]\d|0?[1-9])(?!\d)日?(?:\s*[(（][日月火水木金土][)）])?$/);
+        if (!m) return null;
+        const dd = Number(m[2]);
+        if (!Number.isFinite(dd) || dd < 1 || dd > 31) return null;
+        const mm = m[1] ? Number(m[1]) : 0;
+        if (m[1] && (!Number.isFinite(mm) || mm < 1 || mm > 12)) return null;
+        return { explicitMonth: mm, day: dd };
+      }
+
+      // 曜日列（日曜始まり／月曜始まり）と週インデックスからセルの正確な（年・月・日）を確定するヘルパー
+      function resolveCalendarGridCellYMD(yBase, mBase, rowIdx, colIdx, firstColJsDow, tok) {
+        if (!tok) return { year: yBase, month: mBase, day: 0 };
+        const dd = tok.day;
+        let y = Number(yBase) || 0;
+        let m = Number(mBase) || 0;
+        if (tok.explicitMonth) {
+          const expM = tok.explicitMonth;
+          if (m === 1 && expM === 12 && y) y -= 1;
+          else if (m === 12 && expM === 1 && y) y += 1;
+          return { year: y, month: expM, day: dd };
+        }
+        if (!y || !m) return { year: y, month: m, day: dd };
+
+        const expectedJsDow = (firstColJsDow + colIdx) % 7;
+        const dimCur = new Date(y, m, 0).getDate();
+        const minCurD = Math.max(1, rowIdx * 7 - 5);
+        const maxCurD = Math.min(dimCur, (rowIdx + 1) * 7);
+        if (dd >= minCurD && dd <= maxCurD && new Date(y, m - 1, dd).getDay() === expectedJsDow) {
+          return { year: y, month: m, day: dd };
+        }
+
+        const prevY = m === 1 ? (y - 1) : y;
+        const prevM = m === 1 ? 12 : (m - 1);
+        const dimPrev = new Date(prevY, prevM, 0).getDate();
+        if (rowIdx === 0 && dd >= 22 && dd <= dimPrev && new Date(prevY, prevM - 1, dd).getDay() === expectedJsDow) {
+          return { year: prevY, month: prevM, day: dd };
+        }
+
+        const nextY = m === 12 ? (y + 1) : y;
+        const nextM = m === 12 ? 1 : (m + 1);
+        const dimNext = new Date(nextY, nextM, 0).getDate();
+        if (rowIdx >= 3 && dd <= 14 && dd <= dimNext && new Date(nextY, nextM - 1, dd).getDay() === expectedJsDow) {
+          return { year: nextY, month: nextM, day: dd };
+        }
+
+        return { year: y, month: m, day: dd };
+      }
+
+      // 7曜日の列見出し（「日 SUN」等の日英併記含む）から7列のX座標と開始曜日（日曜=0 / 月曜=1）を特定
       const dowTexts = allTexts
         .filter(t => t.y >= bodyTopPt - 2 && t.y <= bodyTopPt + 62 && CAL_GRID_DOW_HEADER_RE.test(t.text.trim()))
-        .map(t => ({ cx: t.leftEdgeX + t.width / 2, y: t.y }))
+        .map(t => ({ cx: t.leftEdgeX + t.width / 2, y: t.y, raw: t.text.trim() }))
         .sort((a, b) => a.cx - b.cx);
 
       const dowCenters = [];
@@ -6560,6 +6644,7 @@
         }
       });
       if (dowCenters.length !== 7) return;
+      const firstColJsDow = /(?:月|MON)/i.test(dowCenters[0].raw) ? 1 : 0;
 
       let colW = (dowCenters[6].cx - dowCenters[0].cx) / 6;
       if (colW < 55) return;
@@ -6605,7 +6690,7 @@
       // フォールバック：日付番号（1〜31）のY座標クラスタから週境界を算出
       if (rowYs.length < 4) {
         const dayNumYs = allTexts
-          .filter(t => t.y > dowHeaderMaxY + 2 && t.y < pageEndYPt - 15 && /^(?:\d{1,2}\/)?0?(?:[1-9]|[12]\d|3[01])日?$/.test(t.text.trim()))
+          .filter(t => t.y > dowHeaderMaxY + 2 && t.y < pageEndYPt - 15 && Boolean(parseCalendarCellDayToken(t.text)))
           .map(t => t.y)
           .sort((a, b) => a - b);
         const weekHeaderYs = [];
@@ -6686,28 +6771,15 @@
 
           const dayNumEntry = cellTexts.find(t =>
             t.y <= cTop + 24 &&
-            /^(?:(\d{1,2})\/)?0?([1-9]|[12]\d|3[01])日?(?:\s*[(（][日月火水木金土][)）])?$/.test(t.text.trim())
+            Boolean(parseCalendarCellDayToken(t.text))
           );
           if (dayNumEntry) {
-            const mDay = dayNumEntry.text.trim().match(/^(?:(\d{1,2})\/)?0?([1-9]|[12]\d|3[01])日?/);
-            if (mDay) {
-              cellDay = Number(mDay[2]) || 0;
-              if (mDay[1]) {
-                const explicitM = Number(mDay[1]);
-                if (explicitM >= 1 && explicitM <= 12) {
-                  if (cellMonth === 1 && explicitM === 12 && cellYear) cellYear -= 1;
-                  else if (cellMonth === 12 && explicitM === 1 && cellYear) cellYear += 1;
-                  cellMonth = explicitM;
-                }
-              } else if (cellMonth) {
-                if (r === 0 && cellDay >= 22) {
-                  if (cellMonth === 1) { cellMonth = 12; if (cellYear) cellYear -= 1; }
-                  else cellMonth -= 1;
-                } else if (r >= 3 && cellDay <= 14) {
-                  if (cellMonth === 12) { cellMonth = 1; if (cellYear) cellYear += 1; }
-                  else cellMonth += 1;
-                }
-              }
+            const parsedDayTok = parseCalendarCellDayToken(dayNumEntry.text);
+            if (parsedDayTok) {
+              const resolvedYMD = resolveCalendarGridCellYMD(cellYear, cellMonth, r, c, firstColJsDow, parsedDayTok);
+              cellYear = resolvedYMD.year;
+              cellMonth = resolvedYMD.month;
+              cellDay = resolvedYMD.day;
             }
 
             const headerLineTexts = cellTexts.filter(t => Math.abs(t.y - dayNumEntry.y) <= 3.2 && !MAYBE_ELLIPSIS_RE.test(t.text.trim()));
@@ -7155,7 +7227,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v238TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v239TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -7171,10 +7243,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v238TruncTracked = true;
+        wrappedShTrunc.__v239TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v238RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v239RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -7193,7 +7265,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v238RectTracked = true;
+        wrappedSharpRect.__v239RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -7667,7 +7739,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v238CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v239CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -8082,10 +8154,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v238CalHdrHooked = true;
+      proto.__v239CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v238CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v239CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -8108,7 +8180,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v238CalExportHooked = true;
+      cProto.__v239CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -8161,8 +8233,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v238PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v238PhraseObserved = true;
+      if (prevEl && !prevEl.__v239PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v239PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -8177,7 +8249,7 @@
         obs.observe(prevEl, { childList: true, characterData: true, subtree: true });
       }
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v238PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v239PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -8195,7 +8267,7 @@
             }
           }
         };
-        wrappedCopyPhrase.__v238PhraseSynced = true;
+        wrappedCopyPhrase.__v239PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
