@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v236)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v237)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -5062,11 +5062,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v236AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v237AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v236AnnualHooked = true;
+      wrapped.__v237AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5170,7 +5170,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v236)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v237)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5227,34 +5227,85 @@
       : null;
 
     // -----------------------------------------------------------------------
-    // 全キャンバス横断の省略タイトル全文復元システム
-    // (1) __calExpShared.truncateCanvasText フック
-    // (2) measureText 全文候補履歴（二分探索で「…」無し部分文字列を計測する場合や別計測用canvasにも対応・fillRectで消去しない）
-    // (3) appData 実データ辞書（文字数slice等で measureText を通らない省略も100%全文復元）
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v237)
+    // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
+    //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
-    const _globalTruncMap = new Map(); // truncatedStr -> { fullText, maxW }
-    const _recentMeasuredRoots = [];   // 直近に計測された全文候補リスト（末尾が最新）
+    const MAYBE_ELLIPSIS_RE = /(…+|‥+|\.{2,3})$/;
+    const _observedTruncMultiMap = new Map(); // truncStr -> { maxW: number, fullList: string[] }
+    const _renderFifoTruncQueues = new Map(); // truncStr -> Array<{ fullText: string, maxW: number }>
+    const _recentMeasuredRoots = [];
     let _lastMeasuredRootStr = '';
-    let _cachedAppDataTitles = null;
+    let _lastMeasuredRootSeq = 0;
+    let _lastQueuedPairKey = '';
+    let _inShTruncCall = false;
+    let _cachedAppDataRecords = null;
     let _cachedAppDataSig = '';
 
-    function rememberGlobalTruncMapping(truncStr, fullStr, maxW = 0) {
+    function normalizeHHMMStr(raw) {
+      const m = String(raw || '').match(/(\d{1,2}):(\d{2})/);
+      if (!m) return '';
+      const hh = Number(m[1]);
+      if (!Number.isFinite(hh) || hh < 0 || hh > 29) return '';
+      return `${String(hh).padStart(2, '0')}:${m[2]}`;
+    }
+
+    function normalizeQuoteAndSpace1To1(s) {
+      return String(s || '')
+        .replace(/[“”″＂]/g, '"')
+        .replace(/[‘’′＇]/g, "'")
+        .replace(/\u3000/g, ' ');
+    }
+
+    function computeTitlePartOrderRank(titleStr) {
+      const s = String(titleStr || '');
+      if (/(?:[1１]部|昼公演|昼の部|\bday\b|前編)/i.test(s)) return 1;
+      if (/(?:[2２]部|夜公演|夜の部|\bnight\b|後編)/i.test(s)) return 2;
+      if (/[3３]部/.test(s)) return 3;
+      return 5;
+    }
+
+    function resetRenderFifoTruncQueues() {
+      _renderFifoTruncQueues.clear();
+      _lastQueuedPairKey = '';
+    }
+
+    function recordObservedTruncCandidate(truncStr, fullStr, maxW = 0, pushToFifo = false) {
       const ts = String(truncStr || '');
       const fs = String(fullStr || '').trim();
-      if (!ts || !fs || ts === fs || fs.length <= ts.replace(/(?:…+|‥+|\.{2,3})$/, '').length) return;
-      const prev = _globalTruncMap.get(ts);
-      _globalTruncMap.set(ts, {
-        fullText: fs,
-        maxW: Number(maxW) > 0 ? Number(maxW) : ((prev && prev.maxW) || 0)
-      });
-      if (_globalTruncMap.size > 4500) {
-        const firstKey = _globalTruncMap.keys().next().value;
-        if (firstKey !== undefined) _globalTruncMap.delete(firstKey);
+      const baseWithoutEll = ts.replace(MAYBE_ELLIPSIS_RE, '');
+      if (!ts || !fs || ts === fs || fs.length <= baseWithoutEll.length) return;
+
+      let entry = _observedTruncMultiMap.get(ts);
+      if (!entry) {
+        entry = { maxW: 0, fullList: [] };
+        _observedTruncMultiMap.set(ts, entry);
+        if (_observedTruncMultiMap.size > 3500) {
+          const fk = _observedTruncMultiMap.keys().next().value;
+          if (fk !== undefined) _observedTruncMultiMap.delete(fk);
+        }
+      }
+      if (Number(maxW) > 0) entry.maxW = Number(maxW);
+      if (!entry.fullList.includes(fs)) {
+        entry.fullList.push(fs);
+      }
+
+      if (pushToFifo) {
+        let q = _renderFifoTruncQueues.get(ts);
+        if (!q) {
+          q = [];
+          _renderFifoTruncQueues.set(ts, q);
+        }
+        q.push({ fullText: fs, maxW: Number(maxW) || entry.maxW || 0 });
+        if (q.length > 240) q.shift();
       }
     }
 
     function findFullFromRecentMeasuredRoots(prefix) {
       if (!prefix || prefix.length < 2) return '';
+      if (_lastMeasuredRootStr && _lastMeasuredRootStr.length > prefix.length && _lastMeasuredRootStr.startsWith(prefix)) {
+        return _lastMeasuredRootStr;
+      }
       for (let i = _recentMeasuredRoots.length - 1; i >= 0; i--) {
         const cand = _recentMeasuredRoots[i];
         if (cand.length > prefix.length && cand.startsWith(prefix)) {
@@ -5267,16 +5318,22 @@
     function recordMeasuredCandidateString(rawStr) {
       const s = String(rawStr == null ? '' : rawStr);
       if (s.length < 2) return;
-      const mEll = s.match(/(…+|‥+|\.{2,3})$/);
+      const mEll = s.match(MAYBE_ELLIPSIS_RE);
       if (mEll) {
-        const prefix = s.slice(0, mEll.index);
-        if (prefix.length >= 2) {
-          const hit = findFullFromRecentMeasuredRoots(prefix);
-          if (hit) rememberGlobalTruncMapping(s, hit, 0);
+        if (!_inShTruncCall) {
+          const prefix = s.slice(0, mEll.index);
+          if (prefix.length >= 2) {
+            const hit = findFullFromRecentMeasuredRoots(prefix);
+            if (hit) {
+              const pairKey = `${_lastMeasuredRootSeq}::${s}`;
+              const shouldQueue = pairKey !== _lastQueuedPairKey;
+              if (shouldQueue) _lastQueuedPairKey = pairKey;
+              recordObservedTruncCandidate(s, hit, 0, shouldQueue);
+            }
+          }
         }
         return;
       }
-      // 直前の全文候補の部分文字列（二分探索や1文字ずつの計測）であれば全文候補を上書きしない
       if (_lastMeasuredRootStr && _lastMeasuredRootStr.length > s.length && _lastMeasuredRootStr.startsWith(s)) {
         return;
       }
@@ -5286,6 +5343,7 @@
       }
       if (s.length >= 4) {
         _lastMeasuredRootStr = s;
+        _lastMeasuredRootSeq += 1;
         const existIdx = _recentMeasuredRoots.indexOf(s);
         if (existIdx >= 0) _recentMeasuredRoots.splice(existIdx, 1);
         _recentMeasuredRoots.push(s);
@@ -5293,7 +5351,50 @@
       }
     }
 
-    function ensureAppDataTitleIndex() {
+    function extractItemDateTimeMeta(it) {
+      let y = Number(it && it.year) || 0;
+      let m = Number(it && it.month) || 0;
+      let d = Number(it && it.day) || 0;
+      const ds = String((it && (it.dateStr || it.date)) || '').trim();
+      const sk = String((it && it.sortKey) || '').trim();
+
+      if ((!y || !m || !d) && ds) {
+        const md = ds.match(/(20\d{2})\D+(\d{1,2})\D+(\d{1,2})/);
+        if (md) {
+          y = y || Number(md[1]);
+          m = m || Number(md[2]);
+          d = d || Number(md[3]);
+        }
+      }
+      if ((!y || !m || !d) && /^20\d{6}/.test(sk)) {
+        y = y || Number(sk.slice(0, 4));
+        m = m || Number(sk.slice(4, 6));
+        d = d || Number(sk.slice(6, 8));
+      }
+
+      let tm = normalizeHHMMStr((it && it.time) || '');
+      if (!tm && ds) tm = normalizeHHMMStr(ds);
+      if (!tm && it && Number.isFinite(Number(it.hour)) && String(it.hour ?? '') !== '') {
+        const hh = Number(it.hour);
+        const mm = Number.isFinite(Number(it.minute)) ? Number(it.minute) : 0;
+        if (hh >= 0 && hh <= 29) {
+          tm = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        }
+      }
+      if (!tm && /^20\d{10}$/.test(sk)) {
+        const hhStr = sk.slice(8, 10);
+        const mmStr = sk.slice(10, 12);
+        if (hhStr !== '99' && !(hhStr === '23' && mmStr === '59' && !ds.includes(':'))) {
+          tm = normalizeHHMMStr(`${hhStr}:${mmStr}`);
+        }
+      }
+
+      const effSortKey = sk || `${String(y).padStart(4, '0')}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}${tm ? tm.replace(':', '') : '9999'}`;
+      return { year: y, month: m, day: d, time: tm, sortKey: effSortKey };
+    }
+
+    // appData 全コレクションを「年・月・日・時刻・種別バッジ・公演順」付きで昇順インデックス化
+    function ensureAppDataRecordIndex() {
       if (typeof appData !== 'object' || !appData) return [];
       const sig = [
         (appData.streams || []).length,
@@ -5303,102 +5404,252 @@
         (appData.releases || []).length,
         (appData.youtubeVideos || []).length,
         (appData.records || []).length,
+        (appData.notices || []).length,
         (appData.setlist || []).length
       ].join(':');
-      if (_cachedAppDataTitles && _cachedAppDataSig === sig) return _cachedAppDataTitles;
+      if (_cachedAppDataRecords && _cachedAppDataSig === sig) return _cachedAppDataRecords;
 
-      const entries = [];
-      const pushEntry = (rawTitle, y, m) => {
+      const records = [];
+      let seqCounter = 0;
+      const pushRec = (kind, it, rawTitle, badgesArr) => {
         const t = cleanOneLine(rawTitle || '');
-        if (t && t.length >= 4) {
-          entries.push({ title: t, year: Number(y) || 0, month: Number(m) || 0 });
-        }
+        if (!t || t.length < 3) return;
+        const dt = extractItemDateTimeMeta(it);
+        const baseUid = (it && it._uid) ? String(it._uid) : `idx${++seqCounter}`;
+        const recId = `${kind}:${baseUid}:${t}`;
+        const isExcl = Boolean(it && (it.isExcluded || it.isError || it.isNotSung));
+        const badgesNorm = Array.from(new Set(
+          (badgesArr || [])
+            .map(b => cleanOneLine(b || '').toLowerCase())
+            .filter(Boolean)
+        ));
+        records.push({
+          recId,
+          kind,
+          year: dt.year,
+          month: dt.month,
+          day: dt.day,
+          time: dt.time,
+          sortKey: dt.sortKey,
+          partRank: computeTitlePartOrderRank(t),
+          isExcl,
+          badgesNorm,
+          title: t,
+          titleLoose: normalizeQuoteAndSpace1To1(t)
+        });
       };
 
-      (appData.streams || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
-      (appData.events || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
-      (appData.fullVideos || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
-      (appData.shortVideos || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
+      (appData.streams || []).forEach(it => {
+        if (!it) return;
+        const tgs = Array.isArray(it.tags) ? it.tags : [];
+        pushRec('stream', it, it.title, ['配信', 'Stream', ...tgs]);
+      });
+      (appData.events || []).forEach(it => {
+        if (!it) return;
+        pushRec('event', it, it.title, ['イベント', 'Event', 'Live', 'ライブ', it.type || 'Live']);
+      });
+      (appData.fullVideos || []).forEach(it => {
+        if (!it) return;
+        pushRec('full', it, it.title, ['Full', 'Full動画', 'MV', it.type || '']);
+      });
+      (appData.shortVideos || []).forEach(it => {
+        if (!it) return;
+        pushRec('short', it, it.title, ['Short', 'Short動画', it.category || '']);
+      });
       (appData.releases || []).forEach(it => {
         if (!it) return;
-        pushEntry(it.title, it.year, it.month);
+        const relBadges = ['Release', 'リリース', it.type || 'Album'];
+        pushRec('release', it, it.title, relBadges);
         if (Array.isArray(it.tracks) && it.tracks.length === 1 && it.tracks[0]) {
-          pushEntry(it.tracks[0].title, it.year, it.month);
+          pushRec('release_track', it, it.tracks[0].title, relBadges);
         }
       });
       (appData.youtubeVideos || []).forEach(it => {
         if (!it) return;
-        pushEntry(it.title, it.year, it.month);
         const ch = cleanOneLine(it.channel || '');
-        if (ch) pushEntry(`[${ch}] ${cleanOneLine(it.title || '')}`, it.year, it.month);
+        const ytBadges = ['Youtube', 'YouTube', ch, it.kind || ''];
+        pushRec('youtube', it, it.title, ytBadges);
+        if (ch) pushRec('youtube_ch', it, `[${ch}] ${cleanOneLine(it.title || '')}`, ytBadges);
       });
-      (appData.records || []).forEach(it => { if (it) pushEntry(it.title, it.year, it.month); });
+      (appData.records || []).forEach(it => {
+        if (!it) return;
+        pushRec('record', it, it.title, ['備考', 'Record', '記念', it.category || it.type || '']);
+      });
+      (appData.notices || []).forEach(it => {
+        if (!it) return;
+        pushRec('notice', it, it.title, ['備考', '告知', it.type || '']);
+      });
+
+      // セットリストのみに存在するライブ・配信タイトルの補完（日単位で代表1件ずつ登録）
+      const seenSetlistKeys = new Set();
       (appData.setlist || []).forEach(it => {
         if (!it) return;
-        pushEntry(it.streamTitle || it.title, it.year, it.month);
+        const stTitle = cleanOneLine(it.streamTitle || it.title || '');
+        if (!stTitle) return;
+        const dt = extractItemDateTimeMeta(it);
+        const dedupKey = `${dt.year}-${dt.month}-${dt.day}::${stTitle}`;
+        if (seenSetlistKeys.has(dedupKey)) return;
+        seenSetlistKeys.add(dedupKey);
+        pushRec('setlist', it, stTitle, ['歌枠', 'カラオケ', 'Live', 'ライブ', it.type || '']);
       });
 
+      // 日付・時刻・1部/2部順で厳密に昇順ソート（同日複数公演でも上から1部→2部の順で消費されるようにする）
+      records.sort((a, b) =>
+        (a.year - b.year) ||
+        (a.month - b.month) ||
+        (a.day - b.day) ||
+        a.sortKey.localeCompare(b.sortKey) ||
+        (a.partRank - b.partRank) ||
+        a.title.localeCompare(b.title, 'ja')
+      );
+
       _cachedAppDataSig = sig;
-      _cachedAppDataTitles = entries;
-      return entries;
+      _cachedAppDataRecords = records;
+      return records;
     }
 
-    function resolveFullTitleFromAppData(prefix, yearHint = 0, monthHint = 0) {
-      const entries = ensureAppDataTitleIndex();
-      if (!entries.length || !prefix) return '';
+    // 各行・各セルの正確な（年・月・日・時刻・種別バッジ・同日内順序）に基づいて省略前の全文タイトルを一意特定する
+    function resolveExactContextualFullTitle(drawnStr, rowCtx, consumedRecIds) {
+      const s = String(drawnStr || '');
+      if (!s || s.length < 3) return null;
+      const obsEntry = _observedTruncMultiMap.get(s) || null;
+      const maxW = (obsEntry && obsEntry.maxW) || 0;
 
-      // 先頭に時刻（21:00 ）や記号（● / ★）やタグ（[雑談] ）が付いている場合も分離して照合
+      const mEll = s.match(MAYBE_ELLIPSIS_RE);
+      if (!mEll && !obsEntry) return null;
+      const ell = mEll ? mEll[1] : '';
+      const prefix = mEll ? s.slice(0, mEll.index) : s;
+      if (prefix.length < 2) return null;
+
+      const yHint = Number(rowCtx && rowCtx.year) || 0;
+      const mHint = Number(rowCtx && rowCtx.month) || 0;
+      const dHint = Number(rowCtx && rowCtx.day) || 0;
+      const tHint = normalizeHHMMStr(rowCtx && rowCtx.time);
+      const noTimeHint = Boolean(rowCtx && rowCtx.noTime);
+      const badgeHint = cleanOneLine((rowCtx && rowCtx.badge) || '').toLowerCase();
+
       const mLead = prefix.match(/^((?:\d{1,2}:\d{2}\s+)?(?:[●・★☆✦▸▹]\s*)?(?:[\[【][^\]】]{1,12}[\]】]\s*)?)/);
-      const leadCandidates = mLead && mLead[1] ? ['', mLead[1]] : [''];
+      const leadCandidates = (mLead && mLead[1]) ? ['', mLead[1]] : [''];
+
+      const records = ensureAppDataRecordIndex();
+
+      // 元々 "..." 等で終わる非省略タイトル（例: "なぁ...俺キレちまったよ..."）を誤って別枠のタイトルに置換しないガード
+      if (ell && ell.startsWith('.')) {
+        const wasExplicitlyLongerInObs = Boolean(
+          obsEntry && obsEntry.fullList.some(fs => fs.length > s.length && !fs.startsWith(s))
+        );
+        if (!wasExplicitlyLongerInObs) {
+          for (const lead of leadCandidates) {
+            if (!s.startsWith(lead)) continue;
+            const coreFull = s.slice(lead.length);
+            const exactNonTruncHit = records.some(r =>
+              r.title === coreFull &&
+              (!yHint || !r.year || r.year === yHint) &&
+              (!mHint || !r.month || r.month === mHint) &&
+              (!dHint || !r.day || r.day === dHint) &&
+              (!tHint || !r.time || r.time === tHint)
+            );
+            if (exactNonTruncHit) return null;
+          }
+        }
+      }
+
+      let bestRec = null;
+      let bestFullText = '';
+      let bestScore = -1e9;
 
       for (const lead of leadCandidates) {
         const core = prefix.slice(lead.length);
-        if (core.length < 3) continue;
-        let bestSameYM = '';
-        let bestAny = '';
-        for (let i = 0; i < entries.length; i++) {
-          const e = entries[i];
-          if (e.title.length > core.length && e.title.startsWith(core)) {
-            const fullCand = lead + e.title;
-            if (yearHint && monthHint && e.year === yearHint && e.month === monthHint) {
-              if (!bestSameYM || fullCand.length < bestSameYM.length) bestSameYM = fullCand;
-            } else if (!bestAny || fullCand.length < bestAny.length) {
-              bestAny = fullCand;
+        if (core.length < 2) continue;
+        const coreLoose = normalizeQuoteAndSpace1To1(core);
+
+        for (let i = 0; i < records.length; i++) {
+          const r = records[i];
+          if (r.title.length <= core.length) continue;
+          const exactPrefix = r.title.startsWith(core);
+          const loosePrefix = !exactPrefix && r.titleLoose.startsWith(coreLoose);
+          if (!exactPrefix && !loosePrefix) continue;
+
+          const fullCand = lead + r.title;
+          if (ell && ell.startsWith('.') && fullCand.startsWith(s)) continue;
+
+          let sc = exactPrefix ? 60 : 20;
+
+          if (yHint && r.year) {
+            sc += (r.year === yHint) ? 1500 : -4500;
+          }
+          if (mHint && r.month) {
+            sc += (r.month === mHint) ? 1500 : -4500;
+          }
+          if (dHint && r.day) {
+            // 日付（DD）が一致するレコードを最優先し、別の日（例: 02/11 に対する 02/23 東京）は厳格に除外
+            sc += (r.day === dHint) ? 10000 : -9000;
+          }
+
+          if (tHint) {
+            if (r.time === tHint) sc += 2600;
+            else if (r.time && r.time.slice(0, 2) === tHint.slice(0, 2)) sc += 400;
+            else if (r.time) sc -= 600;
+          } else if (noTimeHint && !r.time) {
+            sc += 400;
+          }
+
+          if (badgeHint) {
+            if (r.badgesNorm.includes(badgeHint)) {
+              sc += 1400;
+            } else if (
+              (/^(?:live|ライブ|リリイベ|特典会|ワンマン|フェス|対バン|イベント)$/i.test(badgeHint) && r.kind === 'event') ||
+              (/^(?:full|mv)$/i.test(badgeHint) && r.kind === 'full') ||
+              (/^short$/i.test(badgeHint) && r.kind === 'short') ||
+              (/^(?:single|album|ep|release|リリース)$/i.test(badgeHint) && r.kind.startsWith('release')) ||
+              (/^(?:youtube|雪見サブ|モノパレ|モノパレサブ|外部)$/i.test(badgeHint) && r.kind.startsWith('youtube')) ||
+              (/^(?:備考|記念|record)$/i.test(badgeHint) && r.kind === 'record')
+            ) {
+              sc += 900;
             }
           }
+
+          if (obsEntry && obsEntry.fullList.includes(fullCand)) {
+            sc += 500;
+          }
+          if (!r.isExcl) {
+            sc += 40;
+          }
+          if (consumedRecIds && !consumedRecIds.has(r.recId)) {
+            sc += 320;
+          }
+
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestRec = r;
+            bestFullText = fullCand;
+          }
         }
-        if (bestSameYM || bestAny) return bestSameYM || bestAny;
       }
-      return '';
-    }
 
-    function resolveTruncatedTextInfo(drawnStr, yearHint = 0, monthHint = 0) {
-      const s = String(drawnStr || '');
-      if (!s || s.length < 3) return null;
-      if (_globalTruncMap.has(s)) {
-        const rec = _globalTruncMap.get(s);
-        if (rec && rec.fullText && rec.fullText !== s) {
-          return { fullText: rec.fullText, maxW: rec.maxW || 0 };
+      // 日付ヒントがある場合は同じ日のレコードと一致した場合（score >= 1000）のみ確定採用
+      if (bestRec && bestFullText && bestScore >= (dHint ? 8000 : 1000)) {
+        if (consumedRecIds) consumedRecIds.add(bestRec.recId);
+        // cal-export.js 側で末尾に補足文字列が付与されていた場合は、その日の確定タイトルで始まる観測文字列を採用
+        if (obsEntry && obsEntry.fullList.length > 0) {
+          const extendedMatches = obsEntry.fullList.filter(fs => fs === bestFullText || (fs.startsWith(bestFullText) && fs.length <= bestFullText.length + 24));
+          if (extendedMatches.length === 1) {
+            return { fullText: extendedMatches[0], maxW };
+          }
+        }
+        return { fullText: bestFullText, maxW };
+      }
+
+      // appData 外の自由記述文字列等のフォールバック：このページの描画順 FIFO キューから順番に取り出す（上書きによる末尾化けを防止）
+      const fifoQ = _renderFifoTruncQueues.get(s);
+      if (fifoQ && fifoQ.length > 0) {
+        const nextItem = fifoQ.shift();
+        if (nextItem && nextItem.fullText && nextItem.fullText !== s) {
+          return { fullText: nextItem.fullText, maxW: nextItem.maxW || maxW };
         }
       }
-      const mEll = s.match(/(…+|‥+|\.{2,3})$/);
-      if (!mEll) return null;
-      const ell = mEll[1];
-      const prefix = s.slice(0, mEll.index);
-      if (prefix.length < 2) return null;
-
-      // 1) measureText 履歴から照合
-      const hitMeasured = findFullFromRecentMeasuredRoots(prefix);
-      if (hitMeasured && hitMeasured !== s && (ell === '…' || ell === '‥' || !hitMeasured.startsWith(s))) {
-        rememberGlobalTruncMapping(s, hitMeasured, 0);
-        return { fullText: hitMeasured, maxW: 0 };
-      }
-
-      // 2) appData 辞書から照合（元々 "..." で終わる非省略タイトルは誤判定しない）
-      const hitApp = resolveFullTitleFromAppData(prefix, yearHint, monthHint);
-      if (hitApp && hitApp !== s && (ell === '…' || ell === '‥' || !hitApp.startsWith(s))) {
-        rememberGlobalTruncMapping(s, hitApp, 0);
-        return { fullText: hitApp, maxW: 0 };
+      if (obsEntry && obsEntry.fullList.length === 1 && obsEntry.fullList[0] !== s) {
+        return { fullText: obsEntry.fullList[0], maxW };
       }
       return null;
     }
@@ -5628,7 +5879,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v236)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v237)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -5723,25 +5974,59 @@
       return usedPt;
     }
 
-    // 遅延解決：fillText 時点で未解決だった省略文字列も reflow 実行時に再照合して取りこぼしをゼロにする
-    function hydrateTruncatedFlagsForTexts(textsArr, yearHint, monthHint) {
-      (textsArr || []).forEach(t => {
-        if (!t || (t.isTruncated && t.fullText)) return;
-        const info = resolveTruncatedTextInfo(t.text, yearHint, monthHint);
-        if (info && info.fullText && info.fullText !== t.text) {
-          t.isTruncated = true;
-          t.fullText = info.fullText;
-          if (info.maxW > 0) t.truncMaxW = info.maxW;
+    function hasPotentialTruncatedText(textsArr) {
+      return (textsArr || []).some(t => {
+        if (!t) return false;
+        const s = String(t.text || '');
+        return Boolean(t.wasTruncatedByHelper || MAYBE_ELLIPSIS_RE.test(s) || _observedTruncMultiMap.has(s));
+      });
+    }
+
+    function extractScheduleListRowContext(rwTexts, titleEntry, curYear, curMonth, curDay) {
+      let rowMonth = curMonth;
+      let rowDay = curDay;
+      let rowTime = '';
+      let rowNoTime = false;
+      let rowBadge = '';
+
+      (rwTexts || []).forEach(t => {
+        const s = String((t && t.text) || '').trim();
+        if (!s || t === titleEntry) return;
+        const mDate = s.match(/^(\d{1,2})\/(\d{1,2})(?:\s*[(（][日月火水木金土][)）])?$/);
+        if (mDate) {
+          const mm = Number(mDate[1]);
+          const dd = Number(mDate[2]);
+          if (mm >= 1 && mm <= 12) rowMonth = mm;
+          if (dd >= 1 && dd <= 31) rowDay = dd;
+          return;
+        }
+        if (/^[(（][日月火水木金土][)）]$/.test(s)) return;
+        const mTime = s.match(/^(\d{1,2}:\d{2})$/);
+        if (mTime) {
+          rowTime = normalizeHHMMStr(mTime[1]);
+          return;
+        }
+        if (/^[-ー－―–—]$/.test(s)) {
+          rowNoTime = true;
+          return;
+        }
+        if (!rowBadge && s.length <= 14) {
+          rowBadge = s;
         }
       });
+
+      let rowYear = curYear;
+      if (curYear && curMonth && rowMonth && rowMonth !== curMonth) {
+        if (curMonth === 12 && rowMonth === 1) rowYear = curYear + 1;
+        else if (curMonth === 1 && rowMonth === 12) rowYear = curYear - 1;
+      }
+      return { year: rowYear, month: rowMonth, day: rowDay, time: rowTime, noTime: rowNoTime, badge: rowBadge };
     }
 
     // 1) 「一覧（スケジュールリスト）」の各列で余白を活用したタイトル2段（〜4段）折り返し再描画
     function reflowCalExportScheduleListColumns(cv, ctx, band, isDark, pageEndYPt, yearHint, monthHint) {
       const allTexts = Array.isArray(band.allBodyTexts) ? band.allBodyTexts : [];
-      if (allTexts.length < 2) return;
-      hydrateTruncatedFlagsForTexts(allTexts, yearHint, monthHint);
-      if (!allTexts.some(t => t.isTruncated && t.fullText)) return;
+      if (allTexts.length < 2 || !hasPotentialTruncatedText(allTexts)) return;
       if (!origProtoDrawImage || !origProtoFillRect || !origProtoFillText || !band.transform) return;
 
       const scX = band.transform.a || 1;
@@ -5795,6 +6080,9 @@
       }
 
       let maxExtendedColBottomPt = 0;
+      let runningMonth = Number(monthHint) || 0;
+      let runningDay = 0;
+      const consumedRecIds = new Set();
 
       columns.forEach(col => {
         const colW = col.right - col.left;
@@ -5803,7 +6091,7 @@
         const colTexts = allTexts
           .filter(t => t.leftEdgeX >= col.left - 3 && t.leftEdgeX < col.right - 3 && t.y >= bodyTopPt && t.y <= pageBotLimitPt + 6)
           .sort((a, b) => (a.y - b.y) || (a.leftEdgeX - b.leftEdgeX));
-        if (colTexts.length < 2 || !colTexts.some(t => t.isTruncated && t.fullText)) return;
+        if (colTexts.length < 2) return;
 
         // 左端の日付直下に描画される小さな祝日サブテキスト（例: 元日 / 成人の日）を分離
         const holidaySubs = [];
@@ -5868,21 +6156,45 @@
             }
           });
 
+        // 上から順に日付（MM/DD）・時刻・種別バッジを追跡し、各行の正確な日付コンテキストで省略タイトルを復元
         rows.forEach(rw => {
-          const truncHit = rw.texts.find(t => t.isTruncated && t.fullText);
-          if (truncHit) {
-            rw.titleEntry = truncHit;
-            return;
-          }
-          const nonMeta = rw.texts.filter(t =>
-            t.textAlign !== 'center' &&
-            !/^\d{1,2}\/\d{1,2}/.test(t.text.trim()) &&
-            !/^\d{1,2}:\d{2}$/.test(t.text.trim())
-          );
-          if (nonMeta.length) {
-            rw.titleEntry = nonMeta[nonMeta.length - 1];
+          const orderedByX = rw.texts.slice().sort((a, b) => a.leftEdgeX - b.leftEdgeX);
+          const nonMeta = orderedByX.filter(t => {
+            const s = t.text.trim();
+            return (
+              t.textAlign !== 'center' &&
+              !/^\d{1,2}\/\d{1,2}(?:\s*[(（][日月火水木金土][)）])?$/.test(s) &&
+              !/^[(（][日月火水木金土][)）]$/.test(s) &&
+              !/^\d{1,2}:\d{2}$/.test(s) &&
+              !/^[-ー－―–—]$/.test(s)
+            );
+          });
+          const candTitle = orderedByX.find(t => t.wasTruncatedByHelper || MAYBE_ELLIPSIS_RE.test(t.text.trim()))
+            || (nonMeta.length ? nonMeta[nonMeta.length - 1] : null);
+          rw.titleEntry = candTitle || null;
+
+          const rCtx = extractScheduleListRowContext(orderedByX, rw.titleEntry, Number(yearHint) || 0, runningMonth, runningDay);
+          if (rCtx.month) runningMonth = rCtx.month;
+          if (rCtx.day) runningDay = rCtx.day;
+
+          if (rw.titleEntry) {
+            const te = rw.titleEntry;
+            const teStr = String(te.text || '');
+            if (te.wasTruncatedByHelper || MAYBE_ELLIPSIS_RE.test(teStr) || _observedTruncMultiMap.has(teStr)) {
+              const resolved = resolveExactContextualFullTitle(teStr, rCtx, consumedRecIds);
+              if (resolved && resolved.fullText && resolved.fullText !== teStr) {
+                te.isTruncated = true;
+                te.fullText = resolved.fullText;
+                if (resolved.maxW > 0) te.truncMaxW = resolved.maxW;
+              } else {
+                te.isTruncated = false;
+                te.fullText = '';
+              }
+            }
           }
         });
+
+        if (!rows.some(rw => rw.titleEntry && rw.titleEntry.isTruncated && rw.titleEntry.fullText)) return;
 
         const sameDayDeltas = [];
         for (let i = 0; i < rows.length - 1; i++) {
@@ -6111,9 +6423,7 @@
     // 2) 「カレンダー（月間7列グリッド）」の各日付セルで余白を活用したタイトル2段（〜4段）折り返し再描画
     function reflowCalExportGridCells(cv, ctx, band, isDark, pageEndYPt, yearHint, monthHint) {
       const allTexts = Array.isArray(band.allBodyTexts) ? band.allBodyTexts : [];
-      if (allTexts.length < 7) return;
-      hydrateTruncatedFlagsForTexts(allTexts, yearHint, monthHint);
-      if (!allTexts.some(t => t.isTruncated && t.fullText)) return;
+      if (allTexts.length < 7 || !hasPotentialTruncatedText(allTexts)) return;
       if (!origProtoDrawImage || !origProtoFillRect || !origProtoFillText || !band.transform) return;
 
       const scX = band.transform.a || 1;
@@ -6178,7 +6488,7 @@
       // フォールバック：日付番号（1〜31）のY座標クラスタから週境界を算出
       if (rowYs.length < 4) {
         const dayNumYs = allTexts
-          .filter(t => t.y > dowHeaderMaxY + 2 && t.y < pageEndYPt - 15 && /^(?:[1-9]|[12]\d|3[01])日?$/.test(t.text.trim()))
+          .filter(t => t.y > dowHeaderMaxY + 2 && t.y < pageEndYPt - 15 && /^(?:\d{1,2}\/)?0?(?:[1-9]|[12]\d|3[01])日?$/.test(t.text.trim()))
           .map(t => t.y)
           .sort((a, b) => a - b);
         const weekHeaderYs = [];
@@ -6232,6 +6542,8 @@
         }
       }
 
+      const consumedRecIds = new Set();
+
       for (let r = 0; r < rowYs.length - 1; r++) {
         const cTop = rowYs[r];
         const cBot = rowYs[r + 1];
@@ -6246,20 +6558,47 @@
             .filter(t => t.leftEdgeX >= cLeft - 0.8 && t.leftEdgeX < cRight - 1.2 && t.y > cTop + 0.5 && t.y < cBot - 0.5)
             .sort((a, b) => (a.y - b.y) || (a.leftEdgeX - b.leftEdgeX));
 
-          if (!cellTexts.length || !cellTexts.some(t => t.isTruncated && t.fullText)) continue;
+          if (!cellTexts.length || !hasPotentialTruncatedText(cellTexts)) continue;
           if (cellTexts.some(t => /^(?:\+\s*他\s*\d+|ほか\s*\d+|\+\s*\d+\s*件)/.test(t.text.trim()))) continue;
 
-          // 日付番号・祝日ラベルおよびセル内サムネイル画像の下端より下にあるテキスト行のみを安全に折り返し対象とする
+          // セル左上の日付番号から正確な（年・月・日）を算出（前月・翌月のはみ出しセルも正確に判定）
           let itemsStartTopPt = cTop + 2.0;
-          const dayNumEntry = cellTexts.find(t => t.y <= cTop + 22 && /^(?:[1-9]|[12]\d|3[01])日?$/.test(t.text.trim()));
+          let cellYear = Number(yearHint) || 0;
+          let cellMonth = Number(monthHint) || 0;
+          let cellDay = 0;
+
+          const dayNumEntry = cellTexts.find(t =>
+            t.y <= cTop + 24 &&
+            /^(?:(\d{1,2})\/)?0?([1-9]|[12]\d|3[01])日?(?:\s*[(（][日月火水木金土][)）])?$/.test(t.text.trim())
+          );
           if (dayNumEntry) {
-            const headerLineTexts = cellTexts.filter(t => Math.abs(t.y - dayNumEntry.y) <= 3.2 && !t.isTruncated);
+            const mDay = dayNumEntry.text.trim().match(/^(?:(\d{1,2})\/)?0?([1-9]|[12]\d|3[01])日?/);
+            if (mDay) {
+              cellDay = Number(mDay[2]) || 0;
+              if (mDay[1]) {
+                const explicitM = Number(mDay[1]);
+                if (explicitM >= 1 && explicitM <= 12) {
+                  if (cellMonth === 1 && explicitM === 12 && cellYear) cellYear -= 1;
+                  else if (cellMonth === 12 && explicitM === 1 && cellYear) cellYear += 1;
+                  cellMonth = explicitM;
+                }
+              } else if (cellMonth) {
+                if (r === 0 && cellDay >= 22) {
+                  if (cellMonth === 1) { cellMonth = 12; if (cellYear) cellYear -= 1; }
+                  else cellMonth -= 1;
+                } else if (r >= 3 && cellDay <= 14) {
+                  if (cellMonth === 12) { cellMonth = 1; if (cellYear) cellYear += 1; }
+                  else cellMonth += 1;
+                }
+              }
+            }
+
+            const headerLineTexts = cellTexts.filter(t => Math.abs(t.y - dayNumEntry.y) <= 3.2 && !MAYBE_ELLIPSIS_RE.test(t.text.trim()));
             const maxHdrY = Math.max(...headerLineTexts.map(t => t.y));
             itemsStartTopPt = Math.max(itemsStartTopPt, maxHdrY + 5.6);
 
-            // 日付番号直下に単独の小さな祝日名行がある場合も保護
             const subHol = cellTexts.find(t =>
-              !t.isTruncated &&
+              !MAYBE_ELLIPSIS_RE.test(t.text.trim()) &&
               t.y > maxHdrY + 2.5 &&
               t.y <= maxHdrY + 10.5 &&
               t.text.trim().length <= 7 &&
@@ -6282,7 +6621,7 @@
           });
 
           const itemTexts = cellTexts.filter(t => t.y > itemsStartTopPt);
-          if (!itemTexts.length || !itemTexts.some(t => t.isTruncated && t.fullText)) continue;
+          if (!itemTexts.length || !hasPotentialTruncatedText(itemTexts)) continue;
 
           const rows = [];
           itemTexts.forEach(t => {
@@ -6306,15 +6645,53 @@
           });
           if (!rows.length) continue;
 
+          // セル内の各アイテム行ごとに時刻・種別バッジとセルの日付（cellYear/cellMonth/cellDay）を照合して正確な全文タイトルを特定
           rows.forEach(rw => {
-            const truncHit = rw.texts.find(t => t.isTruncated && t.fullText);
-            if (truncHit) {
-              rw.titleEntry = truncHit;
-              return;
+            const orderedByX = rw.texts.slice().sort((a, b) => a.leftEdgeX - b.leftEdgeX);
+            const nonMeta = orderedByX.filter(t => {
+              const s = t.text.trim();
+              return t.textAlign !== 'center' && !/^\d{1,2}:\d{2}$/.test(s) && !/^[-ー－―–—]$/.test(s);
+            });
+            const candTitle = orderedByX.find(t => t.wasTruncatedByHelper || MAYBE_ELLIPSIS_RE.test(t.text.trim()))
+              || (nonMeta.length ? nonMeta[nonMeta.length - 1] : null);
+            rw.titleEntry = candTitle || null;
+            if (!rw.titleEntry) return;
+
+            let rowTime = '';
+            let rowNoTime = false;
+            let rowBadge = '';
+            orderedByX.forEach(t => {
+              if (t === rw.titleEntry) return;
+              const s = t.text.trim();
+              if (/^\d{1,2}:\d{2}$/.test(s)) rowTime = normalizeHHMMStr(s);
+              else if (/^[-ー－―–—]$/.test(s)) rowNoTime = true;
+              else if (!rowBadge && s.length <= 14) rowBadge = s;
+            });
+            if (!rowTime) {
+              const mInlineTime = String(rw.titleEntry.text || '').match(/^(\d{1,2}:\d{2})\s+/);
+              if (mInlineTime) rowTime = normalizeHHMMStr(mInlineTime[1]);
             }
-            const nonMeta = rw.texts.filter(t => t.textAlign !== 'center' && !/^\d{1,2}:\d{2}$/.test(t.text.trim()));
-            if (nonMeta.length) rw.titleEntry = nonMeta[nonMeta.length - 1];
+
+            const te = rw.titleEntry;
+            const teStr = String(te.text || '');
+            if (te.wasTruncatedByHelper || MAYBE_ELLIPSIS_RE.test(teStr) || _observedTruncMultiMap.has(teStr)) {
+              const resolved = resolveExactContextualFullTitle(
+                teStr,
+                { year: cellYear, month: cellMonth, day: cellDay, time: rowTime, noTime: rowNoTime, badge: rowBadge },
+                consumedRecIds
+              );
+              if (resolved && resolved.fullText && resolved.fullText !== teStr) {
+                te.isTruncated = true;
+                te.fullText = resolved.fullText;
+                if (resolved.maxW > 0) te.truncMaxW = resolved.maxW;
+              } else {
+                te.isTruncated = false;
+                te.fullText = '';
+              }
+            }
           });
+
+          if (!rows.some(rw => rw.titleEntry && rw.titleEntry.isTruncated && rw.titleEntry.fullText)) continue;
 
           const sampleFp = parseFontSizePtFromCss((rows.find(rw => rw.titleEntry)?.titleEntry || itemTexts[0]).font, 7.2);
           const rowDeltas = [];
@@ -6661,20 +7038,26 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v236TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v237TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
-          const out = origShTrunc.apply(this, arguments);
-          if (out && out !== fullS) {
-            rememberGlobalTruncMapping(String(out), fullS, Number(maxW) || 0);
+          const prevInSh = _inShTruncCall;
+          _inShTruncCall = true;
+          try {
+            const out = origShTrunc.apply(this, arguments);
+            if (out && out !== fullS) {
+              recordObservedTruncCandidate(String(out), fullS, Number(maxW) || 0, true);
+            }
+            return out;
+          } finally {
+            _inShTruncCall = prevInSh;
           }
-          return out;
         };
-        wrappedShTrunc.__v236TruncTracked = true;
+        wrappedShTrunc.__v237TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v236RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v237RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -6689,7 +7072,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v236RectTracked = true;
+        wrappedSharpRect.__v237RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -6918,6 +7301,9 @@
           ctx.restore();
         });
       } finally {
+        if (allowBodyReflow) {
+          resetRenderFifoTruncQueues();
+        }
         window.__inCleanCalHeaderDraw = prevFlag;
         cv.__calExpFlushingNow = false;
       }
@@ -6976,7 +7362,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v236CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v237CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -7224,7 +7610,7 @@
                       else Promise.resolve().then(runFlush);
                     }
                   } else if (Math.abs(ny) < 0.5 && nh > 180) {
-                    // 新規ページ背景クリア：ヘッダー帯配列のみリセットし、事前計測された _globalTruncMap は消去せず保持！
+                    // 新規ページ背景クリア：ヘッダー帯配列をリセット（複数候補辞書 _observedTruncMultiMap は保持）
                     cv.__calExpPendingHeaders = [];
                   }
                 }
@@ -7331,14 +7717,13 @@
                     b.bodyTexts.push({ text: str, x: nx, y: ny });
                   }
                   if (b.allBodyTexts.length < 2200) {
-                    const yHint = (b.parsedMeta && b.parsedMeta.year) || 0;
-                    const mHint = (b.parsedMeta && b.parsedMeta.month) || 0;
-                    const tInfo = resolveTruncatedTextInfo(str, yHint, mHint);
+                    const obsHit = _observedTruncMultiMap.get(str) || null;
                     b.allBodyTexts.push({
                       text: str,
-                      fullText: tInfo ? tInfo.fullText : '',
-                      isTruncated: Boolean(tInfo && tInfo.fullText),
-                      truncMaxW: tInfo ? (tInfo.maxW || 0) : 0,
+                      fullText: '',
+                      isTruncated: false,
+                      wasTruncatedByHelper: Boolean(obsHit),
+                      truncMaxW: obsHit ? (obsHit.maxW || 0) : 0,
                       x: nx,
                       y: ny,
                       width: tw,
@@ -7390,10 +7775,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v236CalHdrHooked = true;
+      proto.__v237CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v236CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v237CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -7416,7 +7801,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v236CalExportHooked = true;
+      cProto.__v237CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
