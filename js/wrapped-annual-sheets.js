@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v244)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v246)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -136,117 +136,6 @@
     { label: '3h~',   minSec: 10800, maxSec: 14400 },
     { label: '4h~',   minSec: 14400, maxSec: Infinity }
   ];
-
-  // 配信タブ本体（streaming.js）を非侵襲プローブし、月別回数・月別時間(h)の公式datasetsと集計バッジ文字列をそのまま取得
-  const _probedStreamingCache = new Map();
-  function probeOfficialStreamingTabStats(year, endMonth) {
-    const yNum = Number(year);
-    const emNum = Math.max(1, Math.min(12, Number(endMonth) || 12));
-    const dataSig = `${(typeof window !== 'undefined' && window.__LOADED_DATA_SIGNATURE__) || ''}_${(appData && Array.isArray(appData.streams)) ? appData.streams.length : 0}`;
-    const cacheKey = `${yNum}_${emNum}_${dataSig}`;
-    if (_probedStreamingCache.has(cacheKey)) {
-      return _probedStreamingCache.get(cacheKey);
-    }
-    if (typeof window.renderStreamingSection !== 'function' || typeof selectedYear === 'undefined') {
-      return null;
-    }
-
-    const snapIds = [
-      'streamCountChartTitle', 'streamMonthlySummary',
-      'streamHoursChartTitle', 'streamHoursSummary',
-      'streamCatTitle', 'legendStreamCat',
-      'streamHeatmapTitle', 'heatmapContainer',
-      'streamSummaryCards', 'streamTop10Title', 'streamTopDurationWrap',
-      'stMonthlyModeBtn-time', 'stMonthlyModeBtn-duration', 'stMonthlyModeBtn-category',
-      'stResetDefaultBtn'
-    ];
-    const domSnaps = snapIds.map(id => {
-      const node = document.getElementById(id);
-      return node ? { node, html: node.innerHTML, cls: node.className, dis: node.disabled } : null;
-    });
-
-    const prevSelYear = selectedYear;
-    const hasMonthlyMode = typeof streamMonthlyMode !== 'undefined';
-    const prevMonthlyMode = hasMonthlyMode ? streamMonthlyMode : 'time';
-    const hasFairFlag = typeof fairCompareEnabled !== 'undefined';
-    const prevFairFlag = hasFairFlag ? fairCompareEnabled : false;
-    const hasFairMonth = typeof fairCompareMonth !== 'undefined';
-    const prevFairMonth = hasFairMonth ? fairCompareMonth : 0;
-    const prevStreams = appData.streams;
-
-    let result = null;
-    try {
-      if (emNum < 12 && Array.isArray(prevStreams)) {
-        appData.streams = prevStreams.filter(s => !s || Number(s.year) !== yNum || (Number(s.month) || 1) <= emNum);
-      }
-      if (hasFairFlag) fairCompareEnabled = emNum < 12;
-      if (hasFairMonth && emNum < 12) fairCompareMonth = emNum;
-      selectedYear = String(yNum);
-      if (hasMonthlyMode) streamMonthlyMode = 'duration';
-
-      window.__capturedProbeStreamCharts = {};
-      window.__probingStreamDurationOnly = true;
-      window.renderStreamingSection();
-
-      const cntChart = window.__capturedProbeStreamCharts['chartStreamMonthly'];
-      const hrsChart = window.__capturedProbeStreamCharts['chartStreamHoursMonthly'];
-      const cntSummary = cleanOneLine(document.getElementById('streamMonthlySummary')?.textContent || '');
-      const hrsSummary = cleanOneLine(document.getElementById('streamHoursSummary')?.textContent || '');
-
-      if (cntChart && Array.isArray(cntChart.datasets) && cntChart.datasets.length >= 2) {
-        const countDatasets = cntChart.datasets.map(ds => ({
-          label: ds.label,
-          values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
-        }));
-        const hoursDatasets = (hrsChart && Array.isArray(hrsChart.datasets) ? hrsChart.datasets : []).map(ds => ({
-          label: ds.label,
-          values: Array.from({ length: 12 }, (_, m) => (m < emNum ? (Number(ds.data[m]) || 0) : 0))
-        }));
-        const sumCnt = countDatasets.reduce((acc, ds) => acc + ds.values.reduce((a, b) => a + b, 0), 0);
-        const sumHrs = hoursDatasets.reduce((acc, ds) => acc + ds.values.reduce((a, b) => a + b, 0), 0);
-
-        // index.html の未描画初期テキスト（「合計：0回」「合計：0.0h」）を誤採用しないよう実数値と照合
-        let validCntSummary = '';
-        if (emNum === 12 && cntSummary) {
-          const mC = cntSummary.match(/合計[：:]\s*(\d+)\s*回/i);
-          if (mC && (Number(mC[1]) > 0 || sumCnt === 0) && Math.abs(Number(mC[1]) - sumCnt) <= 2) {
-            validCntSummary = cntSummary;
-          }
-        }
-        let validHrsSummary = '';
-        if (emNum === 12 && hrsSummary) {
-          const mH = hrsSummary.match(/合計[：:]\s*(\d+(?:\.\d+)?)\s*h/i);
-          if (mH && (Number(mH[1]) > 0 || sumHrs === 0) && Math.abs(Number(mH[1]) - sumHrs) <= 3.0) {
-            validHrsSummary = hrsSummary;
-          }
-        }
-
-        result = {
-          countDatasets,
-          hoursDatasets,
-          countSummaryText: validCntSummary,
-          hoursSummaryText: validHrsSummary
-        };
-        _probedStreamingCache.set(cacheKey, result);
-      }
-    } catch (e) {
-      result = null;
-    } finally {
-      window.__probingStreamDurationOnly = false;
-      appData.streams = prevStreams;
-      selectedYear = prevSelYear;
-      if (hasMonthlyMode) streamMonthlyMode = prevMonthlyMode;
-      if (hasFairFlag) fairCompareEnabled = prevFairFlag;
-      if (hasFairMonth) fairCompareMonth = prevFairMonth;
-      domSnaps.forEach(sn => {
-        if (!sn) return;
-        sn.node.innerHTML = sn.html;
-        sn.node.className = sn.cls;
-        sn.node.disabled = sn.dis;
-      });
-    }
-    return result;
-  }
 
   function resolveUnifiedStreamDurationBuckets() {
     // 円グラフ等の0件除外による5区分配列などで絶対に上書きされないよう、常に全7区分（~30m〜4h~）の完全スキーマのみ使用する
@@ -491,33 +380,6 @@
   let _renderGen = 0;
   let _origRenderFns = {};
   let _activeSheetAccent = '#7c5cc4';
-
-  // 案B（タイポグラフィ＋区切り線型ヘッダー）の種別テキスト用に、白地・ダーク地双方で品よく映えるアクセント文字色を算出
-  function resolveProposalBTitleAccentColor(hexColor, isDark) {
-    const clean = String(hexColor || '#7c5cc4').replace('#', '').trim();
-    const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
-    const num = parseInt(full, 16);
-    if (!Number.isFinite(num)) return isDark ? '#b794f4' : '#7c56cc';
-    let r = (num >> 16) & 255;
-    let g = (num >> 8) & 255;
-    let b = num & 255;
-    if (isDark) {
-      // ダーク背景上で沈まないよう明度を適度に引き上げる
-      r = Math.min(255, Math.round(r + (255 - r) * 0.34));
-      g = Math.min(255, Math.round(g + (255 - g) * 0.34));
-      b = Math.min(255, Math.round(b + (255 - b) * 0.34));
-    } else {
-      // 白背景上で薄すぎず黒ずまない鮮やかなトーンに整える
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum > 142) {
-        const k = 134 / lum;
-        r = Math.max(0, Math.round(r * k));
-        g = Math.max(0, Math.round(g * k));
-        b = Math.max(0, Math.round(b * k));
-      }
-    }
-    return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
-  }
 
   // ライトモードの淡色バッジ背景上で文字がくっきり読める濃い同系色テキストカラーを算出
   function resolveReadableAccentTextHex(hexColor, isDark) {
@@ -1322,16 +1184,6 @@
     return sessions;
   }
 
-  // 元の活動サマリー1P目（総合）と完全一致する5時間帯区分（朝5-9 / 昼10-15 / 夕方16-18 / 夜19-23 / 深夜0-4）
-  function classifyTimeOfDayBucket(hour) {
-    const h = ((Number(hour) || 0) % 24 + 24) % 24;
-    if (h >= 19) return '夜';
-    if (h >= 16) return '夕方';
-    if (h >= 10) return '昼';
-    if (h >= 5) return '朝';
-    return '深夜';
-  }
-
   function isLiveSetlistRowType(rawType) {
     const tp = typeof normalizeSetlistType === 'function' ? normalizeSetlistType(rawType) : cleanOneLine(rawType || '');
     return /LIVE/i.test(tp);
@@ -1353,7 +1205,7 @@
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
 
-    // 1) 配信集計（配信タブ本体からプローブ取得した公式「枠の長さ」datasetsを優先使用し、数値と区分を100%一致させる）
+    // 1) 配信集計（リンク結合・単独エラー枠時間算入を統一）
     const streams = collectMergedStreamsForPeriod(y, em);
     const durationBuckets = resolveUnifiedStreamDurationBuckets();
     const stMonthlyCntByDur = {};
@@ -1858,8 +1710,6 @@
         count: officialCountVal,
         totalSeconds: totalStreamSec,
         officialHours1Str,
-        officialCountSummaryPill: '',
-        officialHoursSummaryPill: '',
         avgSeconds: avgStreamSec,
         activeDays: stDayMap.size,
         maxStreak,
@@ -2103,8 +1953,7 @@
     const effDiv = (Number(monthsDiv) > 0) ? Number(monthsDiv) : Math.max(1, endMonth);
     const avgVal = activeSum / effDiv;
 
-    const isZeroPlaceholderPill = activeSum > 0 && typeof summaryPill === 'string' && /合計[：:]\s*0(?:\.0+)?\s*(?:回|h|本|曲|件|公演)/i.test(summaryPill);
-    const pillText = (summaryPill !== undefined && summaryPill !== '' && !isZeroPlaceholderPill)
+    const pillText = (summaryPill !== undefined && summaryPill !== '')
       ? summaryPill
       : `合計：${isFloat ? activeSum.toFixed(1) : Math.round(activeSum)}${unit} / 月平均：${avgVal.toFixed(1)}${unit}`;
 
@@ -3303,7 +3152,6 @@
 
     drawMonthlyBarChart(ctx, { x: padX, y: bodyTop, w: tW1, h: topH }, {
       title: '月別回数',
-      summaryPill: st.officialCountSummaryPill,
       series: durSeriesCnt,
       legendOrder: durSeriesCnt,
       endMonth: ds.endMonth,
@@ -3313,7 +3161,6 @@
 
     drawMonthlyBarChart(ctx, { x: padX + tW1 + colGap, y: bodyTop, w: tW2, h: topH }, {
       title: '月別時間 (h)',
-      summaryPill: st.officialHoursSummaryPill,
       series: durSeriesHrs,
       legendOrder: durSeriesHrs,
       endMonth: ds.endMonth,
@@ -5175,11 +5022,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v244AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v246AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v244AnnualHooked = true;
+      wrapped.__v246AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5250,12 +5097,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v244LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v246LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v244LinkCountNormHooked = true;
+      wrappedFn.__v246LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -5273,12 +5120,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v244LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v246LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v244LinkRawUnmasked = true;
+      wrappedRawFn.__v246LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -5351,7 +5198,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v244)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v246)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5408,7 +5255,7 @@
       : null;
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v244)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v246)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -6214,7 +6061,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v244)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v246)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -7351,7 +7198,6 @@
           }
 
           let mainTitleStr = '';
-          let kindStr = '';
           if (onSummary) {
             const { year, endMonth } = getActiveWrappedYearAndMonth();
             const reportWord = resolveUnifiedReportWord();
@@ -7370,7 +7216,7 @@
             padXPx,
             hdrLineY * 0.51,
             mainTitleStr,
-            kindStr,
+            '',
             '',
             cv.width - padXPx,
             wScale,
@@ -7427,7 +7273,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v244TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v246TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -7443,15 +7289,15 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v244TruncTracked = true;
+        wrappedShTrunc.__v246TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v244RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v246RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
             const cv = ctx && ctx.canvas;
-            if (cv && !window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
+            if (cv && !window.__inCleanCalHeaderDraw && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
               const nx = Number(x) || 0, nw = Number(w) || 0, nh = Number(h) || 0, ny = Number(y) || 0;
               const b = getActiveCalBandForY(cv, ny);
               if (b) {
@@ -7465,7 +7311,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v244RectTracked = true;
+        wrappedSharpRect.__v246RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -7967,13 +7813,13 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v244CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v246CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
         proto.measureText = function (text) {
           const res = origProtoMeasureText.apply(this, arguments);
-          if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly && !window.__inAnnualSheetRender) {
+          if (!window.__inCleanCalHeaderDraw && !window.__inAnnualSheetRender) {
             const cv = this.canvas;
             // 計測専用のオフスクリーンキャンバス（id無しの小キャンバス）での事前省略計測も逃さず全文候補を記録
             if (!cv || (!cv.__isAnnualSummaryCanvas && cv.id !== 'wrappedCanvas' && cv.id !== 'wrappedCategoryCanvas' && !/^chart/i.test(String(cv.id || '')))) {
@@ -8067,7 +7913,7 @@
           const nx = Number(x) || 0, ny = Number(y) || 0, nw = Number(w) || 0, nh = Number(h) || 0;
           extendCtxPathBBox(this, nx, ny);
           extendCtxPathBBox(this, nx + nw, ny + nh);
-          if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+          if (!window.__inCleanCalHeaderDraw) {
             const cv = this.canvas;
             if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
               const b = getActiveCalBandForY(cv, ny);
@@ -8082,7 +7928,7 @@
 
       if (origProtoStrokeRect) {
         proto.strokeRect = function (x, y, w, h) {
-          if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+          if (!window.__inCleanCalHeaderDraw) {
             const cv = this.canvas;
             if (cv && isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
               const nw = Number(w) || 0, nh = Number(h) || 0, ny = Number(y) || 0;
@@ -8098,7 +7944,7 @@
 
       if (origProtoFill) {
         proto.fill = function () {
-          if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+          if (!window.__inCleanCalHeaderDraw) {
             recordPathBBoxIntoCalBand(this, 'fill');
           }
           return origProtoFill.apply(this, arguments);
@@ -8106,7 +7952,7 @@
       }
 
       proto.stroke = function () {
-        if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+        if (!window.__inCleanCalHeaderDraw) {
           const cv = this.canvas;
           if (cv && cv.id === 'wrappedCanvas' && !cv.__wrPolishingNow && this.__wrHorizSeg && cv.__wrMeta) {
             try {
@@ -8135,7 +7981,7 @@
       };
 
       proto.fillRect = function (x, y, w, h) {
-        if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+        if (!window.__inCleanCalHeaderDraw) {
           const cv = this.canvas;
           if (cv && cv.id === 'wrappedCanvas' && !cv.__wrPolishingNow) {
             try {
@@ -8174,7 +8020,7 @@
         }
 
         const res = origProtoFillRect.apply(this, arguments);
-        if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+        if (!window.__inCleanCalHeaderDraw) {
           const cv = this.canvas;
           if (isTargetCalExportCanvas(cv) && !cv.__calExpFlushingNow) {
             const nx = Number(x) || 0, ny = Number(y) || 0, nw = Number(w) || 0, nh = Number(h) || 0;
@@ -8240,7 +8086,7 @@
       };
 
       proto.fillText = function (text, x, y) {
-        if (!window.__inCleanCalHeaderDraw && !window.__probingStreamDurationOnly) {
+        if (!window.__inCleanCalHeaderDraw) {
           const cv = this.canvas;
           const str = String(text == null ? '' : text);
 
@@ -8397,7 +8243,7 @@
             }
           }
           const dstCv = this.canvas;
-          if (!window.__probingStreamDurationOnly && dstCv && isTargetCalExportCanvas(dstCv) && !dstCv.__calExpFlushingNow) {
+          if (dstCv && isTargetCalExportCanvas(dstCv) && !dstCv.__calExpFlushingNow) {
             let dx = 0, dy = 0, dw = 0, dh = 0;
             if (arguments.length >= 9) {
               dx = Number(arguments[5]) || 0; dy = Number(arguments[6]) || 0;
@@ -8418,10 +8264,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v244CalHdrHooked = true;
+      proto.__v246CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v244CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v246CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -8444,7 +8290,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v244CalExportHooked = true;
+      cProto.__v246CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -8497,8 +8343,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v244PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v244PhraseObserved = true;
+      if (prevEl && !prevEl.__v246PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v246PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -8513,7 +8359,7 @@
         obs.observe(prevEl, { childList: true, characterData: true, subtree: true });
       }
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v244PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v246PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -8531,7 +8377,7 @@
             }
           }
         };
-        wrappedCopyPhrase.__v244PhraseSynced = true;
+        wrappedCopyPhrase.__v246PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }

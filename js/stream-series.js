@@ -1663,11 +1663,6 @@ function enhanceStreamDomWithArchiveLinks() {
     }
   });
 
-  const resolveUrlForStream = (st) => {
-    if (!st) return '';
-    return typeof resolveStreamArchiveUrl === 'function' ? resolveStreamArchiveUrl(st) : String(st.url || '').trim();
-  };
-
   const findUidInNode = (node) => {
     if (!node) return '';
     const selfOc = node.getAttribute && (node.getAttribute('onclick') || '');
@@ -1787,7 +1782,6 @@ function enhanceStreamDomWithArchiveLinks() {
     if (typeof window.renderStreamLogsTable === 'function' && !window.renderStreamLogsTable.__arcLinkHooked) {
       const origLogs = window.renderStreamLogsTable;
       const wrappedLogs = function () {
-        if (window.__probingStreamDurationOnly) return;
         if (typeof streamGalleryThumbOnly !== 'undefined') streamGalleryThumbOnly = false;
         const res = origLogs.apply(this, arguments);
         try { enhanceStreamDomWithArchiveLinks(); } catch (e) { console.warn(e); }
@@ -1800,7 +1794,6 @@ function enhanceStreamDomWithArchiveLinks() {
       const orig = window.renderStreamingSection;
       const wrapped = function () {
         const res = orig.apply(this, arguments);
-        if (window.__probingStreamDurationOnly) return res;
         try { renderStreamSeriesSection(); } catch (e) { console.warn(e); }
         try { enhanceStreamDomWithArchiveLinks(); } catch (e) { console.warn(e); }
         return res;
@@ -2443,8 +2436,6 @@ function clearAllSetlistTypeOptions() {
     'その他': '#8694a6'
   };
 
-  const DISTINCT_EVENT_TYPE_COLORS = DISTINCT_EVENT_TYPE_COLORS_LIGHT;
-
   // セットリスト（歌枠・カラオケ・ライブ）：イベント＆Full動画と色相・明度を完全統一（蛍光シアン #57dfe1 や強すぎる赤ピンクを解消）
   const CALM_SETLIST_TYPE_COLORS_LIGHT = {
     '歌枠': '#a47ce0',
@@ -2546,7 +2537,6 @@ function clearAllSetlistTypeOptions() {
     '#4f9da6', '#d18b4b', '#7378cf', '#cc6892', '#6ba368',
     '#4e8ec4', '#b870b5', '#c4795b', '#7c8ba1', '#8e74c9'
   ];
-  const FALLBACK_DISTINCT_POOL = FALLBACK_DISTINCT_POOL_DARK;
 
   const CALM_FULL_VIDEO_COLORS = {
     soloLight: '#a47ce0',
@@ -2691,22 +2681,6 @@ function clearAllSetlistTypeOptions() {
   }
 
   syncFixedStreamCatGlobalMap();
-
-  function getStreamDurationPaletteByCount(count, isDark) {
-    if (window.__yukimiTabColorTheme && typeof window.__yukimiTabColorTheme.getDurationGradientPalette === 'function') {
-      return window.__yukimiTabColorTheme.getDurationGradientPalette(count, isDark);
-    }
-    const stops = isDark ? STREAM_DURATION_GRADIENT_STOPS_DARK : STREAM_DURATION_GRADIENT_STOPS_LIGHT;
-    const n = Math.max(1, Number(count) || 1);
-    if (n === 1) return [stops[0]];
-    if (n === 2) return [stops[0], stops[6]];
-    if (n === 3) return [stops[0], stops[2], stops[6]];
-    if (n === 4) return [stops[0], stops[2], stops[4], stops[6]];
-    if (n === 5) return [stops[0], stops[2], stops[4], stops[5], stops[6]];
-    if (n === 6) return [stops[0], stops[1], stops[2], stops[4], stops[5], stops[6]];
-    if (n === 7) return stops.slice();
-    return Array.from({ length: n }, (_, i) => stops[Math.min(stops.length - 1, Math.round((i / (n - 1)) * (stops.length - 1)))]);
-  }
 
   function parseStreamDurationLabelSec(rawLabel) {
     if (window.__yukimiTabColorTheme && typeof window.__yukimiTabColorTheme.parseDurationLabelRangeSec === 'function') {
@@ -3585,36 +3559,6 @@ function clearAllSetlistTypeOptions() {
   if (typeof window.createChart === 'function' && !window.createChart.__evColorDistinctHooked) {
     const origCreateChart = window.createChart;
     const wrappedCreateChart = function (key, canvasId, config) {
-      if (window.__probingStreamDurationOnly) {
-        try {
-          const darkProbe = typeof isDarkMode === 'function' && isDarkMode();
-          const rawDatasets = (config && config.data && Array.isArray(config.data.datasets)) ? config.data.datasets : [];
-          const rawLabels = (config && config.data && Array.isArray(config.data.labels)) ? config.data.labels : [];
-          const dsList = rawDatasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean);
-          if (dsList.length >= 2 && (canvasId === 'chartStreamMonthly' || canvasId === 'chartStreamHoursMonthly')) {
-            buildDurationColorMapAndCache(dsList, darkProbe, true);
-          }
-
-          if (!window.__capturedProbeStreamCharts) window.__capturedProbeStreamCharts = {};
-          window.__capturedProbeStreamCharts[canvasId] = {
-            labels: rawLabels.slice(),
-            datasets: rawDatasets.map(ds => ({
-              label: String((ds && ds.label) || '').trim(),
-              data: Array.isArray(ds && ds.data) ? ds.data.map(v => Number(v) || 0) : []
-            }))
-          };
-        } catch (e) {}
-        return {
-          destroy() {},
-          update() {},
-          resize() {},
-          isDatasetVisible() { return true; },
-          getDatasetMeta() { return { data: [] }; },
-          data: (config && config.data) || { labels: [], datasets: [] },
-          options: (config && config.options) || {},
-          config: config || {}
-        };
-      }
       try {
         removeDayOfWeekStyleSubmode();
 
@@ -4387,7 +4331,6 @@ function clearAllSetlistTypeOptions() {
       const partners = typeof getEventCollabPartners === 'function'
         ? getEventCollabPartners(e)
         : splitPersonNames(e.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim()));
-      const evUrl = String(e.url || '').trim();
       const titleInner = renderExcludedTitleHtml(cleanTitle, isExcl, '回数除外');
       const slBtnHtml = linked.length > 0
         ? `<button type="button" onclick="event.stopPropagation(); openEventSetlistModal('${safeDateJs}', '${safeTitleJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold ev-setlist-btn transition cursor-pointer whitespace-nowrap">Setlist (${linked.length}) ›</button>`

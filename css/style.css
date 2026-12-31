@@ -2114,40 +2114,6 @@ html.dark .fair-cmp-select {
   border-color: rgba(192, 132, 252, 0.42) !important;
 }
 
-/* 配信ログ（リスト表示）・ランキング用のアーカイブ外部リンクボタン */
-.stream-ext-link-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 5px;
-  height: 17px;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1;
-  color: #6b4cb3;
-  background-color: #f5f0ff;
-  border: 1px solid #ddd6fe;
-  text-decoration: none !important;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-  vertical-align: middle;
-}
-.stream-ext-link-pill:hover {
-  color: #ffffff;
-  background-color: #7c5cc4;
-  border-color: #6b4cb3;
-}
-html.dark .stream-ext-link-pill {
-  color: #d8b4fe !important;
-  background-color: rgba(139, 92, 246, 0.16) !important;
-  border-color: rgba(167, 139, 250, 0.34) !important;
-}
-html.dark .stream-ext-link-pill:hover {
-  color: #ffffff !important;
-  background-color: #7e22ce !important;
-  border-color: #a855f7 !important;
-}
-
 /* カレンダータブ「今日」ボタン ＆ 今日セル強調スタイル */
 .cal-today-btn {
   display: inline-flex;

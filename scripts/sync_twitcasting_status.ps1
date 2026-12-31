@@ -514,7 +514,6 @@ namespace YukimiTcSync
                     bool pubNoIdx = ReNoIndexMetaRaw.IsMatch(hPub);
                     bool privNoIdx = ReNoIndexMetaRaw.IsMatch(hPriv);
                     string pubClean = ReStripHeadAndScripts.Replace(hPub, " ");
-                    string privClean = ReStripHeadAndScripts.Replace(hPriv, " ");
 
                     if (ReEndedText.IsMatch(pubClean) && !pubPlayable)
                     {
