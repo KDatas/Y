@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v240)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v244)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -1437,7 +1437,33 @@
       .sort((a, b) => b.totalSeconds - a.totalSeconds || b.count - a.count || a.dayKey.localeCompare(b.dayKey));
     topDays.forEach(d => d.streams.sort((a, b) => b.seconds - a.seconds || a.sortKey.localeCompare(b.sortKey)));
 
-    const totalStreamSec = streams.reduce((a, s) => a + s.seconds, 0);
+    // リンク未結合の単独エラー枠（isError=true かつ !isExcluded：回数のみ除外・時間加算）の秒数も p.1（総合）および上部KPIと同じく時間集計へ算入
+    let unlinkedErrTotalSec = 0;
+    const rawAllStreams = Array.isArray(appData.streams) ? appData.streams : [];
+    const linkIdCounts = new Map();
+    rawAllStreams.forEach(rs => {
+      if (!rs) return;
+      const lid = String(rs.linkId || '').trim();
+      if (lid) linkIdCounts.set(lid, (linkIdCounts.get(lid) || 0) + 1);
+    });
+    rawAllStreams.forEach(es => {
+      if (!es || !es.isError || es.isExcluded) return;
+      if (Number(es.year) !== y || Number(es.month) < 1 || Number(es.month) > em) return;
+      const lid = String(es.linkId || '').trim();
+      if (lid && (linkIdCounts.get(lid) || 0) >= 2) return; // リンク結合済み枠は collectMergedStreamsForPeriod 側で合算済み
+      const sec = typeof getStreamSeconds === 'function' ? getStreamSeconds(es) : Math.round((Number(es.hours) || 0) * 3600);
+      if (sec <= 0) return;
+      unlinkedErrTotalSec += sec;
+      const mIdx = (Number(es.month) || 1) - 1;
+      const durLbl = pickDurationBucketLabel(sec);
+      stMonthlyHrsByDur[durLbl][mIdx] += sec / 3600;
+      const dayKey = `${es.year}-${String(es.month).padStart(2, '0')}-${String(es.day || 1).padStart(2, '0')}`;
+      if (stDayMap.has(dayKey)) {
+        stDayMap.get(dayKey).totalSeconds += sec;
+      }
+    });
+
+    const totalStreamSec = streams.reduce((a, s) => a + s.seconds, 0) + unlinkedErrTotalSec;
     const avgStreamSec = streams.length > 0 ? Math.round(totalStreamSec / streams.length) : 0;
     const timedStreams = streams.filter(s => s.seconds > 0);
     const longestStreams = timedStreams.slice().sort((a, b) => b.seconds - a.seconds || a.sortKey.localeCompare(b.sortKey));
@@ -4826,7 +4852,7 @@
     if (sheetKey === 'overview') {
       syncAnnualToolbarUI();
       if (typeof _origRenderFns.onWrappedEndMonthChange === 'function') {
-        _origRenderFns.onWrappedEndMonthChange();
+        runWithNormalizedLinkedStreamCounts(_origRenderFns.onWrappedEndMonthChange, window, []);
       }
     } else {
       renderActiveCategorySheetIfNeeded();
@@ -4898,7 +4924,7 @@
 
   async function buildHighResBatchPages(sheetKeys) {
     if (sheetKeys.includes('overview') && typeof _origRenderFns.onWrappedEndMonthChange === 'function') {
-      try { _origRenderFns.onWrappedEndMonthChange(); } catch (e) {}
+      try { runWithNormalizedLinkedStreamCounts(_origRenderFns.onWrappedEndMonthChange, window, []); } catch (e) {}
     }
     const { year, endMonth } = getActiveWrappedYearAndMonth();
     const ds = buildFullAnnualDataset(year, endMonth);
@@ -5059,14 +5085,101 @@
     }
   }
 
+  // リンク結合枠（linkId が同一で非エラー枠が2枠以上ある長時間枠またぎ配信：2023/10/13スイカゲーム・2024年4/6/7月計5枠等）を
+  // p.1（総合）・上部KPI・年間推移・配信集計でも p.2（配信）と同じく「結合後の1回（時間は全枠合算）」として統一集計する非破壊マスク
+  let _linkNormMaskDepth = 0;
+  let _savedRawStreamsForLinkMask = null;
+
+  function buildNormalizedLinkedStreamsView(rawStreams) {
+    if (!Array.isArray(rawStreams) || rawStreams.length < 2) return rawStreams;
+    const byLink = new Map();
+    rawStreams.forEach(s => {
+      if (!s || s.isExcluded) return;
+      const lid = String(s.linkId || '').trim();
+      if (lid) {
+        if (!byLink.has(lid)) byLink.set(lid, []);
+        byLink.get(lid).push(s);
+      }
+    });
+
+    const primPatchMap = new Map();
+    const extraActiveSet = new Set();
+
+    byLink.forEach(grp => {
+      if (grp.length < 2) return;
+      const sorted = grp.slice().sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+      const active = sorted.filter(p => !p.isError);
+      if (active.length < 2) return;
+
+      const prim = active[0];
+      const unionTags = Array.from(new Set(active.flatMap(p => Array.isArray(p.tags) ? p.tags : [])));
+      const unionCollabs = Array.from(new Set(active.flatMap(p => splitCleanPersons(p.collab))));
+      const patchedPrim = { ...prim, tags: unionTags };
+      if (unionCollabs.length && !patchedPrim.collab) {
+        patchedPrim.collab = unionCollabs.join(', ');
+      }
+      primPatchMap.set(prim, patchedPrim);
+      for (let i = 1; i < active.length; i++) {
+        extraActiveSet.add(active[i]);
+      }
+    });
+
+    if (!extraActiveSet.size) return rawStreams;
+    return rawStreams.map(s => {
+      if (primPatchMap.has(s)) return primPatchMap.get(s);
+      if (extraActiveSet.has(s)) return { ...s, isError: true, _maskedLinkCont: true };
+      return s;
+    });
+  }
+
+  function runWithNormalizedLinkedStreamCounts(fn, thisArg, args) {
+    if (typeof appData !== 'object' || !appData || !Array.isArray(appData.streams)) {
+      return fn.apply(thisArg, args);
+    }
+    if (_linkNormMaskDepth === 0) {
+      const normalized = buildNormalizedLinkedStreamsView(appData.streams);
+      if (normalized === appData.streams) {
+        return fn.apply(thisArg, args);
+      }
+      _savedRawStreamsForLinkMask = appData.streams;
+      appData.streams = normalized;
+    }
+    _linkNormMaskDepth += 1;
+    try {
+      return fn.apply(thisArg, args);
+    } finally {
+      _linkNormMaskDepth -= 1;
+      if (_linkNormMaskDepth === 0 && _savedRawStreamsForLinkMask) {
+        appData.streams = _savedRawStreamsForLinkMask;
+        _savedRawStreamsForLinkMask = null;
+      }
+    }
+  }
+
+  function runUnmaskedRawStreams(fn, thisArg, args) {
+    if (_linkNormMaskDepth <= 0 || !_savedRawStreamsForLinkMask || typeof appData !== 'object' || !appData) {
+      return fn.apply(thisArg, args);
+    }
+    const curMasked = appData.streams;
+    const prevDepth = _linkNormMaskDepth;
+    appData.streams = _savedRawStreamsForLinkMask;
+    _linkNormMaskDepth = 0;
+    try {
+      return fn.apply(thisArg, args);
+    } finally {
+      appData.streams = curMasked;
+      _linkNormMaskDepth = prevDepth;
+    }
+  }
+
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v240AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v244AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v240AnnualHooked = true;
+      wrapped.__v244AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -5074,7 +5187,7 @@
     };
 
     hook('openWrappedModal', (orig) => function () {
-      const res = orig.apply(this, arguments);
+      const res = runWithNormalizedLinkedStreamCounts(orig, this, arguments);
       renderActiveCategorySheetIfNeeded();
       return res;
     });
@@ -5082,34 +5195,92 @@
     hook('setWrappedPage', (orig) => function (page) {
       state.topPage = page || 'summary';
       state.batchMenuOpen = false;
-      const res = orig.apply(this, arguments);
+      const res = state.topPage === 'schedule'
+        ? orig.apply(this, arguments)
+        : runWithNormalizedLinkedStreamCounts(orig, this, arguments);
       renderActiveCategorySheetIfNeeded();
       return res;
     });
 
     hook('onWrappedYearChange', (orig) => function () {
-      const res = orig.apply(this, arguments);
+      const res = runWithNormalizedLinkedStreamCounts(orig, this, arguments);
       renderActiveCategorySheetIfNeeded();
       return res;
     });
 
     hook('onWrappedEndMonthChange', (orig) => function () {
-      const res = orig.apply(this, arguments);
+      const res = runWithNormalizedLinkedStreamCounts(orig, this, arguments);
       renderActiveCategorySheetIfNeeded();
       return res;
     });
 
     hook('setWrappedTheme', (orig) => function (theme) {
       state.theme = theme === 'dark' ? 'dark' : 'light';
-      const res = orig.apply(this, arguments);
+      const res = runWithNormalizedLinkedStreamCounts(orig, this, arguments);
       renderActiveCategorySheetIfNeeded();
       return res;
     });
 
     hook('toggleWrappedAvgLine', (orig) => function () {
-      const res = orig.apply(this, arguments);
+      const res = runWithNormalizedLinkedStreamCounts(orig, this, arguments);
       renderActiveCategorySheetIfNeeded();
       return res;
+    });
+
+    // wrapped.js / core.js / overview.js / archive.js / streaming.js の集計描画でも結合後の枠数（2023=533回 / 2024=482回）に統一
+    [
+      'renderWrapped',
+      'renderWrappedCanvas',
+      'drawWrappedCanvas',
+      'setWrappedLayout',
+      'renderWorkloadCanvas',
+      'setWorkloadHighlightUnit',
+      'renderAll',
+      'updateKpis',
+      'updateKpiCards',
+      'renderKpiSection',
+      'renderOverviewSection',
+      'renderArchiveSection',
+      'onArchiveYearPairChange',
+      'setArchiveCompareMode',
+      'setArchiveInsightMode',
+      'setOverviewSubMode',
+      'setOverviewChartMode',
+      'setOverviewAllYearsState',
+      'renderStreamingSection',
+      'setStreamMonthlyMode'
+    ].forEach(fnName => {
+      if (typeof window[fnName] !== 'function' || window[fnName].__v244LinkCountNormHooked) return;
+      const origFn = window[fnName];
+      const wrappedFn = function () {
+        return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
+      };
+      wrappedFn.__v244LinkCountNormHooked = true;
+      Object.keys(origFn).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
+      });
+      window[fnName] = wrappedFn;
+    });
+
+    // カレンダー表示・配信ログ一覧・ギャラリー・詳細モーダル・保存処理では分割された各パートを個別枠としてそのまま参照させる
+    [
+      'renderStreamLogsTable',
+      'renderStreamSeriesSection',
+      'renderCalendarSection',
+      'renderAutoCalendar',
+      'saveStateToLocal',
+      'exportStateJson'
+    ].forEach(fnName => {
+      if (typeof window[fnName] !== 'function' || window[fnName].__v244LinkRawUnmasked) return;
+      const origRawFn = window[fnName];
+      const wrappedRawFn = function () {
+        return runUnmaskedRawStreams(origRawFn, this, arguments);
+      };
+      wrappedRawFn.__v244LinkRawUnmasked = true;
+      Object.keys(origRawFn).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
+      });
+      window[fnName] = wrappedRawFn;
     });
 
     hook('downloadWrappedPng', (orig) => async function () {
@@ -5164,13 +5335,21 @@
   });
 
   attachWrappedAnnualHooks();
+  const runInitialNormalizedRefresh = () => {
+    attachWrappedAnnualHooks();
+    if (typeof window.renderAll === 'function' && typeof appData === 'object' && appData && Array.isArray(appData.streams) && appData.streams.length > 0) {
+      try { window.renderAll(); } catch (e) {}
+    }
+  };
   if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', attachWrappedAnnualHooks, { once: true });
+    window.addEventListener('DOMContentLoaded', runInitialNormalizedRefresh, { once: true });
+  } else {
+    setTimeout(runInitialNormalizedRefresh, 0);
   }
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v240)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v244)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -5227,7 +5406,7 @@
       : null;
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v240)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v244)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -5717,7 +5896,20 @@
       if (!Number.isFinite(y) || y < 2000 || !Number.isFinite(m) || m < 1 || m > 12) return null;
       if (typeof appData !== 'object' || !Array.isArray(appData.streams)) return null;
       const monthSessions = collectMergedStreamsForPeriod(y, 12).filter(s => s.month === m);
-      const totalSec = Math.max(0, Math.round(monthSessions.reduce((acc, s) => acc + (Number(s.seconds) || 0), 0)));
+      const linkCnts = new Map();
+      appData.streams.forEach(rs => {
+        if (!rs) return;
+        const lid = String(rs.linkId || '').trim();
+        if (lid) linkCnts.set(lid, (linkCnts.get(lid) || 0) + 1);
+      });
+      const unlinkedErrSec = appData.streams.reduce((acc, es) => {
+        if (!es || !es.isError || es.isExcluded || Number(es.year) !== y || Number(es.month) !== m) return acc;
+        const lid = String(es.linkId || '').trim();
+        if (lid && (linkCnts.get(lid) || 0) >= 2) return acc;
+        const sec = typeof getStreamSeconds === 'function' ? getStreamSeconds(es) : Math.round((Number(es.hours) || 0) * 3600);
+        return acc + Math.max(0, sec);
+      }, 0);
+      const totalSec = Math.max(0, Math.round(monthSessions.reduce((acc, s) => acc + (Number(s.seconds) || 0), 0) + unlinkedErrSec));
       const hh = Math.floor(totalSec / 3600);
       const mm = Math.floor((totalSec % 3600) / 60);
       const ss = totalSec % 60;
@@ -6020,7 +6212,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v240)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v244)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -7126,6 +7318,21 @@
           else ctx.fillRect(0, safeClearY, cv.width, cv.height - safeClearY);
         }
 
+        // KPI「歌枠回数」右上の曲数ピルバッジ（計xxx曲）の背景枠を消去
+        if (Array.isArray(meta.kpiSongPills) && meta.kpiSongPills.length > 0) {
+          ctx.fillStyle = pageBg;
+          meta.kpiSongPills.forEach(p => {
+            const padX = Math.max(6, 7.0 * wScale);
+            const padY = Math.max(5, 7.2 * wScale);
+            const rx = Math.max(0, Math.floor(p.leftDev - padX));
+            const ry = Math.max(0, Math.floor(p.midYDev - padY));
+            const rw = Math.ceil(p.wDev + padX * 2);
+            const rh = Math.ceil(padY * 2);
+            if (origProtoFillRect) origProtoFillRect.call(ctx, rx, ry, rw, rh);
+            else ctx.fillRect(rx, ry, rw, rh);
+          });
+        }
+
         const onSummary = isSummaryTopPageActive();
         const singleLeftTitle = (meta.leftHeaderTexts && meta.leftHeaderTexts.length === 1)
           ? meta.leftHeaderTexts[0].text.trim()
@@ -7218,7 +7425,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v240TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v244TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -7234,10 +7441,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v240TruncTracked = true;
+        wrappedShTrunc.__v244TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v240RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v244RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -7256,7 +7463,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v240RectTracked = true;
+        wrappedSharpRect.__v244RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -7758,7 +7965,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v240CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v244CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -7947,6 +8154,7 @@
                   footerLineY: 0,
                   footerDateY: 0,
                   leftHeaderTexts: [],
+                  kpiSongPills: [],
                   polished: false
                 };
                 scheduleWrappedCanvasPolish(cv);
@@ -8047,6 +8255,23 @@
                 scheduleWrappedCanvasPolish(cv);
                 return;
               }
+              // KPI「歌枠回数」右上の曲数バッジ（「計496曲」等）は描画せず背景ピルごと消去
+              if (yDev <= cv.height * 0.22 && /^計\s*[\d,]+\s*曲$/.test(str.trim())) {
+                if (cv.__wrMeta) {
+                  const rawW = origProtoMeasureText ? origProtoMeasureText.call(this, str).width : (str.length * 9);
+                  const wDev = Math.max(16, rawW * scX);
+                  const align = this.textAlign || 'left';
+                  const leftDev = align === 'center' ? (xDev - wDev / 2) : (align === 'right' ? (xDev - wDev) : xDev);
+                  const fontPx = parseFontSizePtFromCss(this.font, 9.5) * scY;
+                  const base = this.textBaseline || 'alphabetic';
+                  const midYDev = base === 'middle'
+                    ? yDev
+                    : ((base === 'top' || base === 'hanging') ? (yDev + fontPx * 0.5) : (yDev - fontPx * 0.36));
+                  (cv.__wrMeta.kpiSongPills || (cv.__wrMeta.kpiSongPills = [])).push({ leftDev, midYDev, wDev, fontPx });
+                }
+                scheduleWrappedCanvasPolish(cv);
+                return;
+              }
               if (yDev >= cv.height * 0.93 && isFooterGeneratedDateText(str)) {
                 if (cv.__wrMeta) cv.__wrMeta.footerDateY = yDev;
                 scheduleWrappedCanvasPolish(cv);
@@ -8077,6 +8302,24 @@
               const xDev = (Number(x) || 0) * scX + ((tr && tr.e) || 0);
               const yDev = (Number(y) || 0) * scY + ((tr && tr.f) || 0);
               const align = this.textAlign || 'left';
+
+              if (yDev <= cv.height * 0.24 && /^計\s*[\d,]+\s*曲$/.test(str.trim())) {
+                const rawW = origProtoMeasureText ? origProtoMeasureText.call(this, str).width : (str.length * 9);
+                const wPt = Math.max(16, rawW);
+                const leftPt = align === 'center' ? (Number(x) - wPt / 2) : (align === 'right' ? (Number(x) - wPt) : Number(x));
+                const fontPt = parseFontSizePtFromCss(this.font, 9.0);
+                const base = this.textBaseline || 'alphabetic';
+                const midYPt = base === 'middle'
+                  ? Number(y)
+                  : ((base === 'top' || base === 'hanging') ? (Number(y) + fontPt * 0.5) : (Number(y) - fontPt * 0.36));
+                const bHit = getActiveCalBandForY(cv, Number(y));
+                const isDk = bHit ? bHit.isDark : isCurrentThemeDark();
+                this.save();
+                this.fillStyle = (bHit && bHit.bgStyle && /^#|rgb/i.test(bHit.bgStyle)) ? bHit.bgStyle : (isDk ? '#11131f' : '#ffffff');
+                if (origProtoFillRect) origProtoFillRect.call(this, leftPt - 6, midYPt - 7, wPt + 12, 14);
+                this.restore();
+                return;
+              }
 
               if (isTopRightBrandWatermark(str)) {
                 return;
@@ -8173,10 +8416,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v240CalHdrHooked = true;
+      proto.__v244CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v240CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v244CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -8199,7 +8442,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v240CalExportHooked = true;
+      cProto.__v244CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -8252,8 +8495,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v240PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v240PhraseObserved = true;
+      if (prevEl && !prevEl.__v244PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v244PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -8268,7 +8511,7 @@
         obs.observe(prevEl, { childList: true, characterData: true, subtree: true });
       }
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v240PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v244PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -8286,7 +8529,7 @@
             }
           }
         };
-        wrappedCopyPhrase.__v240PhraseSynced = true;
+        wrappedCopyPhrase.__v244PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }

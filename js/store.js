@@ -164,8 +164,9 @@ function clearTransientSanitizeFlags(dataObj) {
   delete dataObj._restoredYoutubeAutoExclCount;
   if (Array.isArray(dataObj.streams)) {
     dataObj.streams.forEach(s => {
-      if (s && s._localArcEdited) {
+      if (s && (s._localArcEdited || s._maskedLinkCont)) {
         delete s._localArcEdited;
+        delete s._maskedLinkCont;
         hadTransient = true;
       }
     });

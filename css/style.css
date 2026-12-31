@@ -3167,3 +3167,8 @@ html.dark .tc-edit-status-pill.is-active {
   background-color: #7c3aed;
   border-color: #8b5cf6;
 }
+
+/* 上部KPI「歌枠回数」右上の曲数バッジ（計xxx曲）を非表示 (v244) */
+#kpiSongsBadge {
+  display: none !important;
+}
