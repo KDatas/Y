@@ -2943,7 +2943,7 @@ function clearAllSetlistTypeOptions() {
             sw.style.background = col;
             const dmSw = getCurrentChartDesignMode();
           const dkSw = typeof isDarkMode === 'function' && isDarkMode();
-          const effSwCol = dmSw === '2' ? tuneHexForDesign2Monochrome(col, dkSw, idx) : (dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : col);
+          const effSwCol = dmSw === '2' ? tuneHexForDesign2Calm(col, dkSw, idx) : (dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : col);
           sw.style.background = effSwCol;
           sw.style.backgroundColor = effSwCol;
           sw.style.borderRadius = dmSw === '2' ? '9999px' : ((dmSw === '3' || dmSw === '4') ? '9999px' : '3px');
@@ -2971,7 +2971,7 @@ function clearAllSetlistTypeOptions() {
         usedPairIdx.add(matched.idx);
         const dmSw2 = getCurrentChartDesignMode();
         const dkSw2 = typeof isDarkMode === 'function' && isDarkMode();
-        const effMatchedCol = dmSw2 === '2' ? tuneHexForDesign2Monochrome(matched.color, dkSw2, matched.idx) : (dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : matched.color);
+        const effMatchedCol = dmSw2 === '2' ? tuneHexForDesign2Calm(matched.color, dkSw2, matched.idx) : (dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : matched.color);
         sw.style.background = effMatchedCol;
         sw.style.backgroundColor = effMatchedCol;
         sw.style.borderRadius = dmSw2 === '2' ? '9999px' : ((dmSw2 === '3' || dmSw2 === '4') ? '9999px' : '3px');
@@ -3361,62 +3361,24 @@ function clearAllSetlistTypeOptions() {
     return rgbToHexStr(nr, ng, nb);
   }
 
-  const D2_EDITORIAL_MONO_KNOWN_LIGHT = {
-    // 枠の長さ 7段階 (~30m: 淡いストーン 〜 4h~: 深い墨黒)
-    '#8bc3da': '#d6d2c8',
-    '#769bcb': '#bab6ab',
-    '#6eb090': '#9c988e',
-    '#9ec082': '#7c786f',
-    '#dbbd78': '#5c5952',
-    '#d89872': '#3b3935',
-    '#d47685': '#171715',
-    // 時間帯 5段階 (朝: ブライトストーン 〜 深夜: 墨黒)
-    '#e8be6b': '#d4d0c5',
-    '#e6956e': '#aaa69b',
-    '#e27b90': '#7d7970',
-    '#a47ce0': '#484641',
-    '#799fe0': '#181816',
-    // 2〜4系列の定番カラー（歌枠/カラオケ・Solo/Collab/Original・Shortのみ/Full関連）
-    '#e6b368': '#181816',
-    '#72b8d6': '#8c887e',
-    '#6fb894': '#b8b4aa',
-    '#be88ca': '#5c5952'
-  };
-  const D2_EDITORIAL_MONO_KNOWN_DARK = {
-    '#75aec6': '#42403b',
-    '#5f87ba': '#5e5c55',
-    '#549979': '#7c7970',
-    '#86aa6a': '#9b988e',
-    '#c6a862': '#bab6ac',
-    '#c4845e': '#d8d5cc',
-    '#c06474': '#f4f2ec',
-    '#d6a854': '#47453f',
-    '#d2825b': '#6e6b63',
-    '#d46880': '#969389',
-    '#986ed6': '#c4c0b6',
-    '#678ed2': '#f2f0ea',
-    '#d6a052': '#f2f0ea',
-    '#5ba4c4': '#8e8b82',
-    '#55a37e': '#615f58',
-    '#ae76bc': '#bab6ac'
-  };
-  const D2_MONO_SCALE_LIGHT = ['#171715', '#52504a', '#8a867d', '#bdb9ae', '#363531', '#6e6b63', '#a4a096', '#d5d1c7'];
-  const D2_MONO_SCALE_DARK  = ['#f2f0ea', '#b8b4aa', '#858279', '#57554e', '#d6d2c8', '#9e9a90', '#6d6a62', '#403e3a'];
-
-  function tuneHexForDesign2Monochrome(hexStr, isDark, idxHint) {
-    const s = String(hexStr || '').trim().toLowerCase();
-    if (!s) return isDark ? '#f2f0ea' : '#171715';
-    if (s === '#e4e7f0' || s === '#26213b') return isDark ? '#262622' : '#e8e5dd';
-    const known = isDark ? D2_EDITORIAL_MONO_KNOWN_DARK[s] : D2_EDITORIAL_MONO_KNOWN_LIGHT[s];
-    if (known) return known;
-    const pool = isDark ? D2_MONO_SCALE_DARK : D2_MONO_SCALE_LIGHT;
-    if (typeof idxHint === 'number' && Number.isFinite(idxHint) && idxHint >= 0) {
-      return pool[idxHint % pool.length];
-    }
-    const rgba = parseCssColorToRgba(s);
-    if (!rgba) return pool[0];
-    const hash = (rgba[0] * 3 + rgba[1] * 5 + rgba[2] * 7) % pool.length;
-    return pool[hash];
+  // デザイン2専用：元の色相（Hue）をそのまま維持しつつ、彩度と明度を建築・スタジオサイト調の落ち着いたトーンへ調律
+  function tuneHexForDesign2Calm(hexStr, isDark) {
+    const sRaw = String(hexStr || '').trim();
+    if (!sRaw) return isDark ? '#8d98b3' : '#5e6882';
+    const low = sRaw.toLowerCase();
+    if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#272a32' : '#e6e8ec';
+    const rgba = parseCssColorToRgba(sRaw);
+    if (!rgba) return sRaw;
+    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (s <= 0.08) return sRaw;
+    const nextS = isDark
+      ? Math.min(0.45, Math.max(0.22, s * 0.56 + 0.05))
+      : Math.min(0.42, Math.max(0.20, s * 0.52 + 0.05));
+    const nextL = isDark
+      ? Math.min(0.68, Math.max(0.45, l * 0.86 + 0.09))
+      : Math.min(0.64, Math.max(0.38, l * 0.84 + 0.07));
+    const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
+    return rgbToHexStr(nr, ng, nb);
   }
 
   const OV_MONTHLY_IDS_SET = new Set([
@@ -3494,7 +3456,7 @@ function clearAllSetlistTypeOptions() {
       return isDk ? '#211a27' : '#ffffff';
     }
     if (dMode === '2') {
-      return isDk ? '#181816' : '#ffffff';
+      return isDk ? '#18191e' : '#ffffff';
     }
     let baseRgb = isDk
       ? (dMode === '3' ? [10, 7, 20] : [14, 12, 24])
@@ -3580,7 +3542,7 @@ function clearAllSetlistTypeOptions() {
     if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return 0;
     const scales = (ch.options && ch.options.scales) || {};
     const isStacked = !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
-    const capR = dMode === '2' ? 1.8 : (dMode === '4' ? (isStacked ? 5 : 6) : (dMode === '3' ? (isStacked ? 7 : 6) : 2.5));
+    const capR = dMode === '2' ? 3.0 : (dMode === '4' ? (isStacked ? 5 : 6) : (dMode === '3' ? (isStacked ? 7 : 6) : 2.5));
     const horiz = !!(ch.options && ch.options.indexAxis === 'y');
 
     if (!isStacked) {
@@ -3613,7 +3575,7 @@ function clearAllSetlistTypeOptions() {
     const ch = ctx && ctx.chart;
     const labels = (ch && ch.data && ch.data.labels) || [];
     if (isPlaceholderChartLabels(labels)) return 0;
-    return dMode === '2' ? 1.5 : (dMode === '4' ? 4 : (dMode === '3' ? 5 : 1.5));
+    return dMode === '2' ? 2.0 : (dMode === '4' ? 4 : (dMode === '3' ? 5 : 1.5));
   }
 
   const CRISP_BAR_PIXEL_SNAP_PLUGIN = {
@@ -3666,7 +3628,7 @@ function clearAllSetlistTypeOptions() {
                     rg.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.16), 0.97));
                     arcEl.options.backgroundColor = rg;
                   } else if (dModeDraw === '2') {
-                    arcEl.options.backgroundColor = tuneHexForDesign2Monochrome(rawHex, isDkNow, sIdx);
+                    arcEl.options.backgroundColor = tuneHexForDesign2Calm(rawHex, isDkNow, sIdx);
                   } else {
                     arcEl.options.backgroundColor = rawHex;
                   }
@@ -3692,9 +3654,7 @@ function clearAllSetlistTypeOptions() {
                 ds.__v277OrigLineBorder = ds.borderColor;
               }
               if (dModeDraw === '2' && ds.__v277OrigLineBorder) {
-                const monoLineCol = ds.__v257IsSolidTargetLine
-                  ? (isDkNow ? '#f5f4f0' : '#141413')
-                  : tuneHexForDesign2Monochrome(ds.__v277OrigLineBorder, isDkNow, dsIdx + 1);
+                const monoLineCol = tuneHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow);
                 ds.borderColor = monoLineCol;
                 ds.pointBackgroundColor = monoLineCol;
                 ds.pointBorderColor = monoLineCol;
@@ -3808,7 +3768,7 @@ function clearAllSetlistTypeOptions() {
                     g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.10), isDkNow ? 0.62 : 0.70));
                     b.options.backgroundColor = g;
                   } else if (dModeDraw === '2') {
-                    b.options.backgroundColor = tuneHexForDesign2Monochrome(baseHex, isDkNow);
+                    b.options.backgroundColor = tuneHexForDesign2Calm(baseHex, isDkNow);
                   } else {
                     b.options.backgroundColor = baseHex;
                   }
@@ -4029,8 +3989,7 @@ function clearAllSetlistTypeOptions() {
     }
     const hex = (typeof raw === 'string' && raw) ? raw : '#7c5cc4';
     if (dMode === '2') {
-      if (isLine && ds.__v257IsSolidTargetLine) return isDk ? '#f5f4f0' : '#141413';
-      return tuneHexForDesign2Monochrome(hex, isDk, Number(dataIdx) || 0);
+      return tuneHexForDesign2Calm(hex, isDk);
     }
     return (dMode === '3' && !isLine && /^#|rgb/i.test(hex))
       ? tuneHexForDesign3Velvet(hex, isDk)
@@ -4125,12 +4084,12 @@ function clearAllSetlistTypeOptions() {
         tt.cornerRadius = 11;
         tt.padding = 10;
       } else if (dMode === '2') {
-        tt.backgroundColor = isDk ? 'rgba(24, 24, 22, 0.96)' : 'rgba(20, 20, 19, 0.95)';
-        tt.titleColor = '#faf9f6';
-        tt.bodyColor = '#e6e4dd';
-        tt.borderColor = isDk ? '#46453f' : '#33322e';
+        tt.backgroundColor = isDk ? 'rgba(24, 25, 30, 0.96)' : 'rgba(255, 255, 255, 0.97)';
+        tt.titleColor = isDk ? '#f3f4f6' : '#17181c';
+        tt.bodyColor = isDk ? '#c5c9d2' : '#4b505a';
+        tt.borderColor = isDk ? '#373b46' : '#e2e5eb';
         tt.borderWidth = 1;
-        tt.cornerRadius = 4;
+        tt.cornerRadius = 8;
         tt.padding = 10;
       } else {
         tt.backgroundColor = isDk ? 'rgba(17, 19, 31, 0.94)' : 'rgba(15, 23, 42, 0.92)';
@@ -4224,11 +4183,11 @@ function clearAllSetlistTypeOptions() {
             const isMainTotal = pxNum >= 14.2 || /\d/.test(String(txt || ''));
             if (dmNow === '2') {
               if (isMainTotal && pxNum >= 13.5) {
-                ctx.font = `500 ${pxNum}px "DM Sans", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#f5f4f0' : '#141413';
+                ctx.font = `600 ${pxNum}px "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#f3f4f6' : '#17181c';
               } else {
-                ctx.font = `500 ${pxNum}px "DM Sans", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#8e8c84' : '#85827a';
+                ctx.font = `500 ${pxNum}px "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#8a909e' : '#7c828e';
               }
             } else if (isMainTotal && pxNum >= 13.5) {
               ctx.font = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
@@ -7975,16 +7934,16 @@ function clearAllSetlistTypeOptions() {
   function applyDesign2MonochromeHmStyle(el, stepT, dark, isLegendSwatch) {
     const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
     const round3 = v => Math.round(v * 1000) / 1000;
-    const alpha = round3(dark ? (0.10 + t * 0.78) : (0.07 + t * 0.80));
+    const alpha = round3(dark ? (0.14 + t * 0.68) : (0.10 + t * 0.74));
     el.style.backgroundImage = 'none';
     el.style.boxShadow = 'none';
     el.style.backgroundColor = dark
-      ? `rgba(245, 244, 240, ${alpha})`
-      : `rgba(20, 20, 19, ${alpha})`;
+      ? `rgba(130, 144, 182, ${alpha})`
+      : `rgba(92, 105, 140, ${alpha})`;
     if (!isLegendSwatch) {
       el.style.color = dark
-        ? (alpha >= 0.46 ? '#141413' : '#f5f4f0')
-        : (alpha >= 0.48 ? '#faf9f6' : '#141413');
+        ? (alpha >= 0.48 ? '#ffffff' : '#e5e7eb')
+        : (alpha >= 0.52 ? '#ffffff' : '#1f232b');
     }
   }
 
