@@ -3145,3 +3145,20 @@ html.dark .tc-edit-status-pill.is-active {
 .ev-setlist-btn {
   cursor: pointer;
 }
+
+/* Result ページ数表示 ON / OFF トグルボタン（Light / Dark 対応）(v248) */
+#wrPageNumToggleBtn.is-on {
+  background-color: #f3e8ff;
+  color: #6b21a8;
+  border-color: #c084fc;
+}
+html.dark #wrPageNumToggleBtn {
+  background-color: #1a152b !important;
+  color: #94a3b8 !important;
+  border-color: #3b305e !important;
+}
+html.dark #wrPageNumToggleBtn.is-on {
+  background-color: rgba(139, 92, 246, 0.24) !important;
+  color: #e9d5ff !important;
+  border-color: #8b5cf6 !important;
+}
