@@ -76,15 +76,9 @@ body {
   background-color: #faf5ff !important;
 }
 .heatmap-zero-hatch {
-  background-color: #f1f5f9;
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(148, 163, 184, 0.30),
-    rgba(148, 163, 184, 0.30) 3px,
-    transparent 3px,
-    transparent 7px
-  );
-  border: 1px solid #cbd5e1;
+  background-color: rgba(148, 163, 184, 0.08);
+  background-image: none;
+  border: none;
   color: #94a3b8;
 }
 
@@ -156,15 +150,9 @@ html.dark .drop-active {
   background-color: #261c42 !important;
 }
 html.dark .heatmap-zero-hatch {
-  background-color: #161326;
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(148, 163, 184, 0.14),
-    rgba(148, 163, 184, 0.14) 3px,
-    transparent 3px,
-    transparent 7px
-  );
-  border: 1px solid #2d2648;
+  background-color: rgba(148, 163, 184, 0.06);
+  background-image: none;
+  border: none;
   color: #64748b;
 }
 
@@ -3449,14 +3437,13 @@ footer button:active:not(:disabled) {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 3px 6px 3px 9px;
-  border-radius: 8px;
-  background-color: #f8f7fc;
-  border: 1px solid #e6e1f4;
+  padding: 2px 0;
+  background-color: transparent;
+  border: none;
 }
 html.dark .ov-cmp-group {
-  background-color: #151126;
-  border-color: #2b2347;
+  background-color: transparent;
+  border: none;
 }
 .ov-cmp-group-label {
   font-size: 10.5px;
@@ -3481,18 +3468,19 @@ html.dark .ov-cmp-group-label {
   visibility: hidden;
 }
 
-/* 全グラフ共通フォーマットの控えめな右上集計バッジ（反復） */
+/* 全グラフ共通フォーマットの控えめな右上集計テキスト（枠囲いを廃してスッキリ統一） */
 .chart-sum-badge {
-  background-color: #f6f5fb !important;
-  color: #3f365c !important;
-  border: 1px solid #e4dff2 !important;
-  border-radius: 4px !important;
+  background-color: transparent !important;
+  color: #5b5378 !important;
+  border: none !important;
+  padding-left: 2px !important;
+  padding-right: 2px !important;
   font-variant-numeric: tabular-nums;
 }
 html.dark .chart-sum-badge {
-  background-color: #1b1630 !important;
-  color: #ddd6f3 !important;
-  border-color: #312852 !important;
+  background-color: transparent !important;
+  color: #b4aad4 !important;
+  border: none !important;
 }
 
 /* フッター左下のコンパクトデザイン切替 ＆ 操作ガイドポップオーバー (v259) */
@@ -3516,4 +3504,113 @@ html.dark .chart-sum-badge {
 html.dark #guidePopover .bg-slate-100 {
   background-color: #262042 !important;
   color: #e2e8f0 !important;
+}
+
+/* =========================================================================
+   ランキング横棒のトラック背景軽量化 ＆ ヒートマップ質感・補助ボタン調整 (v261)
+   ========================================================================= */
+.ui-rank-track,
+#topSungTableWrap div:has(> div[style*="width:"]),
+#streamTopDurationWrap div:has(> div[style*="width:"]),
+#musicCollabRankingWrap div:has(> div[style*="width:"]),
+#eventTrendSummaryWrap div:has(> div[style*="width:"]),
+#archiveRecordDuelWrap div:has(> div[style*="width:"]),
+#expDetailPane div:has(> div[style*="width:"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  height: 3.5px !important;
+  overflow: visible !important;
+}
+
+.ui-rank-fill,
+#topSungTableWrap div > div[style*="width:"],
+#streamTopDurationWrap div > div[style*="width:"],
+#musicCollabRankingWrap div > div[style*="width:"],
+#eventTrendSummaryWrap div > div[style*="width:"],
+#archiveRecordDuelWrap div > div[style*="width:"],
+#expDetailPane div > div[style*="width:"] {
+  height: 100% !important;
+  border-radius: 3px !important;
+}
+
+#heatmapContainer .hm-val-cell,
+#heatmapContainer .heatmap-zero-hatch {
+  border-radius: 4px !important;
+}
+.hm-legend-swatch {
+  border-radius: 2.5px !important;
+}
+.hm-axis-select {
+  border-color: #e4dff2 !important;
+  background-color: transparent !important;
+  color: #4c3f70 !important;
+}
+.hm-axis-select:hover {
+  background-color: #f6f3fc !important;
+  border-color: #cfc5ec !important;
+}
+html.dark .hm-axis-select {
+  border-color: #2f274d !important;
+  color: #ddd6f3 !important;
+}
+html.dark .hm-axis-select:hover {
+  background-color: #1f1936 !important;
+  border-color: #463973 !important;
+}
+
+/* デザイン1：各タブの補助ボタンの枠線・背景トーンを一段抑え、グラフと主ボタンを際立たせる */
+html[data-design="1"] #kpiToggleBtn,
+html[data-design="1"] #stRankLinkMergeBtn,
+html[data-design="1"] #evGalThumbOnlyBtn,
+html[data-design="1"] #evTypeFilterBtn,
+html[data-design="1"] #relTypeFilterBtn,
+html[data-design="1"] #ytChannelFilterBtn,
+html[data-design="1"] #ytKindFilterBtn,
+html[data-design="1"] #autoCalFullscreenBtn,
+html[data-design="1"] #stResetDefaultBtn:not(:disabled) {
+  background-color: transparent !important;
+  border-color: #e4dff2 !important;
+  color: #5b4b82 !important;
+  box-shadow: none !important;
+}
+html[data-design="1"] #kpiToggleBtn:hover,
+html[data-design="1"] #stRankLinkMergeBtn:hover,
+html[data-design="1"] #evGalThumbOnlyBtn:hover,
+html[data-design="1"] #evTypeFilterBtn:hover,
+html[data-design="1"] #relTypeFilterBtn:hover,
+html[data-design="1"] #ytChannelFilterBtn:hover,
+html[data-design="1"] #ytKindFilterBtn:hover,
+html[data-design="1"] #autoCalFullscreenBtn:hover,
+html[data-design="1"] #stResetDefaultBtn:not(:disabled):hover {
+  background-color: #f5f2fc !important;
+  border-color: #cfc5ec !important;
+  color: #4c1d95 !important;
+}
+html[data-design="1"].dark #kpiToggleBtn,
+html[data-design="1"].dark #stRankLinkMergeBtn,
+html[data-design="1"].dark #evGalThumbOnlyBtn,
+html[data-design="1"].dark #evTypeFilterBtn,
+html[data-design="1"].dark #relTypeFilterBtn,
+html[data-design="1"].dark #ytChannelFilterBtn,
+html[data-design="1"].dark #ytKindFilterBtn,
+html[data-design="1"].dark #autoCalFullscreenBtn,
+html[data-design="1"].dark #stResetDefaultBtn:not(:disabled) {
+  background-color: transparent !important;
+  border-color: #2e264d !important;
+  color: #c4b5fd !important;
+}
+html[data-design="1"].dark #kpiToggleBtn:hover,
+html[data-design="1"].dark #stRankLinkMergeBtn:hover,
+html[data-design="1"].dark #evGalThumbOnlyBtn:hover,
+html[data-design="1"].dark #evTypeFilterBtn:hover,
+html[data-design="1"].dark #relTypeFilterBtn:hover,
+html[data-design="1"].dark #ytChannelFilterBtn:hover,
+html[data-design="1"].dark #ytKindFilterBtn:hover,
+html[data-design="1"].dark #autoCalFullscreenBtn:hover,
+html[data-design="1"].dark #stResetDefaultBtn:not(:disabled):hover {
+  background-color: #211b3a !important;
+  border-color: #463973 !important;
+  color: #f3e8ff !important;
 }

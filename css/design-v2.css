@@ -1,28 +1,27 @@
 /* =========================================================================
-   YUKIMI REPORT - DESIGN 2 (Linear / Vercel IDE & Telemetry Studio) (v253)
+   YUKIMI REPORT - DESIGN 2 (Linear / Vercel Borderless Minimal) (v260)
    - html[data-design="2"] 時のみ有効（デザイン1・3には一切干渉しない完全分離設計）
-   - ① 左サイドバー固定ナビ ＋ 横幅制限解除ワイド表示（PC表示でグラフ・一覧を大幅拡大）
-   - ② JetBrains Mono 等幅モノスペース計器盤タイポグラフィ ＋ 隙間ゼロ1pxセル結合KPI帯
-   - ③ 無彩色モノクローム反転アクティブ表示 ＋ 精密破線（dashed）グリッド区分
+   - 四角い枠囲い（Boxitis）や過剰な黒ベタ塗り・装飾記号を排し、
+     余白・整列・タイポグラフィ（JetBrains Mono × Inter）と単一ヘアラインで構造を表現
    ========================================================================= */
 
 html[data-design="2"] {
   --d2-bg-canvas: #ffffff;
   --d2-bg-surface: #ffffff;
-  --d2-bg-sidebar: #f8f9fa;
-  --d2-bg-subtle: #f4f5f7;
-  --d2-bg-muted: #eceef2;
-  --d2-bg-hover: #f1f2f5;
+  --d2-bg-sidebar: #fafafa;
+  --d2-bg-subtle: #f4f4f5;
+  --d2-bg-muted: #ebecef;
+  --d2-bg-hover: #f2f3f5;
   --d2-bg-header: rgba(255, 255, 255, 0.92);
-  --d2-border: #e4e4e7;
-  --d2-border-strong: #d0d2d9;
+  --d2-border: #e6e7eb;
+  --d2-border-strong: #d4d6dc;
   --d2-text-primary: #09090b;
   --d2-text-secondary: #3f3f46;
   --d2-text-muted: #71717a;
   --d2-inv-bg: #18181b;
   --d2-inv-bg-hover: #27272a;
   --d2-inv-fg: #ffffff;
-  --d2-focus-ring: rgba(24, 24, 27, 0.32);
+  --d2-focus-ring: rgba(24, 24, 27, 0.28);
   --d2-mono-font: 'JetBrains Mono', 'Inter', 'Noto Sans JP', monospace;
 }
 
@@ -30,28 +29,27 @@ html[data-design="2"].dark {
   --d2-bg-canvas: #09090b;
   --d2-bg-surface: #0e0f13;
   --d2-bg-sidebar: #0c0d10;
-  --d2-bg-subtle: #14151b;
-  --d2-bg-muted: #1c1d25;
-  --d2-bg-hover: #1f212a;
+  --d2-bg-subtle: #15161c;
+  --d2-bg-muted: #1e2028;
+  --d2-bg-hover: #1b1c24;
   --d2-bg-header: rgba(9, 9, 11, 0.90);
-  --d2-border: #22232c;
-  --d2-border-strong: #323442;
+  --d2-border: #20222a;
+  --d2-border-strong: #2e303d;
   --d2-text-primary: #fafafa;
   --d2-text-secondary: #d4d4d8;
   --d2-text-muted: #8e8e98;
   --d2-inv-bg: #fafafa;
   --d2-inv-bg-hover: #e4e4e7;
   --d2-inv-fg: #09090b;
-  --d2-focus-ring: rgba(250, 250, 250, 0.35);
+  --d2-focus-ring: rgba(250, 250, 250, 0.32);
 }
 
-/* 1. ベースキャンバス ＆ JetBrains Mono 計器盤タイポグラフィ */
+/* 1. ベースキャンバス ＆ 等幅数値タイポグラフィ */
 html[data-design="2"] body {
   background-color: var(--d2-bg-canvas) !important;
   color: var(--d2-text-primary) !important;
 }
 
-html[data-design="2"] #reportTitle,
 html[data-design="2"] #kpiStreams,
 html[data-design="2"] #kpiHours,
 html[data-design="2"] #kpiSinging,
@@ -61,14 +59,7 @@ html[data-design="2"] #kpiShortVideos,
 html[data-design="2"] .font-mono,
 html[data-design="2"] table td:first-child,
 html[data-design="2"] table td:last-child,
-html[data-design="2"] #ovStreamsBadge,
-html[data-design="2"] #ovHoursBadge,
-html[data-design="2"] #ovSingingBadge,
-html[data-design="2"] #ovEventsBadge,
-html[data-design="2"] #ovFullBadge,
-html[data-design="2"] #ovShortBadge,
-html[data-design="2"] #streamMonthlySummary,
-html[data-design="2"] #streamHoursSummary,
+html[data-design="2"] .chart-sum-badge,
 html[data-design="2"] .ov-line-stat-chip {
   font-family: var(--d2-mono-font) !important;
   font-variant-numeric: tabular-nums;
@@ -83,11 +74,11 @@ html[data-design="2"] .custom-scroll::-webkit-scrollbar-track {
   background: transparent !important;
 }
 html[data-design="2"] .custom-scroll::-webkit-scrollbar-thumb {
-  background: rgba(113, 113, 122, 0.34) !important;
-  border-radius: 0 !important;
+  background: rgba(113, 113, 122, 0.30) !important;
+  border-radius: 9999px !important;
 }
 
-/* 2. 無彩色モノクロームサーフェス ＆ 精密破線（dashed）グリッド区分 */
+/* 2. 無彩色サーフェス ＆ 繊細な単一ヘアライン区分（四角い外枠を排除） */
 html[data-design="2"].dark .bg-white,
 html[data-design="2"].dark .bg-white\/80,
 html[data-design="2"].dark .bg-white\/95 {
@@ -110,14 +101,16 @@ html[data-design="2"].dark .bg-purple-100,
 html[data-design="2"].dark .bg-purple-100\/70,
 html[data-design="2"].dark .bg-fuchsia-50,
 html[data-design="2"].dark .bg-indigo-50,
-html[data-design="2"].dark .bg-violet-50 {
-  background-color: var(--d2-bg-muted) !important;
+html[data-design="2"].dark .bg-violet-50,
+html[data-design="2"].dark .bg-pink-50 {
+  background-color: var(--d2-bg-subtle) !important;
 }
 html[data-design="2"]:not(.dark) .bg-purple-50,
 html[data-design="2"]:not(.dark) .bg-purple-50\/70,
 html[data-design="2"]:not(.dark) .bg-fuchsia-50,
 html[data-design="2"]:not(.dark) .bg-indigo-50,
-html[data-design="2"]:not(.dark) .bg-violet-50 {
+html[data-design="2"]:not(.dark) .bg-violet-50,
+html[data-design="2"]:not(.dark) .bg-pink-50 {
   background-color: var(--d2-bg-subtle) !important;
 }
 
@@ -133,14 +126,14 @@ html[data-design="2"] .border-slate-300 {
 }
 
 html[data-design="2"] .sec-divider-t {
-  border-top: 1px dashed var(--d2-border-strong) !important;
+  border-top: 1px solid var(--d2-border) !important;
 }
 html[data-design="2"] .sec-divider-b {
-  border-bottom: 1px dashed var(--d2-border-strong) !important;
+  border-bottom: 1px solid var(--d2-border) !important;
 }
 html[data-design="2"] .sec-divider-r {
-  border-right-style: dashed !important;
-  border-color: var(--d2-border-strong) !important;
+  border-right-style: solid !important;
+  border-color: var(--d2-border) !important;
 }
 
 html[data-design="2"].dark .text-slate-900,
@@ -154,7 +147,8 @@ html[data-design="2"].dark .text-purple-900,
 html[data-design="2"].dark .text-purple-800,
 html[data-design="2"].dark .text-purple-700,
 html[data-design="2"].dark .text-indigo-700,
-html[data-design="2"].dark .text-violet-700 {
+html[data-design="2"].dark .text-violet-700,
+html[data-design="2"].dark .text-pink-700 {
   color: #e4e4e7 !important;
 }
 html[data-design="2"]:not(.dark) .text-purple-950,
@@ -162,7 +156,8 @@ html[data-design="2"]:not(.dark) .text-purple-900,
 html[data-design="2"]:not(.dark) .text-purple-800,
 html[data-design="2"]:not(.dark) .text-purple-700,
 html[data-design="2"]:not(.dark) .text-indigo-700,
-html[data-design="2"]:not(.dark) .text-violet-700 {
+html[data-design="2"]:not(.dark) .text-violet-700,
+html[data-design="2"]:not(.dark) .text-pink-700 {
   color: #18181b !important;
 }
 
@@ -170,7 +165,7 @@ html[data-design="2"] .bg-purple-700,
 html[data-design="2"] .bg-purple-600 {
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
-  border-color: var(--d2-inv-bg) !important;
+  border-color: transparent !important;
 }
 html[data-design="2"] .hover\:bg-purple-800:hover,
 html[data-design="2"] .hover\:bg-purple-700:hover {
@@ -182,7 +177,7 @@ html[data-design="2"] .hover\:bg-purple-100:hover {
   background-color: var(--d2-bg-hover) !important;
 }
 
-/* 3. IDE コマンドトップバー ＆ ① PC左サイドバー固定ナビ ＋ 画面幅フル解放 */
+/* 3. ミニマルトップバー（ボタンの箱囲いを排したゴースト操作系）＆ 左サイドバーナビ */
 html[data-design="2"] header.hero-gradient {
   position: sticky;
   top: 0;
@@ -190,7 +185,7 @@ html[data-design="2"] header.hero-gradient {
   background-color: var(--d2-bg-header) !important;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-top: 2px solid var(--d2-inv-bg) !important;
+  border-top: none !important;
   border-bottom: 1px solid var(--d2-border) !important;
   padding-top: 0.5rem !important;
   padding-bottom: 0.5rem !important;
@@ -199,64 +194,59 @@ html[data-design="2"] header.hero-gradient {
 html[data-design="2"] #reportTitle {
   font-size: 1.08rem !important;
   font-weight: 800 !important;
-  letter-spacing: -0.03em !important;
+  letter-spacing: -0.025em !important;
   color: var(--d2-text-primary) !important;
 }
 html[data-design="2"] #reportTitle::before {
-  content: '//' !important;
-  width: auto !important;
-  height: auto !important;
-  background: none !important;
-  color: var(--d2-text-muted);
-  font-family: var(--d2-mono-font);
-  font-weight: 700;
-  font-size: 0.95rem;
-  margin-right: 2px;
+  display: none !important;
 }
 
 html[data-design="2"] .hdr-ctrl-btn {
-  background-color: var(--d2-bg-surface) !important;
-  color: var(--d2-text-primary) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 3px !important;
+  background-color: transparent !important;
+  color: var(--d2-text-secondary) !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
   box-shadow: none !important;
 }
 html[data-design="2"] .hdr-ctrl-btn:hover {
   background-color: var(--d2-bg-subtle) !important;
-  border-color: var(--d2-border-strong) !important;
+  color: var(--d2-text-primary) !important;
+  border-color: transparent !important;
 }
 html[data-design="2"] .hdr-kbd {
   background-color: var(--d2-bg-subtle) !important;
-  border-color: var(--d2-border) !important;
+  border: none !important;
   color: var(--d2-text-muted) !important;
-  border-radius: 2px !important;
+  border-radius: 4px !important;
 }
 html[data-design="2"] .hdr-primary-btn {
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
-  border: 1px solid var(--d2-inv-bg) !important;
-  border-radius: 3px !important;
+  border: none !important;
+  border-radius: 6px !important;
   box-shadow: none !important;
-  font-family: var(--d2-mono-font);
-  letter-spacing: 0.02em;
 }
 html[data-design="2"] .hdr-primary-btn:hover {
   background-color: var(--d2-inv-bg-hover) !important;
 }
 
 html[data-design="2"] .design-mode-switch {
-  background-color: var(--d2-bg-subtle) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 3px !important;
+  background-color: transparent !important;
+  border: none !important;
+  gap: 2px;
 }
 html[data-design="2"] .design-mode-btn {
   color: var(--d2-text-muted) !important;
-  border-radius: 2px !important;
+  border-radius: 4px !important;
   font-family: var(--d2-mono-font);
 }
+html[data-design="2"] .design-mode-btn:hover {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
+}
 html[data-design="2"] .design-mode-btn.is-active {
-  background-color: var(--d2-inv-bg) !important;
-  color: var(--d2-inv-fg) !important;
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
   box-shadow: none !important;
 }
 
@@ -273,38 +263,35 @@ html[data-design="2"] .design-mode-btn.is-active {
     width: 100%;
   }
 
-  /* サイドバー閉鎖時にヘッダー左端へ表示する「» タブ」展開ボタン */
+  /* サイドバー閉鎖時にヘッダー左端へ表示する枠なしゴーストボタン */
   html[data-design="2"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 9px;
-    border-radius: 3px;
-    font-family: var(--d2-mono-font);
+    padding: 4px 8px;
+    border-radius: 5px;
     font-size: 11px;
     font-weight: 700;
-    color: var(--d2-text-primary);
-    background-color: var(--d2-bg-subtle);
-    border: 1px solid var(--d2-border-strong);
+    color: var(--d2-text-secondary);
+    background-color: transparent;
+    border: none;
     cursor: pointer;
-    margin-right: 2px;
   }
   html[data-design="2"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn:hover {
-    background-color: var(--d2-inv-bg);
-    color: var(--d2-inv-fg);
-    border-color: var(--d2-inv-bg);
+    background-color: var(--d2-bg-subtle);
+    color: var(--d2-text-primary);
   }
 
-  /* 開閉可能な左サイドバー固定ナビゲーション */
+  /* 開閉可能な左サイドバー（上部に「ハイライト ▲」と「«」を配置し、下部の重複トグルは非表示） */
   html[data-design="2"] #mainTabNav {
     position: fixed !important;
     top: 49px;
     left: 0;
     bottom: 0;
-    width: 184px;
+    width: 180px;
     z-index: 35;
     margin: 0 !important;
-    padding: 10px 10px 12px !important;
+    padding: 10px 10px 14px !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
@@ -330,21 +317,35 @@ html[data-design="2"] .design-mode-btn.is-active {
     display: none !important;
   }
 
+  html[data-design="2"] #mainTabKpiToggleWrap {
+    display: none !important;
+  }
+
   html[data-design="2"] .d2-sidebar-top-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 2px 4px 6px 8px;
-    border-bottom: 1px dashed var(--d2-border-strong);
+    padding: 0 2px 6px 4px;
+    border-bottom: 1px solid var(--d2-border);
     flex-shrink: 0;
   }
 
-  html[data-design="2"] .d2-sidebar-brand-label {
-    font-family: var(--d2-mono-font);
-    font-size: 9.5px;
+  html[data-design="2"] .d2-sidebar-kpi-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.12em;
-    color: var(--d2-text-muted);
+    color: var(--d2-text-secondary);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+  }
+  html[data-design="2"] .d2-sidebar-kpi-btn:hover {
+    color: var(--d2-text-primary);
+    background-color: var(--d2-bg-muted);
   }
 
   html[data-design="2"] .d2-sidebar-collapse-btn {
@@ -353,40 +354,25 @@ html[data-design="2"] .design-mode-btn.is-active {
     justify-content: center;
     width: 24px;
     height: 24px;
-    border-radius: 3px;
+    border-radius: 5px;
     color: var(--d2-text-muted);
     background: transparent;
-    border: 1px solid transparent;
+    border: none;
     cursor: pointer;
   }
   html[data-design="2"] .d2-sidebar-collapse-btn:hover {
     color: var(--d2-text-primary);
     background-color: var(--d2-bg-muted);
-    border-color: var(--d2-border);
   }
 
   html[data-design="2"] #mainTabNav .nav-tabs-bar {
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
-    flex: 0 1 auto !important;
-    gap: 2px !important;
+    flex: 1 1 auto !important;
+    gap: 1.5px !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
-  }
-
-  html[data-design="2"] #mainTabKpiToggleWrap {
-    margin-left: 0 !important;
-    margin-top: 4px !important;
-    padding: 8px 0 0 !important;
-    border-top: 1px dashed var(--d2-border-strong);
-    width: 100%;
-  }
-
-  html[data-design="2"] #mainTabKpiToggleWrap #kpiToggleBtn {
-    width: 100%;
-    justify-content: space-between;
-    padding: 7px 10px !important;
   }
 
   html[data-design="2"] #mainTabNav .nav-tabs-bar > button:not(:last-child)::after {
@@ -398,33 +384,35 @@ html[data-design="2"] .design-mode-btn.is-active {
     width: 100%;
     justify-content: flex-start;
     gap: 8.5px !important;
-    padding: 7.5px 10px !important;
+    padding: 7px 10px !important;
     border-bottom: none !important;
-    border-radius: 3px !important;
+    border-radius: 5px !important;
     font-size: 12px !important;
   }
 
   html[data-design="2"] #mainTabNav .nav-tab-on {
-    background-color: var(--d2-inv-bg) !important;
-    color: var(--d2-inv-fg) !important;
+    background-color: var(--d2-bg-muted) !important;
+    color: var(--d2-text-primary) !important;
+    font-weight: 700 !important;
   }
 
   html[data-design="2"] #mainTabNav .nav-tab-off {
-    color: var(--d2-text-secondary) !important;
+    color: var(--d2-text-muted) !important;
+    font-weight: 600 !important;
   }
   html[data-design="2"] #mainTabNav .nav-tab-off:hover {
-    background-color: var(--d2-bg-muted) !important;
+    background-color: var(--d2-bg-hover) !important;
     color: var(--d2-text-primary) !important;
   }
 
   html[data-design="2"] main.max-w-7xl,
   html[data-design="2"] footer.max-w-7xl {
     max-width: none !important;
-    width: calc(100% - 184px) !important;
-    margin-left: 184px !important;
+    width: calc(100% - 180px) !important;
+    margin-left: 180px !important;
     margin-right: 0 !important;
-    padding-left: 26px !important;
-    padding-right: 26px !important;
+    padding-left: 28px !important;
+    padding-right: 28px !important;
     transition:
       margin-left 200ms cubic-bezier(0.22, 1, 0.36, 1),
       width 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -442,67 +430,45 @@ html[data-design="2"] .design-mode-btn.is-active {
     display: none !important;
   }
   html[data-design="2"] .nav-tab-on {
-    background-color: var(--d2-inv-bg) !important;
-    color: var(--d2-inv-fg) !important;
-    border-bottom-color: transparent !important;
-    border-radius: 3px !important;
+    background-color: transparent !important;
+    color: var(--d2-text-primary) !important;
+    border-bottom-color: var(--d2-text-primary) !important;
   }
 }
 
-/* 4. ② 一体型ヘッダーバー付き 隙間ゼロ 1px セル結合 計器盤 KPI グリッド帯 */
 html[data-design="2"] #kpiToggleBtn {
-  font-family: var(--d2-mono-font);
-  background-color: var(--d2-bg-subtle) !important;
-  border: 1px solid var(--d2-border-strong) !important;
-  color: var(--d2-text-secondary) !important;
-  border-radius: 3px !important;
+  background-color: transparent !important;
+  border: none !important;
+  color: var(--d2-text-muted) !important;
+  border-radius: 5px !important;
 }
 html[data-design="2"] #kpiToggleBtn:hover {
-  background-color: var(--d2-inv-bg) !important;
-  border-color: var(--d2-inv-bg) !important;
-  color: var(--d2-inv-fg) !important;
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
 }
 
+/* 4. 外枠ボックスを完全に廃止したオープン KPI ストリップ */
 html[data-design="2"] #kpiSection {
-  margin-top: 14px !important;
-  gap: 0 !important;
-  padding: 0 !important;
-  border: 1px solid var(--d2-border-strong) !important;
-  background-color: var(--d2-bg-surface);
+  margin-top: 10px !important;
+  padding: 6px 0 14px !important;
+  gap: 1.25rem !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d2-border) !important;
+  background: transparent !important;
 }
 
 html[data-design="2"] #kpiSection > div {
   position: relative;
-  padding: 10px 14px 10px !important;
-  border-bottom: 1px solid var(--d2-border) !important;
-  border-right: 1px solid var(--d2-border);
+  padding: 0 !important;
+  border: none !important;
 }
 
 @media (min-width: 1024px) {
-  html[data-design="2"] #kpiSection > div {
-    border-bottom: none !important;
-  }
-  html[data-design="2"] #kpiSection > div:last-child {
-    border-right: none !important;
+  html[data-design="2"] #kpiSection > div:not(:last-child) {
+    border-right: 1px solid var(--d2-border) !important;
+    padding-right: 14px !important;
   }
 }
-
-html[data-design="2"] #kpiSection > div::after {
-  position: absolute;
-  top: 9px;
-  right: 11px;
-  font-family: var(--d2-mono-font);
-  font-size: 9.5px;
-  font-weight: 600;
-  color: var(--d2-text-muted);
-  opacity: 0.55;
-}
-html[data-design="2"] #kpiSection > div:nth-child(1)::after { content: '01'; }
-html[data-design="2"] #kpiSection > div:nth-child(2)::after { content: '02'; }
-html[data-design="2"] #kpiSection > div:nth-child(3)::after { content: '03'; }
-html[data-design="2"] #kpiSection > div:nth-child(4)::after { content: '04'; }
-html[data-design="2"] #kpiSection > div:nth-child(5)::after { content: '05'; }
-html[data-design="2"] #kpiSection > div:nth-child(6)::after { content: '06'; }
 
 html[data-design="2"] #kpiSection > div > div:first-child {
   display: flex;
@@ -510,13 +476,13 @@ html[data-design="2"] #kpiSection > div > div:first-child {
   gap: 6px;
   color: var(--d2-text-muted) !important;
   font-size: 11px !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
 }
 html[data-design="2"] #kpiSection > div > div:first-child::before {
   content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 0;
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 9999px;
   flex-shrink: 0;
 }
 html[data-design="2"] #kpiSection > div:nth-child(1) > div:first-child::before { background-color: #8b5cf6; }
@@ -533,80 +499,101 @@ html[data-design="2"] #kpiEvents,
 html[data-design="2"] #kpiFullVideos,
 html[data-design="2"] #kpiShortVideos {
   font-weight: 800 !important;
-  letter-spacing: -0.04em !important;
+  letter-spacing: -0.035em !important;
 }
 
-/* 5. 直角モノクローム反転セグメント ＆ シャープなギャラリー・テーブル */
+/* 5. 外枠を廃した軽快なセグメント切替・入力欄・枠なしバッジ・テーブル */
 html[data-design="2"] .seg-wrap,
 html[data-design="2"] .seg-wrap-sm {
-  background-color: var(--d2-bg-subtle) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 4px !important;
-  padding: 2px !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 2px !important;
 }
 html[data-design="2"] .seg-btn-on,
 html[data-design="2"] .seg-sm-on {
-  background-color: var(--d2-inv-bg) !important;
-  color: var(--d2-inv-fg) !important;
-  border-radius: 2px !important;
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+  border-radius: 5px !important;
   box-shadow: none !important;
 }
 html[data-design="2"] .seg-btn-off,
 html[data-design="2"] .seg-sm-off {
   background-color: transparent !important;
   color: var(--d2-text-muted) !important;
-  border-radius: 2px !important;
+  border-radius: 5px !important;
 }
 html[data-design="2"] .seg-btn-off:hover,
 html[data-design="2"] .seg-sm-off:hover {
   color: var(--d2-text-primary) !important;
-  background-color: var(--d2-bg-muted) !important;
+  background-color: var(--d2-bg-hover) !important;
+}
+
+html[data-design="2"] .ov-cmp-group {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+html[data-design="2"] .ov-cmp-group-label {
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"] .chart-sum-badge {
+  background: transparent !important;
+  color: var(--d2-text-muted) !important;
+  border: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html[data-design="2"] .ov-line-stat-chip {
+  color: var(--d2-text-secondary) !important;
 }
 
 html[data-design="2"] input[type="text"],
 html[data-design="2"] input[type="url"],
 html[data-design="2"] input[type="search"],
 html[data-design="2"] select {
-  border-radius: 3px !important;
-  border-color: var(--d2-border-strong) !important;
+  border-radius: 5px !important;
+  border-color: var(--d2-border) !important;
+  background-color: transparent !important;
 }
 html[data-design="2"].dark main input[type="text"],
 html[data-design="2"].dark main select {
-  background-color: var(--d2-bg-subtle) !important;
+  background-color: transparent !important;
   color: var(--d2-text-primary) !important;
 }
 
 html[data-design="2"] .mv-gallery-card > div:first-child {
-  border-radius: 0 !important;
-  box-shadow: 0 0 0 1px var(--d2-border-strong);
-  transition: box-shadow 0.14s ease, transform 0.14s ease;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 html[data-design="2"] .mv-gallery-card:hover > div:first-child {
-  transform: translateY(-1px);
-  box-shadow: 0 0 0 1.5px var(--d2-inv-bg);
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.18) !important;
 }
 
 html[data-design="2"] .sec-table-wrap {
-  background-color: var(--d2-bg-surface);
-  border-radius: 2px !important;
-  border: 1px solid var(--d2-border-strong) !important;
+  background-color: transparent;
+  border-radius: 0 !important;
+  border: none !important;
+  border-top: 1px solid var(--d2-border) !important;
 }
 html[data-design="2"] .sec-table-wrap thead,
 html[data-design="2"] .detail-modal-table thead {
-  background-color: var(--d2-bg-subtle) !important;
+  background-color: transparent !important;
   color: var(--d2-text-muted) !important;
-  font-family: var(--d2-mono-font);
-  border-bottom: 1px solid var(--d2-border-strong) !important;
+  border-bottom: 1px solid var(--d2-border) !important;
 }
 
-/* 6. モーダル ＆ Result ワークスペース */
+/* 6. モーダル ＆ Result ワークスペース（ツールバーの四角囲みノイズも排除） */
 html[data-design="2"] #detailModal > div,
 html[data-design="2"] #editModal > div,
 html[data-design="2"] #quickSearchModal .qs-modal-panel,
 html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel {
   background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border-strong) !important;
-  border-radius: 4px !important;
+  border: 1px solid var(--d2-border) !important;
+  border-radius: 8px !important;
 }
 
 html[data-design="2"] #wrappedModalPanel {
@@ -619,10 +606,28 @@ html[data-design="2"] #wrScheduleBodyPane > div:first-child {
   background-color: var(--d2-bg-surface) !important;
   border-bottom: 1px solid var(--d2-border) !important;
 }
+html[data-design="2"] #wrSummaryActionBtns button:not(#wrPrintBtn),
+html[data-design="2"] #calExpImageActionBtns > button:not(#calExpPdfBtn),
+html[data-design="2"] #wrAvgToggleBtn,
+html[data-design="2"] #wrPageNumToggleBtn,
+html[data-design="2"] #wrappedModalPanel > div:first-child > button {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: var(--d2-text-secondary) !important;
+  box-shadow: none !important;
+}
+html[data-design="2"] #wrSummaryActionBtns button:not(#wrPrintBtn):hover,
+html[data-design="2"] #calExpImageActionBtns > button:not(#calExpPdfBtn):hover,
+html[data-design="2"] #wrAvgToggleBtn:hover,
+html[data-design="2"] #wrPageNumToggleBtn:hover,
+html[data-design="2"] #wrappedModalPanel > div:first-child > button:hover {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
+}
 html[data-design="2"] #wrappedCanvas,
 html[data-design="2"] #wrappedCategoryCanvas {
   border-radius: 0 !important;
-  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--d2-border-strong);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.16);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -634,21 +639,90 @@ html[data-design="2"] #wrappedCategoryCanvas {
   }
 }
 
-html[data-design="2"] .ov-cmp-group {
-  background-color: var(--d2-bg-subtle) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 4px !important;
+/* 7. デザイン2：ランキング極細シャープバー＆枠なし等幅順位 ＋ シャープヒートマップ質感統一 (v261) */
+html[data-design="2"] .ui-rank-track,
+html[data-design="2"] #topSungTableWrap div:has(> div[style*="width:"]),
+html[data-design="2"] #streamTopDurationWrap div:has(> div[style*="width:"]),
+html[data-design="2"] #musicCollabRankingWrap div:has(> div[style*="width:"]),
+html[data-design="2"] #eventTrendSummaryWrap div:has(> div[style*="width:"]),
+html[data-design="2"] #archiveRecordDuelWrap div:has(> div[style*="width:"]),
+html[data-design="2"] #expDetailPane div:has(> div[style*="width:"]) {
+  height: 2.5px !important;
 }
-html[data-design="2"] .ov-cmp-group-label {
-  font-family: var(--d2-mono-font);
+html[data-design="2"] .ui-rank-fill,
+html[data-design="2"] #topSungTableWrap div > div[style*="width:"],
+html[data-design="2"] #streamTopDurationWrap div > div[style*="width:"],
+html[data-design="2"] #musicCollabRankingWrap div > div[style*="width:"],
+html[data-design="2"] #eventTrendSummaryWrap div > div[style*="width:"],
+html[data-design="2"] #archiveRecordDuelWrap div > div[style*="width:"],
+html[data-design="2"] #expDetailPane div > div[style*="width:"] {
+  border-radius: 0 !important;
+}
+html[data-design="2"] .ui-rank-badge {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  font-family: var(--d2-mono-font) !important;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--d2-text-muted) !important;
+  padding: 0 !important;
+}
+html[data-design="2"] .ui-rank-badge[data-rank-top="1"] {
+  color: var(--d2-text-primary) !important;
+  font-weight: 800 !important;
+}
+
+html[data-design="2"] #heatmapContainer .hm-val-cell,
+html[data-design="2"] #heatmapContainer .heatmap-zero-hatch {
+  border-radius: 1.5px !important;
+  font-family: var(--d2-mono-font) !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-design="2"] #heatmapContainer .heatmap-zero-hatch {
+  background-color: var(--d2-bg-subtle) !important;
   color: var(--d2-text-muted) !important;
 }
-html[data-design="2"] .chart-sum-badge {
+html[data-design="2"] #heatmapContainer .hm-sticky-bg {
+  background-color: var(--d2-bg-canvas) !important;
+}
+html[data-design="2"] .hm-legend-swatch {
+  border-radius: 1px !important;
+}
+html[data-design="2"] .hm-axis-select {
+  border-color: transparent !important;
   background-color: var(--d2-bg-subtle) !important;
   color: var(--d2-text-primary) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 3px !important;
+  border-radius: 4px !important;
 }
-html[data-design="2"] .ov-line-stat-chip {
+html[data-design="2"] .hm-axis-select:hover {
+  background-color: var(--d2-bg-muted) !important;
+}
+html[data-design="2"] #stRankLinkMergeBtn,
+html[data-design="2"] #evGalThumbOnlyBtn,
+html[data-design="2"] #evTypeFilterBtn,
+html[data-design="2"] #relTypeFilterBtn,
+html[data-design="2"] #ytChannelFilterBtn,
+html[data-design="2"] #ytKindFilterBtn,
+html[data-design="2"] #autoCalFullscreenBtn,
+html[data-design="2"] #stResetDefaultBtn:not(:disabled) {
+  background-color: transparent !important;
+  border-color: var(--d2-border) !important;
   color: var(--d2-text-secondary) !important;
+  border-radius: 5px !important;
+  box-shadow: none !important;
+}
+html[data-design="2"] #stRankLinkMergeBtn:hover,
+html[data-design="2"] #evGalThumbOnlyBtn:hover,
+html[data-design="2"] #evTypeFilterBtn:hover,
+html[data-design="2"] #relTypeFilterBtn:hover,
+html[data-design="2"] #ytChannelFilterBtn:hover,
+html[data-design="2"] #ytKindFilterBtn:hover,
+html[data-design="2"] #autoCalFullscreenBtn:hover,
+html[data-design="2"] #stResetDefaultBtn:not(:disabled):hover {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
 }

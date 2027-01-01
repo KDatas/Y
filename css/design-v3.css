@@ -283,10 +283,10 @@ html[data-design="3"] .nav-tab-off:hover {
 
 html[data-design="3"] #kpiToggleBtn {
   background-color: var(--d3-bg-track) !important;
-  border-color: var(--d3-border) !important;
+  border-color: transparent !important;
   color: var(--d3-text-secondary) !important;
   border-radius: 9999px !important;
-  padding: 3px 11px !important;
+  padding: 4px 11px !important;
 }
 html[data-design="3"] #kpiToggleBtn:hover {
   background-color: var(--d3-bg-surface) !important;
@@ -378,8 +378,9 @@ html[data-design="3"] .mv-gallery-card > div:first-child span {
 
 html[data-design="3"] .sec-table-wrap {
   background-color: var(--d3-bg-surface);
-  border-radius: 14px !important;
-  border: 1px solid var(--d3-border) !important;
+  border-radius: 16px !important;
+  border: none !important;
+  box-shadow: 0 8px 26px -14px rgba(88, 56, 168, 0.12);
   overflow: hidden;
 }
 html[data-design="3"] .sec-table-wrap thead,
@@ -442,23 +443,69 @@ html[data-design="3"] #wrappedCategoryCanvas {
 }
 
 html[data-design="3"] .ov-cmp-group {
-  background-color: var(--d3-bg-dock) !important;
-  border: 1px solid var(--d3-border) !important;
-  border-radius: 9999px !important;
-  padding-left: 11px !important;
-  padding-right: 6px !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
 }
 html[data-design="3"] .ov-cmp-group-label {
   color: var(--d3-text-muted) !important;
 }
 html[data-design="3"] .chart-sum-badge {
-  background-color: var(--d3-bg-track) !important;
-  color: var(--d3-text-primary) !important;
-  border: 1px solid var(--d3-border) !important;
-  border-radius: 9999px !important;
-  padding-left: 9px !important;
-  padding-right: 9px !important;
+  background: transparent !important;
+  color: var(--d3-text-muted) !important;
+  border: none !important;
+  padding-left: 2px !important;
+  padding-right: 2px !important;
 }
 html[data-design="3"] .ov-line-stat-chip {
   color: var(--d3-text-secondary) !important;
+}
+
+/* 8. デザイン3：カプセルグラデーション・ランキングバー ＆ ソフト角丸ヒートマップ (v261) */
+html[data-design="3"] .ui-rank-track,
+html[data-design="3"] #topSungTableWrap div:has(> div[style*="width:"]),
+html[data-design="3"] #streamTopDurationWrap div:has(> div[style*="width:"]),
+html[data-design="3"] #musicCollabRankingWrap div:has(> div[style*="width:"]),
+html[data-design="3"] #eventTrendSummaryWrap div:has(> div[style*="width:"]),
+html[data-design="3"] #archiveRecordDuelWrap div:has(> div[style*="width:"]),
+html[data-design="3"] #expDetailPane div:has(> div[style*="width:"]) {
+  height: 4.5px !important;
+}
+html[data-design="3"] .ui-rank-fill,
+html[data-design="3"] #topSungTableWrap div > div[style*="width:"],
+html[data-design="3"] #streamTopDurationWrap div > div[style*="width:"],
+html[data-design="3"] #musicCollabRankingWrap div > div[style*="width:"],
+html[data-design="3"] #eventTrendSummaryWrap div > div[style*="width:"],
+html[data-design="3"] #archiveRecordDuelWrap div > div[style*="width:"],
+html[data-design="3"] #expDetailPane div > div[style*="width:"] {
+  border-radius: 9999px !important;
+  background-image: var(--d3-accent-grad) !important;
+}
+html[data-design="3"] .ui-rank-badge {
+  border-radius: 9999px !important;
+}
+
+html[data-design="3"] #heatmapContainer .hm-val-cell,
+html[data-design="3"] #heatmapContainer .heatmap-zero-hatch {
+  border-radius: 8px !important;
+  font-family: var(--d3-display-font) !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-design="3"] #heatmapContainer .heatmap-zero-hatch {
+  background-color: var(--d3-bg-track) !important;
+  color: var(--d3-text-muted) !important;
+}
+html[data-design="3"] #heatmapContainer .hm-sticky-bg {
+  background-color: transparent !important;
+}
+html[data-design="3"] .hm-legend-swatch {
+  border-radius: 4px !important;
+}
+html[data-design="3"] .hm-axis-select {
+  border-radius: 9999px !important;
+  border-color: var(--d3-border) !important;
+  background-color: var(--d3-bg-dock) !important;
+  color: var(--d3-text-primary) !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }

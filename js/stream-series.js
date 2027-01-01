@@ -7404,7 +7404,11 @@ function clearAllSetlistTypeOptions() {
       cell.appendChild(subSpan);
     });
 
+    wrap.querySelectorAll('.heatmap-zero-hatch').forEach(zEl => {
+      zEl.classList.add('hm-val-cell');
+    });
     wrap.querySelectorAll('[style*="background"]').forEach(el => {
+      el.classList.add('hm-val-cell');
       const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
       if (!parsed) return;
       const { r, g, b, a } = parsed;
@@ -7461,5 +7465,97 @@ function clearAllSetlistTypeOptions() {
   ensureHeatmapObserver();
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', ensureHeatmapObserver, { once: true });
+  }
+})();
+
+// =========================================================================
+// ランキング横棒の未到達トラック軽量化 ＆ デザイン別順位バッジ同期 (v261)
+// =========================================================================
+(function bindWebRankingAndHeatmapDesignPolish() {
+  const RANKING_ROOT_IDS = [
+    'topSungTableWrap',
+    'streamTopDurationWrap',
+    'musicCollabRankingWrap',
+    'eventTrendSummaryWrap',
+    'archiveRecordDuelWrap',
+    'expDetailPane'
+  ];
+  let _syncingRankDom = false;
+
+  function getActiveDesign() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      const dm = document.documentElement.getAttribute('data-design');
+      if (dm === '2' || dm === '3') return dm;
+    }
+    return '1';
+  }
+
+  function polishRankingContainer(rootEl, dMode) {
+    if (!rootEl) return;
+    // 1) パーセント幅を持つ横棒（fill）とその親トラック（track）を自動検出してクラス付与
+    rootEl.querySelectorAll('div[style*="width"]').forEach(fillEl => {
+      const wStyle = String((fillEl.style && fillEl.style.width) || '');
+      if (!/%/.test(wStyle)) return;
+      const trackEl = fillEl.parentElement;
+      if (!trackEl || trackEl === rootEl) return;
+      if (trackEl.children.length > 2) return;
+      trackEl.classList.add('ui-rank-track');
+      fillEl.classList.add('ui-rank-fill');
+    });
+
+    // 2) 順位バッジ（1〜99 の数値のみを持つ小サイズ先頭バッジ）を検出し、デザイン2では枠なし2桁モノスペース（01, 02...）に同期
+    rootEl.querySelectorAll('span, div').forEach(el => {
+      if (el.children && el.children.length > 0) return;
+      const origNum = el.dataset.origRankNum;
+      const rawTxt = origNum || String(el.textContent || '').trim();
+      if (!/^(?:[1-9]|\d{2})$/.test(rawTxt)) return;
+      const cls = String(el.className || '');
+      const looksLikeRankBadge = origNum || (
+        /(?:\bw-[4567]\b|\bh-[4567]\b|\bmin-w-)/.test(cls) &&
+        /(?:rounded|bg-|font-bold|inline-flex|flex)/.test(cls)
+      );
+      if (!looksLikeRankBadge) return;
+      const n = Number(rawTxt);
+      if (!Number.isFinite(n) || n < 1 || n > 99) return;
+      if (!el.dataset.origRankNum) {
+        el.dataset.origRankNum = String(n);
+      }
+      el.classList.add('ui-rank-badge');
+      el.setAttribute('data-rank-top', n <= 3 ? '1' : '0');
+      const wantTxt = dMode === '2' ? String(n).padStart(2, '0') : String(n);
+      if (el.textContent !== wantTxt) {
+        el.textContent = wantTxt;
+      }
+    });
+  }
+
+  function syncAllWebRankingDom() {
+    if (_syncingRankDom || typeof document === 'undefined') return;
+    _syncingRankDom = true;
+    try {
+      const dMode = getActiveDesign();
+      RANKING_ROOT_IDS.forEach(id => {
+        const rootEl = document.getElementById(id);
+        if (!rootEl) return;
+        if (!rootEl.__v261RankObserved && typeof MutationObserver === 'function') {
+          rootEl.__v261RankObserved = true;
+          const obs = new MutationObserver(() => syncAllWebRankingDom());
+          obs.observe(rootEl, { childList: true, subtree: true });
+        }
+        polishRankingContainer(rootEl, dMode);
+      });
+    } finally {
+      _syncingRankDom = false;
+    }
+  }
+
+  window.__syncWebRankingAndHeatmapDesign = syncAllWebRankingDom;
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', syncAllWebRankingDom, { once: true });
+    } else {
+      syncAllWebRankingDom();
+    }
   }
 })();
