@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v275)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v276)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -411,7 +411,7 @@
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v275)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v276)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -5391,7 +5391,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v275)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v276)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -6397,7 +6397,7 @@
   // 9) 既存 wrapped.js グローバル関数との非破壊フック統合
   // -------------------------------------------------------------------------
 
-  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v275)
+  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v276)
   const V4_RESULT_THEMES = {
     light: {
       bg: '#fdf9fa',
@@ -6494,7 +6494,7 @@
     return (globalFlat && globalFlat[key]) ? globalFlat[key] : V4_RESULT_THEMES[key];
   };
 
-  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v275D4WlHooked) {
+  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v276D4WlHooked) {
     const origBuildWlTheme = window.buildWorkloadCanvasTheme;
     const wrappedBuildWlTheme = function (themeKey) {
       captureAndSyncFlatResultThemesForDesignMode(getActiveDesignMode());
@@ -6519,7 +6519,7 @@
         kpiColors: v4t.kpiColors.slice()
       };
     };
-    wrappedBuildWlTheme.__v275D4WlHooked = true;
+    wrappedBuildWlTheme.__v276D4WlHooked = true;
     window.buildWorkloadCanvasTheme = wrappedBuildWlTheme;
   }
 
@@ -6688,11 +6688,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v275AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v276AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v275AnnualHooked = true;
+      wrapped.__v276AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -6763,12 +6763,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v275LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v276LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v275LinkCountNormHooked = true;
+      wrappedFn.__v276LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -6786,12 +6786,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v275LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v276LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v275LinkRawUnmasked = true;
+      wrappedRawFn.__v276LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -6850,7 +6850,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v275)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v276)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -7193,6 +7193,595 @@
     cbs.label = wrappedLbl;
   }
 
+  // -------------------------------------------------------------------------
+  // 枠の長さ別（4h~ 〜 ~30m）配信一覧モーダル ＆ 時間別グラフクリック連動 (v276)
+  // - 枠の長さ別の棒グラフ（月別配信回数・月別配信時間[枠の長さ]・年間推移配信回数・構成比・ヒートマップ[枠の長さ]）
+  //   をクリックした際、朝〜深夜ではなく「4h~ / 3h~ / 2h~ / 1.5h~ / 1h~ / 30m~ / ~30m」区分で一覧表を表示
+  // -------------------------------------------------------------------------
+  let _durModalState = {
+    title: '',
+    subtitle: '',
+    sessions: [],
+    bucketsDesc: [],
+    filterBucket: 'all', // 'all' or bucket label ('4h~' .. '~30m')
+    sortMode: 'dateAsc', // 'dateAsc' | 'dateDesc' | 'durDesc'
+    isHoursMode: false
+  };
+
+  function escDurModalHtml(raw) {
+    if (typeof escapeHtml === 'function') return escapeHtml(raw);
+    return String(raw == null ? '' : raw)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatDurModalSecHMS(secVal) {
+    if (typeof formatSecondsHMS === 'function') {
+      return formatSecondsHMS(secVal);
+    }
+    const tot = Math.max(0, Math.round(Number(secVal) || 0));
+    const h = Math.floor(tot / 3600);
+    const m = Math.floor((tot % 3600) / 60);
+    const s = tot % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function formatDurModalSecJa(secVal) {
+    const tot = Math.max(0, Math.round(Number(secVal) || 0));
+    const h = Math.floor(tot / 3600);
+    const m = Math.floor((tot % 3600) / 60);
+    if (h > 0) return `${h}時間${String(m).padStart(2, '0')}分`;
+    return `${m}分`;
+  }
+
+  function describeDurationBucketRangeJa(minSec, maxSec) {
+    const fmt = (sec) => {
+      const m = Math.round(sec / 60);
+      if (m < 60) return `${m}分`;
+      const h = Math.floor(m / 60);
+      const rem = m % 60;
+      return rem > 0 ? `${h}時間${rem}分` : `${h}時間`;
+    };
+    if (!Number.isFinite(maxSec)) {
+      return `${fmt(minSec)}以上`;
+    }
+    if ((Number(minSec) || 0) <= 0) {
+      return `${fmt(maxSec)}未満`;
+    }
+    return `${fmt(minSec)} 〜 ${fmt(maxSec)}未満`;
+  }
+
+  function getOrderedDurationBucketsDesc() {
+    const asc = resolveUnifiedStreamDurationBuckets();
+    return asc.slice().reverse().map(b => ({
+      ...b,
+      rangeDesc: describeDurationBucketRangeJa(b.minSec, b.maxSec)
+    }));
+  }
+
+  function resolveBucketLabelForSec(secVal, bucketsAsc) {
+    const list = Array.isArray(bucketsAsc) && bucketsAsc.length ? bucketsAsc : resolveUnifiedStreamDurationBuckets();
+    const s = Math.max(0, Number(secVal) || 0);
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (s >= b.minSec && (s < b.maxSec || i === list.length - 1)) return b.label;
+    }
+    return list[list.length - 1].label;
+  }
+
+  function collectDurationModalSessions(yearsList, endMonthCap = 12, targetMonth = null, includeStandaloneErrorHours = false) {
+    const em = Math.max(1, Math.min(12, Number(endMonthCap) || 12));
+    const ys = Array.isArray(yearsList) && yearsList.length ? yearsList : [new Date().getFullYear()];
+    const bucketsAsc = resolveUnifiedStreamDurationBuckets();
+    const out = [];
+
+    const rawAll = (typeof appData === 'object' && appData && Array.isArray(appData.streams))
+      ? (_savedRawStreamsForLinkMask || appData.streams)
+      : [];
+    const linkIdCounts = new Map();
+    rawAll.forEach(rs => {
+      if (!rs) return;
+      const lid = String(rs.linkId || '').trim();
+      if (lid) linkIdCounts.set(lid, (linkIdCounts.get(lid) || 0) + 1);
+    });
+
+    ys.forEach(yr => {
+      const merged = runUnmaskedRawStreams(() => collectMergedStreamsForPeriod(yr, em), null, []);
+      merged.forEach(sess => {
+        if (targetMonth !== null && Number(sess.month) !== Number(targetMonth)) return;
+        out.push({
+          ...sess,
+          isErrorOnly: false,
+          bucketLabel: resolveBucketLabelForSec(sess.seconds, bucketsAsc)
+        });
+      });
+
+      if (includeStandaloneErrorHours) {
+        rawAll.forEach(es => {
+          if (!es || !es.isError || es.isExcluded) return;
+          if (Number(es.year) !== yr || Number(es.month) < 1 || Number(es.month) > em) return;
+          if (targetMonth !== null && Number(es.month) !== Number(targetMonth)) return;
+          const lid = String(es.linkId || '').trim();
+          if (lid && (linkIdCounts.get(lid) || 0) >= 2) return;
+          const sec = typeof getStreamSeconds === 'function' ? getStreamSeconds(es) : Math.round((Number(es.hours) || 0) * 3600);
+          if (sec <= 0) return;
+          const cleanTags = Array.from(new Set((Array.isArray(es.tags) ? es.tags : []).map(cleanOneLine).filter(Boolean)));
+          out.push({
+            uid: es._uid || '',
+            raw: es,
+            year: Number(es.year),
+            month: Number(es.month),
+            day: Number(es.day) || 1,
+            dateStr: String(es.dateStr || ''),
+            sortKey: String(es.sortKey || ''),
+            title: cleanOneLine(es.title || '(無題)'),
+            seconds: sec,
+            tags: cleanTags.length ? cleanTags : ['雑談'],
+            partners: splitCleanPersons(es.collab),
+            thumbSrc: resolveRecordThumbSrc('stream', es),
+            thumbPos: es.thumbPos || '50% 50%',
+            isLinked: false,
+            isErrorOnly: true,
+            bucketLabel: resolveBucketLabelForSec(sec, bucketsAsc)
+          });
+        });
+      }
+    });
+
+    return out;
+  }
+
+  function convertArbitraryStreamArrayToDurationSessions(rawItems) {
+    if (!Array.isArray(rawItems) || !rawItems.length) return [];
+    const bucketsAsc = resolveUnifiedStreamDurationBuckets();
+    const byLink = new Map();
+    const singles = [];
+
+    rawItems.forEach(it => {
+      if (!it || typeof it !== 'object' || it.isExcluded) return;
+      const lid = String(it.linkId || '').trim();
+      if (lid) {
+        if (!byLink.has(lid)) byLink.set(lid, []);
+        byLink.get(lid).push(it);
+      } else {
+        singles.push(it);
+      }
+    });
+
+    const out = [];
+    const seenUids = new Set();
+
+    byLink.forEach((grpParts, lid) => {
+      const fullGrp = (typeof appData === 'object' && appData && Array.isArray(appData.streams))
+        ? (_savedRawStreamsForLinkMask || appData.streams).filter(s => s && !s.isExcluded && String(s.linkId || '').trim() === lid)
+        : grpParts;
+      const sorted = (fullGrp.length >= 2 ? fullGrp : grpParts)
+        .slice()
+        .sort((a, b) => String(a.sortKey || '').localeCompare(String(b.sortKey || '')));
+      const active = sorted.filter(p => !p.isError);
+      const prim = active[0] || sorted[0];
+      if (!prim) return;
+      if (prim._uid && seenUids.has(prim._uid)) return;
+      if (prim._uid) seenUids.add(prim._uid);
+      const totSec = sorted.reduce((acc, p) => acc + (typeof getStreamSeconds === 'function' ? getStreamSeconds(p) : Math.round((Number(p.hours) || 0) * 3600)), 0);
+      const thumbPart = active.find(p => String(p.thumb || '').trim()) || sorted.find(p => String(p.thumb || '').trim()) || prim;
+      const unionTags = Array.from(new Set(active.flatMap(p => Array.isArray(p.tags) ? p.tags : []).map(cleanOneLine).filter(Boolean)));
+      const unionPartners = Array.from(new Set(active.flatMap(p => splitCleanPersons(p.collab))));
+      out.push({
+        uid: prim._uid || '',
+        raw: prim,
+        year: Number(prim.year),
+        month: Number(prim.month),
+        day: Number(prim.day) || 1,
+        dateStr: String(prim.dateStr || ''),
+        sortKey: String(prim.sortKey || ''),
+        title: cleanOneLine(prim.title || '(無題)'),
+        seconds: totSec,
+        tags: unionTags.length ? unionTags : ['雑談'],
+        partners: unionPartners,
+        thumbSrc: resolveRecordThumbSrc('stream', thumbPart),
+        thumbPos: thumbPart.thumbPos || prim.thumbPos || '50% 50%',
+        isLinked: sorted.length >= 2,
+        isErrorOnly: !active.length,
+        bucketLabel: resolveBucketLabelForSec(totSec, bucketsAsc)
+      });
+    });
+
+    singles.forEach(s => {
+      if (s._uid && seenUids.has(s._uid)) return;
+      if (s._uid) seenUids.add(s._uid);
+      const sec = typeof getStreamSeconds === 'function' ? getStreamSeconds(s) : Math.round((Number(s.hours) || 0) * 3600);
+      const cleanTags = Array.from(new Set((Array.isArray(s.tags) ? s.tags : []).map(cleanOneLine).filter(Boolean)));
+      out.push({
+        uid: s._uid || '',
+        raw: s,
+        year: Number(s.year),
+        month: Number(s.month),
+        day: Number(s.day) || 1,
+        dateStr: String(s.dateStr || ''),
+        sortKey: String(s.sortKey || ''),
+        title: cleanOneLine(s.title || '(無題)'),
+        seconds: sec,
+        tags: cleanTags.length ? cleanTags : ['雑談'],
+        partners: splitCleanPersons(s.collab),
+        thumbSrc: resolveRecordThumbSrc('stream', s),
+        thumbPos: s.thumbPos || '50% 50%',
+        isLinked: false,
+        isErrorOnly: !!s.isError,
+        bucketLabel: resolveBucketLabelForSec(sec, bucketsAsc)
+      });
+    });
+
+    return out;
+  }
+
+  function buildDurationModalPeriodPrefix(yearsList, targetMonth, capMonth) {
+    const ys = Array.isArray(yearsList) && yearsList.length ? yearsList : [new Date().getFullYear()];
+    let yrStr = '';
+    if (typeof isAllYearsSelected === 'function' && isAllYearsSelected() && ys.length > 1) {
+      yrStr = '全期間';
+    } else if (ys.length === 1) {
+      yrStr = `${ys[0]}年`;
+    } else if (ys.length <= 3) {
+      yrStr = `${ys.join('・')}年`;
+    } else {
+      yrStr = `${ys.length}か年`;
+    }
+    if (targetMonth !== null && Number.isFinite(Number(targetMonth))) {
+      return ys.length === 1 ? `${ys[0]}年${Number(targetMonth)}月` : `${yrStr} ${Number(targetMonth)}月`;
+    }
+    if (capMonth && capMonth < 12) {
+      return `${yrStr}(1〜${capMonth}月)`;
+    }
+    return yrStr;
+  }
+
+  function renderDurationModalInnerHtml() {
+    const isDark = typeof isDarkMode === 'function' ? isDarkMode() : isCurrentThemeDark();
+    const allSess = _durModalState.sessions || [];
+    const bucketsDesc = _durModalState.bucketsDesc.length ? _durModalState.bucketsDesc : getOrderedDurationBucketsDesc();
+    const curFilter = _durModalState.filterBucket || 'all';
+    const sortMode = _durModalState.sortMode || 'dateAsc';
+
+    const grouped = new Map();
+    bucketsDesc.forEach(b => grouped.set(b.label, []));
+    allSess.forEach((sess, idx) => {
+      const itemWithIdx = { sess, idx };
+      if (!grouped.has(sess.bucketLabel)) grouped.set(sess.bucketLabel, []);
+      grouped.get(sess.bucketLabel).push(itemWithIdx);
+    });
+
+    const activeBuckets = bucketsDesc.filter(b => (grouped.get(b.label) || []).length > 0);
+    const totalCount = allSess.filter(s => !s.isErrorOnly).length || allSess.length;
+    const totalSec = allSess.reduce((acc, s) => acc + (Number(s.seconds) || 0), 0);
+
+    const sortEntries = (arr) => {
+      const copy = arr.slice();
+      if (sortMode === 'durDesc') {
+        copy.sort((a, b) => (b.sess.seconds - a.sess.seconds) || String(b.sess.sortKey || '').localeCompare(String(a.sess.sortKey || '')));
+      } else if (sortMode === 'dateDesc') {
+        copy.sort((a, b) => String(b.sess.sortKey || '').localeCompare(String(a.sess.sortKey || '')));
+      } else {
+        copy.sort((a, b) => String(a.sess.sortKey || '').localeCompare(String(b.sess.sortKey || '')));
+      }
+      return copy;
+    };
+
+    const allBtnActive = curFilter === 'all';
+    const filterPillsHtml = [
+      `<button type="button" onclick="__setDurModalBucketFilter('all')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] text-[11px] font-bold border transition cursor-pointer ${
+        allBtnActive
+          ? 'bg-purple-600 text-white border-purple-600'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-purple-50'
+      }"><span>すべて</span><span class="font-mono text-[10.5px] opacity-90">${allSess.length}</span></button>`,
+      ...activeBuckets.map(b => {
+        const cnt = (grouped.get(b.label) || []).length;
+        const bHex = resolveCanonicalDurationBucketColor(b.minSec, isDark);
+        const isOn = curFilter === b.label;
+        const pillStyle = isOn
+          ? `background-color:${bHex};color:#ffffff;border-color:${bHex};`
+          : `background-color:${hexToRgbaSafe(bHex, isDark ? 0.14 : 0.10)};color:${isDark ? '#e2e8f0' : '#334155'};border-color:${hexToRgbaSafe(bHex, isDark ? 0.36 : 0.32)};`;
+        return `<button type="button" onclick="__setDurModalBucketFilter('${escDurModalHtml(b.label)}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-bold border transition cursor-pointer" style="${pillStyle}">` +
+          `<span class="w-2 h-2 rounded-full shrink-0" style="background-color:${isOn ? '#ffffff' : bHex};"></span>` +
+          `<span>${escDurModalHtml(b.label)}</span>` +
+          `<span class="font-mono text-[10.5px] opacity-90">${cnt}</span>` +
+        `</button>`;
+      })
+    ].join('');
+
+    const isDateSort = sortMode === 'dateAsc' || sortMode === 'dateDesc';
+    const dateArrow = sortMode === 'dateDesc' ? '↓' : '↑';
+    const sortBarHtml = `<div class="seg-wrap-sm shrink-0">` +
+      `<button type="button" onclick="__setDurModalSortMode('${sortMode === 'dateAsc' ? 'dateDesc' : 'dateAsc'}')" class="${isDateSort ? 'seg-sm-on' : 'seg-sm-off'}">日時順 ${isDateSort ? dateArrow : ''}</button>` +
+      `<button type="button" onclick="__setDurModalSortMode('durDesc')" class="${sortMode === 'durDesc' ? 'seg-sm-on' : 'seg-sm-off'}">長い順 ↓</button>` +
+    `</div>`;
+
+    const visibleBuckets = curFilter === 'all'
+      ? activeBuckets
+      : activeBuckets.filter(b => b.label === curFilter);
+
+    const sectionsHtml = visibleBuckets.map(b => {
+      const entries = sortEntries(grouped.get(b.label) || []);
+      if (!entries.length) return '';
+      const bHex = resolveCanonicalDurationBucketColor(b.minSec, isDark);
+      const secSum = entries.reduce((acc, e) => acc + (Number(e.sess.seconds) || 0), 0);
+      const hrs1 = (secSum / 3600).toFixed(1);
+      const pct = _durModalState.isHoursMode
+        ? (totalSec > 0 ? Math.round((secSum / totalSec) * 100) : 0)
+        : (totalCount > 0 ? Math.round((entries.length / totalCount) * 100) : 0);
+      const hasAnyThumb = entries.some(e => Boolean(e.sess.thumbSrc));
+
+      const rowsHtml = entries.map(({ sess, idx }) => {
+        const dtHtml = typeof renderModalTwoLineDateTimeHtml === 'function'
+          ? renderModalTwoLineDateTimeHtml(sess.dateStr)
+          : escDurModalHtml(sess.dateStr);
+        const thumbCell = hasAnyThumb
+          ? `<td class="py-1.5 px-2 w-24 whitespace-nowrap">${
+              (sess.thumbSrc && typeof renderStreamThumbHtml === 'function')
+                ? renderStreamThumbHtml(sess.thumbSrc, sess.title, sess.thumbPos, sess.uid)
+                : (sess.thumbSrc
+                    ? `<div class="modal-thumb-sharp w-20 aspect-video bg-slate-100 overflow-hidden shrink-0"><img src="${escDurModalHtml(sess.thumbSrc)}" alt="${escDurModalHtml(sess.title)}" loading="lazy" class="w-full h-full object-cover" /></div>`
+                    : '')
+            }</td>`
+          : '';
+        const tagsHtml = (sess.tags || ['雑談']).slice(0, 2).map(tg => {
+          const tCol = getStreamCategoryColor(tg, isDark);
+          if (typeof renderColoredBadge === 'function') {
+            return renderColoredBadge(tg, tCol);
+          }
+          return `<span class="px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold" style="background-color:${hexToRgbaSafe(tCol, 0.15)};color:${tCol};">${escDurModalHtml(tg)}</span>`;
+        }).join(' ');
+        const colBadge = (sess.partners && sess.partners.length && typeof renderCollabPartnerBadge === 'function')
+          ? renderCollabPartnerBadge(sess.partners.join(', '))
+          : '';
+        const linkBadge = (sess.isLinked && sess.raw && typeof window.renderStreamLinkBadge === 'function')
+          ? window.renderStreamLinkBadge(sess.raw, true)
+          : '';
+        const errBadge = sess.isErrorOnly
+          ? `<span class="px-1.5 py-0.5 rounded-[3px] bg-amber-50 text-amber-700 border border-amber-200/80 text-[10px] font-bold">時間のみ集計</span>`
+          : '';
+
+        return `<tr onclick="__openDurModalStreamItem(${idx})" class="hover:bg-purple-50/40 cursor-pointer">` +
+          thumbCell +
+          `<td class="py-1.5 px-2 font-mono text-slate-500 whitespace-nowrap">${dtHtml}</td>` +
+          `<td class="py-1.5 px-2 whitespace-nowrap"><div class="flex items-center gap-1 flex-wrap">${tagsHtml}</div></td>` +
+          `<td class="py-1.5 px-2 detail-title-cell">` +
+            `<div class="flex items-center gap-1.5 flex-wrap">` +
+              `<span class="font-bold text-slate-800 detail-title-clamp" title="${escDurModalHtml(sess.title)}">${escDurModalHtml(sess.title)}</span>` +
+              `${errBadge}${colBadge}${linkBadge}` +
+            `</div>` +
+          `</td>` +
+          `<td class="py-1.5 px-2 font-mono font-bold text-right text-slate-700 whitespace-nowrap">${escDurModalHtml(formatDurModalSecHMS(sess.seconds))}</td>` +
+        `</tr>`;
+      }).join('');
+
+      return `<div class="space-y-1.5">` +
+        `<div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b" style="border-color:${hexToRgbaSafe(bHex, isDark ? 0.36 : 0.32)};">` +
+          `<div class="flex items-center gap-2">` +
+            `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[11px] font-bold" style="background-color:${hexToRgbaSafe(bHex, isDark ? 0.22 : 0.14)};color:${isDark ? '#f8fafc' : '#1e293b'};border:1px solid ${hexToRgbaSafe(bHex, isDark ? 0.45 : 0.36)};">` +
+              `<span class="w-2 h-2 rounded-full shrink-0" style="background-color:${bHex};"></span>` +
+              `<span>${escDurModalHtml(b.label)}</span>` +
+            `</span>` +
+            `<span class="text-[11px] text-slate-500 font-medium">${escDurModalHtml(b.rangeDesc)}</span>` +
+          `</div>` +
+          `<div class="text-[11px] font-mono text-slate-500">` +
+            `<strong class="text-slate-800">${entries.length}</strong>枠 ／ 計 <strong class="text-slate-800">${hrs1}h</strong> <span class="text-[10px] opacity-80">(${pct}%)</span>` +
+          `</div>` +
+        `</div>` +
+        `<div class="sec-table-wrap overflow-x-auto custom-scroll">` +
+          `<table class="detail-modal-table w-full text-left" data-has-thumbs="1">` +
+            `<thead class="bg-purple-50 text-purple-950 whitespace-nowrap">` +
+              `<tr>` +
+                `${hasAnyThumb ? '<th class="py-1.5 px-2 w-24"></th>' : ''}` +
+                `<th class="py-1.5 px-2">配信日時</th>` +
+                `<th class="py-1.5 px-2">種別</th>` +
+                `<th class="py-1.5 px-2">タイトル</th>` +
+                `<th class="py-1.5 px-2 text-right">配信時間</th>` +
+              `</tr>` +
+            `</thead>` +
+            `<tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>` +
+          `</table>` +
+        `</div>` +
+      `</div>`;
+    }).filter(Boolean).join('');
+
+    return `<div class="space-y-4">` +
+      `<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 sec-divider-b">` +
+        `<div class="flex flex-wrap items-center gap-1.5">${filterPillsHtml}</div>` +
+        sortBarHtml +
+      `</div>` +
+      (sectionsHtml || `<div class="py-8 text-center text-xs text-slate-400">該当する配信枠がありません</div>`) +
+    `</div>`;
+  }
+
+  function refreshDurationModalBodyInPlace() {
+    const bodyEl = domEl('detailModalBody');
+    if (!bodyEl) return;
+    bodyEl.innerHTML = renderDurationModalInnerHtml();
+  }
+
+  window.__setDurModalBucketFilter = function (bucketLbl) {
+    _durModalState.filterBucket = String(bucketLbl || 'all');
+    refreshDurationModalBodyInPlace();
+  };
+
+  window.__setDurModalSortMode = function (nextSort) {
+    _durModalState.sortMode = String(nextSort || 'dateAsc');
+    refreshDurationModalBodyInPlace();
+  };
+
+  window.__openDurModalStreamItem = function (idx) {
+    const sess = _durModalState.sessions && _durModalState.sessions[idx];
+    if (!sess) return;
+    if (sess.uid && typeof window.openSingleStreamModal === 'function') {
+      window.openSingleStreamModal(sess.uid);
+    } else if (sess.raw && typeof window.openDirectRecordDetail === 'function') {
+      window.openDirectRecordDetail('stream', sess.raw);
+    }
+  };
+
+  function openStreamDurationGroupedModal(opts) {
+    const sessions = Array.isArray(opts && opts.sessions) ? opts.sessions : [];
+    if (!sessions.length || typeof window.openDetailModal !== 'function') return;
+
+    const bucketsDesc = getOrderedDurationBucketsDesc();
+    const validCount = sessions.filter(s => !s.isErrorOnly).length || sessions.length;
+    const totSec = sessions.reduce((acc, s) => acc + (Number(s.seconds) || 0), 0);
+    const avgSec = validCount > 0 ? Math.round(totSec / validCount) : 0;
+    const hrs1 = (totSec / 3600).toFixed(1);
+
+    const initFilter = (opts && opts.initialFilter && bucketsDesc.some(b => b.label === opts.initialFilter))
+      ? opts.initialFilter
+      : 'all';
+
+    _durModalState = {
+      title: String((opts && opts.title) || '配信一覧（枠の長さ別）'),
+      subtitle: `全${validCount}枠 ／ 合計 ${formatDurModalSecJa(totSec)} (${hrs1}h) ／ 1枠平均 ${formatDurModalSecJa(avgSec)}`,
+      sessions,
+      bucketsDesc,
+      filterBucket: initFilter,
+      sortMode: 'dateAsc',
+      isHoursMode: Boolean(opts && opts.isHoursMode)
+    };
+
+    window.openDetailModal(
+      _durModalState.title,
+      _durModalState.subtitle,
+      renderDurationModalInnerHtml()
+    );
+  }
+
+  function bindDurationChartOnClickIfApplicable(canvasId, config) {
+    if (!config || !config.data) return;
+    const cType = String(config.type || '').toLowerCase();
+    const dss = Array.isArray(config.data.datasets) ? config.data.datasets : [];
+    const labels = Array.isArray(config.data.labels) ? config.data.labels : [];
+
+    // A) ドーナツグラフ（構成比が「枠の長さ」表示の時）
+    if (cType === 'doughnut' || cType === 'pie') {
+      const hasDurSliceLabels = labels.length > 0 && labels.some(l => Boolean(parseDurationLabelRangeSec(l)));
+      if (!hasDurSliceLabels) return;
+      config.options = config.options || {};
+      const origPieClick = typeof config.options.onClick === 'function' ? config.options.onClick : null;
+      config.options.onClick = function (event, activeElements, chart) {
+        try {
+          const nativeEv = (event && event.native) || event;
+          const hits = (chart && nativeEv && typeof chart.getElementsAtEventForMode === 'function')
+            ? chart.getElementsAtEventForMode(nativeEv, 'nearest', { intersect: true }, true)
+            : activeElements;
+          if (!hits || !hits.length) return;
+          const sliceIdx = hits[0].index;
+          const rawLbl = String((chart.data.labels && chart.data.labels[sliceIdx]) || '').trim();
+          const parsedRng = parseDurationLabelRangeSec(rawLbl);
+          if (!parsedRng) {
+            if (origPieClick) return origPieClick.apply(this, arguments);
+            return;
+          }
+          const years = resolveSelectedYearsArrayForMainView();
+          const capM = resolveMainViewCutoffMonth('streaming');
+          const sessions = collectDurationModalSessions(years, capM, null, false);
+          if (!sessions.length) return;
+          const matchedBucket = getOrderedDurationBucketsDesc().find(b => b.minSec === parsedRng.minSec);
+          const periodStr = buildDurationModalPeriodPrefix(years, null, capM);
+          openStreamDurationGroupedModal({
+            title: `${periodStr} 配信一覧（枠の長さ別）`,
+            sessions,
+            initialFilter: matchedBucket ? matchedBucket.label : 'all',
+            isHoursMode: false
+          });
+        } catch (e) {}
+      };
+      return;
+    }
+
+    // B) 棒グラフ（データセットが ~30m 〜 4h~ の枠の長さ区分になっているグラフ全般）
+    const hasDurBarDss = dss.some(d => d && d.type !== 'line' && Boolean(parseDurationLabelRangeSec(d.label)));
+    if (!hasDurBarDss) return;
+
+    config.options = config.options || {};
+    const origBarClick = typeof config.options.onClick === 'function' ? config.options.onClick : null;
+    config.options.onClick = function (event, activeElements, chart) {
+      try {
+        if (!chart || !chart.data) return;
+        const nativeEv = (event && event.native) || event;
+        let hit = null;
+        if (nativeEv && typeof chart.getElementsAtEventForMode === 'function') {
+          const direct = chart.getElementsAtEventForMode(nativeEv, 'nearest', { intersect: true }, true);
+          if (direct && direct.length > 0) {
+            hit = direct[0];
+          } else if (event && chart.chartArea) {
+            const area = chart.chartArea;
+            const ex = Number(event.x);
+            const ey = Number(event.y);
+            if (Number.isFinite(ex) && Number.isFinite(ey) && ex >= area.left && ex <= area.right && ey >= area.top && ey <= area.bottom) {
+              const colHits = chart.getElementsAtEventForMode(nativeEv, 'index', { intersect: false }, true);
+              if (colHits && colHits.length > 0) hit = colHits[0];
+            }
+          }
+        } else if (activeElements && activeElements.length > 0) {
+          hit = activeElements[0];
+        }
+        if (!hit || !Number.isFinite(hit.index)) return;
+
+        const colIdx = hit.index;
+        const clickedDs = Array.isArray(chart.data.datasets) ? chart.data.datasets[hit.datasetIndex] : null;
+        const xLbl = String((chart.data.labels && chart.data.labels[colIdx]) || '').trim();
+
+        // 1) 月別棒グラフ（1月〜12月）
+        const mMatch = xLbl.match(/^(\d{1,2})\s*月$/);
+        if (mMatch || (chart.data.labels && chart.data.labels.length === 12 && colIdx >= 0 && colIdx < 12)) {
+          const targetMonth = mMatch ? Number(mMatch[1]) : (colIdx + 1);
+          const ctxTab = (canvasId === 'chartOvStreams') ? 'overview' : 'streaming';
+          const capM = resolveMainViewCutoffMonth(ctxTab);
+          if (targetMonth < 1 || targetMonth > capM) return;
+
+          let years = resolveSelectedYearsArrayForMainView();
+          if (clickedDs && clickedDs.type === 'line') {
+            const ym = String(clickedDs.label || '').match(/(20\d{2})/);
+            if (ym) years = [Number(ym[1])];
+          }
+
+          const isHoursChart = canvasId === 'chartStreamHoursMonthly';
+          const sessions = collectDurationModalSessions(years, capM, targetMonth, isHoursChart);
+          if (!sessions.length) return;
+          const periodStr = buildDurationModalPeriodPrefix(years, targetMonth, capM);
+          openStreamDurationGroupedModal({
+            title: `${periodStr} 配信一覧（枠の長さ別）`,
+            sessions,
+            initialFilter: 'all',
+            isHoursMode: isHoursChart
+          });
+          return;
+        }
+
+        // 2) 年別・比較棒グラフ（X軸が「2025年」「2026年」等の場合）
+        const yMatch = xLbl.match(/(20\d{2})/);
+        if (yMatch) {
+          const yr = Number(yMatch[1]);
+          const capM = resolveMainViewCutoffMonth('overview');
+          const sessions = collectDurationModalSessions([yr], capM, null, false);
+          if (!sessions.length) return;
+          const periodStr = buildDurationModalPeriodPrefix([yr], null, capM);
+          openStreamDurationGroupedModal({
+            title: `${periodStr} 配信一覧（枠の長さ別）`,
+            sessions,
+            initialFilter: 'all',
+            isHoursMode: false
+          });
+          return;
+        }
+
+        if (origBarClick) {
+          return origBarClick.apply(this, arguments);
+        }
+      } catch (e) {}
+    };
+  }
+
   function attachUnifiedHoursAndDefaultDurationChartHooks() {
     if (typeof window.createChart === 'function' && !window.createChart.__v248HoursAndDurDefaultHooked) {
       const innerCreateChart = window.createChart;
@@ -7338,6 +7927,8 @@
               });
               wrapHoursChartTooltipToFixed1(config);
             }
+
+            bindDurationChartOnClickIfApplicable(canvasId, config);
           }
         } catch (e) {}
         return innerCreateChart.apply(this, arguments);
@@ -7379,6 +7970,33 @@
       window.resetStreamingChartsToDefault = wrappedResetSt;
     }
 
+    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v276DurModalHooked) {
+      const origShowStreamModal = window.showStreamDetailModal;
+      const wrappedShowStreamModal = function (titleArg, listArg) {
+        if (typeof titleArg === 'string' && Array.isArray(listArg) && listArg.length > 0) {
+          const hasDurTokenInTitle = /(?:枠の長さ|(?:^|[\s×/／・(（【\[])(?:~30m|30m~|1h~|1\.5h~|2h~|3h~|4h~|\d+(?:\.\d+)?\s*(?:時間|分)(?:以上|未満|[~〜]))(?:$|[\s×/／・)）】\]]))/i.test(titleArg);
+          if (hasDurTokenInTitle) {
+            const sessions = convertArbitraryStreamArrayToDurationSessions(listArg);
+            if (sessions.length > 0) {
+              openStreamDurationGroupedModal({
+                title: titleArg,
+                sessions,
+                initialFilter: 'all',
+                isHoursMode: false
+              });
+              return;
+            }
+          }
+        }
+        return origShowStreamModal.apply(this, arguments);
+      };
+      wrappedShowStreamModal.__v276DurModalHooked = true;
+      Object.keys(origShowStreamModal).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedShowStreamModal)) wrappedShowStreamModal[k] = origShowStreamModal[k];
+      });
+      window.showStreamDetailModal = wrappedShowStreamModal;
+    }
+
     ['renderAll', 'renderStreamingSection', 'renderOverviewSection'].forEach(fnName => {
       if (typeof window[fnName] !== 'function' || window[fnName].__v248HoursDomSyncHooked) return;
       const origFn = window[fnName];
@@ -7415,7 +8033,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v275)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v276)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -7426,7 +8044,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v275)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v276)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -8253,7 +8871,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v275)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v276)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -9835,7 +10453,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v275TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v276TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -9851,10 +10469,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v275TruncTracked = true;
+        wrappedShTrunc.__v276TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v275RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v276RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -9873,7 +10491,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v275RectTracked = true;
+        wrappedSharpRect.__v276RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -10790,7 +11408,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v275CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v276CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -11322,10 +11940,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v275CalHdrHooked = true;
+      proto.__v276CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v275CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v276CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -11374,7 +11992,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v275CalExportHooked = true;
+      cProto.__v276CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -11427,8 +12045,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v275PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v275PhraseObserved = true;
+      if (prevEl && !prevEl.__v276PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v276PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -11444,8 +12062,8 @@
       }
 
       const pgChk = domEl('calExpOptPageNum');
-      if (pgChk && !pgChk.__v275InitDone) {
-        pgChk.__v275InitDone = true;
+      if (pgChk && !pgChk.__v276InitDone) {
+        pgChk.__v276InitDone = true;
         try {
           const savedCal = localStorage.getItem(CAL_PAGENUM_STORAGE_KEY);
           const initFlag = (savedCal === '1' || savedCal === '0') ? (savedCal === '1') : !!state.showPageNum;
@@ -11470,8 +12088,8 @@
       };
 
       const pagesWrap = domEl('calExpPagesListWrap') || domEl('calExpImagePreviewWrap');
-      if (pagesWrap && !pagesWrap.__v275PagesObserved && typeof MutationObserver === 'function') {
-        pagesWrap.__v275PagesObserved = true;
+      if (pagesWrap && !pagesWrap.__v276PagesObserved && typeof MutationObserver === 'function') {
+        pagesWrap.__v276PagesObserved = true;
         const pagesObs = new MutationObserver(() => {
           schedulePreviewCalPageNumbersSync();
         });
@@ -11498,7 +12116,7 @@
         schedulePreviewCalPageNumbersSync();
       };
 
-      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v275PageNumReset) {
+      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v276PageNumReset) {
         const origResetPrefs = window.resetCalExportPreferences;
         const wrappedResetPrefs = function () {
           state.showPageNum = false;
@@ -11511,12 +12129,12 @@
           schedulePreviewCalPageNumbersSync();
           return res;
         };
-        wrappedResetPrefs.__v275PageNumReset = true;
+        wrappedResetPrefs.__v276PageNumReset = true;
         window.resetCalExportPreferences = wrappedResetPrefs;
       }
 
       ['downloadCalExportPdf', 'downloadCalExportPng', 'downloadCalExportJpg', 'copyCalExportImage'].forEach(expFnName => {
-        if (typeof window[expFnName] === 'function' && !window[expFnName].__v275BatchPageTracked) {
+        if (typeof window[expFnName] === 'function' && !window[expFnName].__v276BatchPageTracked) {
           const origExp = window[expFnName];
           const wrappedExp = async function () {
             const liveTotal = syncAllPreviewCalCanvasesPageNumbers();
@@ -11531,14 +12149,14 @@
               _calBatchExportSeq = 0;
             }
           };
-          wrappedExp.__v275BatchPageTracked = true;
+          wrappedExp.__v276BatchPageTracked = true;
           window[expFnName] = wrappedExp;
         }
       });
 
       schedulePreviewCalPageNumbersSync();
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v275PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v276PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -11556,13 +12174,13 @@
             }
           }
         };
-        wrappedCopyPhrase.__v275PhraseSynced = true;
+        wrappedCopyPhrase.__v276PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v275)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v276)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -12134,7 +12752,7 @@
       scheduleChartsLayoutResize();
     };
 
-    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v275DesignThemeHooked) {
+    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v276DesignThemeHooked) {
       const origToggleThemeD2 = window.toggleThemeMode;
       const wrappedToggleThemeD2 = function () {
         const res = origToggleThemeD2.apply(this, arguments);
@@ -12144,7 +12762,7 @@
         } catch (e) {}
         return res;
       };
-      wrappedToggleThemeD2.__v275DesignThemeHooked = true;
+      wrappedToggleThemeD2.__v276DesignThemeHooked = true;
       window.toggleThemeMode = wrappedToggleThemeD2;
     }
 
@@ -12220,15 +12838,15 @@
     function installSidebarAndKpiHighlightEnhancements() {
       updateStickyHeaderHeightCssVar();
       const hdrEl = typeof document !== 'undefined' ? document.querySelector('header.hero-gradient') : null;
-      if (hdrEl && !hdrEl.__v275HdrResizeObserved && typeof ResizeObserver === 'function') {
-        hdrEl.__v275HdrResizeObserved = true;
+      if (hdrEl && !hdrEl.__v276HdrResizeObserved && typeof ResizeObserver === 'function') {
+        hdrEl.__v276HdrResizeObserved = true;
         const ro = new ResizeObserver(() => updateStickyHeaderHeightCssVar());
         ro.observe(hdrEl);
       }
 
       const tabNav = domEl('mainTabNav');
-      if (tabNav && !tabNav.__v275NavClickBound) {
-        tabNav.__v275NavClickBound = true;
+      if (tabNav && !tabNav.__v276NavClickBound) {
+        tabNav.__v276NavClickBound = true;
         tabNav.addEventListener('click', (ev) => {
           const tabBtn = ev.target && ev.target.closest ? ev.target.closest('button[id^="tabBtn-"]') : null;
           if (!tabBtn) return;
@@ -12243,39 +12861,39 @@
       }
 
       const sec = domEl('kpiSection');
-      if (sec && !sec.__v275KpiObserved && typeof MutationObserver === 'function') {
-        sec.__v275KpiObserved = true;
+      if (sec && !sec.__v276KpiObserved && typeof MutationObserver === 'function') {
+        sec.__v276KpiObserved = true;
         const obs = new MutationObserver(() => {
           syncKpiToggleButtonsState();
         });
         obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
       }
 
-      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v275KpiHooked) {
+      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v276KpiHooked) {
         const origToggleKpi = window.toggleKpiSection;
         const wrappedToggleKpi = function () {
           const res = origToggleKpi.apply(this, arguments);
           syncKpiToggleButtonsState();
           return res;
         };
-        wrappedToggleKpi.__v275KpiHooked = true;
+        wrappedToggleKpi.__v276KpiHooked = true;
         window.toggleKpiSection = wrappedToggleKpi;
       }
 
-      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v275TempTodayHooked) {
+      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v276TempTodayHooked) {
         const origGoToday = window.autoCalGoToToday;
         const wrappedGoToday = function () {
           const res = origGoToday.apply(this, arguments);
           triggerCalendarTodayJumpAndTempFlash();
           return res;
         };
-        wrappedGoToday.__v275TempTodayHooked = true;
+        wrappedGoToday.__v276TempTodayHooked = true;
         window.autoCalGoToToday = wrappedGoToday;
       }
 
       const calBody = domEl('autoCalBodyContainer') || domEl('tab-calendar');
-      if (calBody && !calBody.__v275CalTodayObserved && typeof MutationObserver === 'function') {
-        calBody.__v275CalTodayObserved = true;
+      if (calBody && !calBody.__v276CalTodayObserved && typeof MutationObserver === 'function') {
+        calBody.__v276CalTodayObserved = true;
         const calObs = new MutationObserver(() => {
           if (_calTodayFlashUntil > Date.now()) {
             const activeEl = calBody.querySelector('.cal-today-flash-active');
@@ -12285,8 +12903,8 @@
         calObs.observe(calBody, { childList: true, subtree: true });
       }
 
-      if (typeof document !== 'undefined' && !document.__v275D2SidebarKeyBound) {
-        document.__v275D2SidebarKeyBound = true;
+      if (typeof document !== 'undefined' && !document.__v276D2SidebarKeyBound) {
+        document.__v276D2SidebarKeyBound = true;
         document.addEventListener('click', (ev) => {
           const pop = domEl('uiDesignFuncPopover');
           if (pop && !pop.classList.contains('hidden')) {
