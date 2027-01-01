@@ -2943,8 +2943,10 @@ function clearAllSetlistTypeOptions() {
             sw.style.background = col;
             const dmSw = getCurrentChartDesignMode();
           const dkSw = typeof isDarkMode === 'function' && isDarkMode();
-          sw.style.backgroundColor = dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : col;
-          sw.style.borderRadius = dmSw === '2' ? '0px' : ((dmSw === '3' || dmSw === '4') ? '9999px' : '3px');
+          const effSwCol = dmSw === '2' ? tuneHexForDesign2Monochrome(col, dkSw, idx) : (dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : col);
+          sw.style.background = effSwCol;
+          sw.style.backgroundColor = effSwCol;
+          sw.style.borderRadius = dmSw === '2' ? '9999px' : ((dmSw === '3' || dmSw === '4') ? '9999px' : '3px');
           }
         });
         return;
@@ -2969,10 +2971,10 @@ function clearAllSetlistTypeOptions() {
         usedPairIdx.add(matched.idx);
         const dmSw2 = getCurrentChartDesignMode();
         const dkSw2 = typeof isDarkMode === 'function' && isDarkMode();
-        const effMatchedCol = dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : matched.color;
+        const effMatchedCol = dmSw2 === '2' ? tuneHexForDesign2Monochrome(matched.color, dkSw2, matched.idx) : (dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : matched.color);
         sw.style.background = effMatchedCol;
         sw.style.backgroundColor = effMatchedCol;
-        sw.style.borderRadius = dmSw2 === '2' ? '0px' : ((dmSw2 === '3' || dmSw2 === '4') ? '9999px' : '3px');
+        sw.style.borderRadius = dmSw2 === '2' ? '9999px' : ((dmSw2 === '3' || dmSw2 === '4') ? '9999px' : '3px');
       }
     });
   }
@@ -3359,6 +3361,64 @@ function clearAllSetlistTypeOptions() {
     return rgbToHexStr(nr, ng, nb);
   }
 
+  const D2_EDITORIAL_MONO_KNOWN_LIGHT = {
+    // 枠の長さ 7段階 (~30m: 淡いストーン 〜 4h~: 深い墨黒)
+    '#8bc3da': '#d6d2c8',
+    '#769bcb': '#bab6ab',
+    '#6eb090': '#9c988e',
+    '#9ec082': '#7c786f',
+    '#dbbd78': '#5c5952',
+    '#d89872': '#3b3935',
+    '#d47685': '#171715',
+    // 時間帯 5段階 (朝: ブライトストーン 〜 深夜: 墨黒)
+    '#e8be6b': '#d4d0c5',
+    '#e6956e': '#aaa69b',
+    '#e27b90': '#7d7970',
+    '#a47ce0': '#484641',
+    '#799fe0': '#181816',
+    // 2〜4系列の定番カラー（歌枠/カラオケ・Solo/Collab/Original・Shortのみ/Full関連）
+    '#e6b368': '#181816',
+    '#72b8d6': '#8c887e',
+    '#6fb894': '#b8b4aa',
+    '#be88ca': '#5c5952'
+  };
+  const D2_EDITORIAL_MONO_KNOWN_DARK = {
+    '#75aec6': '#42403b',
+    '#5f87ba': '#5e5c55',
+    '#549979': '#7c7970',
+    '#86aa6a': '#9b988e',
+    '#c6a862': '#bab6ac',
+    '#c4845e': '#d8d5cc',
+    '#c06474': '#f4f2ec',
+    '#d6a854': '#47453f',
+    '#d2825b': '#6e6b63',
+    '#d46880': '#969389',
+    '#986ed6': '#c4c0b6',
+    '#678ed2': '#f2f0ea',
+    '#d6a052': '#f2f0ea',
+    '#5ba4c4': '#8e8b82',
+    '#55a37e': '#615f58',
+    '#ae76bc': '#bab6ac'
+  };
+  const D2_MONO_SCALE_LIGHT = ['#171715', '#52504a', '#8a867d', '#bdb9ae', '#363531', '#6e6b63', '#a4a096', '#d5d1c7'];
+  const D2_MONO_SCALE_DARK  = ['#f2f0ea', '#b8b4aa', '#858279', '#57554e', '#d6d2c8', '#9e9a90', '#6d6a62', '#403e3a'];
+
+  function tuneHexForDesign2Monochrome(hexStr, isDark, idxHint) {
+    const s = String(hexStr || '').trim().toLowerCase();
+    if (!s) return isDark ? '#f2f0ea' : '#171715';
+    if (s === '#e4e7f0' || s === '#26213b') return isDark ? '#262622' : '#e8e5dd';
+    const known = isDark ? D2_EDITORIAL_MONO_KNOWN_DARK[s] : D2_EDITORIAL_MONO_KNOWN_LIGHT[s];
+    if (known) return known;
+    const pool = isDark ? D2_MONO_SCALE_DARK : D2_MONO_SCALE_LIGHT;
+    if (typeof idxHint === 'number' && Number.isFinite(idxHint) && idxHint >= 0) {
+      return pool[idxHint % pool.length];
+    }
+    const rgba = parseCssColorToRgba(s);
+    if (!rgba) return pool[0];
+    const hash = (rgba[0] * 3 + rgba[1] * 5 + rgba[2] * 7) % pool.length;
+    return pool[hash];
+  }
+
   const OV_MONTHLY_IDS_SET = new Set([
     'chartOvStreams', 'chartOvHours', 'chartOvSinging',
     'chartOvEvents', 'chartOvFull', 'chartOvShort'
@@ -3433,8 +3493,11 @@ function clearAllSetlistTypeOptions() {
     if (dMode === '4') {
       return isDk ? '#211a27' : '#ffffff';
     }
+    if (dMode === '2') {
+      return isDk ? '#181816' : '#ffffff';
+    }
     let baseRgb = isDk
-      ? (dMode === '2' ? [14, 15, 19] : (dMode === '3' ? [10, 7, 20] : [14, 12, 24]))
+      ? (dMode === '3' ? [10, 7, 20] : [14, 12, 24])
       : (dMode === '3' ? [251, 250, 255] : [255, 255, 255]);
 
     if (canvasEl && canvasEl.isConnected && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
@@ -3513,12 +3576,11 @@ function clearAllSetlistTypeOptions() {
 
   function stackedTopCapOnlyRadius(ctx) {
     const dMode = getCurrentChartDesignMode();
-    if (dMode === '2') return 0;
     const ch = ctx && ctx.chart;
     if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return 0;
     const scales = (ch.options && ch.options.scales) || {};
     const isStacked = !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
-    const capR = dMode === '4' ? (isStacked ? 5 : 6) : (dMode === '3' ? (isStacked ? 7 : 6) : 2.5);
+    const capR = dMode === '2' ? 1.8 : (dMode === '4' ? (isStacked ? 5 : 6) : (dMode === '3' ? (isStacked ? 7 : 6) : 2.5));
     const horiz = !!(ch.options && ch.options.indexAxis === 'y');
 
     if (!isStacked) {
@@ -3548,11 +3610,10 @@ function clearAllSetlistTypeOptions() {
 
   function unifiedArcCornerRadius(ctx) {
     const dMode = getCurrentChartDesignMode();
-    if (dMode === '2') return 0;
     const ch = ctx && ctx.chart;
     const labels = (ch && ch.data && ch.data.labels) || [];
     if (isPlaceholderChartLabels(labels)) return 0;
-    return dMode === '4' ? 4 : (dMode === '3' ? 5 : 1.5);
+    return dMode === '2' ? 1.5 : (dMode === '4' ? 4 : (dMode === '3' ? 5 : 1.5));
   }
 
   const CRISP_BAR_PIXEL_SNAP_PLUGIN = {
@@ -3604,6 +3665,8 @@ function clearAllSetlistTypeOptions() {
                     rg.addColorStop(0.55, hexToRgbaCss(vHex, isDkNow ? 0.90 : 0.91));
                     rg.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.16), 0.97));
                     arcEl.options.backgroundColor = rg;
+                  } else if (dModeDraw === '2') {
+                    arcEl.options.backgroundColor = tuneHexForDesign2Monochrome(rawHex, isDkNow, sIdx);
                   } else {
                     arcEl.options.backgroundColor = rawHex;
                   }
@@ -3619,10 +3682,28 @@ function clearAllSetlistTypeOptions() {
         const scalesCfg = (chart.options && chart.options.scales) || {};
         const isStacked = !!((scalesCfg.x && scalesCfg.x.stacked) || (scalesCfg.y && scalesCfg.y.stacked));
 
-        // B) 線グラフの直線・点線/実線維持 ＆ 棒グラフ元色キャッシュ
+        // B) 線グラフの直線・点線/実線維持（デザイン2では墨黒＆グラファイト単色に調律） ＆ 棒グラフ元色キャッシュ
         if (cTypeTop !== 'radar') {
           chart.data.datasets.forEach((ds, dsIdx) => {
             if (!ds) return;
+            const isLineDs = ds.type === 'line' || (cTypeTop === 'line' && ds.type !== 'bar');
+            if (isLineDs) {
+              if (!ds.__v277OrigLineBorder && typeof ds.borderColor === 'string') {
+                ds.__v277OrigLineBorder = ds.borderColor;
+              }
+              if (dModeDraw === '2' && ds.__v277OrigLineBorder) {
+                const monoLineCol = ds.__v257IsSolidTargetLine
+                  ? (isDkNow ? '#f5f4f0' : '#141413')
+                  : tuneHexForDesign2Monochrome(ds.__v277OrigLineBorder, isDkNow, dsIdx + 1);
+                ds.borderColor = monoLineCol;
+                ds.pointBackgroundColor = monoLineCol;
+                ds.pointBorderColor = monoLineCol;
+              } else if (dModeDraw !== '2' && ds.__v277OrigLineBorder) {
+                ds.borderColor = ds.__v277OrigLineBorder;
+                ds.pointBackgroundColor = ds.__v277OrigLineBorder;
+                ds.pointBorderColor = ds.__v277OrigLineBorder;
+              }
+            }
             const meta = chart.getDatasetMeta(dsIdx);
             if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
             const mType = meta.type || ds.type || cTypeTop;
@@ -3726,6 +3807,8 @@ function clearAllSetlistTypeOptions() {
                     g.addColorStop(0.46, hexToRgbaCss(vHex, isDkNow ? 0.88 : 0.89));
                     g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.10), isDkNow ? 0.62 : 0.70));
                     b.options.backgroundColor = g;
+                  } else if (dModeDraw === '2') {
+                    b.options.backgroundColor = tuneHexForDesign2Monochrome(baseHex, isDkNow);
                   } else {
                     b.options.backgroundColor = baseHex;
                   }
@@ -3945,6 +4028,10 @@ function clearAllSetlistTypeOptions() {
       raw = ds.backgroundColor;
     }
     const hex = (typeof raw === 'string' && raw) ? raw : '#7c5cc4';
+    if (dMode === '2') {
+      if (isLine && ds.__v257IsSolidTargetLine) return isDk ? '#f5f4f0' : '#141413';
+      return tuneHexForDesign2Monochrome(hex, isDk, Number(dataIdx) || 0);
+    }
     return (dMode === '3' && !isLine && /^#|rgb/i.test(hex))
       ? tuneHexForDesign3Velvet(hex, isDk)
       : hex;
@@ -3961,7 +4048,7 @@ function clearAllSetlistTypeOptions() {
 
     const dm = getCurrentChartDesignMode();
     const dk = typeof isDarkMode === 'function' && isDarkMode();
-    const defaultPt = (dm === '3' || dm === '4') ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded');
+    const defaultPt = (dm === '2' || dm === '3' || dm === '4') ? 'circle' : 'rectRounded';
     items.forEach(it => {
       const dsIdx = isDnt ? 0 : it.datasetIndex;
       const d = Array.isArray(chartArg.data.datasets) ? chartArg.data.datasets[dsIdx] : null;
@@ -3985,7 +4072,7 @@ function clearAllSetlistTypeOptions() {
 
     const dMode = getCurrentChartDesignMode();
     const isDk = typeof isDarkMode === 'function' && isDarkMode();
-    const shapeStyle = (dMode === '3' || dMode === '4') ? 'circle' : (dMode === '2' ? 'rect' : 'rectRounded');
+    const shapeStyle = (dMode === '2' || dMode === '3' || dMode === '4') ? 'circle' : 'rectRounded';
     const isOvMonthly = OV_MONTHLY_IDS_SET.has(canvasId);
 
     const opts = ensurePlainSubObject(rawConfig, 'options');
@@ -4038,13 +4125,13 @@ function clearAllSetlistTypeOptions() {
         tt.cornerRadius = 11;
         tt.padding = 10;
       } else if (dMode === '2') {
-        tt.backgroundColor = isDk ? 'rgba(14, 15, 19, 0.95)' : 'rgba(9, 9, 11, 0.94)';
-        tt.titleColor = '#fafafa';
-        tt.bodyColor = '#e4e4e7';
-        tt.borderColor = isDk ? '#2e303d' : '#3f3f46';
+        tt.backgroundColor = isDk ? 'rgba(24, 24, 22, 0.96)' : 'rgba(20, 20, 19, 0.95)';
+        tt.titleColor = '#faf9f6';
+        tt.bodyColor = '#e6e4dd';
+        tt.borderColor = isDk ? '#46453f' : '#33322e';
         tt.borderWidth = 1;
-        tt.cornerRadius = 2;
-        tt.padding = 9;
+        tt.cornerRadius = 4;
+        tt.padding = 10;
       } else {
         tt.backgroundColor = isDk ? 'rgba(17, 19, 31, 0.94)' : 'rgba(15, 23, 42, 0.92)';
         tt.titleColor = '#f8fafc';
@@ -4072,7 +4159,7 @@ function clearAllSetlistTypeOptions() {
           const d = ctx && ctx.dataset;
           const isLine = Boolean(d && d.type === 'line');
           return {
-            pointStyle: isLine ? 'circle' : ((dm === '3' || dm === '4') ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded')),
+            pointStyle: isLine ? 'circle' : ((dm === '2' || dm === '3' || dm === '4') ? 'circle' : 'rectRounded'),
             rotation: 0
           };
         };
@@ -4122,7 +4209,8 @@ function clearAllSetlistTypeOptions() {
       const origHook = pluginObj[hookName];
       pluginObj[hookName] = function (chart) {
         const cTp = String((chart && chart.config && chart.config.type) || '').toLowerCase();
-        if (!isUiDesignV4() || (cTp !== 'doughnut' && cTp !== 'pie') || !chart || !chart.ctx) {
+        const dmNow = getCurrentChartDesignMode();
+        if ((dmNow !== '4' && dmNow !== '2') || (cTp !== 'doughnut' && cTp !== 'pie') || !chart || !chart.ctx) {
           return origHook.apply(this, arguments);
         }
         const ctx = chart.ctx;
@@ -4134,7 +4222,15 @@ function clearAllSetlistTypeOptions() {
             const mPx = fStr.match(/(\d+(?:\.\d+)?)px/);
             const pxNum = mPx ? Number(mPx[1]) : 13;
             const isMainTotal = pxNum >= 14.2 || /\d/.test(String(txt || ''));
-            if (isMainTotal && pxNum >= 13.5) {
+            if (dmNow === '2') {
+              if (isMainTotal && pxNum >= 13.5) {
+                ctx.font = `500 ${pxNum}px "DM Sans", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#f5f4f0' : '#141413';
+              } else {
+                ctx.font = `500 ${pxNum}px "DM Sans", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#8e8c84' : '#85827a';
+              }
+            } else if (isMainTotal && pxNum >= 13.5) {
               ctx.font = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
               ctx.fillStyle = dk ? '#f7edf2' : '#4a3b42';
             } else {
@@ -4313,9 +4409,9 @@ function clearAllSetlistTypeOptions() {
             const quietGridCol = dModeCfg === '4'
               ? (darkNow ? 'rgba(232, 175, 204, 0.14)' : 'rgba(226, 186, 202, 0.38)')
               : (dModeCfg === '2'
-                  ? (darkNow ? 'rgba(255, 255, 255, 0.075)' : 'rgba(15, 23, 42, 0.075)')
+                  ? (darkNow ? 'rgba(245, 244, 240, 0.08)' : 'rgba(20, 20, 19, 0.075)')
                   : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)'));
-            const dashInit = (dModeCfg === '2' || dModeCfg === '4') ? [3, 3] : [];
+            const dashInit = dModeCfg === '4' ? [3, 3] : [];
             Object.values(config.options.scales).forEach(sc => {
               if (!sc) return;
               if (sc.grid && sc.grid.display !== false) {
@@ -7876,6 +7972,22 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
+  function applyDesign2MonochromeHmStyle(el, stepT, dark, isLegendSwatch) {
+    const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
+    const round3 = v => Math.round(v * 1000) / 1000;
+    const alpha = round3(dark ? (0.10 + t * 0.78) : (0.07 + t * 0.80));
+    el.style.backgroundImage = 'none';
+    el.style.boxShadow = 'none';
+    el.style.backgroundColor = dark
+      ? `rgba(245, 244, 240, ${alpha})`
+      : `rgba(20, 20, 19, ${alpha})`;
+    if (!isLegendSwatch) {
+      el.style.color = dark
+        ? (alpha >= 0.46 ? '#141413' : '#f5f4f0')
+        : (alpha >= 0.48 ? '#faf9f6' : '#141413');
+    }
+  }
+
   function applyDesign4PastelHmStyle(el, stepT, dark, isLegendSwatch) {
     const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
     const round3 = v => Math.round(v * 1000) / 1000;
@@ -7896,7 +8008,13 @@ function clearAllSetlistTypeOptions() {
     if (typeof document === 'undefined') return;
     const swatches = document.querySelectorAll('.hm-legend-swatch');
     if (!swatches || !swatches.length) return;
-    if (dMode === '4') {
+    if (dMode === '2') {
+      const steps = [0.06, 0.28, 0.50, 0.74, 1.0];
+      swatches.forEach((sw, idx) => {
+        const st = steps[Math.min(steps.length - 1, idx)];
+        applyDesign2MonochromeHmStyle(sw, st, dark, true);
+      });
+    } else if (dMode === '4') {
       const steps = [0.08, 0.30, 0.52, 0.76, 1.0];
       swatches.forEach((sw, idx) => {
         const st = steps[Math.min(steps.length - 1, idx)];
@@ -7987,7 +8105,7 @@ function clearAllSetlistTypeOptions() {
         }
         if (el.dataset.hmIsDataCell !== '1') return;
 
-        if (dMode === '3' || dMode === '4') {
+        if (dMode === '2' || dMode === '3' || dMode === '4') {
           const rawTxt = String(el.textContent || '').replace(/,/g, '').trim();
           const numMatch = rawTxt.match(/-?\d+(?:\.\d+)?/);
           const val = numMatch ? Number(numMatch[0]) : NaN;
@@ -8014,12 +8132,14 @@ function clearAllSetlistTypeOptions() {
         }
       });
 
-      if ((dMode === '3' || dMode === '4') && d3Cells.length > 0) {
+      if ((dMode === '2' || dMode === '3' || dMode === '4') && d3Cells.length > 0) {
         if (maxVal <= 0) maxVal = 1;
         d3Cells.forEach(({ el, val }) => {
           const rawRatio = Math.max(0.02, Math.min(1, val / maxVal));
           const perceptualT = Math.pow(rawRatio, 0.68);
-          if (dMode === '4') {
+          if (dMode === '2') {
+            applyDesign2MonochromeHmStyle(el, perceptualT, dark, false);
+          } else if (dMode === '4') {
             applyDesign4PastelHmStyle(el, perceptualT, dark, false);
           } else {
             applyDesign3MultiHueStyle(el, perceptualT, dark, false);
@@ -8137,7 +8257,7 @@ function clearAllSetlistTypeOptions() {
       const rankTier = n === 1 ? '1' : (n === 2 ? '2' : (n === 3 ? '3' : 'other'));
       el.setAttribute('data-rank', rankTier);
       el.setAttribute('data-rank-top', n <= 3 ? '1' : '0');
-      const wantTxt = dMode === '2' ? String(n).padStart(2, '0') : String(n);
+      const wantTxt = String(n);
       if (el.textContent !== wantTxt) {
         el.textContent = wantTxt;
       }
