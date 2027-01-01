@@ -2939,7 +2939,10 @@ function clearAllSetlistTypeOptions() {
           const col = spec.colors[idx];
           if (sw && col) {
             sw.style.background = col;
-            sw.style.backgroundColor = col;
+            const dmSw = getCurrentChartDesignMode();
+          const dkSw = typeof isDarkMode === 'function' && isDarkMode();
+          sw.style.backgroundColor = dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : col;
+          sw.style.borderRadius = dmSw === '2' ? '0px' : (dmSw === '3' ? '9999px' : '3px');
           }
         });
         return;
@@ -3323,6 +3326,26 @@ function clearAllSetlistTypeOptions() {
     return rgbToHexStr(r, g, b);
   }
 
+  function hexToRgbaCss(hexStr, alpha) {
+    const rgba = parseCssColorToRgba(hexStr);
+    if (!rgba) return hexStr;
+    const a = Math.max(0, Math.min(1, Math.round(Number(alpha) * 1000) / 1000));
+    return `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${a})`;
+  }
+
+  function tuneHexForDesign3Velvet(hexStr, isDark) {
+    const rgba = parseCssColorToRgba(hexStr);
+    if (!rgba) return hexStr;
+    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    // くすんだアースカラー感をわずかに澄ませ、ベルベット・アイリス基調のUIグラデーションと同じ彩度・明度帯へ調律
+    const nextS = s < 0.12 ? s : Math.min(0.76, s * 1.12 + 0.03);
+    const nextL = isDark
+      ? Math.min(0.74, Math.max(0.46, l * 1.04 + 0.015))
+      : Math.min(0.72, Math.max(0.44, l * 0.99));
+    const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
+    return rgbToHexStr(nr, ng, nb);
+  }
+
   const OV_MONTHLY_IDS_SET = new Set([
     'chartOvStreams', 'chartOvHours', 'chartOvSinging',
     'chartOvEvents', 'chartOvFull', 'chartOvShort'
@@ -3440,7 +3463,7 @@ function clearAllSetlistTypeOptions() {
   function stackedTopCapOnlyRadius(ctx) {
     const dMode = getCurrentChartDesignMode();
     if (dMode === '2') return 0;
-    const capR = dMode === '3' ? 6 : 2;
+    const capR = dMode === '3' ? 7 : 2.5;
     const ch = ctx && ctx.chart;
     if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return 0;
     const dIdx = ctx.dataIndex;
@@ -3466,72 +3489,92 @@ function clearAllSetlistTypeOptions() {
     beforeDatasetsDraw(chart) {
       if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
       const dModeDraw = getCurrentChartDesignMode();
-      const liveBgHex = resolveCanvasEffectiveBgColor(chart.canvas);
+      const isDkNow = typeof isDarkMode === 'function' && isDarkMode();
+      const liveBgHex = resolveCanvasEffectiveBgColor(chart.canvas, isDkNow);
       const cTypeTop = String((chart.config && chart.config.type) || '').toLowerCase();
+
+      // A) 円・ドーナツグラフ：デザイン1＝フラット微角丸(1.5px)、デザイン2＝フラット直角(0px)、デザイン3＝カプセル角丸(5px)＋放射サテングラデーション
       if (cTypeTop === 'doughnut' || cTypeTop === 'pie') {
         const isEmpty = isPlaceholderChartLabels((chart.data && chart.data.labels) || []);
-        if (!isEmpty) {
-          chart.data.datasets.forEach((ds, dsIdx) => {
-            if (!ds) return;
-            const nonZeroCnt = (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
-            const gapW = nonZeroCnt >= 2 ? 1.15 : 0;
-            ds.borderColor = liveBgHex;
-            ds.hoverBorderColor = liveBgHex;
-            ds.borderWidth = gapW;
-            ds.hoverBorderWidth = gapW;
-            const meta = chart.getDatasetMeta(dsIdx);
-            if (meta && Array.isArray(meta.data)) {
-              meta.data.forEach(arcEl => {
-                if (arcEl && arcEl.options) {
-                  arcEl.options.borderColor = liveBgHex;
-                  arcEl.options.borderWidth = gapW;
-                }
-              });
-            }
-          });
-        }
-      }
-      const area = chart.chartArea;
-      if (area && area.bottom > area.top + 12 && chart.ctx) {
-        const cType = cTypeTop;
-        if (cType !== 'doughnut' && cType !== 'pie' && cType !== 'radar') {
-          chart.data.datasets.forEach((ds, dsIdx) => {
-            if (!ds) return;
-            const meta = chart.getDatasetMeta(dsIdx);
-            if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
-            const mType = meta.type || ds.type || cType;
-            if (mType === 'bar') {
-              if (typeof ds.backgroundColor === 'string' && ds.backgroundColor) {
-                ds.__v253OrigSolidBg = ds.backgroundColor;
-              }
-              const baseHex = typeof ds.__v253OrigSolidBg === 'string' ? ds.__v253OrigSolidBg : null;
-              if (baseHex) {
-                if (dModeDraw === '3') {
-                  const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-                  g.addColorStop(0, shiftHexBrightness(baseHex, 0.17));
-                  g.addColorStop(1, shiftHexBrightness(baseHex, -0.09));
-                  meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = g; });
+        const arcCornerR = isEmpty ? 0 : (dModeDraw === '3' ? 5 : (dModeDraw === '2' ? 0 : 1.5));
+        chart.data.datasets.forEach((ds, dsIdx) => {
+          if (!ds) return;
+          const origArr = Array.isArray(ds.__v226LockedBg)
+            ? ds.__v226LockedBg
+            : (Array.isArray(ds.__v265OrigSliceBgs) ? ds.__v265OrigSliceBgs : (Array.isArray(ds.backgroundColor) ? ds.backgroundColor.slice() : null));
+          if (origArr && !ds.__v265OrigSliceBgs && origArr.every(c => typeof c === 'string')) {
+            ds.__v265OrigSliceBgs = origArr.slice();
+          }
+          const basePalette = Array.isArray(ds.__v265OrigSliceBgs) ? ds.__v265OrigSliceBgs : origArr;
+
+          const nonZeroCnt = isEmpty ? 0 : (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
+          const gapW = nonZeroCnt >= 2 ? (dModeDraw === '3' ? 1.4 : 1.15) : 0;
+          ds.borderColor = liveBgHex;
+          ds.hoverBorderColor = liveBgHex;
+          ds.borderWidth = gapW;
+          ds.hoverBorderWidth = gapW;
+          ds.borderRadius = arcCornerR;
+
+          const meta = chart.getDatasetMeta(dsIdx);
+          if (meta && Array.isArray(meta.data)) {
+            meta.data.forEach((arcEl, sIdx) => {
+              if (!arcEl || !arcEl.options) return;
+              arcEl.options.borderColor = liveBgHex;
+              arcEl.options.borderWidth = gapW;
+              arcEl.options.borderRadius = arcCornerR;
+              const rawHex = Array.isArray(basePalette) ? basePalette[sIdx % basePalette.length] : null;
+              if (typeof rawHex === 'string' && /^#|rgb/i.test(rawHex) && !isEmpty) {
+                if (dModeDraw === '3' && chart.ctx && Number.isFinite(arcEl.outerRadius) && arcEl.outerRadius > 8) {
+                  const vHex = tuneHexForDesign3Velvet(rawHex, isDkNow);
+                  const inR = Math.max(0, Number(arcEl.innerRadius) || 0);
+                  const outR = Number(arcEl.outerRadius);
+                  const rg = chart.ctx.createRadialGradient(arcEl.x, arcEl.y, inR, arcEl.x, arcEl.y, outR);
+                  rg.addColorStop(0, hexToRgbaCss(shiftHexBrightness(vHex, -0.08), isDkNow ? 0.72 : 0.76));
+                  rg.addColorStop(0.55, hexToRgbaCss(vHex, isDkNow ? 0.90 : 0.91));
+                  rg.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.16), isDkNow ? 0.97 : 0.97));
+                  arcEl.options.backgroundColor = rg;
                 } else {
-                  meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = baseHex; });
+                  arcEl.options.backgroundColor = rawHex;
                 }
               }
-              if (ds.borderWidth > 0) {
-                ds.borderColor = liveBgHex;
-                meta.data.forEach(el => { if (el && el.options) el.options.borderColor = liveBgHex; });
-              }
-            } else if (mType === 'line') {
-              const isSolidTarget = !!ds.__v257IsSolidTargetLine;
-              if (meta.dataset && meta.dataset.options) {
-                meta.dataset.options.tension = 0;
-                meta.dataset.options.borderDash = isSolidTarget ? [] : [3, 3];
-                meta.dataset.options.borderCapStyle = isSolidTarget ? 'round' : 'butt';
-              }
-            }
-          });
-        }
+            });
+          }
+        });
+        return;
       }
+
       const dpr = chart.currentDevicePixelRatio || (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
       const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
+      const scalesCfg = (chart.options && chart.options.scales) || {};
+      const isStacked = !!((scalesCfg.x && scalesCfg.x.stacked) || (scalesCfg.y && scalesCfg.y.stacked));
+
+      // B) 線グラフの直線・点線/実線維持 ＆ 棒グラフ元色キャッシュ
+      if (cTypeTop !== 'radar') {
+        chart.data.datasets.forEach((ds, dsIdx) => {
+          if (!ds) return;
+          const meta = chart.getDatasetMeta(dsIdx);
+          if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
+          const mType = meta.type || ds.type || cTypeTop;
+          if (mType === 'bar') {
+            if (typeof ds.__v226LockedBg === 'string' && ds.__v226LockedBg) {
+              ds.__v253OrigSolidBg = ds.__v226LockedBg;
+            } else if (typeof ds.backgroundColor === 'string' && ds.backgroundColor) {
+              ds.__v253OrigSolidBg = ds.backgroundColor;
+            }
+            if (ds.borderWidth > 0) {
+              ds.borderColor = liveBgHex;
+              meta.data.forEach(el => { if (el && el.options) el.options.borderColor = liveBgHex; });
+            }
+          } else if (mType === 'line') {
+            const isSolidTarget = !!ds.__v257IsSolidTargetLine;
+            if (meta.dataset && meta.dataset.options) {
+              meta.dataset.options.tension = 0;
+              meta.dataset.options.borderDash = isSolidTarget ? [] : [3, 3];
+              meta.dataset.options.borderCapStyle = isSolidTarget ? 'round' : 'butt';
+            }
+          }
+        });
+      }
 
       const barMetas = [];
       chart.data.datasets.forEach((ds, dsIdx) => {
@@ -3539,24 +3582,28 @@ function clearAllSetlistTypeOptions() {
         if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
         const mType = meta.type || ds.type || chart.config.type;
         if (mType === 'bar' && Array.isArray(meta.data) && meta.data.length) {
-          barMetas.push(meta);
+          barMetas.push({ meta, ds });
         }
       });
       if (!barMetas.length) return;
 
+      const capRadiusVal = dModeDraw === '2' ? 0 : (dModeDraw === '3' ? 7 : 2.5);
+      const singleBarR = dModeDraw === '2' ? 0 : (dModeDraw === '3' ? 6 : 2.5);
+
+      // C) 棒グラフのピクセルスナップ ＋ デザイン別角丸（charts.jsの上書きを完全無効化）＋ デザイン3のセグメント別サテンガラスグラデーション
       if (!isHoriz) {
         const colBuckets = new Map();
-        barMetas.forEach(meta => {
+        barMetas.forEach(({ meta, ds }) => {
           meta.data.forEach((barEl, dIdx) => {
             if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width <= 0) return;
-            const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
+            const colKey = isStacked ? `${dIdx}__${Math.round(barEl.x * 2)}` : `${dIdx}__${meta.index}`;
             if (!colBuckets.has(colKey)) colBuckets.set(colKey, []);
-            colBuckets.get(colKey).push(barEl);
+            colBuckets.get(colKey).push({ barEl, ds, dIdx });
           });
         });
 
-        colBuckets.forEach(bars => {
-          const ref = bars[0];
+        colBuckets.forEach(entries => {
+          const ref = entries[0].barEl;
           const leftPx = Math.round((ref.x - ref.width / 2) * dpr);
           const widthPx = Math.max(1, Math.round(ref.width * dpr));
           const rightPx = leftPx + widthPx;
@@ -3564,21 +3611,23 @@ function clearAllSetlistTypeOptions() {
           const snappedW = widthPx / dpr;
 
           const nonZero = [];
-          bars.forEach(b => {
+          entries.forEach(item => {
+            const b = item.barEl;
             b.x = snappedX;
             b.width = snappedW;
             if (Number.isFinite(b.y) && Number.isFinite(b.base) && Math.abs(b.base - b.y) >= 0.25) {
-              nonZero.push(b);
+              nonZero.push(item);
             }
           });
 
-          nonZero.sort((a, b) => Math.max(b.y, b.base) - Math.max(a.y, a.base));
+          nonZero.sort((a, b) => Math.max(b.barEl.y, b.barEl.base) - Math.max(a.barEl.y, a.barEl.base));
           let prevTopPx = null;
-          nonZero.forEach(b => {
+          nonZero.forEach((item, nIdx) => {
+            const b = item.barEl;
             const rawBottom = Math.max(b.y, b.base);
             const rawTop = Math.min(b.y, b.base);
             let botPx = Math.round(rawBottom * dpr);
-            if (prevTopPx !== null && Math.abs(botPx - prevTopPx) <= 2) {
+            if (isStacked && prevTopPx !== null && Math.abs(botPx - prevTopPx) <= 2) {
               botPx = prevTopPx;
             }
             const topPx = Math.min(botPx - 1, Math.round(rawTop * dpr));
@@ -3590,21 +3639,53 @@ function clearAllSetlistTypeOptions() {
               b.base = topPx / dpr;
             }
             prevTopPx = topPx;
+
+            // 最上段セグメント（または単一棒）にデザイン固有の角丸を確実適用
+            const isTopCap = !isStacked || (nIdx === nonZero.length - 1);
+            const rApply = isTopCap ? (isStacked ? capRadiusVal : singleBarR) : 0;
+            if (b.options) {
+              b.options.borderSkipped = false;
+              b.options.borderRadius = rApply > 0
+                ? { topLeft: rApply, topRight: rApply, bottomLeft: 0, bottomRight: 0 }
+                : 0;
+
+              const arrBg = Array.isArray(item.ds.__v226LockedBg)
+                ? item.ds.__v226LockedBg
+                : (Array.isArray(item.ds.backgroundColor) ? item.ds.backgroundColor : null);
+              const baseHex = typeof item.ds.__v253OrigSolidBg === 'string'
+                ? item.ds.__v253OrigSolidBg
+                : (arrBg && typeof arrBg[item.dIdx] === 'string' ? arrBg[item.dIdx] : null);
+
+              if (baseHex && /^#|rgb/i.test(baseHex)) {
+                if (dModeDraw === '3' && chart.ctx) {
+                  const vHex = tuneHexForDesign3Velvet(baseHex, isDkNow);
+                  const segTop = Math.min(b.y, b.base);
+                  const segBot = Math.max(b.y, b.base);
+                  const g = chart.ctx.createLinearGradient(0, segTop, 0, Math.max(segTop + 2, segBot));
+                  g.addColorStop(0, hexToRgbaCss(shiftHexBrightness(vHex, 0.18), isDkNow ? 0.96 : 0.95));
+                  g.addColorStop(0.46, hexToRgbaCss(vHex, isDkNow ? 0.88 : 0.89));
+                  g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.10), isDkNow ? 0.62 : 0.70));
+                  b.options.backgroundColor = g;
+                } else {
+                  b.options.backgroundColor = baseHex;
+                }
+              }
+            }
           });
         });
       } else {
         const rowBuckets = new Map();
-        barMetas.forEach(meta => {
+        barMetas.forEach(({ meta, ds }) => {
           meta.data.forEach((barEl, dIdx) => {
             if (!barEl || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.height) || barEl.height <= 0) return;
-            const rowKey = `${dIdx}__${Math.round(barEl.y * 2)}`;
+            const rowKey = isStacked ? `${dIdx}__${Math.round(barEl.y * 2)}` : `${dIdx}__${meta.index}`;
             if (!rowBuckets.has(rowKey)) rowBuckets.set(rowKey, []);
-            rowBuckets.get(rowKey).push(barEl);
+            rowBuckets.get(rowKey).push({ barEl, ds, dIdx });
           });
         });
 
-        rowBuckets.forEach(bars => {
-          const ref = bars[0];
+        rowBuckets.forEach(entries => {
+          const ref = entries[0].barEl;
           const topPx = Math.round((ref.y - ref.height / 2) * dpr);
           const heightPx = Math.max(1, Math.round(ref.height * dpr));
           const botPx = topPx + heightPx;
@@ -3612,21 +3693,23 @@ function clearAllSetlistTypeOptions() {
           const snappedH = heightPx / dpr;
 
           const nonZero = [];
-          bars.forEach(b => {
+          entries.forEach(item => {
+            const b = item.barEl;
             b.y = snappedY;
             b.height = snappedH;
             if (Number.isFinite(b.x) && Number.isFinite(b.base) && Math.abs(b.x - b.base) >= 0.25) {
-              nonZero.push(b);
+              nonZero.push(item);
             }
           });
 
-          nonZero.sort((a, b) => Math.min(a.x, a.base) - Math.min(b.x, b.base));
+          nonZero.sort((a, b) => Math.min(a.barEl.x, a.barEl.base) - Math.min(b.barEl.x, b.barEl.base));
           let prevRightPx = null;
-          nonZero.forEach(b => {
+          nonZero.forEach((item, nIdx) => {
+            const b = item.barEl;
             const rawLeft = Math.min(b.x, b.base);
             const rawRight = Math.max(b.x, b.base);
             let lPx = Math.round(rawLeft * dpr);
-            if (prevRightPx !== null && Math.abs(lPx - prevRightPx) <= 2) {
+            if (isStacked && prevRightPx !== null && Math.abs(lPx - prevRightPx) <= 2) {
               lPx = prevRightPx;
             }
             const rPx = Math.max(lPx + 1, Math.round(rawRight * dpr));
@@ -3638,13 +3721,48 @@ function clearAllSetlistTypeOptions() {
               b.base = rPx / dpr;
             }
             prevRightPx = rPx;
+
+            const isRightCap = !isStacked || (nIdx === nonZero.length - 1);
+            const rApply = isRightCap ? (isStacked ? capRadiusVal : singleBarR) : 0;
+            if (b.options) {
+              b.options.borderSkipped = false;
+              b.options.borderRadius = rApply > 0
+                ? { topLeft: 0, bottomLeft: 0, topRight: rApply, bottomRight: rApply }
+                : 0;
+
+              const arrBg = Array.isArray(item.ds.__v226LockedBg)
+                ? item.ds.__v226LockedBg
+                : (Array.isArray(item.ds.backgroundColor) ? item.ds.backgroundColor : null);
+              const baseHex = typeof item.ds.__v253OrigSolidBg === 'string'
+                ? item.ds.__v253OrigSolidBg
+                : (arrBg && typeof arrBg[item.dIdx] === 'string' ? arrBg[item.dIdx] : null);
+
+              if (baseHex && /^#|rgb/i.test(baseHex)) {
+                if (dModeDraw === '3' && chart.ctx) {
+                  const vHex = tuneHexForDesign3Velvet(baseHex, isDkNow);
+                  const segL = Math.min(b.x, b.base);
+                  const segR = Math.max(b.x, b.base);
+                  const g = chart.ctx.createLinearGradient(segL, 0, Math.max(segL + 2, segR), 0);
+                  g.addColorStop(0, hexToRgbaCss(shiftHexBrightness(vHex, -0.10), isDkNow ? 0.64 : 0.72));
+                  g.addColorStop(0.54, hexToRgbaCss(vHex, isDkNow ? 0.88 : 0.90));
+                  g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.18), isDkNow ? 0.96 : 0.96));
+                  b.options.backgroundColor = g;
+                } else {
+                  b.options.backgroundColor = baseHex;
+                }
+              }
+            }
           });
         });
       }
     },
     afterDatasetsDraw(chart) {
       if (!chart || !chart.ctx || !chart.data || !Array.isArray(chart.data.datasets)) return;
+      const cTypeTop = String((chart.config && chart.config.type) || '').toLowerCase();
+      if (cTypeTop === 'doughnut' || cTypeTop === 'pie' || cTypeTop === 'radar') return;
       const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
+      const dModeAfter = getCurrentChartDesignMode();
+      const isDkAfter = typeof isDarkMode === 'function' && isDarkMode();
 
       const barMetas = [];
       chart.data.datasets.forEach((ds, dsIdx) => {
@@ -3662,7 +3780,7 @@ function clearAllSetlistTypeOptions() {
       // 1) すべての積み上げ棒グラフ（縦・横・デザイン1/2/3共通）の隣接セグメント間に背景色と調和したごくわずかな隙間を描画
       if (barMetas.length >= 2) {
         ctx.save();
-        ctx.fillStyle = resolveCanvasEffectiveBgColor(chart.canvas);
+        ctx.fillStyle = resolveCanvasEffectiveBgColor(chart.canvas, isDkAfter);
         if (!isHoriz) {
           const colBuckets = new Map();
           barMetas.forEach(({ meta }) => {
@@ -3709,7 +3827,205 @@ function clearAllSetlistTypeOptions() {
         ctx.restore();
       }
 
+      // 2) デザイン3専用：各棒の最上段キャップに1pxのスペキュラ（ガラス上端光沢）ハイライトを描画し、グラスドックやKPIカードと質感を一致
+      if (dModeAfter === '3' && !isHoriz) {
+        const topByCol = new Map();
+        barMetas.forEach(({ meta }) => {
+          meta.data.forEach((barEl, dIdx) => {
+            if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width < 8) return;
+            const h = Math.abs((barEl.base || 0) - (barEl.y || 0));
+            if (h < 5) return;
+            const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
+            const topY = Math.min(barEl.y, barEl.base);
+            const cur = topByCol.get(colKey);
+            if (!cur || topY < cur.topY) {
+              topByCol.set(colKey, { barEl, topY });
+            }
+          });
+        });
+        if (topByCol.size > 0) {
+          ctx.save();
+          ctx.strokeStyle = isDkAfter ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.58)';
+          ctx.lineWidth = 1.05;
+          ctx.lineCap = 'round';
+          topByCol.forEach(({ barEl, topY }) => {
+            const inset = Math.min(5.5, barEl.width * 0.24);
+            const x1 = barEl.x - barEl.width / 2 + inset;
+            const x2 = barEl.x + barEl.width / 2 - inset;
+            if (x2 > x1 + 1) {
+              ctx.beginPath();
+              ctx.moveTo(x1, topY + 0.8);
+              ctx.lineTo(x2, topY + 0.8);
+              ctx.stroke();
+            }
+          });
+          ctx.restore();
+        }
+      }
     }
+  };
+
+  function resolveSolidPreviewHexFromDataset(ds, dataIdx, dMode, isDk) {
+    if (!ds) return '#7c5cc4';
+    const isLine = ds.type === 'line';
+    let raw = null;
+    if (isLine) {
+      raw = (typeof ds.__v226LockedBorder === 'string' && ds.__v226LockedBorder)
+        || (typeof ds.borderColor === 'string' && ds.borderColor)
+        || ds.pointBackgroundColor;
+    } else if (typeof ds.__v253OrigSolidBg === 'string' && ds.__v253OrigSolidBg) {
+      raw = ds.__v253OrigSolidBg;
+    } else if (Array.isArray(ds.__v265OrigSliceBgs) && ds.__v265OrigSliceBgs.length) {
+      raw = ds.__v265OrigSliceBgs[(Number(dataIdx) || 0) % ds.__v265OrigSliceBgs.length];
+    } else if (Array.isArray(ds.__v226LockedBg) && ds.__v226LockedBg.length) {
+      raw = ds.__v226LockedBg[(Number(dataIdx) || 0) % ds.__v226LockedBg.length];
+    } else if (typeof ds.__v226LockedBg === 'string') {
+      raw = ds.__v226LockedBg;
+    } else if (Array.isArray(ds.backgroundColor) && ds.backgroundColor.length) {
+      const cand = ds.backgroundColor[(Number(dataIdx) || 0) % ds.backgroundColor.length];
+      if (typeof cand === 'string') raw = cand;
+    } else if (typeof ds.backgroundColor === 'string') {
+      raw = ds.backgroundColor;
+    }
+    const hex = (typeof raw === 'string' && raw) ? raw : '#7c5cc4';
+    return (dMode === '3' && !isLine && /^#|rgb/i.test(hex))
+      ? tuneHexForDesign3Velvet(hex, isDk)
+      : hex;
+  }
+
+  function applyUnifiedChartLegendAndTooltipTaste(chartInst) {
+    if (!chartInst || !chartInst.options || !chartInst.config) return false;
+    const dMode = getCurrentChartDesignMode();
+    const isDk = typeof isDarkMode === 'function' && isDarkMode();
+    const cType = String(chartInst.config.type || '').toLowerCase();
+    if (cType === 'radar') return false;
+
+    const dss = (chartInst.data && Array.isArray(chartInst.data.datasets)) ? chartInst.data.datasets : [];
+    const isDoughnut = cType === 'doughnut' || cType === 'pie';
+    const isBar = cType === 'bar' || dss.some(d => d && d.type === 'bar');
+    const scales = chartInst.options.scales || {};
+    const isStacked = isBar && !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
+    const shapeStyle = dMode === '3' ? 'circle' : (dMode === '2' ? 'rect' : 'rectRounded');
+
+    // 1) origCreateChart によって上書きされた棒・円の borderRadius を確実に復元
+    if (isBar) {
+      const singleR = dMode === '2' ? 0 : (dMode === '3' ? 6 : 2.5);
+      dss.forEach(d => {
+        if (!d || (d.type && d.type !== 'bar')) return;
+        d.borderSkipped = false;
+        d.borderRadius = isStacked ? stackedTopCapOnlyRadius : singleR;
+      });
+    } else if (isDoughnut) {
+      const isEmpty = isPlaceholderChartLabels((chartInst.data && chartInst.data.labels) || []);
+      const arcR = isEmpty ? 0 : (dMode === '3' ? 5 : (dMode === '2' ? 0 : 1.5));
+      dss.forEach(d => { if (d) d.borderRadius = arcR; });
+    }
+
+    // 2) 凡例マーカー形状を各デザインの造形（1:角丸四角 / 2:直角四角 / 3:丸●）＆枠なしに完全統一
+    chartInst.options.plugins = chartInst.options.plugins || {};
+    chartInst.options.plugins.legend = chartInst.options.plugins.legend || {};
+    chartInst.options.plugins.legend.labels = chartInst.options.plugins.legend.labels || {};
+    const legLabels = chartInst.options.plugins.legend.labels;
+    legLabels.usePointStyle = true;
+    legLabels.pointStyle = shapeStyle;
+    legLabels.boxWidth = dMode === '3' ? 7 : 8;
+    legLabels.boxHeight = dMode === '3' ? 7 : 8;
+
+    if (!legLabels.__v265UnifiedTasteLegend && typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
+      const baseGen = (typeof legLabels.generateLabels === 'function' && !legLabels.generateLabels.__v265UnifiedTasteLegend)
+        ? legLabels.generateLabels
+        : Chart.defaults.plugins.legend.labels.generateLabels;
+      if (typeof baseGen === 'function') {
+        const wrappedGen = function (chartArg) {
+          const items = baseGen.call(this, chartArg);
+          if (!Array.isArray(items) || !chartArg || !chartArg.data) return items;
+          const dm = getCurrentChartDesignMode();
+          const dk = typeof isDarkMode === 'function' && isDarkMode();
+          const defaultPt = dm === '3' ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded');
+          const cTp = String((chartArg.config && chartArg.config.type) || '').toLowerCase();
+          const isDnt = cTp === 'doughnut' || cTp === 'pie';
+          items.forEach(it => {
+            const dsIdx = isDnt ? 0 : it.datasetIndex;
+            const d = Array.isArray(chartArg.data.datasets) ? chartArg.data.datasets[dsIdx] : null;
+            const isLine = Boolean(d && (d.type === 'line' || (cTp === 'line' && d.type !== 'bar')));
+            const col = resolveSolidPreviewHexFromDataset(d, isDnt ? it.index : 0, dm, dk);
+            it.pointStyle = isLine ? 'circle' : defaultPt;
+            it.fillStyle = col;
+            it.strokeStyle = 'transparent';
+            it.lineWidth = 0;
+            it.borderRadius = 0;
+            it.lineDash = isLine ? (d && d.__v257IsSolidTargetLine ? [] : [3, 3]) : [];
+          });
+          return items;
+        };
+        wrappedGen.__v265UnifiedTasteLegend = true;
+        legLabels.__v265UnifiedTasteLegend = true;
+        legLabels.generateLabels = wrappedGen;
+      }
+    }
+
+    // 3) ツールチップの白い四角枠（□ 特典会: 3）を撤廃し、デザイン1・2・3それぞれのサーフェス質感・角丸に統一
+    chartInst.options.plugins.tooltip = chartInst.options.plugins.tooltip || {};
+    const tt = chartInst.options.plugins.tooltip;
+    tt.multiKeyBackground = 'transparent';
+    tt.usePointStyle = true;
+    tt.boxPadding = 5;
+    if (dMode === '3') {
+      tt.backgroundColor = isDk ? 'rgba(22, 16, 42, 0.92)' : 'rgba(24, 18, 44, 0.90)';
+      tt.titleColor = '#faf8ff';
+      tt.bodyColor = '#ede9fe';
+      tt.borderColor = 'rgba(216, 180, 254, 0.24)';
+      tt.borderWidth = 1;
+      tt.cornerRadius = 11;
+      tt.padding = 10;
+    } else if (dMode === '2') {
+      tt.backgroundColor = isDk ? 'rgba(14, 15, 19, 0.95)' : 'rgba(9, 9, 11, 0.94)';
+      tt.titleColor = '#fafafa';
+      tt.bodyColor = '#e4e4e7';
+      tt.borderColor = isDk ? '#2e303d' : '#3f3f46';
+      tt.borderWidth = 1;
+      tt.cornerRadius = 2;
+      tt.padding = 9;
+    } else {
+      tt.backgroundColor = isDk ? 'rgba(17, 19, 31, 0.94)' : 'rgba(15, 23, 42, 0.92)';
+      tt.titleColor = '#f8fafc';
+      tt.bodyColor = '#e2e8f0';
+      tt.borderColor = isDk ? 'rgba(148, 163, 184, 0.16)' : 'rgba(255, 255, 255, 0.10)';
+      tt.borderWidth = 1;
+      tt.cornerRadius = 6;
+      tt.padding = 9;
+    }
+    tt.callbacks = tt.callbacks || {};
+    tt.callbacks.labelColor = function (ctx) {
+      const dm = getCurrentChartDesignMode();
+      const dk = typeof isDarkMode === 'function' && isDarkMode();
+      const col = resolveSolidPreviewHexFromDataset(ctx && ctx.dataset, ctx && ctx.dataIndex, dm, dk);
+      return {
+        borderColor: 'transparent',
+        backgroundColor: col,
+        borderWidth: 0,
+        borderRadius: dm === '3' ? 5 : (dm === '2' ? 0 : 2)
+      };
+    };
+    tt.callbacks.labelPointStyle = function (ctx) {
+      const dm = getCurrentChartDesignMode();
+      const d = ctx && ctx.dataset;
+      const isLine = Boolean(d && d.type === 'line');
+      return {
+        pointStyle: isLine ? 'circle' : (dm === '3' ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded')),
+        rotation: 0
+      };
+    };
+    return true;
+  }
+
+  window.__syncAllChartsTasteForDesignMode = function () {
+    const insts = (typeof chartInstances === 'object' && chartInstances) ? Object.values(chartInstances) : [];
+    insts.forEach(ch => {
+      if (ch && applyUnifiedChartLegendAndTooltipTaste(ch) && typeof ch.update === 'function') {
+        try { ch.update('none'); } catch (e) {}
+      }
+    });
   };
 
   const ALWAYS_INTEGER_COUNT_CANVAS_IDS = new Set([
@@ -4440,6 +4756,9 @@ function clearAllSetlistTypeOptions() {
               restoredAny = true;
             }
           });
+          if (applyUnifiedChartLegendAndTooltipTaste(realChartInst)) {
+            restoredAny = true;
+          }
           if (restoredAny && typeof realChartInst.update === 'function') {
             realChartInst.update('none');
           }

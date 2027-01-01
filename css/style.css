@@ -24,7 +24,7 @@ body {
   width: 3.5px;
   height: 19px;
   border-radius: 2px;
-  background: linear-gradient(180deg, #6d4cc2 0%, #9b7aea 100%);
+  background-color: #7c5cc4;
   flex-shrink: 0;
 }
 .hdr-ctrl-btn {
@@ -111,7 +111,7 @@ html.dark #reportTitle {
   color: #f8fafc;
 }
 html.dark #reportTitle::before {
-  background: linear-gradient(180deg, #a855f7 0%, #c084fc 100%);
+  background-color: #a855f7;
 }
 html.dark .hdr-ctrl-btn {
   background-color: #161525;
@@ -607,12 +607,14 @@ html.dark .cal-item-excluded {
 
 /* MVギャラリー表示用スタイル */
 .mv-thumb-fallback {
-  background: linear-gradient(135deg, #ede9fe 0%, #fce7f3 100%);
-  color: #6b21a8;
+  background-color: #f3effc;
+  background-image: none;
+  color: #6b4cb3;
 }
 html.dark .mv-thumb-fallback {
-  background: linear-gradient(135deg, #2e1065 0%, #500724 100%);
-  color: #e9d5ff;
+  background-color: #1c1730;
+  background-image: none;
+  color: #d8b4fe;
 }
 .mv-excl-overlay {
   background-image: repeating-linear-gradient(

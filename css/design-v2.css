@@ -565,7 +565,7 @@ html[data-design="2"].dark main select {
 }
 
 html[data-design="2"] .mv-gallery-card > div:first-child {
-  border-radius: 3px !important;
+  border-radius: 0 !important;
   box-shadow: inset 0 0 0 1px var(--d2-border) !important;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
 }
@@ -743,4 +743,15 @@ html[data-design="2"] .hl-opt-subbtn {
   background-color: var(--d2-bg-surface) !important;
   color: var(--d2-text-muted) !important;
   border-color: var(--d2-border) !important;
+}
+
+/* 9. デザイン2：サムネ代替面・角バッジまで完全無彩色フラット＆直角で統一 (v265) */
+html[data-design="2"] .mv-thumb-fallback {
+  background-color: var(--d2-bg-subtle) !important;
+  background-image: none !important;
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"] .mv-gallery-card > div:first-child span,
+html[data-design="2"] .mv-gallery-card > div:first-child button {
+  border-radius: 2px !important;
 }

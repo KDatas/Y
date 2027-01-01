@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v264)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v265)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -411,7 +411,7 @@
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v264)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v265)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -544,6 +544,49 @@
     const g = delta >= 0 ? clamp(g0 + (255 - g0) * delta) : clamp(g0 * (1 + delta));
     const b = delta >= 0 ? clamp(b0 + (255 - b0) * delta) : clamp(b0 * (1 + delta));
     return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  function tuneResultHexForDesign3(hexColor, isDark) {
+    const clean = String(hexColor || '#7c5cc4').replace('#', '').trim();
+    const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+    const num = parseInt(full, 16);
+    if (!Number.isFinite(num)) return hexColor;
+    let r = ((num >> 16) & 255) / 255;
+    let g = ((num >> 8) & 255) / 255;
+    let b = (num & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (mx + mn) / 2;
+    if (mx !== mn) {
+      const d = mx - mn;
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      if (mx === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    const ns = s < 0.12 ? s : Math.min(0.76, s * 1.12 + 0.03);
+    const nl = isDark ? Math.min(0.74, Math.max(0.46, l * 1.04 + 0.015)) : Math.min(0.72, Math.max(0.44, l * 0.99));
+    const hue2rgb = (p, q, t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+    let nr, ng, nb;
+    if (ns === 0) {
+      nr = ng = nb = nl;
+    } else {
+      const q = nl < 0.5 ? nl * (1 + ns) : nl + ns - nl * ns;
+      const p = 2 * nl - q;
+      nr = hue2rgb(p, q, h + 1 / 3);
+      ng = hue2rgb(p, q, h);
+      nb = hue2rgb(p, q, h - 1 / 3);
+    }
+    return `#${[nr, ng, nb].map(v => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, '0')).join('')}`;
   }
 
   const CAL_PAGENUM_STORAGE_KEY = 'yukimi_cal_exp_show_pagenum_v1';
@@ -930,8 +973,8 @@
     if (rankNum === 1) {
       if (d3) {
         const rg = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-        rg.addColorStop(0, '#7c3aed');
-        rg.addColorStop(1, '#db2777');
+        rg.addColorStop(0, '#6d50c9');
+        rg.addColorStop(1, '#c76795');
         bgFill = rg;
       } else {
         bgFill = isDark ? '#eab308' : '#e6b400';
@@ -2299,9 +2342,9 @@
           ctx.font = `${numStylePrefix} ${numPt}px ${numFont}`;
           if (isHeroKpiD3) {
             const ng = ctx.createLinearGradient(curX, y + 12, curX + 68, baseLineY);
-            ng.addColorStop(0, isDark ? '#ffffff' : '#1e1042');
-            ng.addColorStop(0.55, isDark ? '#e9d5ff' : '#6d28d9');
-            ng.addColorStop(1, isDark ? '#f472b6' : '#db2777');
+            ng.addColorStop(0, isDark ? '#ffffff' : '#1d123d');
+            ng.addColorStop(0.55, isDark ? '#e2d6fc' : '#684ac4');
+            ng.addColorStop(1, isDark ? '#f0b6d2' : '#c46492');
             ctx.fillStyle = ng;
           } else {
             ctx.fillStyle = (isD2 || isD3) ? pal.textMain : (isDark ? '#f8fafc' : '#0f172a');
@@ -2433,9 +2476,21 @@
             ly += legFp + 2.4;
             lineCount += 1;
           }
-          roundRectPath(ctx, lx, ly - boxSz / 2, boxSz, boxSz, 1.0);
-          ctx.fillStyle = it.color;
-          ctx.fill();
+          const legMode = getActiveDesignMode();
+          const legCol = legMode === '3' ? tuneResultHexForDesign3(it.color, isDark) : it.color;
+          if (legMode === '3') {
+            ctx.beginPath();
+            ctx.arc(lx + boxSz / 2, ly, boxSz * 0.48, 0, Math.PI * 2);
+            ctx.fillStyle = legCol;
+            ctx.fill();
+          } else if (legMode === '2') {
+            ctx.fillStyle = legCol;
+            ctx.fillRect(lx, ly - boxSz / 2, boxSz, boxSz);
+          } else {
+            roundRectPath(ctx, lx, ly - boxSz / 2, boxSz, boxSz, 1.0);
+            ctx.fillStyle = legCol;
+            ctx.fill();
+          }
 
           ctx.fillStyle = pal.textMuted;
           ctx.textAlign = 'left';
@@ -2496,9 +2551,11 @@
           const by = curBottom - bh;
 
           if (isD3Bar) {
-            const bgGrad = ctx.createLinearGradient(0, by, 0, by + bh);
-            bgGrad.addColorStop(0, adjustCanvasHexBrightness(sr.color, 0.18));
-            bgGrad.addColorStop(1, adjustCanvasHexBrightness(sr.color, -0.09));
+            const vCol = tuneResultHexForDesign3(sr.color, isDark);
+            const bgGrad = ctx.createLinearGradient(0, by, 0, by + Math.max(1.5, bh));
+            bgGrad.addColorStop(0, hexToRgbaSafe(adjustCanvasHexBrightness(vCol, 0.18), isDark ? 0.96 : 0.95));
+            bgGrad.addColorStop(0.46, hexToRgbaSafe(vCol, isDark ? 0.89 : 0.90));
+            bgGrad.addColorStop(1, hexToRgbaSafe(adjustCanvasHexBrightness(vCol, -0.10), isDark ? 0.65 : 0.72));
             ctx.fillStyle = bgGrad;
           } else {
             ctx.fillStyle = sr.color;
@@ -2507,8 +2564,9 @@
           if (isD2Bar) {
             ctx.fillRect(bx, by, barW, bh);
           } else {
-            const topCapR = isD3Bar ? Math.min(3.2, barW * 0.34, bh * 0.48) : 1.5;
-            if (sIdx === nonZeroMonthSeries.length - 1 && bh >= 2.2) {
+            const topCapR = isD3Bar ? Math.min(3.8, barW * 0.40, bh * 0.48) : 1.5;
+            const isTopSeg = sIdx === nonZeroMonthSeries.length - 1;
+            if (isTopSeg && bh >= 2.2) {
               ctx.beginPath();
               const botEdge = by + bh;
               ctx.moveTo(bx, botEdge);
@@ -2519,6 +2577,19 @@
               ctx.lineTo(bx + barW, botEdge);
               ctx.closePath();
               ctx.fill();
+
+              if (isD3Bar && barW >= 6 && bh >= 3.5) {
+                ctx.save();
+                ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 255, 255, 0.62)';
+                ctx.lineWidth = 0.65;
+                ctx.lineCap = 'round';
+                const spInset = Math.min(2.6, barW * 0.24);
+                ctx.beginPath();
+                ctx.moveTo(bx + spInset, by + 0.45);
+                ctx.lineTo(bx + barW - spInset, by + 0.45);
+                ctx.stroke();
+                ctx.restore();
+              }
             } else {
               ctx.fillRect(bx, by, barW, bh);
             }
@@ -2599,6 +2670,7 @@
     const cy = bodyY + bodyH / 2;
     const innerR = maxR * 0.60;
 
+    const dModeDonut = getActiveDesignMode();
     let startAng = -Math.PI / 2;
     const boundaryAngles = [];
     valid.forEach(it => {
@@ -2608,7 +2680,17 @@
       ctx.arc(cx, cy, maxR, startAng, startAng + sweep);
       ctx.arc(cx, cy, innerR, startAng + sweep, startAng, true);
       ctx.closePath();
-      ctx.fillStyle = it.color || '#9470dc';
+      const baseCol = it.color || '#9470dc';
+      if (dModeDonut === '3') {
+        const vCol = tuneResultHexForDesign3(baseCol, isDark);
+        const rg = ctx.createRadialGradient(cx, cy, innerR, cx, cy, maxR);
+        rg.addColorStop(0, hexToRgbaSafe(adjustCanvasHexBrightness(vCol, -0.08), isDark ? 0.72 : 0.76));
+        rg.addColorStop(0.55, hexToRgbaSafe(vCol, isDark ? 0.90 : 0.91));
+        rg.addColorStop(1, hexToRgbaSafe(adjustCanvasHexBrightness(vCol, 0.16), 0.97));
+        ctx.fillStyle = rg;
+      } else {
+        ctx.fillStyle = baseCol;
+      }
       ctx.fill();
       startAng += sweep;
     });
@@ -2649,9 +2731,20 @@
 
       valid.slice(0, maxShow).forEach((it, idx) => {
         const ry = startY + idx * rowH + rowH / 2;
-        roundRectPath(ctx, legX, ry - 3.0, 6.0, 6.0, 1.3);
-        ctx.fillStyle = it.color || '#9470dc';
-        ctx.fill();
+        const swCol1 = dModeDonut === '3' ? tuneResultHexForDesign3(it.color || '#9470dc', isDark) : (it.color || '#9470dc');
+        if (dModeDonut === '3') {
+          ctx.beginPath();
+          ctx.arc(legX + 3.0, ry, 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = swCol1;
+          ctx.fill();
+        } else if (dModeDonut === '2') {
+          ctx.fillStyle = swCol1;
+          ctx.fillRect(legX, ry - 2.9, 5.8, 5.8);
+        } else {
+          roundRectPath(ctx, legX, ry - 3.0, 6.0, 6.0, 1.3);
+          ctx.fillStyle = swCol1;
+          ctx.fill();
+        }
 
         const pct = Math.round((it.value / total) * 100);
         const valTxt = `${it.valueDisp || it.value} (${pct}%)`;
@@ -2684,9 +2777,20 @@
         const cellX = legX + cIdx * (cW + colGap);
         const ry = startY + rIdx * rowH + rowH / 2;
 
-        roundRectPath(ctx, cellX, ry - 2.6, 5.2, 5.2, 1.1);
-        ctx.fillStyle = it.color || '#9470dc';
-        ctx.fill();
+        const swCol2 = dModeDonut === '3' ? tuneResultHexForDesign3(it.color || '#9470dc', isDark) : (it.color || '#9470dc');
+        if (dModeDonut === '3') {
+          ctx.beginPath();
+          ctx.arc(cellX + 2.6, ry, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = swCol2;
+          ctx.fill();
+        } else if (dModeDonut === '2') {
+          ctx.fillStyle = swCol2;
+          ctx.fillRect(cellX, ry - 2.5, 5.0, 5.0);
+        } else {
+          roundRectPath(ctx, cellX, ry - 2.6, 5.2, 5.2, 1.1);
+          ctx.fillStyle = swCol2;
+          ctx.fill();
+        }
 
         const pct = Math.round((it.value / total) * 100);
         const valTxt = cW >= 82 ? `${it.value} (${pct}%)` : `${it.value}`;
@@ -3471,12 +3575,12 @@
         const lg = ctx.createLinearGradient(cursorX, midY - 8 * sc, cursorX + leadW, midY + 8 * sc);
         if (effDarkInk) {
           lg.addColorStop(0, '#ffffff');
-          lg.addColorStop(0.55, '#e9d5ff');
-          lg.addColorStop(1, '#f472b6');
+          lg.addColorStop(0.55, '#e2d6fc');
+          lg.addColorStop(1, '#f0b6d2');
         } else {
-          lg.addColorStop(0, '#1e1042');
-          lg.addColorStop(0.55, '#6d28d9');
-          lg.addColorStop(1, '#db2777');
+          lg.addColorStop(0, '#1d123d');
+          lg.addColorStop(0.55, '#684ac4');
+          lg.addColorStop(1, '#c46492');
         }
         ctx.fillStyle = lg;
         drawTxt(parsed.magLead, cursorX, midY + 0.4 * sc);
@@ -4998,7 +5102,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v264)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v265)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -6152,11 +6256,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v264AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v265AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v264AnnualHooked = true;
+      wrapped.__v265AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -6227,12 +6331,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v264LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v265LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v264LinkCountNormHooked = true;
+      wrappedFn.__v265LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -6250,12 +6354,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v264LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v265LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v264LinkRawUnmasked = true;
+      wrappedRawFn.__v265LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -6314,7 +6418,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v264)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v265)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -6879,7 +6983,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v264)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v265)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -6890,7 +6994,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v264)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v265)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -7706,7 +7810,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v264)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v265)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -9200,7 +9304,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v264TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v265TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -9216,10 +9320,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v264TruncTracked = true;
+        wrappedShTrunc.__v265TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v264RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v265RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -9238,7 +9342,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v264RectTracked = true;
+        wrappedSharpRect.__v265RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -10142,7 +10246,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v264CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v265CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -10674,10 +10778,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v264CalHdrHooked = true;
+      proto.__v265CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v264CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v265CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -10726,7 +10830,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v264CalExportHooked = true;
+      cProto.__v265CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -10779,8 +10883,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v264PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v264PhraseObserved = true;
+      if (prevEl && !prevEl.__v265PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v265PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -10796,8 +10900,8 @@
       }
 
       const pgChk = domEl('calExpOptPageNum');
-      if (pgChk && !pgChk.__v264InitDone) {
-        pgChk.__v264InitDone = true;
+      if (pgChk && !pgChk.__v265InitDone) {
+        pgChk.__v265InitDone = true;
         try {
           const savedCal = localStorage.getItem(CAL_PAGENUM_STORAGE_KEY);
           const initFlag = (savedCal === '1' || savedCal === '0') ? (savedCal === '1') : !!state.showPageNum;
@@ -10822,8 +10926,8 @@
       };
 
       const pagesWrap = domEl('calExpPagesListWrap') || domEl('calExpImagePreviewWrap');
-      if (pagesWrap && !pagesWrap.__v264PagesObserved && typeof MutationObserver === 'function') {
-        pagesWrap.__v264PagesObserved = true;
+      if (pagesWrap && !pagesWrap.__v265PagesObserved && typeof MutationObserver === 'function') {
+        pagesWrap.__v265PagesObserved = true;
         const pagesObs = new MutationObserver(() => {
           schedulePreviewCalPageNumbersSync();
         });
@@ -10850,7 +10954,7 @@
         schedulePreviewCalPageNumbersSync();
       };
 
-      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v264PageNumReset) {
+      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v265PageNumReset) {
         const origResetPrefs = window.resetCalExportPreferences;
         const wrappedResetPrefs = function () {
           state.showPageNum = false;
@@ -10863,12 +10967,12 @@
           schedulePreviewCalPageNumbersSync();
           return res;
         };
-        wrappedResetPrefs.__v264PageNumReset = true;
+        wrappedResetPrefs.__v265PageNumReset = true;
         window.resetCalExportPreferences = wrappedResetPrefs;
       }
 
       ['downloadCalExportPdf', 'downloadCalExportPng', 'downloadCalExportJpg', 'copyCalExportImage'].forEach(expFnName => {
-        if (typeof window[expFnName] === 'function' && !window[expFnName].__v264BatchPageTracked) {
+        if (typeof window[expFnName] === 'function' && !window[expFnName].__v265BatchPageTracked) {
           const origExp = window[expFnName];
           const wrappedExp = async function () {
             const liveTotal = syncAllPreviewCalCanvasesPageNumbers();
@@ -10883,14 +10987,14 @@
               _calBatchExportSeq = 0;
             }
           };
-          wrappedExp.__v264BatchPageTracked = true;
+          wrappedExp.__v265BatchPageTracked = true;
           window[expFnName] = wrappedExp;
         }
       });
 
       schedulePreviewCalPageNumbersSync();
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v264PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v265PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -10908,13 +11012,13 @@
             }
           }
         };
-        wrappedCopyPhrase.__v264PhraseSynced = true;
+        wrappedCopyPhrase.__v265PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v264)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v265)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -11068,6 +11172,9 @@
           try { ch.update('none'); } catch (e) {}
         }
       });
+      if (typeof window.__syncAllChartsTasteForDesignMode === 'function') {
+        try { window.__syncAllChartsTasteForDesignMode(); } catch (e) {}
+      }
     }
 
     window.getUiDesignMode = function () {
@@ -11120,14 +11227,14 @@
       }
     };
 
-    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v264DesignThemeHooked) {
+    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v265DesignThemeHooked) {
       const origToggleThemeD2 = window.toggleThemeMode;
       const wrappedToggleThemeD2 = function () {
         const res = origToggleThemeD2.apply(this, arguments);
         try { syncChartJsAxesForDesignMode(); } catch (e) {}
         return res;
       };
-      wrappedToggleThemeD2.__v264DesignThemeHooked = true;
+      wrappedToggleThemeD2.__v265DesignThemeHooked = true;
       window.toggleThemeMode = wrappedToggleThemeD2;
     }
 
@@ -11227,39 +11334,39 @@
 
     function installSidebarAndKpiHighlightEnhancements() {
       const sec = domEl('kpiSection');
-      if (sec && !sec.__v264KpiObserved && typeof MutationObserver === 'function') {
-        sec.__v264KpiObserved = true;
+      if (sec && !sec.__v265KpiObserved && typeof MutationObserver === 'function') {
+        sec.__v265KpiObserved = true;
         const obs = new MutationObserver(() => {
           syncKpiToggleButtonsState();
         });
         obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
       }
 
-      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v264KpiHooked) {
+      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v265KpiHooked) {
         const origToggleKpi = window.toggleKpiSection;
         const wrappedToggleKpi = function () {
           const res = origToggleKpi.apply(this, arguments);
           syncKpiToggleButtonsState();
           return res;
         };
-        wrappedToggleKpi.__v264KpiHooked = true;
+        wrappedToggleKpi.__v265KpiHooked = true;
         window.toggleKpiSection = wrappedToggleKpi;
       }
 
-      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v264TempTodayHooked) {
+      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v265TempTodayHooked) {
         const origGoToday = window.autoCalGoToToday;
         const wrappedGoToday = function () {
           const res = origGoToday.apply(this, arguments);
           triggerCalendarTodayJumpAndTempFlash();
           return res;
         };
-        wrappedGoToday.__v264TempTodayHooked = true;
+        wrappedGoToday.__v265TempTodayHooked = true;
         window.autoCalGoToToday = wrappedGoToday;
       }
 
       const calBody = domEl('autoCalBodyContainer') || domEl('tab-calendar');
-      if (calBody && !calBody.__v264CalTodayObserved && typeof MutationObserver === 'function') {
-        calBody.__v264CalTodayObserved = true;
+      if (calBody && !calBody.__v265CalTodayObserved && typeof MutationObserver === 'function') {
+        calBody.__v265CalTodayObserved = true;
         const calObs = new MutationObserver(() => {
           if (_calTodayFlashUntil > Date.now()) {
             const activeEl = calBody.querySelector('.cal-today-flash-active');
@@ -11269,8 +11376,8 @@
         calObs.observe(calBody, { childList: true, subtree: true });
       }
 
-      if (typeof document !== 'undefined' && !document.__v264D2SidebarKeyBound) {
-        document.__v264D2SidebarKeyBound = true;
+      if (typeof document !== 'undefined' && !document.__v265D2SidebarKeyBound) {
+        document.__v265D2SidebarKeyBound = true;
         document.addEventListener('keydown', (ev) => {
           if (ev.key !== '[' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
           if (getActiveDesignMode() !== '2') return;

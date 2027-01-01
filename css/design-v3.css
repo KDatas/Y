@@ -23,10 +23,10 @@ html[data-design="3"] {
   --d3-text-primary: #160f29;
   --d3-text-secondary: #433960;
   --d3-text-muted: #726691;
-  --d3-accent-main: #6d28d9;
-  --d3-accent-grad: linear-gradient(135deg, #6d28d9 0%, #9333ea 52%, #db2777 100%);
-  --d3-accent-grad-hover: linear-gradient(135deg, #5b21b6 0%, #7e22ce 52%, #be185d 100%);
-  --d3-hero-text-grad: linear-gradient(135deg, #1e1042 0%, #6d28d9 52%, #db2777 100%);
+  --d3-accent-main: #6b4ec6;
+  --d3-accent-grad: linear-gradient(135deg, #6649c4 0%, #8c62d6 52%, #c76795 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #593db5 0%, #7d53c8 52%, #b85886 100%);
+  --d3-hero-text-grad: linear-gradient(135deg, #1d123d 0%, #684ac4 54%, #c46492 100%);
   --d3-focus-ring: rgba(168, 85, 247, 0.36);
   --d3-display-font: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', sans-serif;
 }
@@ -45,10 +45,10 @@ html[data-design="3"].dark {
   --d3-text-primary: #faf8ff;
   --d3-text-secondary: #ddd6f3;
   --d3-text-muted: #a196c2;
-  --d3-accent-main: #f3e8ff;
-  --d3-accent-grad: linear-gradient(135deg, #7c3aed 0%, #a855f7 52%, #ec4899 100%);
-  --d3-accent-grad-hover: linear-gradient(135deg, #8b5cf6 0%, #c084fc 52%, #f472b6 100%);
-  --d3-hero-text-grad: linear-gradient(135deg, #ffffff 0%, #e9d5ff 48%, #f9a8d4 100%);
+  --d3-accent-main: #efe7ff;
+  --d3-accent-grad: linear-gradient(135deg, #6d50c9 0%, #9267dc 54%, #ca6c9a 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #7b5ed6 0%, #a177e8 54%, #d67aa7 100%);
+  --d3-hero-text-grad: linear-gradient(135deg, #ffffff 0%, #e2d6fc 52%, #f0b6d2 100%);
   --d3-focus-ring: rgba(192, 132, 252, 0.44);
 }
 
@@ -170,17 +170,17 @@ html[data-design="3"] .hdr-primary-btn {
   padding-left: 1.15rem !important;
   padding-right: 1.15rem !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 8px 22px -5px rgba(147, 51, 234, 0.48),
-    0 2px 6px -1px rgba(219, 39, 119, 0.25) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 6px 18px -5px rgba(118, 82, 208, 0.36),
+    0 2px 6px -1px rgba(196, 100, 146, 0.18) !important;
 }
 html[data-design="3"] .hdr-primary-btn:hover {
   background-image: var(--d3-accent-grad-hover) !important;
   transform: translateY(-1.5px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.52),
-    0 12px 26px -5px rgba(147, 51, 234, 0.56),
-    0 3px 8px -1px rgba(219, 39, 119, 0.32) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 10px 22px -5px rgba(118, 82, 208, 0.44),
+    0 3px 8px -1px rgba(196, 100, 146, 0.24) !important;
 }
 
 html[data-design="3"] .design-mode-switch {
@@ -313,8 +313,8 @@ html[data-design="3"] .nav-tab-on {
   background-image: var(--d3-accent-grad) !important;
   color: #ffffff !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    0 4px 14px -2px rgba(147, 51, 234, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 4px 14px -3px rgba(118, 82, 208, 0.34);
 }
 html[data-design="3"] .nav-tab-on .nav-tab-icon {
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
@@ -564,6 +564,13 @@ html[data-design="3"] #eventTrendSummaryWrap div > div[style*="width:"],
 html[data-design="3"] #archiveRecordDuelWrap div > div[style*="width:"],
 html[data-design="3"] #expDetailPane div > div[style*="width:"] {
   border-radius: 9999px !important;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.10) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+html[data-design="3"] .ui-rank-fill.bg-purple-500,
+html[data-design="3"] .ui-rank-fill.bg-purple-600,
+html[data-design="3"] .ui-rank-fill.bg-violet-500,
+html[data-design="3"] .ui-rank-fill.bg-fuchsia-500 {
   background-image: var(--d3-accent-grad) !important;
 }
 html[data-design="3"] .ui-rank-badge {
@@ -593,4 +600,48 @@ html[data-design="3"] .hm-axis-select {
   color: var(--d3-text-primary) !important;
   padding-left: 9px !important;
   padding-right: 9px !important;
+}
+
+/* 9. デザイン3：ソート・種別絞込ボタン＆代替サムネもカプセル・サテングラスに完全統一 (v265) */
+html[data-design="3"] button[id^="sortBtn-"],
+html[data-design="3"] #mvGalSortBtn,
+html[data-design="3"] #evTypeFilterBtn,
+html[data-design="3"] #logTagFilterBtn,
+html[data-design="3"] #logTimeFilterBtn,
+html[data-design="3"] #slSongsTypeFilterBtn,
+html[data-design="3"] #slLogsTypeFilterBtn,
+html[data-design="3"] #relTypeFilterBtn,
+html[data-design="3"] #ytChannelFilterBtn,
+html[data-design="3"] #ytKindFilterBtn,
+html[data-design="3"] #stRankLinkMergeBtn,
+html[data-design="3"] #autoCalFsToolsBtn,
+html[data-design="3"] #autoCalFullscreenBtn {
+  border-radius: 9999px !important;
+  background-color: var(--d3-bg-dock) !important;
+  border-color: var(--d3-border) !important;
+  color: var(--d3-text-secondary) !important;
+  box-shadow: inset 0 1px 0 var(--d3-specular-top) !important;
+  padding-left: 11px !important;
+  padding-right: 11px !important;
+}
+html[data-design="3"] button[id^="sortBtn-"]:hover,
+html[data-design="3"] #mvGalSortBtn:hover,
+html[data-design="3"] #evTypeFilterBtn:hover,
+html[data-design="3"] #logTagFilterBtn:hover,
+html[data-design="3"] #logTimeFilterBtn:hover,
+html[data-design="3"] #slSongsTypeFilterBtn:hover,
+html[data-design="3"] #slLogsTypeFilterBtn:hover,
+html[data-design="3"] #relTypeFilterBtn:hover,
+html[data-design="3"] #ytChannelFilterBtn:hover,
+html[data-design="3"] #ytKindFilterBtn:hover,
+html[data-design="3"] #stRankLinkMergeBtn:hover,
+html[data-design="3"] #autoCalFsToolsBtn:hover,
+html[data-design="3"] #autoCalFullscreenBtn:hover {
+  background-color: var(--d3-bg-surface-strong) !important;
+  border-color: var(--d3-border-strong) !important;
+  color: var(--d3-text-primary) !important;
+}
+html[data-design="3"] .mv-thumb-fallback {
+  background-image: linear-gradient(135deg, rgba(139, 92, 246, 0.16) 0%, rgba(202, 108, 154, 0.14) 100%) !important;
+  color: var(--d3-text-secondary) !important;
 }
