@@ -280,13 +280,32 @@ html[data-design="3"] .nav-tab-off:hover {
   color: var(--d3-text-primary) !important;
   background-color: var(--d3-bg-hover) !important;
 }
+html[data-design="3"] #kpiHighlightWrap {
+  padding-top: 6px !important;
+}
+html[data-design="3"] #kpiHighlightWrap.is-collapsed #kpiHighlightBar {
+  border-radius: 9999px !important;
+  padding: 6px 14px !important;
+  background-color: var(--d3-bg-dock) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--d3-border) !important;
+}
+html[data-design="3"] .kpi-hl-eyebrow {
+  color: var(--d3-text-muted) !important;
+  letter-spacing: 0.08em;
+}
 html[data-design="3"] #kpiToggleBtn {
   background-color: var(--d3-bg-track) !important;
-  border-color: transparent !important;
+  border-color: var(--d3-border) !important;
   color: var(--d3-text-secondary) !important;
   border-radius: 9999px !important;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
+  padding: 3px 11px !important;
+}
+html[data-design="3"] #kpiToggleBtn:hover {
+  background-color: var(--d3-bg-surface) !important;
+  border-color: var(--d3-border-strong) !important;
+  color: var(--d3-text-primary) !important;
 }
 
 /* 5. ③ 罫線ゼロ・マイナス余白による「面の色差」セクション区分（グラフ幅縮小ゼロ！） */

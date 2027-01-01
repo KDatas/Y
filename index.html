@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270101163230" />
+  <meta name="app-build-version" content="20270101164922" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270101163230';
+    window.__APP_BUILD_VERSION__ = '20270101164922';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -98,6 +98,11 @@
         else if (saved === '3' || saved === '2' || saved === '1') dMode = saved;
       } catch (e) {}
       document.documentElement.setAttribute('data-design', dMode);
+      var sbCollapsed = false;
+      try {
+        sbCollapsed = localStorage.getItem('yukimi_d2_sidebar_collapsed_v1') === '1';
+      } catch (e) {}
+      document.documentElement.setAttribute('data-d2-sidebar', sbCollapsed ? 'collapsed' : 'open');
     })();
   </script>
   <title>YUKIMI ACTIVITY REPORT</title>
@@ -107,9 +112,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270101163230" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270101163230" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270101163230" />
+  <link rel="stylesheet" href="./css/style.css?v=20270101164922" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270101164922" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270101164922" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -117,6 +122,10 @@
   <header class="hero-gradient py-3 px-4 sm:px-6">
     <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
       <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" id="d2SidebarExpandBtn" onclick="toggleD2Sidebar()" class="d2-hdr-sidebar-btn" title="サイドバーのタブメニューを開く ([)" aria-label="サイドバーのタブメニューを開く">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg>
+          <span>タブ</span>
+        </button>
         <h1 id="reportTitle" class="text-xl sm:text-2xl font-bold tracking-tight">2026年 Report</h1>
         <span id="sampleDataNotice" class="hidden px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200 text-[11px] font-bold text-purple-700">Sample表示中</span>
       </div>
@@ -166,8 +175,21 @@
   <!-- メインコンテンツ -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
 
-    <!-- 上部ハイライト（年間推移・Resultと完全統一：配信回数 → 総配信時間 → 歌枠回数 → イベント → Full動画 → Short動画） -->
-    <section id="kpiSection" class="pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4 pb-1">
+    <!-- 上部ハイライト（見出し・表示切替バーを6指標の直上に一体化し、折りたたみ時も空間位置を固定） -->
+    <div id="kpiHighlightWrap" class="kpi-hl-wrap">
+      <div id="kpiHighlightBar" class="kpi-hl-bar">
+        <div class="kpi-hl-title-group" onclick="if(document.getElementById('kpiSection')?.classList.contains('hidden')) toggleKpiSection()">
+          <span class="kpi-hl-eyebrow">ハイライト</span>
+          <span id="kpiCollapsedSummary" class="kpi-hl-digest"></span>
+        </div>
+        <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="kpi-hl-toggle-btn" aria-expanded="true" aria-controls="kpiSection" title="ハイライト（主要6指標）の表示／非表示を切り替え">
+          <span id="kpiToggleLabel">たたむ</span>
+          <svg id="kpiToggleChevronIcon" class="kpi-hl-chevron-svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832 6.29 12.77a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z" clip-rule="evenodd"/></svg>
+          <span id="kpiToggleChevron" class="sr-only">▲</span>
+        </button>
+      </div>
+
+      <section id="kpiSection" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4 pb-1">
       <div class="pb-2.5 border-b-2 border-purple-500">
         <div class="text-[11px] font-bold text-purple-600">配信回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
@@ -213,18 +235,25 @@
         <div id="kpiFullSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-blue-500">
-        <div class="text-[11px] font-bold text-blue-600">Short動画</div>
-        <div class="mt-0.5 flex items-baseline gap-1">
-          <span id="kpiShortVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-          <span class="text-[11px] font-bold text-slate-500">本</span>
+        <div class="pb-2.5 border-b-2 border-blue-500">
+          <div class="text-[11px] font-bold text-blue-600">Short動画</div>
+          <div class="mt-0.5 flex items-baseline gap-1">
+            <span id="kpiShortVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+            <span class="text-[11px] font-bold text-slate-500">本</span>
+          </div>
+          <div id="kpiShortSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
         </div>
-        <div id="kpiShortSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
-      </div>
-    </section>
+      </section>
+    </div>
 
-    <!-- タブナビゲーション（下線で区分・右端にハイライト切替を同一行配置） -->
+    <!-- タブナビゲーション（デザイン2では開閉可能な左サイドバーへ自動変形） -->
     <nav id="mainTabNav" class="sec-divider-b flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+      <div id="d2SidebarTopBar" class="d2-sidebar-top-bar">
+        <span class="d2-sidebar-brand-label">WORKSPACE</span>
+        <button type="button" id="d2SidebarCollapseBtn" onclick="toggleD2Sidebar()" class="d2-sidebar-collapse-btn" title="サイドバーを閉じる ([)" aria-label="サイドバーを閉じる">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+        </button>
+      </div>
       <div class="nav-tabs-bar flex flex-wrap md:flex-nowrap items-center md:flex-1 min-w-0">
         <button type="button" id="tabBtn-overview" onclick="switchTab('overview')" class="nav-tab-on" title="月別推移・年度比較・歴代推移">
           <svg class="nav-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>
@@ -264,11 +293,6 @@
         </button>
       </div>
 
-      <div class="flex items-center py-1 md:py-0 md:pl-1.5 ml-auto shrink-0 relative z-10">
-        <button type="button" id="kpiToggleBtn" onclick="toggleKpiSection()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] text-[11px] font-bold text-purple-700 bg-purple-50/70 hover:bg-purple-100 border border-purple-200/70 cursor-pointer whitespace-nowrap" title="ハイライト表示切替">
-          <span>ハイライト</span><span id="kpiToggleChevron" class="text-[9px] opacity-80">▲</span>
-        </button>
-      </div>
     </nav>
 
     <!-- ===================================================================
@@ -2148,36 +2172,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270101163230"></script>
-  <script src="./js/charts.js?v=20270101163230"></script>
-  <script src="./js/sample-data.js?v=20270101163230"></script>
-  <script src="./js/store.js?v=20270101163230"></script>
-  <script src="./js/parser.js?v=20270101163230"></script>
-  <script src="./js/core.js?v=20270101163230"></script>
-  <script src="./js/tabs/overview.js?v=20270101163230"></script>
-  <script src="./js/tabs/event.js?v=20270101163230"></script>
-  <script src="./js/tabs/music.js?v=20270101163230"></script>
-  <script src="./js/tabs/streaming.js?v=20270101163230"></script>
-  <script src="./js/tabs/singing.js?v=20270101163230"></script>
-  <script src="./js/tabs/release.js?v=20270101163230"></script>
-  <script src="./js/tabs/youtube.js?v=20270101163230"></script>
-  <script src="./js/tabs/archive.js?v=20270101163230"></script>
-  <script src="./js/modals.js?v=20270101163230"></script>
-  <script src="./js/tabs/calendar.js?v=20270101163230"></script>
-  <script src="./js/tabs/explorer.js?v=20270101163230"></script>
-  <script src="./js/wrapped.js?v=20270101163230"></script>
-  <script src="./js/wrapped-workload.js?v=20270101163230"></script>
-  <script src="./js/cal-export.js?v=20270101163230"></script>
-  <script src="./js/cal-export-highlight.js?v=20270101163230"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270101163230"></script>
-  <script src="./js/main.js?v=20270101163230"></script>
-  <script src="./js/stream-series.js?v=20270101163230"></script>
-  <script src="./js/quick-search.js?v=20270101163230"></script>
-  <script src="./js/archive-insights.js?v=20270101163230"></script>
-  <script src="./js/variant-fixer.js?v=20270101163230"></script>
-  <script src="./js/create-entry.js?v=20270101163230"></script>
-  <script src="./js/url-autofill.js?v=20270101163230"></script>
-  <script src="./js/router.js?v=20270101163230"></script>
+  <script src="./js/config.js?v=20270101164922"></script>
+  <script src="./js/charts.js?v=20270101164922"></script>
+  <script src="./js/sample-data.js?v=20270101164922"></script>
+  <script src="./js/store.js?v=20270101164922"></script>
+  <script src="./js/parser.js?v=20270101164922"></script>
+  <script src="./js/core.js?v=20270101164922"></script>
+  <script src="./js/tabs/overview.js?v=20270101164922"></script>
+  <script src="./js/tabs/event.js?v=20270101164922"></script>
+  <script src="./js/tabs/music.js?v=20270101164922"></script>
+  <script src="./js/tabs/streaming.js?v=20270101164922"></script>
+  <script src="./js/tabs/singing.js?v=20270101164922"></script>
+  <script src="./js/tabs/release.js?v=20270101164922"></script>
+  <script src="./js/tabs/youtube.js?v=20270101164922"></script>
+  <script src="./js/tabs/archive.js?v=20270101164922"></script>
+  <script src="./js/modals.js?v=20270101164922"></script>
+  <script src="./js/tabs/calendar.js?v=20270101164922"></script>
+  <script src="./js/tabs/explorer.js?v=20270101164922"></script>
+  <script src="./js/wrapped.js?v=20270101164922"></script>
+  <script src="./js/wrapped-workload.js?v=20270101164922"></script>
+  <script src="./js/cal-export.js?v=20270101164922"></script>
+  <script src="./js/cal-export-highlight.js?v=20270101164922"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270101164922"></script>
+  <script src="./js/main.js?v=20270101164922"></script>
+  <script src="./js/stream-series.js?v=20270101164922"></script>
+  <script src="./js/quick-search.js?v=20270101164922"></script>
+  <script src="./js/archive-insights.js?v=20270101164922"></script>
+  <script src="./js/variant-fixer.js?v=20270101164922"></script>
+  <script src="./js/create-entry.js?v=20270101164922"></script>
+  <script src="./js/url-autofill.js?v=20270101164922"></script>
+  <script src="./js/router.js?v=20270101164922"></script>
   <script>
     (function () {
       try {

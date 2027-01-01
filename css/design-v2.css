@@ -273,7 +273,29 @@ html[data-design="2"] .design-mode-btn.is-active {
     width: 100%;
   }
 
-  /* 左サイドバー固定ナビゲーション（縦スクロール時も常時アクセス＆メイン画面をワイド拡大） */
+  /* サイドバー閉鎖時にヘッダー左端へ表示する「» タブ」展開ボタン */
+  html[data-design="2"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 3px;
+    font-family: var(--d2-mono-font);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--d2-text-primary);
+    background-color: var(--d2-bg-subtle);
+    border: 1px solid var(--d2-border-strong);
+    cursor: pointer;
+    margin-right: 2px;
+  }
+  html[data-design="2"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn:hover {
+    background-color: var(--d2-inv-bg);
+    color: var(--d2-inv-fg);
+    border-color: var(--d2-inv-bg);
+  }
+
+  /* 開閉可能な左サイドバー固定ナビゲーション */
   html[data-design="2"] #mainTabNav {
     position: fixed !important;
     top: 49px;
@@ -282,18 +304,65 @@ html[data-design="2"] .design-mode-btn.is-active {
     width: 184px;
     z-index: 35;
     margin: 0 !important;
-    padding: 14px 10px 12px !important;
+    padding: 10px 10px 12px !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
     background-color: var(--d2-bg-sidebar) !important;
     border-right: 1px solid var(--d2-border) !important;
     border-bottom: none !important;
+    transform: translateX(0);
+    opacity: 1;
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 160ms ease;
+  }
+
+  html[data-design="2"][data-d2-sidebar="collapsed"] #mainTabNav {
+    transform: translateX(-100%);
+    opacity: 0;
+    pointer-events: none;
   }
 
   html[data-design="2"] body.cal-fs-body-lock #mainTabNav {
     display: none !important;
+  }
+
+  html[data-design="2"] .d2-sidebar-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px 6px 8px;
+    border-bottom: 1px dashed var(--d2-border-strong);
+    flex-shrink: 0;
+  }
+
+  html[data-design="2"] .d2-sidebar-brand-label {
+    font-family: var(--d2-mono-font);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--d2-text-muted);
+  }
+
+  html[data-design="2"] .d2-sidebar-collapse-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    color: var(--d2-text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  html[data-design="2"] .d2-sidebar-collapse-btn:hover {
+    color: var(--d2-text-primary);
+    background-color: var(--d2-bg-muted);
+    border-color: var(--d2-border);
   }
 
   html[data-design="2"] #mainTabNav .nav-tabs-bar {
@@ -304,17 +373,6 @@ html[data-design="2"] .design-mode-btn.is-active {
     gap: 2px !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
-  }
-
-  html[data-design="2"] #mainTabNav .nav-tabs-bar::before {
-    content: 'WORKSPACE';
-    display: block;
-    font-family: var(--d2-mono-font);
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    color: var(--d2-text-muted);
-    padding: 2px 10px 8px;
   }
 
   html[data-design="2"] #mainTabNav .nav-tabs-bar > button:not(:last-child)::after {
@@ -328,7 +386,7 @@ html[data-design="2"] .design-mode-btn.is-active {
     gap: 8.5px !important;
     padding: 7.5px 10px !important;
     border-bottom: none !important;
-    border-radius: 4px !important;
+    border-radius: 3px !important;
     font-size: 12px !important;
   }
 
@@ -345,18 +403,6 @@ html[data-design="2"] .design-mode-btn.is-active {
     color: var(--d2-text-primary) !important;
   }
 
-  html[data-design="2"] #mainTabNav > div:last-child {
-    margin-left: 0 !important;
-    padding: 10px 0 0 !important;
-    border-top: 1px dashed var(--d2-border-strong);
-    width: 100%;
-  }
-  html[data-design="2"] #kpiToggleBtn {
-    width: 100%;
-    justify-content: space-between;
-    padding: 6px 10px !important;
-  }
-
   html[data-design="2"] main.max-w-7xl,
   html[data-design="2"] footer.max-w-7xl {
     max-width: none !important;
@@ -365,6 +411,15 @@ html[data-design="2"] .design-mode-btn.is-active {
     margin-right: 0 !important;
     padding-left: 26px !important;
     padding-right: 26px !important;
+    transition:
+      margin-left 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html[data-design="2"][data-d2-sidebar="collapsed"] main.max-w-7xl,
+  html[data-design="2"][data-d2-sidebar="collapsed"] footer.max-w-7xl {
+    width: 100% !important;
+    margin-left: 0 !important;
   }
 }
 
@@ -380,17 +435,58 @@ html[data-design="2"] .design-mode-btn.is-active {
   }
 }
 
-html[data-design="2"] #kpiToggleBtn {
-  background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border) !important;
-  color: var(--d2-text-secondary) !important;
-  border-radius: 3px !important;
+/* 4. ② 一体型ヘッダーバー付き 隙間ゼロ 1px セル結合 計器盤 KPI グリッド帯 */
+html[data-design="2"] #kpiHighlightWrap {
+  padding-top: 14px !important;
 }
 
-/* 4. ② 隙間ゼロの 1px セル結合 計器盤 KPI グリッド帯 */
+html[data-design="2"] #kpiHighlightBar {
+  margin-bottom: 0 !important;
+  padding: 4px 10px 4px 12px !important;
+  border-radius: 0 !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border: 1px solid var(--d2-border-strong) !important;
+  border-bottom: none !important;
+}
+
+html[data-design="2"] #kpiHighlightWrap.is-collapsed #kpiHighlightBar {
+  border-bottom: 1px solid var(--d2-border-strong) !important;
+}
+
+html[data-design="2"] .kpi-hl-eyebrow {
+  font-family: var(--d2-mono-font);
+  font-size: 10px !important;
+  letter-spacing: 0.08em;
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"] .kpi-hl-eyebrow::before {
+  content: '// ';
+  opacity: 0.65;
+}
+
+html[data-design="2"] .kpi-hl-digest {
+  font-family: var(--d2-mono-font);
+  font-size: 10.5px !important;
+  color: var(--d2-text-secondary) !important;
+}
+
+html[data-design="2"] .kpi-hl-toggle-btn {
+  font-family: var(--d2-mono-font);
+  border-radius: 2px !important;
+  padding: 2px 7px !important;
+  background-color: var(--d2-bg-surface) !important;
+  border: 1px solid var(--d2-border-strong) !important;
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] .kpi-hl-toggle-btn:hover {
+  background-color: var(--d2-inv-bg) !important;
+  border-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+}
+
 html[data-design="2"] #kpiSection {
   gap: 0 !important;
-  margin-top: 14px !important;
+  margin-top: 0 !important;
   padding: 0 !important;
   border: 1px solid var(--d2-border-strong) !important;
   background-color: var(--d2-bg-surface);
@@ -466,7 +562,7 @@ html[data-design="2"] .seg-wrap,
 html[data-design="2"] .seg-wrap-sm {
   background-color: var(--d2-bg-subtle) !important;
   border: 1px solid var(--d2-border) !important;
-  border-radius: 3px !important;
+  border-radius: 4px !important;
   padding: 2px !important;
 }
 html[data-design="2"] .seg-btn-on,
