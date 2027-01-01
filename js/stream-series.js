@@ -1495,12 +1495,14 @@ function renderStreamSeriesSection() {
       ? g.firstDateStr
       : `${g.firstDateStr} 〜 ${g.latestDateStr}`;
     const posStyle = g.coverThumbPos ? `object-position:${normalizeThumbPos(g.coverThumbPos)};` : '';
+    const fallbackIconSvg = '<svg class="w-4 h-4 opacity-35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>';
     const thumbHtml = g.coverThumb
-      ? `<img src="${escapeHtml(g.coverThumb)}" alt="${escapeHtml(g.name)}" loading="lazy" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'" />`
-      : `<div class="w-full h-full flex items-center justify-center text-[10px] font-bold text-slate-400">${catLabel}</div>`;
+      ? `<img src="${escapeHtml(g.coverThumb)}" alt="${escapeHtml(g.name)}" loading="lazy" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" /><div class="hidden w-full h-full flex items-center justify-center mv-thumb-fallback select-none">${fallbackIconSvg}</div>`
+      : `<div class="w-full h-full flex items-center justify-center mv-thumb-fallback select-none">${fallbackIconSvg}</div>`;
     const membersSub = (isGrp && Array.isArray(g.topMembers) && g.topMembers.length)
       ? `<div class="text-[10px] text-slate-500 truncate mt-0.5" title="${escapeHtml(g.topMembers.join(', '))}">共演: ${escapeHtml(g.topMembers.slice(0, 4).join(', '))}${g.topMembers.length > 4 ? '…' : ''}</div>`
       : '';
+    const catBadgeHtml = isGroupMode ? '' : renderColoredBadge(catLabel, catColor);
 
     return `<button type="button" onclick="openStreamSeriesDetailByIdx(${idx})" class="group text-left rounded-xl border border-purple-100/90 hover:border-purple-300 bg-white p-2.5 shadow-xs hover:shadow-md transition cursor-pointer flex items-center gap-3 min-w-0">
       <div class="relative w-24 aspect-video rounded-md overflow-hidden bg-slate-100 shrink-0">
@@ -1509,7 +1511,7 @@ function renderStreamSeriesSection() {
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-1.5 flex-wrap">
-          ${renderColoredBadge(catLabel, catColor)}
+          ${catBadgeHtml}
           <span class="font-mono text-[11px] font-black text-purple-700">${hrs}h</span>
           <span class="text-[10px] text-slate-400 font-mono">（平均 ${escapeHtml(avgHm)}）</span>
         </div>
@@ -5077,17 +5079,22 @@ function clearAllSetlistTypeOptions() {
           const partners = typeof getEventCollabPartners === 'function'
             ? getEventCollabPartners(e)
             : splitPersonNames(e.collab || '').filter(n => n && !/^(-|－|雪見|yukimi|ゆきみ)$/i.test(n.trim()));
+          const rawNote = e.note ? cleanSingleLineField(e.note) : '';
+          const normNote = rawNote.normalize('NFKC').trim().toLowerCase();
+          const normTp = tp.normalize('NFKC').trim().toLowerCase();
+          const normTitle = cleanTitle.normalize('NFKC').trim().toLowerCase();
+          const nonDupNote = (rawNote && normNote !== normTp && normNote !== normTitle) ? rawNote : '';
           const subText = [
             partners.length ? `共演: ${partners.join(', ')}` : '',
-            e.note ? cleanSingleLineField(e.note) : ''
-          ].filter(Boolean).join(' · ') || tp;
+            nonDupNote
+          ].filter(Boolean).join(' · ');
 
           return `<div onclick="openSingleEventModal('${uid}')" class="group mv-gallery-card cursor-pointer transition ${isExcl ? 'opacity-55' : ''}">
             <div class="relative aspect-video bg-slate-100 overflow-hidden">
               ${thumbSrc
                 ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(cleanTitle)}" loading="lazy" style="${posStyle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');" />
-                   <div class="hidden w-full h-full flex items-center justify-center mv-thumb-fallback text-[11px] font-bold select-none">★ ${escapeHtml(tp)}</div>`
-                : `<div class="w-full h-full flex items-center justify-center mv-thumb-fallback text-[11px] font-bold select-none">★ ${escapeHtml(tp)}</div>`}
+                   <div class="hidden w-full h-full flex items-center justify-center mv-thumb-fallback select-none"><span class="text-base opacity-35">★</span></div>`
+                : `<div class="w-full h-full flex items-center justify-center mv-thumb-fallback select-none"><span class="text-base opacity-35">★</span></div>`}
               <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[9.5px] font-bold text-white shadow-xs" style="background-color:${tpCol};">${escapeHtml(tp)}</span>
               <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 bg-slate-900/75 text-white font-mono text-[9.5px] font-bold">${escapeHtml(e.dateStr || '')}${dowStr ? ` (${dowStr})` : ''}</span>
               ${linked.length > 0
@@ -5096,7 +5103,7 @@ function clearAllSetlistTypeOptions() {
             </div>
             <div>
               <div class="log-title-clamp font-bold text-xs text-slate-800 group-hover:text-purple-700" title="${escapeHtml(cleanTitle)}">${isExcl ? renderExcludedTitleHtml(cleanTitle, true, '回数除外') : escapeHtml(cleanTitle)}</div>
-              <div class="mt-0.5 text-[10px] text-slate-400 truncate">${escapeHtml(subText)}</div>
+              ${subText ? `<div class="mt-0.5 text-[10px] text-slate-400 truncate">${escapeHtml(subText)}</div>` : ''}
             </div>
           </div>`;
         }).join('')}
@@ -5147,7 +5154,13 @@ function clearAllSetlistTypeOptions() {
             <span class="log-title-clamp">${titleInner}</span>
             ${partners.length ? renderCollabPartnerBadge(partners.join(', ')) : ''}
           </div>
-          ${e.note ? `<div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-xl">${escapeHtml(cleanSingleLineField(e.note))}</div>` : ''}
+          ${(() => {
+            const rn = e.note ? cleanSingleLineField(e.note) : '';
+            const nn = rn.normalize('NFKC').trim().toLowerCase();
+            return (rn && nn !== tp.normalize('NFKC').trim().toLowerCase() && nn !== cleanTitle.normalize('NFKC').trim().toLowerCase())
+              ? `<div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-xl">${escapeHtml(rn)}</div>`
+              : '';
+          })()}
         </td>
         <td class="py-2 px-3 whitespace-nowrap">${renderColoredBadge(tp, tpCol)}</td>
         <td class="py-2 px-3 whitespace-nowrap">${slBtnHtml}</td>
@@ -7891,6 +7904,175 @@ function clearAllSetlistTypeOptions() {
       window.addEventListener('DOMContentLoaded', syncAllWebRankingDom, { once: true });
     } else {
       syncAllWebRankingDom();
+    }
+  }
+})();
+
+// =========================================================================
+// 全タブ共通：ギャラリーカードのバッジ重複表記クリーンアップ (v267)
+// - サムネイル上の角バッジ（種別・配信タグ・チャンネル・日付・時間等）と同一の表記が
+//   タイトル下の補足行や代替サムネ中央に重複表示されている場合、固有情報のみを残して整理
+// =========================================================================
+(function bindGalleryCardRedundantLabelCleaner() {
+  const GALLERY_CONTAINER_IDS = [
+    'eventGalleryViewWrap',
+    'musicGalleryGridContainer',
+    'streamLogGalleryViewWrap',
+    'youtubeBodyContainer',
+    'releaseBodyContainer'
+  ];
+  let _cleaningGalleryDom = false;
+
+  function normCmpToken(raw) {
+    return String(raw || '')
+      .normalize('NFKC')
+      .replace(/^[#＃★☆♪♫♬✦◆●■▶▷\s]+/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function cleanSingleGalleryCard(cardEl) {
+    if (!cardEl || cardEl.dataset.v267DedupDone === '1') return;
+    cardEl.dataset.v267DedupDone = '1';
+    if (!cardEl.children || cardEl.children.length < 2) return;
+
+    const thumbBox = cardEl.children[0];
+    const bodyBox = cardEl.children[1];
+    if (!thumbBox || !bodyBox) return;
+
+    // 1) サムネイル上のオーバーレイバッジ文字列を収集（代替サムネ .mv-thumb-fallback 内は除外）
+    const badgeTokens = new Set();
+    thumbBox.querySelectorAll('span, button').forEach(bEl => {
+      if (bEl.closest('.mv-thumb-fallback')) return;
+      const raw = String(bEl.textContent || '').trim();
+      if (!raw) return;
+      const fullKey = normCmpToken(raw);
+      if (fullKey) badgeTokens.add(fullKey);
+      // 「Full · Solo」「Full / Solo」等の複合バッジは個別トークンも登録（日付 2026/03/28 は分割しない）
+      if (/[·・｜|]|\s\/\s/.test(raw)) {
+        raw.split(/\s*(?:[·・｜|]|\s\/\s)\s*/).forEach(part => {
+          const pk = normCmpToken(part);
+          if (pk) badgeTokens.add(pk);
+        });
+      }
+    });
+    if (!badgeTokens.size) return;
+
+    // 2) 画像未登録・読込失敗時の代替サムネ（.mv-thumb-fallback）内の重複種別名を控えめな記号のみに整理
+    thumbBox.querySelectorAll('.mv-thumb-fallback').forEach(fbEl => {
+      if (fbEl.querySelector('svg, img')) return;
+      const rawFb = String(fbEl.textContent || '').trim();
+      if (!rawFb) return;
+      const leadSymMatch = rawFb.match(/^([★☆♪♫♬🎤🎬🎥📺💿📀🎵🎶▶▷✦◆]+)\s*(.+)$/);
+      const labelPart = leadSymMatch ? leadSymMatch[2] : rawFb;
+      const fbKey = normCmpToken(labelPart);
+      if (fbKey && badgeTokens.has(fbKey)) {
+        const sym = leadSymMatch ? leadSymMatch[1] : '♪';
+        fbEl.innerHTML = `<span class="text-base opacity-35">${sym}</span>`;
+      }
+    });
+
+    // 3) タイトル下の補足行から、サムネ上バッジまたはタイトル自身と重複する項目を除去
+    const titleEl = bodyBox.querySelector('.log-title-clamp, .detail-title-clamp') || bodyBox.children[0];
+    const titleKey = titleEl ? normCmpToken(titleEl.getAttribute('title') || titleEl.textContent || '') : '';
+
+    Array.from(bodyBox.children).forEach(child => {
+      if (!child || child === titleEl) return;
+      if (child.querySelector && child.querySelector('button, a, input, select, textarea, [onclick]')) return;
+
+      if (!child.children || child.children.length === 0) {
+        const rawSub = String(child.textContent || '').trim();
+        if (!rawSub) {
+          child.classList.add('hidden');
+          return;
+        }
+        const parts = rawSub.split(/\s*(?:[·・｜|]|\s\/\s)\s*/).map(s => s.trim()).filter(Boolean);
+        const kept = parts.filter(p => {
+          const pk = normCmpToken(p);
+          if (!pk) return false;
+          if (badgeTokens.has(pk)) return false;
+          if (titleKey && pk === titleKey) return false;
+          return true;
+        });
+        if (!kept.length) {
+          child.textContent = '';
+          child.classList.add('hidden');
+        } else if (kept.length !== parts.length) {
+          child.textContent = kept.join(' · ');
+        }
+      } else {
+        // 子要素がインラインタグピル（<span>群）の場合、サムネ上バッジと同一のピルを非表示化
+        const subChildren = Array.from(child.children);
+        const allPlainSpans = subChildren.every(el => el.tagName === 'SPAN' && (!el.children || el.children.length === 0));
+        if (!allPlainSpans) return;
+        let visibleCount = 0;
+        subChildren.forEach(sp => {
+          const sk = normCmpToken(sp.textContent || '');
+          if (!sk || badgeTokens.has(sk) || (titleKey && sk === titleKey)) {
+            sp.classList.add('hidden');
+          } else {
+            visibleCount += 1;
+          }
+        });
+        if (visibleCount === 0) {
+          child.classList.add('hidden');
+        }
+      }
+    });
+  }
+
+  function cleanAllGalleryContainers() {
+    if (_cleaningGalleryDom || typeof document === 'undefined') return;
+    _cleaningGalleryDom = true;
+    try {
+      GALLERY_CONTAINER_IDS.forEach(id => {
+        const root = document.getElementById(id);
+        if (!root) return;
+        if (!root.__v267DedupObserved && typeof MutationObserver === 'function') {
+          root.__v267DedupObserved = true;
+          const obs = new MutationObserver(() => cleanAllGalleryContainers());
+          obs.observe(root, { childList: true, subtree: true });
+        }
+        root.querySelectorAll('.mv-gallery-card').forEach(cleanSingleGalleryCard);
+      });
+    } finally {
+      _cleaningGalleryDom = false;
+    }
+  }
+
+  [
+    'renderAll',
+    'renderEventSection',
+    'renderMusicSection',
+    'renderMusicGallery',
+    'renderStreamingSection',
+    'renderStreamLogsTable',
+    'renderYoutubeSection',
+    'renderYoutubeBodyOnly',
+    'renderReleaseSection',
+    'renderReleaseBodyOnly'
+  ].forEach(fnName => {
+    if (typeof window[fnName] === 'function' && !window[fnName].__v267DedupHooked) {
+      const orig = window[fnName];
+      const wrapped = function () {
+        const res = orig.apply(this, arguments);
+        cleanAllGalleryContainers();
+        return res;
+      };
+      wrapped.__v267DedupHooked = true;
+      Object.keys(orig).forEach(k => {
+        if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+      });
+      window[fnName] = wrapped;
+    }
+  });
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', cleanAllGalleryContainers, { once: true });
+    } else {
+      cleanAllGalleryContainers();
     }
   }
 })();
