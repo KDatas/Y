@@ -3371,18 +3371,10 @@ function clearAllSetlistTypeOptions() {
                 }
               }
             } else if (mType === 'line') {
-              const strokeCol = typeof ds.borderColor === 'string' ? ds.borderColor : null;
-              const rgba = strokeCol ? parseCssColorToRgba(strokeCol) : null;
-              if (dModeDraw === '3' && rgba) {
-                const lg = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-                lg.addColorStop(0, `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, 0.22)`);
-                lg.addColorStop(1, `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, 0.00)`);
-                if (meta.dataset && meta.dataset.options) {
-                  meta.dataset.options.backgroundColor = lg;
-                  meta.dataset.options.tension = 0.36;
-                }
-              } else if (meta.dataset && meta.dataset.options) {
-                meta.dataset.options.tension = dModeDraw === '2' ? 0.06 : 0.25;
+              if (meta.dataset && meta.dataset.options) {
+                meta.dataset.options.tension = 0;
+                meta.dataset.options.borderDash = [3, 3];
+                meta.dataset.options.borderCapStyle = 'butt';
               }
             }
           });
@@ -3720,23 +3712,53 @@ function clearAllSetlistTypeOptions() {
             });
           }
 
-          if (hasLineDs) {
+          if (hasLineDs && config.type !== 'radar') {
+            config.options = config.options || {};
+            config.options.elements = config.options.elements || {};
+            config.options.elements.line = {
+              ...(config.options.elements.line || {}),
+              tension: 0,
+              borderDash: [3, 3],
+              borderCapStyle: 'butt'
+            };
             datasets.forEach(ds => {
-              if (!ds || (ds.type !== 'line' && config.type !== 'line')) return;
-              if (dModeCfg === '2') {
-                ds.tension = 0.06;
-                ds.pointStyle = 'rect';
-                ds.fill = false;
-              } else if (dModeCfg === '3') {
-                ds.tension = 0.36;
-                ds.pointStyle = 'circle';
-                ds.fill = 'origin';
-              } else {
-                ds.tension = 0.25;
-                ds.pointStyle = 'circle';
-                ds.fill = false;
-              }
+              if (!ds || ds.type === 'radar' || (ds.type !== 'line' && config.type !== 'line')) return;
+              ds.tension = 0;
+              ds.cubicInterpolationMode = 'default';
+              ds.stepped = false;
+              ds.borderDash = [3, 3];
+              ds.borderCapStyle = 'butt';
+              ds.fill = false;
+              ds.pointStyle = dModeCfg === '2' ? 'rect' : 'circle';
             });
+
+            // 凡例の折れ線サンプルも点線（lineDash: [3, 3]）に同期
+            config.options.plugins = config.options.plugins || {};
+            config.options.plugins.legend = config.options.plugins.legend || {};
+            config.options.plugins.legend.labels = config.options.plugins.legend.labels || {};
+            const legLabels = config.options.plugins.legend.labels;
+            if (!legLabels.__v255DottedLineLegendHooked && typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
+              const origGen = typeof legLabels.generateLabels === 'function'
+                ? legLabels.generateLabels
+                : Chart.defaults.plugins.legend.labels.generateLabels;
+              if (typeof origGen === 'function') {
+                const wrappedGen = function (chartArg) {
+                  const items = origGen.call(this, chartArg);
+                  if (Array.isArray(items) && chartArg && chartArg.data && Array.isArray(chartArg.data.datasets)) {
+                    items.forEach(it => {
+                      const d = chartArg.data.datasets[it.datasetIndex];
+                      if (d && (d.type === 'line' || (chartArg.config && chartArg.config.type === 'line' && d.type !== 'bar'))) {
+                        it.lineDash = [3, 3];
+                      }
+                    });
+                  }
+                  return items;
+                };
+                wrappedGen.__v255DottedLineLegendHooked = true;
+                legLabels.__v255DottedLineLegendHooked = true;
+                legLabels.generateLabels = wrappedGen;
+              }
+            }
           }
 
           const darkNow = typeof isDarkMode === 'function' && isDarkMode();
@@ -4069,6 +4091,13 @@ function clearAllSetlistTypeOptions() {
         if (realChartInst && realChartInst.data && Array.isArray(realChartInst.data.datasets)) {
           let restoredAny = false;
           realChartInst.data.datasets.forEach((ds, idx) => {
+            if (ds && config && config.type !== 'radar' && (ds.type === 'line' || (config.type === 'line' && ds.type !== 'bar'))) {
+              if (ds.tension !== 0) { ds.tension = 0; restoredAny = true; }
+              if (ds.cubicInterpolationMode !== 'default') { ds.cubicInterpolationMode = 'default'; restoredAny = true; }
+              if (!Array.isArray(ds.borderDash) || ds.borderDash.length === 0) { ds.borderDash = [3, 3]; restoredAny = true; }
+              if (ds.borderCapStyle !== 'butt') { ds.borderCapStyle = 'butt'; restoredAny = true; }
+              if (ds.fill !== false) { ds.fill = false; restoredAny = true; }
+            }
             const srcDs = (config && config.data && Array.isArray(config.data.datasets)) ? config.data.datasets[idx] : null;
             const lockedBg = (ds && ds.__v226LockedBg) || (srcDs && srcDs.__v226LockedBg);
             const lockedBorder = (ds && ds.__v226LockedBorder) || (srcDs && srcDs.__v226LockedBorder);
