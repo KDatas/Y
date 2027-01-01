@@ -258,13 +258,20 @@ html[data-design="2"] .design-mode-btn.is-active {
     display: flex;
     align-items: center;
   }
-  html[data-design="2"] header.hero-gradient > div {
+  html[data-design="2"][data-layout-width="auto"] header.hero-gradient > div {
     max-width: none !important;
     width: 100%;
   }
+  html[data-design="2"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) main.max-w-7xl,
+  html[data-design="2"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) footer.max-w-7xl {
+    max-width: none !important;
+    width: 100% !important;
+    padding-left: 28px !important;
+    padding-right: 28px !important;
+  }
 
   /* サイドバー閉鎖時にヘッダー左端へ表示する枠なしゴーストボタン */
-  html[data-design="2"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn {
+  html[data-design="2"][data-nav-layout="sidebar"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -277,163 +284,158 @@ html[data-design="2"] .design-mode-btn.is-active {
     border: none;
     cursor: pointer;
   }
-  html[data-design="2"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn:hover {
+  html[data-design="2"][data-nav-layout="sidebar"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn:hover {
     background-color: var(--d2-bg-subtle);
     color: var(--d2-text-primary);
   }
 
-  /* 開閉可能な左サイドバー（上部に「ハイライト ▲」と「«」を配置し、下部の重複トグルは非表示） */
-  html[data-design="2"] #mainTabNav {
-    position: fixed !important;
-    top: 49px;
-    left: 0;
-    bottom: 0;
-    width: 180px;
-    z-index: 35;
-    margin: 0 !important;
-    padding: 10px 10px 14px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    justify-content: flex-start !important;
-    gap: 6px !important;
+  /* デザイン2 × 横から出る式（左サイドバー）スキン */
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav {
+    top: var(--ui-sticky-hdr-h, 49px);
     background-color: var(--d2-bg-sidebar) !important;
     border-right: 1px solid var(--d2-border) !important;
-    border-bottom: none !important;
-    transform: translateX(0);
-    opacity: 1;
-    transition:
-      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 160ms ease;
   }
-
-  html[data-design="2"][data-d2-sidebar="collapsed"] #mainTabNav {
-    transform: translateX(-100%);
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  html[data-design="2"] body.cal-fs-body-lock #mainTabNav {
-    display: none !important;
-  }
-
-  html[data-design="2"] #mainTabKpiToggleWrap {
-    display: none !important;
-  }
-
-  html[data-design="2"] .d2-sidebar-top-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 2px 6px 4px;
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-top-bar {
     border-bottom: 1px solid var(--d2-border);
-    flex-shrink: 0;
   }
-
-  html[data-design="2"] .d2-sidebar-kpi-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 6px;
-    border-radius: 5px;
-    font-size: 11px;
-    font-weight: 700;
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-bottom-bar {
+    border-top: 1px solid var(--d2-border);
+  }
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-kpi-btn,
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn {
     color: var(--d2-text-secondary);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-  }
-  html[data-design="2"] .d2-sidebar-kpi-btn:hover {
-    color: var(--d2-text-primary);
-    background-color: var(--d2-bg-muted);
-  }
-
-  html[data-design="2"] .d2-sidebar-collapse-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
     border-radius: 5px;
-    color: var(--d2-text-muted);
-    background: transparent;
-    border: none;
-    cursor: pointer;
   }
-  html[data-design="2"] .d2-sidebar-collapse-btn:hover {
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-kpi-btn:hover,
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn:hover {
     color: var(--d2-text-primary);
     background-color: var(--d2-bg-muted);
   }
-
-  html[data-design="2"] #mainTabNav .nav-tabs-bar {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    flex: 1 1 auto !important;
-    gap: 1.5px !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-collapse-btn {
+    color: var(--d2-text-muted);
+    border-radius: 5px;
   }
-
-  html[data-design="2"] #mainTabNav .nav-tabs-bar > button:not(:last-child)::after {
-    display: none !important;
+  html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-collapse-btn:hover {
+    color: var(--d2-text-primary);
+    background-color: var(--d2-bg-muted);
   }
-
-  html[data-design="2"] #mainTabNav .nav-tab-on,
-  html[data-design="2"] #mainTabNav .nav-tab-off {
-    width: 100%;
-    justify-content: flex-start;
-    gap: 8.5px !important;
-    padding: 7px 10px !important;
-    border-bottom: none !important;
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on,
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
     border-radius: 5px !important;
-    font-size: 12px !important;
   }
-
-  html[data-design="2"] #mainTabNav .nav-tab-on {
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on {
     background-color: var(--d2-bg-muted) !important;
     color: var(--d2-text-primary) !important;
     font-weight: 700 !important;
   }
-
-  html[data-design="2"] #mainTabNav .nav-tab-off {
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
     color: var(--d2-text-muted) !important;
     font-weight: 600 !important;
   }
-  html[data-design="2"] #mainTabNav .nav-tab-off:hover {
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off:hover {
     background-color: var(--d2-bg-hover) !important;
     color: var(--d2-text-primary) !important;
-  }
-
-  html[data-design="2"] main.max-w-7xl,
-  html[data-design="2"] footer.max-w-7xl {
-    max-width: none !important;
-    width: calc(100% - 180px) !important;
-    margin-left: 180px !important;
-    margin-right: 0 !important;
-    padding-left: 28px !important;
-    padding-right: 28px !important;
-    transition:
-      margin-left 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      width 200ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  html[data-design="2"][data-d2-sidebar="collapsed"] main.max-w-7xl,
-  html[data-design="2"][data-d2-sidebar="collapsed"] footer.max-w-7xl {
-    width: 100% !important;
-    margin-left: 0 !important;
   }
 }
 
 @media (max-width: 1023px) {
-  html[data-design="2"] .nav-tabs-bar > button:not(:last-child)::after {
-    display: none !important;
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav {
+    background-color: var(--d2-bg-surface) !important;
+    border-right-color: var(--d2-border) !important;
   }
-  html[data-design="2"] .nav-tab-on {
-    background-color: transparent !important;
+  html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on {
+    background-color: var(--d2-bg-muted) !important;
     color: var(--d2-text-primary) !important;
-    border-bottom-color: var(--d2-text-primary) !important;
   }
+}
+
+/* デザイン2 × 上部バー（data-nav-layout="bar"）スキン */
+html[data-design="2"][data-nav-layout="bar"] #mainTabNav {
+  border-bottom: 1px solid var(--d2-border) !important;
+}
+html[data-design="2"][data-nav-layout="bar"] .nav-tabs-bar > button:not(:last-child)::after {
+  display: none !important;
+}
+html[data-design="2"][data-nav-layout="bar"] .nav-tab-on {
+  background-color: transparent !important;
+  color: var(--d2-text-primary) !important;
+  border-bottom-color: var(--d2-text-primary) !important;
+}
+html[data-design="2"][data-nav-layout="bar"] .nav-tab-off {
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"][data-nav-layout="bar"] .nav-tab-off:hover {
+  color: var(--d2-text-primary) !important;
+  background-color: var(--d2-bg-hover) !important;
+}
+
+/* デザイン2 × フロート式（data-nav-layout^="float"）スキン */
+html[data-design="2"][data-nav-layout^="float"] #mainTabNav {
+  border-radius: 6px !important;
+  background-color: var(--d2-bg-header) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--d2-border-strong) !important;
+  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.22) !important;
+}
+html[data-design="2"][data-nav-layout^="float"] .nav-tab-on,
+html[data-design="2"][data-nav-layout^="float"] .nav-tab-off {
+  border-bottom: none !important;
+  border-radius: 4px !important;
+  padding: 5.5px 10.5px !important;
+}
+html[data-design="2"][data-nav-layout^="float"] .nav-tab-on {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+}
+html[data-design="2"][data-nav-layout^="float"] .nav-tab-off {
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"][data-nav-layout^="float"] .nav-tab-off:hover {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
+}
+
+/* デザイン2 × 左下設定ボタン＆パネル無彩色統一 */
+html[data-design="2"] .nav-sidebar-edge-btn {
+  background-color: var(--d2-bg-surface);
+  border-color: var(--d2-border-strong);
+  color: var(--d2-text-secondary);
+  border-radius: 0 4px 4px 0;
+}
+html[data-design="2"] .ui-df-trigger-btn {
+  background-color: transparent !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text-secondary) !important;
+  border-radius: 4px !important;
+}
+html[data-design="2"] .ui-df-trigger-btn:hover,
+html[data-design="2"] .ui-df-trigger-btn.is-open {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] .ui-df-summary-chip {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+  border-radius: 3px !important;
+  font-family: var(--d2-mono-font);
+}
+html[data-design="2"] .ui-df-popover {
+  background-color: var(--d2-bg-surface) !important;
+  border-color: var(--d2-border-strong) !important;
+  border-radius: 8px !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] .ui-df-card-btn.is-active,
+html[data-design="2"] .ui-df-nav-card.is-active {
+  background-color: var(--d2-bg-muted) !important;
+  border-color: var(--d2-text-primary) !important;
+  color: var(--d2-text-primary) !important;
+  box-shadow: none !important;
+}
+html[data-design="2"] .ui-df-mini-btn.is-active {
+  background-color: var(--d2-bg-surface) !important;
+  color: var(--d2-text-primary) !important;
 }
 
 html[data-design="2"] #kpiToggleBtn {

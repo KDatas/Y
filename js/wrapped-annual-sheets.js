@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v270)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v271)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -411,7 +411,7 @@
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v270)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v271)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -5225,7 +5225,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v270)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v271)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -6379,11 +6379,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v270AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v271AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v270AnnualHooked = true;
+      wrapped.__v271AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -6454,12 +6454,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v270LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v271LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v270LinkCountNormHooked = true;
+      wrappedFn.__v271LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -6477,12 +6477,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v270LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v271LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v270LinkRawUnmasked = true;
+      wrappedRawFn.__v271LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -6541,7 +6541,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v270)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v271)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -7106,7 +7106,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v270)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v271)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -7117,7 +7117,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v270)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v271)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -7933,7 +7933,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v270)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v271)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -9427,7 +9427,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v270TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v271TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -9443,10 +9443,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v270TruncTracked = true;
+        wrappedShTrunc.__v271TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v270RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v271RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -9465,7 +9465,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v270RectTracked = true;
+        wrappedSharpRect.__v271RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -10369,7 +10369,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v270CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v271CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -10901,10 +10901,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v270CalHdrHooked = true;
+      proto.__v271CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v270CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v271CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -10953,7 +10953,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v270CalExportHooked = true;
+      cProto.__v271CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -11006,8 +11006,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v270PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v270PhraseObserved = true;
+      if (prevEl && !prevEl.__v271PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v271PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -11023,8 +11023,8 @@
       }
 
       const pgChk = domEl('calExpOptPageNum');
-      if (pgChk && !pgChk.__v270InitDone) {
-        pgChk.__v270InitDone = true;
+      if (pgChk && !pgChk.__v271InitDone) {
+        pgChk.__v271InitDone = true;
         try {
           const savedCal = localStorage.getItem(CAL_PAGENUM_STORAGE_KEY);
           const initFlag = (savedCal === '1' || savedCal === '0') ? (savedCal === '1') : !!state.showPageNum;
@@ -11049,8 +11049,8 @@
       };
 
       const pagesWrap = domEl('calExpPagesListWrap') || domEl('calExpImagePreviewWrap');
-      if (pagesWrap && !pagesWrap.__v270PagesObserved && typeof MutationObserver === 'function') {
-        pagesWrap.__v270PagesObserved = true;
+      if (pagesWrap && !pagesWrap.__v271PagesObserved && typeof MutationObserver === 'function') {
+        pagesWrap.__v271PagesObserved = true;
         const pagesObs = new MutationObserver(() => {
           schedulePreviewCalPageNumbersSync();
         });
@@ -11077,7 +11077,7 @@
         schedulePreviewCalPageNumbersSync();
       };
 
-      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v270PageNumReset) {
+      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v271PageNumReset) {
         const origResetPrefs = window.resetCalExportPreferences;
         const wrappedResetPrefs = function () {
           state.showPageNum = false;
@@ -11090,12 +11090,12 @@
           schedulePreviewCalPageNumbersSync();
           return res;
         };
-        wrappedResetPrefs.__v270PageNumReset = true;
+        wrappedResetPrefs.__v271PageNumReset = true;
         window.resetCalExportPreferences = wrappedResetPrefs;
       }
 
       ['downloadCalExportPdf', 'downloadCalExportPng', 'downloadCalExportJpg', 'copyCalExportImage'].forEach(expFnName => {
-        if (typeof window[expFnName] === 'function' && !window[expFnName].__v270BatchPageTracked) {
+        if (typeof window[expFnName] === 'function' && !window[expFnName].__v271BatchPageTracked) {
           const origExp = window[expFnName];
           const wrappedExp = async function () {
             const liveTotal = syncAllPreviewCalCanvasesPageNumbers();
@@ -11110,14 +11110,14 @@
               _calBatchExportSeq = 0;
             }
           };
-          wrappedExp.__v270BatchPageTracked = true;
+          wrappedExp.__v271BatchPageTracked = true;
           window[expFnName] = wrappedExp;
         }
       });
 
       schedulePreviewCalPageNumbersSync();
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v270PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v271PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -11135,13 +11135,13 @@
             }
           }
         };
-        wrappedCopyPhrase.__v270PhraseSynced = true;
+        wrappedCopyPhrase.__v271PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v270)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v271)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -11240,15 +11240,152 @@
       }
     }
 
+    const UI_NAV_LAYOUT_STORAGE_KEY = 'yukimi_ui_nav_layout_v1';
+    const UI_LAYOUT_WIDTH_STORAGE_KEY = 'yukimi_ui_layout_width_v1';
+    const UI_STICKY_HDR_STORAGE_KEY = 'yukimi_ui_sticky_header_v1';
+    const UI_SB_AUTOCLOSE_STORAGE_KEY = 'yukimi_ui_sidebar_autoclose_v1';
+    const D2_SIDEBAR_STORAGE_KEY = 'yukimi_d2_sidebar_collapsed_v1';
+
+    function getSavedNavLayoutPref() {
+      try {
+        const v = localStorage.getItem(UI_NAV_LAYOUT_STORAGE_KEY);
+        if (v === 'bar' || v === 'sidebar' || v === 'float' || v === 'float-bottom' || v === 'auto') return v;
+      } catch (e) {}
+      return 'auto';
+    }
+
+    function resolveEffectiveNavLayoutForMode(dMode, navPrefOpt) {
+      const pref = navPrefOpt || getSavedNavLayoutPref();
+      if (pref === 'bar' || pref === 'sidebar' || pref === 'float' || pref === 'float-bottom') return pref;
+      return dMode === '2' ? 'sidebar' : (dMode === '3' ? 'float' : 'bar');
+    }
+
+    function getActiveEffectiveNavLayout() {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      const cur = root ? root.getAttribute('data-nav-layout') : '';
+      if (cur === 'bar' || cur === 'sidebar' || cur === 'float' || cur === 'float-bottom') return cur;
+      return resolveEffectiveNavLayoutForMode(getActiveDesignMode());
+    }
+
+    function updateStickyHeaderHeightCssVar() {
+      if (typeof document === 'undefined' || !document.documentElement) return;
+      const hdr = document.querySelector('header.hero-gradient');
+      if (!hdr) return;
+      const h = Math.max(44, Math.round(hdr.getBoundingClientRect().height));
+      document.documentElement.style.setProperty('--ui-sticky-hdr-h', `${h}px`);
+    }
+
+    function resizeAllActiveChartInstances() {
+      const insts = (typeof chartInstances === 'object' && chartInstances) ? Object.values(chartInstances) : [];
+      insts.forEach(ch => {
+        if (ch && typeof ch.resize === 'function') {
+          try { ch.resize(); ch.update('none'); } catch (e) {}
+        }
+      });
+    }
+
+    function scheduleChartsLayoutResize() {
+      updateStickyHeaderHeightCssVar();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          updateStickyHeaderHeightCssVar();
+          resizeAllActiveChartInstances();
+        });
+      }
+      setTimeout(() => {
+        updateStickyHeaderHeightCssVar();
+        resizeAllActiveChartInstances();
+      }, 225);
+    }
+
     function syncDesignModeSwitchButtonsUI() {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
       const mode = getActiveDesignMode();
+      const navPref = getSavedNavLayoutPref();
+      const effNav = getActiveEffectiveNavLayout();
+      const widthPref = (root && root.getAttribute('data-layout-width')) || 'auto';
+      const stickyPref = (root && root.getAttribute('data-sticky-header')) || 'auto';
+      const sbAutoClose = (root && root.getAttribute('data-sidebar-autoclose')) === '1';
+      const isDk = typeof isDarkMode === 'function' ? isDarkMode() : isCurrentThemeDark();
+      const kpiSec = domEl('kpiSection');
+      const kpiVisible = !(kpiSec && kpiSec.classList.contains('hidden'));
+
       ['1', '2', '3'].forEach(m => {
         const bMain = domEl(`designModeBtn-${m}`);
         if (bMain) {
           bMain.classList.toggle('is-active', m === mode);
           bMain.setAttribute('aria-pressed', m === mode ? 'true' : 'false');
         }
+        const bCard = domEl(`dfDesignBtn-${m}`);
+        if (bCard) {
+          bCard.classList.toggle('is-active', m === mode);
+          bCard.setAttribute('aria-pressed', m === mode ? 'true' : 'false');
+        }
       });
+
+      const isFloatAny = effNav === 'float' || effNav === 'float-bottom';
+      [
+        ['bar', effNav === 'bar'],
+        ['sidebar', effNav === 'sidebar'],
+        ['float', isFloatAny]
+      ].forEach(([key, active]) => {
+        const btn = domEl(`dfNavBtn-${key}`);
+        if (btn) {
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+      });
+
+      const sbSub = domEl('dfSidebarSubOpts');
+      if (sbSub) sbSub.classList.toggle('hidden', effNav !== 'sidebar');
+      const flSub = domEl('dfFloatSubOpts');
+      if (flSub) flSub.classList.toggle('hidden', !isFloatAny);
+
+      const sbAuto0 = domEl('dfSbAutoBtn-0');
+      const sbAuto1 = domEl('dfSbAutoBtn-1');
+      if (sbAuto0) sbAuto0.classList.toggle('is-active', !sbAutoClose);
+      if (sbAuto1) sbAuto1.classList.toggle('is-active', sbAutoClose);
+
+      const flTop = domEl('dfFloatPosBtn-top');
+      const flBot = domEl('dfFloatPosBtn-bottom');
+      if (flTop) flTop.classList.toggle('is-active', effNav !== 'float-bottom');
+      if (flBot) flBot.classList.toggle('is-active', effNav === 'float-bottom');
+
+      ['auto', 'standard', 'wide', 'full'].forEach(w => {
+        const b = domEl(`dfWidthBtn-${w}`);
+        if (b) b.classList.toggle('is-active', w === widthPref);
+      });
+
+      const kpiShowBtn = domEl('dfKpiVisBtn-show');
+      const kpiHideBtn = domEl('dfKpiVisBtn-hide');
+      if (kpiShowBtn) kpiShowBtn.classList.toggle('is-active', kpiVisible);
+      if (kpiHideBtn) kpiHideBtn.classList.toggle('is-active', !kpiVisible);
+
+      const stAutoBtn = domEl('dfStickyHdrBtn-auto');
+      const stOnBtn = domEl('dfStickyHdrBtn-on');
+      if (stAutoBtn) stAutoBtn.classList.toggle('is-active', stickyPref !== 'on');
+      if (stOnBtn) stOnBtn.classList.toggle('is-active', stickyPref === 'on');
+
+      const thLightBtn = domEl('dfThemeBtn-light');
+      const thDarkBtn = domEl('dfThemeBtn-dark');
+      if (thLightBtn) thLightBtn.classList.toggle('is-active', !isDk);
+      if (thDarkBtn) thDarkBtn.classList.toggle('is-active', isDk);
+
+      const lockLbl = domEl('dfNavLockStatus');
+      if (lockLbl) {
+        lockLbl.textContent = navPref === 'auto' ? 'デザイン連動中' : '全デザイン共通で固定中';
+      }
+
+      const sumBadge = domEl('uiDesignFuncSummaryBadge');
+      if (sumBadge) {
+        const navLabelMap = {
+          bar: '上部バー',
+          sidebar: '横から出る',
+          float: 'フロート',
+          'float-bottom': '下部フロート'
+        };
+        sumBadge.textContent = navLabelMap[effNav] || '上部バー';
+      }
     }
 
     function syncChartJsAxesForDesignMode() {
@@ -11307,8 +11444,15 @@
     window.setUiDesignMode = function (nextMode) {
       const s = String(nextMode);
       const m = (s === '3' || s === '2') ? s : '1';
-      if (typeof document !== 'undefined' && document.documentElement) {
-        document.documentElement.setAttribute('data-design', m);
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (root) {
+        root.setAttribute('data-design', m);
+        // ユーザーが明示的にタブ方式を選んでいない場合(auto)のみデザイン標準のナビ方式へ切り替え、選択済みの場合はどのデザインでもそのタブ方式を維持
+        const nextEffNav = resolveEffectiveNavLayoutForMode(m);
+        root.setAttribute('data-nav-layout', nextEffNav);
+        if (nextEffNav !== 'sidebar') {
+          root.setAttribute('data-mobile-drawer', 'closed');
+        }
       }
       try {
         localStorage.setItem(UI_DESIGN_STORAGE_KEY, m);
@@ -11322,21 +11466,11 @@
       syncChartJsAxesForDesignMode();
       syncAnnualToolbarUI();
 
-      // Web本体のアクティブグラフも新しい描画タッチ（直角スリット／縦グラデーション・面塗り／新フォント）＆新横幅で即座に再描画
       if (typeof window.renderAll === 'function' && typeof appData === 'object' && appData && Array.isArray(appData.streams) && appData.streams.length > 0) {
         try { window.renderAll(); } catch (e) {}
       }
       syncChartJsAxesForDesignMode();
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => {
-          const insts = (typeof chartInstances === 'object' && chartInstances) ? Object.values(chartInstances) : [];
-          insts.forEach(ch => {
-            if (ch && typeof ch.resize === 'function') {
-              try { ch.resize(); ch.update('none'); } catch (e) {}
-            }
-          });
-        });
-      }
+      scheduleChartsLayoutResize();
 
       const wrModal = domEl('wrappedModal');
       if (wrModal && !wrModal.classList.contains('hidden')) {
@@ -11350,34 +11484,177 @@
       }
     };
 
-    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v270DesignThemeHooked) {
-      const origToggleThemeD2 = window.toggleThemeMode;
-      const wrappedToggleThemeD2 = function () {
-        const res = origToggleThemeD2.apply(this, arguments);
-        try { syncChartJsAxesForDesignMode(); } catch (e) {}
-        return res;
-      };
-      wrappedToggleThemeD2.__v270DesignThemeHooked = true;
-      window.toggleThemeMode = wrappedToggleThemeD2;
-    }
+    window.setUiNavLayout = function (nextNav) {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (!root) return;
+      const valid = (nextNav === 'bar' || nextNav === 'sidebar' || nextNav === 'float' || nextNav === 'float-bottom')
+        ? nextNav
+        : 'auto';
+      try {
+        localStorage.setItem(UI_NAV_LAYOUT_STORAGE_KEY, valid);
+      } catch (e) {}
+      const eff = resolveEffectiveNavLayoutForMode(getActiveDesignMode(), valid);
+      root.setAttribute('data-nav-layout', eff);
 
-    applyCalExportPaletteForDesignMode(getActiveDesignMode());
-    syncDesignModeSwitchButtonsUI();
-
-    const D2_SIDEBAR_STORAGE_KEY = 'yukimi_d2_sidebar_collapsed_v1';
-
-    function resizeAllActiveChartInstances() {
-      const insts = (typeof chartInstances === 'object' && chartInstances) ? Object.values(chartInstances) : [];
-      insts.forEach(ch => {
-        if (ch && typeof ch.resize === 'function') {
-          try { ch.resize(); ch.update('none'); } catch (e) {}
+      if (eff === 'sidebar') {
+        // 横から出る式を選択した際、閉じっぱなしで迷わないようPCでは展開状態にする
+        if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+          root.setAttribute('data-d2-sidebar', 'open');
+          try { localStorage.removeItem(D2_SIDEBAR_STORAGE_KEY); } catch (e) {}
         }
-      });
+      } else {
+        root.setAttribute('data-mobile-drawer', 'closed');
+      }
+      syncDesignModeSwitchButtonsUI();
+      scheduleChartsLayoutResize();
+      positionUiDesignFuncPopover();
+    };
+
+    window.setUiSidebarAutoClose = function (flag) {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (!root) return;
+      const on = !!flag;
+      root.setAttribute('data-sidebar-autoclose', on ? '1' : '0');
+      try {
+        if (on) localStorage.setItem(UI_SB_AUTOCLOSE_STORAGE_KEY, '1');
+        else localStorage.removeItem(UI_SB_AUTOCLOSE_STORAGE_KEY);
+      } catch (e) {}
+      syncDesignModeSwitchButtonsUI();
+    };
+
+    window.setUiLayoutWidth = function (wMode) {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (!root) return;
+      const valid = (wMode === 'standard' || wMode === 'wide' || wMode === 'full') ? wMode : 'auto';
+      root.setAttribute('data-layout-width', valid);
+      try {
+        localStorage.setItem(UI_LAYOUT_WIDTH_STORAGE_KEY, valid);
+      } catch (e) {}
+      syncDesignModeSwitchButtonsUI();
+      scheduleChartsLayoutResize();
+    };
+
+    window.setUiStickyHeader = function (stMode) {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (!root) return;
+      const valid = stMode === 'on' ? 'on' : 'auto';
+      root.setAttribute('data-sticky-header', valid);
+      try {
+        localStorage.setItem(UI_STICKY_HDR_STORAGE_KEY, valid);
+      } catch (e) {}
+      syncDesignModeSwitchButtonsUI();
+      scheduleChartsLayoutResize();
+    };
+
+    window.setUiThemeExplicit = function (targetTheme) {
+      const wantDark = targetTheme === 'dark';
+      const curDark = typeof isDarkMode === 'function' ? isDarkMode() : isCurrentThemeDark();
+      if (wantDark !== curDark && typeof window.toggleThemeMode === 'function') {
+        window.toggleThemeMode();
+      }
+      syncDesignModeSwitchButtonsUI();
+    };
+
+    window.setUiKpiVisible = function (wantVisible) {
+      const sec = domEl('kpiSection');
+      if (!sec) return;
+      const curVisible = !sec.classList.contains('hidden');
+      if (Boolean(wantVisible) !== curVisible && typeof window.toggleKpiSection === 'function') {
+        window.toggleKpiSection();
+      }
+      syncDesignModeSwitchButtonsUI();
+    };
+
+    window.resetUiDesignAndFuncSettings = function () {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      try {
+        localStorage.removeItem(UI_NAV_LAYOUT_STORAGE_KEY);
+        localStorage.removeItem(UI_LAYOUT_WIDTH_STORAGE_KEY);
+        localStorage.removeItem(UI_STICKY_HDR_STORAGE_KEY);
+        localStorage.removeItem(UI_SB_AUTOCLOSE_STORAGE_KEY);
+        localStorage.removeItem(D2_SIDEBAR_STORAGE_KEY);
+      } catch (e) {}
+      if (root) {
+        root.setAttribute('data-layout-width', 'auto');
+        root.setAttribute('data-sticky-header', 'auto');
+        root.setAttribute('data-sidebar-autoclose', '0');
+        root.setAttribute('data-d2-sidebar', 'open');
+        root.setAttribute('data-mobile-drawer', 'closed');
+      }
+      window.setUiKpiVisible(true);
+      window.setUiDesignMode('1');
+      positionUiDesignFuncPopover();
+    };
+
+    function positionUiDesignFuncPopover() {
+      const pop = domEl('uiDesignFuncPopover');
+      const btn = domEl('uiDesignFuncBtn');
+      if (!pop || pop.classList.contains('hidden')) return;
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+      if (btn) {
+        const rect = btn.getBoundingClientRect();
+        const inView = rect.top < vh - 8 && rect.bottom > 8 && rect.width > 0;
+        if (inView) {
+          const popW = pop.offsetWidth || 360;
+          const leftPx = Math.max(12, Math.min(rect.left, vw - popW - 12));
+          const botPx = Math.max(12, Math.min(vh - 16, Math.round(vh - rect.top + 8)));
+          pop.style.left = `${Math.round(leftPx)}px`;
+          pop.style.bottom = `${botPx}px`;
+          return;
+        }
+      }
+      pop.style.left = '16px';
+      pop.style.bottom = '16px';
     }
+
+    window.toggleUiDesignFuncPopover = function (evOrForce) {
+      if (evOrForce && typeof evOrForce === 'object' && typeof evOrForce.stopPropagation === 'function') {
+        evOrForce.stopPropagation();
+      }
+      const pop = domEl('uiDesignFuncPopover');
+      const btn = domEl('uiDesignFuncBtn');
+      if (!pop) return;
+      const curOpen = !pop.classList.contains('hidden');
+      const nextOpen = typeof evOrForce === 'boolean' ? evOrForce : !curOpen;
+      pop.classList.toggle('hidden', !nextOpen);
+      if (btn) {
+        btn.classList.toggle('is-open', nextOpen);
+        btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      }
+      if (nextOpen) {
+        domEl('guidePopover')?.classList.add('hidden');
+        syncDesignModeSwitchButtonsUI();
+        positionUiDesignFuncPopover();
+      }
+    };
+
+    if (typeof window.toggleGuidePopover !== 'function') {
+      window.toggleGuidePopover = function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        const gp = domEl('guidePopover');
+        if (!gp) return;
+        const willOpen = gp.classList.contains('hidden');
+        if (willOpen) window.toggleUiDesignFuncPopover(false);
+        gp.classList.toggle('hidden');
+      };
+    }
+
+    window.closeMobileNavDrawer = function () {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (root) root.setAttribute('data-mobile-drawer', 'closed');
+    };
 
     window.toggleD2Sidebar = function (forceCollapse) {
       const root = typeof document !== 'undefined' ? document.documentElement : null;
       if (!root) return;
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth < 1024;
+      if (isNarrow && getActiveEffectiveNavLayout() === 'sidebar') {
+        const curOpen = root.getAttribute('data-mobile-drawer') === 'open';
+        const nextOpen = typeof forceCollapse === 'boolean' ? !forceCollapse : !curOpen;
+        root.setAttribute('data-mobile-drawer', nextOpen ? 'open' : 'closed');
+        return;
+      }
       const curCollapsed = root.getAttribute('data-d2-sidebar') === 'collapsed';
       const nextCollapsed = typeof forceCollapse === 'boolean' ? forceCollapse : !curCollapsed;
       root.setAttribute('data-d2-sidebar', nextCollapsed ? 'collapsed' : 'open');
@@ -11385,11 +11662,25 @@
         if (nextCollapsed) localStorage.setItem(D2_SIDEBAR_STORAGE_KEY, '1');
         else localStorage.removeItem(D2_SIDEBAR_STORAGE_KEY);
       } catch (e) {}
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(resizeAllActiveChartInstances);
-      }
-      setTimeout(resizeAllActiveChartInstances, 215);
+      scheduleChartsLayoutResize();
     };
+
+    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v271DesignThemeHooked) {
+      const origToggleThemeD2 = window.toggleThemeMode;
+      const wrappedToggleThemeD2 = function () {
+        const res = origToggleThemeD2.apply(this, arguments);
+        try {
+          syncChartJsAxesForDesignMode();
+          syncDesignModeSwitchButtonsUI();
+        } catch (e) {}
+        return res;
+      };
+      wrappedToggleThemeD2.__v271DesignThemeHooked = true;
+      window.toggleThemeMode = wrappedToggleThemeD2;
+    }
+
+    applyCalExportPaletteForDesignMode(getActiveDesignMode());
+    syncDesignModeSwitchButtonsUI();
 
     let _calTodayFlashTimer = null;
     let _calTodayFlashUntil = 0;
@@ -11453,43 +11744,68 @@
         const c = domEl(id);
         if (c) c.textContent = chevTxt;
       });
+      syncDesignModeSwitchButtonsUI();
     }
 
     function installSidebarAndKpiHighlightEnhancements() {
+      updateStickyHeaderHeightCssVar();
+      const hdrEl = typeof document !== 'undefined' ? document.querySelector('header.hero-gradient') : null;
+      if (hdrEl && !hdrEl.__v271HdrResizeObserved && typeof ResizeObserver === 'function') {
+        hdrEl.__v271HdrResizeObserved = true;
+        const ro = new ResizeObserver(() => updateStickyHeaderHeightCssVar());
+        ro.observe(hdrEl);
+      }
+
+      const tabNav = domEl('mainTabNav');
+      if (tabNav && !tabNav.__v271NavClickBound) {
+        tabNav.__v271NavClickBound = true;
+        tabNav.addEventListener('click', (ev) => {
+          const tabBtn = ev.target && ev.target.closest ? ev.target.closest('button[id^="tabBtn-"]') : null;
+          if (!tabBtn) return;
+          if (getActiveEffectiveNavLayout() !== 'sidebar') return;
+          const root = document.documentElement;
+          if (window.innerWidth < 1024) {
+            root.setAttribute('data-mobile-drawer', 'closed');
+          } else if (root.getAttribute('data-sidebar-autoclose') === '1') {
+            window.toggleD2Sidebar(true);
+          }
+        });
+      }
+
       const sec = domEl('kpiSection');
-      if (sec && !sec.__v270KpiObserved && typeof MutationObserver === 'function') {
-        sec.__v270KpiObserved = true;
+      if (sec && !sec.__v271KpiObserved && typeof MutationObserver === 'function') {
+        sec.__v271KpiObserved = true;
         const obs = new MutationObserver(() => {
           syncKpiToggleButtonsState();
         });
         obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
       }
 
-      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v270KpiHooked) {
+      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v271KpiHooked) {
         const origToggleKpi = window.toggleKpiSection;
         const wrappedToggleKpi = function () {
           const res = origToggleKpi.apply(this, arguments);
           syncKpiToggleButtonsState();
           return res;
         };
-        wrappedToggleKpi.__v270KpiHooked = true;
+        wrappedToggleKpi.__v271KpiHooked = true;
         window.toggleKpiSection = wrappedToggleKpi;
       }
 
-      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v270TempTodayHooked) {
+      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v271TempTodayHooked) {
         const origGoToday = window.autoCalGoToToday;
         const wrappedGoToday = function () {
           const res = origGoToday.apply(this, arguments);
           triggerCalendarTodayJumpAndTempFlash();
           return res;
         };
-        wrappedGoToday.__v270TempTodayHooked = true;
+        wrappedGoToday.__v271TempTodayHooked = true;
         window.autoCalGoToToday = wrappedGoToday;
       }
 
       const calBody = domEl('autoCalBodyContainer') || domEl('tab-calendar');
-      if (calBody && !calBody.__v270CalTodayObserved && typeof MutationObserver === 'function') {
-        calBody.__v270CalTodayObserved = true;
+      if (calBody && !calBody.__v271CalTodayObserved && typeof MutationObserver === 'function') {
+        calBody.__v271CalTodayObserved = true;
         const calObs = new MutationObserver(() => {
           if (_calTodayFlashUntil > Date.now()) {
             const activeEl = calBody.querySelector('.cal-today-flash-active');
@@ -11499,11 +11815,37 @@
         calObs.observe(calBody, { childList: true, subtree: true });
       }
 
-      if (typeof document !== 'undefined' && !document.__v270D2SidebarKeyBound) {
-        document.__v270D2SidebarKeyBound = true;
+      if (typeof document !== 'undefined' && !document.__v271D2SidebarKeyBound) {
+        document.__v271D2SidebarKeyBound = true;
+        document.addEventListener('click', (ev) => {
+          const pop = domEl('uiDesignFuncPopover');
+          if (pop && !pop.classList.contains('hidden')) {
+            const wrap = domEl('uiDesignFuncWrap');
+            if (!wrap || !wrap.contains(ev.target)) {
+              window.toggleUiDesignFuncPopover(false);
+            }
+          }
+        });
+        window.addEventListener('resize', () => {
+          updateStickyHeaderHeightCssVar();
+          positionUiDesignFuncPopover();
+        });
         document.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Escape') {
+            const pop = domEl('uiDesignFuncPopover');
+            if (pop && !pop.classList.contains('hidden')) {
+              ev.preventDefault();
+              window.toggleUiDesignFuncPopover(false);
+              return;
+            }
+            if (document.documentElement.getAttribute('data-mobile-drawer') === 'open') {
+              ev.preventDefault();
+              window.closeMobileNavDrawer();
+              return;
+            }
+          }
           if (ev.key !== '[' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-          if (getActiveDesignMode() !== '2') return;
+          if (getActiveEffectiveNavLayout() !== 'sidebar') return;
           const t = ev.target;
           if (t && (/^(?:INPUT|TEXTAREA|SELECT)$/i.test(t.tagName) || t.isContentEditable)) return;
           if (!domEl('wrappedModal')?.classList.contains('hidden')) return;
@@ -11518,12 +11860,17 @@
     }
 
     const initDesign2BootSync = () => {
+      const root = typeof document !== 'undefined' ? document.documentElement : null;
+      if (root) {
+        root.setAttribute('data-nav-layout', resolveEffectiveNavLayoutForMode(getActiveDesignMode()));
+      }
       applyCalExportPaletteForDesignMode(getActiveDesignMode());
       syncDesignModeSwitchButtonsUI();
       syncChartJsAxesForDesignMode();
       installSidebarAndKpiHighlightEnhancements();
       if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => {
+          updateStickyHeaderHeightCssVar();
           syncChartJsAxesForDesignMode();
           const wrModal = domEl('wrappedModal');
           if (wrModal && !wrModal.classList.contains('hidden') && state.topPage !== 'schedule') {

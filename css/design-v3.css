@@ -87,10 +87,19 @@ html[data-design="3"] :focus-visible {
 }
 
 /* 2. ワイド1440px誌面 ＋ エディトリアルヒーローヘッダー ＆ ジュエルCTA (cta.gallery) */
-html[data-design="3"] header.hero-gradient > div,
-html[data-design="3"] main.max-w-7xl,
-html[data-design="3"] footer.max-w-7xl {
+html[data-design="3"][data-layout-width="auto"] header.hero-gradient > div,
+html[data-design="3"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) main.max-w-7xl,
+html[data-design="3"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) footer.max-w-7xl {
   max-width: 90rem !important;
+}
+html[data-design="3"][data-nav-layout="sidebar"] header.hero-gradient,
+html[data-design="3"][data-sticky-header="on"] header.hero-gradient {
+  background-color: var(--d3-bg-dock) !important;
+  backdrop-filter: blur(20px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(155%) !important;
+  border-bottom: 1px solid var(--d3-border) !important;
+  padding-top: 0.65rem !important;
+  padding-bottom: 0.65rem !important;
 }
 
 html[data-design="3"] header.hero-gradient {
@@ -263,16 +272,8 @@ html[data-design="3"] #kpiShortVideos {
   letter-spacing: -0.03em !important;
 }
 
-/* 4. 中央フローティング・スペキュラグラスドック (theinternetdesigns.com × neaticons.com) */
-html[data-design="3"] #mainTabNav {
-  position: sticky;
-  top: 10px;
-  z-index: 38;
-  width: fit-content;
-  max-width: 100%;
-  margin-top: 12px !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
+/* 4. デザイン3 × 全ナビ方式（フロート式 ／ 横から出る式 ／ 上部バー）サテングラス統一 */
+html[data-design="3"][data-nav-layout^="float"] #mainTabNav {
   padding: 5px 8px !important;
   border-radius: 9999px;
   border-bottom: none !important;
@@ -284,17 +285,30 @@ html[data-design="3"] #mainTabNav {
     0 14px 34px -10px rgba(88, 56, 168, 0.22),
     0 0 0 1px var(--d3-border-strong);
 }
-html[data-design="3"].dark #mainTabNav {
+html[data-design="3"].dark[data-nav-layout^="float"] #mainTabNav {
   box-shadow:
     inset 0 1px 0 var(--d3-specular-top),
     0 18px 40px -10px rgba(0, 0, 0, 0.68),
     0 0 0 1px var(--d3-border-strong);
 }
-@media (max-width: 767px) {
-  html[data-design="3"] #mainTabNav {
-    width: 100%;
-    border-radius: 18px;
-  }
+
+html[data-design="3"][data-nav-layout="bar"] #mainTabNav {
+  padding: 4px 2px 8px !important;
+  border-bottom: 1px solid var(--d3-border) !important;
+  background: transparent !important;
+}
+
+html[data-design="3"][data-nav-layout="sidebar"] #mainTabNav {
+  background-color: var(--d3-bg-dock) !important;
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-right: 1px solid var(--d3-border-strong) !important;
+}
+html[data-design="3"][data-nav-layout="sidebar"] .d2-hdr-sidebar-btn {
+  border-radius: 9999px !important;
+  background-color: var(--d3-bg-dock) !important;
+  border-color: var(--d3-border) !important;
+  color: var(--d3-text-primary) !important;
 }
 
 html[data-design="3"] .nav-tabs-bar {
@@ -308,6 +322,11 @@ html[data-design="3"] .nav-tab-off {
   border-bottom: none !important;
   border-radius: 9999px !important;
   padding: 6.5px 12.5px !important;
+}
+html[data-design="3"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on,
+html[data-design="3"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
+  border-radius: 9999px !important;
+  padding: 7.5px 12px !important;
 }
 html[data-design="3"] .nav-tab-on {
   background-image: var(--d3-accent-grad) !important;
@@ -337,6 +356,22 @@ html[data-design="3"] #kpiToggleBtn {
 html[data-design="3"] #kpiToggleBtn:hover {
   background-color: var(--d3-bg-surface-strong) !important;
   color: var(--d3-text-primary) !important;
+}
+
+html[data-design="3"] .ui-df-trigger-btn {
+  border-radius: 9999px !important;
+  background-color: var(--d3-bg-dock) !important;
+  border-color: var(--d3-border) !important;
+  color: var(--d3-text-secondary) !important;
+  box-shadow: inset 0 1px 0 var(--d3-specular-top) !important;
+}
+html[data-design="3"] .ui-df-summary-chip {
+  border-radius: 9999px !important;
+}
+html[data-design="3"] .ui-df-popover {
+  border-radius: 20px !important;
+  background-color: var(--d3-bg-surface-strong) !important;
+  border-color: var(--d3-border-strong) !important;
 }
 
 /* 5. ソフトグラス Bento トーン帯セクション区分（グラフ幅縮小ゼロ！） */
