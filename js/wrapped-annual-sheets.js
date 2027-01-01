@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v254)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v256)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -411,7 +411,7 @@
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v254)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v256)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -4921,7 +4921,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v254)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v256)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -6048,11 +6048,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v254AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v256AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v254AnnualHooked = true;
+      wrapped.__v256AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -6210,7 +6210,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v254)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v256)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -6401,6 +6401,97 @@
     }
   }
 
+  let _inOvCudDomSync = false;
+
+  function getActiveVisibleOvComparisonYearsSet() {
+    const vis = new Set();
+    const ovIds = ['chartOvStreams', 'chartOvHours', 'chartOvSinging', 'chartOvEvents', 'chartOvFull', 'chartOvShort'];
+    if (typeof Chart !== 'undefined' && typeof Chart.getChart === 'function') {
+      ovIds.forEach(cid => {
+        const ch = Chart.getChart(cid);
+        if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return;
+        ch.data.datasets.forEach((ds, idx) => {
+          if (!ds || ds.type !== 'line') return;
+          const m = String(ds.label || '').match(/(20\d{2})/);
+          if (!m) return;
+          const shown = typeof ch.isDatasetVisible === 'function' ? ch.isDatasetVisible(idx) : !ds.hidden;
+          if (shown) vis.add(Number(m[1]));
+        });
+      });
+    }
+    return vis;
+  }
+
+  function syncOverviewCudPillsAndBadgesDOM() {
+    if (_inOvCudDomSync || typeof window.__getComparisonYearVisualStyle !== 'function') return;
+    _inOvCudDomSync = true;
+    try {
+      const dk = typeof isDarkMode === 'function' ? isDarkMode() : isCurrentThemeDark();
+      const visYears = getActiveVisibleOvComparisonYearsSet();
+
+      // 1) 上部「比較年」ピル（#ovYearBatchPills）のカラードット＆幾何学マーカー＆ON/OFFコントラストを同期
+      const pillsWrap = domEl('ovYearBatchPills');
+      if (pillsWrap) {
+        Array.from(pillsWrap.querySelectorAll('.ov-year-pill, button')).forEach(btn => {
+          const m = String(btn.textContent || btn.getAttribute('data-year') || '').match(/(20\d{2})/);
+          if (!m) return;
+          const yr = Number(m[1]);
+          const cud = window.__getComparisonYearVisualStyle(yr, dk);
+          const isOn = visYears.has(yr);
+
+          btn.innerHTML = `<span class="ov-year-mark" style="color:${isOn ? cud.hex : (dk ? '#64748b' : '#94a3b8')}">${cud.glyph}</span><span>${yr}年</span>`;
+          if (isOn) {
+            btn.style.borderColor = hexToRgbaSafe(cud.hex, dk ? 0.62 : 0.52);
+            btn.style.backgroundColor = hexToRgbaSafe(cud.hex, dk ? 0.16 : 0.09);
+            btn.style.color = dk ? '#f8fafc' : '#0f172a';
+            btn.style.opacity = '1';
+          } else {
+            btn.style.borderColor = dk ? 'rgba(148, 163, 184, 0.18)' : 'rgba(148, 163, 184, 0.28)';
+            btn.style.backgroundColor = 'transparent';
+            btn.style.color = dk ? '#94a3b8' : '#64748b';
+            btn.style.opacity = '0.74';
+          }
+        });
+      }
+
+      // 2) 各グラフ右上の比較年統計チップ（.ov-line-stat-chip）に点線＋幾何学マーカー（┈┈◆ 等）とCUDカラー枠を同期
+      ['ovStreamsLineStats', 'ovHoursLineStats', 'ovSingingLineStats', 'ovEventsLineStats', 'ovFullLineStats', 'ovShortLineStats'].forEach(wrapId => {
+        const wEl = domEl(wrapId);
+        if (!wEl) return;
+        Array.from(wEl.querySelectorAll('.ov-line-stat-chip')).forEach(chip => {
+          const rawTxt = (chip.textContent || '').replace(/^[┈\-─・●▲■◆◎◇\s]+/, '').trim();
+          const m = rawTxt.match(/(20\d{2})/);
+          if (!m) return;
+          const yr = Number(m[1]);
+          const cud = window.__getComparisonYearVisualStyle(yr, dk);
+          chip.innerHTML = `<span class="ov-chip-dash-mark" style="color:${cud.hex}">┈┈${cud.glyph}</span><span>${escapeHtml(rawTxt)}</span>`;
+          chip.style.borderColor = hexToRgbaSafe(cud.hex, dk ? 0.45 : 0.38);
+          chip.style.backgroundColor = hexToRgbaSafe(cud.hex, dk ? 0.13 : 0.07);
+          chip.style.color = dk ? '#f1f5f9' : '#1e293b';
+          chip.style.borderWidth = '1px';
+          chip.style.borderStyle = 'solid';
+        });
+      });
+
+      // 3) 6つの月別グラフ右上バッジ（#ov*Badge）の年表記プレフィックスを反復統一
+      const refStreamsBadge = (domEl('ovStreamsBadge')?.textContent || '').trim();
+      const leadYearMatch = refStreamsBadge.match(/^((?:\[[^\]]+\]\s*)?20\d{2}年\s+)/);
+      if (leadYearMatch) {
+        const wantLead = leadYearMatch[1];
+        ['ovHoursBadge', 'ovSingingBadge', 'ovEventsBadge', 'ovFullBadge', 'ovShortBadge'].forEach(bid => {
+          const bEl = domEl(bid);
+          if (!bEl) return;
+          const t = (bEl.textContent || '').trim();
+          if (t && /^合計[：:]/.test(t)) {
+            bEl.textContent = `${wantLead}${t}`;
+          }
+        });
+      }
+    } finally {
+      _inOvCudDomSync = false;
+    }
+  }
+
   function syncCanonicalHoursDomBadges() {
     if (typeof appData !== 'object' || !appData || !Array.isArray(appData.streams) || !appData.streams.length) return;
     const years = resolveSelectedYearsArrayForMainView();
@@ -6442,8 +6533,12 @@
     if (ovBadgeEl && (ovBadgeEl.textContent || '').trim()) {
       const curOv = ovBadgeEl.textContent || '';
       if (/合計/.test(curOv) && /月平均/.test(curOv) && !/累計/.test(curOv)) {
-        const prefixMatch = curOv.match(/^(\[[^\]]+\]\s*)/);
-        const pref = prefixMatch ? prefixMatch[1] : '';
+        const streamsRefTxt = (domEl('ovStreamsBadge')?.textContent || '').trim();
+        const refPrefMatch = streamsRefTxt.match(/^(.*?)(?=合計[：:])/);
+        const selfPrefMatch = curOv.match(/^(.*?)(?=合計[：:])/);
+        const pref = (refPrefMatch && refPrefMatch[1])
+          ? refPrefMatch[1]
+          : ((selfPrefMatch && selfPrefMatch[1]) ? selfPrefMatch[1] : (years.length === 1 ? `${years[0]}年 ` : ''));
         ovBadgeEl.textContent = `${pref}合計：${ovHours1}h / 月平均：${ovAvg1}h`;
       }
     }
@@ -6462,6 +6557,7 @@
           .replace(/(平均[:：]?\s*)([\d,]+(?:\.\d+)?)h/, `$1${ya1}h`);
       });
     }
+    syncOverviewCudPillsAndBadgesDOM();
   }
 
   function wrapHoursChartTooltipToFixed1(config) {
@@ -6705,7 +6801,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v254)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v256)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -6716,7 +6812,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v254)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v256)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -7542,7 +7638,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v254)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v256)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -10610,7 +10706,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v254)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v256)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -10824,7 +10920,7 @@
       const origToggleThemeD2 = window.toggleThemeMode;
       const wrappedToggleThemeD2 = function () {
         const res = origToggleThemeD2.apply(this, arguments);
-        try { syncChartJsAxesForDesignMode(); } catch (e) {}
+        try { syncChartJsAxesForDesignMode(); setTimeout(syncOverviewCudPillsAndBadgesDOM, 10); } catch (e) {}
         return res;
       };
       wrappedToggleThemeD2.__v254DesignThemeHooked = true;
@@ -10920,7 +11016,26 @@
         });
       }
 
+      const ovPane = domEl('tab-overview');
+      if (ovPane && !ovPane.__v256OvCudObserved) {
+        ovPane.__v256OvCudObserved = true;
+        ovPane.addEventListener('click', () => {
+          setTimeout(syncOverviewCudPillsAndBadgesDOM, 0);
+          setTimeout(syncOverviewCudPillsAndBadgesDOM, 40);
+        });
+      }
+      const pillsW = domEl('ovYearBatchPills');
+      if (pillsW && !pillsW.__v256PillsMutObserved && typeof MutationObserver === 'function') {
+        pillsW.__v256PillsMutObserved = true;
+        const pObs = new MutationObserver(() => {
+          if (!_inOvCudDomSync) setTimeout(syncOverviewCudPillsAndBadgesDOM, 0);
+        });
+        pObs.observe(pillsW, { childList: true });
+      }
+
       syncKpiHighlightBarState();
+      setTimeout(syncOverviewCudPillsAndBadgesDOM, 0);
+      setTimeout(syncOverviewCudPillsAndBadgesDOM, 120);
     }
 
     const initDesign2BootSync = () => {
