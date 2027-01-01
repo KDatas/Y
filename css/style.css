@@ -2251,50 +2251,80 @@ html.dark .cal-today-btn.cal-today-btn-away:hover {
   background-color: rgba(139, 92, 246, 0.36) !important;
 }
 
-td.cal-cell-today {
-  box-shadow: inset 0 0 0 1.5px rgba(124, 58, 237, 0.55) !important;
+/* 通常閲覧時は「今日」の特別枠・丸ピルを出さず、通常の平日・土曜・日曜/祝日セルと同じ見た目を維持 */
+.cal-today-num-pill {
+  display: inline !important;
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #334155;
+  text-decoration: none !important;
 }
-html:not(.dark) td.cal-cell-today:not(.cal-sun):not(.cal-sat) {
-  background-color: #faf7ff !important;
+td.cal-sun .cal-today-num-pill {
+  color: #e11d48;
 }
-html.dark td.cal-cell-today {
-  box-shadow: inset 0 0 0 1.5px rgba(167, 139, 250, 0.68) !important;
+td.cal-sat .cal-today-num-pill {
+  color: #0284c7;
 }
-html.dark td.cal-cell-today:not(.cal-sun):not(.cal-sat) {
-  background-color: rgba(139, 92, 246, 0.09) !important;
+html.dark .cal-today-num-pill {
+  color: #f1f5f9;
+}
+html.dark td.cal-sun .cal-today-num-pill {
+  color: #fda4af;
+}
+html.dark td.cal-sat .cal-today-num-pill {
+  color: #38bdf8;
 }
 
-.cal-today-num-pill {
-  display: inline-flex;
+/* 「今日」ボタンを押したときだけ数秒間（約3.2秒）フレーム＆ピルをハイライト表示して自然にフェードアウト */
+@keyframes calTodayTempFlashLight {
+  0%   { box-shadow: inset 0 0 0 2.5px #7c3aed, 0 0 0 4px rgba(124, 58, 237, 0.28); background-color: rgba(124, 58, 237, 0.10); }
+  22%  { box-shadow: inset 0 0 0 2.2px #7c3aed, 0 0 0 0 rgba(124, 58, 237, 0); background-color: rgba(124, 58, 237, 0.06); }
+  74%  { box-shadow: inset 0 0 0 2.0px rgba(124, 58, 237, 0.85); background-color: rgba(124, 58, 237, 0.05); }
+  100% { box-shadow: inset 0 0 0 0 rgba(124, 58, 237, 0); }
+}
+@keyframes calTodayTempFlashDark {
+  0%   { box-shadow: inset 0 0 0 2.5px #a78bfa, 0 0 0 4px rgba(167, 139, 250, 0.32); background-color: rgba(139, 92, 246, 0.22); }
+  22%  { box-shadow: inset 0 0 0 2.2px #a78bfa, 0 0 0 0 rgba(167, 139, 250, 0); background-color: rgba(139, 92, 246, 0.15); }
+  74%  { box-shadow: inset 0 0 0 2.0px rgba(167, 139, 250, 0.88); background-color: rgba(139, 92, 246, 0.13); }
+  100% { box-shadow: inset 0 0 0 0 rgba(167, 139, 250, 0); }
+}
+@keyframes calTodayPillTempFade {
+  0%, 76% { opacity: 1; }
+  100%    { opacity: 0.88; }
+}
+
+html:not(.dark) td.cal-cell-today.cal-today-flash-active {
+  animation: calTodayTempFlashLight 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+html.dark td.cal-cell-today.cal-today-flash-active {
+  animation: calTodayTempFlashDark 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+td.cal-cell-today.cal-today-flash-active .cal-today-num-pill {
+  display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  min-width: 20px !important;
+  height: 20px !important;
+  padding: 0 5px !important;
   border-radius: 9999px !important;
   background-color: #7c3aed !important;
   color: #ffffff !important;
   line-height: 1 !important;
-  text-decoration: none !important;
+  animation: calTodayPillTempFade 3.2s ease forwards;
 }
-html.dark .cal-today-num-pill {
+html.dark td.cal-cell-today.cal-today-flash-active .cal-today-num-pill {
   background-color: #8b5cf6 !important;
   color: #ffffff !important;
 }
-.cal-is-compact .cal-today-num-pill {
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
+.cal-is-compact td.cal-cell-today.cal-today-flash-active .cal-today-num-pill {
+  min-width: 17px !important;
+  height: 17px !important;
+  padding: 0 4px !important;
   font-size: 10.5px !important;
-}
-
-@keyframes calTodayPulseAnim {
-  0%   { box-shadow: inset 0 0 0 2.5px #7c3aed, 0 0 0 3px rgba(124, 58, 237, 0.26); }
-  65%  { box-shadow: inset 0 0 0 2.5px #7c3aed, 0 0 0 6px rgba(124, 58, 237, 0); }
-  100% { box-shadow: inset 0 0 0 1.5px rgba(124, 58, 237, 0.55); }
-}
-td.cal-cell-today-pulse {
-  animation: calTodayPulseAnim 1.25s ease-out;
 }
 
 /* Result 一括出力（複数月・年一括・出力項目チェックピル） */
@@ -2705,6 +2735,9 @@ html.dark #calExpDisplayOptsMenu input[type="text"] {
 /* ヘッダー・上部ハイライト・メインタブバー・各タブ先頭バーの上下余白バランスを均一化 */
 #mainTabNav {
   margin-top: 8px !important;
+}
+#kpiSection.hidden + #mainTabNav {
+  margin-top: 10px !important;
 }
 #mainTabNav ~ section[id^="tab-"] {
   margin-top: 10px !important;
@@ -3307,118 +3340,12 @@ html.dark .design-mode-btn.is-active {
   display: none;
 }
 
-.kpi-hl-wrap {
-  padding-top: 10px;
-}
-
-.kpi-hl-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.kpi-hl-title-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.kpi-hl-wrap.is-collapsed .kpi-hl-title-group {
-  cursor: pointer;
-}
-
-.kpi-hl-eyebrow {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #6b5b95;
-  white-space: nowrap;
-}
-html.dark .kpi-hl-eyebrow {
-  color: #a799cf;
-}
-
-.kpi-hl-digest {
-  display: none;
-  font-size: 11px;
-  font-weight: 600;
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-html.dark .kpi-hl-digest {
-  color: #94a3b8;
-}
-
-.kpi-hl-wrap.is-collapsed .kpi-hl-bar {
-  margin-bottom: 0;
-  padding: 5px 10px;
-  border-radius: 6px;
-  background-color: #f8f6fd;
-  border: 1px solid #e6e0f5;
-}
-html.dark .kpi-hl-wrap.is-collapsed .kpi-hl-bar {
-  background-color: #17132a;
-  border-color: #2d254c;
-}
-.kpi-hl-wrap.is-collapsed .kpi-hl-digest {
-  display: inline-block;
-}
-
-.kpi-hl-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 3.5px;
-  padding: 2.5px 8px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: #6b4cb3;
-  background-color: #f5f2fc;
-  border: 1px solid #e2daf5;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.kpi-hl-toggle-btn:hover {
-  background-color: #ece6fa;
-  border-color: #cbbcf0;
-  color: #4c1d95;
-}
-html.dark .kpi-hl-toggle-btn {
-  color: #d8b4fe;
-  background-color: #1f1938;
-  border-color: #362c5e;
-}
-html.dark .kpi-hl-toggle-btn:hover {
-  background-color: #2a224a;
-  border-color: #4c3d7a;
-  color: #f3e8ff;
-}
-
-.kpi-hl-chevron-svg {
-  width: 13px;
-  height: 13px;
-  opacity: 0.85;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.kpi-hl-wrap.is-collapsed .kpi-hl-chevron-svg {
-  transform: rotate(180deg);
-}
-
 /* make-interfaces-feel-better: 誤選択防止・即応タップ・物理ボタンフィードバック・滑らかなポップオーバー */
 button,
 .seg-wrap,
 .seg-wrap-sm,
 .nav-tabs-bar,
-.design-mode-switch,
-.kpi-hl-bar {
+.design-mode-switch {
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
@@ -3429,10 +3356,10 @@ header button,
 .seg-wrap-sm > button,
 .nav-tabs-bar > button,
 .design-mode-btn,
-.kpi-hl-toggle-btn,
 .d2-sidebar-collapse-btn,
 .d2-hdr-sidebar-btn,
 .ev-setlist-btn,
+#kpiToggleBtn,
 #wrSummaryActionBtns button,
 #wrWorkloadActionBtns button,
 #calExpImageActionBtns button,
@@ -3451,10 +3378,10 @@ header button:active:not(:disabled),
 .seg-wrap > button:active:not(:disabled),
 .seg-wrap-sm > button:active:not(:disabled),
 .design-mode-btn:active:not(:disabled),
-.kpi-hl-toggle-btn:active:not(:disabled),
 .d2-sidebar-collapse-btn:active:not(:disabled),
 .d2-hdr-sidebar-btn:active:not(:disabled),
 .ev-setlist-btn:active:not(:disabled),
+#kpiToggleBtn:active:not(:disabled),
 #wrSummaryActionBtns button:active:not(:disabled),
 #wrWorkloadActionBtns button:active:not(:disabled),
 #calExpImageActionBtns button:active:not(:disabled),

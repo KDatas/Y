@@ -3573,7 +3573,6 @@ function clearAllSetlistTypeOptions() {
     afterDatasetsDraw(chart) {
       if (!chart || !chart.ctx || !chart.data || !Array.isArray(chart.data.datasets)) return;
       const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
-      const canvasId = (chart.canvas && chart.canvas.id) || '';
 
       const barMetas = [];
       chart.data.datasets.forEach((ds, dsIdx) => {
@@ -3638,56 +3637,6 @@ function clearAllSetlistTypeOptions() {
         ctx.restore();
       }
 
-      // 2) 年間推移（月別モード）の棒グラフ数値ラベルを棒の中央白文字ではなく「棒の上端外側」に統一描画（点線との衝突防止）
-      if (!isHoriz && OV_MONTHLY_IDS_SET.has(canvasId)) {
-        const isFloatChart = canvasId === 'chartOvHours';
-        const isDk = typeof isDarkMode === 'function' && isDarkMode();
-        const dMode = getCurrentChartDesignMode();
-        const numFont = dMode === '2'
-          ? '"JetBrains Mono", "Inter", "Noto Sans JP", monospace'
-          : (dMode === '3' ? '"Plus Jakarta Sans", "Inter", "Noto Sans JP", sans-serif' : '"Inter", "Noto Sans JP", sans-serif');
-        const haloColor = dMode === '2'
-          ? (isDk ? '#0e0f13' : '#ffffff')
-          : (dMode === '3' ? (isDk ? '#0a0714' : '#fbfaff') : (isDk ? '#0e0c18' : '#ffffff'));
-        const textColor = isDk ? '#cbd5e1' : '#475569';
-        const areaTop = (chart.chartArea && chart.chartArea.top) || 0;
-        const labelLen = (chart.data.labels && chart.data.labels.length) || 12;
-
-        ctx.save();
-        ctx.font = `700 10px ${numFont}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = haloColor;
-        ctx.fillStyle = textColor;
-
-        for (let dIdx = 0; dIdx < labelLen; dIdx++) {
-          let sumVal = 0;
-          let minTopY = Infinity;
-          let centerX = null;
-          barMetas.forEach(({ meta, ds }) => {
-            const rawV = Array.isArray(ds.data) ? ds.data[dIdx] : null;
-            if (rawV === null || rawV === undefined) return;
-            const n = Number(rawV);
-            if (!Number.isFinite(n) || n <= 0) return;
-            sumVal += n;
-            const el = meta.data[dIdx];
-            if (el && Number.isFinite(el.x) && Number.isFinite(el.y)) {
-              centerX = el.x;
-              const topY = Math.min(el.y, Number.isFinite(el.base) ? el.base : el.y);
-              if (topY < minTopY) minTopY = topY;
-            }
-          });
-          if (sumVal > 0 && centerX !== null && Number.isFinite(minTopY)) {
-            const txt = isFloatChart ? sumVal.toFixed(1) : String(Math.round(sumVal));
-            const drawY = Math.max(areaTop + 10, minTopY - 3.5);
-            ctx.strokeText(txt, centerX, drawY);
-            ctx.fillText(txt, centerX, drawY);
-          }
-        }
-        ctx.restore();
-      }
     }
   };
 
@@ -3829,29 +3778,6 @@ function clearAllSetlistTypeOptions() {
           const darkNow = typeof isDarkMode === 'function' && isDarkMode();
           const hasLineDs = config.type === 'line' || datasets.some(ds => ds && ds.type === 'line');
           const isOvMonthlyChart = OV_MONTHLY_IDS_SET.has(canvasId);
-
-          if (isOvMonthlyChart && isBarChart) {
-            // 棒の中央に白文字を描く既存プラグインを無効化し、棒上端外側の統一数値ラベルへ置き換え
-            config.plugins = (Array.isArray(config.plugins) ? config.plugins : []).filter(p =>
-              p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id
-            );
-            config.options = config.options || {};
-            config.options.plugins = config.options.plugins || {};
-            config.options.plugins.datalabels = false;
-            if (typeof Chart !== 'undefined' && Chart.registry && Chart.registry.plugins && Array.isArray(Chart.registry.plugins.items)) {
-              const coreIds = new Set(['legend', 'title', 'tooltip', 'subtitle', 'decimation', 'filler', 'colors', CRISP_BAR_PIXEL_SNAP_PLUGIN.id]);
-              Chart.registry.plugins.items.forEach(p => {
-                if (p && p.id && !coreIds.has(p.id)) {
-                  config.options.plugins[p.id] = false;
-                }
-              });
-            }
-            config.options.scales = config.options.scales || {};
-            config.options.scales.y = config.options.scales.y || {};
-            if (!config.options.scales.y.grace) {
-              config.options.scales.y.grace = '12%';
-            }
-          }
 
           if (isBarChart || hasLineDs) {
             config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
@@ -4321,14 +4247,7 @@ function clearAllSetlistTypeOptions() {
         // origCreateChart (charts.js) 内部のライトモード彩度ブーストで書き換えられた場合も実インスタンスから確定パレット色を復元
         if (realChartInst && realChartInst.data && Array.isArray(realChartInst.data.datasets)) {
           let restoredAny = false;
-          if (OV_MONTHLY_IDS_SET.has(canvasId) && realChartInst.config && Array.isArray(realChartInst.config.plugins)) {
-            const hasBar = realChartInst.data.datasets.some(d => d && (!d.type || d.type === 'bar') && realChartInst.config.type !== 'line');
-            if (hasBar) {
-              const beforeLen = realChartInst.config.plugins.length;
-              realChartInst.config.plugins = realChartInst.config.plugins.filter(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id);
-              if (realChartInst.config.plugins.length !== beforeLen) restoredAny = true;
-            }
-          }
+
           const isDoughnutInst = !!(config && (config.type === 'doughnut' || config.type === 'pie'));
           const isEmptyRingInst = isDoughnutInst && isPlaceholderChartLabels((config.data && config.data.labels) || []);
 

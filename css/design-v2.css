@@ -369,10 +369,24 @@ html[data-design="2"] .design-mode-btn.is-active {
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
-    flex: 1 1 auto !important;
+    flex: 0 1 auto !important;
     gap: 2px !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
+  }
+
+  html[data-design="2"] #mainTabKpiToggleWrap {
+    margin-left: 0 !important;
+    margin-top: 4px !important;
+    padding: 8px 0 0 !important;
+    border-top: 1px dashed var(--d2-border-strong);
+    width: 100%;
+  }
+
+  html[data-design="2"] #mainTabKpiToggleWrap #kpiToggleBtn {
+    width: 100%;
+    justify-content: space-between;
+    padding: 7px 10px !important;
   }
 
   html[data-design="2"] #mainTabNav .nav-tabs-bar > button:not(:last-child)::after {
@@ -436,57 +450,22 @@ html[data-design="2"] .design-mode-btn.is-active {
 }
 
 /* 4. ② 一体型ヘッダーバー付き 隙間ゼロ 1px セル結合 計器盤 KPI グリッド帯 */
-html[data-design="2"] #kpiHighlightWrap {
-  padding-top: 14px !important;
-}
-
-html[data-design="2"] #kpiHighlightBar {
-  margin-bottom: 0 !important;
-  padding: 4px 10px 4px 12px !important;
-  border-radius: 0 !important;
+html[data-design="2"] #kpiToggleBtn {
+  font-family: var(--d2-mono-font);
   background-color: var(--d2-bg-subtle) !important;
   border: 1px solid var(--d2-border-strong) !important;
-  border-bottom: none !important;
-}
-
-html[data-design="2"] #kpiHighlightWrap.is-collapsed #kpiHighlightBar {
-  border-bottom: 1px solid var(--d2-border-strong) !important;
-}
-
-html[data-design="2"] .kpi-hl-eyebrow {
-  font-family: var(--d2-mono-font);
-  font-size: 10px !important;
-  letter-spacing: 0.08em;
-  color: var(--d2-text-muted) !important;
-}
-html[data-design="2"] .kpi-hl-eyebrow::before {
-  content: '// ';
-  opacity: 0.65;
-}
-
-html[data-design="2"] .kpi-hl-digest {
-  font-family: var(--d2-mono-font);
-  font-size: 10.5px !important;
   color: var(--d2-text-secondary) !important;
+  border-radius: 3px !important;
 }
-
-html[data-design="2"] .kpi-hl-toggle-btn {
-  font-family: var(--d2-mono-font);
-  border-radius: 2px !important;
-  padding: 2px 7px !important;
-  background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border-strong) !important;
-  color: var(--d2-text-secondary) !important;
-}
-html[data-design="2"] .kpi-hl-toggle-btn:hover {
+html[data-design="2"] #kpiToggleBtn:hover {
   background-color: var(--d2-inv-bg) !important;
   border-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
 }
 
 html[data-design="2"] #kpiSection {
+  margin-top: 14px !important;
   gap: 0 !important;
-  margin-top: 0 !important;
   padding: 0 !important;
   border: 1px solid var(--d2-border-strong) !important;
   background-color: var(--d2-bg-surface);

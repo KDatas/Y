@@ -280,21 +280,7 @@ html[data-design="3"] .nav-tab-off:hover {
   color: var(--d3-text-primary) !important;
   background-color: var(--d3-bg-hover) !important;
 }
-html[data-design="3"] #kpiHighlightWrap {
-  padding-top: 6px !important;
-}
-html[data-design="3"] #kpiHighlightWrap.is-collapsed #kpiHighlightBar {
-  border-radius: 9999px !important;
-  padding: 6px 14px !important;
-  background-color: var(--d3-bg-dock) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--d3-border) !important;
-}
-html[data-design="3"] .kpi-hl-eyebrow {
-  color: var(--d3-text-muted) !important;
-  letter-spacing: 0.08em;
-}
+
 html[data-design="3"] #kpiToggleBtn {
   background-color: var(--d3-bg-track) !important;
   border-color: var(--d3-border) !important;
