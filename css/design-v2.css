@@ -662,36 +662,58 @@ html[data-design="2"] #expDetailPane div > div[style*="width:"] {
 html[data-design="2"] .ui-rank-badge {
   background: transparent !important;
   background-color: transparent !important;
+  background-image: none !important;
   border: none !important;
   box-shadow: none !important;
   border-radius: 0 !important;
   font-family: var(--d2-mono-font) !important;
   font-variant-numeric: tabular-nums;
   font-size: 11px !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   color: var(--d2-text-muted) !important;
   padding: 0 !important;
 }
-html[data-design="2"] .ui-rank-badge[data-rank-top="1"] {
+html[data-design="2"] .ui-rank-badge[data-rank="1"] {
   color: var(--d2-text-primary) !important;
   font-weight: 800 !important;
+  border-bottom: 1.5px solid var(--d2-text-primary) !important;
+}
+html[data-design="2"] .ui-rank-badge[data-rank="2"],
+html[data-design="2"] .ui-rank-badge[data-rank="3"] {
+  color: var(--d2-text-secondary) !important;
+  font-weight: 700 !important;
+}
+html[data-design="2"] .ui-rank-inline-chip,
+html[data-design="2"] .st-link-merge-badge,
+html[data-design="2"] .collab-partner-tag,
+html[data-design="2"] .sl-onechorus-tag,
+html[data-design="2"] .sl-notsung-tag {
+  border-radius: 2px !important;
+  box-shadow: none !important;
+  background-image: none !important;
 }
 
+html[data-design="2"] #heatmapContainer th {
+  border-bottom: 1px solid var(--d2-border) !important;
+  color: var(--d2-text-muted) !important;
+  font-family: var(--d2-mono-font) !important;
+}
 html[data-design="2"] #heatmapContainer .hm-val-cell,
 html[data-design="2"] #heatmapContainer .heatmap-zero-hatch {
-  border-radius: 1.5px !important;
+  border-radius: 0 !important;
   font-family: var(--d2-mono-font) !important;
   font-variant-numeric: tabular-nums;
 }
 html[data-design="2"] #heatmapContainer .heatmap-zero-hatch {
   background-color: var(--d2-bg-subtle) !important;
+  box-shadow: inset 0 0 0 1px var(--d2-border) !important;
   color: var(--d2-text-muted) !important;
 }
 html[data-design="2"] #heatmapContainer .hm-sticky-bg {
   background-color: var(--d2-bg-canvas) !important;
 }
 html[data-design="2"] .hm-legend-swatch {
-  border-radius: 1px !important;
+  border-radius: 0 !important;
 }
 html[data-design="2"] .hm-axis-select {
   border-color: transparent !important;

@@ -348,6 +348,7 @@ html[data-design="3"] main .sec-divider-r {
 
 html[data-design="3"] #ovSubPane-monthly > .grid:nth-child(even),
 html[data-design="3"] #tab-streaming > .grid:nth-of-type(2),
+html[data-design="3"] #tab-streaming > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #tab-event > #eventTrendSummaryWrap,
 html[data-design="3"] #tab-music > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #tab-singing > div.pt-5.sec-divider-t.grid,
@@ -573,25 +574,110 @@ html[data-design="3"] .ui-rank-fill.bg-violet-500,
 html[data-design="3"] .ui-rank-fill.bg-fuchsia-500 {
   background-image: var(--d3-accent-grad) !important;
 }
+/* デザイン3：ベルベット・サテングラス4階層順位バッジ ＆ カプセル補助チップ */
 html[data-design="3"] .ui-rank-badge {
+  width: 21px !important;
+  height: 21px !important;
+  min-width: 21px !important;
   border-radius: 9999px !important;
+  border: none !important;
+  font-family: var(--d3-display-font) !important;
+}
+html[data-design="3"] .ui-rank-badge[data-rank="1"] {
+  background-color: transparent !important;
+  background-image: var(--d3-accent-grad) !important;
+  color: #ffffff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 3px 10px -2px rgba(118, 82, 208, 0.44) !important;
+}
+html[data-design="3"] .ui-rank-badge[data-rank="2"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(145deg, rgba(124, 92, 214, 0.24) 0%, rgba(99, 102, 241, 0.14) 100%) !important;
+  color: #5536a8 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(139, 92, 246, 0.28) !important;
+}
+html[data-design="3"].dark .ui-rank-badge[data-rank="2"] {
+  background-image: linear-gradient(145deg, rgba(147, 114, 235, 0.42) 0%, rgba(99, 102, 241, 0.24) 100%) !important;
+  color: #f3e8ff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    inset 0 0 0 1px rgba(196, 181, 253, 0.36) !important;
+}
+html[data-design="3"] .ui-rank-badge[data-rank="3"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(145deg, rgba(199, 103, 149, 0.24) 0%, rgba(147, 83, 211, 0.13) 100%) !important;
+  color: #963464 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(199, 103, 149, 0.30) !important;
+}
+html[data-design="3"].dark .ui-rank-badge[data-rank="3"] {
+  background-image: linear-gradient(145deg, rgba(206, 112, 158, 0.42) 0%, rgba(146, 103, 220, 0.24) 100%) !important;
+  color: #fce7f3 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(244, 168, 204, 0.34) !important;
+}
+html[data-design="3"] .ui-rank-badge[data-rank="other"] {
+  background-color: var(--d3-bg-track) !important;
+  background-image: none !important;
+  color: var(--d3-text-muted) !important;
+  font-weight: 600 !important;
+  box-shadow:
+    inset 0 1px 0 var(--d3-specular-top),
+    inset 0 0 0 1px var(--d3-border) !important;
 }
 
+html[data-design="3"] .ui-rank-inline-chip,
+html[data-design="3"] .st-link-merge-badge,
+html[data-design="3"] .collab-partner-tag,
+html[data-design="3"] .sl-onechorus-tag,
+html[data-design="3"] .sl-notsung-tag,
+html[data-design="3"] .ev-setlist-btn {
+  border-radius: 9999px !important;
+  padding-left: 7.5px !important;
+  padding-right: 7.5px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+html[data-design="3"] .ui-rank-inline-chip[style*="background"] {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(0, 0, 0, 0.10) 100%) !important;
+  border-color: transparent !important;
+}
+
+/* デザイン3：ヒートマップ（直線の曜日下線を廃し、棒グラフと同じサテングラス質感＆丸●凡例に統一） */
+html[data-design="3"] #heatmapContainer th {
+  border-bottom-color: transparent !important;
+  border-bottom-width: 0 !important;
+}
 html[data-design="3"] #heatmapContainer .hm-val-cell,
 html[data-design="3"] #heatmapContainer .heatmap-zero-hatch {
-  border-radius: 8px !important;
+  border-radius: 9px !important;
   font-family: var(--d3-display-font) !important;
   font-variant-numeric: tabular-nums;
+  transition: transform 160ms ease, filter 160ms ease;
+}
+html[data-design="3"] #heatmapContainer .hm-val-cell:not(.heatmap-zero-hatch):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
 }
 html[data-design="3"] #heatmapContainer .heatmap-zero-hatch {
-  background-color: var(--d3-bg-track) !important;
+  background-color: rgba(124, 92, 196, 0.045) !important;
+  background-image: none !important;
+  box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.08) !important;
   color: var(--d3-text-muted) !important;
+}
+html[data-design="3"].dark #heatmapContainer .heatmap-zero-hatch {
+  background-color: rgba(196, 181, 253, 0.042) !important;
+  box-shadow: inset 0 0 0 1px rgba(196, 181, 253, 0.075) !important;
 }
 html[data-design="3"] #heatmapContainer .hm-sticky-bg {
   background-color: transparent !important;
 }
 html[data-design="3"] .hm-legend-swatch {
-  border-radius: 4px !important;
+  border-radius: 9999px !important;
 }
 html[data-design="3"] .hm-axis-select {
   border-radius: 9999px !important;
@@ -614,6 +700,7 @@ html[data-design="3"] #relTypeFilterBtn,
 html[data-design="3"] #ytChannelFilterBtn,
 html[data-design="3"] #ytKindFilterBtn,
 html[data-design="3"] #stRankLinkMergeBtn,
+html[data-design="3"] #stResetDefaultBtn,
 html[data-design="3"] #autoCalFsToolsBtn,
 html[data-design="3"] #autoCalFullscreenBtn {
   border-radius: 9999px !important;
@@ -635,6 +722,7 @@ html[data-design="3"] #relTypeFilterBtn:hover,
 html[data-design="3"] #ytChannelFilterBtn:hover,
 html[data-design="3"] #ytKindFilterBtn:hover,
 html[data-design="3"] #stRankLinkMergeBtn:hover,
+html[data-design="3"] #stResetDefaultBtn:not(:disabled):hover,
 html[data-design="3"] #autoCalFsToolsBtn:hover,
 html[data-design="3"] #autoCalFullscreenBtn:hover {
   background-color: var(--d3-bg-surface-strong) !important;

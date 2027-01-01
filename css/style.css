@@ -3776,3 +3776,77 @@ html.dark .wr-preview-stage > canvas {
     0 28px 60px -14px rgba(0, 0, 0, 0.72),
     0 0 0 1px rgba(255, 255, 255, 0.10);
 }
+
+/* =========================================================================
+   v268 ランキング順位バッジ・行内チップ ＆ ヒートマップのデザイン1質感統一
+   ========================================================================= */
+.ui-rank-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums !important;
+  flex-shrink: 0 !important;
+}
+
+/* デザイン1：フラット＆ラインに調和する上品な6pxスクワークル・トーナルメダルバッジ */
+html[data-design="1"] .ui-rank-badge {
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="1"] {
+  background-color: #fef3c7 !important;
+  color: #b45309 !important;
+  border: 1px solid #fcd34d !important;
+}
+html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="2"] {
+  background-color: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="3"] {
+  background-color: #ffedd5 !important;
+  color: #c2410c !important;
+  border: 1px solid #fdba74 !important;
+}
+html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="other"] {
+  background-color: #f8fafc !important;
+  color: #64748b !important;
+  border: 1px solid #e2e8f0 !important;
+  font-weight: 600 !important;
+}
+html[data-design="1"].dark .ui-rank-badge[data-rank="1"] {
+  background-color: rgba(245, 158, 11, 0.18) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(251, 191, 36, 0.36) !important;
+}
+html[data-design="1"].dark .ui-rank-badge[data-rank="2"] {
+  background-color: rgba(148, 163, 184, 0.16) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(148, 163, 184, 0.32) !important;
+}
+html[data-design="1"].dark .ui-rank-badge[data-rank="3"] {
+  background-color: rgba(234, 88, 12, 0.18) !important;
+  color: #fdba74 !important;
+  border: 1px solid rgba(251, 146, 60, 0.34) !important;
+}
+html[data-design="1"].dark .ui-rank-badge[data-rank="other"] {
+  background-color: rgba(148, 163, 184, 0.08) !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(148, 163, 184, 0.15) !important;
+  font-weight: 600 !important;
+}
+
+html[data-design="1"] .ui-rank-inline-chip {
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+html[data-design="1"] #heatmapContainer th {
+  border-bottom-width: 1px !important;
+}

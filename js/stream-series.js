@@ -7594,7 +7594,7 @@ function clearAllSetlistTypeOptions() {
       }).join('\n');
 
       const maxWCls = isCompact ? 'max-w-[200px] sm:max-w-[260px]' : 'max-w-[230px] sm:max-w-[340px]';
-      return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold align-middle ${maxWCls}" title="${escHtmlSafe(fullTooltip)}">` +
+      return `<span class="st-link-merge-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold align-middle ${maxWCls}" title="${escHtmlSafe(fullTooltip)}">` +
         `<span class="shrink-0">🔗 ${grp.length}枠:</span>` +
         `<span class="truncate font-semibold">${escHtmlSafe(summaryTitles)}</span>` +
       `</span>`;
@@ -7696,7 +7696,7 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// 配信ヒートマップ（#heatmapContainer）の色調を Result と同じソフトラベンダー系（#9470dc）に統一 (v234)
+// 配信ヒートマップ（#heatmapContainer ＆ 5段階凡例）のデザイン1・2・3質感＆濃度レンジ完全同期 (v268)
 // =========================================================================
 (function bindCalmStreamingHeatmapTone() {
   function parseAnyRgbOrHex(colStr) {
@@ -7718,6 +7718,93 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
+  function getActiveDesignForHm() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      const dm = document.documentElement.getAttribute('data-design');
+      if (dm === '2' || dm === '3') return dm;
+    }
+    return '1';
+  }
+
+  function applyHeatmapVisualForStep(el, stepT, dMode, dark, isLegendSwatch) {
+    const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
+    const round3 = v => Math.round(v * 1000) / 1000;
+
+    if (dMode === '2') {
+      // デザイン2：建築的インディゴスレート ＋ 直角1pxヘアライン枠
+      const alpha = round3(dark ? (0.09 + t * 0.71) : (0.07 + t * 0.79));
+      const rimAlpha = round3(0.11 + t * 0.24);
+      el.style.backgroundImage = 'none';
+      el.style.backgroundColor = dark
+        ? `rgba(99, 102, 241, ${alpha})`
+        : `rgba(79, 70, 229, ${alpha})`;
+      el.style.boxShadow = dark
+        ? `inset 0 0 0 1px rgba(165, 180, 252, ${rimAlpha})`
+        : `inset 0 0 0 1px rgba(79, 70, 229, ${rimAlpha})`;
+      if (!isLegendSwatch) {
+        el.style.color = dark
+          ? (alpha >= 0.35 ? '#fafafa' : '#d4d4d8')
+          : (alpha >= 0.50 ? '#ffffff' : '#09090b');
+      }
+      return;
+    }
+
+    if (dMode === '3') {
+      // デザイン3：棒グラフと完全統一した3段階ベルベット・サテンガラス縦グラデーション ＋ 上端1pxスペキュラ光沢
+      const midR = Math.round(118 + t * 50);
+      const midG = Math.round(86 + t * 12);
+      const midB = Math.round(218 - t * 20);
+      const topR = Math.min(255, midR + 30);
+      const topG = Math.min(255, midG + 26);
+      const topB = Math.min(255, midB + 22);
+      const botR = Math.max(0, midR - 22);
+      const botG = Math.max(0, midG - 20);
+      const botB = Math.max(0, midB - 20);
+
+      const topA = round3(dark ? (0.14 + t * 0.78) : (0.11 + t * 0.80));
+      const midA = round3(dark ? (0.11 + t * 0.72) : (0.09 + t * 0.75));
+      const botA = round3(dark ? (0.08 + t * 0.54) : (0.06 + t * 0.62));
+      const specA = round3(dark ? (0.10 + t * 0.26) : (0.36 + t * 0.34));
+      const rimA = round3(dark ? (0.10 + t * 0.22) : (0.10 + t * 0.20));
+
+      el.style.backgroundColor = 'transparent';
+      el.style.backgroundImage = `linear-gradient(180deg, rgba(${topR}, ${topG}, ${topB}, ${topA}) 0%, rgba(${midR}, ${midG}, ${midB}, ${midA}) 48%, rgba(${botR}, ${botG}, ${botB}, ${botA}) 100%)`;
+      el.style.boxShadow = dark
+        ? `inset 0 1px 0 rgba(255, 255, 255, ${specA}), inset 0 0 0 1px rgba(216, 180, 254, ${rimA})`
+        : `inset 0 1px 0 rgba(255, 255, 255, ${specA}), inset 0 0 0 1px rgba(139, 92, 246, ${rimA})`;
+      if (!isLegendSwatch) {
+        el.style.color = dark
+          ? (t >= 0.34 ? '#ffffff' : '#ede9fe')
+          : (t >= 0.48 ? '#ffffff' : '#23183d');
+      }
+      return;
+    }
+
+    // デザイン1：端正なフラット・ソフトラベンダー単色濃淡
+    const alpha1 = round3(dark ? (0.11 + t * 0.73) : (0.09 + t * 0.77));
+    el.style.backgroundImage = 'none';
+    el.style.boxShadow = 'none';
+    el.style.backgroundColor = dark
+      ? `rgba(148, 112, 220, ${alpha1})`
+      : `rgba(132, 98, 210, ${alpha1})`;
+    if (!isLegendSwatch) {
+      el.style.color = dark
+        ? (alpha1 >= 0.38 ? '#ffffff' : '#e2e8f0')
+        : (alpha1 >= 0.54 ? '#ffffff' : '#241f36');
+    }
+  }
+
+  function syncHeatmapLegendSwatches(dMode, dark) {
+    if (typeof document === 'undefined') return;
+    const swatches = document.querySelectorAll('.hm-legend-swatch');
+    if (!swatches || !swatches.length) return;
+    const steps = [0.12, 0.32, 0.54, 0.76, 1.0];
+    swatches.forEach((sw, idx) => {
+      const st = steps[Math.min(steps.length - 1, idx)];
+      applyHeatmapVisualForStep(sw, st, dMode, dark, true);
+    });
+  }
+
   const HM_TOD_RANGE_SUB_MAP = {
     '朝': '(5-10)',
     '昼': '(10-16)',
@@ -7729,59 +7816,74 @@ function clearAllSetlistTypeOptions() {
 
   function softenHeatmapDomCells() {
     if (_patchingHeatmapDom) return;
+    const dark = typeof isDarkMode === 'function' && isDarkMode();
+    const dMode = getActiveDesignForHm();
+    syncHeatmapLegendSwatches(dMode, dark);
+
     const wrap = document.getElementById('heatmapContainer');
     if (!wrap) return;
     _patchingHeatmapDom = true;
     try {
-    const dark = typeof isDarkMode === 'function' && isDarkMode();
-    // 時間帯軸の見出しセルが「朝」「昼」等の単体表記の場合は下に (5-10) 等の時間レンジを2段表示で補完
-    wrap.querySelectorAll('th, td').forEach(cell => {
-      if (cell.querySelector('.hm-tod-range-sub')) return;
-      if (cell.children && cell.children.length > 0) return;
-      const rawTxt = String(cell.textContent || '').trim();
-      const rangeSub = HM_TOD_RANGE_SUB_MAP[rawTxt];
-      if (!rangeSub) return;
-      cell.textContent = '';
-      const mainSpan = document.createElement('span');
-      mainSpan.className = 'block leading-tight';
-      mainSpan.textContent = rawTxt;
-      const subSpan = document.createElement('span');
-      subSpan.className = 'hm-tod-range-sub block text-[9.5px] font-medium opacity-75 font-mono leading-tight mt-0.5';
-      subSpan.textContent = rangeSub;
-      cell.appendChild(mainSpan);
-      cell.appendChild(subSpan);
-    });
+      // 1) 時間帯軸の見出しセルが「朝」「昼」等の単体表記の場合は下に (5-10) 等の時間レンジを2段表示で補完
+      wrap.querySelectorAll('th, td').forEach(cell => {
+        if (cell.querySelector('.hm-tod-range-sub')) return;
+        if (cell.children && cell.children.length > 0) return;
+        const rawTxt = String(cell.textContent || '').trim();
+        const rangeSub = HM_TOD_RANGE_SUB_MAP[rawTxt];
+        if (!rangeSub) return;
+        cell.textContent = '';
+        const mainSpan = document.createElement('span');
+        mainSpan.className = 'block leading-tight';
+        mainSpan.textContent = rawTxt;
+        const subSpan = document.createElement('span');
+        subSpan.className = 'hm-tod-range-sub block text-[9.5px] font-medium opacity-75 font-mono leading-tight mt-0.5';
+        subSpan.textContent = rangeSub;
+        cell.appendChild(mainSpan);
+        cell.appendChild(subSpan);
+      });
 
-    wrap.querySelectorAll('.heatmap-zero-hatch').forEach(zEl => {
-      zEl.classList.add('hm-val-cell');
-    });
-    wrap.querySelectorAll('[style*="background"]').forEach(el => {
-      el.classList.add('hm-val-cell');
-      const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
-      if (!parsed) return;
-      const { r, g, b, a } = parsed;
-      // 既に変換済みの #9470dc (148, 112, 220) はスキップ
-      if (r === 148 && g === 112 && b === 220) return;
-      // 旧ビビッドパープル系（rgba(147,51,234,a) / rgba(168,85,247,a) / #9800d8 / #7c00b0 等）を Result と同じ落ち着いた #9470dc へ変換
-      if (b >= 150 && r >= 60 && g <= 105 && (b - g) >= 75) {
-        let effRatio = a;
-        if (a >= 0.99 && b < 225) {
-          // 不透明RGBで濃淡表現されている場合も明度から比率を算出
-          effRatio = Math.max(0.16, Math.min(0.95, (b - 40) / 185));
+      wrap.querySelectorAll('.heatmap-zero-hatch').forEach(zEl => {
+        zEl.classList.add('hm-val-cell');
+      });
+
+      // 2) 正値データセルを抽出し、実数値（val / maxVal）から正確な濃淡比率を算出してデザイン1・2・3別に描画
+      const dataCells = [];
+      let maxVal = 0;
+
+      wrap.querySelectorAll('[style*="background"], [data-hm-is-data-cell="1"]').forEach(el => {
+        if (!el || el.tagName === 'TH' || el.closest('thead')) return;
+        if (el.classList.contains('hm-sticky-bg') || el.classList.contains('heatmap-zero-hatch')) return;
+
+        let isData = el.dataset.hmIsDataCell === '1';
+        if (!isData) {
+          const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
+          if (parsed) {
+            const { r, g, b } = parsed;
+            if ((r === 148 && g === 112 && b === 220) || (b >= 130 && r >= 50 && (b - g) >= 40)) {
+              isData = true;
+            }
+          }
         }
-        const calmAlpha = Math.round(
-          (dark ? (0.14 + effRatio * 0.64) : (0.12 + effRatio * 0.72)) * 1000
-        ) / 1000;
-        el.style.backgroundColor = `rgba(148, 112, 220, ${Math.min(0.84, Math.max(0.12, calmAlpha))})`;
-        if (!dark && calmAlpha < 0.54) {
-          el.style.color = '#241f36';
-        } else if (dark && calmAlpha < 0.34) {
-          el.style.color = '#e2e8f0';
-        } else {
-          el.style.color = '#ffffff';
+        if (!isData) return;
+
+        el.dataset.hmIsDataCell = '1';
+        el.classList.add('hm-val-cell');
+
+        const rawTxt = String(el.textContent || '').replace(/,/g, '').trim();
+        const numMatch = rawTxt.match(/-?\d+(?:\.\d+)?/);
+        const val = numMatch ? Number(numMatch[0]) : NaN;
+        if (Number.isFinite(val) && val > 0) {
+          if (val > maxVal) maxVal = val;
+          dataCells.push({ el, val });
         }
-      }
-    });
+      });
+
+      if (maxVal <= 0) maxVal = 1;
+      dataCells.forEach(({ el, val }) => {
+        const rawRatio = Math.max(0.02, Math.min(1, val / maxVal));
+        const perceptualT = Math.pow(rawRatio, 0.78);
+        applyHeatmapVisualForStep(el, perceptualT, dMode, dark, false);
+      });
     } finally {
       _patchingHeatmapDom = false;
     }
@@ -7789,23 +7891,28 @@ function clearAllSetlistTypeOptions() {
 
   function ensureHeatmapObserver() {
     const wrap = document.getElementById('heatmapContainer');
-    if (wrap && !wrap.__v234CalmHmObserved && typeof MutationObserver === 'function') {
-      wrap.__v234CalmHmObserved = true;
+    if (wrap && !wrap.__v268CalmHmObserved && typeof MutationObserver === 'function') {
+      wrap.__v268CalmHmObserved = true;
       const obs = new MutationObserver(() => softenHeatmapDomCells());
       obs.observe(wrap, { childList: true, subtree: true });
     }
     softenHeatmapDomCells();
   }
 
+  window.__syncStreamingHeatmapDesign = ensureHeatmapObserver;
+
   ['renderStreamingSection', 'onHeatmapAxisChange', 'setStreamHeatmapMetric', 'toggleThemeMode'].forEach(fnName => {
-    if (typeof window[fnName] === 'function' && !window[fnName].__v234CalmHmHooked) {
+    if (typeof window[fnName] === 'function' && !window[fnName].__v268CalmHmHooked) {
       const orig = window[fnName];
       const wrapped = function () {
         const res = orig.apply(this, arguments);
         ensureHeatmapObserver();
         return res;
       };
-      wrapped.__v234CalmHmHooked = true;
+      wrapped.__v268CalmHmHooked = true;
+      Object.keys(orig).forEach(k => {
+        if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+      });
       window[fnName] = wrapped;
     }
   });
@@ -7817,7 +7924,7 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// ランキング横棒の未到達トラック軽量化 ＆ デザイン別順位バッジ同期 (v261)
+// ランキング横棒の軽量化 ＆ デザイン1・2・3別の順位バッジ・行内チップ完全同期 (v268)
 // =========================================================================
 (function bindWebRankingAndHeatmapDesignPolish() {
   const RANKING_ROOT_IDS = [
@@ -7828,6 +7935,11 @@ function clearAllSetlistTypeOptions() {
     'archiveRecordDuelWrap',
     'expDetailPane'
   ];
+  const INLINE_CHIP_RANK_ROOTS = new Set([
+    'topSungTableWrap',
+    'streamTopDurationWrap',
+    'musicCollabRankingWrap'
+  ]);
   let _syncingRankDom = false;
 
   function getActiveDesign() {
@@ -7851,7 +7963,7 @@ function clearAllSetlistTypeOptions() {
       fillEl.classList.add('ui-rank-fill');
     });
 
-    // 2) 順位バッジ（1〜99 の数値のみを持つ小サイズ先頭バッジ）を検出し、デザイン2では枠なし2桁モノスペース（01, 02...）に同期
+    // 2) 順位バッジ（1〜99）を検出し、data-rank="1|2|3|other" 付与＋デザイン2では2桁等幅（01, 02...）に同期
     rootEl.querySelectorAll('span, div').forEach(el => {
       if (el.children && el.children.length > 0) return;
       const origNum = el.dataset.origRankNum;
@@ -7859,7 +7971,7 @@ function clearAllSetlistTypeOptions() {
       if (!/^(?:[1-9]|\d{2})$/.test(rawTxt)) return;
       const cls = String(el.className || '');
       const looksLikeRankBadge = origNum || (
-        /(?:\bw-[4567]\b|\bh-[4567]\b|\bmin-w-)/.test(cls) &&
+        /(?:\bw-(?:[4567](?:\.5)?|\[\d+px\])\b|\bh-(?:[4567](?:\.5)?|\[\d+px\])\b|\bmin-w-|\brounded-full\b)/.test(cls) &&
         /(?:rounded|bg-|font-bold|inline-flex|flex)/.test(cls)
       );
       if (!looksLikeRankBadge) return;
@@ -7869,15 +7981,38 @@ function clearAllSetlistTypeOptions() {
         el.dataset.origRankNum = String(n);
       }
       el.classList.add('ui-rank-badge');
+      const rankTier = n === 1 ? '1' : (n === 2 ? '2' : (n === 3 ? '3' : 'other'));
+      el.setAttribute('data-rank', rankTier);
       el.setAttribute('data-rank-top', n <= 3 ? '1' : '0');
+      // 旧インライン背景色が残っている場合はデザイン別CSSが確実に効くようクリア
+      if (el.style && (el.style.backgroundColor || el.style.color)) {
+        el.style.backgroundColor = '';
+        el.style.color = '';
+      }
       const wantTxt = dMode === '2' ? String(n).padStart(2, '0') : String(n);
       if (el.textContent !== wantTxt) {
         el.textContent = wantTxt;
       }
     });
+
+    // 3) ランキング行内の補助タグ・チップ（種別・初披露・リンク・内訳ピル等）にも統一クラスを付与
+    if (INLINE_CHIP_RANK_ROOTS.has(rootEl.id)) {
+      rootEl.querySelectorAll('span').forEach(sp => {
+        if (sp.classList.contains('ui-rank-badge') || sp.closest('.ui-rank-track')) return;
+        const cls = String(sp.className || '');
+        const hasPad = /\bpx-(?:1|1\.5|2|2\.5)\b/.test(cls);
+        const hasSurface = /\b(?:bg-|border)\b/.test(cls) || Boolean(sp.style && sp.style.backgroundColor);
+        if (hasPad && hasSurface) {
+          sp.classList.add('ui-rank-inline-chip');
+        }
+      });
+    }
   }
 
   function syncAllWebRankingDom() {
+    if (typeof window.__syncStreamingHeatmapDesign === 'function') {
+      try { window.__syncStreamingHeatmapDesign(); } catch (e) {}
+    }
     if (_syncingRankDom || typeof document === 'undefined') return;
     _syncingRankDom = true;
     try {
@@ -7885,8 +8020,8 @@ function clearAllSetlistTypeOptions() {
       RANKING_ROOT_IDS.forEach(id => {
         const rootEl = document.getElementById(id);
         if (!rootEl) return;
-        if (!rootEl.__v261RankObserved && typeof MutationObserver === 'function') {
-          rootEl.__v261RankObserved = true;
+        if (!rootEl.__v268RankObserved && typeof MutationObserver === 'function') {
+          rootEl.__v268RankObserved = true;
           const obs = new MutationObserver(() => syncAllWebRankingDom());
           obs.observe(rootEl, { childList: true, subtree: true });
         }
