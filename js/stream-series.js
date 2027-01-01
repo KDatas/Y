@@ -7696,7 +7696,7 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// 配信ヒートマップ案C（藍紫〜ピンク 多色グラデーション型）＆ 5段階凡例同期 (v269)
+// 配信ヒートマップ（デザイン1・2＝従来のソフトラベンダー単色濃淡を維持 ／ デザイン3のみ案C＝藍紫〜ピンク多色グラデーション）(v270)
 // =========================================================================
 (function bindCalmStreamingHeatmapTone() {
   function parseAnyRgbOrHex(colStr) {
@@ -7726,25 +7726,26 @@ function clearAllSetlistTypeOptions() {
     return '1';
   }
 
-  // 案C（Multi-Hue Tonal Gradient）：低＝クールな藍紫ブルー → 中＝アイリスバイオレット → 高＝オーキッド〜ローズピンク
-  const MULTI_HUE_STOPS_DARK = [
-    { pos: 0.00, r: 54,  g: 78,  b: 172 }, // 藍紫ブルー (Low)
-    { pos: 0.28, r: 78,  g: 88,  b: 218 }, // ロイヤルコバルト
-    { pos: 0.54, r: 126, g: 78,  b: 230 }, // アイリスバイオレット (Mid)
-    { pos: 0.78, r: 194, g: 68,  b: 200 }, // オーキッドマゼンタ
-    { pos: 1.00, r: 244, g: 72,  b: 142 }  // ルミナスローズピンク (Peak)
+  // デザイン3専用：案C（Multi-Hue Tonal Gradient：藍紫ブルー → アイリスバイオレット → オーキッド〜ローズピンク）
+  const D3_MULTI_HUE_STOPS_DARK = [
+    { pos: 0.00, r: 54,  g: 78,  b: 172 },
+    { pos: 0.28, r: 78,  g: 88,  b: 218 },
+    { pos: 0.54, r: 126, g: 78,  b: 230 },
+    { pos: 0.78, r: 194, g: 68,  b: 200 },
+    { pos: 1.00, r: 244, g: 72,  b: 142 }
   ];
-  const MULTI_HUE_STOPS_LIGHT = [
-    { pos: 0.00, r: 76,  g: 104, b: 212 }, // クールインディゴブルー (Low)
-    { pos: 0.28, r: 84,  g: 94,  b: 222 }, // ロイヤルコバルト
-    { pos: 0.54, r: 125, g: 80,  b: 226 }, // アイリスバイオレット (Mid)
-    { pos: 0.78, r: 192, g: 68,  b: 198 }, // オーキッドマゼンタ
-    { pos: 1.00, r: 236, g: 62,  b: 134 }  // ルミナスローズピンク (Peak)
+  const D3_MULTI_HUE_STOPS_LIGHT = [
+    { pos: 0.00, r: 76,  g: 104, b: 212 },
+    { pos: 0.28, r: 84,  g: 94,  b: 222 },
+    { pos: 0.54, r: 125, g: 80,  b: 226 },
+    { pos: 0.78, r: 192, g: 68,  b: 198 },
+    { pos: 1.00, r: 236, g: 62,  b: 134 }
   ];
+  const ORIG_LEGEND_LAVENDER_ALPHAS = [0.16, 0.32, 0.48, 0.66, 0.84];
 
-  function sampleMultiHueRgb(stepT, dark) {
+  function sampleD3MultiHueRgb(stepT, dark) {
     const t = Math.max(0, Math.min(1, Number(stepT) || 0));
-    const stops = dark ? MULTI_HUE_STOPS_DARK : MULTI_HUE_STOPS_LIGHT;
+    const stops = dark ? D3_MULTI_HUE_STOPS_DARK : D3_MULTI_HUE_STOPS_LIGHT;
     for (let i = 0; i < stops.length - 1; i++) {
       const s0 = stops[i];
       const s1 = stops[i + 1];
@@ -7758,53 +7759,32 @@ function clearAllSetlistTypeOptions() {
         };
       }
     }
-    const last = stops[stops.length - 1];
-    return { r: last.r, g: last.g, b: last.b };
+    return stops[stops.length - 1];
   }
 
-  function applyHeatmapVisualForStep(el, stepT, dMode, dark, isLegendSwatch) {
+  function applyDesign3MultiHueStyle(el, stepT, dark, isLegendSwatch) {
     const t = Math.max(0.04, Math.min(1, Number(stepT) || 0.04));
     const round3 = v => Math.round(v * 1000) / 1000;
-    const { r: midR, g: midG, b: midB } = sampleMultiHueRgb(t, dark);
+    const { r: midR, g: midG, b: midB } = sampleD3MultiHueRgb(t, dark);
+    const topR = Math.min(255, midR + 26);
+    const topG = Math.min(255, midG + 24);
+    const topB = Math.min(255, midB + 20);
+    const botR = Math.max(0, midR - 20);
+    const botG = Math.max(0, midG - 18);
+    const botB = Math.max(0, midB - 18);
 
-    if (dMode === '3') {
-      // デザイン3：案Cの多色グラデーション × サテンガラス縦光沢（外枠線なし・上端1pxスペキュラハイライトのみ）
-      const topR = Math.min(255, midR + 26);
-      const topG = Math.min(255, midG + 24);
-      const topB = Math.min(255, midB + 20);
-      const botR = Math.max(0, midR - 20);
-      const botG = Math.max(0, midG - 18);
-      const botB = Math.max(0, midB - 18);
+    const topA = round3(dark ? (0.30 + t * 0.66) : (0.18 + t * 0.77));
+    const midA = round3(dark ? (0.26 + t * 0.64) : (0.15 + t * 0.75));
+    const botA = round3(dark ? (0.20 + t * 0.54) : (0.12 + t * 0.66));
+    const specA = round3(dark ? (0.12 + t * 0.24) : (0.34 + t * 0.30));
 
-      const topA = round3(dark ? (0.30 + t * 0.66) : (0.18 + t * 0.77));
-      const midA = round3(dark ? (0.26 + t * 0.64) : (0.15 + t * 0.75));
-      const botA = round3(dark ? (0.20 + t * 0.54) : (0.12 + t * 0.66));
-      const specA = round3(dark ? (0.12 + t * 0.24) : (0.34 + t * 0.30));
-
-      el.style.backgroundColor = 'transparent';
-      el.style.backgroundImage = `linear-gradient(180deg, rgba(${topR}, ${topG}, ${topB}, ${topA}) 0%, rgba(${midR}, ${midG}, ${midB}, ${midA}) 50%, rgba(${botR}, ${botG}, ${botB}, ${botA}) 100%)`;
-      el.style.boxShadow = `inset 0 1px 0 rgba(255, 255, 255, ${specA})`;
-      if (!isLegendSwatch) {
-        el.style.color = dark
-          ? (t >= 0.24 ? '#ffffff' : '#e2e8f0')
-          : (t >= 0.42 ? '#ffffff' : '#1e1b4b');
-      }
-      return;
-    }
-
-    // デザイン1（フラット4px角丸）＆ デザイン2（シャープ0px直角）：枠線なしのクリーンな多色トーン塗り
-    const alpha = round3(
-      dMode === '2'
-        ? (dark ? (0.26 + t * 0.66) : (0.16 + t * 0.76))
-        : (dark ? (0.28 + t * 0.66) : (0.17 + t * 0.76))
-    );
-    el.style.backgroundImage = 'none';
-    el.style.boxShadow = 'none';
-    el.style.backgroundColor = `rgba(${midR}, ${midG}, ${midB}, ${alpha})`;
+    el.style.backgroundColor = 'transparent';
+    el.style.backgroundImage = `linear-gradient(180deg, rgba(${topR}, ${topG}, ${topB}, ${topA}) 0%, rgba(${midR}, ${midG}, ${midB}, ${midA}) 50%, rgba(${botR}, ${botG}, ${botB}, ${botA}) 100%)`;
+    el.style.boxShadow = `inset 0 1px 0 rgba(255, 255, 255, ${specA})`;
     if (!isLegendSwatch) {
       el.style.color = dark
         ? (t >= 0.24 ? '#ffffff' : '#e2e8f0')
-        : (t >= 0.42 ? '#ffffff' : '#1e293b');
+        : (t >= 0.42 ? '#ffffff' : '#1e1b4b');
     }
   }
 
@@ -7812,11 +7792,21 @@ function clearAllSetlistTypeOptions() {
     if (typeof document === 'undefined') return;
     const swatches = document.querySelectorAll('.hm-legend-swatch');
     if (!swatches || !swatches.length) return;
-    const steps = [0.08, 0.30, 0.54, 0.78, 1.0];
-    swatches.forEach((sw, idx) => {
-      const st = steps[Math.min(steps.length - 1, idx)];
-      applyHeatmapVisualForStep(sw, st, dMode, dark, true);
-    });
+    if (dMode === '3') {
+      const steps = [0.08, 0.30, 0.54, 0.78, 1.0];
+      swatches.forEach((sw, idx) => {
+        const st = steps[Math.min(steps.length - 1, idx)];
+        applyDesign3MultiHueStyle(sw, st, dark, true);
+      });
+    } else {
+      // デザイン1・2：元のソフトラベンダー単色凡例に完全復元
+      swatches.forEach((sw, idx) => {
+        const a = ORIG_LEGEND_LAVENDER_ALPHAS[Math.min(ORIG_LEGEND_LAVENDER_ALPHAS.length - 1, idx)];
+        sw.style.backgroundImage = '';
+        sw.style.boxShadow = '';
+        sw.style.backgroundColor = `rgba(148, 112, 220, ${a})`;
+      });
+    }
   }
 
   const HM_TOD_RANGE_SUB_MAP = {
@@ -7859,43 +7849,69 @@ function clearAllSetlistTypeOptions() {
         zEl.classList.add('hm-val-cell');
       });
 
-      const dataCells = [];
+      // まず各正値セルの元の effRatio を保持し、デザイン1・2では以前と完全同一の #9470dc 単色濃淡、デザイン3のみ案Cを適用
+      const d3Cells = [];
       let maxVal = 0;
 
       wrap.querySelectorAll('[style*="background"], [data-hm-is-data-cell="1"]').forEach(el => {
         if (!el || el.tagName === 'TH' || el.closest('thead')) return;
         if (el.classList.contains('hm-sticky-bg') || el.classList.contains('heatmap-zero-hatch')) return;
-
-        let isData = el.dataset.hmIsDataCell === '1';
-        if (!isData) {
-          const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
-          if (parsed) {
-            const { r, g, b } = parsed;
-            if ((r === 148 && g === 112 && b === 220) || (b >= 110 && r >= 45)) {
-              isData = true;
-            }
-          }
-        }
-        if (!isData) return;
-
-        el.dataset.hmIsDataCell = '1';
         el.classList.add('hm-val-cell');
 
-        const rawTxt = String(el.textContent || '').replace(/,/g, '').trim();
-        const numMatch = rawTxt.match(/-?\d+(?:\.\d+)?/);
-        const val = numMatch ? Number(numMatch[0]) : NaN;
-        if (Number.isFinite(val) && val > 0) {
-          if (val > maxVal) maxVal = val;
-          dataCells.push({ el, val });
+        if (!el.dataset.hmOrigEffRatio) {
+          const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
+          if (!parsed) return;
+          const { r, g, b, a } = parsed;
+          if (r === 148 && g === 112 && b === 220) {
+            const revRatio = dark ? ((a - 0.14) / 0.64) : ((a - 0.12) / 0.72);
+            el.dataset.hmOrigEffRatio = String(Math.max(0.02, Math.min(1, revRatio)));
+            el.dataset.hmIsDataCell = '1';
+          } else if (b >= 150 && r >= 60 && g <= 105 && (b - g) >= 75) {
+            let effRatio = a;
+            if (a >= 0.99 && b < 225) {
+              effRatio = Math.max(0.16, Math.min(0.95, (b - 40) / 185));
+            }
+            el.dataset.hmOrigEffRatio = String(effRatio);
+            el.dataset.hmIsDataCell = '1';
+          }
+        }
+        if (el.dataset.hmIsDataCell !== '1') return;
+
+        if (dMode === '3') {
+          const rawTxt = String(el.textContent || '').replace(/,/g, '').trim();
+          const numMatch = rawTxt.match(/-?\d+(?:\.\d+)?/);
+          const val = numMatch ? Number(numMatch[0]) : NaN;
+          if (Number.isFinite(val) && val > 0) {
+            if (val > maxVal) maxVal = val;
+            d3Cells.push({ el, val });
+          }
+        } else {
+          // デザイン1・2：v267以前と完全に同じ単色ソフトラベンダー（#9470dc）へ復元
+          const effRatio = Number(el.dataset.hmOrigEffRatio) || 0.2;
+          const calmAlpha = Math.round(
+            (dark ? (0.14 + effRatio * 0.64) : (0.12 + effRatio * 0.72)) * 1000
+          ) / 1000;
+          el.style.backgroundImage = '';
+          el.style.boxShadow = '';
+          el.style.backgroundColor = `rgba(148, 112, 220, ${Math.min(0.84, Math.max(0.12, calmAlpha))})`;
+          if (!dark && calmAlpha < 0.54) {
+            el.style.color = '#241f36';
+          } else if (dark && calmAlpha < 0.34) {
+            el.style.color = '#e2e8f0';
+          } else {
+            el.style.color = '#ffffff';
+          }
         }
       });
 
-      if (maxVal <= 0) maxVal = 1;
-      dataCells.forEach(({ el, val }) => {
-        const rawRatio = Math.max(0.02, Math.min(1, val / maxVal));
-        const perceptualT = Math.pow(rawRatio, 0.68);
-        applyHeatmapVisualForStep(el, perceptualT, dMode, dark, false);
-      });
+      if (dMode === '3' && d3Cells.length > 0) {
+        if (maxVal <= 0) maxVal = 1;
+        d3Cells.forEach(({ el, val }) => {
+          const rawRatio = Math.max(0.02, Math.min(1, val / maxVal));
+          const perceptualT = Math.pow(rawRatio, 0.68);
+          applyDesign3MultiHueStyle(el, perceptualT, dark, false);
+        });
+      }
     } finally {
       _patchingHeatmapDom = false;
     }
@@ -7903,8 +7919,8 @@ function clearAllSetlistTypeOptions() {
 
   function ensureHeatmapObserver() {
     const wrap = document.getElementById('heatmapContainer');
-    if (wrap && !wrap.__v269CalmHmObserved && typeof MutationObserver === 'function') {
-      wrap.__v269CalmHmObserved = true;
+    if (wrap && !wrap.__v270CalmHmObserved && typeof MutationObserver === 'function') {
+      wrap.__v270CalmHmObserved = true;
       const obs = new MutationObserver(() => softenHeatmapDomCells());
       obs.observe(wrap, { childList: true, subtree: true });
     }
@@ -7914,14 +7930,14 @@ function clearAllSetlistTypeOptions() {
   window.__syncStreamingHeatmapDesign = ensureHeatmapObserver;
 
   ['renderStreamingSection', 'onHeatmapAxisChange', 'setStreamHeatmapMetric', 'toggleThemeMode'].forEach(fnName => {
-    if (typeof window[fnName] === 'function' && !window[fnName].__v269CalmHmHooked) {
+    if (typeof window[fnName] === 'function' && !window[fnName].__v270CalmHmHooked) {
       const orig = window[fnName];
       const wrapped = function () {
         const res = orig.apply(this, arguments);
         ensureHeatmapObserver();
         return res;
       };
-      wrapped.__v269CalmHmHooked = true;
+      wrapped.__v270CalmHmHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -7936,7 +7952,7 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// ランキング案B（ジュエル・グラデーション型）枠なし仕様 ＆ 横棒カラー連動 (v269)
+// ランキング横棒軽量化 ＆ デザイン別順位同期（デザイン1・2は従来通り、デザイン3のみ案B枠なしジュエル適用）(v270)
 // =========================================================================
 (function bindWebRankingAndHeatmapDesignPolish() {
   const RANKING_ROOT_IDS = [
@@ -7986,7 +8002,7 @@ function clearAllSetlistTypeOptions() {
       fillEl.classList.add('ui-rank-fill');
     });
 
-    // 2) 順位バッジ（1〜99）を検出し、枠なしジュエルバッジ化 ＋ 行（.ui-rank-row）と横棒（data-rank-bar）へ順位階層を伝播
+    // 2) 順位バッジ（1〜99）：インラインstyleは一切書き換えず、デザイン2の2桁表記とデザイン3用の属性のみ付与
     rootEl.querySelectorAll('span, div').forEach(el => {
       if (el.children && el.children.length > 0) return;
       const origNum = el.dataset.origRankNum;
@@ -8007,11 +8023,6 @@ function clearAllSetlistTypeOptions() {
       const rankTier = n === 1 ? '1' : (n === 2 ? '2' : (n === 3 ? '3' : 'other'));
       el.setAttribute('data-rank', rankTier);
       el.setAttribute('data-rank-top', n <= 3 ? '1' : '0');
-      if (el.style && (el.style.backgroundColor || el.style.color || el.style.borderColor)) {
-        el.style.backgroundColor = '';
-        el.style.color = '';
-        el.style.borderColor = '';
-      }
       const wantTxt = dMode === '2' ? String(n).padStart(2, '0') : String(n);
       if (el.textContent !== wantTxt) {
         el.textContent = wantTxt;
@@ -8029,7 +8040,7 @@ function clearAllSetlistTypeOptions() {
       }
     });
 
-    // 3) ランキング行内の補助タグ・チップも枠線なしの統一クラスを付与
+    // 3) デザイン3用のカプセル補助チップ識別クラス（デザイン1・2のCSSでは未参照のため完全無影響）
     if (isMainRankList) {
       rootEl.querySelectorAll('span').forEach(sp => {
         if (sp.classList.contains('ui-rank-badge') || sp.closest('.ui-rank-track')) return;
@@ -8054,8 +8065,8 @@ function clearAllSetlistTypeOptions() {
       RANKING_ROOT_IDS.forEach(id => {
         const rootEl = document.getElementById(id);
         if (!rootEl) return;
-        if (!rootEl.__v269RankObserved && typeof MutationObserver === 'function') {
-          rootEl.__v269RankObserved = true;
+        if (!rootEl.__v270RankObserved && typeof MutationObserver === 'function') {
+          rootEl.__v270RankObserved = true;
           const obs = new MutationObserver(() => syncAllWebRankingDom());
           obs.observe(rootEl, { childList: true, subtree: true });
         }

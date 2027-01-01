@@ -595,11 +595,43 @@ html[data-design="3"].dark .ui-rank-fill[data-rank-bar="other"] {
   background-color: rgba(167, 139, 250, 0.28) !important;
 }
 
-/* デザイン3：案B（ジュエル・コントラストグラデーション）完全枠なし丸バッジ ＆ 枠なしカプセルチップ */
+/* デザイン3専用：ランキング各行の枠なし化（フレームレス）＆ 案Bジュエル・コントラスト丸バッジ */
+html[data-design="3"] .ui-rank-row,
+html[data-design="3"] #topSungTableWrap > div,
+html[data-design="3"] #streamTopDurationWrap > div,
+html[data-design="3"] #musicCollabRankingWrap > div {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+html[data-design="3"] #topSungTableWrap > div.cursor-pointer:hover,
+html[data-design="3"] #streamTopDurationWrap > div.cursor-pointer:hover,
+html[data-design="3"] #musicCollabRankingWrap > div.cursor-pointer:hover,
+html[data-design="3"] .ui-rank-row.cursor-pointer:hover {
+  background-color: rgba(139, 92, 246, 0.055) !important;
+}
+html[data-design="3"].dark #topSungTableWrap > div.cursor-pointer:hover,
+html[data-design="3"].dark #streamTopDurationWrap > div.cursor-pointer:hover,
+html[data-design="3"].dark #musicCollabRankingWrap > div.cursor-pointer:hover,
+html[data-design="3"].dark .ui-rank-row.cursor-pointer:hover {
+  background-color: rgba(167, 139, 250, 0.08) !important;
+}
+
 html[data-design="3"] .ui-rank-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: 21px !important;
   height: 21px !important;
   min-width: 21px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums !important;
+  flex-shrink: 0 !important;
   border-radius: 9999px !important;
   border: none !important;
   font-family: var(--d3-display-font) !important;
