@@ -3778,8 +3778,33 @@ html.dark .wr-preview-stage > canvas {
 }
 
 /* =========================================================================
-   v268 ランキング順位バッジ・行内チップ ＆ ヒートマップのデザイン1質感統一
+   v269 ランキング：案B（ジュエル・グラデーション型）枠なし仕様 ＆ ヒートマップ案C対応
    ========================================================================= */
+/* ランキング各行の外枠・カード背景・影を完全撤廃（フレームレス化） */
+.ui-rank-row,
+#topSungTableWrap > div,
+#streamTopDurationWrap > div,
+#musicCollabRankingWrap > div {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+#topSungTableWrap > div.cursor-pointer:hover,
+#streamTopDurationWrap > div.cursor-pointer:hover,
+#musicCollabRankingWrap > div.cursor-pointer:hover,
+.ui-rank-row.cursor-pointer:hover {
+  background-color: rgba(139, 92, 246, 0.055) !important;
+}
+html.dark #topSungTableWrap > div.cursor-pointer:hover,
+html.dark #streamTopDurationWrap > div.cursor-pointer:hover,
+html.dark #musicCollabRankingWrap > div.cursor-pointer:hover,
+html.dark .ui-rank-row.cursor-pointer:hover {
+  background-color: rgba(167, 139, 250, 0.08) !important;
+}
+
 .ui-rank-badge {
   display: inline-flex !important;
   align-items: center !important;
@@ -3792,60 +3817,70 @@ html.dark .wr-preview-stage > canvas {
   line-height: 1 !important;
   font-variant-numeric: tabular-nums !important;
   flex-shrink: 0 !important;
+  border: none !important;
 }
 
-/* デザイン1：フラット＆ラインに調和する上品な6pxスクワークル・トーナルメダルバッジ */
+/* デザイン1：枠なし6pxスクワークル × 案Bジュエル・コントラストグラデーション */
 html[data-design="1"] .ui-rank-badge {
   border-radius: 6px !important;
+  border: none !important;
   box-shadow: none !important;
-  background-image: none !important;
 }
-html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="1"] {
-  background-color: #fef3c7 !important;
-  color: #b45309 !important;
-  border: 1px solid #fcd34d !important;
+html[data-design="1"] .ui-rank-badge[data-rank="1"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(135deg, #7c3aed 0%, #c026d3 50%, #ec4899 100%) !important;
+  color: #ffffff !important;
 }
-html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="2"] {
-  background-color: #f1f5f9 !important;
-  color: #475569 !important;
-  border: 1px solid #cbd5e1 !important;
+html[data-design="1"] .ui-rank-badge[data-rank="2"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(135deg, #4338ca 0%, #6366f1 54%, #8b5cf6 100%) !important;
+  color: #ffffff !important;
 }
-html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="3"] {
-  background-color: #ffedd5 !important;
-  color: #c2410c !important;
-  border: 1px solid #fdba74 !important;
+html[data-design="1"] .ui-rank-badge[data-rank="3"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(135deg, #7e22ce 0%, #a855f7 54%, #d946ef 100%) !important;
+  color: #ffffff !important;
 }
 html[data-design="1"]:not(.dark) .ui-rank-badge[data-rank="other"] {
-  background-color: #f8fafc !important;
+  background-color: rgba(148, 163, 184, 0.13) !important;
+  background-image: none !important;
   color: #64748b !important;
-  border: 1px solid #e2e8f0 !important;
   font-weight: 600 !important;
 }
-html[data-design="1"].dark .ui-rank-badge[data-rank="1"] {
-  background-color: rgba(245, 158, 11, 0.18) !important;
-  color: #fcd34d !important;
-  border: 1px solid rgba(251, 191, 36, 0.36) !important;
-}
-html[data-design="1"].dark .ui-rank-badge[data-rank="2"] {
-  background-color: rgba(148, 163, 184, 0.16) !important;
-  color: #cbd5e1 !important;
-  border: 1px solid rgba(148, 163, 184, 0.32) !important;
-}
-html[data-design="1"].dark .ui-rank-badge[data-rank="3"] {
-  background-color: rgba(234, 88, 12, 0.18) !important;
-  color: #fdba74 !important;
-  border: 1px solid rgba(251, 146, 60, 0.34) !important;
-}
 html[data-design="1"].dark .ui-rank-badge[data-rank="other"] {
-  background-color: rgba(148, 163, 184, 0.08) !important;
+  background-color: rgba(148, 163, 184, 0.11) !important;
+  background-image: none !important;
   color: #94a3b8 !important;
-  border: 1px solid rgba(148, 163, 184, 0.15) !important;
   font-weight: 600 !important;
 }
 
+/* ランキング横棒：1〜3位を案Bのジュエルグラデーションに連動、4位以降は控えめなトーンに整理 */
+.ui-rank-fill[data-rank-bar="1"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(90deg, #7c3aed 0%, #d946ef 54%, #f43f5e 100%) !important;
+}
+.ui-rank-fill[data-rank-bar="2"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(90deg, #4338ca 0%, #6366f1 55%, #8b5cf6 100%) !important;
+}
+.ui-rank-fill[data-rank-bar="3"] {
+  background-color: transparent !important;
+  background-image: linear-gradient(90deg, #7e22ce 0%, #a855f7 54%, #e879f9 100%) !important;
+}
+.ui-rank-fill[data-rank-bar="other"] {
+  background-image: none !important;
+  background-color: rgba(139, 92, 246, 0.36) !important;
+}
+html.dark .ui-rank-fill[data-rank-bar="other"] {
+  background-color: rgba(167, 139, 250, 0.32) !important;
+}
+
+.ui-rank-inline-chip {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
 html[data-design="1"] .ui-rank-inline-chip {
   border-radius: 4px !important;
-  box-shadow: none !important;
 }
 html[data-design="1"] #heatmapContainer th {
   border-bottom-width: 1px !important;

@@ -7696,7 +7696,7 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// 配信ヒートマップ（#heatmapContainer ＆ 5段階凡例）のデザイン1・2・3質感＆濃度レンジ完全同期 (v268)
+// 配信ヒートマップ案C（藍紫〜ピンク 多色グラデーション型）＆ 5段階凡例同期 (v269)
 // =========================================================================
 (function bindCalmStreamingHeatmapTone() {
   function parseAnyRgbOrHex(colStr) {
@@ -7726,71 +7726,85 @@ function clearAllSetlistTypeOptions() {
     return '1';
   }
 
-  function applyHeatmapVisualForStep(el, stepT, dMode, dark, isLegendSwatch) {
-    const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
-    const round3 = v => Math.round(v * 1000) / 1000;
+  // 案C（Multi-Hue Tonal Gradient）：低＝クールな藍紫ブルー → 中＝アイリスバイオレット → 高＝オーキッド〜ローズピンク
+  const MULTI_HUE_STOPS_DARK = [
+    { pos: 0.00, r: 54,  g: 78,  b: 172 }, // 藍紫ブルー (Low)
+    { pos: 0.28, r: 78,  g: 88,  b: 218 }, // ロイヤルコバルト
+    { pos: 0.54, r: 126, g: 78,  b: 230 }, // アイリスバイオレット (Mid)
+    { pos: 0.78, r: 194, g: 68,  b: 200 }, // オーキッドマゼンタ
+    { pos: 1.00, r: 244, g: 72,  b: 142 }  // ルミナスローズピンク (Peak)
+  ];
+  const MULTI_HUE_STOPS_LIGHT = [
+    { pos: 0.00, r: 76,  g: 104, b: 212 }, // クールインディゴブルー (Low)
+    { pos: 0.28, r: 84,  g: 94,  b: 222 }, // ロイヤルコバルト
+    { pos: 0.54, r: 125, g: 80,  b: 226 }, // アイリスバイオレット (Mid)
+    { pos: 0.78, r: 192, g: 68,  b: 198 }, // オーキッドマゼンタ
+    { pos: 1.00, r: 236, g: 62,  b: 134 }  // ルミナスローズピンク (Peak)
+  ];
 
-    if (dMode === '2') {
-      // デザイン2：建築的インディゴスレート ＋ 直角1pxヘアライン枠
-      const alpha = round3(dark ? (0.09 + t * 0.71) : (0.07 + t * 0.79));
-      const rimAlpha = round3(0.11 + t * 0.24);
-      el.style.backgroundImage = 'none';
-      el.style.backgroundColor = dark
-        ? `rgba(99, 102, 241, ${alpha})`
-        : `rgba(79, 70, 229, ${alpha})`;
-      el.style.boxShadow = dark
-        ? `inset 0 0 0 1px rgba(165, 180, 252, ${rimAlpha})`
-        : `inset 0 0 0 1px rgba(79, 70, 229, ${rimAlpha})`;
-      if (!isLegendSwatch) {
-        el.style.color = dark
-          ? (alpha >= 0.35 ? '#fafafa' : '#d4d4d8')
-          : (alpha >= 0.50 ? '#ffffff' : '#09090b');
+  function sampleMultiHueRgb(stepT, dark) {
+    const t = Math.max(0, Math.min(1, Number(stepT) || 0));
+    const stops = dark ? MULTI_HUE_STOPS_DARK : MULTI_HUE_STOPS_LIGHT;
+    for (let i = 0; i < stops.length - 1; i++) {
+      const s0 = stops[i];
+      const s1 = stops[i + 1];
+      if (t <= s1.pos || i === stops.length - 2) {
+        const span = Math.max(0.0001, s1.pos - s0.pos);
+        const u = Math.max(0, Math.min(1, (t - s0.pos) / span));
+        return {
+          r: Math.round(s0.r + (s1.r - s0.r) * u),
+          g: Math.round(s0.g + (s1.g - s0.g) * u),
+          b: Math.round(s0.b + (s1.b - s0.b) * u)
+        };
       }
-      return;
     }
+    const last = stops[stops.length - 1];
+    return { r: last.r, g: last.g, b: last.b };
+  }
+
+  function applyHeatmapVisualForStep(el, stepT, dMode, dark, isLegendSwatch) {
+    const t = Math.max(0.04, Math.min(1, Number(stepT) || 0.04));
+    const round3 = v => Math.round(v * 1000) / 1000;
+    const { r: midR, g: midG, b: midB } = sampleMultiHueRgb(t, dark);
 
     if (dMode === '3') {
-      // デザイン3：棒グラフと完全統一した3段階ベルベット・サテンガラス縦グラデーション ＋ 上端1pxスペキュラ光沢
-      const midR = Math.round(118 + t * 50);
-      const midG = Math.round(86 + t * 12);
-      const midB = Math.round(218 - t * 20);
-      const topR = Math.min(255, midR + 30);
-      const topG = Math.min(255, midG + 26);
-      const topB = Math.min(255, midB + 22);
-      const botR = Math.max(0, midR - 22);
-      const botG = Math.max(0, midG - 20);
-      const botB = Math.max(0, midB - 20);
+      // デザイン3：案Cの多色グラデーション × サテンガラス縦光沢（外枠線なし・上端1pxスペキュラハイライトのみ）
+      const topR = Math.min(255, midR + 26);
+      const topG = Math.min(255, midG + 24);
+      const topB = Math.min(255, midB + 20);
+      const botR = Math.max(0, midR - 20);
+      const botG = Math.max(0, midG - 18);
+      const botB = Math.max(0, midB - 18);
 
-      const topA = round3(dark ? (0.14 + t * 0.78) : (0.11 + t * 0.80));
-      const midA = round3(dark ? (0.11 + t * 0.72) : (0.09 + t * 0.75));
-      const botA = round3(dark ? (0.08 + t * 0.54) : (0.06 + t * 0.62));
-      const specA = round3(dark ? (0.10 + t * 0.26) : (0.36 + t * 0.34));
-      const rimA = round3(dark ? (0.10 + t * 0.22) : (0.10 + t * 0.20));
+      const topA = round3(dark ? (0.30 + t * 0.66) : (0.18 + t * 0.77));
+      const midA = round3(dark ? (0.26 + t * 0.64) : (0.15 + t * 0.75));
+      const botA = round3(dark ? (0.20 + t * 0.54) : (0.12 + t * 0.66));
+      const specA = round3(dark ? (0.12 + t * 0.24) : (0.34 + t * 0.30));
 
       el.style.backgroundColor = 'transparent';
-      el.style.backgroundImage = `linear-gradient(180deg, rgba(${topR}, ${topG}, ${topB}, ${topA}) 0%, rgba(${midR}, ${midG}, ${midB}, ${midA}) 48%, rgba(${botR}, ${botG}, ${botB}, ${botA}) 100%)`;
-      el.style.boxShadow = dark
-        ? `inset 0 1px 0 rgba(255, 255, 255, ${specA}), inset 0 0 0 1px rgba(216, 180, 254, ${rimA})`
-        : `inset 0 1px 0 rgba(255, 255, 255, ${specA}), inset 0 0 0 1px rgba(139, 92, 246, ${rimA})`;
+      el.style.backgroundImage = `linear-gradient(180deg, rgba(${topR}, ${topG}, ${topB}, ${topA}) 0%, rgba(${midR}, ${midG}, ${midB}, ${midA}) 50%, rgba(${botR}, ${botG}, ${botB}, ${botA}) 100%)`;
+      el.style.boxShadow = `inset 0 1px 0 rgba(255, 255, 255, ${specA})`;
       if (!isLegendSwatch) {
         el.style.color = dark
-          ? (t >= 0.34 ? '#ffffff' : '#ede9fe')
-          : (t >= 0.48 ? '#ffffff' : '#23183d');
+          ? (t >= 0.24 ? '#ffffff' : '#e2e8f0')
+          : (t >= 0.42 ? '#ffffff' : '#1e1b4b');
       }
       return;
     }
 
-    // デザイン1：端正なフラット・ソフトラベンダー単色濃淡
-    const alpha1 = round3(dark ? (0.11 + t * 0.73) : (0.09 + t * 0.77));
+    // デザイン1（フラット4px角丸）＆ デザイン2（シャープ0px直角）：枠線なしのクリーンな多色トーン塗り
+    const alpha = round3(
+      dMode === '2'
+        ? (dark ? (0.26 + t * 0.66) : (0.16 + t * 0.76))
+        : (dark ? (0.28 + t * 0.66) : (0.17 + t * 0.76))
+    );
     el.style.backgroundImage = 'none';
     el.style.boxShadow = 'none';
-    el.style.backgroundColor = dark
-      ? `rgba(148, 112, 220, ${alpha1})`
-      : `rgba(132, 98, 210, ${alpha1})`;
+    el.style.backgroundColor = `rgba(${midR}, ${midG}, ${midB}, ${alpha})`;
     if (!isLegendSwatch) {
       el.style.color = dark
-        ? (alpha1 >= 0.38 ? '#ffffff' : '#e2e8f0')
-        : (alpha1 >= 0.54 ? '#ffffff' : '#241f36');
+        ? (t >= 0.24 ? '#ffffff' : '#e2e8f0')
+        : (t >= 0.42 ? '#ffffff' : '#1e293b');
     }
   }
 
@@ -7798,7 +7812,7 @@ function clearAllSetlistTypeOptions() {
     if (typeof document === 'undefined') return;
     const swatches = document.querySelectorAll('.hm-legend-swatch');
     if (!swatches || !swatches.length) return;
-    const steps = [0.12, 0.32, 0.54, 0.76, 1.0];
+    const steps = [0.08, 0.30, 0.54, 0.78, 1.0];
     swatches.forEach((sw, idx) => {
       const st = steps[Math.min(steps.length - 1, idx)];
       applyHeatmapVisualForStep(sw, st, dMode, dark, true);
@@ -7824,7 +7838,6 @@ function clearAllSetlistTypeOptions() {
     if (!wrap) return;
     _patchingHeatmapDom = true;
     try {
-      // 1) 時間帯軸の見出しセルが「朝」「昼」等の単体表記の場合は下に (5-10) 等の時間レンジを2段表示で補完
       wrap.querySelectorAll('th, td').forEach(cell => {
         if (cell.querySelector('.hm-tod-range-sub')) return;
         if (cell.children && cell.children.length > 0) return;
@@ -7846,7 +7859,6 @@ function clearAllSetlistTypeOptions() {
         zEl.classList.add('hm-val-cell');
       });
 
-      // 2) 正値データセルを抽出し、実数値（val / maxVal）から正確な濃淡比率を算出してデザイン1・2・3別に描画
       const dataCells = [];
       let maxVal = 0;
 
@@ -7859,7 +7871,7 @@ function clearAllSetlistTypeOptions() {
           const parsed = parseAnyRgbOrHex(el.style.backgroundColor);
           if (parsed) {
             const { r, g, b } = parsed;
-            if ((r === 148 && g === 112 && b === 220) || (b >= 130 && r >= 50 && (b - g) >= 40)) {
+            if ((r === 148 && g === 112 && b === 220) || (b >= 110 && r >= 45)) {
               isData = true;
             }
           }
@@ -7881,7 +7893,7 @@ function clearAllSetlistTypeOptions() {
       if (maxVal <= 0) maxVal = 1;
       dataCells.forEach(({ el, val }) => {
         const rawRatio = Math.max(0.02, Math.min(1, val / maxVal));
-        const perceptualT = Math.pow(rawRatio, 0.78);
+        const perceptualT = Math.pow(rawRatio, 0.68);
         applyHeatmapVisualForStep(el, perceptualT, dMode, dark, false);
       });
     } finally {
@@ -7891,8 +7903,8 @@ function clearAllSetlistTypeOptions() {
 
   function ensureHeatmapObserver() {
     const wrap = document.getElementById('heatmapContainer');
-    if (wrap && !wrap.__v268CalmHmObserved && typeof MutationObserver === 'function') {
-      wrap.__v268CalmHmObserved = true;
+    if (wrap && !wrap.__v269CalmHmObserved && typeof MutationObserver === 'function') {
+      wrap.__v269CalmHmObserved = true;
       const obs = new MutationObserver(() => softenHeatmapDomCells());
       obs.observe(wrap, { childList: true, subtree: true });
     }
@@ -7902,14 +7914,14 @@ function clearAllSetlistTypeOptions() {
   window.__syncStreamingHeatmapDesign = ensureHeatmapObserver;
 
   ['renderStreamingSection', 'onHeatmapAxisChange', 'setStreamHeatmapMetric', 'toggleThemeMode'].forEach(fnName => {
-    if (typeof window[fnName] === 'function' && !window[fnName].__v268CalmHmHooked) {
+    if (typeof window[fnName] === 'function' && !window[fnName].__v269CalmHmHooked) {
       const orig = window[fnName];
       const wrapped = function () {
         const res = orig.apply(this, arguments);
         ensureHeatmapObserver();
         return res;
       };
-      wrapped.__v268CalmHmHooked = true;
+      wrapped.__v269CalmHmHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -7924,7 +7936,7 @@ function clearAllSetlistTypeOptions() {
 })();
 
 // =========================================================================
-// ランキング横棒の軽量化 ＆ デザイン1・2・3別の順位バッジ・行内チップ完全同期 (v268)
+// ランキング案B（ジュエル・グラデーション型）枠なし仕様 ＆ 横棒カラー連動 (v269)
 // =========================================================================
 (function bindWebRankingAndHeatmapDesignPolish() {
   const RANKING_ROOT_IDS = [
@@ -7935,7 +7947,7 @@ function clearAllSetlistTypeOptions() {
     'archiveRecordDuelWrap',
     'expDetailPane'
   ];
-  const INLINE_CHIP_RANK_ROOTS = new Set([
+  const MAIN_RANK_LIST_ROOTS = new Set([
     'topSungTableWrap',
     'streamTopDurationWrap',
     'musicCollabRankingWrap'
@@ -7950,8 +7962,19 @@ function clearAllSetlistTypeOptions() {
     return '1';
   }
 
+  function findTopLevelRankRow(el, rootEl) {
+    let cur = el;
+    while (cur && cur.parentElement && cur.parentElement !== rootEl) {
+      if (cur.tagName === 'TR') return cur;
+      cur = cur.parentElement;
+    }
+    return (cur && cur !== rootEl) ? cur : null;
+  }
+
   function polishRankingContainer(rootEl, dMode) {
     if (!rootEl) return;
+    const isMainRankList = MAIN_RANK_LIST_ROOTS.has(rootEl.id);
+
     // 1) パーセント幅を持つ横棒（fill）とその親トラック（track）を自動検出してクラス付与
     rootEl.querySelectorAll('div[style*="width"]').forEach(fillEl => {
       const wStyle = String((fillEl.style && fillEl.style.width) || '');
@@ -7963,7 +7986,7 @@ function clearAllSetlistTypeOptions() {
       fillEl.classList.add('ui-rank-fill');
     });
 
-    // 2) 順位バッジ（1〜99）を検出し、data-rank="1|2|3|other" 付与＋デザイン2では2桁等幅（01, 02...）に同期
+    // 2) 順位バッジ（1〜99）を検出し、枠なしジュエルバッジ化 ＋ 行（.ui-rank-row）と横棒（data-rank-bar）へ順位階層を伝播
     rootEl.querySelectorAll('span, div').forEach(el => {
       if (el.children && el.children.length > 0) return;
       const origNum = el.dataset.origRankNum;
@@ -7984,19 +8007,30 @@ function clearAllSetlistTypeOptions() {
       const rankTier = n === 1 ? '1' : (n === 2 ? '2' : (n === 3 ? '3' : 'other'));
       el.setAttribute('data-rank', rankTier);
       el.setAttribute('data-rank-top', n <= 3 ? '1' : '0');
-      // 旧インライン背景色が残っている場合はデザイン別CSSが確実に効くようクリア
-      if (el.style && (el.style.backgroundColor || el.style.color)) {
+      if (el.style && (el.style.backgroundColor || el.style.color || el.style.borderColor)) {
         el.style.backgroundColor = '';
         el.style.color = '';
+        el.style.borderColor = '';
       }
       const wantTxt = dMode === '2' ? String(n).padStart(2, '0') : String(n);
       if (el.textContent !== wantTxt) {
         el.textContent = wantTxt;
       }
+
+      if (isMainRankList) {
+        const rowEl = findTopLevelRankRow(el, rootEl);
+        if (rowEl) {
+          rowEl.classList.add('ui-rank-row');
+          rowEl.setAttribute('data-rank-row', rankTier);
+          rowEl.querySelectorAll('.ui-rank-fill').forEach(barEl => {
+            barEl.setAttribute('data-rank-bar', rankTier);
+          });
+        }
+      }
     });
 
-    // 3) ランキング行内の補助タグ・チップ（種別・初披露・リンク・内訳ピル等）にも統一クラスを付与
-    if (INLINE_CHIP_RANK_ROOTS.has(rootEl.id)) {
+    // 3) ランキング行内の補助タグ・チップも枠線なしの統一クラスを付与
+    if (isMainRankList) {
       rootEl.querySelectorAll('span').forEach(sp => {
         if (sp.classList.contains('ui-rank-badge') || sp.closest('.ui-rank-track')) return;
         const cls = String(sp.className || '');
@@ -8020,8 +8054,8 @@ function clearAllSetlistTypeOptions() {
       RANKING_ROOT_IDS.forEach(id => {
         const rootEl = document.getElementById(id);
         if (!rootEl) return;
-        if (!rootEl.__v268RankObserved && typeof MutationObserver === 'function') {
-          rootEl.__v268RankObserved = true;
+        if (!rootEl.__v269RankObserved && typeof MutationObserver === 'function') {
+          rootEl.__v269RankObserved = true;
           const obs = new MutationObserver(() => syncAllWebRankingDom());
           obs.observe(rootEl, { childList: true, subtree: true });
         }
