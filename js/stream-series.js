@@ -7876,47 +7876,19 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
-  const D4_PASTEL_HM_STOPS_LIGHT = [
-    { pos: 0.00, r: 149, g: 196, b: 232 }, // 水色 (#95C4E8)
-    { pos: 0.50, r: 179, g: 157, b: 219 }, // 薄紫 (#B39DDB)
-    { pos: 1.00, r: 232, g: 140, b: 165 }  // ピンク (#E88CA5)
-  ];
-  const D4_PASTEL_HM_STOPS_DARK = [
-    { pos: 0.00, r: 153, g: 204, b: 240 }, // ベビーブルー (#99CCF0)
-    { pos: 0.50, r: 197, g: 176, b: 238 }, // ラベンダー (#C5B0EE)
-    { pos: 1.00, r: 242, g: 154, b: 179 }  // ローズピンク (#F29AB3)
-  ];
-
-  function sampleD4PastelHmRgb(stepT, dark) {
-    const t = Math.max(0, Math.min(1, Number(stepT) || 0));
-    const stops = dark ? D4_PASTEL_HM_STOPS_DARK : D4_PASTEL_HM_STOPS_LIGHT;
-    for (let i = 0; i < stops.length - 1; i++) {
-      const s0 = stops[i];
-      const s1 = stops[i + 1];
-      if (t <= s1.pos || i === stops.length - 2) {
-        const u = Math.max(0, Math.min(1, (t - s0.pos) / Math.max(0.0001, s1.pos - s0.pos)));
-        return {
-          r: Math.round(s0.r + (s1.r - s0.r) * u),
-          g: Math.round(s0.g + (s1.g - s0.g) * u),
-          b: Math.round(s0.b + (s1.b - s0.b) * u)
-        };
-      }
-    }
-    return stops[stops.length - 1];
-  }
-
   function applyDesign4PastelHmStyle(el, stepT, dark, isLegendSwatch) {
     const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
     const round3 = v => Math.round(v * 1000) / 1000;
-    const { r, g, b } = sampleD4PastelHmRgb(t, dark);
-    const alpha = round3(dark ? (0.24 + t * 0.58) : (0.24 + t * 0.68));
+    const alpha = round3(dark ? (0.16 + t * 0.64) : (0.14 + t * 0.72));
     el.style.backgroundImage = 'none';
     el.style.boxShadow = 'none';
-    el.style.backgroundColor = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    el.style.backgroundColor = dark
+      ? `rgba(229, 143, 166, ${alpha})`
+      : `rgba(228, 141, 164, ${alpha})`;
     if (!isLegendSwatch) {
       el.style.color = dark
-        ? (t >= 0.62 ? '#211a27' : '#f7edf2')
-        : '#4a3b42';
+        ? (alpha >= 0.42 ? '#ffffff' : '#f6ecf0')
+        : (alpha >= 0.58 ? '#ffffff' : '#4d3b41');
     }
   }
 

@@ -1,102 +1,79 @@
 /* =========================================================================
-   YUKIMI REPORT - DESIGN 4 (French Girly / Coquette × iOS Pastel Widget) (v272)
+   YUKIMI REPORT - DESIGN 4 (WidgetClub Girly Flat Pastel Widget UI) (v275)
    - html[data-design="4"] 時のみ有効（デザイン1・2・3には一切干渉しない完全分離設計）
-   - メイン4色：ピンク (#E88CA5) ・ 薄紫 (#B39DDB) ・ ベージュ (#DCC5B2) ・ 水色 (#95C4E8)
-   - Light (French Girly / Pastel Dream) ＆ Dark (Midnight Coquette / Sweet Goth) 両対応
+   - グラデーション不使用：フラット＆マットなパステル単色 × iOSホーム画面ウィジェット調
+   - くすみピンク (#E48DA4) ・ ミルクティーベージュ (#DEC6B4) ・ ラベンダー (#B8A2E0) ・ ベビーブルー (#8EBBE0)
    ========================================================================= */
 
 html[data-design="4"] {
-  --d4-pink: #E88CA5;
-  --d4-pink-soft: #FCE8EF;
-  --d4-lavender: #B39DDB;
-  --d4-lavender-soft: #EFEAF9;
-  --d4-beige: #DCC5B2;
-  --d4-beige-soft: #F7EFE8;
-  --d4-blue: #95C4E8;
-  --d4-blue-soft: #E6F3FC;
+  --d4-pink: #E48DA4;
+  --d4-pink-hover: #D77B94;
+  --d4-pink-soft: #FCECF1;
+  --d4-lavender: #B8A2E0;
+  --d4-lavender-soft: #F2EEFA;
+  --d4-beige: #DEC6B4;
+  --d4-beige-soft: #F7EFE7;
+  --d4-blue: #8EBBE0;
+  --d4-blue-soft: #EAF4FC;
 
-  --d4-bg-canvas: #FDF9FA;
-  --d4-bg-card: rgba(255, 255, 255, 0.86);
+  --d4-bg-canvas: #FAF3F5;
+  --d4-bg-card: #FFFFFF;
   --d4-bg-solid: #FFFFFF;
-  --d4-bg-dock: rgba(255, 255, 255, 0.88);
-  --d4-bg-track: rgba(232, 140, 165, 0.10);
-  --d4-bg-hover: rgba(232, 140, 165, 0.13);
+  --d4-bg-subtle: #FCF6F8;
+  --d4-bg-track: #F6E8ED;
+  --d4-bg-hover: #FBE6EC;
 
-  --d4-text-primary: #4A3B42;
-  --d4-text-secondary: #6E5A64;
-  --d4-text-muted: #9B8691;
-  --d4-accent-ink: #B85472;
+  --d4-text-primary: #4D3B41;
+  --d4-text-secondary: #786169;
+  --d4-text-muted: #A18A92;
+  --d4-accent-ink: #C25E7A;
 
-  --d4-border: rgba(226, 186, 202, 0.55);
-  --d4-border-strong: rgba(222, 154, 180, 0.80);
-  --d4-shadow: 0 10px 28px -10px rgba(180, 130, 155, 0.18);
-  --d4-shadow-hover: 0 14px 34px -10px rgba(180, 120, 150, 0.26);
-  --d4-focus-ring: rgba(232, 140, 165, 0.45);
-
-  --d4-tab-grad: linear-gradient(135deg, #E88CA5 0%, #B39DDB 100%);
-  --d4-primary-grad: linear-gradient(135deg, #E88CA5 0%, #B39DDB 52%, #95C4E8 100%);
-  --d4-primary-grad-hover: linear-gradient(135deg, #DF7C97 0%, #A68ED3 52%, #84B7E0 100%);
-  --d4-top-ribbon: linear-gradient(90deg, #E88CA5 0%, #B39DDB 34%, #DCC5B2 67%, #95C4E8 100%);
-  --d4-thead-grad: linear-gradient(90deg, rgba(252, 232, 239, 0.82) 0%, rgba(239, 234, 249, 0.82) 50%, rgba(230, 243, 252, 0.82) 100%);
+  --d4-border: #EED6DF;
+  --d4-border-strong: #E4BAC9;
+  --d4-shadow: 0 4px 14px -4px rgba(135, 92, 108, 0.08);
+  --d4-shadow-hover: 0 8px 20px -6px rgba(135, 92, 108, 0.13);
+  --d4-focus-ring: rgba(228, 141, 164, 0.42);
 
   --d4-display-font: 'Plus Jakarta Sans', 'Zen Maru Gothic', 'Noto Sans JP', sans-serif;
   --d4-body-font: 'Zen Maru Gothic', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
 }
 
 html[data-design="4"].dark {
-  --d4-pink: #F29AB3;
-  --d4-pink-soft: rgba(242, 154, 179, 0.16);
-  --d4-lavender: #C5B0EE;
-  --d4-lavender-soft: rgba(197, 176, 238, 0.16);
+  --d4-pink: #E58FA6;
+  --d4-pink-hover: #EE9EB3;
+  --d4-pink-soft: #2D2129;
+  --d4-lavender: #BEA8E6;
+  --d4-lavender-soft: #262130;
   --d4-beige: #DEC7B4;
-  --d4-beige-soft: rgba(222, 199, 180, 0.14);
-  --d4-blue: #99CCF0;
-  --d4-blue-soft: rgba(153, 204, 240, 0.15);
+  --d4-beige-soft: #292323;
+  --d4-blue: #94C2E8;
+  --d4-blue-soft: #1F262F;
 
-  --d4-bg-canvas: #151118;
-  --d4-bg-card: rgba(31, 25, 37, 0.84);
-  --d4-bg-solid: #211A27;
-  --d4-bg-dock: rgba(33, 26, 39, 0.86);
-  --d4-bg-track: rgba(242, 154, 179, 0.11);
-  --d4-bg-hover: rgba(242, 154, 179, 0.15);
+  --d4-bg-canvas: #18131A;
+  --d4-bg-card: #221B26;
+  --d4-bg-solid: #221B26;
+  --d4-bg-subtle: #271F2B;
+  --d4-bg-track: #2D2331;
+  --d4-bg-hover: #332738;
 
-  --d4-text-primary: #F7EDF2;
-  --d4-text-secondary: #D9C8D2;
-  --d4-text-muted: #A38F9C;
-  --d4-accent-ink: #F5B2C6;
+  --d4-text-primary: #F6ECF0;
+  --d4-text-secondary: #D7C6CE;
+  --d4-text-muted: #9E8B95;
+  --d4-accent-ink: #F2A6BA;
 
-  --d4-border: rgba(232, 175, 204, 0.18);
-  --d4-border-strong: rgba(242, 154, 179, 0.34);
-  --d4-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.55);
-  --d4-shadow-hover: 0 16px 36px -10px rgba(0, 0, 0, 0.68);
-  --d4-focus-ring: rgba(242, 154, 179, 0.45);
-
-  --d4-tab-grad: linear-gradient(135deg, #E88CA5 0%, #B39DDB 100%);
-  --d4-primary-grad: linear-gradient(135deg, #E88CA5 0%, #B39DDB 52%, #95C4E8 100%);
-  --d4-primary-grad-hover: linear-gradient(135deg, #F29AB3 0%, #C5B0EE 52%, #99CCF0 100%);
-  --d4-thead-grad: linear-gradient(90deg, rgba(242, 154, 179, 0.15) 0%, rgba(197, 176, 238, 0.15) 50%, rgba(153, 204, 240, 0.15) 100%);
+  --d4-border: #382C3D;
+  --d4-border-strong: #523E58;
+  --d4-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.42);
+  --d4-shadow-hover: 0 10px 24px -6px rgba(0, 0, 0, 0.55);
+  --d4-focus-ring: rgba(229, 143, 166, 0.45);
 }
 
-/* 1. 4色パステル・オーロラメッシュ背景 ＆ 丸ゴシック・セリフ書体体系 */
+/* 1. フラット＆マットなミルキーパステル背景（グラデーションなし）＆ 丸ゴシック・モダンサンセリフ */
 html[data-design="4"] body {
   background-color: var(--d4-bg-canvas) !important;
-  background-image:
-    radial-gradient(ellipse 64% 440px at 8% 4%, rgba(232, 140, 165, 0.22), transparent 72%),
-    radial-gradient(ellipse 58% 420px at 92% 6%, rgba(149, 196, 232, 0.21), transparent 72%),
-    radial-gradient(ellipse 56% 460px at 82% 88%, rgba(179, 157, 219, 0.18), transparent 74%),
-    radial-gradient(ellipse 60% 440px at 16% 86%, rgba(220, 197, 178, 0.24), transparent 74%) !important;
-  background-attachment: fixed !important;
-  background-repeat: no-repeat !important;
+  background-image: none !important;
   color: var(--d4-text-primary) !important;
   font-family: var(--d4-body-font) !important;
-}
-
-html[data-design="4"].dark body {
-  background-image:
-    radial-gradient(ellipse 66% 460px at 8% 4%, rgba(242, 154, 179, 0.15), transparent 72%),
-    radial-gradient(ellipse 58% 440px at 92% 6%, rgba(153, 204, 240, 0.12), transparent 72%),
-    radial-gradient(ellipse 56% 460px at 82% 88%, rgba(197, 176, 238, 0.13), transparent 74%),
-    radial-gradient(ellipse 60% 440px at 16% 86%, rgba(222, 199, 180, 0.09), transparent 74%) !important;
 }
 
 html[data-design="4"] button,
@@ -130,18 +107,18 @@ html[data-design="4"] :focus-visible {
 }
 
 html[data-design="4"] .custom-scroll::-webkit-scrollbar-track {
-  background: rgba(232, 140, 165, 0.06);
+  background: var(--d4-bg-subtle);
   border-radius: 9999px;
 }
 html[data-design="4"] .custom-scroll::-webkit-scrollbar-thumb {
-  background: rgba(226, 166, 186, 0.55);
+  background: var(--d4-border-strong);
   border-radius: 9999px;
 }
 html[data-design="4"] .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--d4-pink);
 }
 
-/* 2. ヘッダー：すりガラス ＋ 最上部4色パステル3pxリボン ＋ タイトル ✦ 装飾 */
+/* 2. フラット・クリーンヘッダー（単色くすみピンク上部ライン ＋ ソリッド白／ダークカード面） */
 html[data-design="4"][data-layout-width="auto"] header.hero-gradient > div,
 html[data-design="4"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) main.max-w-7xl,
 html[data-design="4"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) footer.max-w-7xl {
@@ -150,73 +127,57 @@ html[data-design="4"][data-layout-width="auto"]:not([data-nav-layout="sidebar"])
 
 html[data-design="4"] header.hero-gradient {
   position: relative;
-  background-color: rgba(255, 251, 253, 0.80) !important;
-  backdrop-filter: blur(14px) saturate(135%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
-  border-top: none !important;
-  border-bottom: 1px dashed var(--d4-border) !important;
-  padding-top: 0.95rem !important;
-  padding-bottom: 0.8rem !important;
-  box-shadow: 0 6px 22px -12px rgba(180, 130, 155, 0.16);
-}
-html[data-design="4"].dark header.hero-gradient {
-  background-color: rgba(25, 20, 30, 0.82) !important;
-  box-shadow: 0 8px 26px -12px rgba(0, 0, 0, 0.55);
+  background-color: var(--d4-bg-solid) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top: 3px solid var(--d4-pink) !important;
+  border-bottom: 1.5px solid var(--d4-border) !important;
+  padding-top: 0.85rem !important;
+  padding-bottom: 0.75rem !important;
+  box-shadow: none !important;
 }
 html[data-design="4"] header.hero-gradient::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background-image: var(--d4-top-ribbon);
-  pointer-events: none;
+  display: none !important;
 }
 
 html[data-design="4"] #reportTitle {
   color: var(--d4-text-primary) !important;
   font-family: var(--d4-display-font) !important;
   font-weight: 800 !important;
-  font-size: 1.28rem !important;
+  font-size: 1.25rem !important;
   letter-spacing: -0.015em !important;
-  gap: 7px !important;
+  gap: 6px !important;
 }
 html[data-design="4"] #reportTitle::before {
-  content: '✦' !important;
+  content: '♡' !important;
   display: inline-block !important;
   width: auto !important;
   height: auto !important;
   background: none !important;
   background-color: transparent !important;
   color: var(--d4-pink) !important;
-  font-size: 0.74em !important;
-  font-weight: 400 !important;
+  font-size: 0.82em !important;
+  font-weight: 700 !important;
   line-height: 1 !important;
 }
 html[data-design="4"] #reportTitle::after {
-  content: '✦';
-  color: var(--d4-pink);
-  font-size: 0.74em;
-  font-weight: 400;
-  font-style: normal;
-  line-height: 1;
+  content: '';
+  display: none;
 }
 
 html[data-design="4"] .hdr-ctrl-btn {
-  background-color: var(--d4-bg-dock) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: var(--d4-bg-subtle) !important;
+  background-image: none !important;
   color: var(--d4-text-primary) !important;
-  border: 1px solid var(--d4-border) !important;
+  border: 1.5px solid var(--d4-border) !important;
   border-radius: 9999px !important;
-  box-shadow: 0 4px 14px -6px rgba(180, 130, 155, 0.18) !important;
+  box-shadow: none !important;
 }
 html[data-design="4"] .hdr-ctrl-btn:hover {
-  background-color: var(--d4-bg-solid) !important;
+  background-color: var(--d4-pink-soft) !important;
   border-color: var(--d4-border-strong) !important;
   color: var(--d4-accent-ink) !important;
-  transform: translateY(-1px);
 }
 html[data-design="4"] .hdr-kbd {
   background-color: var(--d4-pink-soft) !important;
@@ -225,125 +186,114 @@ html[data-design="4"] .hdr-kbd {
   border-radius: 9999px !important;
 }
 html[data-design="4"] .hdr-primary-btn {
-  background-image: var(--d4-primary-grad) !important;
-  background-color: transparent !important;
+  background-color: var(--d4-pink) !important;
+  background-image: none !important;
   color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(108, 52, 78, 0.28);
-  border: none !important;
+  text-shadow: none !important;
+  border: 1.5px solid var(--d4-pink) !important;
   border-radius: 9999px !important;
   padding-left: 1.15rem !important;
   padding-right: 1.15rem !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.48),
-    0 8px 20px -6px rgba(232, 140, 165, 0.52) !important;
+  box-shadow: 0 3px 10px -3px rgba(228, 141, 164, 0.38) !important;
 }
 html[data-design="4"] .hdr-primary-btn:hover {
-  background-image: var(--d4-primary-grad-hover) !important;
-  transform: translateY(-1.5px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.58),
-    0 11px 24px -6px rgba(232, 140, 165, 0.62) !important;
+  background-color: var(--d4-pink-hover) !important;
+  border-color: var(--d4-pink-hover) !important;
 }
 
-/* 3. KPIセクション：均一マットパステルカード（Light）＆ パステル発光リム・ダークベルベットカード（Dark） */
+/* 3. KPIセクション：WidgetClub風 フラット単色パステル・ミニウィジェット（6枚・グラデーション＆発光なし） */
 html[data-design="4"] #kpiSection {
   padding-top: 12px !important;
   padding-bottom: 4px !important;
-  gap: 13px !important;
+  gap: 12px !important;
 }
 
 html[data-design="4"] #kpiSection > div {
   border-radius: 20px !important;
   padding: 13px 15px 12px !important;
   background-image: none !important;
+  box-shadow: var(--d4-shadow) !important;
   transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms ease,
-    border-color 200ms ease;
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
 }
 html[data-design="4"] #kpiSection > div:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1.5px);
 }
 
-/* Light Mode: 白混じりグラデを廃した均一でフラットなパステルカード（ショーケース左準拠） */
-html[data-design="4"]:not(.dark) #kpiSection > div {
-  box-shadow: 0 6px 18px -10px rgba(180, 130, 155, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-}
+/* Light Mode: マット＆フラットなパステル単色ウィジェット（ピンク・ミルクティーベージュ・ラベンダー・ベビーブルー） */
 html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) {
-  background-color: #FCEEF3 !important;
-  border: 1.5px solid #F3CEDB !important;
+  background-color: #FCECF1 !important;
+  border: 1.5px solid #F2CED9 !important;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) .kpi-item-label { color: #BE5677 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) .kpi-item-label { color: #BC5976 !important; }
 
 html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) {
-  background-color: #EAF4FC !important;
-  border: 1.5px solid #C6E1F7 !important;
+  background-color: #F7EFE7 !important;
+  border: 1.5px solid #E7D5C5 !important;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) .kpi-item-label { color: #4A82B0 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) .kpi-item-label { color: #8F6D53 !important; }
 
 html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) {
-  background-color: #F6EFE8 !important;
-  border: 1.5px solid #E5D3C2 !important;
+  background-color: #F2EEFA !important;
+  border: 1.5px solid #DCD2F0 !important;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) .kpi-item-label { color: #947155 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) .kpi-item-label { color: #775FB0 !important; }
 
 html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) {
-  background-color: #FDEEF4 !important;
-  border: 1.5px solid #F4C8DA !important;
+  background-color: #EAF4FC !important;
+  border: 1.5px solid #C8E0F4 !important;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) .kpi-item-label { color: #C2557D !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) .kpi-item-label { color: #4A80AB !important; }
 
 html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) {
-  background-color: #F1EDFA !important;
-  border: 1.5px solid #D8CCF0 !important;
+  background-color: #FDF0F3 !important;
+  border: 1.5px solid #F3D1DA !important;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) .kpi-item-label { color: #785EB3 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) .kpi-item-label { color: #B85C75 !important; }
 
 html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) {
-  background-color: #E9F5FC !important;
-  border: 1.5px solid #C2E3F6 !important;
+  background-color: #F4EFEA !important;
+  border: 1.5px solid #E3D6CA !important;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) .kpi-item-label { color: #4687B5 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) .kpi-item-label { color: #856A58 !important; }
 
-/* Dark Mode: マットダークプラム面 ＋ パステルカラー発光リム（ショーケース右 Midnight Coquette 準拠） */
-html[data-design="4"].dark #kpiSection > div {
-  background-color: rgba(30, 24, 36, 0.94) !important;
-}
+/* Dark Mode: ネオン発光を排したマットなダークパステル単色ウィジェット */
 html[data-design="4"].dark #kpiSection > div:nth-child(1) {
-  border: 1.5px solid rgba(242, 154, 179, 0.62) !important;
-  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(242, 154, 179, 0.28), inset 0 0 14px -10px rgba(242, 154, 179, 0.22);
+  background-color: #2A2027 !important;
+  border: 1.5px solid #573B49 !important;
 }
-html[data-design="4"].dark #kpiSection > div:nth-child(1) .kpi-item-label { color: #F5B2C6 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(1) .kpi-item-label { color: #F2A6BA !important; }
 
 html[data-design="4"].dark #kpiSection > div:nth-child(2) {
-  border: 1.5px solid rgba(153, 204, 240, 0.60) !important;
-  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(153, 204, 240, 0.26), inset 0 0 14px -10px rgba(153, 204, 240, 0.20);
+  background-color: #282221 !important;
+  border: 1.5px solid #52433B !important;
 }
-html[data-design="4"].dark #kpiSection > div:nth-child(2) .kpi-item-label { color: #B3DCFA !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(2) .kpi-item-label { color: #E4CCB9 !important; }
 
 html[data-design="4"].dark #kpiSection > div:nth-child(3) {
-  border: 1.5px solid rgba(222, 199, 180, 0.56) !important;
-  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(222, 199, 180, 0.24), inset 0 0 14px -10px rgba(222, 199, 180, 0.18);
+  background-color: #25202E !important;
+  border: 1.5px solid #493D61 !important;
 }
-html[data-design="4"].dark #kpiSection > div:nth-child(3) .kpi-item-label { color: #EAD5C3 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(3) .kpi-item-label { color: #CFC0F2 !important; }
 
 html[data-design="4"].dark #kpiSection > div:nth-child(4) {
-  border: 1.5px solid rgba(240, 146, 180, 0.62) !important;
-  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(240, 146, 180, 0.28), inset 0 0 14px -10px rgba(240, 146, 180, 0.22);
+  background-color: #1F262E !important;
+  border: 1.5px solid #394D63 !important;
 }
-html[data-design="4"].dark #kpiSection > div:nth-child(4) .kpi-item-label { color: #F7B0C8 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(4) .kpi-item-label { color: #A9D3F5 !important; }
 
 html[data-design="4"].dark #kpiSection > div:nth-child(5) {
-  border: 1.5px solid rgba(197, 176, 238, 0.60) !important;
-  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(197, 176, 238, 0.26), inset 0 0 14px -10px rgba(197, 176, 238, 0.20);
+  background-color: #2B2026 !important;
+  border: 1.5px solid #563B47 !important;
 }
-html[data-design="4"].dark #kpiSection > div:nth-child(5) .kpi-item-label { color: #D6C6F7 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(5) .kpi-item-label { color: #F0ABC0 !important; }
 
 html[data-design="4"].dark #kpiSection > div:nth-child(6) {
-  border: 1.5px solid rgba(142, 206, 242, 0.60) !important;
-  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(142, 206, 242, 0.26), inset 0 0 14px -10px rgba(142, 206, 242, 0.20);
+  background-color: #272223 !important;
+  border: 1.5px solid #4E423F !important;
 }
-html[data-design="4"].dark #kpiSection > div:nth-child(6) .kpi-item-label { color: #AEE0FA !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(6) .kpi-item-label { color: #DFC9BA !important; }
 
 html[data-design="4"] #kpiSection .kpi-item-label {
   font-family: var(--d4-body-font) !important;
@@ -361,45 +311,38 @@ html[data-design="4"] #kpiFullVideos,
 html[data-design="4"] #kpiShortVideos {
   color: var(--d4-text-primary) !important;
   font-family: var(--d4-display-font) !important;
-  font-size: 1.62rem !important;
+  font-size: 1.6rem !important;
   font-weight: 800 !important;
   letter-spacing: -0.025em !important;
   line-height: 1.15 !important;
 }
 
-/* 4. メインタブナビゲーション：角丸9999px フローティング・ピルドック（横から出る式／上部バー選択時もパステル連動） */
+/* 4. メインタブナビゲーション：フラット単色ピルドック（アクティブタブも単色くすみピンク） */
 html[data-design="4"]:not([data-nav-layout="sidebar"]) #mainTabNav {
   border-radius: 9999px !important;
   padding: 5px 8px !important;
-  border: 1px solid var(--d4-border) !important;
-  background-color: var(--d4-bg-dock) !important;
-  backdrop-filter: blur(16px) saturate(145%);
-  -webkit-backdrop-filter: blur(16px) saturate(145%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    var(--d4-shadow);
-}
-html[data-design="4"].dark:not([data-nav-layout="sidebar"]) #mainTabNav {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    var(--d4-shadow);
+  border: 1.5px solid var(--d4-border) !important;
+  background-color: var(--d4-bg-solid) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: var(--d4-shadow) !important;
 }
 @media (max-width: 767px) {
   html[data-design="4"][data-nav-layout="bar"] #mainTabNav {
-    border-radius: 22px !important;
+    border-radius: 20px !important;
   }
 }
 
 html[data-design="4"][data-nav-layout="sidebar"] #mainTabNav {
-  background-color: var(--d4-bg-dock) !important;
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  border-right: 1px dashed var(--d4-border-strong) !important;
+  background-color: var(--d4-bg-solid) !important;
+  background-image: none !important;
+  border-right: 1.5px solid var(--d4-border) !important;
 }
 html[data-design="4"][data-nav-layout="sidebar"] .d2-hdr-sidebar-btn {
   border-radius: 9999px !important;
-  background-color: var(--d4-bg-dock) !important;
-  border-color: var(--d4-border) !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border) !important;
   color: var(--d4-text-primary) !important;
 }
 
@@ -421,20 +364,18 @@ html[data-design="4"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
   padding: 7.5px 12px !important;
 }
 html[data-design="4"] .nav-tab-on {
-  background-image: var(--d4-tab-grad) !important;
-  background-color: transparent !important;
+  background-color: var(--d4-pink) !important;
+  background-image: none !important;
   color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(108, 52, 78, 0.25);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 4px 14px -3px rgba(232, 140, 165, 0.48);
+  text-shadow: none !important;
+  box-shadow: none !important;
 }
 html[data-design="4"] .nav-tab-off {
   color: var(--d4-text-secondary) !important;
 }
 html[data-design="4"] .nav-tab-off:hover {
   color: var(--d4-accent-ink) !important;
-  background-color: var(--d4-bg-hover) !important;
+  background-color: var(--d4-pink-soft) !important;
 }
 
 html[data-design="4"] #kpiToggleBtn {
@@ -445,63 +386,65 @@ html[data-design="4"] #kpiToggleBtn {
   padding: 4px 12px !important;
 }
 html[data-design="4"] #kpiToggleBtn:hover {
-  background-color: var(--d4-bg-solid) !important;
+  background-color: var(--d4-bg-hover) !important;
   border-color: var(--d4-border-strong) !important;
 }
 
-/* 5. 各タブのメイン領域：角丸26px ウィジェットカード ＆ 点線・破線ディバイダ */
+/* 5. 各タブのメイン領域：フラット白／ダーク角丸24px ウィジェットカード ＆ ステッチ風破線ディバイダ */
 html[data-design="4"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
-  background-color: var(--d4-bg-card);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--d4-border);
-  border-radius: 26px;
+  background-color: var(--d4-bg-card) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1.5px solid var(--d4-border);
+  border-radius: 24px;
   box-shadow: var(--d4-shadow);
   padding: 22px 24px;
 }
 @media (max-width: 639px) {
   html[data-design="4"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
-    border-radius: 22px;
+    border-radius: 20px;
     padding: 16px 14px;
   }
 }
 
 html[data-design="4"] .sec-divider-t {
-  border-top: 1px dashed var(--d4-border) !important;
+  border-top: 1.5px dashed var(--d4-border) !important;
 }
 html[data-design="4"] .sec-divider-b {
-  border-bottom: 1px dashed var(--d4-border) !important;
+  border-bottom: 1.5px dashed var(--d4-border) !important;
 }
 html[data-design="4"] .sec-divider-r {
   border-right-style: dashed !important;
   border-color: var(--d4-border) !important;
 }
 
-/* 6. カプセル型（9999px）コントロール・入力欄・バッジ統一 */
+/* 6. カプセル型（9999px）コントロール・入力欄・単色ボタン */
 html[data-design="4"] .seg-wrap,
 html[data-design="4"] .seg-wrap-sm {
-  background-color: var(--d4-bg-track) !important;
+  background-color: var(--d4-bg-subtle) !important;
   border: 1px solid var(--d4-border) !important;
   border-radius: 9999px !important;
   padding: 2.5px !important;
 }
 html[data-design="4"] .seg-btn-on,
 html[data-design="4"] .seg-sm-on {
-  background-color: var(--d4-bg-solid) !important;
-  color: var(--d4-accent-ink) !important;
+  background-color: var(--d4-pink) !important;
+  background-image: none !important;
+  color: #ffffff !important;
   border-radius: 9999px !important;
-  box-shadow: 0 2px 8px -2px rgba(180, 130, 155, 0.25), 0 0 0 1px var(--d4-border) !important;
+  box-shadow: none !important;
 }
 html[data-design="4"] .seg-btn-off,
 html[data-design="4"] .seg-sm-off {
   background-color: transparent !important;
-  color: var(--d4-text-muted) !important;
+  color: var(--d4-text-secondary) !important;
   border-radius: 9999px !important;
 }
 html[data-design="4"] .seg-btn-off:hover,
 html[data-design="4"] .seg-sm-off:hover {
-  background-color: var(--d4-bg-hover) !important;
-  color: var(--d4-text-primary) !important;
+  background-color: var(--d4-pink-soft) !important;
+  color: var(--d4-accent-ink) !important;
 }
 
 html[data-design="4"] input[type="text"],
@@ -512,16 +455,16 @@ html[data-design="4"] input[type="date"],
 html[data-design="4"] input[type="time"],
 html[data-design="4"] select {
   border-radius: 9999px !important;
-  border: 1px solid var(--d4-border) !important;
-  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  background-color: var(--d4-bg-subtle) !important;
   color: var(--d4-text-primary) !important;
   padding-left: 11px !important;
   padding-right: 11px !important;
 }
 html[data-design="4"] textarea {
   border-radius: 16px !important;
-  border: 1px solid var(--d4-border) !important;
-  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  background-color: var(--d4-bg-subtle) !important;
   color: var(--d4-text-primary) !important;
 }
 
@@ -541,7 +484,7 @@ html[data-design="4"] #autoCalFsToolsBtn,
 html[data-design="4"] #autoCalFullscreenBtn,
 html[data-design="4"] .hm-axis-select {
   border-radius: 9999px !important;
-  background-color: var(--d4-bg-solid) !important;
+  background-color: var(--d4-bg-subtle) !important;
   border: 1px solid var(--d4-border) !important;
   color: var(--d4-text-secondary) !important;
   padding-left: 11px !important;
@@ -569,8 +512,8 @@ html[data-design="4"] #autoCalFullscreenBtn:hover {
 
 html[data-design="4"] span.chart-sum-badge,
 html[data-design="4"].dark span.chart-sum-badge {
-  background-color: var(--d4-pink-soft) !important;
-  color: var(--d4-accent-ink) !important;
+  background-color: var(--d4-beige-soft) !important;
+  color: var(--d4-text-secondary) !important;
   border: 1px solid var(--d4-border) !important;
   border-radius: 9999px !important;
   padding: 2px 10px !important;
@@ -579,49 +522,48 @@ html[data-design="4"].dark span.chart-sum-badge {
 
 html[data-design="4"] .bg-purple-700,
 html[data-design="4"] .bg-purple-600 {
-  background-image: var(--d4-primary-grad) !important;
-  background-color: transparent !important;
-  border-color: transparent !important;
+  background-color: var(--d4-pink) !important;
+  background-image: none !important;
+  border-color: var(--d4-pink) !important;
   border-radius: 9999px !important;
   color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(108, 52, 78, 0.25);
+  text-shadow: none !important;
 }
 html[data-design="4"] .bg-purple-700:hover,
 html[data-design="4"] .bg-purple-600:hover {
-  background-image: var(--d4-primary-grad-hover) !important;
+  background-color: var(--d4-pink-hover) !important;
+  border-color: var(--d4-pink-hover) !important;
 }
 
-/* 7. テーブル・ギャラリーカード・モーダル・フッタースイッチ */
+/* 7. フラット単色テーブル・ギャラリーウィジェット・モーダル */
 html[data-design="4"] .sec-table-wrap {
   background-color: var(--d4-bg-solid) !important;
-  border-radius: 20px !important;
-  border: 1px solid var(--d4-border) !important;
-  box-shadow: 0 8px 24px -14px rgba(180, 130, 155, 0.16);
+  border-radius: 18px !important;
+  border: 1.5px solid var(--d4-border) !important;
+  box-shadow: none !important;
   overflow: hidden;
 }
 html[data-design="4"] .sec-table-wrap thead,
 html[data-design="4"] .detail-modal-table thead {
-  background-image: var(--d4-thead-grad) !important;
-  background-color: transparent !important;
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
   color: var(--d4-text-primary) !important;
-  border-bottom: 1px dashed var(--d4-border) !important;
+  border-bottom: 1px solid var(--d4-border) !important;
 }
 
 html[data-design="4"] .mv-gallery-card > div:first-child {
-  border-radius: 18px !important;
+  border-radius: 16px !important;
   overflow: hidden;
-  box-shadow:
-    0 8px 22px -10px rgba(180, 130, 155, 0.24),
-    0 0 0 1px var(--d4-border) !important;
+  box-shadow: 0 0 0 1.5px var(--d4-border) !important;
   transition:
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms ease;
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease;
 }
 html[data-design="4"] .mv-gallery-card:hover > div:first-child {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   box-shadow:
-    0 14px 30px -10px rgba(232, 140, 165, 0.34),
-    0 0 0 1px var(--d4-border-strong) !important;
+    0 8px 18px -8px rgba(135, 92, 108, 0.18),
+    0 0 0 1.5px var(--d4-pink) !important;
 }
 html[data-design="4"] .mv-gallery-card > div:first-child span,
 html[data-design="4"] .mv-gallery-card > div:first-child button {
@@ -630,7 +572,8 @@ html[data-design="4"] .mv-gallery-card > div:first-child button {
   padding-right: 8.5px !important;
 }
 html[data-design="4"] .mv-thumb-fallback {
-  background-image: linear-gradient(135deg, var(--d4-pink-soft) 0%, var(--d4-lavender-soft) 52%, var(--d4-blue-soft) 100%) !important;
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
   color: var(--d4-accent-ink) !important;
 }
 
@@ -641,10 +584,9 @@ html[data-design="4"] #unusedThumbsModal .unused-thumbs-panel,
 html[data-design="4"] #guidePopover,
 html[data-design="4"] .ui-df-popover {
   background-color: var(--d4-bg-solid) !important;
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  border: 1px solid var(--d4-border-strong) !important;
-  border-radius: 24px !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  border-radius: 22px !important;
   box-shadow: var(--d4-shadow-hover) !important;
   color: var(--d4-text-primary) !important;
 }
@@ -656,43 +598,27 @@ html[data-design="4"] #wrappedModalPanel > div:first-child,
 html[data-design="4"] #wrAnnualBodyPane > div:first-child,
 html[data-design="4"] #wrPrintSelectBar,
 html[data-design="4"] #wrScheduleBodyPane > div:first-child {
-  background-color: var(--d4-bg-dock) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px dashed var(--d4-border) !important;
+  background-color: var(--d4-bg-solid) !important;
+  border-bottom: 1.5px solid var(--d4-border) !important;
 }
 html[data-design="4"] #wrappedCanvas,
 html[data-design="4"] #wrappedCategoryCanvas {
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow:
-    0 22px 50px -14px rgba(180, 120, 150, 0.28),
-    0 0 0 1px var(--d4-border-strong);
+    0 14px 36px -12px rgba(135, 92, 108, 0.22),
+    0 0 0 1.5px var(--d4-border);
 }
 
-html[data-design="4"] .design-mode-switch {
-  background-color: var(--d4-bg-dock) !important;
-  border: 1px solid var(--d4-border) !important;
-  border-radius: 9999px !important;
-  padding: 2.5px !important;
-}
-html[data-design="4"] .design-mode-btn {
-  color: var(--d4-text-muted) !important;
-  border-radius: 9999px !important;
-}
-html[data-design="4"] .design-mode-btn.is-active {
-  background-image: var(--d4-tab-grad) !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 8px -2px rgba(232, 140, 165, 0.45) !important;
-}
 html[data-design="4"] .ui-df-trigger-btn {
   border-radius: 9999px !important;
-  background-color: var(--d4-bg-dock) !important;
-  border-color: var(--d4-border) !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border) !important;
   color: var(--d4-text-secondary) !important;
 }
-html[data-design="4"] .ui-df-summary-chip {
-  border-radius: 9999px !important;
+html[data-design="4"] .ui-df-trigger-btn:hover,
+html[data-design="4"] .ui-df-trigger-btn.is-open {
   background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-pink) !important;
   color: var(--d4-accent-ink) !important;
 }
 html[data-design="4"] .ui-df-card-btn.is-active,
@@ -700,9 +626,10 @@ html[data-design="4"] .ui-df-nav-card.is-active {
   border-color: var(--d4-pink) !important;
   background-color: var(--d4-pink-soft) !important;
   color: var(--d4-accent-ink) !important;
+  box-shadow: none !important;
 }
 
-/* 8. パステル・ランキング（1〜3位フレンチガーリー配色）＆ 3色パステル・ヒートマップ */
+/* 8. フラット単色パステル・ランキング ＆ 単色ピンク濃淡ヒートマップ */
 html[data-design="4"] .ui-rank-row,
 html[data-design="4"] #topSungTableWrap > div,
 html[data-design="4"] #streamTopDurationWrap > div,
@@ -710,12 +637,12 @@ html[data-design="4"] #musicCollabRankingWrap > div {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  border-radius: 14px !important;
+  border-radius: 12px !important;
 }
 html[data-design="4"] #topSungTableWrap > div.cursor-pointer:hover,
 html[data-design="4"] #streamTopDurationWrap > div.cursor-pointer:hover,
 html[data-design="4"] #musicCollabRankingWrap > div.cursor-pointer:hover {
-  background-color: var(--d4-bg-hover) !important;
+  background-color: var(--d4-pink-soft) !important;
 }
 
 html[data-design="4"] .ui-rank-track,
@@ -735,61 +662,52 @@ html[data-design="4"] #eventTrendSummaryWrap div > div[style*="width:"],
 html[data-design="4"] #archiveRecordDuelWrap div > div[style*="width:"],
 html[data-design="4"] #expDetailPane div > div[style*="width:"] {
   border-radius: 9999px !important;
+  background-image: none !important;
 }
 html[data-design="4"] .ui-rank-fill[data-rank-bar="1"] {
-  background-color: transparent !important;
-  background-image: linear-gradient(90deg, #E88CA5 0%, #EAD8C7 100%) !important;
+  background-color: var(--d4-pink) !important;
 }
 html[data-design="4"] .ui-rank-fill[data-rank-bar="2"] {
-  background-color: transparent !important;
-  background-image: linear-gradient(90deg, #8AB8DC 0%, #C8B6E2 100%) !important;
+  background-color: var(--d4-blue) !important;
 }
 html[data-design="4"] .ui-rank-fill[data-rank-bar="3"] {
-  background-color: transparent !important;
-  background-image: linear-gradient(90deg, #B39DDB 0%, #F2B8C6 100%) !important;
+  background-color: var(--d4-lavender) !important;
 }
 html[data-design="4"] .ui-rank-fill[data-rank-bar="other"] {
-  background-image: none !important;
-  background-color: rgba(232, 140, 165, 0.34) !important;
+  background-color: rgba(228, 141, 164, 0.34) !important;
 }
 
 html[data-design="4"] .ui-rank-badge {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 22px !important;
-  height: 22px !important;
-  min-width: 22px !important;
+  width: 21px !important;
+  height: 21px !important;
+  min-width: 21px !important;
   border-radius: 9999px !important;
   border: none !important;
+  background-image: none !important;
+  box-shadow: none !important;
   font-family: var(--d4-display-font) !important;
-  font-size: 11px !important;
-  font-weight: 700 !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
   line-height: 1 !important;
 }
 html[data-design="4"] .ui-rank-badge[data-rank="1"] {
-  background-color: transparent !important;
-  background-image: linear-gradient(135deg, #E88CA5 0%, #EAD8C7 100%) !important;
-  color: #3D2E35 !important;
-  box-shadow: 0 3px 8px -2px rgba(232, 140, 165, 0.42) !important;
+  background-color: var(--d4-pink) !important;
+  color: #ffffff !important;
 }
 html[data-design="4"] .ui-rank-badge[data-rank="2"] {
-  background-color: transparent !important;
-  background-image: linear-gradient(135deg, #8AB8DC 0%, #C8B6E2 100%) !important;
-  color: #332B42 !important;
-  box-shadow: 0 2px 7px -2px rgba(138, 184, 220, 0.40) !important;
+  background-color: var(--d4-blue) !important;
+  color: #ffffff !important;
 }
 html[data-design="4"] .ui-rank-badge[data-rank="3"] {
-  background-color: transparent !important;
-  background-image: linear-gradient(135deg, #B39DDB 0%, #F2B8C6 100%) !important;
-  color: #3D2E3B !important;
-  box-shadow: 0 2px 7px -2px rgba(179, 157, 219, 0.40) !important;
+  background-color: var(--d4-lavender) !important;
+  color: #ffffff !important;
 }
 html[data-design="4"] .ui-rank-badge[data-rank="other"] {
   background-color: var(--d4-pink-soft) !important;
-  background-image: none !important;
   color: var(--d4-text-secondary) !important;
-  box-shadow: none !important;
 }
 
 html[data-design="4"] .ui-rank-inline-chip,
@@ -819,24 +737,24 @@ html[data-design="4"] #autoCalBodyContainer .cal-item-chip-compact span {
 }
 
 html[data-design="4"] #heatmapContainer th {
-  border-bottom: 1px dashed var(--d4-border) !important;
+  border-bottom: 1.5px dashed var(--d4-border) !important;
 }
 html[data-design="4"] #heatmapContainer .hm-val-cell,
 html[data-design="4"] #heatmapContainer .heatmap-zero-hatch {
-  border-radius: 10px !important;
+  border-radius: 8px !important;
 }
 html[data-design="4"] #heatmapContainer .heatmap-zero-hatch {
-  background-color: var(--d4-bg-track) !important;
+  background-color: var(--d4-bg-subtle) !important;
   color: var(--d4-text-muted) !important;
 }
 html[data-design="4"] #heatmapContainer .hm-sticky-bg {
-  background-color: transparent !important;
+  background-color: var(--d4-bg-card) !important;
 }
 html[data-design="4"] .hm-legend-swatch {
   border-radius: 9999px !important;
 }
 
-/* 9. Tailwind既存の紫・スレート系クラスのココアブラウン／ローズピンク／パステル枠線への調和オーバーライド */
+/* 9. Tailwind既存の紫・スレート系クラスのココアブラウン／くすみピンク／パステル枠線への調和オーバーライド */
 html[data-design="4"] .text-slate-900,
 html[data-design="4"] .text-slate-800 {
   color: var(--d4-text-primary) !important;
@@ -887,7 +805,7 @@ html[data-design="4"].dark .bg-slate-50\/50,
 html[data-design="4"].dark .bg-slate-50\/60,
 html[data-design="4"].dark .bg-slate-50\/70,
 html[data-design="4"].dark .bg-slate-100 {
-  background-color: rgba(42, 33, 50, 0.78) !important;
+  background-color: var(--d4-bg-subtle) !important;
 }
 
 html[data-design="4"] .border-purple-100,
