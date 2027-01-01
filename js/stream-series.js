@@ -1772,11 +1772,17 @@ function enhanceStreamDomWithArchiveLinks() {
       }
     };
 
-    if (typeof streamGalleryThumbOnly !== 'undefined') {
-      streamGalleryThumbOnly = false;
-    }
+    if (typeof streamGalleryThumbOnly !== 'undefined') streamGalleryThumbOnly = false;
+    if (typeof setlistLogNoOrderOnly !== 'undefined') setlistLogNoOrderOnly = false;
+    if (typeof ytShowExcluded !== 'undefined') ytShowExcluded = false;
     window.toggleStreamGalleryThumbOnly = function () {
       if (typeof streamGalleryThumbOnly !== 'undefined') streamGalleryThumbOnly = false;
+    };
+    window.toggleSetlistLogNoOrderOnly = function () {
+      if (typeof setlistLogNoOrderOnly !== 'undefined') setlistLogNoOrderOnly = false;
+    };
+    window.toggleYoutubeShowExcluded = function () {
+      if (typeof ytShowExcluded !== 'undefined') ytShowExcluded = false;
     };
 
     if (typeof window.renderStreamLogsTable === 'function' && !window.renderStreamLogsTable.__arcLinkHooked) {
@@ -3502,8 +3508,8 @@ function clearAllSetlistTypeOptions() {
               if (baseHex) {
                 if (dModeDraw === '3') {
                   const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-                  g.addColorStop(0, shiftHexBrightness(baseHex, 0.10));
-                  g.addColorStop(1, shiftHexBrightness(baseHex, -0.05));
+                  g.addColorStop(0, shiftHexBrightness(baseHex, 0.17));
+                  g.addColorStop(1, shiftHexBrightness(baseHex, -0.09));
                   meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = g; });
                 } else {
                   meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = baseHex; });
@@ -4584,12 +4590,7 @@ function clearAllSetlistTypeOptions() {
       if (b) b.className = evState.cols === n ? 'seg-sm-on' : 'seg-sm-off';
     });
 
-    const thumbBtn = document.getElementById('evGalThumbOnlyBtn');
-    if (thumbBtn) {
-      thumbBtn.className = evState.thumbOnly
-        ? 'px-2.5 py-1 rounded-[3px] border border-purple-600 bg-purple-600 text-[10.5px] font-bold text-white hover:bg-purple-700 cursor-pointer whitespace-nowrap'
-        : 'px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap';
-    }
+    evState.thumbOnly = false;
 
     const listWrap = document.getElementById('eventListViewWrap');
     const galWrap = document.getElementById('eventGalleryViewWrap');
@@ -4673,10 +4674,8 @@ function clearAllSetlistTypeOptions() {
       ? periodList.filter(e => evState.types.has(getNormalizedEventType(e)))
       : periodList;
 
-    // 2) ギャラリー時の「画像ありのみ」絞り込み（月ピル件数とも一致させる）
-    const thumbScoped = (evState.view === 'gallery' && evState.thumbOnly)
-      ? typeScoped.filter(e => String(e.thumb || '').trim() !== '')
-      : typeScoped;
+    evState.thumbOnly = false;
+    const thumbScoped = typeScoped;
 
     // 3) 月別ピル描画（compact=true で省スペース化） ＆ 月絞り込み
     const monthCounts = {};
@@ -4856,7 +4855,7 @@ function clearAllSetlistTypeOptions() {
   };
 
   window.toggleEventGalleryThumbOnly = function () {
-    evState.thumbOnly = !evState.thumbOnly;
+    evState.thumbOnly = false;
     renderUnifiedEventListAndGallery();
   };
 

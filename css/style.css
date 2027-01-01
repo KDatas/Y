@@ -719,6 +719,8 @@ html.dark .nav-tabs-bar > button:not(:last-child)::after {
   width: 13.5px;
   height: 13.5px;
   flex-shrink: 0;
+  stroke-width: 1.95;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
 }
 .nav-tab-on {
   color: #6b21a8 !important;
@@ -727,6 +729,7 @@ html.dark .nav-tabs-bar > button:not(:last-child)::after {
 }
 .nav-tab-on .nav-tab-icon {
   opacity: 1;
+  transform: translateY(-0.3px);
 }
 .nav-tab-off {
   color: #64748b !important;
@@ -1027,9 +1030,22 @@ button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #evGalThumbOnlyBtn, #
   border-radius: 0 !important;
   box-shadow: none !important;
 }
-.mv-gallery-card > div:first-child { border-radius: 3px !important; }
-.mv-gallery-card > div:first-child span { border-radius: 2px !important; }
-.mv-gallery-card > div:last-child { padding: 6px 2px 4px 2px !important; }
+.mv-gallery-card > div:first-child {
+  border-radius: 6px !important;
+  border: none !important;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.075), 0 2px 8px -3px rgba(15, 23, 42, 0.07);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+}
+html.dark .mv-gallery-card > div:first-child {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+}
+.mv-gallery-card > div:first-child span,
+.mv-gallery-card > div:first-child button {
+  border-radius: 4px !important;
+  backdrop-filter: blur(8px) saturate(135%);
+  -webkit-backdrop-filter: blur(8px) saturate(135%);
+}
+.mv-gallery-card > div:last-child { padding: 7px 2px 4px 2px !important; }
 
 #detailModal > div, #editModal > div, #quickSearchModal > div, #unusedThumbsModal > div {
   border-radius: 6px !important;
@@ -1185,7 +1201,6 @@ html.dark .text-amber-600 { color: #fbbf24 !important; }
 .modal-thumb-sharp img,
 .cal-thumb-box,
 .cal-thumb-box img,
-.mv-gallery-card > div:first-child,
 .mv-gallery-card > div:first-child img,
 #editThumbPreviewBox,
 #editThumbPreviewBox img,
@@ -3561,7 +3576,6 @@ html.dark .hm-axis-select:hover {
 /* デザイン1：各タブの補助ボタンの枠線・背景トーンを一段抑え、グラフと主ボタンを際立たせる */
 html[data-design="1"] #kpiToggleBtn,
 html[data-design="1"] #stRankLinkMergeBtn,
-html[data-design="1"] #evGalThumbOnlyBtn,
 html[data-design="1"] #evTypeFilterBtn,
 html[data-design="1"] #relTypeFilterBtn,
 html[data-design="1"] #ytChannelFilterBtn,
@@ -3575,7 +3589,6 @@ html[data-design="1"] #stResetDefaultBtn:not(:disabled) {
 }
 html[data-design="1"] #kpiToggleBtn:hover,
 html[data-design="1"] #stRankLinkMergeBtn:hover,
-html[data-design="1"] #evGalThumbOnlyBtn:hover,
 html[data-design="1"] #evTypeFilterBtn:hover,
 html[data-design="1"] #relTypeFilterBtn:hover,
 html[data-design="1"] #ytChannelFilterBtn:hover,
@@ -3588,7 +3601,6 @@ html[data-design="1"] #stResetDefaultBtn:not(:disabled):hover {
 }
 html[data-design="1"].dark #kpiToggleBtn,
 html[data-design="1"].dark #stRankLinkMergeBtn,
-html[data-design="1"].dark #evGalThumbOnlyBtn,
 html[data-design="1"].dark #evTypeFilterBtn,
 html[data-design="1"].dark #relTypeFilterBtn,
 html[data-design="1"].dark #ytChannelFilterBtn,
@@ -3601,7 +3613,6 @@ html[data-design="1"].dark #stResetDefaultBtn:not(:disabled) {
 }
 html[data-design="1"].dark #kpiToggleBtn:hover,
 html[data-design="1"].dark #stRankLinkMergeBtn:hover,
-html[data-design="1"].dark #evGalThumbOnlyBtn:hover,
 html[data-design="1"].dark #evTypeFilterBtn:hover,
 html[data-design="1"].dark #relTypeFilterBtn:hover,
 html[data-design="1"].dark #ytChannelFilterBtn:hover,
@@ -3715,4 +3726,51 @@ html.dark #wrPrintSelectBar,
 html.dark #calExpHighlightEditorBar {
   background-color: #141322 !important;
   border-color: #26243a !important;
+}
+
+/* =========================================================================
+   v264 アップグレード：タブ内不要チェックボタン非表示・モーション・スタジオプレビュー
+   ========================================================================= */
+#evGalThumbOnlyBtn,
+#stGalThumbOnlyBtn,
+#setlistLogNoOrderBtn,
+#ytShowExcludedWrap {
+  display: none !important;
+}
+
+/* motionin.design: タブ切替時の滑らかなスプリング・フェードイン */
+@keyframes uiTabPaneReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+main > section[id^="tab-"]:not(.hidden):not(.cal-fullscreen-active) {
+  animation: uiTabPaneReveal 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* shotreel.app: Result プレビューステージのスタジオ照明バックドロップ＆フレーミング */
+.wr-preview-stage {
+  background-image:
+    radial-gradient(circle at 50% 24%, rgba(139, 92, 246, 0.065), transparent 68%),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.03) 0%, rgba(15, 23, 42, 0.065) 100%) !important;
+}
+html.dark .wr-preview-stage {
+  background-image:
+    radial-gradient(circle at 50% 24%, rgba(139, 92, 246, 0.11), transparent 68%),
+    linear-gradient(180deg, rgba(4, 6, 14, 0.45) 0%, rgba(4, 6, 14, 0.72) 100%) !important;
+}
+.wr-preview-stage > canvas {
+  box-shadow:
+    0 24px 54px -14px rgba(15, 23, 42, 0.32),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+html.dark .wr-preview-stage > canvas {
+  box-shadow:
+    0 28px 60px -14px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.10);
 }

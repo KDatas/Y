@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270101204501" />
+  <meta name="app-build-version" content="20270101211104" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270101204501';
+    window.__APP_BUILD_VERSION__ = '20270101211104';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -112,9 +112,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270101204501" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270101204501" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270101204501" />
+  <link rel="stylesheet" href="./css/style.css?v=20270101211104" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270101211104" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270101211104" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -544,7 +544,7 @@
 
       <!-- 下段：イベント一覧 ⇄ ギャラリー（2行固定コンパクトバー・種別チェックボックス・全期間切替） -->
       <div class="pt-5 sec-divider-t space-y-2.5">
-        <!-- 1行目：左＝表示切替・サイズ・画像あり絞込、右＝範囲切替 -->
+        <!-- 1行目：左＝表示切替・サイズ、右＝範囲切替 -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <div class="seg-wrap">
@@ -557,7 +557,6 @@
                 <button type="button" id="evGalColBtn-5" onclick="setEventGalleryCols(5)" class="seg-sm-on">中</button>
                 <button type="button" id="evGalColBtn-6" onclick="setEventGalleryCols(6)" class="seg-sm-off">小</button>
               </div>
-              <button type="button" id="evGalThumbOnlyBtn" onclick="toggleEventGalleryThumbOnly()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[10.5px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap" title="告知画像やフラスタ写真が登録されているイベントのみ表示">画像ありのみ</button>
             </div>
           </div>
 
@@ -1060,6 +1059,9 @@
       <!-- 既存スクリプトDOM参照の非表示受け口 -->
       <div hidden class="hidden" aria-hidden="true">
         <span id="stGalThumbOnlyBtn"></span>
+        <span id="evGalThumbOnlyBtn"></span>
+        <span id="setlistLogNoOrderBtn"></span>
+        <label id="ytShowExcludedWrap" class="hidden"><input id="ytShowExcludedCheckbox" type="checkbox" /><span id="ytShowExcludedLabel"></span></label>
         <span id="kpiSongsBadge"></span>
       </div>
     </section>
@@ -1201,7 +1203,6 @@
                 </div>
               </div>
 
-              <button type="button" id="setlistLogNoOrderBtn" onclick="toggleSetlistLogNoOrderOnly()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-slate-600 hover:bg-purple-50 cursor-pointer whitespace-nowrap" title="曲順が未入力のセットリスト枠のみ表示">曲順未入力のみ</button>
               <input id="setlistLogSearchInput" type="text" oninput="renderSetlistLogsTable()" placeholder="タイトル・曲名検索..." class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-48" />
               <button type="button" id="sortBtn-setlistLog" onclick="toggleSortOrder('setlistLog')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
             </div>
@@ -1298,10 +1299,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 ml-auto">
-          <label id="ytShowExcludedWrap" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-[3px] border border-slate-200 bg-white text-[10.5px] font-bold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="除外済みの動画も薄く表示して確認できるようにします">
-            <input id="ytShowExcludedCheckbox" type="checkbox" onchange="toggleYoutubeShowExcluded(this.checked)" class="rounded border-purple-300 text-purple-600 focus:ring-purple-400 w-3.5 h-3.5 cursor-pointer" />
-            <span id="ytShowExcludedLabel">除外済も表示 (0)</span>
-          </label>
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] font-medium text-slate-500">範囲：</span>
             <div class="seg-wrap-sm">
@@ -1789,7 +1786,7 @@
         <!-- 作業量・時間換算ページ専用：想定時間シミュレーション設定パネル（PNG画像には含まれません） -->
         <div id="wrappedWorkloadSimBar" class="hidden relative z-30 border-b border-purple-100 bg-amber-50/35 px-4 py-2.5 text-xs shrink-0"></div>
 
-        <div class="p-3 sm:p-4 overflow-auto custom-scroll flex-1 flex bg-slate-900/5">
+        <div class="wr-preview-stage p-3 sm:p-5 overflow-auto custom-scroll flex-1 flex bg-slate-900/5">
           <canvas id="wrappedCanvas" class="m-auto"></canvas>
           <canvas id="wrappedCategoryCanvas" class="hidden m-auto"></canvas>
         </div>
@@ -2008,7 +2005,7 @@
                   <button type="button" id="calExpHlStCatBtn-singing" onclick="setCalExpHlStreamCatFilter('singing')" class="seg-sm-off">歌枠</button>
                   <button type="button" id="calExpHlStCatBtn-chat" onclick="setCalExpHlStreamCatFilter('chat')" class="seg-sm-off">雑談</button>
                 </div>
-                <label class="inline-flex items-center gap-1 font-bold text-slate-600 cursor-pointer select-none px-1">
+                <label hidden aria-hidden="true" class="hidden">
                   <input id="calExpHlStThumbOnlyChk" type="checkbox" onchange="toggleCalExpHlStreamThumbOnly(this.checked)" class="rounded border-purple-300 text-purple-600 w-3.5 h-3.5 cursor-pointer" />
                   <span id="calExpHlStThumbOnlyLabel">サムネあり</span>
                 </label>
@@ -2082,7 +2079,7 @@
           </div>
         </div>
 
-        <div id="calExpImagePreviewWrap" class="p-3 sm:p-4 overflow-auto custom-scroll flex-1 flex bg-slate-900/5">
+        <div id="calExpImagePreviewWrap" class="wr-preview-stage p-3 sm:p-4 overflow-auto custom-scroll flex-1 flex bg-slate-900/5">
           <div id="calExpPagesListWrap" class="m-auto w-full flex flex-col items-center gap-5">
             <canvas id="calExportCanvas" class="m-auto"></canvas>
           </div>
@@ -2172,36 +2169,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270101204501"></script>
-  <script src="./js/charts.js?v=20270101204501"></script>
-  <script src="./js/sample-data.js?v=20270101204501"></script>
-  <script src="./js/store.js?v=20270101204501"></script>
-  <script src="./js/parser.js?v=20270101204501"></script>
-  <script src="./js/core.js?v=20270101204501"></script>
-  <script src="./js/tabs/overview.js?v=20270101204501"></script>
-  <script src="./js/tabs/event.js?v=20270101204501"></script>
-  <script src="./js/tabs/music.js?v=20270101204501"></script>
-  <script src="./js/tabs/streaming.js?v=20270101204501"></script>
-  <script src="./js/tabs/singing.js?v=20270101204501"></script>
-  <script src="./js/tabs/release.js?v=20270101204501"></script>
-  <script src="./js/tabs/youtube.js?v=20270101204501"></script>
-  <script src="./js/tabs/archive.js?v=20270101204501"></script>
-  <script src="./js/modals.js?v=20270101204501"></script>
-  <script src="./js/tabs/calendar.js?v=20270101204501"></script>
-  <script src="./js/tabs/explorer.js?v=20270101204501"></script>
-  <script src="./js/wrapped.js?v=20270101204501"></script>
-  <script src="./js/wrapped-workload.js?v=20270101204501"></script>
-  <script src="./js/cal-export.js?v=20270101204501"></script>
-  <script src="./js/cal-export-highlight.js?v=20270101204501"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270101204501"></script>
-  <script src="./js/main.js?v=20270101204501"></script>
-  <script src="./js/stream-series.js?v=20270101204501"></script>
-  <script src="./js/quick-search.js?v=20270101204501"></script>
-  <script src="./js/archive-insights.js?v=20270101204501"></script>
-  <script src="./js/variant-fixer.js?v=20270101204501"></script>
-  <script src="./js/create-entry.js?v=20270101204501"></script>
-  <script src="./js/url-autofill.js?v=20270101204501"></script>
-  <script src="./js/router.js?v=20270101204501"></script>
+  <script src="./js/config.js?v=20270101211104"></script>
+  <script src="./js/charts.js?v=20270101211104"></script>
+  <script src="./js/sample-data.js?v=20270101211104"></script>
+  <script src="./js/store.js?v=20270101211104"></script>
+  <script src="./js/parser.js?v=20270101211104"></script>
+  <script src="./js/core.js?v=20270101211104"></script>
+  <script src="./js/tabs/overview.js?v=20270101211104"></script>
+  <script src="./js/tabs/event.js?v=20270101211104"></script>
+  <script src="./js/tabs/music.js?v=20270101211104"></script>
+  <script src="./js/tabs/streaming.js?v=20270101211104"></script>
+  <script src="./js/tabs/singing.js?v=20270101211104"></script>
+  <script src="./js/tabs/release.js?v=20270101211104"></script>
+  <script src="./js/tabs/youtube.js?v=20270101211104"></script>
+  <script src="./js/tabs/archive.js?v=20270101211104"></script>
+  <script src="./js/modals.js?v=20270101211104"></script>
+  <script src="./js/tabs/calendar.js?v=20270101211104"></script>
+  <script src="./js/tabs/explorer.js?v=20270101211104"></script>
+  <script src="./js/wrapped.js?v=20270101211104"></script>
+  <script src="./js/wrapped-workload.js?v=20270101211104"></script>
+  <script src="./js/cal-export.js?v=20270101211104"></script>
+  <script src="./js/cal-export-highlight.js?v=20270101211104"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270101211104"></script>
+  <script src="./js/main.js?v=20270101211104"></script>
+  <script src="./js/stream-series.js?v=20270101211104"></script>
+  <script src="./js/quick-search.js?v=20270101211104"></script>
+  <script src="./js/archive-insights.js?v=20270101211104"></script>
+  <script src="./js/variant-fixer.js?v=20270101211104"></script>
+  <script src="./js/create-entry.js?v=20270101211104"></script>
+  <script src="./js/url-autofill.js?v=20270101211104"></script>
+  <script src="./js/router.js?v=20270101211104"></script>
   <script>
     (function () {
       try {
