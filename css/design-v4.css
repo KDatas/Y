@@ -420,12 +420,21 @@ html[data-design="4"] .sec-divider-r {
 }
 
 /* 6. カプセル型（9999px）コントロール・入力欄・単色ボタン */
-html[data-design="4"] .seg-wrap,
+html[data-design="4"] .seg-wrap {
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1px solid var(--d4-border) !important;
+  border-radius: 16px !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  max-width: 100%;
+}
 html[data-design="4"] .seg-wrap-sm {
   background-color: var(--d4-bg-subtle) !important;
   border: 1px solid var(--d4-border) !important;
-  border-radius: 9999px !important;
+  border-radius: 13px !important;
   padding: 2.5px !important;
+  gap: 2.5px !important;
+  max-width: 100%;
 }
 html[data-design="4"] .seg-btn-on,
 html[data-design="4"] .seg-sm-on {

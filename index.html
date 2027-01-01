@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270102024442" />
+  <meta name="app-build-version" content="20270102030334" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270102024442';
+    window.__APP_BUILD_VERSION__ = '20270102030334';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -138,10 +138,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270102024442" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270102024442" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270102024442" />
-  <link rel="stylesheet" href="./css/design-v4.css?v=20270102024442" />
+  <link rel="stylesheet" href="./css/style.css?v=20270102030334" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270102030334" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270102030334" />
+  <link rel="stylesheet" href="./css/design-v4.css?v=20270102030334" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -973,8 +973,8 @@
       <!-- 4段目：配信ログ ⇄ ゲーム・企画シリーズ（1フレーム切替） -->
       <div class="pt-5 sec-divider-t space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-            <div class="seg-wrap" title="配信ログ・シリーズ・グループを1フレームで切り替え">
+          <div class="flex flex-wrap items-center gap-2 min-w-0 w-full">
+            <div class="seg-wrap shrink-0" title="配信ログ・シリーズ・グループを1フレームで切り替え">
               <button type="button" id="stBottomModeBtn-log" onclick="setStreamBottomFrameMode('log')" class="seg-btn-on">配信ログ</button>
               <button type="button" id="stBottomModeBtn-series" onclick="setStreamBottomFrameMode('series')" class="seg-btn-off">シリーズ</button>
               <button type="button" id="stBottomModeBtn-group" onclick="setStreamBottomFrameMode('group')" class="seg-btn-off">グループ</button>
@@ -996,7 +996,7 @@
             </div>
 
             <!-- ゲーム・企画シリーズ / グループ選択時の上部サブ操作 -->
-            <div id="streamSeriesTopSubBar" class="hidden flex flex-wrap items-center justify-between gap-2 flex-1 min-w-0">
+            <div id="streamSeriesTopSubBar" class="hidden sl-top-subbar-flow flex flex-wrap items-center justify-between gap-2 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <div id="stSerCatFilterWrap" class="seg-wrap-sm">
                   <button type="button" id="stSerCatBtn-all" onclick="setStreamSeriesCatFilter('all')" class="seg-sm-on">すべて</button>
@@ -1006,7 +1006,7 @@
                 <span id="streamSeriesCountBadge" class="chart-sum-badge px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10.5px] font-bold font-mono">0シリーズ</span>
               </div>
 
-              <div class="flex flex-wrap items-center gap-2 ml-auto">
+              <div class="flex flex-wrap items-center gap-2 lg:ml-auto">
                 <input id="stSerSearchInput" type="text" oninput="renderStreamSeriesSection()" placeholder="シリーズ・タイトル検索..." class="px-2.5 py-1 rounded-lg border border-purple-200 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-300 w-36 sm:w-44" />
                 <select id="stSerSortSelect" onchange="onStreamSeriesSortChange(this.value)" class="px-2 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-800 cursor-pointer focus:outline-none">
                   <option value="latest" selected>最終配信：新しい順</option>
@@ -1167,17 +1167,17 @@
       <!-- 4段目：楽曲一覧 ⇄ 歌唱ログ（1フレーム切替 ＋ 種別チェックボックス複数選択） -->
       <div class="pt-5 sec-divider-t space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-            <div class="seg-wrap" title="楽曲一覧と歌唱ログを1フレームで切り替え">
+          <div class="flex flex-wrap items-center gap-2 min-w-0 w-full">
+            <div class="seg-wrap shrink-0" title="楽曲一覧と歌唱ログを1フレームで切り替え">
               <button type="button" id="slBottomModeBtn-songs" onclick="setSetlistBottomFrameMode('songs')" class="seg-btn-on">楽曲一覧</button>
               <button type="button" id="slBottomModeBtn-logs" onclick="setSetlistBottomFrameMode('logs')" class="seg-btn-off">歌唱ログ</button>
             </div>
             <span id="setlistSectionTitle" class="hidden"></span>
 
             <!-- 楽曲一覧 選択時の上部操作バー -->
-            <div id="setlistSongsTopSubBar" class="flex flex-wrap items-center justify-between gap-2 flex-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <div class="seg-wrap">
+            <div id="setlistSongsTopSubBar" class="sl-top-subbar-flow flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div class="flex flex-wrap items-center gap-2 max-w-full">
+                <div class="seg-wrap max-w-full">
                   <button type="button" id="slModeBtn-unique" onclick="setSetlistMode('unique')" class="seg-btn-on">重複を除く</button>
                   <button type="button" id="slModeBtn-all" onclick="setSetlistMode('all')" class="seg-btn-off">すべて</button>
                   <button type="button" id="slModeBtn-unsung" onclick="setSetlistMode('unsung')" class="seg-btn-off">未歌唱（過去曲）</button>
@@ -1185,12 +1185,12 @@
                 <span id="setlistCountBadge" class="chart-sum-badge px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700 text-[10.5px] font-bold font-mono">0曲</span>
               </div>
 
-              <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+              <div class="flex flex-wrap items-center gap-1.5 lg:ml-auto max-w-full">
                 <div id="slSongsTypeFilterWrap" class="relative">
                   <button type="button" id="slSongsTypeFilterBtn" onclick="toggleSetlistTypeDropdown('songs', event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap">
                     <span id="slSongsTypeFilterBtnText">すべての種別</span><span class="text-[9px] opacity-70">▾</span>
                   </button>
-                  <div id="slSongsTypeFilterMenu" class="hidden absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-52 bg-white border border-purple-200 rounded-xl shadow-xl z-30 p-2">
+                  <div id="slSongsTypeFilterMenu" class="hidden absolute left-0 mt-1.5 w-52 bg-white border border-purple-200 rounded-xl shadow-xl z-30 p-2">
                     <div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-100 text-[10px]">
                       <span class="font-bold text-slate-400">複数選択可</span>
                       <div class="flex items-center gap-1.5">
@@ -1219,7 +1219,7 @@
 
         <!-- ペインA：楽曲一覧本体 -->
         <div id="setlistSongsFramePane">
-          <div id="setlistCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 max-h-[68vh] overflow-y-auto custom-scroll pr-1"></div>
+          <div id="setlistCardsGrid" class="grid grid-cols-1 min-[460px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 max-h-[68vh] overflow-y-auto custom-scroll pr-1"></div>
         </div>
 
         <!-- ペインB：歌唱ログ本体 -->
@@ -1227,12 +1227,12 @@
           <div class="flex flex-wrap items-end justify-between gap-2">
             <div id="setlistLogMonthPills" class="flex flex-wrap items-center gap-1"></div>
 
-            <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+            <div class="flex flex-wrap items-center gap-1.5 lg:ml-auto">
               <div id="slLogsTypeFilterWrap" class="relative">
                 <button type="button" id="slLogsTypeFilterBtn" onclick="toggleSetlistTypeDropdown('logs', event)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-purple-200 text-[11px] font-bold text-slate-700 bg-white hover:bg-purple-50 cursor-pointer whitespace-nowrap">
                   <span id="slLogsTypeFilterBtnText">すべての種別</span><span class="text-[9px] opacity-70">▾</span>
                 </button>
-                <div id="slLogsTypeFilterMenu" class="hidden absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-52 bg-white border border-purple-200 rounded-xl shadow-xl z-30 p-2">
+                <div id="slLogsTypeFilterMenu" class="hidden absolute left-0 mt-1.5 w-52 bg-white border border-purple-200 rounded-xl shadow-xl z-30 p-2">
                   <div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-100 text-[10px]">
                     <span class="font-bold text-slate-400">複数選択可</span>
                     <div class="flex items-center gap-1.5">
@@ -1687,8 +1687,8 @@
                   <span class="ui-df-card-sub">フラット＆6色線</span>
                 </button>
                 <button type="button" id="dfDesignBtn-2" onclick="setUiDesignMode('2')" class="ui-df-card-btn">
-                  <span class="ui-df-card-head">2 · スタジオ</span>
-                  <span class="ui-df-card-sub">端正＆落ち着いた彩度</span>
+                  <span class="ui-df-card-head">2 · モダン</span>
+                  <span class="ui-df-card-sub">枠なし白×サブ黒</span>
                 </button>
                 <button type="button" id="dfDesignBtn-3" onclick="setUiDesignMode('3')" class="ui-df-card-btn">
                   <span class="ui-df-card-head">3 · グラス</span>
@@ -2345,36 +2345,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270102024442"></script>
-  <script src="./js/charts.js?v=20270102024442"></script>
-  <script src="./js/sample-data.js?v=20270102024442"></script>
-  <script src="./js/store.js?v=20270102024442"></script>
-  <script src="./js/parser.js?v=20270102024442"></script>
-  <script src="./js/core.js?v=20270102024442"></script>
-  <script src="./js/tabs/overview.js?v=20270102024442"></script>
-  <script src="./js/tabs/event.js?v=20270102024442"></script>
-  <script src="./js/tabs/music.js?v=20270102024442"></script>
-  <script src="./js/tabs/streaming.js?v=20270102024442"></script>
-  <script src="./js/tabs/singing.js?v=20270102024442"></script>
-  <script src="./js/tabs/release.js?v=20270102024442"></script>
-  <script src="./js/tabs/youtube.js?v=20270102024442"></script>
-  <script src="./js/tabs/archive.js?v=20270102024442"></script>
-  <script src="./js/modals.js?v=20270102024442"></script>
-  <script src="./js/tabs/calendar.js?v=20270102024442"></script>
-  <script src="./js/tabs/explorer.js?v=20270102024442"></script>
-  <script src="./js/wrapped.js?v=20270102024442"></script>
-  <script src="./js/wrapped-workload.js?v=20270102024442"></script>
-  <script src="./js/cal-export.js?v=20270102024442"></script>
-  <script src="./js/cal-export-highlight.js?v=20270102024442"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270102024442"></script>
-  <script src="./js/main.js?v=20270102024442"></script>
-  <script src="./js/stream-series.js?v=20270102024442"></script>
-  <script src="./js/quick-search.js?v=20270102024442"></script>
-  <script src="./js/archive-insights.js?v=20270102024442"></script>
-  <script src="./js/variant-fixer.js?v=20270102024442"></script>
-  <script src="./js/create-entry.js?v=20270102024442"></script>
-  <script src="./js/url-autofill.js?v=20270102024442"></script>
-  <script src="./js/router.js?v=20270102024442"></script>
+  <script src="./js/config.js?v=20270102030334"></script>
+  <script src="./js/charts.js?v=20270102030334"></script>
+  <script src="./js/sample-data.js?v=20270102030334"></script>
+  <script src="./js/store.js?v=20270102030334"></script>
+  <script src="./js/parser.js?v=20270102030334"></script>
+  <script src="./js/core.js?v=20270102030334"></script>
+  <script src="./js/tabs/overview.js?v=20270102030334"></script>
+  <script src="./js/tabs/event.js?v=20270102030334"></script>
+  <script src="./js/tabs/music.js?v=20270102030334"></script>
+  <script src="./js/tabs/streaming.js?v=20270102030334"></script>
+  <script src="./js/tabs/singing.js?v=20270102030334"></script>
+  <script src="./js/tabs/release.js?v=20270102030334"></script>
+  <script src="./js/tabs/youtube.js?v=20270102030334"></script>
+  <script src="./js/tabs/archive.js?v=20270102030334"></script>
+  <script src="./js/modals.js?v=20270102030334"></script>
+  <script src="./js/tabs/calendar.js?v=20270102030334"></script>
+  <script src="./js/tabs/explorer.js?v=20270102030334"></script>
+  <script src="./js/wrapped.js?v=20270102030334"></script>
+  <script src="./js/wrapped-workload.js?v=20270102030334"></script>
+  <script src="./js/cal-export.js?v=20270102030334"></script>
+  <script src="./js/cal-export-highlight.js?v=20270102030334"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270102030334"></script>
+  <script src="./js/main.js?v=20270102030334"></script>
+  <script src="./js/stream-series.js?v=20270102030334"></script>
+  <script src="./js/quick-search.js?v=20270102030334"></script>
+  <script src="./js/archive-insights.js?v=20270102030334"></script>
+  <script src="./js/variant-fixer.js?v=20270102030334"></script>
+  <script src="./js/create-entry.js?v=20270102030334"></script>
+  <script src="./js/url-autofill.js?v=20270102030334"></script>
+  <script src="./js/router.js?v=20270102030334"></script>
   <script>
     (function () {
       try {

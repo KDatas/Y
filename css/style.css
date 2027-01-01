@@ -4578,3 +4578,8 @@ html.dark .ui-df-mini-btn.is-active {
 html.dark .ui-df-action-link {
   color: #c4b5fd;
 }
+
+/* v279 セットリスト・シリーズ一覧ツールバー：狭幅時に右側へ押し込められず左端から自然に折り返すフラットフロー */
+.sl-top-subbar-flow:not(.hidden) {
+  display: contents;
+}

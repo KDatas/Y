@@ -3456,7 +3456,7 @@ function clearAllSetlistTypeOptions() {
       return isDk ? '#211a27' : '#ffffff';
     }
     if (dMode === '2') {
-      return isDk ? '#18191e' : '#ffffff';
+      return isDk ? '#0e0f12' : '#ffffff';
     }
     let baseRgb = isDk
       ? (dMode === '3' ? [10, 7, 20] : [14, 12, 24])

@@ -1,73 +1,69 @@
 /* =========================================================================
-   YUKIMI REPORT - DESIGN 2 (Architectural & Studio Minimalism) (v278)
+   YUKIMI REPORT - DESIGN 2 (Open Canvas × Sub-Color Black) (v279)
    - html[data-design="2"] 時のみ有効（デザイン1・3・4には一切干渉しない完全分離設計）
-   - 無意味な装飾テキストや番号を排除し、建築・クリエイティブスタジオサイト
-     （union-tec / andmade / mediumlab / adk-sbs）の端正なタイポグラフィ・
-     余白・繊細な1pxヘアラインの表組み・洗練されたモーダルと落ち着いた色彩のグラフで構成
+   - 四角い外枠囲い（Boxitis：セクション枠・KPI表枠・ボタン枠・バッジ枠）を全面撤廃
+   - Web Design Clip (sub_color/s_black) のモダンWebデザインに倣い、
+     抜け感のある純白キャンバス・余白・水平キーラインと、引き締め役の「サブカラー黒 (#111215)」で構成
    ========================================================================= */
 
 html[data-design="2"] {
-  --d2-bg-canvas: #F6F7F8;
+  --d2-bg-canvas: #FFFFFF;
   --d2-bg-surface: #FFFFFF;
   --d2-bg-sidebar: #FAFAFB;
-  --d2-bg-subtle: #F2F3F5;
-  --d2-bg-muted: #E7E9ED;
-  --d2-bg-hover: #F5F6F8;
+  --d2-bg-subtle: #F4F5F7;
+  --d2-bg-muted: #EAECEF;
+  --d2-bg-hover: #F2F3F6;
   --d2-bg-header: rgba(255, 255, 255, 0.92);
 
-  --d2-border: #E6E8EC;
-  --d2-border-mid: #D5D8DF;
-  --d2-border-strong: #9CA3AF;
+  --d2-line: rgba(17, 18, 21, 0.085);
+  --d2-line-mid: rgba(17, 18, 21, 0.16);
+  --d2-sub-black: #111215;
 
-  --d2-text-primary: #17181C;
-  --d2-text-secondary: #4B505A;
-  --d2-text-muted: #7C828E;
+  --d2-text-primary: #111215;
+  --d2-text-secondary: #4A4F59;
+  --d2-text-muted: #808693;
 
-  --d2-inv-bg: #18191D;
-  --d2-inv-bg-hover: #2C2E35;
+  --d2-inv-bg: #111215;
+  --d2-inv-bg-hover: #272930;
   --d2-inv-fg: #FFFFFF;
 
-  --d2-calm-accent: #5E6882;
-  --d2-calm-accent-soft: rgba(94, 104, 130, 0.12);
-
-  --d2-shadow-card: 0 1px 3px rgba(15, 18, 24, 0.035), 0 8px 24px -14px rgba(15, 18, 24, 0.05);
-  --d2-shadow-modal: 0 24px 60px -15px rgba(15, 18, 24, 0.18), 0 4px 16px -4px rgba(15, 18, 24, 0.06);
-  --d2-focus-ring: rgba(24, 25, 29, 0.24);
+  --d2-calm-accent: #555F7A;
+  --d2-shadow-float: 0 16px 40px -12px rgba(17, 18, 21, 0.15), 0 2px 8px -2px rgba(17, 18, 21, 0.05);
+  --d2-shadow-modal: 0 30px 72px -16px rgba(17, 18, 21, 0.24), 0 4px 16px -4px rgba(17, 18, 21, 0.06);
+  --d2-focus-ring: rgba(17, 18, 21, 0.22);
 
   --d2-sans-font: 'Plus Jakarta Sans', 'DM Sans', 'Inter', 'Noto Sans JP', sans-serif;
   --d2-num-font: 'Plus Jakarta Sans', 'DM Sans', 'Inter', sans-serif;
 }
 
 html[data-design="2"].dark {
-  --d2-bg-canvas: #111215;
-  --d2-bg-surface: #18191E;
-  --d2-bg-sidebar: #15161A;
-  --d2-bg-subtle: #202228;
-  --d2-bg-muted: #2A2D35;
-  --d2-bg-hover: #22242B;
-  --d2-bg-header: rgba(17, 18, 21, 0.90);
+  --d2-bg-canvas: #0E0F12;
+  --d2-bg-surface: #15171C;
+  --d2-bg-sidebar: #121317;
+  --d2-bg-subtle: #1B1D24;
+  --d2-bg-muted: #252831;
+  --d2-bg-hover: #1E2129;
+  --d2-bg-header: rgba(14, 15, 18, 0.90);
 
-  --d2-border: #272A32;
-  --d2-border-mid: #373B46;
-  --d2-border-strong: #6B7280;
+  --d2-line: rgba(255, 255, 255, 0.085);
+  --d2-line-mid: rgba(255, 255, 255, 0.18);
+  --d2-sub-black: #F4F5F7;
 
-  --d2-text-primary: #F3F4F6;
-  --d2-text-secondary: #C5C9D2;
-  --d2-text-muted: #8A909E;
+  --d2-text-primary: #F4F5F7;
+  --d2-text-secondary: #C6CAD3;
+  --d2-text-muted: #868C99;
 
-  --d2-inv-bg: #F3F4F6;
-  --d2-inv-bg-hover: #E0E2E7;
-  --d2-inv-fg: #141519;
+  --d2-inv-bg: #F4F5F7;
+  --d2-inv-bg-hover: #DFE2E8;
+  --d2-inv-fg: #111215;
 
-  --d2-calm-accent: #8D98B3;
-  --d2-calm-accent-soft: rgba(141, 152, 179, 0.16);
-
-  --d2-shadow-card: 0 10px 28px -16px rgba(0, 0, 0, 0.50);
-  --d2-shadow-modal: 0 28px 68px -16px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --d2-focus-ring: rgba(243, 244, 246, 0.30);
+  --d2-calm-accent: #919CB8;
+  --d2-shadow-float: 0 20px 46px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --d2-shadow-modal: 0 32px 76px -16px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --d2-focus-ring: rgba(244, 245, 247, 0.28);
 }
 
-/* 1. ベースキャンバス ＆ 端正なサンセリフ・タイポグラフィ（不要な装飾ゼロ） */
+/* 1. オープンホワイトキャンバス ＆ モダンサンセリフ書体 */
 html[data-design="2"] body {
   background-color: var(--d2-bg-canvas) !important;
   background-image: none !important;
@@ -94,28 +90,28 @@ html[data-design="2"] .ov-line-stat-chip {
 html[data-design="2"] h2,
 html[data-design="2"] h3 {
   font-family: var(--d2-sans-font) !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.015em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
   color: var(--d2-text-primary) !important;
 }
 
 html[data-design="2"] :focus-visible {
   outline: 2px solid var(--d2-focus-ring) !important;
-  outline-offset: 1.5px;
+  outline-offset: 2px;
 }
 
 html[data-design="2"] .custom-scroll::-webkit-scrollbar-track {
   background: transparent !important;
 }
 html[data-design="2"] .custom-scroll::-webkit-scrollbar-thumb {
-  background: rgba(124, 130, 142, 0.28) !important;
+  background: rgba(128, 134, 147, 0.26) !important;
   border-radius: 9999px !important;
 }
 html[data-design="2"] .custom-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(124, 130, 142, 0.48) !important;
+  background: rgba(128, 134, 147, 0.48) !important;
 }
 
-/* 2. ニュートラルサーフェス ＆ 繊細な1pxヘアライン区分 */
+/* 2. ニュートラル配色 ＆ 水平ラインのみによる空間整理 */
 html[data-design="2"].dark .bg-white,
 html[data-design="2"].dark .bg-white\/80,
 html[data-design="2"].dark .bg-white\/95 {
@@ -169,18 +165,18 @@ html[data-design="2"] .border-slate-200,
 html[data-design="2"] .border-slate-200\/70,
 html[data-design="2"] .border-slate-200\/80,
 html[data-design="2"] .border-slate-300 {
-  border-color: var(--d2-border) !important;
+  border-color: var(--d2-line) !important;
 }
 
 html[data-design="2"] .sec-divider-t {
-  border-top: 1px solid var(--d2-border) !important;
+  border-top: 1px solid var(--d2-line) !important;
 }
 html[data-design="2"] .sec-divider-b {
-  border-bottom: 1px solid var(--d2-border) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
 }
 html[data-design="2"] .sec-divider-r {
   border-right-style: solid !important;
-  border-color: var(--d2-border) !important;
+  border-color: var(--d2-line) !important;
 }
 
 html[data-design="2"] .text-slate-900,
@@ -201,7 +197,6 @@ html[data-design="2"] .group:hover .group-hover\:text-purple-700 {
   color: var(--d2-text-primary) !important;
 }
 
-/* アクションボタンのみチャコール反転（データバーの div/span 色は潰さない） */
 html[data-design="2"] button.bg-purple-700,
 html[data-design="2"] button.bg-purple-600,
 html[data-design="2"] a.bg-purple-700,
@@ -209,7 +204,8 @@ html[data-design="2"] a.bg-purple-600 {
   background-color: var(--d2-inv-bg) !important;
   background-image: none !important;
   color: var(--d2-inv-fg) !important;
-  border-color: var(--d2-inv-bg) !important;
+  border-color: transparent !important;
+  border-radius: 9999px !important;
 }
 html[data-design="2"] button.hover\:bg-purple-800:hover,
 html[data-design="2"] button.hover\:bg-purple-700:hover {
@@ -229,7 +225,7 @@ html[data-design="2"] .hover\:bg-purple-100:hover {
   background-color: var(--d2-bg-hover) !important;
 }
 
-/* 3. クリーン・スタジオヘッダー（余計な疑似要素装飾なし） */
+/* 3. オープンヘッダー（枠線ボタンを排し、ソフトピル ＋ サブカラー黒カプセルCTA） */
 html[data-design="2"][data-layout-width="auto"] header.hero-gradient > div,
 html[data-design="2"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) main.max-w-7xl,
 html[data-design="2"][data-layout-width="auto"]:not([data-nav-layout="sidebar"]) footer.max-w-7xl {
@@ -238,19 +234,19 @@ html[data-design="2"][data-layout-width="auto"]:not([data-nav-layout="sidebar"])
 
 html[data-design="2"] header.hero-gradient {
   background-color: var(--d2-bg-header) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-top: none !important;
-  border-bottom: 1px solid var(--d2-border) !important;
-  padding-top: 0.85rem !important;
-  padding-bottom: 0.85rem !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+  padding-top: 0.95rem !important;
+  padding-bottom: 0.9rem !important;
 }
 
 html[data-design="2"] #reportTitle {
   font-family: var(--d2-sans-font) !important;
-  font-size: 1.28rem !important;
+  font-size: 1.32rem !important;
   font-weight: 700 !important;
-  letter-spacing: -0.015em !important;
+  letter-spacing: -0.02em !important;
   color: var(--d2-text-primary) !important;
 }
 html[data-design="2"] #reportTitle::before,
@@ -260,44 +256,42 @@ html[data-design="2"] #reportTitle::after {
 }
 
 html[data-design="2"] .hdr-ctrl-btn {
-  background-color: var(--d2-bg-surface) !important;
+  background-color: var(--d2-bg-subtle) !important;
   color: var(--d2-text-primary) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 6px !important;
-  font-weight: 500 !important;
-  box-shadow: 0 1px 2px rgba(15, 18, 24, 0.03) !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
 }
 html[data-design="2"] .hdr-ctrl-btn:hover {
-  background-color: var(--d2-bg-hover) !important;
-  border-color: var(--d2-border-mid) !important;
+  background-color: var(--d2-bg-muted) !important;
 }
 html[data-design="2"] .hdr-kbd {
-  background-color: var(--d2-bg-subtle) !important;
-  border: 1px solid var(--d2-border) !important;
+  background-color: var(--d2-bg-canvas) !important;
+  border: none !important;
   color: var(--d2-text-muted) !important;
-  border-radius: 4px !important;
-  font-weight: 500 !important;
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
 }
 html[data-design="2"] .hdr-primary-btn {
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
-  border: 1px solid var(--d2-inv-bg) !important;
-  border-radius: 6px !important;
-  padding-left: 1.1rem !important;
-  padding-right: 1.1rem !important;
-  font-weight: 600 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  padding-left: 1.2rem !important;
+  padding-right: 1.2rem !important;
+  font-weight: 700 !important;
   letter-spacing: 0.02em !important;
-  box-shadow: 0 1px 2px rgba(15, 18, 24, 0.08) !important;
+  box-shadow: none !important;
 }
 html[data-design="2"] .hdr-primary-btn:hover {
   background-color: var(--d2-inv-bg-hover) !important;
-  border-color: var(--d2-inv-bg-hover) !important;
 }
 
-/* 4. ナビゲーション（上部バー ／ 横から出る式 ／ フロート式） */
+/* 4. ナビゲーション（上部バー＝オープン下線、フロート式＝枠線なしカプセル、サイドバー＝枠なしピル） */
 html[data-design="2"][data-nav-layout="bar"] #mainTabNav {
   background-color: transparent !important;
-  border-bottom: 1px solid var(--d2-border) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
   padding-top: 2px !important;
   padding-bottom: 0 !important;
 }
@@ -306,14 +300,14 @@ html[data-design="2"][data-nav-layout="bar"] .nav-tabs-bar > button:not(:last-ch
 }
 html[data-design="2"][data-nav-layout="bar"] .nav-tab-on,
 html[data-design="2"][data-nav-layout="bar"] .nav-tab-off {
-  padding: 9px 13px !important;
-  letter-spacing: 0.02em !important;
+  padding: 10px 13px !important;
+  letter-spacing: 0.015em !important;
 }
 html[data-design="2"][data-nav-layout="bar"] .nav-tab-on {
   background-color: transparent !important;
   color: var(--d2-text-primary) !important;
-  font-weight: 600 !important;
-  border-bottom: 2px solid var(--d2-text-primary) !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid var(--d2-sub-black) !important;
 }
 html[data-design="2"][data-nav-layout="bar"] .nav-tab-off {
   color: var(--d2-text-muted) !important;
@@ -321,10 +315,7 @@ html[data-design="2"][data-nav-layout="bar"] .nav-tab-off {
 }
 html[data-design="2"][data-nav-layout="bar"] .nav-tab-off:hover {
   color: var(--d2-text-primary) !important;
-  background-color: rgba(15, 18, 24, 0.03) !important;
-}
-html[data-design="2"].dark[data-nav-layout="bar"] .nav-tab-off:hover {
-  background-color: rgba(255, 255, 255, 0.05) !important;
+  background-color: transparent !important;
 }
 
 @media (min-width: 1024px) {
@@ -332,36 +323,35 @@ html[data-design="2"].dark[data-nav-layout="bar"] .nav-tab-off:hover {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 10px;
-    border-radius: 6px;
+    padding: 5px 11px;
+    border-radius: 9999px;
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--d2-text-primary);
-    background-color: var(--d2-bg-surface);
-    border: 1px solid var(--d2-border);
+    background-color: var(--d2-bg-subtle);
+    border: none;
     cursor: pointer;
   }
   html[data-design="2"][data-nav-layout="sidebar"][data-d2-sidebar="collapsed"] .d2-hdr-sidebar-btn:hover {
-    border-color: var(--d2-border-mid);
-    background-color: var(--d2-bg-hover);
+    background-color: var(--d2-bg-muted);
   }
 
   html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav {
     top: var(--ui-sidebar-top, 56px) !important;
     background-color: var(--d2-bg-sidebar) !important;
-    border-right: 1px solid var(--d2-border) !important;
+    border-right: 1px solid var(--d2-line) !important;
   }
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-top-bar {
-    border-bottom: 1px solid var(--d2-border);
+    border-bottom: 1px solid var(--d2-line);
   }
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-bottom-bar {
-    border-top: 1px solid var(--d2-border);
+    border-top: 1px solid var(--d2-line);
   }
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-kpi-btn,
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn {
     color: var(--d2-text-secondary);
-    border-radius: 6px;
-    font-weight: 500;
+    border-radius: 9999px;
+    font-weight: 600;
   }
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-kpi-btn:hover,
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn:hover {
@@ -370,7 +360,7 @@ html[data-design="2"].dark[data-nav-layout="bar"] .nav-tab-off:hover {
   }
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-collapse-btn {
     color: var(--d2-text-muted);
-    border-radius: 6px;
+    border-radius: 9999px;
   }
   html[data-design="2"][data-nav-layout="sidebar"] .d2-sidebar-collapse-btn:hover {
     color: var(--d2-text-primary);
@@ -378,12 +368,13 @@ html[data-design="2"].dark[data-nav-layout="bar"] .nav-tab-off:hover {
   }
   html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on,
   html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
-    border-radius: 6px !important;
+    border-radius: 9999px !important;
+    padding: 7.5px 13px !important;
   }
   html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on {
     background-color: var(--d2-inv-bg) !important;
     color: var(--d2-inv-fg) !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
   }
   html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
     color: var(--d2-text-secondary) !important;
@@ -398,100 +389,87 @@ html[data-design="2"].dark[data-nav-layout="bar"] .nav-tab-off:hover {
 @media (max-width: 1023px) {
   html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav {
     background-color: var(--d2-bg-surface) !important;
-    border-right-color: var(--d2-border) !important;
+    border-right-color: var(--d2-line) !important;
   }
   html[data-design="2"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on {
     background-color: var(--d2-inv-bg) !important;
     color: var(--d2-inv-fg) !important;
+    border-radius: 9999px !important;
   }
 }
 
-/* フロート式ドック：強い黒枠線を排し、上品なすりガラス＋繊細な1pxヘアライン＋ソフトシャドウに改善 */
 html[data-design="2"][data-nav-layout^="float"] #mainTabNav {
-  border-radius: 10px !important;
+  border-radius: 9999px !important;
+  padding: 5px 8px !important;
   background-color: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid rgba(24, 25, 29, 0.09) !important;
-  box-shadow: 0 12px 32px -10px rgba(15, 18, 24, 0.14), 0 2px 6px -2px rgba(15, 18, 24, 0.05) !important;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: none !important;
+  box-shadow: var(--d2-shadow-float) !important;
 }
 html[data-design="2"].dark[data-nav-layout^="float"] #mainTabNav {
-  background-color: rgba(24, 25, 30, 0.92) !important;
-  border-color: rgba(255, 255, 255, 0.10) !important;
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.68) !important;
+  background-color: rgba(21, 23, 28, 0.92) !important;
 }
 html[data-design="2"][data-nav-layout^="float"] .nav-tab-on,
 html[data-design="2"][data-nav-layout^="float"] .nav-tab-off {
   border-bottom: none !important;
-  border-radius: 6px !important;
-  padding: 6px 11.5px !important;
+  border-radius: 9999px !important;
+  padding: 6.5px 13px !important;
 }
 html[data-design="2"][data-nav-layout^="float"] .nav-tab-on {
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
 }
 html[data-design="2"][data-nav-layout^="float"] .nav-tab-off {
   color: var(--d2-text-secondary) !important;
   font-weight: 500 !important;
 }
 html[data-design="2"][data-nav-layout^="float"] .nav-tab-off:hover {
-  background-color: var(--d2-bg-hover) !important;
+  background-color: var(--d2-bg-subtle) !important;
   color: var(--d2-text-primary) !important;
 }
 
 html[data-design="2"] #kpiToggleBtn {
-  background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border) !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border: none !important;
   color: var(--d2-text-secondary) !important;
-  border-radius: 6px !important;
-  font-weight: 500 !important;
+  border-radius: 9999px !important;
+  padding: 4px 11px !important;
+  font-weight: 600 !important;
 }
 html[data-design="2"] #kpiToggleBtn:hover {
-  background-color: var(--d2-bg-hover) !important;
-  border-color: var(--d2-border-mid) !important;
+  background-color: var(--d2-bg-muted) !important;
   color: var(--d2-text-primary) !important;
 }
 
-/* 5. KPIグリッド：無意味な番号（01〜06）や太い黒上線を排し、繊細な1pxヘアラインのクリーンな6列カードに統一 */
+/* 5. KPIストリップ：四角い外枠・セル縦罫線を完全撤廃したオープン・タイポグラフィレイアウト */
 html[data-design="2"] #kpiSection {
-  margin-top: 12px !important;
-  padding: 0 !important;
-  gap: 0 !important;
-  background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 8px !important;
-  box-shadow: var(--d2-shadow-card);
-  overflow: hidden;
+  margin-top: 8px !important;
+  padding: 12px 0 18px !important;
+  gap: 1.5rem !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 html[data-design="2"] #kpiSection > div {
   position: relative;
-  padding: 15px 18px 14px !important;
-  border-bottom: 1px solid var(--d2-border) !important;
-  border-right: 1px solid var(--d2-border) !important;
-  transition: background-color 160ms ease;
-}
-html[data-design="2"] #kpiSection > div:hover {
-  background-color: var(--d2-bg-hover);
-}
-@media (min-width: 1024px) {
-  html[data-design="2"] #kpiSection > div {
-    border-bottom: none !important;
-  }
-  html[data-design="2"] #kpiSection > div:last-child {
-    border-right: none !important;
-  }
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
 }
 
 html[data-design="2"] #kpiSection > div > div:first-child {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--d2-text-secondary) !important;
+  color: var(--d2-text-muted) !important;
   font-size: 11px !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.02em !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em !important;
   margin-bottom: 3px;
 }
 html[data-design="2"] #kpiSection > div > div:first-child::before,
@@ -507,10 +485,10 @@ html[data-design="2"] #kpiEvents,
 html[data-design="2"] #kpiFullVideos,
 html[data-design="2"] #kpiShortVideos {
   font-family: var(--d2-num-font) !important;
-  font-size: 1.78rem !important;
-  font-weight: 600 !important;
-  line-height: 1.15 !important;
-  letter-spacing: -0.025em !important;
+  font-size: 2.02rem !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.03em !important;
   color: var(--d2-text-primary) !important;
 }
 html[data-design="2"] #kpiSection .kpi-item-unit {
@@ -518,54 +496,44 @@ html[data-design="2"] #kpiSection .kpi-item-unit {
   font-weight: 500 !important;
 }
 
-/* 6. 各タブのメイン領域：クリーンなスタジオサーフェス */
+/* 6. 各タブのメイン領域：四角い外枠ボックスを廃止し、オープンキャンバス上に伸びやかに配置 */
 html[data-design="2"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
-  background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 10px;
-  box-shadow: var(--d2-shadow-card);
-  padding: 24px 26px;
-}
-@media (max-width: 639px) {
-  html[data-design="2"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
-    border-radius: 8px;
-    padding: 16px 14px;
-  }
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 0 0 !important;
 }
 
-/* 7. セグメント切替・入力欄・表組み（Table）・ギャラリーカード */
+/* 7. 外枠なしセグメント切替（選択中＝サブカラー黒カプセル）・下線式検索欄・枠なしピルボタン */
 html[data-design="2"] .seg-wrap,
 html[data-design="2"] .seg-wrap-sm {
-  background-color: var(--d2-bg-subtle) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 7px !important;
-  padding: 2px !important;
-  gap: 2px !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 4px !important;
+  box-shadow: none !important;
 }
 html[data-design="2"] .seg-btn-on,
 html[data-design="2"] .seg-sm-on {
-  background-color: var(--d2-bg-surface) !important;
-  color: var(--d2-text-primary) !important;
-  border-radius: 5px !important;
-  font-weight: 600 !important;
-  box-shadow: 0 1px 2.5px rgba(15, 18, 24, 0.08), 0 0 0 1px rgba(15, 18, 24, 0.04) !important;
-}
-html[data-design="2"].dark .seg-btn-on,
-html[data-design="2"].dark .seg-sm-on {
-  background-color: var(--d2-bg-muted) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06) !important;
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+  border-radius: 9999px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
 }
 html[data-design="2"] .seg-btn-off,
 html[data-design="2"] .seg-sm-off {
-  background-color: transparent !important;
-  color: var(--d2-text-muted) !important;
-  border-radius: 5px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-secondary) !important;
+  border-radius: 9999px !important;
   font-weight: 500 !important;
 }
 html[data-design="2"] .seg-btn-off:hover,
 html[data-design="2"] .seg-sm-off:hover {
   color: var(--d2-text-primary) !important;
-  background-color: rgba(15, 18, 24, 0.035) !important;
+  background-color: var(--d2-bg-muted) !important;
 }
 
 html[data-design="2"] .ov-cmp-group {
@@ -578,72 +546,135 @@ html[data-design="2"] .ov-cmp-group-label {
 }
 html[data-design="2"] span.chart-sum-badge,
 html[data-design="2"].dark span.chart-sum-badge {
-  background: var(--d2-bg-subtle) !important;
-  color: var(--d2-text-secondary) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 5px !important;
+  background: transparent !important;
+  color: var(--d2-text-muted) !important;
+  border: none !important;
+  border-radius: 0 !important;
   font-weight: 500 !important;
-  padding: 2px 8px !important;
+  padding: 0 2px !important;
 }
 html[data-design="2"] .ov-line-stat-chip {
   color: var(--d2-text-secondary) !important;
 }
 
-html[data-design="2"] input[type="text"],
-html[data-design="2"] input[type="url"],
-html[data-design="2"] input[type="search"],
-html[data-design="2"] input[type="number"],
-html[data-design="2"] input[type="date"],
-html[data-design="2"] input[type="time"],
-html[data-design="2"] select {
-  border-radius: 6px !important;
-  border: 1px solid var(--d2-border) !important;
-  background-color: var(--d2-bg-surface) !important;
+/* メイン画面の検索欄：四角い入力ボックスをやめ、モダンWebサイトらしいミニマルな下線式に */
+html[data-design="2"] main input[type="text"],
+html[data-design="2"] main input[type="search"] {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1.5px solid var(--d2-line-mid) !important;
+  border-radius: 0 !important;
+  padding-left: 3px !important;
+  padding-right: 6px !important;
   color: var(--d2-text-primary) !important;
+  box-shadow: none !important;
 }
-html[data-design="2"] input[type="text"]:focus,
-html[data-design="2"] input[type="search"]:focus,
-html[data-design="2"] select:focus {
-  border-color: var(--d2-border-strong) !important;
-}
-html[data-design="2"] textarea {
-  border-radius: 6px !important;
-  border: 1px solid var(--d2-border) !important;
-  background-color: var(--d2-bg-surface) !important;
-  color: var(--d2-text-primary) !important;
+html[data-design="2"] main input[type="text"]:focus,
+html[data-design="2"] main input[type="search"]:focus {
+  border-bottom-color: var(--d2-sub-black) !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
-/* 表組み（union-tec / andmade / mediumlab 風：余白のある横罫線テーブル） */
+/* モーダル内フォーム入力欄・セレクト・フィルターボタン：枠線をなくしたソフトティントピル */
+html[data-design="2"] #editModal input[type="text"],
+html[data-design="2"] #editModal input[type="url"],
+html[data-design="2"] #editModal input[type="number"],
+html[data-design="2"] #editModal input[type="date"],
+html[data-design="2"] #editModal input[type="time"],
+html[data-design="2"] #editModal select,
+html[data-design="2"] #editModal textarea {
+  background-color: var(--d2-bg-subtle) !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #editModal input:focus,
+html[data-design="2"] #editModal select:focus,
+html[data-design="2"] #editModal textarea:focus {
+  border-color: var(--d2-sub-black) !important;
+  background-color: var(--d2-bg-surface) !important;
+}
+
+html[data-design="2"] main select,
+html[data-design="2"] #wrappedModalPanel select,
+html[data-design="2"] .hm-axis-select,
+html[data-design="2"] button[id^="sortBtn-"],
+html[data-design="2"] #mvGalSortBtn,
+html[data-design="2"] #logTagFilterBtn,
+html[data-design="2"] #logTimeFilterBtn,
+html[data-design="2"] #slSongsTypeFilterBtn:not(.bg-purple-600),
+html[data-design="2"] #slLogsTypeFilterBtn:not(.bg-purple-600),
+html[data-design="2"] #stRankLinkMergeBtn,
+html[data-design="2"] #evTypeFilterBtn:not(.bg-purple-600),
+html[data-design="2"] #relTypeFilterBtn:not(.bg-purple-600),
+html[data-design="2"] #ytChannelFilterBtn:not(.bg-purple-600),
+html[data-design="2"] #ytKindFilterBtn:not(.bg-purple-600),
+html[data-design="2"] #autoCalFsToolsBtn,
+html[data-design="2"] #autoCalFullscreenBtn,
+html[data-design="2"] #stResetDefaultBtn:not(:disabled) {
+  background-color: var(--d2-bg-subtle) !important;
+  border: none !important;
+  color: var(--d2-text-primary) !important;
+  border-radius: 9999px !important;
+  padding-left: 11px !important;
+  padding-right: 11px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+html[data-design="2"] main select:hover,
+html[data-design="2"] .hm-axis-select:hover,
+html[data-design="2"] button[id^="sortBtn-"]:hover,
+html[data-design="2"] #mvGalSortBtn:hover,
+html[data-design="2"] #logTagFilterBtn:hover,
+html[data-design="2"] #logTimeFilterBtn:hover,
+html[data-design="2"] #slSongsTypeFilterBtn:not(.bg-purple-600):hover,
+html[data-design="2"] #slLogsTypeFilterBtn:not(.bg-purple-600):hover,
+html[data-design="2"] #stRankLinkMergeBtn:hover,
+html[data-design="2"] #evTypeFilterBtn:not(.bg-purple-600):hover,
+html[data-design="2"] #relTypeFilterBtn:not(.bg-purple-600):hover,
+html[data-design="2"] #ytChannelFilterBtn:not(.bg-purple-600):hover,
+html[data-design="2"] #ytKindFilterBtn:not(.bg-purple-600):hover,
+html[data-design="2"] #autoCalFsToolsBtn:hover,
+html[data-design="2"] #autoCalFullscreenBtn:hover,
+html[data-design="2"] #stResetDefaultBtn:not(:disabled):hover {
+  background-color: var(--d2-bg-muted) !important;
+}
+
+/* 8. オープン・エディトリアル表組み（外枠・背景帯をなくし、上端サブカラー黒キーライン＋水平細線のみ） */
 html[data-design="2"] .sec-table-wrap {
   background-color: transparent !important;
   border-radius: 0 !important;
   border-left: none !important;
   border-right: none !important;
-  border-top: 1px solid var(--d2-border) !important;
-  border-bottom: 1px solid var(--d2-border) !important;
+  border-top: 1.5px solid var(--d2-sub-black) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+}
+html[data-design="2"] #autoCalBodyContainer .sec-table-wrap {
+  border-top: 1px solid var(--d2-line) !important;
 }
 html[data-design="2"] .sec-table-wrap thead,
 html[data-design="2"] .detail-modal-table thead {
-  background-color: var(--d2-bg-subtle) !important;
-  color: var(--d2-text-secondary) !important;
-  border-bottom: 1px solid var(--d2-border) !important;
+  background-color: transparent !important;
+  color: var(--d2-text-muted) !important;
+  border-bottom: 1px solid var(--d2-line-mid) !important;
   font-size: 11px !important;
-  letter-spacing: 0.025em;
+  letter-spacing: 0.03em;
 }
 html[data-design="2"] .sec-table-wrap thead th,
 html[data-design="2"] .detail-modal-table thead th {
-  padding-top: 9px !important;
-  padding-bottom: 9px !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
   font-weight: 600 !important;
 }
 html[data-design="2"] .sec-table-wrap tbody td:not(.cal-month-cell):not(.cal-cell-valid),
 html[data-design="2"] .detail-modal-table tbody td {
-  padding-top: 9px !important;
-  padding-bottom: 9px !important;
+  padding-top: 9.5px !important;
+  padding-bottom: 9.5px !important;
 }
 html[data-design="2"] .sec-table-wrap tbody tr,
 html[data-design="2"] .detail-modal-table tbody tr {
-  border-color: var(--d2-border) !important;
+  border-color: var(--d2-line) !important;
   transition: background-color 130ms ease;
 }
 html[data-design="2"] .sec-table-wrap tbody tr:hover,
@@ -651,17 +682,16 @@ html[data-design="2"] .detail-modal-table tbody tr:hover {
   background-color: var(--d2-bg-hover) !important;
 }
 
+/* ギャラリー＆シリーズカード：四角い枠線を外し、クリーンなサムネイルと余白で魅せる */
 html[data-design="2"] .mv-gallery-card > div:first-child {
-  border-radius: 6px !important;
+  border-radius: 8px !important;
   overflow: hidden;
-  box-shadow: 0 0 0 1px var(--d2-border) !important;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  box-shadow: none !important;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
 }
 html[data-design="2"] .mv-gallery-card:hover > div:first-child {
-  transform: translateY(-2px);
-  box-shadow:
-    0 12px 26px -10px rgba(15, 18, 24, 0.16),
-    0 0 0 1px var(--d2-border-mid) !important;
+  transform: translateY(-2.5px);
+  box-shadow: 0 14px 28px -12px rgba(17, 18, 21, 0.22) !important;
 }
 html[data-design="2"] .mv-thumb-fallback {
   background-color: var(--d2-bg-subtle) !important;
@@ -670,10 +700,24 @@ html[data-design="2"] .mv-thumb-fallback {
 }
 html[data-design="2"] .mv-gallery-card > div:first-child span,
 html[data-design="2"] .mv-gallery-card > div:first-child button {
-  border-radius: 4px !important;
+  border-radius: 9999px !important;
 }
 
-/* 8. ランキング：黒ベタ線をやめ、落ち着いたスレートトーンのバー＆端正な順位バッジに改善 */
+/* セットリスト楽曲一覧グリッドや配信シリーズ一覧の個別カードも四角い外枠を廃し下線区切りに */
+html[data-design="2"] #setlistCardsGrid > div,
+html[data-design="2"] #streamSeriesGrid > button {
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-design="2"] #setlistCardsGrid > div:hover,
+html[data-design="2"] #streamSeriesGrid > button:hover {
+  background-color: var(--d2-bg-hover) !important;
+}
+
+/* 9. ランキング（四角い枠バッジを廃止：1位＝サブ黒丸、2・3位＝枠なし淡丸、4位以降＝数字のみ） */
 html[data-design="2"] .ui-rank-row,
 html[data-design="2"] #topSungTableWrap > div,
 html[data-design="2"] #streamTopDurationWrap > div,
@@ -681,7 +725,7 @@ html[data-design="2"] #musicCollabRankingWrap > div {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  border-radius: 6px !important;
+  border-radius: 8px !important;
 }
 html[data-design="2"] #topSungTableWrap > div.cursor-pointer:hover,
 html[data-design="2"] #streamTopDurationWrap > div.cursor-pointer:hover,
@@ -710,34 +754,35 @@ html[data-design="2"] #expDetailPane div > div[style*="width:"] {
   background-color: var(--d2-calm-accent) !important;
 }
 html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="1"] {
-  background-color: #4E5873 !important;
+  background-color: #111215 !important;
 }
 html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="2"],
 html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="3"] {
-  background-color: #697491 !important;
+  background-color: #555F7A !important;
 }
 html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="other"] {
-  background-color: rgba(105, 116, 145, 0.45) !important;
+  background-color: rgba(85, 95, 122, 0.38) !important;
 }
 html[data-design="2"].dark .ui-rank-fill[data-rank-bar="1"] {
-  background-color: #A2ADC7 !important;
+  background-color: #F4F5F7 !important;
 }
 html[data-design="2"].dark .ui-rank-fill[data-rank-bar="2"],
 html[data-design="2"].dark .ui-rank-fill[data-rank-bar="3"] {
-  background-color: #8490AD !important;
+  background-color: #8E9AB8 !important;
 }
 html[data-design="2"].dark .ui-rank-fill[data-rank-bar="other"] {
-  background-color: rgba(132, 144, 173, 0.42) !important;
+  background-color: rgba(142, 154, 184, 0.38) !important;
 }
 
 html[data-design="2"] .ui-rank-badge {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 20px !important;
-  height: 20px !important;
-  min-width: 20px !important;
-  border-radius: 5px !important;
+  width: 21px !important;
+  height: 21px !important;
+  min-width: 21px !important;
+  border-radius: 9999px !important;
+  border: none !important;
   background-image: none !important;
   box-shadow: none !important;
   font-family: var(--d2-num-font) !important;
@@ -749,21 +794,18 @@ html[data-design="2"] .ui-rank-badge {
 html[data-design="2"] .ui-rank-badge[data-rank="1"] {
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
-  border: 1px solid var(--d2-inv-bg) !important;
   font-weight: 700 !important;
 }
 html[data-design="2"] .ui-rank-badge[data-rank="2"],
 html[data-design="2"] .ui-rank-badge[data-rank="3"] {
   background-color: var(--d2-bg-subtle) !important;
   color: var(--d2-text-primary) !important;
-  border: 1px solid var(--d2-border-mid) !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
 }
 html[data-design="2"] .ui-rank-badge[data-rank="other"] {
   background-color: transparent !important;
   color: var(--d2-text-muted) !important;
-  border: 1px solid var(--d2-border) !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
 }
 
 html[data-design="2"] .ui-rank-inline-chip,
@@ -771,20 +813,21 @@ html[data-design="2"] .st-link-merge-badge,
 html[data-design="2"] .collab-partner-tag,
 html[data-design="2"] .sl-onechorus-tag,
 html[data-design="2"] .sl-notsung-tag {
-  border-radius: 4px !important;
+  border-radius: 9999px !important;
+  border: none !important;
   box-shadow: none !important;
   background-image: none !important;
 }
 
-/* 9. ヒートマップ ＆ 補助ボタン */
+/* 10. ヒートマップ ＆ 枠線なしフローティングモーダル */
 html[data-design="2"] #heatmapContainer th {
-  border-bottom: 1px solid var(--d2-border) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
   color: var(--d2-text-secondary) !important;
   font-weight: 500 !important;
 }
 html[data-design="2"] #heatmapContainer .hm-val-cell,
 html[data-design="2"] #heatmapContainer .heatmap-zero-hatch {
-  border-radius: 4px !important;
+  border-radius: 6px !important;
   font-family: var(--d2-num-font) !important;
   font-variant-numeric: tabular-nums;
 }
@@ -793,67 +836,17 @@ html[data-design="2"] #heatmapContainer .heatmap-zero-hatch {
   color: var(--d2-text-muted) !important;
 }
 html[data-design="2"] #heatmapContainer .hm-sticky-bg {
-  background-color: var(--d2-bg-surface) !important;
+  background-color: var(--d2-bg-canvas) !important;
 }
 html[data-design="2"] .hm-legend-swatch {
-  border-radius: 3px !important;
-}
-html[data-design="2"] .hm-axis-select {
-  border: 1px solid var(--d2-border) !important;
-  background-color: var(--d2-bg-surface) !important;
-  color: var(--d2-text-primary) !important;
-  border-radius: 6px !important;
-}
-html[data-design="2"] .hm-axis-select:hover {
-  border-color: var(--d2-border-mid) !important;
+  border-radius: 9999px !important;
 }
 
-html[data-design="2"] button[id^="sortBtn-"],
-html[data-design="2"] #mvGalSortBtn,
-html[data-design="2"] #logTagFilterBtn,
-html[data-design="2"] #logTimeFilterBtn,
-html[data-design="2"] #slSongsTypeFilterBtn,
-html[data-design="2"] #slLogsTypeFilterBtn,
-html[data-design="2"] #stRankLinkMergeBtn,
-html[data-design="2"] #evTypeFilterBtn,
-html[data-design="2"] #relTypeFilterBtn,
-html[data-design="2"] #ytChannelFilterBtn,
-html[data-design="2"] #ytKindFilterBtn,
-html[data-design="2"] #autoCalFsToolsBtn,
-html[data-design="2"] #autoCalFullscreenBtn,
-html[data-design="2"] #stResetDefaultBtn:not(:disabled) {
-  background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border) !important;
-  color: var(--d2-text-secondary) !important;
-  border-radius: 6px !important;
-  font-weight: 500 !important;
-  box-shadow: none !important;
-}
-html[data-design="2"] button[id^="sortBtn-"]:hover,
-html[data-design="2"] #mvGalSortBtn:hover,
-html[data-design="2"] #logTagFilterBtn:hover,
-html[data-design="2"] #logTimeFilterBtn:hover,
-html[data-design="2"] #slSongsTypeFilterBtn:hover,
-html[data-design="2"] #slLogsTypeFilterBtn:hover,
-html[data-design="2"] #stRankLinkMergeBtn:hover,
-html[data-design="2"] #evTypeFilterBtn:hover,
-html[data-design="2"] #relTypeFilterBtn:hover,
-html[data-design="2"] #ytChannelFilterBtn:hover,
-html[data-design="2"] #ytKindFilterBtn:hover,
-html[data-design="2"] #autoCalFsToolsBtn:hover,
-html[data-design="2"] #autoCalFullscreenBtn:hover,
-html[data-design="2"] #stResetDefaultBtn:not(:disabled):hover {
-  background-color: var(--d2-bg-hover) !important;
-  border-color: var(--d2-border-mid) !important;
-  color: var(--d2-text-primary) !important;
-}
-
-/* 10. 洗練されたスタジオ・モーダル（mediumlab / andmade 風：クリーン白ヘッダー・12px角丸・ソフトエレベーション） */
 html[data-design="2"] #detailModal,
 html[data-design="2"] #editModal,
 html[data-design="2"] #quickSearchModal,
 html[data-design="2"] #unusedThumbsModal {
-  background-color: rgba(15, 18, 24, 0.44) !important;
+  background-color: rgba(14, 15, 18, 0.46) !important;
   backdrop-filter: blur(6px) !important;
   -webkit-backdrop-filter: blur(6px) !important;
 }
@@ -865,8 +858,8 @@ html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel,
 html[data-design="2"] #guidePopover,
 html[data-design="2"] .ui-df-popover {
   background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border) !important;
-  border-radius: 12px !important;
+  border: none !important;
+  border-radius: 16px !important;
   color: var(--d2-text-primary) !important;
   box-shadow: var(--d2-shadow-modal) !important;
 }
@@ -875,73 +868,77 @@ html[data-design="2"] #detailModal > div > div:first-child,
 html[data-design="2"] #editModal > div > div:first-child,
 html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:first-child {
   background-color: var(--d2-bg-surface) !important;
-  border-bottom: 1px solid var(--d2-border) !important;
-  padding-top: 13px !important;
-  padding-bottom: 13px !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
 }
 html[data-design="2"] #quickSearchModal .qs-modal-panel > div:nth-child(2) {
   background-color: var(--d2-bg-subtle) !important;
-  border-bottom: 1px solid var(--d2-border) !important;
-}
-
-html[data-design="2"] #detailModal > div > div:first-child > button,
-html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:first-child > button {
-  border-radius: 8px !important;
-  color: var(--d2-text-muted) !important;
-}
-html[data-design="2"] #detailModal > div > div:first-child > button:hover,
-html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:first-child > button:hover {
-  background-color: var(--d2-bg-subtle) !important;
-  color: var(--d2-text-primary) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
 }
 
 html[data-design="2"] #detailModal .modal-thumb-sharp,
 html[data-design="2"] #detailModal .modal-thumb-sharp img {
-  border-radius: 4px !important;
+  border-radius: 6px !important;
 }
 
 html[data-design="2"] .modal-bottom-right-links {
-  border-top: 1px solid var(--d2-border) !important;
+  border-top: 1px solid var(--d2-line) !important;
   padding-top: 10px !important;
   margin-top: 12px !important;
 }
 html[data-design="2"] .modal-discreet-ext-link {
-  border-radius: 6px !important;
-  padding: 3px 9px !important;
+  border-radius: 9999px !important;
+  padding: 3.5px 11px !important;
   color: var(--d2-text-secondary) !important;
   background-color: var(--d2-bg-subtle) !important;
-  border: 1px solid var(--d2-border) !important;
+  border: none !important;
 }
 html[data-design="2"] .modal-discreet-ext-link:hover {
-  color: var(--d2-text-primary) !important;
-  background-color: var(--d2-bg-hover) !important;
-  border-color: var(--d2-border-strong) !important;
+  color: var(--d2-inv-fg) !important;
+  background-color: var(--d2-inv-bg) !important;
 }
 
 html[data-design="2"] .nav-sidebar-edge-btn {
   background-color: var(--d2-bg-surface);
-  border-color: var(--d2-border);
+  border: none;
+  box-shadow: var(--d2-shadow-float);
   color: var(--d2-text-primary);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 10px 10px 0;
 }
 html[data-design="2"] .ui-df-trigger-btn {
-  background-color: var(--d2-bg-surface) !important;
-  border: 1px solid var(--d2-border) !important;
-  color: var(--d2-text-secondary) !important;
-  border-radius: 6px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border: none !important;
+  color: var(--d2-text-primary) !important;
+  border-radius: 9999px !important;
+  padding-left: 11px !important;
+  padding-right: 11px !important;
 }
 html[data-design="2"] .ui-df-trigger-btn:hover,
 html[data-design="2"] .ui-df-trigger-btn.is-open {
-  background-color: var(--d2-bg-hover) !important;
-  border-color: var(--d2-border-mid) !important;
-  color: var(--d2-text-primary) !important;
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+}
+html[data-design="2"] .ui-df-card-btn,
+html[data-design="2"] .ui-df-nav-card {
+  border-color: transparent !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border-radius: 10px !important;
 }
 html[data-design="2"] .ui-df-card-btn.is-active,
 html[data-design="2"] .ui-df-nav-card.is-active {
   background-color: var(--d2-inv-bg) !important;
-  border-color: var(--d2-inv-bg) !important;
+  border-color: transparent !important;
   color: var(--d2-inv-fg) !important;
   box-shadow: none !important;
+}
+html[data-design="2"] .ui-df-mini-seg {
+  border: none !important;
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-subtle) !important;
+}
+html[data-design="2"] .ui-df-mini-btn {
+  border-radius: 9999px !important;
 }
 html[data-design="2"] .ui-df-mini-btn.is-active {
   background-color: var(--d2-inv-bg) !important;
@@ -949,21 +946,19 @@ html[data-design="2"] .ui-df-mini-btn.is-active {
 }
 
 html[data-design="2"] #wrappedModalPanel {
-  background-color: var(--d2-bg-canvas) !important;
+  background-color: var(--d2-bg-subtle) !important;
 }
 html[data-design="2"] #wrappedModalPanel > div:first-child,
 html[data-design="2"] #wrAnnualBodyPane > div:first-child,
 html[data-design="2"] #wrPrintSelectBar,
 html[data-design="2"] #wrScheduleBodyPane > div:first-child {
   background-color: var(--d2-bg-surface) !important;
-  border-bottom: 1px solid var(--d2-border) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
 }
 html[data-design="2"] #wrappedCanvas,
 html[data-design="2"] #wrappedCategoryCanvas {
-  border-radius: 6px !important;
-  box-shadow:
-    0 20px 48px -16px rgba(15, 18, 24, 0.16),
-    0 0 0 1px var(--d2-border);
+  border-radius: 8px !important;
+  box-shadow: 0 22px 52px -16px rgba(17, 18, 21, 0.18) !important;
 }
 
 html[data-design="2"] .cal-exp-type-chk-on,
@@ -973,15 +968,17 @@ html[data-design="2"] .hl-opt-subbtn-open,
 html[data-design="2"] .wr-quiet-opt-btn.is-on {
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
-  border-color: var(--d2-inv-bg) !important;
+  border-color: transparent !important;
+  border-radius: 9999px !important;
 }
 html[data-design="2"] .cal-exp-type-chk-off,
 html[data-design="2"] .cal-exp-batch-btn-off,
 html[data-design="2"] .hl-opt-pill-off,
 html[data-design="2"] .hl-opt-subbtn {
-  background-color: var(--d2-bg-surface) !important;
+  background-color: var(--d2-bg-subtle) !important;
   color: var(--d2-text-muted) !important;
-  border-color: var(--d2-border) !important;
+  border-color: transparent !important;
+  border-radius: 9999px !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

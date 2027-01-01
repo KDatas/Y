@@ -391,13 +391,23 @@ html[data-design="3"] #cmpStatsBar {
 }
 
 /* 6. カプセルセグメント ＆ スタジオ額装ギャラリーカード (shotreel.app × motionin.design) */
-html[data-design="3"] .seg-wrap,
+html[data-design="3"] .seg-wrap {
+  background-color: var(--d3-bg-track) !important;
+  border: 1px solid var(--d3-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  border-radius: 16px !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  max-width: 100%;
+}
 html[data-design="3"] .seg-wrap-sm {
   background-color: var(--d3-bg-track) !important;
   border: 1px solid var(--d3-border) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
-  border-radius: 9999px !important;
-  padding: 2px !important;
+  border-radius: 13px !important;
+  padding: 2.5px !important;
+  gap: 2.5px !important;
+  max-width: 100%;
 }
 html[data-design="3"] .seg-btn-on,
 html[data-design="3"] .seg-sm-on {
