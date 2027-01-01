@@ -3383,15 +3383,52 @@ function clearAllSetlistTypeOptions() {
   }
   window.__resolveComparisonYearLineHex = resolveDistinctComparisonYearHex;
 
-  function applySubtleWhiteDoughnutGap(ds) {
+  function resolveCanvasEffectiveBgColor(canvasEl, darkFallback) {
+    const dMode = getCurrentChartDesignMode();
+    const isDk = typeof darkFallback === 'boolean'
+      ? darkFallback
+      : (typeof isDarkMode === 'function' && isDarkMode());
+    let baseRgb = isDk
+      ? (dMode === '2' ? [14, 15, 19] : (dMode === '3' ? [10, 7, 20] : [14, 12, 24]))
+      : (dMode === '3' ? [251, 250, 255] : [255, 255, 255]);
+
+    if (canvasEl && canvasEl.isConnected && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const layers = [];
+      let node = canvasEl;
+      while (node && node.nodeType === 1) {
+        const bg = window.getComputedStyle(node).backgroundColor;
+        const rgba = bg ? parseCssColorToRgba(bg) : null;
+        if (rgba && rgba[3] > 0.005) {
+          layers.push(rgba);
+          if (rgba[3] >= 0.995) break;
+        }
+        node = node.parentElement;
+      }
+      if (layers.length > 0) {
+        let r = baseRgb[0], g = baseRgb[1], b = baseRgb[2];
+        for (let i = layers.length - 1; i >= 0; i--) {
+          const ly = layers[i];
+          const a = Math.max(0, Math.min(1, ly[3]));
+          r = ly[0] * a + r * (1 - a);
+          g = ly[1] * a + g * (1 - a);
+          b = ly[2] * a + b * (1 - a);
+        }
+        baseRgb = [Math.round(r), Math.round(g), Math.round(b)];
+      }
+    }
+    return rgbToHexStr(baseRgb[0], baseRgb[1], baseRgb[2]);
+  }
+
+  function applySubtleBgDoughnutGap(ds, gapBgHex) {
     if (!ds) return;
     const arr = Array.isArray(ds.data) ? ds.data : [];
     const nonZeroCnt = arr.filter(v => Number(v) > 0).length;
     const gapW = nonZeroCnt >= 2 ? 1.15 : 0;
+    const col = gapBgHex || '#ffffff';
     ds.borderWidth = gapW;
     ds.hoverBorderWidth = gapW;
-    ds.borderColor = '#ffffff';
-    ds.hoverBorderColor = '#ffffff';
+    ds.borderColor = col;
+    ds.hoverBorderColor = col;
   }
 
   function stackedTopCapOnlyRadius(ctx) {
@@ -3423,9 +3460,34 @@ function clearAllSetlistTypeOptions() {
     beforeDatasetsDraw(chart) {
       if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
       const dModeDraw = getCurrentChartDesignMode();
+      const liveBgHex = resolveCanvasEffectiveBgColor(chart.canvas);
+      const cTypeTop = String((chart.config && chart.config.type) || '').toLowerCase();
+      if (cTypeTop === 'doughnut' || cTypeTop === 'pie') {
+        const isEmpty = isPlaceholderChartLabels((chart.data && chart.data.labels) || []);
+        if (!isEmpty) {
+          chart.data.datasets.forEach((ds, dsIdx) => {
+            if (!ds) return;
+            const nonZeroCnt = (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
+            const gapW = nonZeroCnt >= 2 ? 1.15 : 0;
+            ds.borderColor = liveBgHex;
+            ds.hoverBorderColor = liveBgHex;
+            ds.borderWidth = gapW;
+            ds.hoverBorderWidth = gapW;
+            const meta = chart.getDatasetMeta(dsIdx);
+            if (meta && Array.isArray(meta.data)) {
+              meta.data.forEach(arcEl => {
+                if (arcEl && arcEl.options) {
+                  arcEl.options.borderColor = liveBgHex;
+                  arcEl.options.borderWidth = gapW;
+                }
+              });
+            }
+          });
+        }
+      }
       const area = chart.chartArea;
       if (area && area.bottom > area.top + 12 && chart.ctx) {
-        const cType = String((chart.config && chart.config.type) || '').toLowerCase();
+        const cType = cTypeTop;
         if (cType !== 'doughnut' && cType !== 'pie' && cType !== 'radar') {
           chart.data.datasets.forEach((ds, dsIdx) => {
             if (!ds) return;
@@ -3446,6 +3508,10 @@ function clearAllSetlistTypeOptions() {
                 } else {
                   meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = baseHex; });
                 }
+              }
+              if (ds.borderWidth > 0) {
+                ds.borderColor = liveBgHex;
+                meta.data.forEach(el => { if (el && el.options) el.options.borderColor = liveBgHex; });
               }
             } else if (mType === 'line') {
               const isSolidTarget = !!ds.__v257IsSolidTargetLine;
@@ -3587,10 +3653,10 @@ function clearAllSetlistTypeOptions() {
 
       const ctx = chart.ctx;
 
-      // 1) すべての積み上げ棒グラフ（縦・横・デザイン1/2/3共通）の隣接セグメント間に白（#ffffff）のごくわずかな隙間を描画
+      // 1) すべての積み上げ棒グラフ（縦・横・デザイン1/2/3共通）の隣接セグメント間に背景色と調和したごくわずかな隙間を描画
       if (barMetas.length >= 2) {
         ctx.save();
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = resolveCanvasEffectiveBgColor(chart.canvas);
         if (!isHoriz) {
           const colBuckets = new Map();
           barMetas.forEach(({ meta }) => {
@@ -3776,10 +3842,13 @@ function clearAllSetlistTypeOptions() {
 
           const dModeCfg = getCurrentChartDesignMode();
           const darkNow = typeof isDarkMode === 'function' && isDarkMode();
+          const isDoughnutOrPieEarly = config.type === 'doughnut' || config.type === 'pie';
+          const targetCvEl = (typeof document !== 'undefined' && canvasId) ? document.getElementById(canvasId) : null;
+          const chartBgGapHex = resolveCanvasEffectiveBgColor(targetCvEl, darkNow);
           const hasLineDs = config.type === 'line' || datasets.some(ds => ds && ds.type === 'line');
           const isOvMonthlyChart = OV_MONTHLY_IDS_SET.has(canvasId);
 
-          if (isBarChart || hasLineDs) {
+          if (isBarChart || hasLineDs || isDoughnutOrPieEarly) {
             config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
             if (!config.plugins.some(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id)) {
               config.plugins.push(CRISP_BAR_PIXEL_SNAP_PLUGIN);
@@ -3811,7 +3880,7 @@ function clearAllSetlistTypeOptions() {
               if (!ds || (ds.type && ds.type !== 'bar')) return;
               ds.borderRadius = singleR;
               if (barDsCount >= 2) {
-                ds.borderColor = '#ffffff';
+                ds.borderColor = chartBgGapHex;
                 ds.borderWidth = 0.8;
               }
               if (!isHorizBar) {
@@ -3918,7 +3987,36 @@ function clearAllSetlistTypeOptions() {
               }
             }
           }
-          const isDoughnutOrPie = config.type === 'doughnut' || config.type === 'pie';
+          // 棒グラフ等の凡例スウォッチ枠線もすべて枠なし（lineWidth: 0）に統一し、ダーク背景で白枠が浮くのを防止
+          if (isBarChart && !hasLineDs) {
+            config.options = config.options || {};
+            config.options.plugins = config.options.plugins || {};
+            config.options.plugins.legend = config.options.plugins.legend || {};
+            config.options.plugins.legend.labels = config.options.plugins.legend.labels || {};
+            const barLegLabels = config.options.plugins.legend.labels;
+            if (!barLegLabels.__v259BorderlessBarLegend && typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
+              const origBarGen = typeof barLegLabels.generateLabels === 'function'
+                ? barLegLabels.generateLabels
+                : Chart.defaults.plugins.legend.labels.generateLabels;
+              if (typeof origBarGen === 'function') {
+                const wrappedBarGen = function (chartArg) {
+                  const items = origBarGen.call(this, chartArg);
+                  if (Array.isArray(items)) {
+                    items.forEach(it => {
+                      it.strokeStyle = 'transparent';
+                      it.lineWidth = 0;
+                    });
+                  }
+                  return items;
+                };
+                wrappedBarGen.__v259BorderlessBarLegend = true;
+                barLegLabels.__v259BorderlessBarLegend = true;
+                barLegLabels.generateLabels = wrappedBarGen;
+              }
+            }
+          }
+
+          const isDoughnutOrPie = isDoughnutOrPieEarly;
 
           const isEventStyleChart =
             (canvasId === 'chartStyleYearlyTrend' || canvasId === 'chartStyleComparePair') &&
@@ -3986,7 +4084,7 @@ function clearAllSetlistTypeOptions() {
             datasets.forEach(ds => {
               if (!ds) return;
               if (isPlaceholderRing) ds.borderWidth = 0;
-              else applySubtleWhiteDoughnutGap(ds);
+              else applySubtleBgDoughnutGap(ds, chartBgGapHex);
             });
           }
 
@@ -4024,7 +4122,7 @@ function clearAllSetlistTypeOptions() {
             const sliceColors = buildHarmoniousMultiSliceColors(labels, darkNow);
             ds.backgroundColor = sliceColors;
             ds.hoverBackgroundColor = sliceColors.slice();
-            applySubtleWhiteDoughnutGap(ds);
+            applySubtleBgDoughnutGap(ds, chartBgGapHex);
           } else if (isArchivePairChart) {
             // 年度比較（活動バランス・月別比較）：基準年（ローズ）vs 比較対象年（スカイブルー）を統一トーンで描画
             const pairHexes = darkNow ? ['#d46880', '#5ba4c4'] : ['#e27b90', '#72b8d6'];
@@ -4050,7 +4148,7 @@ function clearAllSetlistTypeOptions() {
             // 配信タブ円グラフ（枠の長さモード）：棒グラフと同一の7段階パレットを適用し横の凡例スウォッチも同期
             const ds = datasets[0];
             ds.backgroundColor = labels.map(lbl => durationCatColorMap.get(String(lbl || '').trim()) || formatCleanBarColor(resolveDistinctStreamCatHex(lbl, darkNow), null, true, true));
-            applySubtleWhiteDoughnutGap(ds);
+            applySubtleBgDoughnutGap(ds, chartBgGapHex);
             syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
           } else if (durationDsColorMap) {
             datasets.forEach(ds => {
@@ -4159,7 +4257,7 @@ function clearAllSetlistTypeOptions() {
           } else if (canvasId === 'chartEventType' && labels.length > 0 && datasets.length === 1) {
             const ds = datasets[0];
             ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctEventTypeHex(lbl, darkNow), null, true, true));
-            applySubtleWhiteDoughnutGap(ds);
+            applySubtleBgDoughnutGap(ds, chartBgGapHex);
             ds.inflateAmount = 0;
           } else if (canvasId === 'chartEventMonthly' || isEventStyleChart) {
             const isMultiTypeSeries = datasets.some(ds =>
@@ -4272,21 +4370,22 @@ function clearAllSetlistTypeOptions() {
               }
             }
 
+            const postBgGapHex = resolveCanvasEffectiveBgColor(realChartInst.canvas);
             if (isDoughnutInst && !isEmptyRingInst) {
               const nonZeroCnt = (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
               const wantW = nonZeroCnt >= 2 ? 1.15 : 0;
-              if (ds.borderWidth !== wantW || ds.borderColor !== '#ffffff') {
+              if (ds.borderWidth !== wantW || ds.borderColor !== postBgGapHex) {
                 ds.borderWidth = wantW;
                 ds.hoverBorderWidth = wantW;
-                ds.borderColor = '#ffffff';
-                ds.hoverBorderColor = '#ffffff';
+                ds.borderColor = postBgGapHex;
+                ds.hoverBorderColor = postBgGapHex;
                 restoredAny = true;
               }
             }
 
             const lockedBg = (ds && ds.__v226LockedBg) || (srcDs && srcDs.__v226LockedBg);
             const lockedBorder = isDoughnutInst && !isEmptyRingInst
-              ? '#ffffff'
+              ? postBgGapHex
               : ((ds && ds.__v226LockedBorder) || (srcDs && srcDs.__v226LockedBorder));
             const lockedPointBg = (ds && ds.__v230LockedPointBg) || (srcDs && srcDs.__v230LockedPointBg);
             if (!lockedBg) return;
