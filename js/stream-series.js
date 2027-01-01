@@ -2944,7 +2944,7 @@ function clearAllSetlistTypeOptions() {
             const dmSw = getCurrentChartDesignMode();
           const dkSw = typeof isDarkMode === 'function' && isDarkMode();
           sw.style.backgroundColor = dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : col;
-          sw.style.borderRadius = dmSw === '2' ? '0px' : (dmSw === '3' ? '9999px' : '3px');
+          sw.style.borderRadius = dmSw === '2' ? '0px' : ((dmSw === '3' || dmSw === '4') ? '9999px' : '3px');
           }
         });
         return;
@@ -2972,7 +2972,7 @@ function clearAllSetlistTypeOptions() {
         const effMatchedCol = dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : matched.color;
         sw.style.background = effMatchedCol;
         sw.style.backgroundColor = effMatchedCol;
-        sw.style.borderRadius = dmSw2 === '2' ? '0px' : (dmSw2 === '3' ? '9999px' : '3px');
+        sw.style.borderRadius = dmSw2 === '2' ? '0px' : ((dmSw2 === '3' || dmSw2 === '4') ? '9999px' : '3px');
       }
     });
   }
@@ -3314,10 +3314,17 @@ function clearAllSetlistTypeOptions() {
     return alpha < 0.99 ? `rgba(${tr}, ${tg}, ${tb}, ${alpha})` : rgbToHexStr(tr, tg, tb);
   }
 
+  function isUiDesignV4() {
+    return typeof document !== 'undefined' &&
+      !!document.documentElement &&
+      document.documentElement.getAttribute('data-design') === '4';
+  }
+  window.isUiDesignV4 = isUiDesignV4;
+
   function getCurrentChartDesignMode() {
     if (typeof document !== 'undefined' && document.documentElement) {
       const dm = document.documentElement.getAttribute('data-design');
-      if (dm === '2' || dm === '3') return dm;
+      if (dm === '2' || dm === '3' || dm === '4') return dm;
     }
     return '1';
   }
@@ -3423,6 +3430,9 @@ function clearAllSetlistTypeOptions() {
     const isDk = typeof darkFallback === 'boolean'
       ? darkFallback
       : (typeof isDarkMode === 'function' && isDarkMode());
+    if (dMode === '4') {
+      return isDk ? '#211a27' : '#ffffff';
+    }
     let baseRgb = isDk
       ? (dMode === '2' ? [14, 15, 19] : (dMode === '3' ? [10, 7, 20] : [14, 12, 24]))
       : (dMode === '3' ? [251, 250, 255] : [255, 255, 255]);
@@ -3508,7 +3518,7 @@ function clearAllSetlistTypeOptions() {
     if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return 0;
     const scales = (ch.options && ch.options.scales) || {};
     const isStacked = !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
-    const capR = dMode === '3' ? (isStacked ? 7 : 6) : 2.5;
+    const capR = dMode === '4' ? (isStacked ? 5 : 6) : (dMode === '3' ? (isStacked ? 7 : 6) : 2.5);
     const horiz = !!(ch.options && ch.options.indexAxis === 'y');
 
     if (!isStacked) {
@@ -3542,7 +3552,7 @@ function clearAllSetlistTypeOptions() {
     const ch = ctx && ctx.chart;
     const labels = (ch && ch.data && ch.data.labels) || [];
     if (isPlaceholderChartLabels(labels)) return 0;
-    return dMode === '3' ? 5 : 1.5;
+    return dMode === '4' ? 4 : (dMode === '3' ? 5 : 1.5);
   }
 
   const CRISP_BAR_PIXEL_SNAP_PLUGIN = {
@@ -3569,7 +3579,7 @@ function clearAllSetlistTypeOptions() {
             const basePalette = Array.isArray(ds.__v265OrigSliceBgs) ? ds.__v265OrigSliceBgs : origArr;
 
             const nonZeroCnt = isEmpty ? 0 : (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
-            const gapW = nonZeroCnt >= 2 ? (dModeDraw === '3' ? 1.4 : 1.15) : 0;
+            const gapW = nonZeroCnt >= 2 ? ((dModeDraw === '3' || dModeDraw === '4') ? 1.5 : 1.15) : 0;
             ds.borderColor = liveBgHex;
             ds.hoverBorderColor = liveBgHex;
             ds.borderWidth = gapW;
@@ -3951,7 +3961,7 @@ function clearAllSetlistTypeOptions() {
 
     const dm = getCurrentChartDesignMode();
     const dk = typeof isDarkMode === 'function' && isDarkMode();
-    const defaultPt = dm === '3' ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded');
+    const defaultPt = (dm === '3' || dm === '4') ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded');
     items.forEach(it => {
       const dsIdx = isDnt ? 0 : it.datasetIndex;
       const d = Array.isArray(chartArg.data.datasets) ? chartArg.data.datasets[dsIdx] : null;
@@ -3975,7 +3985,7 @@ function clearAllSetlistTypeOptions() {
 
     const dMode = getCurrentChartDesignMode();
     const isDk = typeof isDarkMode === 'function' && isDarkMode();
-    const shapeStyle = dMode === '3' ? 'circle' : (dMode === '2' ? 'rect' : 'rectRounded');
+    const shapeStyle = (dMode === '3' || dMode === '4') ? 'circle' : (dMode === '2' ? 'rect' : 'rectRounded');
     const isOvMonthly = OV_MONTHLY_IDS_SET.has(canvasId);
 
     const opts = ensurePlainSubObject(rawConfig, 'options');
@@ -3988,8 +3998,11 @@ function clearAllSetlistTypeOptions() {
     if (legLabels) {
       legLabels.usePointStyle = true;
       legLabels.pointStyle = shapeStyle;
-      legLabels.boxWidth = dMode === '3' ? 7 : 8;
-      legLabels.boxHeight = dMode === '3' ? 7 : 8;
+      legLabels.boxWidth = (dMode === '3' || dMode === '4') ? 7 : 8;
+      legLabels.boxHeight = (dMode === '3' || dMode === '4') ? 7 : 8;
+      if (dMode === '4') {
+        legLabels.color = isDk ? '#d9c8d2' : '#7d6873';
+      }
       if (NATIVE_DEFAULT_LEGEND_GEN) {
         legLabels.generateLabels = unifiedTasteGenerateLabels;
       }
@@ -4008,7 +4021,15 @@ function clearAllSetlistTypeOptions() {
       tt.multiKeyBackground = 'transparent';
       tt.usePointStyle = true;
       tt.boxPadding = 5;
-      if (dMode === '3') {
+      if (dMode === '4') {
+        tt.backgroundColor = isDk ? 'rgba(33, 26, 39, 0.95)' : 'rgba(255, 250, 252, 0.96)';
+        tt.titleColor = isDk ? '#f7edf2' : '#4a3b42';
+        tt.bodyColor = isDk ? '#d9c8d2' : '#6e5a64';
+        tt.borderColor = isDk ? 'rgba(242, 154, 179, 0.34)' : 'rgba(226, 186, 202, 0.72)';
+        tt.borderWidth = 1;
+        tt.cornerRadius = 14;
+        tt.padding = 10;
+      } else if (dMode === '3') {
         tt.backgroundColor = isDk ? 'rgba(22, 16, 42, 0.92)' : 'rgba(24, 18, 44, 0.90)';
         tt.titleColor = '#faf8ff';
         tt.bodyColor = '#ede9fe';
@@ -4043,7 +4064,7 @@ function clearAllSetlistTypeOptions() {
             borderColor: 'transparent',
             backgroundColor: col,
             borderWidth: 0,
-            borderRadius: dm === '3' ? 5 : (dm === '2' ? 0 : 2)
+            borderRadius: (dm === '3' || dm === '4') ? 5 : (dm === '2' ? 0 : 2)
           };
         };
         cbs.labelPointStyle = function (ctx) {
@@ -4051,7 +4072,7 @@ function clearAllSetlistTypeOptions() {
           const d = ctx && ctx.dataset;
           const isLine = Boolean(d && d.type === 'line');
           return {
-            pointStyle: isLine ? 'circle' : (dm === '3' ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded')),
+            pointStyle: isLine ? 'circle' : ((dm === '3' || dm === '4') ? 'circle' : (dm === '2' ? 'rect' : 'rectRounded')),
             rotation: 0
           };
         };
@@ -4086,6 +4107,65 @@ function clearAllSetlistTypeOptions() {
       }
     });
   };
+
+  function wrapDoughnutCenterPluginForDesign4(pluginObj) {
+    if (!pluginObj || typeof pluginObj !== 'object' || pluginObj.__v272D4CenterHooked) return;
+    if (pluginObj.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id) return;
+    const pid = String(pluginObj.id || '').toLowerCase();
+    const looksLikeCenterPlugin = /center|doughnut|total/.test(pid) ||
+      (!pid && (typeof pluginObj.beforeDraw === 'function' || typeof pluginObj.afterDraw === 'function' || typeof pluginObj.afterDatasetsDraw === 'function'));
+    if (!looksLikeCenterPlugin) return;
+    pluginObj.__v272D4CenterHooked = true;
+
+    ['beforeDraw', 'beforeDatasetsDraw', 'afterDatasetsDraw', 'afterDraw'].forEach(hookName => {
+      if (typeof pluginObj[hookName] !== 'function') return;
+      const origHook = pluginObj[hookName];
+      pluginObj[hookName] = function (chart) {
+        const cTp = String((chart && chart.config && chart.config.type) || '').toLowerCase();
+        if (!isUiDesignV4() || (cTp !== 'doughnut' && cTp !== 'pie') || !chart || !chart.ctx) {
+          return origHook.apply(this, arguments);
+        }
+        const ctx = chart.ctx;
+        const dk = typeof isDarkMode === 'function' && isDarkMode();
+        const origFillText = ctx.fillText;
+        ctx.fillText = function (txt, px, py, maxW) {
+          try {
+            const fStr = String(ctx.font || '');
+            const mPx = fStr.match(/(\d+(?:\.\d+)?)px/);
+            const pxNum = mPx ? Number(mPx[1]) : 13;
+            const isMainTotal = pxNum >= 14.2 || /\d/.test(String(txt || ''));
+            if (isMainTotal && pxNum >= 13.5) {
+              ctx.font = `700 ${pxNum}px "Playfair Display", "Cormorant Garamond", "Shippori Mincho", serif`;
+              ctx.fillStyle = dk ? '#f7edf2' : '#4a3b42';
+            } else {
+              ctx.font = `600 ${pxNum}px "Zen Maru Gothic", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
+              ctx.fillStyle = dk ? '#d9c8d2' : '#7d6873';
+            }
+          } catch (e) {}
+          return maxW !== undefined
+            ? origFillText.call(this, txt, px, py, maxW)
+            : origFillText.call(this, txt, px, py);
+        };
+        try {
+          return origHook.apply(this, arguments);
+        } finally {
+          ctx.fillText = origFillText;
+        }
+      };
+    });
+  }
+
+  try {
+    if (typeof centerTextPlugin === 'object' && centerTextPlugin) {
+      wrapDoughnutCenterPluginForDesign4(centerTextPlugin);
+    }
+    if (typeof window !== 'undefined' && window.centerTextPlugin) {
+      wrapDoughnutCenterPluginForDesign4(window.centerTextPlugin);
+    }
+    if (typeof Chart !== 'undefined' && Chart && Chart.registry && Chart.registry.plugins && Chart.registry.plugins.items) {
+      Object.values(Chart.registry.plugins.items).forEach(wrapDoughnutCenterPluginForDesign4);
+    }
+  } catch (e) {}
 
   const ALWAYS_INTEGER_COUNT_CANVAS_IDS = new Set([
     'chartOvStreams',
@@ -4230,21 +4310,29 @@ function clearAllSetlistTypeOptions() {
           const isOvMonthlyChart = OV_MONTHLY_IDS_SET.has(canvasId);
 
           if ((isBarChart || hasLineDs) && config.type !== 'radar' && config.options && config.options.scales) {
-            const quietGridCol = dModeCfg === '2'
-              ? (darkNow ? 'rgba(255, 255, 255, 0.075)' : 'rgba(15, 23, 42, 0.075)')
-              : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)');
-            const dashInit = dModeCfg === '2' ? [3, 3] : [];
+            const quietGridCol = dModeCfg === '4'
+              ? (darkNow ? 'rgba(232, 175, 204, 0.14)' : 'rgba(226, 186, 202, 0.38)')
+              : (dModeCfg === '2'
+                  ? (darkNow ? 'rgba(255, 255, 255, 0.075)' : 'rgba(15, 23, 42, 0.075)')
+                  : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)'));
+            const dashInit = (dModeCfg === '2' || dModeCfg === '4') ? [3, 3] : [];
             Object.values(config.options.scales).forEach(sc => {
               if (!sc) return;
               if (sc.grid && sc.grid.display !== false) {
                 sc.grid.color = quietGridCol;
                 sc.grid.borderDash = dashInit;
               }
+              if (dModeCfg === '4' && sc.ticks) {
+                sc.ticks.color = darkNow ? '#d9c8d2' : '#7d6873';
+              }
             });
           }
 
           if (isBarChart || hasLineDs || isDoughnutOrPieEarly) {
             config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
+            if (isDoughnutOrPieEarly) {
+              config.plugins.forEach(wrapDoughnutCenterPluginForDesign4);
+            }
             if (!config.plugins.some(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id)) {
               config.plugins.push(CRISP_BAR_PIXEL_SNAP_PLUGIN);
             }
@@ -7721,7 +7809,7 @@ function clearAllSetlistTypeOptions() {
   function getActiveDesignForHm() {
     if (typeof document !== 'undefined' && document.documentElement) {
       const dm = document.documentElement.getAttribute('data-design');
-      if (dm === '2' || dm === '3') return dm;
+      if (dm === '2' || dm === '3' || dm === '4') return dm;
     }
     return '1';
   }
@@ -7788,11 +7876,61 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
+  const D4_PASTEL_HM_STOPS_LIGHT = [
+    { pos: 0.00, r: 149, g: 196, b: 232 }, // 水色 (#95C4E8)
+    { pos: 0.50, r: 179, g: 157, b: 219 }, // 薄紫 (#B39DDB)
+    { pos: 1.00, r: 232, g: 140, b: 165 }  // ピンク (#E88CA5)
+  ];
+  const D4_PASTEL_HM_STOPS_DARK = [
+    { pos: 0.00, r: 153, g: 204, b: 240 }, // ベビーブルー (#99CCF0)
+    { pos: 0.50, r: 197, g: 176, b: 238 }, // ラベンダー (#C5B0EE)
+    { pos: 1.00, r: 242, g: 154, b: 179 }  // ローズピンク (#F29AB3)
+  ];
+
+  function sampleD4PastelHmRgb(stepT, dark) {
+    const t = Math.max(0, Math.min(1, Number(stepT) || 0));
+    const stops = dark ? D4_PASTEL_HM_STOPS_DARK : D4_PASTEL_HM_STOPS_LIGHT;
+    for (let i = 0; i < stops.length - 1; i++) {
+      const s0 = stops[i];
+      const s1 = stops[i + 1];
+      if (t <= s1.pos || i === stops.length - 2) {
+        const u = Math.max(0, Math.min(1, (t - s0.pos) / Math.max(0.0001, s1.pos - s0.pos)));
+        return {
+          r: Math.round(s0.r + (s1.r - s0.r) * u),
+          g: Math.round(s0.g + (s1.g - s0.g) * u),
+          b: Math.round(s0.b + (s1.b - s0.b) * u)
+        };
+      }
+    }
+    return stops[stops.length - 1];
+  }
+
+  function applyDesign4PastelHmStyle(el, stepT, dark, isLegendSwatch) {
+    const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
+    const round3 = v => Math.round(v * 1000) / 1000;
+    const { r, g, b } = sampleD4PastelHmRgb(t, dark);
+    const alpha = round3(dark ? (0.24 + t * 0.58) : (0.24 + t * 0.68));
+    el.style.backgroundImage = 'none';
+    el.style.boxShadow = 'none';
+    el.style.backgroundColor = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    if (!isLegendSwatch) {
+      el.style.color = dark
+        ? (t >= 0.62 ? '#211a27' : '#f7edf2')
+        : '#4a3b42';
+    }
+  }
+
   function syncHeatmapLegendSwatches(dMode, dark) {
     if (typeof document === 'undefined') return;
     const swatches = document.querySelectorAll('.hm-legend-swatch');
     if (!swatches || !swatches.length) return;
-    if (dMode === '3') {
+    if (dMode === '4') {
+      const steps = [0.08, 0.30, 0.52, 0.76, 1.0];
+      swatches.forEach((sw, idx) => {
+        const st = steps[Math.min(steps.length - 1, idx)];
+        applyDesign4PastelHmStyle(sw, st, dark, true);
+      });
+    } else if (dMode === '3') {
       const steps = [0.08, 0.30, 0.54, 0.78, 1.0];
       swatches.forEach((sw, idx) => {
         const st = steps[Math.min(steps.length - 1, idx)];
@@ -7877,7 +8015,7 @@ function clearAllSetlistTypeOptions() {
         }
         if (el.dataset.hmIsDataCell !== '1') return;
 
-        if (dMode === '3') {
+        if (dMode === '3' || dMode === '4') {
           const rawTxt = String(el.textContent || '').replace(/,/g, '').trim();
           const numMatch = rawTxt.match(/-?\d+(?:\.\d+)?/);
           const val = numMatch ? Number(numMatch[0]) : NaN;
@@ -7904,12 +8042,16 @@ function clearAllSetlistTypeOptions() {
         }
       });
 
-      if (dMode === '3' && d3Cells.length > 0) {
+      if ((dMode === '3' || dMode === '4') && d3Cells.length > 0) {
         if (maxVal <= 0) maxVal = 1;
         d3Cells.forEach(({ el, val }) => {
           const rawRatio = Math.max(0.02, Math.min(1, val / maxVal));
           const perceptualT = Math.pow(rawRatio, 0.68);
-          applyDesign3MultiHueStyle(el, perceptualT, dark, false);
+          if (dMode === '4') {
+            applyDesign4PastelHmStyle(el, perceptualT, dark, false);
+          } else {
+            applyDesign3MultiHueStyle(el, perceptualT, dark, false);
+          }
         });
       }
     } finally {
@@ -7973,7 +8115,7 @@ function clearAllSetlistTypeOptions() {
   function getActiveDesign() {
     if (typeof document !== 'undefined' && document.documentElement) {
       const dm = document.documentElement.getAttribute('data-design');
-      if (dm === '2' || dm === '3') return dm;
+      if (dm === '2' || dm === '3' || dm === '4') return dm;
     }
     return '1';
   }
