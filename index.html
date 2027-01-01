@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270102005240" />
+  <meta name="app-build-version" content="20270102011204" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270102005240';
+    window.__APP_BUILD_VERSION__ = '20270102011204';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -94,7 +94,7 @@
       var dMode = '1';
       var navPref = 'auto';
       var widthPref = 'auto';
-      var stickyPref = 'auto';
+      var stickyPref = 'off';
       var sbCollapsed = false;
       var sbAutoClose = false;
       try {
@@ -113,7 +113,7 @@
         if (savedW === 'standard' || savedW === 'wide' || savedW === 'full' || savedW === 'auto') widthPref = savedW;
 
         var savedSt = localStorage.getItem('yukimi_ui_sticky_header_v1');
-        if (savedSt === 'on' || savedSt === 'auto') stickyPref = savedSt;
+        if (savedSt === 'on' || savedSt === 'off') stickyPref = savedSt;
 
         sbCollapsed = localStorage.getItem('yukimi_d2_sidebar_collapsed_v1') === '1';
         sbAutoClose = localStorage.getItem('yukimi_ui_sidebar_autoclose_v1') === '1';
@@ -137,11 +137,11 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Shippori+Mincho:wght@600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270102005240" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270102005240" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270102005240" />
-  <link rel="stylesheet" href="./css/design-v4.css?v=20270102005240" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css?v=20270102011204" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270102011204" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270102011204" />
+  <link rel="stylesheet" href="./css/design-v4.css?v=20270102011204" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -319,9 +319,9 @@
       </div>
 
       <div id="d2SidebarBottomBar" class="d2-sidebar-bottom-bar">
-        <button type="button" onclick="toggleUiDesignFuncPopover(event)" class="d2-sidebar-settings-btn" title="デザイン×機能の設定を開く">
+        <button type="button" onclick="toggleUiDesignFuncPopover(event)" class="d2-sidebar-settings-btn" title="デザイン設定を開く">
           <svg class="w-3.5 h-3.5 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-          <span>デザイン×機能</span>
+          <span>デザイン</span>
         </button>
       </div>
     </nav>
@@ -1641,30 +1641,30 @@
             <div>・<span class="font-bold text-purple-700">Result 出力（右上）</span>：活動サマリー全8シート（<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">←</span><span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">→</span> 切替）・作業量換算・月間カレンダー／一覧／ハイライト（年一括対応）を 16:9・A4横の PNG / ZIP / PDF / 印刷 / 定型文で出力（ページ数表示 ON/OFF 可）</div>
             <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・詳細</span>：棒・円・セル・行クリックで詳細（右下に元リンク・ツイキャス公開状態バッジ表示）、サムネクリックで拡大。カレンダーの「今日」で当日位置へ移動＆一時ハイライト</div>
             <div>・<span class="font-bold text-purple-700">インデックス＆カルテ</span>：曲名・コラボ相手・制作クレジットをクリックすると該当カルテへ直接移動（ブラウザの戻る操作に対応）</div>
-            <div>・<span class="font-bold text-purple-700">デザイン×機能（左下）</span>：<span class="font-bold">デザイン 1 / 2 / 3 / 4</span> と、<span class="font-bold">タブ選択（上部バー ／ 横から出る式 ／ フロート式）</span>・横幅・ヘッダー固定・ハイライト表示をどのデザインでも自由に組み合わせて切替可能（横から出る式は <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">[</span> で開閉）</div>
+            <div>・<span class="font-bold text-purple-700">デザイン設定（左下）</span>：左下の <span class="font-bold">デザイン</span> ボタンから、<span class="font-bold">デザイン 1〜4</span>・<span class="font-bold">タブ選択（上部バー ／ 横から出る式 ／ フロート式）</span>・コンテンツ幅・上部ヘッダー固定を自由に組み合わせて切替可能（横から出る式は <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">[</span> で開閉）</div>
             <div>・<span class="font-bold text-purple-700">登録・編集・公開（右下）</span>：新規登録（URL自動補完・<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">Ctrl+V</span> 画像貼付）、データ編集（表記ゆれ修正・配信枠リンク結合）、データ管理（フォルダ保存＋<span class="font-mono text-[10px]">更新して公開.bat</span> で公開）</div>
           </div>
         </div>
 
-        <div id="designSwitchWrap" class="design-mode-switch footer-design-switch" role="group" aria-label="デザイン切替" title="デザインの配色・質感をワンクリック切替（Result出力にも連動）">
-          <button type="button" id="designModeBtn-1" onclick="setUiDesignMode('1')" class="design-mode-btn is-active" title="デザイン1：Classic Line"><span>デザイン 1</span></button>
-          <button type="button" id="designModeBtn-2" onclick="setUiDesignMode('2')" class="design-mode-btn" title="デザイン2：Linear / Vercel Minimal"><span>2</span></button>
-          <button type="button" id="designModeBtn-3" onclick="setUiDesignMode('3')" class="design-mode-btn" title="デザイン3：Satin Glass Studio"><span>3</span></button>
-          <button type="button" id="designModeBtn-4" onclick="setUiDesignMode('4')" class="design-mode-btn" title="デザイン4：French Girly / Pastel Widget（パステルカード・セリフ体・オーロラ）"><span>4</span></button>
+        <div id="designSwitchWrap" class="hidden" hidden aria-hidden="true">
+          <button type="button" id="designModeBtn-1" onclick="setUiDesignMode('1')"></button>
+          <button type="button" id="designModeBtn-2" onclick="setUiDesignMode('2')"></button>
+          <button type="button" id="designModeBtn-3" onclick="setUiDesignMode('3')"></button>
+          <button type="button" id="designModeBtn-4" onclick="setUiDesignMode('4')"></button>
+          <span id="uiDesignFuncSummaryBadge"></span>
         </div>
 
         <div id="uiDesignFuncWrap" class="relative">
-          <button type="button" id="uiDesignFuncBtn" onclick="toggleUiDesignFuncPopover(event)" class="ui-df-trigger-btn" aria-expanded="false" aria-controls="uiDesignFuncPopover" title="デザイン×機能（タブ選択：上部バー／横から出る式／フロート式・画面幅・固定ヘッダー等）を設定">
+          <button type="button" id="uiDesignFuncBtn" onclick="toggleUiDesignFuncPopover(event)" class="ui-df-trigger-btn" aria-expanded="false" aria-controls="uiDesignFuncPopover" title="デザイン・タブ表示・レイアウトの設定">
             <svg class="w-3.5 h-3.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-            <span>デザイン×機能</span>
-            <span id="uiDesignFuncSummaryBadge" class="ui-df-summary-chip">上部バー</span>
-            <span id="uiDesignFuncChevron" class="text-[9px] opacity-75">▴</span>
+            <span>デザイン</span>
+            <span id="uiDesignFuncChevron" class="text-[9px] opacity-70">▴</span>
           </button>
 
-          <div id="uiDesignFuncPopover" class="ui-df-popover hidden" role="dialog" aria-label="デザイン×機能 カスタマイズ" onclick="event.stopPropagation()">
+          <div id="uiDesignFuncPopover" class="ui-df-popover hidden" role="dialog" aria-label="デザイン設定" onclick="event.stopPropagation()">
             <div class="ui-df-header">
               <div class="flex items-center gap-1.5">
-                <span class="font-bold text-xs ui-df-title">デザイン × 機能 設定</span>
+                <span class="font-bold text-xs ui-df-title">デザイン設定</span>
               </div>
               <div class="flex items-center gap-2">
                 <button type="button" onclick="resetUiDesignAndFuncSettings()" class="ui-df-reset-btn" title="デザインと機能設定を初期状態に戻します">初期設定に戻す</button>
@@ -1695,8 +1695,8 @@
                   <span class="ui-df-card-sub">光彩サテンガラス</span>
                 </button>
                 <button type="button" id="dfDesignBtn-4" onclick="setUiDesignMode('4')" class="ui-df-card-btn">
-                  <span class="ui-df-card-head">4 · ガーリー</span>
-                  <span class="ui-df-card-sub">パステル＆セリフ</span>
+                  <span class="ui-df-card-head">4 · パステル</span>
+                  <span class="ui-df-card-sub">パステルウィジェット</span>
                 </button>
               </div>
             </div>
@@ -1776,17 +1776,10 @@
                   </div>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-medium opacity-90">ハイライト（6指標）</span>
-                  <div class="ui-df-mini-seg">
-                    <button type="button" id="dfKpiVisBtn-show" onclick="setUiKpiVisible(true)" class="ui-df-mini-btn">表示</button>
-                    <button type="button" id="dfKpiVisBtn-hide" onclick="setUiKpiVisible(false)" class="ui-df-mini-btn">非表示</button>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between gap-2">
                   <span class="text-[11px] font-medium opacity-90">上部ヘッダー</span>
                   <div class="ui-df-mini-seg">
-                    <button type="button" id="dfStickyHdrBtn-auto" onclick="setUiStickyHeader('auto')" class="ui-df-mini-btn">自動</button>
-                    <button type="button" id="dfStickyHdrBtn-on" onclick="setUiStickyHeader('on')" class="ui-df-mini-btn">スクロール追従</button>
+                    <button type="button" id="dfStickyHdrBtn-off" onclick="setUiStickyHeader('off')" class="ui-df-mini-btn">標準</button>
+                    <button type="button" id="dfStickyHdrBtn-on" onclick="setUiStickyHeader('on')" class="ui-df-mini-btn">固定（追従）</button>
                   </div>
                 </div>
               </div>
@@ -2352,36 +2345,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270102005240"></script>
-  <script src="./js/charts.js?v=20270102005240"></script>
-  <script src="./js/sample-data.js?v=20270102005240"></script>
-  <script src="./js/store.js?v=20270102005240"></script>
-  <script src="./js/parser.js?v=20270102005240"></script>
-  <script src="./js/core.js?v=20270102005240"></script>
-  <script src="./js/tabs/overview.js?v=20270102005240"></script>
-  <script src="./js/tabs/event.js?v=20270102005240"></script>
-  <script src="./js/tabs/music.js?v=20270102005240"></script>
-  <script src="./js/tabs/streaming.js?v=20270102005240"></script>
-  <script src="./js/tabs/singing.js?v=20270102005240"></script>
-  <script src="./js/tabs/release.js?v=20270102005240"></script>
-  <script src="./js/tabs/youtube.js?v=20270102005240"></script>
-  <script src="./js/tabs/archive.js?v=20270102005240"></script>
-  <script src="./js/modals.js?v=20270102005240"></script>
-  <script src="./js/tabs/calendar.js?v=20270102005240"></script>
-  <script src="./js/tabs/explorer.js?v=20270102005240"></script>
-  <script src="./js/wrapped.js?v=20270102005240"></script>
-  <script src="./js/wrapped-workload.js?v=20270102005240"></script>
-  <script src="./js/cal-export.js?v=20270102005240"></script>
-  <script src="./js/cal-export-highlight.js?v=20270102005240"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270102005240"></script>
-  <script src="./js/main.js?v=20270102005240"></script>
-  <script src="./js/stream-series.js?v=20270102005240"></script>
-  <script src="./js/quick-search.js?v=20270102005240"></script>
-  <script src="./js/archive-insights.js?v=20270102005240"></script>
-  <script src="./js/variant-fixer.js?v=20270102005240"></script>
-  <script src="./js/create-entry.js?v=20270102005240"></script>
-  <script src="./js/url-autofill.js?v=20270102005240"></script>
-  <script src="./js/router.js?v=20270102005240"></script>
+  <script src="./js/config.js?v=20270102011204"></script>
+  <script src="./js/charts.js?v=20270102011204"></script>
+  <script src="./js/sample-data.js?v=20270102011204"></script>
+  <script src="./js/store.js?v=20270102011204"></script>
+  <script src="./js/parser.js?v=20270102011204"></script>
+  <script src="./js/core.js?v=20270102011204"></script>
+  <script src="./js/tabs/overview.js?v=20270102011204"></script>
+  <script src="./js/tabs/event.js?v=20270102011204"></script>
+  <script src="./js/tabs/music.js?v=20270102011204"></script>
+  <script src="./js/tabs/streaming.js?v=20270102011204"></script>
+  <script src="./js/tabs/singing.js?v=20270102011204"></script>
+  <script src="./js/tabs/release.js?v=20270102011204"></script>
+  <script src="./js/tabs/youtube.js?v=20270102011204"></script>
+  <script src="./js/tabs/archive.js?v=20270102011204"></script>
+  <script src="./js/modals.js?v=20270102011204"></script>
+  <script src="./js/tabs/calendar.js?v=20270102011204"></script>
+  <script src="./js/tabs/explorer.js?v=20270102011204"></script>
+  <script src="./js/wrapped.js?v=20270102011204"></script>
+  <script src="./js/wrapped-workload.js?v=20270102011204"></script>
+  <script src="./js/cal-export.js?v=20270102011204"></script>
+  <script src="./js/cal-export-highlight.js?v=20270102011204"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270102011204"></script>
+  <script src="./js/main.js?v=20270102011204"></script>
+  <script src="./js/stream-series.js?v=20270102011204"></script>
+  <script src="./js/quick-search.js?v=20270102011204"></script>
+  <script src="./js/archive-insights.js?v=20270102011204"></script>
+  <script src="./js/variant-fixer.js?v=20270102011204"></script>
+  <script src="./js/create-entry.js?v=20270102011204"></script>
+  <script src="./js/url-autofill.js?v=20270102011204"></script>
+  <script src="./js/router.js?v=20270102011204"></script>
   <script>
     (function () {
       try {

@@ -39,7 +39,7 @@ html[data-design="4"] {
   --d4-top-ribbon: linear-gradient(90deg, #E88CA5 0%, #B39DDB 34%, #DCC5B2 67%, #95C4E8 100%);
   --d4-thead-grad: linear-gradient(90deg, rgba(252, 232, 239, 0.82) 0%, rgba(239, 234, 249, 0.82) 50%, rgba(230, 243, 252, 0.82) 100%);
 
-  --d4-serif-font: 'Playfair Display', 'Cormorant Garamond', 'Shippori Mincho', serif;
+  --d4-display-font: 'Plus Jakarta Sans', 'Zen Maru Gothic', 'Noto Sans JP', sans-serif;
   --d4-body-font: 'Zen Maru Gothic', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
 }
 
@@ -120,7 +120,7 @@ html[data-design="4"] #kpiFullVideos,
 html[data-design="4"] #kpiShortVideos,
 html[data-design="4"] #calMonthNavWrap .text-base,
 html[data-design="4"] #calMonthNavWrap .text-lg {
-  font-family: var(--d4-serif-font) !important;
+  font-family: var(--d4-display-font) !important;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
@@ -176,19 +176,31 @@ html[data-design="4"] header.hero-gradient::before {
 
 html[data-design="4"] #reportTitle {
   color: var(--d4-text-primary) !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.01em !important;
+  font-family: var(--d4-display-font) !important;
+  font-weight: 800 !important;
+  font-size: 1.28rem !important;
+  letter-spacing: -0.015em !important;
+  gap: 7px !important;
 }
 html[data-design="4"] #reportTitle::before {
-  display: none !important;
+  content: '✦' !important;
+  display: inline-block !important;
+  width: auto !important;
+  height: auto !important;
+  background: none !important;
+  background-color: transparent !important;
+  color: var(--d4-pink) !important;
+  font-size: 0.74em !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
 }
 html[data-design="4"] #reportTitle::after {
-  content: ' ✦';
+  content: '✦';
   color: var(--d4-pink);
-  font-size: 0.76em;
+  font-size: 0.74em;
   font-weight: 400;
   font-style: normal;
-  margin-left: 2px;
+  line-height: 1;
 }
 
 html[data-design="4"] .hdr-ctrl-btn {
@@ -233,76 +245,113 @@ html[data-design="4"] .hdr-primary-btn:hover {
     0 11px 24px -6px rgba(232, 140, 165, 0.62) !important;
 }
 
-/* 3. KPIセクション：6枚の独立した角丸22px iOSパステルウィジェットカード */
+/* 3. KPIセクション：均一マットパステルカード（Light）＆ パステル発光リム・ダークベルベットカード（Dark） */
 html[data-design="4"] #kpiSection {
   padding-top: 12px !important;
   padding-bottom: 4px !important;
-  gap: 14px !important;
+  gap: 13px !important;
 }
 
 html[data-design="4"] #kpiSection > div {
-  border: 1px solid var(--d4-border) !important;
-  border-bottom: 1px solid var(--d4-border) !important;
-  border-radius: 22px !important;
-  padding: 14px 16px 13px !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: var(--d4-shadow);
+  border-radius: 20px !important;
+  padding: 13px 15px 12px !important;
+  background-image: none !important;
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms ease,
-    border-color 220ms ease;
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease;
 }
 html[data-design="4"] #kpiSection > div:hover {
   transform: translateY(-2px);
-  box-shadow: var(--d4-shadow-hover);
-  border-color: var(--d4-border-strong) !important;
 }
 
+/* Light Mode: 白混じりグラデを廃した均一でフラットなパステルカード（ショーケース左準拠） */
+html[data-design="4"]:not(.dark) #kpiSection > div {
+  box-shadow: 0 6px 18px -10px rgba(180, 130, 155, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
 html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(252, 232, 239, 0.92) 100%) !important;
+  background-color: #FCEEF3 !important;
+  border: 1.5px solid #F3CEDB !important;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(230, 243, 252, 0.92) 100%) !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(247, 239, 232, 0.94) 100%) !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 224, 235, 0.92) 100%) !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(239, 234, 249, 0.92) 100%) !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(224, 240, 252, 0.92) 100%) !important;
-}
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) .kpi-item-label { color: #BE5677 !important; }
 
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) {
+  background-color: #EAF4FC !important;
+  border: 1.5px solid #C6E1F7 !important;
+}
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) .kpi-item-label { color: #4A82B0 !important; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) {
+  background-color: #F6EFE8 !important;
+  border: 1.5px solid #E5D3C2 !important;
+}
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) .kpi-item-label { color: #947155 !important; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) {
+  background-color: #FDEEF4 !important;
+  border: 1.5px solid #F4C8DA !important;
+}
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) .kpi-item-label { color: #C2557D !important; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) {
+  background-color: #F1EDFA !important;
+  border: 1.5px solid #D8CCF0 !important;
+}
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) .kpi-item-label { color: #785EB3 !important; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) {
+  background-color: #E9F5FC !important;
+  border: 1.5px solid #C2E3F6 !important;
+}
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) .kpi-item-label { color: #4687B5 !important; }
+
+/* Dark Mode: マットダークプラム面 ＋ パステルカラー発光リム（ショーケース右 Midnight Coquette 準拠） */
+html[data-design="4"].dark #kpiSection > div {
+  background-color: rgba(30, 24, 36, 0.94) !important;
+}
 html[data-design="4"].dark #kpiSection > div:nth-child(1) {
-  background-image: linear-gradient(135deg, rgba(35, 28, 42, 0.92) 0%, rgba(242, 154, 179, 0.17) 100%) !important;
+  border: 1.5px solid rgba(242, 154, 179, 0.62) !important;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(242, 154, 179, 0.28), inset 0 0 14px -10px rgba(242, 154, 179, 0.22);
 }
+html[data-design="4"].dark #kpiSection > div:nth-child(1) .kpi-item-label { color: #F5B2C6 !important; }
+
 html[data-design="4"].dark #kpiSection > div:nth-child(2) {
-  background-image: linear-gradient(135deg, rgba(35, 28, 42, 0.92) 0%, rgba(153, 204, 240, 0.16) 100%) !important;
+  border: 1.5px solid rgba(153, 204, 240, 0.60) !important;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(153, 204, 240, 0.26), inset 0 0 14px -10px rgba(153, 204, 240, 0.20);
 }
+html[data-design="4"].dark #kpiSection > div:nth-child(2) .kpi-item-label { color: #B3DCFA !important; }
+
 html[data-design="4"].dark #kpiSection > div:nth-child(3) {
-  background-image: linear-gradient(135deg, rgba(35, 28, 42, 0.92) 0%, rgba(222, 199, 180, 0.15) 100%) !important;
+  border: 1.5px solid rgba(222, 199, 180, 0.56) !important;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(222, 199, 180, 0.24), inset 0 0 14px -10px rgba(222, 199, 180, 0.18);
 }
+html[data-design="4"].dark #kpiSection > div:nth-child(3) .kpi-item-label { color: #EAD5C3 !important; }
+
 html[data-design="4"].dark #kpiSection > div:nth-child(4) {
-  background-image: linear-gradient(135deg, rgba(35, 28, 42, 0.92) 0%, rgba(238, 138, 170, 0.17) 100%) !important;
+  border: 1.5px solid rgba(240, 146, 180, 0.62) !important;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(240, 146, 180, 0.28), inset 0 0 14px -10px rgba(240, 146, 180, 0.22);
 }
+html[data-design="4"].dark #kpiSection > div:nth-child(4) .kpi-item-label { color: #F7B0C8 !important; }
+
 html[data-design="4"].dark #kpiSection > div:nth-child(5) {
-  background-image: linear-gradient(135deg, rgba(35, 28, 42, 0.92) 0%, rgba(197, 176, 238, 0.17) 100%) !important;
+  border: 1.5px solid rgba(197, 176, 238, 0.60) !important;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(197, 176, 238, 0.26), inset 0 0 14px -10px rgba(197, 176, 238, 0.20);
 }
+html[data-design="4"].dark #kpiSection > div:nth-child(5) .kpi-item-label { color: #D6C6F7 !important; }
+
 html[data-design="4"].dark #kpiSection > div:nth-child(6) {
-  background-image: linear-gradient(135deg, rgba(35, 28, 42, 0.92) 0%, rgba(140, 198, 242, 0.16) 100%) !important;
+  border: 1.5px solid rgba(142, 206, 242, 0.60) !important;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.6), 0 0 16px -6px rgba(142, 206, 242, 0.26), inset 0 0 14px -10px rgba(142, 206, 242, 0.20);
 }
+html[data-design="4"].dark #kpiSection > div:nth-child(6) .kpi-item-label { color: #AEE0FA !important; }
 
 html[data-design="4"] #kpiSection .kpi-item-label {
-  color: var(--d4-text-secondary) !important;
   font-family: var(--d4-body-font) !important;
+  font-weight: 700 !important;
 }
 html[data-design="4"] #kpiSection .kpi-item-unit {
-  color: var(--d4-text-muted) !important;
+  color: var(--d4-text-secondary) !important;
+  font-family: var(--d4-body-font) !important;
 }
 html[data-design="4"] #kpiStreams,
 html[data-design="4"] #kpiHours,
@@ -311,8 +360,10 @@ html[data-design="4"] #kpiEvents,
 html[data-design="4"] #kpiFullVideos,
 html[data-design="4"] #kpiShortVideos {
   color: var(--d4-text-primary) !important;
-  font-size: 1.65rem !important;
-  font-weight: 700 !important;
+  font-family: var(--d4-display-font) !important;
+  font-size: 1.62rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
   line-height: 1.15 !important;
 }
 
@@ -711,7 +762,7 @@ html[data-design="4"] .ui-rank-badge {
   min-width: 22px !important;
   border-radius: 9999px !important;
   border: none !important;
-  font-family: var(--d4-serif-font) !important;
+  font-family: var(--d4-display-font) !important;
   font-size: 11px !important;
   font-weight: 700 !important;
   line-height: 1 !important;

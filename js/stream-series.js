@@ -4135,7 +4135,7 @@ function clearAllSetlistTypeOptions() {
             const pxNum = mPx ? Number(mPx[1]) : 13;
             const isMainTotal = pxNum >= 14.2 || /\d/.test(String(txt || ''));
             if (isMainTotal && pxNum >= 13.5) {
-              ctx.font = `700 ${pxNum}px "Playfair Display", "Cormorant Garamond", "Shippori Mincho", serif`;
+              ctx.font = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
               ctx.fillStyle = dk ? '#f7edf2' : '#4a3b42';
             } else {
               ctx.font = `600 ${pxNum}px "Zen Maru Gothic", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
