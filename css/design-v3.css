@@ -1,0 +1,525 @@
+/* =========================================================================
+   YUKIMI REPORT - DESIGN 3 (2-B: Apple Music / Artist Studio Soft Glass)
+   - html[data-design="3"] 時のみ有効（デザイン1・デザイン2には一切干渉しない完全分離設計）
+   - オーロラアンビエント光・すりガラスカード・カプセルピルUI・アートワークホバー演出
+   ========================================================================= */
+
+html[data-design="3"] {
+  --d3-bg-canvas: #f5f3fb;
+  --d3-bg-glass: rgba(255, 255, 255, 0.75);
+  --d3-bg-glass-strong: rgba(255, 255, 255, 0.88);
+  --d3-bg-subtle: rgba(245, 242, 255, 0.72);
+  --d3-bg-track: rgba(124, 92, 196, 0.085);
+  --d3-bg-hover: rgba(124, 92, 196, 0.075);
+  --d3-bg-header: rgba(250, 248, 255, 0.76);
+  --d3-border: rgba(139, 92, 246, 0.135);
+  --d3-border-strong: rgba(139, 92, 246, 0.25);
+  --d3-text-primary: #17112b;
+  --d3-text-secondary: #433a5e;
+  --d3-text-muted: #70658e;
+  --d3-accent-main: #7c5cc4;
+  --d3-accent-grad: linear-gradient(135deg, #7c5cc4 0%, #9b5de5 52%, #e0569c 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #6d4db5 0%, #8b4dd6 52%, #cf478c 100%);
+  --d3-focus-ring: rgba(168, 85, 247, 0.38);
+  --d3-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 12px 32px -10px rgba(88, 56, 168, 0.085), 0 0 0 1px rgba(139, 92, 246, 0.125);
+  --d3-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 18px 38px -10px rgba(109, 40, 217, 0.15), 0 0 0 1px rgba(168, 85, 247, 0.24);
+  --d3-pill-active-shadow: 0 2px 8px -1px rgba(109, 40, 217, 0.16), 0 0 0 1px rgba(139, 92, 246, 0.16);
+}
+
+html[data-design="3"].dark {
+  --d3-bg-canvas: #0b0816;
+  --d3-bg-glass: rgba(23, 18, 42, 0.68);
+  --d3-bg-glass-strong: rgba(28, 22, 50, 0.86);
+  --d3-bg-subtle: rgba(33, 26, 58, 0.62);
+  --d3-bg-track: rgba(196, 181, 253, 0.085);
+  --d3-bg-hover: rgba(196, 181, 253, 0.10);
+  --d3-bg-header: rgba(13, 10, 26, 0.74);
+  --d3-border: rgba(196, 181, 253, 0.135);
+  --d3-border-strong: rgba(216, 180, 254, 0.26);
+  --d3-text-primary: #faf8ff;
+  --d3-text-secondary: #ddd6f3;
+  --d3-text-muted: #9f95be;
+  --d3-accent-main: #c084fc;
+  --d3-accent-grad: linear-gradient(135deg, #7c3aed 0%, #a855f7 52%, #ec4899 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #8b5cf6 0%, #b96bf9 52%, #f45ca8 100%);
+  --d3-focus-ring: rgba(192, 132, 252, 0.45);
+  --d3-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 16px 38px -12px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(196, 181, 253, 0.13);
+  --d3-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 22px 44px -12px rgba(0, 0, 0, 0.76), 0 0 0 1px rgba(216, 180, 254, 0.28);
+  --d3-pill-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(216, 180, 254, 0.22);
+}
+
+/* 1. オーロラアンビエント背景 ＆ 等幅数値タイポグラフィ */
+html[data-design="3"] body {
+  background-color: var(--d3-bg-canvas) !important;
+  background-image:
+    radial-gradient(ellipse 68% 420px at 14% -40px, rgba(167, 139, 250, 0.22), transparent 72%),
+    radial-gradient(ellipse 56% 380px at 86% -30px, rgba(244, 114, 182, 0.16), transparent 70%),
+    radial-gradient(ellipse 50% 340px at 52% 40px, rgba(96, 165, 250, 0.13), transparent 74%) !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+  color: var(--d3-text-primary) !important;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+html[data-design="3"].dark body {
+  background-image:
+    radial-gradient(ellipse 68% 440px at 14% -40px, rgba(139, 92, 246, 0.23), transparent 72%),
+    radial-gradient(ellipse 56% 400px at 86% -30px, rgba(236, 72, 153, 0.15), transparent 70%),
+    radial-gradient(ellipse 50% 360px at 52% 40px, rgba(56, 189, 248, 0.11), transparent 74%) !important;
+}
+
+html[data-design="3"] #kpiSection,
+html[data-design="3"] .font-mono,
+html[data-design="3"] table td,
+html[data-design="3"] #ovStreamsBadge,
+html[data-design="3"] #ovHoursBadge,
+html[data-design="3"] #ovSingingBadge,
+html[data-design="3"] #ovEventsBadge,
+html[data-design="3"] #ovFullBadge,
+html[data-design="3"] #ovShortBadge,
+html[data-design="3"] #streamMonthlySummary,
+html[data-design="3"] #streamHoursSummary {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-design="3"] :focus-visible {
+  outline: 2px solid var(--d3-focus-ring) !important;
+  outline-offset: 2px;
+}
+
+html[data-design="3"] .custom-scroll::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+html[data-design="3"] .custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.28) !important;
+}
+html[data-design="3"] .custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 92, 246, 0.50) !important;
+}
+
+/* 2. Dark / Light グラスサーフェス・ボーダー調整 */
+html[data-design="3"].dark .bg-white,
+html[data-design="3"].dark .bg-white\/80,
+html[data-design="3"].dark .bg-white\/95 {
+  background-color: var(--d3-bg-glass-strong) !important;
+}
+html[data-design="3"].dark .bg-slate-50,
+html[data-design="3"].dark .bg-slate-50\/70,
+html[data-design="3"].dark .bg-slate-50\/80,
+html[data-design="3"].dark .bg-slate-50\/90,
+html[data-design="3"].dark .bg-slate-50\/50 {
+  background-color: var(--d3-bg-subtle) !important;
+}
+html[data-design="3"] .border-purple-100,
+html[data-design="3"] .border-purple-100\/80,
+html[data-design="3"] .border-purple-200,
+html[data-design="3"] .border-purple-200\/70,
+html[data-design="3"] .border-purple-200\/80,
+html[data-design="3"] .border-purple-300,
+html[data-design="3"] .border-slate-100,
+html[data-design="3"] .border-slate-200,
+html[data-design="3"] .border-slate-200\/80,
+html[data-design="3"] .border-slate-300 {
+  border-color: var(--d3-border) !important;
+}
+
+/* 3. Apple Music / Artist Studio カプセル型フロートグラスヘッダー */
+html[data-design="3"] header.hero-gradient {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: var(--d3-bg-header) !important;
+  background-image: none !important;
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border-bottom: 1px solid var(--d3-border) !important;
+  box-shadow: 0 4px 24px -8px rgba(88, 56, 168, 0.08);
+  padding-top: 0.7rem !important;
+  padding-bottom: 0.7rem !important;
+  color: var(--d3-text-primary) !important;
+}
+
+html[data-design="3"] #reportTitle {
+  color: var(--d3-text-primary) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
+  font-size: 1.28rem !important;
+}
+
+html[data-design="3"] #quickSearchOpenBtn,
+html[data-design="3"] #yearFilterBtn,
+html[data-design="3"] #themeToggleBtn {
+  background-color: var(--d3-bg-glass-strong) !important;
+  color: var(--d3-text-primary) !important;
+  border: 1px solid var(--d3-border) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 2px 8px -2px rgba(88, 56, 168, 0.07);
+}
+html[data-design="3"] #quickSearchOpenBtn:hover,
+html[data-design="3"] #yearFilterBtn:hover,
+html[data-design="3"] #themeToggleBtn:hover {
+  background-color: var(--d3-bg-hover) !important;
+  border-color: var(--d3-border-strong) !important;
+}
+html[data-design="3"] #quickSearchShortcutKbd {
+  background-color: var(--d3-bg-track) !important;
+  border-color: var(--d3-border) !important;
+  color: var(--d3-text-muted) !important;
+  border-radius: 9999px !important;
+}
+
+html[data-design="3"] #wrappedOpenBtn {
+  background-image: var(--d3-accent-grad) !important;
+  background-color: #8b5cf6 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 9999px !important;
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+  box-shadow: 0 6px 18px -4px rgba(147, 51, 234, 0.42);
+}
+html[data-design="3"] #wrappedOpenBtn:hover {
+  background-image: var(--d3-accent-grad-hover) !important;
+  transform: translateY(-1px);
+}
+
+html[data-design="3"] .design-mode-switch {
+  background-color: var(--d3-bg-track) !important;
+  border: 1px solid var(--d3-border) !important;
+  border-radius: 9999px !important;
+  padding: 2.5px !important;
+}
+html[data-design="3"] .design-mode-btn {
+  color: var(--d3-text-muted) !important;
+  border-radius: 9999px !important;
+  padding: 3.5px 9.5px !important;
+}
+html[data-design="3"] .design-mode-btn:hover {
+  color: var(--d3-text-primary) !important;
+  background-color: transparent !important;
+}
+html[data-design="3"] .design-mode-btn.is-active {
+  background-color: var(--d3-bg-glass-strong) !important;
+  color: var(--d3-accent-main) !important;
+  box-shadow: var(--d3-pill-active-shadow) !important;
+}
+
+/* 4. 上部6連 ソフトグラス＆アンビエント彩光 KPI カード群 */
+html[data-design="3"] main.max-w-7xl {
+  max-width: 84rem;
+}
+
+html[data-design="3"] #kpiSection {
+  gap: 14px !important;
+  padding-top: 16px !important;
+  padding-bottom: 2px !important;
+}
+
+html[data-design="3"] #kpiSection > div {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--d3-bg-glass);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-radius: 20px;
+  padding: 13px 16px 12px !important;
+  border-bottom: none !important;
+  box-shadow: var(--d3-card-shadow);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+html[data-design="3"] #kpiSection > div:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--d3-card-hover-shadow);
+}
+
+html[data-design="3"] #kpiSection > div:nth-child(1) { background-image: radial-gradient(circle at 95% 10%, rgba(168, 85, 247, 0.16), transparent 62%); }
+html[data-design="3"] #kpiSection > div:nth-child(2) { background-image: radial-gradient(circle at 95% 10%, rgba(99, 102, 241, 0.16), transparent 62%); }
+html[data-design="3"] #kpiSection > div:nth-child(3) { background-image: radial-gradient(circle at 95% 10%, rgba(245, 158, 11, 0.16), transparent 62%); }
+html[data-design="3"] #kpiSection > div:nth-child(4) { background-image: radial-gradient(circle at 95% 10%, rgba(244, 63, 94, 0.16), transparent 62%); }
+html[data-design="3"] #kpiSection > div:nth-child(5) { background-image: radial-gradient(circle at 95% 10%, rgba(192, 132, 252, 0.18), transparent 62%); }
+html[data-design="3"] #kpiSection > div:nth-child(6) { background-image: radial-gradient(circle at 95% 10%, rgba(56, 189, 248, 0.16), transparent 62%); }
+
+html[data-design="3"] #kpiSection > div > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6.5px;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+html[data-design="3"] #kpiSection > div > div:first-child::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.14);
+}
+html[data-design="3"] #kpiSection > div:nth-child(1) > div:first-child::before { background-color: #9333ea; box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.16); }
+html[data-design="3"] #kpiSection > div:nth-child(2) > div:first-child::before { background-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16); }
+html[data-design="3"] #kpiSection > div:nth-child(3) > div:first-child::before { background-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16); }
+html[data-design="3"] #kpiSection > div:nth-child(4) > div:first-child::before { background-color: #f43f5e; box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.16); }
+html[data-design="3"] #kpiSection > div:nth-child(5) > div:first-child::before { background-color: #a855f7; box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.16); }
+html[data-design="3"] #kpiSection > div:nth-child(6) > div:first-child::before { background-color: #0ea5e9; box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16); }
+
+html[data-design="3"] #kpiStreams,
+html[data-design="3"] #kpiHours,
+html[data-design="3"] #kpiSinging,
+html[data-design="3"] #kpiEvents,
+html[data-design="3"] #kpiFullVideos,
+html[data-design="3"] #kpiShortVideos {
+  font-weight: 800 !important;
+  letter-spacing: -0.028em !important;
+  line-height: 1.2 !important;
+  margin-top: 2px;
+}
+
+/* 5. カプセルグラス型 メインタブナビゲーションバー */
+html[data-design="3"] #mainTabNav {
+  background-color: var(--d3-bg-glass);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-radius: 9999px;
+  padding: 5px 8px;
+  border-bottom: none !important;
+  box-shadow: var(--d3-card-shadow);
+}
+@media (max-width: 767px) {
+  html[data-design="3"] #mainTabNav {
+    border-radius: 18px;
+  }
+}
+html[data-design="3"] .nav-tabs-bar {
+  gap: 3px;
+}
+html[data-design="3"] .nav-tabs-bar > button:not(:last-child)::after {
+  display: none !important;
+}
+html[data-design="3"] .nav-tab-on,
+html[data-design="3"] .nav-tab-off {
+  border-bottom: none !important;
+  border-radius: 9999px !important;
+  padding: 6.5px 12px !important;
+  font-weight: 600 !important;
+}
+html[data-design="3"] .nav-tab-on {
+  background-image: linear-gradient(135deg, rgba(139, 92, 246, 0.17), rgba(236, 72, 153, 0.12)) !important;
+  background-color: var(--d3-bg-glass-strong) !important;
+  color: var(--d3-accent-main) !important;
+  font-weight: 700 !important;
+  box-shadow: var(--d3-pill-active-shadow);
+}
+html[data-design="3"].dark .nav-tab-on {
+  color: #f5d0fe !important;
+}
+html[data-design="3"] .nav-tab-off {
+  color: var(--d3-text-muted) !important;
+}
+html[data-design="3"] .nav-tab-off:hover {
+  color: var(--d3-text-primary) !important;
+  background-color: var(--d3-bg-hover) !important;
+}
+html[data-design="3"] #kpiToggleBtn {
+  background-color: var(--d3-bg-track) !important;
+  border-color: var(--d3-border) !important;
+  color: var(--d3-text-secondary) !important;
+  border-radius: 9999px !important;
+  padding-left: 11px !important;
+  padding-right: 11px !important;
+}
+
+/* 6. カプセルピル型セグメントボタン・丸角フォーム */
+html[data-design="3"] .seg-wrap,
+html[data-design="3"] .seg-wrap-sm {
+  background-color: var(--d3-bg-track) !important;
+  border: 1px solid var(--d3-border) !important;
+  border-radius: 9999px !important;
+  padding: 3px !important;
+}
+
+html[data-design="3"] .seg-btn-on,
+html[data-design="3"] .seg-sm-on {
+  background-color: var(--d3-bg-glass-strong) !important;
+  color: var(--d3-accent-main) !important;
+  border-radius: 9999px !important;
+  box-shadow: var(--d3-pill-active-shadow) !important;
+}
+html[data-design="3"].dark .seg-btn-on,
+html[data-design="3"].dark .seg-sm-on {
+  color: #f3e8ff !important;
+}
+html[data-design="3"] .seg-sm-on { padding: 3.5px 10px !important; }
+
+html[data-design="3"] .seg-btn-off,
+html[data-design="3"] .seg-sm-off {
+  background-color: transparent !important;
+  color: var(--d3-text-muted) !important;
+  border-radius: 9999px !important;
+}
+html[data-design="3"] .seg-sm-off { padding: 3.5px 10px !important; }
+html[data-design="3"] .seg-btn-off:hover,
+html[data-design="3"] .seg-sm-off:hover {
+  background-color: var(--d3-bg-hover) !important;
+  color: var(--d3-text-primary) !important;
+}
+
+html[data-design="3"] input[type="text"],
+html[data-design="3"] input[type="url"],
+html[data-design="3"] input[type="search"],
+html[data-design="3"] select {
+  border-radius: 9999px !important;
+  border-color: var(--d3-border) !important;
+  padding-left: 11px !important;
+  padding-right: 11px !important;
+}
+
+html[data-design="3"] .bg-purple-700,
+html[data-design="3"] .bg-purple-600 {
+  background-image: var(--d3-accent-grad) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+/* 7. 全9タブ ソフトグラス・スタジオパネル構造 */
+html[data-design="3"] main .sec-divider-t,
+html[data-design="3"] main .sec-divider-b,
+html[data-design="3"] main .sec-divider-r {
+  border-color: transparent !important;
+}
+
+html[data-design="3"] #ovSubPane-monthly > .grid,
+html[data-design="3"] #ovSubPane-compare > .grid,
+html[data-design="3"] #ovSubPane-history > .grid,
+html[data-design="3"] #tab-streaming > .grid,
+html[data-design="3"] #tab-singing > .grid,
+html[data-design="3"] #tab-event > .grid {
+  gap: 16px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+html[data-design="3"] #ovSubPane-monthly > .grid > div,
+html[data-design="3"] #ovSubPane-compare > .grid > div,
+html[data-design="3"] #ovSubPane-history > .grid > div,
+html[data-design="3"] #tab-streaming > .grid > div,
+html[data-design="3"] #tab-streaming > div.pt-5.sec-divider-t,
+html[data-design="3"] #tab-singing > .grid > div,
+html[data-design="3"] #tab-singing > div.pt-5.sec-divider-t,
+html[data-design="3"] #tab-event > .grid > div,
+html[data-design="3"] #eventTrendSummaryWrap,
+html[data-design="3"] #tab-event > div.pt-5.sec-divider-t,
+html[data-design="3"] #tab-music > .grid:first-child > div:first-child,
+html[data-design="3"] #tab-music > .grid:first-child > div:nth-child(2) > div,
+html[data-design="3"] #tab-music > div.pt-5.sec-divider-t.grid > div,
+html[data-design="3"] #tab-music > div.pt-5.sec-divider-t.space-y-3,
+html[data-design="3"] #tab-explorer > .grid > div,
+html[data-design="3"] #tab-release,
+html[data-design="3"] #tab-youtube,
+html[data-design="3"] #tab-calendar {
+  background-color: var(--d3-bg-glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-radius: 20px;
+  padding: 18px 20px !important;
+  box-shadow: var(--d3-card-shadow);
+  border: none !important;
+}
+
+html[data-design="3"] #tab-music > .grid:first-child > div:nth-child(2) {
+  padding: 0 !important;
+  border: none !important;
+  gap: 16px !important;
+}
+
+html[data-design="3"] #cmpStatsBar {
+  background-color: var(--d3-bg-subtle);
+  border-radius: 14px;
+  padding: 9px 8px !important;
+  box-shadow: inset 0 0 0 1px var(--d3-border);
+}
+
+/* 8. Apple Music 風 アートワーク＆メディアカード演出（.mv-gallery-card） */
+html[data-design="3"] .mv-gallery-card {
+  background-color: var(--d3-bg-glass-strong);
+  border-radius: 16px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 16px -4px rgba(88, 56, 168, 0.08), 0 0 0 1px var(--d3-border);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease !important;
+}
+html[data-design="3"] .mv-gallery-card:hover {
+  transform: translateY(-3.5px);
+  box-shadow: var(--d3-card-hover-shadow);
+}
+html[data-design="3"] .mv-gallery-card > div:first-child {
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+html[data-design="3"] .mv-gallery-card > div:first-child img {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-design="3"] .mv-gallery-card:hover > div:first-child img {
+  transform: scale(1.045);
+}
+html[data-design="3"] .mv-gallery-card > div:last-child {
+  padding: 9px 11px 11px !important;
+}
+
+html[data-design="3"] .sec-table-wrap {
+  background-color: var(--d3-bg-glass-strong);
+  border-radius: 16px !important;
+  border: 1px solid var(--d3-border) !important;
+  overflow: hidden;
+  box-shadow: 0 4px 18px -6px rgba(88, 56, 168, 0.06);
+}
+html[data-design="3"] .sec-table-wrap thead,
+html[data-design="3"] .detail-modal-table thead {
+  background-color: var(--d3-bg-track) !important;
+  color: var(--d3-text-secondary) !important;
+  border-bottom: 1px solid var(--d3-border) !important;
+}
+
+/* 9. モーダル ＆ Result ワークスペースの Design 3 ソフトグラス演出 */
+html[data-design="3"] #detailModal > div,
+html[data-design="3"] #editModal > div,
+html[data-design="3"] #quickSearchModal .qs-modal-panel,
+html[data-design="3"] #unusedThumbsModal .unused-thumbs-panel {
+  background-color: var(--d3-bg-glass-strong) !important;
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid var(--d3-border-strong) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 28px 60px -14px rgba(30, 12, 68, 0.42) !important;
+}
+
+html[data-design="3"] #wrappedModalPanel {
+  background-color: var(--d3-bg-canvas) !important;
+}
+html[data-design="3"] #wrappedModalPanel > div:first-child,
+html[data-design="3"] #wrAnnualBodyPane > div:first-child,
+html[data-design="3"] #wrPrintSelectBar,
+html[data-design="3"] #wrScheduleBodyPane > div:first-child {
+  background-color: var(--d3-bg-header) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--d3-border) !important;
+}
+html[data-design="3"] #wrAnnualBodyPane > div:last-child,
+html[data-design="3"] #wrScheduleBodyPane > div:last-child {
+  background-color: var(--d3-bg-canvas) !important;
+  background-image:
+    radial-gradient(ellipse 60% 340px at 18% 6%, rgba(167, 139, 250, 0.18), transparent 70%),
+    radial-gradient(ellipse 55% 320px at 84% 92%, rgba(244, 114, 182, 0.14), transparent 70%);
+}
+html[data-design="3"] #wrappedCanvas,
+html[data-design="3"] #wrappedCategoryCanvas {
+  border-radius: 14px;
+  box-shadow: 0 18px 44px -10px rgba(68, 36, 140, 0.24), 0 0 0 1px var(--d3-border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-design="3"] *,
+  html[data-design="3"] *::before,
+  html[data-design="3"] *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
