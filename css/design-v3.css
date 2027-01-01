@@ -455,31 +455,24 @@ html[data-design="3"] #wrappedCategoryCanvas {
   }
 }
 
-/* v256: デザイン3 比較年グラスポッド ＆ 統一カプセル集計ピル ＆ 主役KPIサイズ保持 */
-html[data-design="3"] .ov-cmp-years-group {
+html[data-design="3"] .ov-cmp-group {
   background-color: var(--d3-bg-dock) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--d3-border) !important;
   border-radius: 9999px !important;
-  padding: 3px 6px 3px 12px !important;
+  padding-left: 11px !important;
+  padding-right: 6px !important;
 }
 html[data-design="3"] .ov-cmp-group-label {
   color: var(--d3-text-muted) !important;
 }
-html[data-design="3"] .ov-cmp-group-sep {
-  background-color: var(--d3-border) !important;
-}
-html[data-design="3"] .chart-summary-pill {
-  background-color: var(--d3-bg-dock) !important;
-  border: 1px solid var(--d3-border) !important;
+html[data-design="3"] .chart-sum-badge {
+  background-color: var(--d3-bg-track) !important;
   color: var(--d3-text-primary) !important;
+  border: 1px solid var(--d3-border) !important;
   border-radius: 9999px !important;
-  padding: 2.5px 10px !important;
+  padding-left: 9px !important;
+  padding-right: 9px !important;
 }
-@media (min-width: 640px) {
-  html[data-design="3"] #kpiStreams,
-  html[data-design="3"] #kpiHours {
-    font-size: clamp(1.95rem, 2.7vw, 2.45rem) !important;
-  }
+html[data-design="3"] .ov-line-stat-chip {
+  color: var(--d3-text-secondary) !important;
 }

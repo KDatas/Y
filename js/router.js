@@ -1475,7 +1475,9 @@
     function highlightMonthlyPresetBtn(activeKey) {
       ['default', 'all', 'none'].forEach(k => {
         const btn = document.getElementById(`ovYearPresetBtn-${k}`);
-        if (btn) btn.className = (k === activeKey) ? 'seg-btn-on' : 'seg-btn-off';
+        if (!btn) return;
+        const isSm = !!(btn.parentElement && btn.parentElement.classList.contains('seg-wrap-sm'));
+        btn.className = (k === activeKey) ? (isSm ? 'seg-sm-on' : 'seg-btn-on') : (isSm ? 'seg-sm-off' : 'seg-btn-off');
       });
     }
 

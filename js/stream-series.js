@@ -3317,184 +3317,81 @@ function clearAllSetlistTypeOptions() {
     return rgbToHexStr(r, g, b);
   }
 
-  // 色覚多様性（CUD）配慮・高明度差の比較年パレット ＋ 交差時も判別できる幾何学マーカー形状テーブル (v256)
-  const COMPARISON_YEAR_CUD_STYLES = [
-    { light: '#0284c7', dark: '#38bdf8', pointStyle: 'circle',   radius: 3.7, hollow: false, glyph: '●' }, // 2020, 2026: Cobalt Blue ●
-    { light: '#ea580c', dark: '#fb923c', pointStyle: 'triangle', radius: 4.6, hollow: false, glyph: '▲' }, // 2021, 2027: Vermilion ▲
-    { light: '#0d9488', dark: '#2dd4bf', pointStyle: 'rect',     radius: 3.7, hollow: false, glyph: '■' }, // 2022, 2028: Teal Green ■
-    { light: '#db2777', dark: '#f472b6', pointStyle: 'rectRot',  radius: 4.6, hollow: false, glyph: '◆' }, // 2023, 2029: Magenta Rose ◆
-    { light: '#b45309', dark: '#facc15', pointStyle: 'circle',   radius: 4.0, hollow: true,  glyph: '◎' }, // 2024, 2030: Amber Olive ◎
-    { light: '#4338ca', dark: '#818cf8', pointStyle: 'rectRot',  radius: 4.6, hollow: true,  glyph: '◇' }  // 2025, 2031: Indigo ◇
-  ];
-
-  function getComparisonYearVisualStyle(yearNum, isDarkOpt) {
-    const y = Number(yearNum) || 2025;
-    const dk = typeof isDarkOpt === 'boolean' ? isDarkOpt : (typeof isDarkMode === 'function' && isDarkMode());
-    const slotIdx = (((y - 2020) % COMPARISON_YEAR_CUD_STYLES.length) + COMPARISON_YEAR_CUD_STYLES.length) % COMPARISON_YEAR_CUD_STYLES.length;
-    const spec = COMPARISON_YEAR_CUD_STYLES[slotIdx];
-    const hex = dk ? spec.dark : spec.light;
-    const dMode = getCurrentChartDesignMode();
-    const surfaceBg = dk
-      ? (dMode === '2' ? '#0e0f13' : (dMode === '3' ? '#0a0714' : '#0e0c18'))
-      : (dMode === '3' ? '#fbfaff' : '#ffffff');
-    return {
-      hex,
-      pointStyle: spec.pointStyle,
-      pointRadius: spec.radius,
-      pointHoverRadius: spec.radius + 1.8,
-      pointBg: spec.hollow ? surfaceBg : hex,
-      pointBorder: spec.hollow ? hex : surfaceBg,
-      pointBorderWidth: spec.hollow ? 2.1 : 1.35,
-      hollow: spec.hollow,
-      glyph: spec.glyph
-    };
-  }
-  window.__getComparisonYearVisualStyle = getComparisonYearVisualStyle;
-
-  const BUILTIN_CHARTJS_PLUGIN_IDS = new Set([
-    'legend', 'title', 'subtitle', 'tooltip', 'filler', 'decimation', 'colors', 'yukimiCrispBarPixelSnap'
-  ]);
-
-  const OV_MONTHLY_SIX_CANVAS_IDS = new Set([
+  const OV_MONTHLY_IDS_SET = new Set([
     'chartOvStreams', 'chartOvHours', 'chartOvSinging',
     'chartOvEvents', 'chartOvFull', 'chartOvShort'
   ]);
 
-  function suppressLegacyBarPluginFillText(chart) {
-    if (!chart || !chart.__yukimiUnifiedAboveBarLabels) return;
-    const candidates = [];
-    if (chart.config && Array.isArray(chart.config.plugins)) {
-      chart.config.plugins.forEach(p => { if (p) candidates.push(p); });
+  const COMPARISON_YEAR_PALETTE_LIGHT = {
+    2020: '#a21caf',
+    2021: '#15803d',
+    2022: '#0284c7',
+    2023: '#d97706',
+    2024: '#e11d48',
+    2025: '#2563eb',
+    2026: '#0d9488',
+    2027: '#0369a1',
+    2028: '#c2410c'
+  };
+  const COMPARISON_YEAR_PALETTE_DARK = {
+    2020: '#e879f9',
+    2021: '#4ade80',
+    2022: '#38bdf8',
+    2023: '#fbbf24',
+    2024: '#fb7185',
+    2025: '#60a5fa',
+    2026: '#2dd4bf',
+    2027: '#67e8f9',
+    2028: '#fb923c'
+  };
+  const FALLBACK_CMP_RING_LIGHT = ['#e11d48', '#d97706', '#0284c7', '#15803d', '#a21caf', '#0d9488', '#2563eb'];
+  const FALLBACK_CMP_RING_DARK  = ['#fb7185', '#fbbf24', '#38bdf8', '#4ade80', '#e879f9', '#2dd4bf', '#60a5fa'];
+
+  function getSelectedTargetYearSetForCharts() {
+    const out = new Set();
+    if (typeof isAllYearsSelected === 'function' && isAllYearsSelected()) {
+      const av = (typeof getAvailableYears === 'function' ? getAvailableYears() : []) || [];
+      const nums = av.map(Number).filter(Number.isFinite);
+      if (nums.length) out.add(Math.max(...nums));
+      return out;
     }
-    if (typeof Chart !== 'undefined' && Chart.registry && Chart.registry.plugins && Chart.registry.plugins.items) {
-      const regItems = Chart.registry.plugins.items;
-      const list = Array.isArray(regItems) ? regItems : Object.values(regItems);
-      list.forEach(p => { if (p) candidates.push(p); });
+    if (typeof getSelectedYearsList === 'function') {
+      (getSelectedYearsList() || []).map(Number).filter(Number.isFinite).forEach(y => out.add(y));
     }
-    candidates.forEach(p => {
-      if (!p || BUILTIN_CHARTJS_PLUGIN_IDS.has(String(p.id || ''))) return;
-      ['afterDatasetsDraw', 'afterDraw'].forEach(hk => {
-        if (typeof p[hk] === 'function' && !p[hk].__v256BarTextMuted) {
-          const origHk = p[hk];
-          const wrappedHk = function (chArg) {
-            if (chArg && chArg.__yukimiUnifiedAboveBarLabels && chArg.ctx) {
-              const savedFillText = chArg.ctx.fillText;
-              const savedStrokeText = chArg.ctx.strokeText;
-              chArg.ctx.fillText = function () {};
-              chArg.ctx.strokeText = function () {};
-              try {
-                return origHk.apply(this, arguments);
-              } finally {
-                chArg.ctx.fillText = savedFillText;
-                chArg.ctx.strokeText = savedStrokeText;
-              }
-            }
-            return origHk.apply(this, arguments);
-          };
-          wrappedHk.__v256BarTextMuted = true;
-          p[hk] = wrappedHk;
-        }
-      });
-    });
+    if (!out.size && typeof selectedYear !== 'undefined') {
+      String(selectedYear || '').split(',').map(s => Number(s.trim())).filter(Number.isFinite).forEach(y => out.add(y));
+    }
+    return out;
   }
 
-  const ALWAYS_INTEGER_COUNT_CANVAS_IDS = new Set([
-    'chartOvStreams',
-    'chartOvSinging',
-    'chartOvEvents',
-    'chartOvFull',
-    'chartOvShort',
-    'chartStreamMonthly',
-    'chartEventMonthly',
-    'chartFullMonthly',
-    'chartShortMonthly',
-    'chartSetlistSessionsMonthly',
-    'chartSetlistMonthly'
-  ]);
-
-  const NEVER_INTEGER_AXIS_CANVAS_IDS = new Set([
-    'chartOvHours',
-    'chartStreamHoursMonthly'
-  ]);
-
-  function drawUnifiedAboveBarTotals(chart) {
-    if (!chart || !chart.__yukimiUnifiedAboveBarLabels || !chart.ctx || !chart.data || !Array.isArray(chart.data.datasets)) return;
-    if (chart.options && chart.options.indexAxis === 'y') return;
-    const area = chart.chartArea;
-    if (!area || area.bottom <= area.top + 16) return;
-
-    const canvasId = String((chart.canvas && chart.canvas.id) || '');
-    const yScale = chart.scales && chart.scales.y;
-
-    const colMap = new Map();
-    chart.data.datasets.forEach((ds, dsIdx) => {
-      const meta = chart.getDatasetMeta(dsIdx);
-      if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
-      const mType = meta.type || ds.type || chart.config.type;
-      if (mType !== 'bar' || !Array.isArray(meta.data)) return;
-      meta.data.forEach((barEl, dIdx) => {
-        if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.base)) return;
-        const rawVal = Array.isArray(ds.data) ? ds.data[dIdx] : null;
-        if (rawVal === null || rawVal === undefined || rawVal === '') return;
-        const numVal = Number(rawVal);
-        if (!Number.isFinite(numVal) || numVal <= 0) return;
-
-        const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
-        let entry = colMap.get(colKey);
-        if (!entry) {
-          entry = { x: barEl.x, minTopY: Math.min(barEl.y, barEl.base), width: barEl.width || 16, sum: 0 };
-          colMap.set(colKey, entry);
-        } else {
-          entry.minTopY = Math.min(entry.minTopY, barEl.y, barEl.base);
-        }
-        entry.sum += numVal;
-      });
-    });
-
-    if (!colMap.size) return;
-    const entries = Array.from(colMap.values());
-
-    // 100%構成比グラフ（全バーが100%）では冗長な「100」ラベルを省略
-    if (yScale && yScale.max === 100 && entries.length >= 2 && entries.every(e => Math.abs(e.sum - 100) < 0.6)) {
-      return;
+  function isCumulativeOverviewActive() {
+    if (typeof overviewChartMode !== 'undefined') {
+      return overviewChartMode === 'cumulative';
     }
+    const btn = typeof document !== 'undefined' ? document.getElementById('ovModeBtn-cumulative') : null;
+    return !!(btn && btn.classList.contains('seg-btn-on'));
+  }
 
-    const isHoursFloat = NEVER_INTEGER_AXIS_CANVAS_IDS.has(canvasId);
-    const isStrictInt = ALWAYS_INTEGER_COUNT_CANVAS_IDS.has(canvasId);
-    const dMode = getCurrentChartDesignMode();
-    const dk = typeof isDarkMode === 'function' && isDarkMode();
-    const fontFam = dMode === '2'
-      ? '"JetBrains Mono", "Inter", "Noto Sans JP", monospace'
-      : (dMode === '3'
-          ? '"Plus Jakarta Sans", "Inter", "Noto Sans JP", sans-serif'
-          : '"Inter", "Noto Sans JP", sans-serif');
-    const haloBg = dk
-      ? (dMode === '2' ? '#0e0f13' : (dMode === '3' ? '#0a0714' : '#0e0c18'))
-      : (dMode === '3' ? '#fbfaff' : '#ffffff');
-    const textCol = dk ? '#e2e8f0' : '#334155';
+  function resolveDistinctComparisonYearHex(yearNum, isTargetYear, isDark) {
+    if (isTargetYear) {
+      return isDark ? '#c084fc' : '#6d28d9';
+    }
+    const tbl = isDark ? COMPARISON_YEAR_PALETTE_DARK : COMPARISON_YEAR_PALETTE_LIGHT;
+    if (tbl[yearNum]) return tbl[yearNum];
+    const ring = isDark ? FALLBACK_CMP_RING_DARK : FALLBACK_CMP_RING_LIGHT;
+    return ring[Math.abs(Number(yearNum) || 0) % ring.length];
+  }
+  window.__resolveComparisonYearLineHex = resolveDistinctComparisonYearHex;
 
-    const ctx = chart.ctx;
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.lineJoin = 'round';
-
-    entries.forEach(e => {
-      if (e.sum <= 0) return;
-      const labelStr = isHoursFloat
-        ? e.sum.toFixed(1)
-        : (isStrictInt || Math.abs(e.sum - Math.round(e.sum)) < 0.02 ? String(Math.round(e.sum)) : e.sum.toFixed(1));
-      const fontPx = e.width < 12 ? 9.2 : (e.width < 16 ? 9.8 : 10.5);
-      ctx.font = `700 ${fontPx}px ${fontFam}`;
-      const drawY = Math.max(area.top + fontPx + 1, e.minTopY - 3.2);
-
-      ctx.lineWidth = 2.8;
-      ctx.strokeStyle = haloBg;
-      ctx.strokeText(labelStr, e.x, drawY);
-      ctx.fillStyle = textCol;
-      ctx.fillText(labelStr, e.x, drawY);
-    });
-    ctx.restore();
+  function applySubtleWhiteDoughnutGap(ds) {
+    if (!ds) return;
+    const arr = Array.isArray(ds.data) ? ds.data : [];
+    const nonZeroCnt = arr.filter(v => Number(v) > 0).length;
+    const gapW = nonZeroCnt >= 2 ? 1.15 : 0;
+    ds.borderWidth = gapW;
+    ds.hoverBorderWidth = gapW;
+    ds.borderColor = '#ffffff';
+    ds.hoverBorderColor = '#ffffff';
   }
 
   function stackedTopCapOnlyRadius(ctx) {
@@ -3525,7 +3422,6 @@ function clearAllSetlistTypeOptions() {
     id: 'yukimiCrispBarPixelSnap',
     beforeDatasetsDraw(chart) {
       if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
-      suppressLegacyBarPluginFillText(chart);
       const dModeDraw = getCurrentChartDesignMode();
       const area = chart.chartArea;
       if (area && area.bottom > area.top + 12 && chart.ctx) {
@@ -3552,10 +3448,11 @@ function clearAllSetlistTypeOptions() {
                 }
               }
             } else if (mType === 'line') {
+              const isSolidTarget = !!ds.__v257IsSolidTargetLine;
               if (meta.dataset && meta.dataset.options) {
                 meta.dataset.options.tension = 0;
-                meta.dataset.options.borderDash = [3, 3];
-                meta.dataset.options.borderCapStyle = 'butt';
+                meta.dataset.options.borderDash = isSolidTarget ? [] : [3, 3];
+                meta.dataset.options.borderCapStyle = isSolidTarget ? 'round' : 'butt';
               }
             }
           });
@@ -3674,9 +3571,9 @@ function clearAllSetlistTypeOptions() {
       }
     },
     afterDatasetsDraw(chart) {
-      if (getCurrentChartDesignMode() === '2') {
       if (!chart || !chart.ctx || !chart.data || !Array.isArray(chart.data.datasets)) return;
-      if (chart.options && chart.options.indexAxis === 'y') return;
+      const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
+      const canvasId = (chart.canvas && chart.canvas.id) || '';
 
       const barMetas = [];
       chart.data.datasets.forEach((ds, dsIdx) => {
@@ -3684,42 +3581,134 @@ function clearAllSetlistTypeOptions() {
         if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
         const mType = meta.type || ds.type || chart.config.type;
         if (mType === 'bar' && Array.isArray(meta.data) && meta.data.length) {
-          barMetas.push(meta);
+          barMetas.push({ meta, ds });
         }
       });
-      if (barMetas.length < 2) return;
+      if (!barMetas.length) return;
 
-      const colBuckets = new Map();
-      barMetas.forEach(meta => {
-        meta.data.forEach((barEl, dIdx) => {
-          if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width <= 0) return;
-          if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.base) || Math.abs(barEl.base - barEl.y) < 1.5) return;
-          const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
-          if (!colBuckets.has(colKey)) colBuckets.set(colKey, []);
-          colBuckets.get(colKey).push(barEl);
-        });
-      });
-
-      const isDk = typeof isDarkMode === 'function' && isDarkMode();
-      const slitColor = isDk ? '#09090b' : '#ffffff';
       const ctx = chart.ctx;
-      ctx.save();
-      ctx.fillStyle = slitColor;
-      colBuckets.forEach(bars => {
-        if (bars.length < 2) return;
-        bars.sort((a, b) => Math.max(b.y, b.base) - Math.max(a.y, a.base));
-        for (let i = 1; i < bars.length; i++) {
-          const b = bars[i];
-          const boundaryY = Math.max(b.y, b.base);
-          const leftX = b.x - b.width / 2 - 0.5;
-          ctx.fillRect(leftX, boundaryY - 0.55, b.width + 1, 1.1);
+
+      // 1) すべての積み上げ棒グラフ（縦・横・デザイン1/2/3共通）の隣接セグメント間に白（#ffffff）のごくわずかな隙間を描画
+      if (barMetas.length >= 2) {
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        if (!isHoriz) {
+          const colBuckets = new Map();
+          barMetas.forEach(({ meta }) => {
+            meta.data.forEach((barEl, dIdx) => {
+              if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width <= 0) return;
+              if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.base) || Math.abs(barEl.base - barEl.y) < 1.5) return;
+              const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
+              if (!colBuckets.has(colKey)) colBuckets.set(colKey, []);
+              colBuckets.get(colKey).push(barEl);
+            });
+          });
+          colBuckets.forEach(bars => {
+            if (bars.length < 2) return;
+            bars.sort((a, b) => Math.max(b.y, b.base) - Math.max(a.y, a.base));
+            for (let i = 1; i < bars.length; i++) {
+              const b = bars[i];
+              const boundaryY = Math.max(b.y, b.base);
+              const leftX = b.x - b.width / 2 - 0.3;
+              ctx.fillRect(leftX, boundaryY - 0.45, b.width + 0.6, 0.9);
+            }
+          });
+        } else {
+          const rowBuckets = new Map();
+          barMetas.forEach(({ meta }) => {
+            meta.data.forEach((barEl, dIdx) => {
+              if (!barEl || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.height) || barEl.height <= 0) return;
+              if (!Number.isFinite(barEl.x) || !Number.isFinite(barEl.base) || Math.abs(barEl.x - barEl.base) < 1.5) return;
+              const rowKey = `${dIdx}__${Math.round(barEl.y * 2)}`;
+              if (!rowBuckets.has(rowKey)) rowBuckets.set(rowKey, []);
+              rowBuckets.get(rowKey).push(barEl);
+            });
+          });
+          rowBuckets.forEach(bars => {
+            if (bars.length < 2) return;
+            bars.sort((a, b) => Math.min(a.x, a.base) - Math.min(b.x, b.base));
+            for (let i = 1; i < bars.length; i++) {
+              const b = bars[i];
+              const boundaryX = Math.min(b.x, b.base);
+              const topY = b.y - b.height / 2 - 0.3;
+              ctx.fillRect(boundaryX - 0.45, topY, 0.9, b.height + 0.6);
+            }
+          });
         }
-      });
         ctx.restore();
       }
-      drawUnifiedAboveBarTotals(chart);
+
+      // 2) 年間推移（月別モード）の棒グラフ数値ラベルを棒の中央白文字ではなく「棒の上端外側」に統一描画（点線との衝突防止）
+      if (!isHoriz && OV_MONTHLY_IDS_SET.has(canvasId)) {
+        const isFloatChart = canvasId === 'chartOvHours';
+        const isDk = typeof isDarkMode === 'function' && isDarkMode();
+        const dMode = getCurrentChartDesignMode();
+        const numFont = dMode === '2'
+          ? '"JetBrains Mono", "Inter", "Noto Sans JP", monospace'
+          : (dMode === '3' ? '"Plus Jakarta Sans", "Inter", "Noto Sans JP", sans-serif' : '"Inter", "Noto Sans JP", sans-serif');
+        const haloColor = dMode === '2'
+          ? (isDk ? '#0e0f13' : '#ffffff')
+          : (dMode === '3' ? (isDk ? '#0a0714' : '#fbfaff') : (isDk ? '#0e0c18' : '#ffffff'));
+        const textColor = isDk ? '#cbd5e1' : '#475569';
+        const areaTop = (chart.chartArea && chart.chartArea.top) || 0;
+        const labelLen = (chart.data.labels && chart.data.labels.length) || 12;
+
+        ctx.save();
+        ctx.font = `700 10px ${numFont}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = haloColor;
+        ctx.fillStyle = textColor;
+
+        for (let dIdx = 0; dIdx < labelLen; dIdx++) {
+          let sumVal = 0;
+          let minTopY = Infinity;
+          let centerX = null;
+          barMetas.forEach(({ meta, ds }) => {
+            const rawV = Array.isArray(ds.data) ? ds.data[dIdx] : null;
+            if (rawV === null || rawV === undefined) return;
+            const n = Number(rawV);
+            if (!Number.isFinite(n) || n <= 0) return;
+            sumVal += n;
+            const el = meta.data[dIdx];
+            if (el && Number.isFinite(el.x) && Number.isFinite(el.y)) {
+              centerX = el.x;
+              const topY = Math.min(el.y, Number.isFinite(el.base) ? el.base : el.y);
+              if (topY < minTopY) minTopY = topY;
+            }
+          });
+          if (sumVal > 0 && centerX !== null && Number.isFinite(minTopY)) {
+            const txt = isFloatChart ? sumVal.toFixed(1) : String(Math.round(sumVal));
+            const drawY = Math.max(areaTop + 10, minTopY - 3.5);
+            ctx.strokeText(txt, centerX, drawY);
+            ctx.fillText(txt, centerX, drawY);
+          }
+        }
+        ctx.restore();
+      }
     }
   };
+
+  const ALWAYS_INTEGER_COUNT_CANVAS_IDS = new Set([
+    'chartOvStreams',
+    'chartOvSinging',
+    'chartOvEvents',
+    'chartOvFull',
+    'chartOvShort',
+    'chartStreamMonthly',
+    'chartEventMonthly',
+    'chartFullMonthly',
+    'chartShortMonthly',
+    'chartSetlistSessionsMonthly',
+    'chartSetlistMonthly'
+  ]);
+
+  const NEVER_INTEGER_AXIS_CANVAS_IDS = new Set([
+    'chartOvHours',
+    'chartStreamHoursMonthly'
+  ]);
 
   function shouldEnforceIntegerValueAxis(canvasId, config) {
     if (!config || NEVER_INTEGER_AXIS_CANVAS_IDS.has(canvasId)) return false;
@@ -3837,7 +3826,33 @@ function clearAllSetlistTypeOptions() {
           );
 
           const dModeCfg = getCurrentChartDesignMode();
+          const darkNow = typeof isDarkMode === 'function' && isDarkMode();
           const hasLineDs = config.type === 'line' || datasets.some(ds => ds && ds.type === 'line');
+          const isOvMonthlyChart = OV_MONTHLY_IDS_SET.has(canvasId);
+
+          if (isOvMonthlyChart && isBarChart) {
+            // 棒の中央に白文字を描く既存プラグインを無効化し、棒上端外側の統一数値ラベルへ置き換え
+            config.plugins = (Array.isArray(config.plugins) ? config.plugins : []).filter(p =>
+              p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id
+            );
+            config.options = config.options || {};
+            config.options.plugins = config.options.plugins || {};
+            config.options.plugins.datalabels = false;
+            if (typeof Chart !== 'undefined' && Chart.registry && Chart.registry.plugins && Array.isArray(Chart.registry.plugins.items)) {
+              const coreIds = new Set(['legend', 'title', 'tooltip', 'subtitle', 'decimation', 'filler', 'colors', CRISP_BAR_PIXEL_SNAP_PLUGIN.id]);
+              Chart.registry.plugins.items.forEach(p => {
+                if (p && p.id && !coreIds.has(p.id)) {
+                  config.options.plugins[p.id] = false;
+                }
+              });
+            }
+            config.options.scales = config.options.scales || {};
+            config.options.scales.y = config.options.scales.y || {};
+            if (!config.options.scales.y.grace) {
+              config.options.scales.y.grace = '12%';
+            }
+          }
+
           if (isBarChart || hasLineDs) {
             config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
             if (!config.plugins.some(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id)) {
@@ -3865,9 +3880,14 @@ function clearAllSetlistTypeOptions() {
             });
           } else if (isBarChart) {
             const singleR = dModeCfg === '2' ? 0 : (dModeCfg === '3' ? 5 : 2);
+            const barDsCount = datasets.filter(d => d && (!d.type || d.type === 'bar')).length;
             datasets.forEach(ds => {
               if (!ds || (ds.type && ds.type !== 'bar')) return;
               ds.borderRadius = singleR;
+              if (barDsCount >= 2) {
+                ds.borderColor = '#ffffff';
+                ds.borderWidth = 0.8;
+              }
               if (!isHorizBar) {
                 ds.categoryPercentage = catPct;
                 ds.barPercentage = barPct;
@@ -3876,73 +3896,73 @@ function clearAllSetlistTypeOptions() {
             });
           }
 
-          const darkForLine = typeof isDarkMode === 'function' && isDarkMode();
-          const wantUnifiedAboveBar = Boolean(
-            isBarChart &&
-            !isHorizBar &&
-            config.type !== 'doughnut' &&
-            config.type !== 'pie' &&
-            config.type !== 'radar' &&
-            config.type !== 'polarArea'
-          );
-          config.__yukimiWantAboveBarLabels = wantUnifiedAboveBar;
-          if (wantUnifiedAboveBar) {
-            config.options = config.options || {};
-            config.options.scales = config.options.scales || {};
-            config.options.scales.y = config.options.scales.y || {};
-            if (config.options.scales.y.max === undefined && !config.options.scales.y.grace) {
-              config.options.scales.y.grace = '10%';
-            }
-          }
-
           if (hasLineDs && config.type !== 'radar') {
+            const isCumOv = isOvMonthlyChart && isCumulativeOverviewActive();
+            const targetYearsSet = getSelectedTargetYearSetForCharts();
+
             config.options = config.options || {};
             config.options.elements = config.options.elements || {};
             config.options.elements.line = {
               ...(config.options.elements.line || {}),
-              tension: 0,
-              borderDash: [3, 3],
-              borderCapStyle: 'butt'
+              tension: 0
             };
+
             datasets.forEach(ds => {
               if (!ds || ds.type === 'radar' || (ds.type !== 'line' && config.type !== 'line')) return;
+              const ym = String(ds.label || '').match(/(20\d{2})/);
+              const yrNum = ym ? Number(ym[1]) : null;
+              const isSolidTarget = Boolean(isCumOv && yrNum !== null && targetYearsSet.has(yrNum));
+              ds.__v257IsSolidTargetLine = isSolidTarget;
+
+              if (isOvMonthlyChart && yrNum !== null) {
+                const distinctHex = resolveDistinctComparisonYearHex(yrNum, isSolidTarget, darkNow);
+                ds.borderColor = distinctHex;
+                ds.backgroundColor = distinctHex;
+                ds.__v226LockedBorder = distinctHex;
+                ds.__v230LockedPointBg = distinctHex;
+              }
+
+              const lineHex = (typeof ds.borderColor === 'string' && ds.borderColor) || '#6366f1';
               ds.tension = 0;
               ds.cubicInterpolationMode = 'default';
               ds.stepped = false;
-              ds.borderDash = [3, 3];
-              ds.borderCapStyle = 'butt';
+              ds.borderDash = isSolidTarget ? [] : [3, 3];
+              ds.borderCapStyle = isSolidTarget ? 'round' : 'butt';
+              ds.borderWidth = isSolidTarget ? 2.5 : 1.85;
               ds.fill = false;
 
-              const ym = String(ds.label || '').match(/(20\d{2})/);
-              if (ym && OV_MONTHLY_SIX_CANVAS_IDS.has(canvasId)) {
-                const cud = getComparisonYearVisualStyle(Number(ym[1]), darkForLine);
-                ds.borderColor = cud.hex;
-                ds.backgroundColor = cud.pointBg;
-                ds.pointBackgroundColor = cud.pointBg;
-                ds.pointBorderColor = cud.pointBorder;
-                ds.pointBorderWidth = cud.pointBorderWidth;
-                ds.pointStyle = cud.pointStyle;
-                ds.pointRadius = cud.pointRadius;
-                ds.pointHoverRadius = cud.pointHoverRadius;
-                ds.borderWidth = 2.0;
-                ds.__v226LockedBg = cud.pointBg;
-                ds.__v226LockedBorder = cud.hex;
-                ds.__v230LockedPointBg = cud.pointBg;
-                ds.__v256LockedPointBorder = cud.pointBorder;
-                ds.__v256LockedPointBorderW = cud.pointBorderWidth;
-                ds.__v256LockedPointStyle = cud.pointStyle;
-                ds.__v256LockedPointRadius = cud.pointRadius;
-              } else {
-                ds.pointStyle = dModeCfg === '2' ? 'rect' : 'circle';
-              }
+              // すべての線グラフのマークを白枠なしのソリッドな「●（circle）」に完全統一
+              ds.pointStyle = 'circle';
+              ds.pointRadius = isSolidTarget ? 3.3 : 2.8;
+              ds.pointHoverRadius = isSolidTarget ? 5.0 : 4.5;
+              ds.pointBackgroundColor = lineHex;
+              ds.pointHoverBackgroundColor = lineHex;
+              ds.pointBorderColor = 'transparent';
+              ds.pointHoverBorderColor = 'transparent';
+              ds.pointBorderWidth = 0;
+              ds.pointHoverBorderWidth = 0;
             });
 
-            // 凡例の折れ線サンプルも点線（lineDash: [3, 3]）に同期
+            // 凡例の白枠を完全に排除（枠なし）し、すべてのマーカーを「●」に統一＆非表示の比較年打ち消し線を整理
             config.options.plugins = config.options.plugins || {};
             config.options.plugins.legend = config.options.plugins.legend || {};
             config.options.plugins.legend.labels = config.options.plugins.legend.labels || {};
             const legLabels = config.options.plugins.legend.labels;
-            if (!legLabels.__v255DottedLineLegendHooked && typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
+            legLabels.usePointStyle = true;
+            legLabels.pointStyle = 'circle';
+            legLabels.boxWidth = 7;
+            legLabels.boxHeight = 7;
+
+            if (isOvMonthlyChart) {
+              legLabels.filter = function (legendItem, chartData) {
+                const d = chartData && Array.isArray(chartData.datasets) ? chartData.datasets[legendItem.datasetIndex] : null;
+                const isLine = d && (d.type === 'line' || (config.type === 'line' && d.type !== 'bar'));
+                if (isLine && legendItem.hidden) return false;
+                return true;
+              };
+            }
+
+            if (!legLabels.__v257CleanCircleLegendHooked && typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
               const origGen = typeof legLabels.generateLabels === 'function'
                 ? legLabels.generateLabels
                 : Chart.defaults.plugins.legend.labels.generateLabels;
@@ -3952,21 +3972,26 @@ function clearAllSetlistTypeOptions() {
                   if (Array.isArray(items) && chartArg && chartArg.data && Array.isArray(chartArg.data.datasets)) {
                     items.forEach(it => {
                       const d = chartArg.data.datasets[it.datasetIndex];
-                      if (d && (d.type === 'line' || (chartArg.config && chartArg.config.type === 'line' && d.type !== 'bar'))) {
-                        it.lineDash = [3, 3];
-                      }
+                      if (!d) return;
+                      const isLine = d.type === 'line' || (chartArg.config && chartArg.config.type === 'line' && d.type !== 'bar');
+                      const rawCol = isLine
+                        ? ((typeof d.borderColor === 'string' && d.borderColor) || d.pointBackgroundColor || '#6366f1')
+                        : (Array.isArray(d.backgroundColor) ? d.backgroundColor[0] : d.backgroundColor);
+                      it.pointStyle = 'circle';
+                      if (rawCol) it.fillStyle = rawCol;
+                      it.strokeStyle = 'transparent';
+                      it.lineWidth = 0;
+                      it.lineDash = isLine ? (d.__v257IsSolidTargetLine ? [] : [3, 3]) : [];
                     });
                   }
                   return items;
                 };
-                wrappedGen.__v255DottedLineLegendHooked = true;
-                legLabels.__v255DottedLineLegendHooked = true;
+                wrappedGen.__v257CleanCircleLegendHooked = true;
+                legLabels.__v257CleanCircleLegendHooked = true;
                 legLabels.generateLabels = wrappedGen;
               }
             }
           }
-
-          const darkNow = typeof isDarkMode === 'function' && isDarkMode();
           const isDoughnutOrPie = config.type === 'doughnut' || config.type === 'pie';
 
           const isEventStyleChart =
@@ -3993,35 +4018,6 @@ function clearAllSetlistTypeOptions() {
 
           if (typeof window.__bindOvMonthlyLegendClickBridge === 'function') {
             window.__bindOvMonthlyLegendClickBridge(canvasId, config);
-          }
-          if (OV_MONTHLY_SIX_CANVAS_IDS.has(canvasId)) {
-            config.options = config.options || {};
-            config.options.plugins = config.options.plugins || {};
-            config.options.plugins.legend = config.options.plugins.legend || {};
-            const ovLeg = config.options.plugins.legend;
-            ovLeg.labels = ovLeg.labels || {};
-            ovLeg.labels.usePointStyle = true;
-            if (isBarChart) {
-              const barDss = datasets.filter(d => d && d.type !== 'line');
-              const hasCategoryBreakdown = barDss.some(d => !/^(?:20\d{2})\s*年?$/.test(String(d.label || '').trim()));
-              if (!hasCategoryBreakdown) {
-                // 単年バー＋比較年点線の構成では上部「比較年」バー＆右上チップと三重重複する下部年凡例を非表示化
-                ovLeg.display = false;
-              } else {
-                ovLeg.display = true;
-                ovLeg.labels.filter = function (item, chartData) {
-                  const d = chartData && Array.isArray(chartData.datasets) ? chartData.datasets[item.datasetIndex] : null;
-                  if (!d || d.type === 'line') return false;
-                  return !/^(?:20\d{2})\s*年?$/.test(String(d.label || '').trim());
-                };
-              }
-            } else {
-              // 累計折れ線モード：打ち消し線付きの非表示年（~~2020年~~等）を隠し、表示中の年のみ凡例表示
-              ovLeg.display = true;
-              ovLeg.labels.filter = function (item) {
-                return !item.hidden;
-              };
-            }
           }
           enforceIntegerCountAxisIfNeeded(canvasId, config);
 
@@ -4063,7 +4059,8 @@ function clearAllSetlistTypeOptions() {
           if (isDoughnutOrPie) {
             datasets.forEach(ds => {
               if (!ds) return;
-              ds.borderWidth = 0;
+              if (isPlaceholderRing) ds.borderWidth = 0;
+              else applySubtleWhiteDoughnutGap(ds);
             });
           }
 
@@ -4101,7 +4098,7 @@ function clearAllSetlistTypeOptions() {
             const sliceColors = buildHarmoniousMultiSliceColors(labels, darkNow);
             ds.backgroundColor = sliceColors;
             ds.hoverBackgroundColor = sliceColors.slice();
-            ds.borderWidth = 0;
+            applySubtleWhiteDoughnutGap(ds);
           } else if (isArchivePairChart) {
             // 年度比較（活動バランス・月別比較）：基準年（ローズ）vs 比較対象年（スカイブルー）を統一トーンで描画
             const pairHexes = darkNow ? ['#d46880', '#5ba4c4'] : ['#e27b90', '#72b8d6'];
@@ -4127,7 +4124,7 @@ function clearAllSetlistTypeOptions() {
             // 配信タブ円グラフ（枠の長さモード）：棒グラフと同一の7段階パレットを適用し横の凡例スウォッチも同期
             const ds = datasets[0];
             ds.backgroundColor = labels.map(lbl => durationCatColorMap.get(String(lbl || '').trim()) || formatCleanBarColor(resolveDistinctStreamCatHex(lbl, darkNow), null, true, true));
-            ds.borderWidth = 0;
+            applySubtleWhiteDoughnutGap(ds);
             syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
           } else if (durationDsColorMap) {
             datasets.forEach(ds => {
@@ -4236,7 +4233,7 @@ function clearAllSetlistTypeOptions() {
           } else if (canvasId === 'chartEventType' && labels.length > 0 && datasets.length === 1) {
             const ds = datasets[0];
             ds.backgroundColor = labels.map(lbl => formatCleanBarColor(resolveDistinctEventTypeHex(lbl, darkNow), null, true, true));
-            ds.borderWidth = 0;
+            applySubtleWhiteDoughnutGap(ds);
             ds.inflateAmount = 0;
           } else if (canvasId === 'chartEventMonthly' || isEventStyleChart) {
             const isMultiTypeSeries = datasets.some(ds =>
@@ -4322,23 +4319,56 @@ function clearAllSetlistTypeOptions() {
         || ((typeof Chart !== 'undefined' && Chart && typeof Chart.getChart === 'function') ? Chart.getChart(canvasId) : null);
       try {
         // origCreateChart (charts.js) 内部のライトモード彩度ブーストで書き換えられた場合も実インスタンスから確定パレット色を復元
-        if (realChartInst && config && config.__yukimiWantAboveBarLabels) {
-          realChartInst.__yukimiUnifiedAboveBarLabels = true;
-          suppressLegacyBarPluginFillText(realChartInst);
-        }
         if (realChartInst && realChartInst.data && Array.isArray(realChartInst.data.datasets)) {
-          let restoredAny = Boolean(realChartInst.__yukimiUnifiedAboveBarLabels);
+          let restoredAny = false;
+          if (OV_MONTHLY_IDS_SET.has(canvasId) && realChartInst.config && Array.isArray(realChartInst.config.plugins)) {
+            const hasBar = realChartInst.data.datasets.some(d => d && (!d.type || d.type === 'bar') && realChartInst.config.type !== 'line');
+            if (hasBar) {
+              const beforeLen = realChartInst.config.plugins.length;
+              realChartInst.config.plugins = realChartInst.config.plugins.filter(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id);
+              if (realChartInst.config.plugins.length !== beforeLen) restoredAny = true;
+            }
+          }
+          const isDoughnutInst = !!(config && (config.type === 'doughnut' || config.type === 'pie'));
+          const isEmptyRingInst = isDoughnutInst && isPlaceholderChartLabels((config.data && config.data.labels) || []);
+
           realChartInst.data.datasets.forEach((ds, idx) => {
+            const srcDs = (config && config.data && Array.isArray(config.data.datasets)) ? config.data.datasets[idx] : null;
             if (ds && config && config.type !== 'radar' && (ds.type === 'line' || (config.type === 'line' && ds.type !== 'bar'))) {
+              const isSolidTarget = Boolean((ds && ds.__v257IsSolidTargetLine) || (srcDs && srcDs.__v257IsSolidTargetLine));
+              ds.__v257IsSolidTargetLine = isSolidTarget;
               if (ds.tension !== 0) { ds.tension = 0; restoredAny = true; }
               if (ds.cubicInterpolationMode !== 'default') { ds.cubicInterpolationMode = 'default'; restoredAny = true; }
-              if (!Array.isArray(ds.borderDash) || ds.borderDash.length === 0) { ds.borderDash = [3, 3]; restoredAny = true; }
-              if (ds.borderCapStyle !== 'butt') { ds.borderCapStyle = 'butt'; restoredAny = true; }
+              const wantDash = isSolidTarget ? [] : [3, 3];
+              if (JSON.stringify(ds.borderDash || []) !== JSON.stringify(wantDash)) { ds.borderDash = wantDash; restoredAny = true; }
+              const wantCap = isSolidTarget ? 'round' : 'butt';
+              if (ds.borderCapStyle !== wantCap) { ds.borderCapStyle = wantCap; restoredAny = true; }
               if (ds.fill !== false) { ds.fill = false; restoredAny = true; }
+              if (ds.pointStyle !== 'circle') { ds.pointStyle = 'circle'; restoredAny = true; }
+              if (ds.pointBorderWidth !== 0) { ds.pointBorderWidth = 0; ds.pointBorderColor = 'transparent'; restoredAny = true; }
+              const lockedLineCol = (ds && ds.__v226LockedBorder) || (srcDs && srcDs.__v226LockedBorder);
+              if (typeof lockedLineCol === 'string' && lockedLineCol) {
+                if (ds.borderColor !== lockedLineCol) { ds.borderColor = lockedLineCol; restoredAny = true; }
+                if (ds.pointBackgroundColor !== lockedLineCol) { ds.pointBackgroundColor = lockedLineCol; ds.pointHoverBackgroundColor = lockedLineCol; restoredAny = true; }
+              }
             }
-            const srcDs = (config && config.data && Array.isArray(config.data.datasets)) ? config.data.datasets[idx] : null;
+
+            if (isDoughnutInst && !isEmptyRingInst) {
+              const nonZeroCnt = (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
+              const wantW = nonZeroCnt >= 2 ? 1.15 : 0;
+              if (ds.borderWidth !== wantW || ds.borderColor !== '#ffffff') {
+                ds.borderWidth = wantW;
+                ds.hoverBorderWidth = wantW;
+                ds.borderColor = '#ffffff';
+                ds.hoverBorderColor = '#ffffff';
+                restoredAny = true;
+              }
+            }
+
             const lockedBg = (ds && ds.__v226LockedBg) || (srcDs && srcDs.__v226LockedBg);
-            const lockedBorder = (ds && ds.__v226LockedBorder) || (srcDs && srcDs.__v226LockedBorder);
+            const lockedBorder = isDoughnutInst && !isEmptyRingInst
+              ? '#ffffff'
+              : ((ds && ds.__v226LockedBorder) || (srcDs && srcDs.__v226LockedBorder));
             const lockedPointBg = (ds && ds.__v230LockedPointBg) || (srcDs && srcDs.__v230LockedPointBg);
             if (!lockedBg) return;
             if (JSON.stringify(ds.backgroundColor) !== JSON.stringify(lockedBg)) {
@@ -4351,7 +4381,7 @@ function clearAllSetlistTypeOptions() {
             if (lockedBorder !== undefined && JSON.stringify(ds.borderColor) !== JSON.stringify(lockedBorder)) {
               ds.borderColor = Array.isArray(lockedBorder) ? lockedBorder.slice() : lockedBorder;
               restoredAny = true;
-            } else if (lockedBorder === undefined && !Array.isArray(lockedBg) && typeof lockedBg === 'string' && config.type !== 'radar' && ds.borderColor !== lockedBg) {
+            } else if (lockedBorder === undefined && !isDoughnutInst && !Array.isArray(lockedBg) && typeof lockedBg === 'string' && config.type !== 'radar' && ds.borderColor !== lockedBg) {
               ds.borderColor = lockedBg;
               restoredAny = true;
             }
@@ -4359,28 +4389,8 @@ function clearAllSetlistTypeOptions() {
               ds.pointBackgroundColor = lockedPointBg;
               restoredAny = true;
             }
-            const lockedPtBorder = (ds && ds.__v256LockedPointBorder) || (srcDs && srcDs.__v256LockedPointBorder);
-            const lockedPtBorderW = (ds && ds.__v256LockedPointBorderW) || (srcDs && srcDs.__v256LockedPointBorderW);
-            const lockedPtStyle = (ds && ds.__v256LockedPointStyle) || (srcDs && srcDs.__v256LockedPointStyle);
-            const lockedPtRadius = (ds && ds.__v256LockedPointRadius) || (srcDs && srcDs.__v256LockedPointRadius);
-            if (lockedPtBorder !== undefined && ds.pointBorderColor !== lockedPtBorder) {
-              ds.pointBorderColor = lockedPtBorder;
-              restoredAny = true;
-            }
-            if (lockedPtBorderW !== undefined && ds.pointBorderWidth !== lockedPtBorderW) {
-              ds.pointBorderWidth = lockedPtBorderW;
-              restoredAny = true;
-            }
-            if (lockedPtStyle !== undefined && ds.pointStyle !== lockedPtStyle) {
-              ds.pointStyle = lockedPtStyle;
-              restoredAny = true;
-            }
-            if (lockedPtRadius !== undefined && ds.pointRadius !== lockedPtRadius) {
-              ds.pointRadius = lockedPtRadius;
-              restoredAny = true;
-            }
-            const wantZeroBorder = (config && (config.type === 'doughnut' || config.type === 'pie')) ||
-              (ds && ds.type !== 'line' && config && config.options && config.options.scales &&
+            const wantZeroBorder = isEmptyRingInst ||
+              (!isDoughnutInst && ds && ds.type !== 'line' && config && config.options && config.options.scales &&
                 ((config.options.scales.x && config.options.scales.x.stacked) || (config.options.scales.y && config.options.scales.y.stacked)));
             if (wantZeroBorder && ds.borderWidth !== 0) {
               ds.borderWidth = 0;

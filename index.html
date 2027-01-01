@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270101174432" />
+  <meta name="app-build-version" content="20270101183259" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270101174432';
+    window.__APP_BUILD_VERSION__ = '20270101183259';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -112,9 +112,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270101174432" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270101174432" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270101174432" />
+  <link rel="stylesheet" href="./css/style.css?v=20270101183259" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270101183259" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270101183259" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -313,21 +313,20 @@
           </div>
         </div>
 
-        <!-- モード1（月別推移）専用：比較年グループ（近接統合）＋ 月別/累計切替 -->
+        <!-- モード1（月別推移）専用：比較年グループ（近接）＋ 月別/累計 -->
         <div id="ovTopControls-monthly" class="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
-          <div id="ovCompareYearsGroup" class="ov-cmp-years-group" role="group" aria-label="比較年の選択">
+          <div class="ov-cmp-group">
             <span class="ov-cmp-group-label">比較年</span>
             <div id="ovYearBatchBar" class="flex flex-wrap items-center gap-1">
               <div id="ovYearBatchPills" class="flex flex-wrap items-center gap-1"></div>
             </div>
-            <span class="ov-cmp-group-sep" aria-hidden="true"></span>
-            <div class="seg-wrap-sm ov-cmp-preset-seg" title="比較年ラインの一括切替">
-              <button type="button" id="ovYearPresetBtn-default" onclick="setOverviewAllYearsState('default')" class="seg-btn-on">前年のみ</button>
-              <button type="button" id="ovYearPresetBtn-all" onclick="setOverviewAllYearsState('all')" class="seg-btn-off">全年</button>
-              <button type="button" id="ovYearPresetBtn-none" onclick="setOverviewAllYearsState('none')" class="seg-btn-off">OFF</button>
+            <div class="seg-wrap-sm" title="比較年ラインの一括切替">
+              <button type="button" id="ovYearPresetBtn-default" onclick="setOverviewAllYearsState('default')" class="seg-sm-on">前年のみ</button>
+              <button type="button" id="ovYearPresetBtn-all" onclick="setOverviewAllYearsState('all')" class="seg-sm-off">全年</button>
+              <button type="button" id="ovYearPresetBtn-none" onclick="setOverviewAllYearsState('none')" class="seg-sm-off">OFF</button>
             </div>
           </div>
-          <div class="seg-wrap" title="月別推移と年間累計推移を切り替え">
+          <div class="seg-wrap">
             <button type="button" id="ovModeBtn-compare" onclick="setOverviewChartMode('compare')" class="seg-btn-on">月別</button>
             <button type="button" id="ovModeBtn-cumulative" onclick="setOverviewChartMode('cumulative')" class="seg-btn-off">累計</button>
           </div>
@@ -357,24 +356,24 @@
       <!-- ===============================================================
            ペイン1：月別推移（主要6指標の1〜12月グラフ）
            =============================================================== -->
-      <div id="ovSubPane-monthly" class="space-y-5">
+      <div id="ovSubPane-monthly" class="pt-1 space-y-5">
         <!-- 1段目：配信回数 ＆ 配信時間 (h) -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pb-5 sec-divider-b">
           <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 配信回数</h3>
-              <span id="ovStreamsBadge" data-metric="streams" class="chart-summary-pill text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700"></span>
+              <span id="ovStreamsBadge" class="chart-sum-badge text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700"></span>
             </div>
-            <div id="ovStreamsLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
+            <div id="ovStreamsLineStats" class="ov-line-stats-row flex flex-wrap items-center justify-end gap-x-3 gap-y-1 mb-1.5"></div>
             <div class="h-56"><canvas id="chartOvStreams"></canvas></div>
           </div>
 
           <div>
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 配信時間 (h)</h3>
-              <span id="ovHoursBadge" data-metric="hours" class="chart-summary-pill text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700"></span>
+              <span id="ovHoursBadge" class="chart-sum-badge text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700"></span>
             </div>
-            <div id="ovHoursLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
+            <div id="ovHoursLineStats" class="ov-line-stats-row flex flex-wrap items-center justify-end gap-x-3 gap-y-1 mb-1.5"></div>
             <div class="h-56"><canvas id="chartOvHours"></canvas></div>
           </div>
         </div>
@@ -384,18 +383,18 @@
           <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 歌枠数</h3>
-              <span id="ovSingingBadge" data-metric="singing" class="chart-summary-pill text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-amber-50 text-amber-700"></span>
+              <span id="ovSingingBadge" class="chart-sum-badge text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-amber-50 text-amber-700"></span>
             </div>
-            <div id="ovSingingLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
+            <div id="ovSingingLineStats" class="ov-line-stats-row flex flex-wrap items-center justify-end gap-x-3 gap-y-1 mb-1.5"></div>
             <div class="h-56"><canvas id="chartOvSinging"></canvas></div>
           </div>
 
           <div>
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 イベント推移</h3>
-              <span id="ovEventsBadge" data-metric="events" class="chart-summary-pill text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-rose-50 text-rose-700"></span>
+              <span id="ovEventsBadge" class="chart-sum-badge text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-rose-50 text-rose-700"></span>
             </div>
-            <div id="ovEventsLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
+            <div id="ovEventsLineStats" class="ov-line-stats-row flex flex-wrap items-center justify-end gap-x-3 gap-y-1 mb-1.5"></div>
             <div class="h-56"><canvas id="chartOvEvents"></canvas></div>
           </div>
         </div>
@@ -405,18 +404,18 @@
           <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Full投稿数</h3>
-              <span id="ovFullBadge" data-metric="full" class="chart-summary-pill text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-violet-50 text-violet-700"></span>
+              <span id="ovFullBadge" class="chart-sum-badge text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-violet-50 text-violet-700"></span>
             </div>
-            <div id="ovFullLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
+            <div id="ovFullLineStats" class="ov-line-stats-row flex flex-wrap items-center justify-end gap-x-3 gap-y-1 mb-1.5"></div>
             <div class="h-56"><canvas id="chartOvFull"></canvas></div>
           </div>
 
           <div>
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Short投稿数</h3>
-              <span id="ovShortBadge" data-metric="short" class="chart-summary-pill text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-blue-50 text-blue-700"></span>
+              <span id="ovShortBadge" class="chart-sum-badge text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-blue-50 text-blue-700"></span>
             </div>
-            <div id="ovShortLineStats" class="flex flex-wrap items-center justify-end gap-1.5 mb-2 empty:hidden"></div>
+            <div id="ovShortLineStats" class="ov-line-stats-row flex flex-wrap items-center justify-end gap-x-3 gap-y-1 mb-1.5"></div>
             <div class="h-56"><canvas id="chartOvShort"></canvas></div>
           </div>
         </div>
@@ -485,7 +484,7 @@
             <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
               <div class="flex items-center gap-1.5">
                 <h3 id="styleShiftHeading" class="text-sm font-bold text-slate-800 whitespace-nowrap">スタイル比較</h3>
-                <span id="stylePairBadge" data-metric="streams" class="chart-summary-pill text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px] whitespace-nowrap"></span>
+                <span id="stylePairBadge" class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-[3px] whitespace-nowrap"></span>
               </div>
               <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
                 <div id="styleSubModeBtnsPair" class="flex items-center"></div>
@@ -545,7 +544,7 @@
         <div class="md:col-span-7">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 イベント推移</h3>
-            <span id="badgeEventCount" data-metric="events" class="chart-summary-pill text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700">0回</span>
+            <span id="badgeEventCount" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700">0回</span>
           </div>
           <div class="h-48"><canvas id="chartEventMonthly"></canvas></div>
         </div>
@@ -648,7 +647,7 @@
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <div class="flex items-center justify-between gap-1 mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Full投稿数</h3>
-            <span id="fullMonthlySummary" data-metric="full" class="chart-summary-pill text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0本</span>
+            <span id="fullMonthlySummary" class="chart-sum-badge text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0本</span>
           </div>
           <div class="h-44"><canvas id="chartFullMonthly"></canvas></div>
         </div>
@@ -656,7 +655,7 @@
         <div>
           <div class="flex items-center justify-between gap-1 mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別 Short投稿数</h3>
-            <span id="shortMonthlySummary" data-metric="short" class="chart-summary-pill text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-blue-50 text-blue-700">合計：0本</span>
+            <span id="shortMonthlySummary" class="chart-sum-badge text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-blue-50 text-blue-700">合計：0本</span>
           </div>
           <div class="h-44"><canvas id="chartShortMonthly"></canvas></div>
         </div>
@@ -847,7 +846,7 @@
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
             <h3 id="streamCountChartTitle" class="text-xs sm:text-sm font-bold text-slate-800">月別 配信回数</h3>
-            <span id="streamMonthlySummary" data-metric="streams" class="chart-summary-pill text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0回</span>
+            <span id="streamMonthlySummary" class="chart-sum-badge text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0回</span>
           </div>
           <div class="h-52"><canvas id="chartStreamMonthly"></canvas></div>
         </div>
@@ -855,7 +854,7 @@
         <div>
           <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
             <h3 id="streamHoursChartTitle" class="text-xs sm:text-sm font-bold text-slate-800">月別 配信時間 (h)</h3>
-            <span id="streamHoursSummary" data-metric="hours" class="chart-summary-pill text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700">合計：0.0h</span>
+            <span id="streamHoursSummary" class="chart-sum-badge text-[10px] font-bold font-mono px-2 py-0.5 rounded-[3px] bg-indigo-50 text-indigo-700">合計：0.0h</span>
           </div>
           <div class="h-52"><canvas id="chartStreamHoursMonthly"></canvas></div>
         </div>
@@ -1105,7 +1104,7 @@
         <div class="pb-5 border-b md:pb-0 md:border-b-0 md:pr-6 md:border-r sec-divider-r">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別回数</h3>
-            <span id="setlistSessionsMonthlyBadge" data-metric="singing" class="chart-summary-pill text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0回 / 月平均：0.0回</span>
+            <span id="setlistSessionsMonthlyBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-purple-50 text-purple-700">合計：0回 / 月平均：0.0回</span>
           </div>
           <div class="h-48"><canvas id="chartSetlistSessionsMonthly"></canvas></div>
         </div>
@@ -1113,7 +1112,7 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs sm:text-sm font-bold text-slate-800">月別曲数</h3>
-            <span id="setlistMonthlyBadge" data-metric="events" class="chart-summary-pill text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700">合計：0曲 / 月平均：0.0曲</span>
+            <span id="setlistMonthlyBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-[3px] bg-pink-50 text-pink-700">合計：0曲 / 月平均：0.0曲</span>
           </div>
           <div class="h-48"><canvas id="chartSetlistMonthly"></canvas></div>
         </div>
@@ -2176,36 +2175,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270101174432"></script>
-  <script src="./js/charts.js?v=20270101174432"></script>
-  <script src="./js/sample-data.js?v=20270101174432"></script>
-  <script src="./js/store.js?v=20270101174432"></script>
-  <script src="./js/parser.js?v=20270101174432"></script>
-  <script src="./js/core.js?v=20270101174432"></script>
-  <script src="./js/tabs/overview.js?v=20270101174432"></script>
-  <script src="./js/tabs/event.js?v=20270101174432"></script>
-  <script src="./js/tabs/music.js?v=20270101174432"></script>
-  <script src="./js/tabs/streaming.js?v=20270101174432"></script>
-  <script src="./js/tabs/singing.js?v=20270101174432"></script>
-  <script src="./js/tabs/release.js?v=20270101174432"></script>
-  <script src="./js/tabs/youtube.js?v=20270101174432"></script>
-  <script src="./js/tabs/archive.js?v=20270101174432"></script>
-  <script src="./js/modals.js?v=20270101174432"></script>
-  <script src="./js/tabs/calendar.js?v=20270101174432"></script>
-  <script src="./js/tabs/explorer.js?v=20270101174432"></script>
-  <script src="./js/wrapped.js?v=20270101174432"></script>
-  <script src="./js/wrapped-workload.js?v=20270101174432"></script>
-  <script src="./js/cal-export.js?v=20270101174432"></script>
-  <script src="./js/cal-export-highlight.js?v=20270101174432"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270101174432"></script>
-  <script src="./js/main.js?v=20270101174432"></script>
-  <script src="./js/stream-series.js?v=20270101174432"></script>
-  <script src="./js/quick-search.js?v=20270101174432"></script>
-  <script src="./js/archive-insights.js?v=20270101174432"></script>
-  <script src="./js/variant-fixer.js?v=20270101174432"></script>
-  <script src="./js/create-entry.js?v=20270101174432"></script>
-  <script src="./js/url-autofill.js?v=20270101174432"></script>
-  <script src="./js/router.js?v=20270101174432"></script>
+  <script src="./js/config.js?v=20270101183259"></script>
+  <script src="./js/charts.js?v=20270101183259"></script>
+  <script src="./js/sample-data.js?v=20270101183259"></script>
+  <script src="./js/store.js?v=20270101183259"></script>
+  <script src="./js/parser.js?v=20270101183259"></script>
+  <script src="./js/core.js?v=20270101183259"></script>
+  <script src="./js/tabs/overview.js?v=20270101183259"></script>
+  <script src="./js/tabs/event.js?v=20270101183259"></script>
+  <script src="./js/tabs/music.js?v=20270101183259"></script>
+  <script src="./js/tabs/streaming.js?v=20270101183259"></script>
+  <script src="./js/tabs/singing.js?v=20270101183259"></script>
+  <script src="./js/tabs/release.js?v=20270101183259"></script>
+  <script src="./js/tabs/youtube.js?v=20270101183259"></script>
+  <script src="./js/tabs/archive.js?v=20270101183259"></script>
+  <script src="./js/modals.js?v=20270101183259"></script>
+  <script src="./js/tabs/calendar.js?v=20270101183259"></script>
+  <script src="./js/tabs/explorer.js?v=20270101183259"></script>
+  <script src="./js/wrapped.js?v=20270101183259"></script>
+  <script src="./js/wrapped-workload.js?v=20270101183259"></script>
+  <script src="./js/cal-export.js?v=20270101183259"></script>
+  <script src="./js/cal-export-highlight.js?v=20270101183259"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270101183259"></script>
+  <script src="./js/main.js?v=20270101183259"></script>
+  <script src="./js/stream-series.js?v=20270101183259"></script>
+  <script src="./js/quick-search.js?v=20270101183259"></script>
+  <script src="./js/archive-insights.js?v=20270101183259"></script>
+  <script src="./js/variant-fixer.js?v=20270101183259"></script>
+  <script src="./js/create-entry.js?v=20270101183259"></script>
+  <script src="./js/url-autofill.js?v=20270101183259"></script>
+  <script src="./js/router.js?v=20270101183259"></script>
   <script>
     (function () {
       try {

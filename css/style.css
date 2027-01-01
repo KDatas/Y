@@ -785,12 +785,12 @@ html.dark .nav-tab-off:hover {
   gap: 2px;
   padding: 2px;
   border-radius: 8px;
-  background-color: #ede9fe;
-  border: 1px solid #ddd6fe;
+  background-color: #f3f1fa;
+  border: 1px solid #e3ddf3;
 }
 html.dark .seg-wrap {
-  background-color: #211a3a;
-  border-color: #322854;
+  background-color: #1a152e;
+  border-color: #2e254d;
 }
 .seg-wrap > button,
 .seg-btn-on,
@@ -804,26 +804,29 @@ html.dark .seg-wrap {
   cursor: pointer;
 }
 .seg-btn-on {
-  background-color: #7c5cc4 !important;
-  color: #ffffff !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+  background-color: #ffffff !important;
+  color: #5b21b6 !important;
+  box-shadow: 0 1px 2px rgba(30, 20, 60, 0.09), 0 0 0 1px rgba(124, 92, 196, 0.24);
 }
 html.dark .seg-btn-on {
-  background-color: #7e22ce !important;
-  color: #ffffff !important;
+  background-color: #2e2352 !important;
+  color: #f3e8ff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(192, 132, 252, 0.34);
 }
 .seg-btn-off {
   background-color: transparent !important;
-  color: #5b21b6 !important;
+  color: #645980 !important;
 }
 .seg-btn-off:hover {
-  background-color: rgba(124, 92, 196, 0.12) !important;
+  background-color: rgba(124, 92, 196, 0.08) !important;
+  color: #4c1d95 !important;
 }
 html.dark .seg-btn-off {
-  color: #d8b4fe !important;
+  color: #a398c4 !important;
 }
 html.dark .seg-btn-off:hover {
-  background-color: rgba(168, 85, 247, 0.16) !important;
+  background-color: rgba(168, 85, 247, 0.13) !important;
+  color: #e9d5ff !important;
 }
 
 .seg-wrap-sm {
@@ -833,12 +836,12 @@ html.dark .seg-btn-off:hover {
   gap: 2px;
   padding: 2px;
   border-radius: 7px;
-  background-color: #ede9fe;
-  border: 1px solid #ddd6fe;
+  background-color: #f3f1fa;
+  border: 1px solid #e3ddf3;
 }
 html.dark .seg-wrap-sm {
-  background-color: #211a3a;
-  border-color: #322854;
+  background-color: #1a152e;
+  border-color: #2e254d;
 }
 .seg-wrap-sm > button,
 .seg-sm-on,
@@ -852,17 +855,18 @@ html.dark .seg-wrap-sm {
   cursor: pointer;
 }
 .seg-sm-on {
-  background-color: #7c5cc4 !important;
-  color: #ffffff !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+  background-color: #ffffff !important;
+  color: #5b21b6 !important;
+  box-shadow: 0 1px 2px rgba(30, 20, 60, 0.08), 0 0 0 1px rgba(124, 92, 196, 0.24);
 }
 html.dark .seg-sm-on {
-  background-color: #7e22ce !important;
-  color: #ffffff !important;
+  background-color: #2e2352 !important;
+  color: #f3e8ff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(192, 132, 252, 0.34);
 }
 .seg-sm-off {
   background-color: transparent !important;
-  color: #5b21b6 !important;
+  color: #645980 !important;
 }
 .seg-sm-off:hover {
   background-color: rgba(124, 92, 196, 0.12) !important;
@@ -2043,12 +2047,20 @@ html.dark .hover\:bg-rose-50\/50:hover {
 .ov-line-stat-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4.5px;
-  padding: 2px 7px;
-  border-radius: 3px;
-  font-size: 10px;
+  gap: 4px;
+  padding: 1px 2px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-size: 10.5px;
   font-weight: 700;
   line-height: 1.35;
+  color: #334155 !important;
+}
+html.dark .ov-line-stat-chip {
+  color: #cbd5e1 !important;
 }
 
 html.dark .border-slate-300 {
@@ -2692,13 +2704,10 @@ html.dark #calExpDisplayOptsMenu input[type="text"] {
 
 /* ヘッダー・上部ハイライト・メインタブバー・各タブ先頭バーの上下余白バランスを均一化 */
 #mainTabNav {
-  margin-top: 7px !important;
-}
-#kpiSection.hidden + #mainTabNav {
-  margin-top: 10px !important;
+  margin-top: 8px !important;
 }
 #mainTabNav ~ section[id^="tab-"] {
-  margin-top: 9px !important;
+  margin-top: 10px !important;
 }
 
 /* 詳細モーダル右下：控えめな小サイズ外部リンクバー（Light / Dark 対応） */
@@ -3299,7 +3308,7 @@ html.dark .design-mode-btn.is-active {
 }
 
 .kpi-hl-wrap {
-  padding-top: 8px !important;
+  padding-top: 10px;
 }
 
 .kpi-hl-bar {
@@ -3506,224 +3515,55 @@ footer button:active:not(:disabled) {
 }
 
 /* =========================================================================
-   視覚デザイン5原則アップデート：近接・対比(70-25-5)・整列・反復・余白ジャンプ率 (v256)
+   デザインの基礎（近接・対比・整列・反復・余白）統合スタイル (v257)
    ========================================================================= */
-
-/* 【2. 対比 ＆ 70-25-5配色比率】デザイン1のセグメント選択は白浮き出しカード型に抑え、主CTA（Result）とグラフ色彩を主役化 */
-html:not([data-design="2"]):not([data-design="3"]) .seg-wrap,
-html:not([data-design="2"]):not([data-design="3"]) .seg-wrap-sm,
-html:not([data-design="2"]):not([data-design="3"]) .design-mode-switch {
-  background-color: #f2f0f8 !important;
-  border-color: #e2ddf0 !important;
-}
-html.dark:not([data-design="2"]):not([data-design="3"]) .seg-wrap,
-html.dark:not([data-design="2"]):not([data-design="3"]) .seg-wrap-sm,
-html.dark:not([data-design="2"]):not([data-design="3"]) .design-mode-switch {
-  background-color: #171327 !important;
-  border-color: #2d254c !important;
-}
-
-html:not([data-design="2"]):not([data-design="3"]) .seg-btn-on,
-html:not([data-design="2"]):not([data-design="3"]) .seg-sm-on,
-html:not([data-design="2"]):not([data-design="3"]) .design-mode-btn.is-active {
-  background-color: #ffffff !important;
-  color: #5521b5 !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(124, 92, 196, 0.25) !important;
-}
-html.dark:not([data-design="2"]):not([data-design="3"]) .seg-btn-on,
-html.dark:not([data-design="2"]):not([data-design="3"]) .seg-sm-on,
-html.dark:not([data-design="2"]):not([data-design="3"]) .design-mode-btn.is-active {
-  background-color: #2b214a !important;
-  color: #f5f3ff !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(167, 139, 250, 0.34) !important;
-}
-
-html:not([data-design="2"]):not([data-design="3"]) .seg-btn-off,
-html:not([data-design="2"]):not([data-design="3"]) .seg-sm-off,
-html:not([data-design="2"]):not([data-design="3"]) .design-mode-btn:not(.is-active) {
-  color: #645985 !important;
-}
-html.dark:not([data-design="2"]):not([data-design="3"]) .seg-btn-off,
-html.dark:not([data-design="2"]):not([data-design="3"]) .seg-sm-off,
-html.dark:not([data-design="2"]):not([data-design="3"]) .design-mode-btn:not(.is-active) {
-  color: #a397c6 !important;
-}
-
-/* 【1. 近接（Proximity）】比較年ピル＋一括プリセット（前年のみ/全年/OFF）を1つの比較コントロール群に統合 */
-.ov-cmp-years-group {
+.ov-cmp-group {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 3px 5px 3px 9px;
-  border-radius: 9px;
+  padding: 3px 6px 3px 9px;
+  border-radius: 8px;
   background-color: #f8f7fc;
-  border: 1px solid #e5e1f2;
+  border: 1px solid #e6e1f4;
 }
-html.dark .ov-cmp-years-group {
-  background-color: #151125;
+html.dark .ov-cmp-group {
+  background-color: #151126;
   border-color: #2b2347;
 }
 .ov-cmp-group-label {
   font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  color: #6e638f;
+  font-weight: 700;
+  color: #6b5b95;
   white-space: nowrap;
   margin-right: 1px;
 }
 html.dark .ov-cmp-group-label {
-  color: #9e92c2;
-}
-.ov-cmp-group-sep {
-  width: 1px;
-  height: 15px;
-  background-color: #ded9ee;
-  margin: 0 1px;
-  flex-shrink: 0;
-}
-html.dark .ov-cmp-group-sep {
-  background-color: #2f274f;
-}
-.ov-cmp-preset-seg {
-  border: none !important;
-  background: transparent !important;
-  padding: 0 !important;
-}
-.ov-cmp-preset-seg > button {
-  padding: 3px 7.5px !important;
-  font-size: 10.5px !important;
+  color: #9f92c7;
 }
 
-/* 比較年ピル＆グラフ右上比較チップのマーカー視認性強化 */
-.ov-year-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9.5px;
-  line-height: 1;
-  flex-shrink: 0;
+/* 左右2列グラフの比較年サマリー行の整列（片側が空でもX軸0ラインがずれない） */
+.ov-line-stats-row {
+  min-height: 18px;
 }
-.ov-chip-dash-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 1.5px;
-  font-size: 9.5px;
-  line-height: 1;
-  letter-spacing: -0.5px;
-  font-weight: 800;
-  flex-shrink: 0;
+.ov-line-stats-row:empty {
+  display: none;
 }
-
-/* 【3. 整列（Alignment）】左端垂直キーラインの統一 ＆ 左右2列グラフのX軸ベースライン完全一致 */
-@media (min-width: 768px) {
-  html:not([data-design="2"]):not([data-design="3"]) #mainTabNav .nav-tabs-bar > button:first-child {
-    padding-left: 2px !important;
-  }
-}
-
-#ovSubPane-monthly > .grid > div,
-#tab-streaming > .grid:first-of-type > div,
-#tab-singing > .grid:first-of-type > div,
-#tab-music > .grid:first-of-type > div,
-#tab-event > .grid:first-of-type > div {
+#ovSubPane-monthly.has-active-cmp-lines .ov-line-stats-row:empty {
   display: flex;
-  flex-direction: column;
+  visibility: hidden;
 }
 
-#ovSubPane-monthly > .grid > div > .h-56,
-#tab-streaming > .grid:first-of-type > div > .h-52,
-#tab-singing > .grid:first-of-type > div > .h-48,
-#tab-music > .grid:first-of-type > div > .h-44,
-#tab-event > .grid:first-of-type > div > .h-48 {
-  margin-top: auto;
-}
-
-/* 【4. 反復（Repetition）】全グラフ共通の集計ピル文法（控えめな共通サーフェス＋指標カラードット＋等幅数字） */
-.chart-summary-pill {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 5.5px;
-  padding: 2.5px 8.5px !important;
-  border-radius: 5px !important;
-  font-size: 10.5px !important;
-  font-weight: 700 !important;
-  line-height: 1.35 !important;
+/* 全グラフ共通フォーマットの控えめな右上集計バッジ（反復） */
+.chart-sum-badge {
+  background-color: #f6f5fb !important;
+  color: #3f365c !important;
+  border: 1px solid #e4dff2 !important;
+  border-radius: 4px !important;
   font-variant-numeric: tabular-nums;
-  background-color: #f7f6fb !important;
-  color: #332c4a !important;
-  border: 1px solid #e4e0f0 !important;
 }
-html.dark .chart-summary-pill {
-  background-color: #1a152e !important;
-  color: #e2ddf2 !important;
+html.dark .chart-sum-badge {
+  background-color: #1b1630 !important;
+  color: #ddd6f3 !important;
   border-color: #312852 !important;
-}
-.chart-summary-pill:empty {
-  display: none !important;
-}
-.chart-summary-pill::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-  background-color: #8b5cf6;
-}
-.chart-summary-pill[data-metric="streams"]::before { background-color: #8b5cf6; }
-.chart-summary-pill[data-metric="hours"]::before   { background-color: #6366f1; }
-.chart-summary-pill[data-metric="singing"]::before { background-color: #f59e0b; }
-.chart-summary-pill[data-metric="events"]::before  { background-color: #f43f5e; }
-.chart-summary-pill[data-metric="full"]::before    { background-color: #a855f7; }
-.chart-summary-pill[data-metric="short"]::before   { background-color: #3b82f6; }
-
-/* 【5. 余白とジャンプ率】上部操作デッキの引き締め ＆ データ可視化エリアとの明確な呼吸余白 ＋ 数字ジャンプ率向上 */
-
-#tab-overview > div:first-child,
-#tab-streaming > div:first-child,
-#tab-singing > div:first-child,
-#tab-explorer > div:first-child {
-  padding-bottom: 9px !important;
-}
-#ovSubPane-monthly,
-#ovSubPane-compare,
-#ovSubPane-history,
-#tab-streaming > .grid:first-of-type,
-#tab-singing > .grid:first-of-type {
-  margin-top: 17px !important;
-}
-
-#kpiStreams,
-#kpiHours,
-#kpiSinging,
-#kpiEvents,
-#kpiFullVideos,
-#kpiShortVideos {
-  font-size: 1.42rem !important;
-  font-weight: 800 !important;
-  line-height: 1.12 !important;
-  letter-spacing: -0.03em !important;
-  font-variant-numeric: tabular-nums;
-}
-@media (min-width: 640px) {
-  #kpiStreams,
-  #kpiHours,
-  #kpiSinging,
-  #kpiEvents,
-  #kpiFullVideos,
-  #kpiShortVideos {
-    font-size: 1.68rem !important;
-  }
-}
-
-#ovSubPane-monthly h3,
-#ovSubPane-compare h3,
-#ovSubPane-history h3,
-#tab-streaming h3,
-#tab-singing h3,
-#tab-event h3,
-#tab-music h3 {
-  font-size: 13.5px !important;
-  font-weight: 800 !important;
-  letter-spacing: -0.015em;
 }
