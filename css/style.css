@@ -4,9 +4,54 @@ body {
   color: #241f36;
 }
 .hero-gradient {
-  background-color: #634b9e;
+  background-color: rgba(255, 255, 255, 0.96);
   background-image: none;
-  border-bottom: 1px solid rgba(46, 31, 84, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 2.5px solid #7c5cc4;
+  border-bottom: 1px solid #e6e1f4;
+  color: #1e1930;
+}
+#reportTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #1e1930;
+}
+#reportTitle::before {
+  content: '';
+  display: inline-block;
+  width: 3.5px;
+  height: 19px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #6d4cc2 0%, #9b7aea 100%);
+  flex-shrink: 0;
+}
+.hdr-ctrl-btn {
+  background-color: #ffffff;
+  color: #2f264a;
+  border: 1px solid #ddd6f0;
+  box-shadow: 0 1px 2px rgba(30, 25, 48, 0.03);
+}
+.hdr-ctrl-btn:hover {
+  background-color: #f6f3fc;
+  border-color: #c4b5fd;
+  color: #4c1d95;
+}
+.hdr-kbd {
+  background-color: #f4f1fb;
+  border: 1px solid #e2dcf5;
+  color: #695c8c;
+}
+.hdr-primary-btn {
+  background-color: #7c5cc4;
+  color: #ffffff;
+  border: 1px solid #6d4db6;
+  box-shadow: 0 1px 2px rgba(109, 40, 217, 0.16);
+}
+.hdr-primary-btn:hover {
+  background-color: #6949b3;
+  border-color: #5b3ca3;
 }
 .custom-scroll {
   -webkit-overflow-scrolling: touch;
@@ -61,9 +106,41 @@ html.dark body {
   color: #e2e8f0;
 }
 html.dark .hero-gradient {
-  background-color: #1e1436;
+  background-color: rgba(16, 14, 28, 0.95);
   background-image: none;
-  border-bottom: 1px solid #322554;
+  border-top-color: #9333ea;
+  border-bottom: 1px solid #282242;
+  color: #f8fafc;
+}
+html.dark #reportTitle {
+  color: #f8fafc;
+}
+html.dark #reportTitle::before {
+  background: linear-gradient(180deg, #a855f7 0%, #c084fc 100%);
+}
+html.dark .hdr-ctrl-btn {
+  background-color: #19152c;
+  color: #e2e8f0;
+  border-color: #322952;
+  box-shadow: none;
+}
+html.dark .hdr-ctrl-btn:hover {
+  background-color: #241e3d;
+  border-color: #4c3d7a;
+  color: #f3e8ff;
+}
+html.dark .hdr-kbd {
+  background-color: #231d3b;
+  border-color: #382e5c;
+  color: #c4b5fd;
+}
+html.dark .hdr-primary-btn {
+  background-color: #7c5cc4;
+  border-color: #8b6cd1;
+  color: #ffffff;
+}
+html.dark .hdr-primary-btn:hover {
+  background-color: #8b6cd1;
 }
 html.dark .custom-scroll::-webkit-scrollbar-track {
   background: #181428;
@@ -3163,15 +3240,15 @@ html.dark #wrPageNumToggleBtn.is-on {
   border-color: #8b5cf6 !important;
 }
 
-/* Web ＆ Result デザイン切替ピル（Design 1 ベース外観）(v249) */
+/* Web ＆ Result デザイン切替ピル（Design 1 クリーンヘッダー対応）(v253) */
 .design-mode-switch {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 2px;
   border-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: #f2effa;
+  border: 1px solid #dfd8f2;
 }
 .design-mode-btn {
   display: inline-flex;
@@ -3182,52 +3259,33 @@ html.dark #wrPageNumToggleBtn.is-on {
   font-size: 11px;
   font-weight: 700;
   line-height: 1.3;
-  color: rgba(255, 255, 255, 0.82);
+  color: #5b4b82;
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 .design-mode-btn:hover {
-  color: #ffffff;
-  background-color: rgba(255, 255, 255, 0.14);
+  color: #3b1d78;
+  background-color: rgba(124, 92, 196, 0.10);
 }
 .design-mode-btn.is-active {
-  color: #4c1d95;
-  background-color: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+  color: #ffffff;
+  background-color: #7c5cc4;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+html.dark .design-mode-switch {
+  background-color: #1c1732;
+  border-color: #322952;
+}
+html.dark .design-mode-btn {
+  color: #c4b5fd;
+}
+html.dark .design-mode-btn:hover {
+  color: #f3e8ff;
+  background-color: rgba(168, 85, 247, 0.15);
 }
 html.dark .design-mode-btn.is-active {
-  color: #f3e8ff;
-  background-color: #6d28d9;
-}
-.wr-design-switch {
-  background-color: #ede9fe;
-  border-color: #ddd6fe;
-}
-.wr-design-switch .design-mode-btn {
-  color: #5b21b6;
-}
-.wr-design-switch .design-mode-btn:hover {
-  background-color: rgba(124, 92, 196, 0.12);
-  color: #4c1d95;
-}
-.wr-design-switch .design-mode-btn.is-active {
-  background-color: #7c5cc4;
   color: #ffffff;
-}
-html.dark .wr-design-switch {
-  background-color: #211a3a;
-  border-color: #322854;
-}
-html.dark .wr-design-switch .design-mode-btn {
-  color: #d8b4fe;
-}
-html.dark .wr-design-switch .design-mode-btn:hover {
-  background-color: rgba(168, 85, 247, 0.16);
-  color: #f3e8ff;
-}
-html.dark .wr-design-switch .design-mode-btn.is-active {
   background-color: #7e22ce;
-  color: #ffffff;
 }

@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270101160932" />
+  <meta name="app-build-version" content="20270101163230" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270101160932';
+    window.__APP_BUILD_VERSION__ = '20270101163230';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -106,32 +106,32 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270101160932" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270101160932" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270101160932" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css?v=20270101163230" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270101163230" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270101163230" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
-  <!-- ヘッダー（グラデーションボタンを廃し、トーンを統一） -->
-  <header class="hero-gradient text-white py-4 px-4 sm:px-6">
-    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+  <!-- ヘッダー（クリーン＆モダンな白／ダークスレート基調＋上部アクセントライン） -->
+  <header class="hero-gradient py-3 px-4 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
       <div class="flex flex-wrap items-center gap-2.5">
         <h1 id="reportTitle" class="text-xl sm:text-2xl font-bold tracking-tight">2026年 Report</h1>
-        <span id="sampleDataNotice" class="hidden px-2 py-0.5 rounded-md bg-white/15 border border-white/25 text-[11px] font-bold text-purple-100">Sample表示中</span>
+        <span id="sampleDataNotice" class="hidden px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200 text-[11px] font-bold text-purple-700">Sample表示中</span>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="quickSearchOpenBtn" onclick="openQuickSearchModal()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer whitespace-nowrap" title="全データを横断検索 (Ctrl+K / /)">
-          <svg class="w-3.5 h-3.5 opacity-90 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+        <button type="button" id="quickSearchOpenBtn" onclick="openQuickSearchModal()" class="hdr-ctrl-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer whitespace-nowrap" title="全データを横断検索 (Ctrl+K / /)">
+          <svg class="w-3.5 h-3.5 opacity-85 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
           <span>検索</span>
-          <kbd id="quickSearchShortcutKbd" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/15 border border-white/20 font-mono text-[10px] font-semibold text-purple-100 leading-none">Ctrl K</kbd>
+          <kbd id="quickSearchShortcutKbd" class="hdr-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold leading-none">Ctrl K</kbd>
         </button>
 
         <div id="yearFilterWrap" class="relative">
-          <button type="button" id="yearFilterBtn" onclick="toggleYearFilterMenu(event)" class="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-md px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-300 transition cursor-pointer whitespace-nowrap" title="対象年を選択（複数年の同時選択可）">
+          <button type="button" id="yearFilterBtn" onclick="toggleYearFilterMenu(event)" class="hdr-ctrl-btn inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-purple-300 transition cursor-pointer whitespace-nowrap" title="対象年を選択（複数年の同時選択可）">
             <span id="yearFilterBtnText">対象：2026年</span>
-            <svg class="w-3.5 h-3.5 opacity-85 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+            <svg class="w-3.5 h-3.5 opacity-75 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
           </button>
           <div id="yearFilterMenu" class="hidden absolute left-0 md:left-auto md:right-0 mt-1.5 w-60 bg-white text-slate-800 border border-purple-200 rounded-xl shadow-2xl z-50 p-2" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-100 text-[10.5px]">
@@ -145,17 +145,17 @@
           </div>
         </div>
 
-        <button type="button" id="wrappedOpenBtn" onclick="openWrappedModal()" class="inline-flex items-center bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer" title="年間サマリー・作業量換算・月間カレンダーを出力">
+        <button type="button" id="wrappedOpenBtn" onclick="openWrappedModal()" class="hdr-primary-btn inline-flex items-center px-3.5 py-1.5 rounded-md text-xs font-bold transition cursor-pointer" title="年間サマリー・作業量換算・月間カレンダーを出力">
           <span>Result</span>
         </button>
 
-        <div id="designSwitchWrap" class="design-mode-switch" role="group" aria-label="デザイン切替" title="Web＆Resultのデザイン切替（1: Classic Line ／ 2: Linear Bento [2-A] ／ 3: Artist Glass [2-B]）">
-          <button type="button" id="designModeBtn-1" onclick="setUiDesignMode('1')" class="design-mode-btn is-active" title="デザイン1：現行 Classic Line"><span class="hidden sm:inline">デザイン </span><span>1</span></button>
-          <button type="button" id="designModeBtn-2" onclick="setUiDesignMode('2')" class="design-mode-btn" title="デザイン2（2-A）：Linear / Vercel シャープ Bento"><span class="hidden sm:inline">2</span><span class="sm:hidden">2</span></button>
-          <button type="button" id="designModeBtn-3" onclick="setUiDesignMode('3')" class="design-mode-btn" title="デザイン3（2-B）：Apple Music / Artist Studio ソフトグラス"><span class="hidden sm:inline">3</span><span class="sm:hidden">3</span></button>
+        <div id="designSwitchWrap" class="design-mode-switch" role="group" aria-label="デザイン切替" title="Web＆Resultのデザイン切替（1: Classic Line ／ 2: Linear IDE ／ 3: Editorial Magazine）">
+          <button type="button" id="designModeBtn-1" onclick="setUiDesignMode('1')" class="design-mode-btn is-active" title="デザイン1：Classic Line"><span class="hidden sm:inline">デザイン </span><span>1</span></button>
+          <button type="button" id="designModeBtn-2" onclick="setUiDesignMode('2')" class="design-mode-btn" title="デザイン2：Linear / Vercel IDE（左サイドバー・ワイド・モノスペース）"><span>2</span></button>
+          <button type="button" id="designModeBtn-3" onclick="setUiDesignMode('3')" class="design-mode-btn" title="デザイン3：Apple Music / Editorial Magazine（フローティングドック・非対称KPI・グラデーション）"><span>3</span></button>
         </div>
 
-        <button type="button" id="themeToggleBtn" onclick="toggleThemeMode()" class="inline-flex items-center justify-center bg-white/15 hover:bg-white/25 border border-white/25 text-white rounded-md transition cursor-pointer shrink-0" title="Darkモードに切替" aria-label="Darkモードに切替">
+        <button type="button" id="themeToggleBtn" onclick="toggleThemeMode()" class="hdr-ctrl-btn inline-flex items-center justify-center rounded-md transition cursor-pointer shrink-0" title="Darkモードに切替" aria-label="Darkモードに切替">
           <svg id="themeIconSun" class="theme-toggle-svg theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           <svg id="themeIconMoon" class="theme-toggle-svg theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
@@ -2148,36 +2148,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270101160932"></script>
-  <script src="./js/charts.js?v=20270101160932"></script>
-  <script src="./js/sample-data.js?v=20270101160932"></script>
-  <script src="./js/store.js?v=20270101160932"></script>
-  <script src="./js/parser.js?v=20270101160932"></script>
-  <script src="./js/core.js?v=20270101160932"></script>
-  <script src="./js/tabs/overview.js?v=20270101160932"></script>
-  <script src="./js/tabs/event.js?v=20270101160932"></script>
-  <script src="./js/tabs/music.js?v=20270101160932"></script>
-  <script src="./js/tabs/streaming.js?v=20270101160932"></script>
-  <script src="./js/tabs/singing.js?v=20270101160932"></script>
-  <script src="./js/tabs/release.js?v=20270101160932"></script>
-  <script src="./js/tabs/youtube.js?v=20270101160932"></script>
-  <script src="./js/tabs/archive.js?v=20270101160932"></script>
-  <script src="./js/modals.js?v=20270101160932"></script>
-  <script src="./js/tabs/calendar.js?v=20270101160932"></script>
-  <script src="./js/tabs/explorer.js?v=20270101160932"></script>
-  <script src="./js/wrapped.js?v=20270101160932"></script>
-  <script src="./js/wrapped-workload.js?v=20270101160932"></script>
-  <script src="./js/cal-export.js?v=20270101160932"></script>
-  <script src="./js/cal-export-highlight.js?v=20270101160932"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270101160932"></script>
-  <script src="./js/main.js?v=20270101160932"></script>
-  <script src="./js/stream-series.js?v=20270101160932"></script>
-  <script src="./js/quick-search.js?v=20270101160932"></script>
-  <script src="./js/archive-insights.js?v=20270101160932"></script>
-  <script src="./js/variant-fixer.js?v=20270101160932"></script>
-  <script src="./js/create-entry.js?v=20270101160932"></script>
-  <script src="./js/url-autofill.js?v=20270101160932"></script>
-  <script src="./js/router.js?v=20270101160932"></script>
+  <script src="./js/config.js?v=20270101163230"></script>
+  <script src="./js/charts.js?v=20270101163230"></script>
+  <script src="./js/sample-data.js?v=20270101163230"></script>
+  <script src="./js/store.js?v=20270101163230"></script>
+  <script src="./js/parser.js?v=20270101163230"></script>
+  <script src="./js/core.js?v=20270101163230"></script>
+  <script src="./js/tabs/overview.js?v=20270101163230"></script>
+  <script src="./js/tabs/event.js?v=20270101163230"></script>
+  <script src="./js/tabs/music.js?v=20270101163230"></script>
+  <script src="./js/tabs/streaming.js?v=20270101163230"></script>
+  <script src="./js/tabs/singing.js?v=20270101163230"></script>
+  <script src="./js/tabs/release.js?v=20270101163230"></script>
+  <script src="./js/tabs/youtube.js?v=20270101163230"></script>
+  <script src="./js/tabs/archive.js?v=20270101163230"></script>
+  <script src="./js/modals.js?v=20270101163230"></script>
+  <script src="./js/tabs/calendar.js?v=20270101163230"></script>
+  <script src="./js/tabs/explorer.js?v=20270101163230"></script>
+  <script src="./js/wrapped.js?v=20270101163230"></script>
+  <script src="./js/wrapped-workload.js?v=20270101163230"></script>
+  <script src="./js/cal-export.js?v=20270101163230"></script>
+  <script src="./js/cal-export-highlight.js?v=20270101163230"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270101163230"></script>
+  <script src="./js/main.js?v=20270101163230"></script>
+  <script src="./js/stream-series.js?v=20270101163230"></script>
+  <script src="./js/quick-search.js?v=20270101163230"></script>
+  <script src="./js/archive-insights.js?v=20270101163230"></script>
+  <script src="./js/variant-fixer.js?v=20270101163230"></script>
+  <script src="./js/create-entry.js?v=20270101163230"></script>
+  <script src="./js/url-autofill.js?v=20270101163230"></script>
+  <script src="./js/router.js?v=20270101163230"></script>
   <script>
     (function () {
       try {

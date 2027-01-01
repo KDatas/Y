@@ -3299,7 +3299,28 @@ function clearAllSetlistTypeOptions() {
     return alpha < 0.99 ? `rgba(${tr}, ${tg}, ${tb}, ${alpha})` : rgbToHexStr(tr, tg, tb);
   }
 
+  function getCurrentChartDesignMode() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      const dm = document.documentElement.getAttribute('data-design');
+      if (dm === '2' || dm === '3') return dm;
+    }
+    return '1';
+  }
+
+  function shiftHexBrightness(hexStr, delta) {
+    const rgba = parseCssColorToRgba(hexStr);
+    if (!rgba) return hexStr;
+    const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
+    const r = delta >= 0 ? clamp(rgba[0] + (255 - rgba[0]) * delta) : clamp(rgba[0] * (1 + delta));
+    const g = delta >= 0 ? clamp(rgba[1] + (255 - rgba[1]) * delta) : clamp(rgba[1] * (1 + delta));
+    const b = delta >= 0 ? clamp(rgba[2] + (255 - rgba[2]) * delta) : clamp(rgba[2] * (1 + delta));
+    return rgbToHexStr(r, g, b);
+  }
+
   function stackedTopCapOnlyRadius(ctx) {
+    const dMode = getCurrentChartDesignMode();
+    if (dMode === '2') return 0;
+    const capR = dMode === '3' ? 6 : 2;
     const ch = ctx && ctx.chart;
     if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return 0;
     const dIdx = ctx.dataIndex;
@@ -3316,14 +3337,57 @@ function clearAllSetlistTypeOptions() {
     if (ctx.datasetIndex !== topDsIdx) return 0;
     const horiz = !!(ch.options && ch.options.indexAxis === 'y');
     return horiz
-      ? { topLeft: 0, bottomLeft: 0, topRight: 2, bottomRight: 2 }
-      : { topLeft: 2, topRight: 2, bottomLeft: 0, bottomRight: 0 };
+      ? { topLeft: 0, bottomLeft: 0, topRight: capR, bottomRight: capR }
+      : { topLeft: capR, topRight: capR, bottomLeft: 0, bottomRight: 0 };
   }
 
   const CRISP_BAR_PIXEL_SNAP_PLUGIN = {
     id: 'yukimiCrispBarPixelSnap',
     beforeDatasetsDraw(chart) {
       if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
+      const dModeDraw = getCurrentChartDesignMode();
+      const area = chart.chartArea;
+      if (area && area.bottom > area.top + 12 && chart.ctx) {
+        const cType = String((chart.config && chart.config.type) || '').toLowerCase();
+        if (cType !== 'doughnut' && cType !== 'pie' && cType !== 'radar') {
+          chart.data.datasets.forEach((ds, dsIdx) => {
+            if (!ds) return;
+            const meta = chart.getDatasetMeta(dsIdx);
+            if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
+            const mType = meta.type || ds.type || cType;
+            if (mType === 'bar') {
+              if (!ds.__v253OrigSolidBg && typeof ds.backgroundColor === 'string') {
+                ds.__v253OrigSolidBg = ds.backgroundColor;
+              }
+              const baseHex = typeof ds.__v253OrigSolidBg === 'string' ? ds.__v253OrigSolidBg : null;
+              if (baseHex) {
+                if (dModeDraw === '3') {
+                  const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                  g.addColorStop(0, shiftHexBrightness(baseHex, 0.18));
+                  g.addColorStop(1, shiftHexBrightness(baseHex, -0.10));
+                  meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = g; });
+                } else {
+                  meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = baseHex; });
+                }
+              }
+            } else if (mType === 'line') {
+              const strokeCol = typeof ds.borderColor === 'string' ? ds.borderColor : null;
+              const rgba = strokeCol ? parseCssColorToRgba(strokeCol) : null;
+              if (dModeDraw === '3' && rgba) {
+                const lg = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+                lg.addColorStop(0, `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, 0.22)`);
+                lg.addColorStop(1, `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, 0.00)`);
+                if (meta.dataset && meta.dataset.options) {
+                  meta.dataset.options.backgroundColor = lg;
+                  meta.dataset.options.tension = 0.36;
+                }
+              } else if (meta.dataset && meta.dataset.options) {
+                meta.dataset.options.tension = dModeDraw === '2' ? 0.06 : 0.25;
+              }
+            }
+          });
+        }
+      }
       const dpr = chart.currentDevicePixelRatio || (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
       const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
 
@@ -3350,9 +3414,12 @@ function clearAllSetlistTypeOptions() {
         });
 
         colBuckets.forEach(bars => {
+          const dModeSnap = getCurrentChartDesignMode();
           const ref = bars[0];
-          const leftPx = Math.round((ref.x - ref.width / 2) * dpr);
-          const widthPx = Math.max(1, Math.round(ref.width * dpr));
+          const widthScale = dModeSnap === '2' ? 0.80 : (dModeSnap === '3' ? 1.04 : 1.0);
+          const effRefW = ref.width * widthScale;
+          const leftPx = Math.round((ref.x - effRefW / 2) * dpr);
+          const widthPx = Math.max(2, Math.round(effRefW * dpr));
           const rightPx = leftPx + widthPx;
           const snappedX = (leftPx + rightPx) / (2 * dpr);
           const snappedW = widthPx / dpr;
@@ -3367,6 +3434,7 @@ function clearAllSetlistTypeOptions() {
           });
 
           nonZero.sort((a, b) => Math.max(b.y, b.base) - Math.max(a.y, a.base));
+          const slitPx = dModeSnap === '2' ? Math.max(1, Math.round(1.15 * dpr)) : 0;
           let prevTopPx = null;
           nonZero.forEach(b => {
             const rawBottom = Math.max(b.y, b.base);
@@ -3375,7 +3443,10 @@ function clearAllSetlistTypeOptions() {
             if (prevTopPx !== null && Math.abs(botPx - prevTopPx) <= 2) {
               botPx = prevTopPx;
             }
-            const topPx = Math.min(botPx - 1, Math.round(rawTop * dpr));
+            let topPx = Math.min(botPx - 1, Math.round(rawTop * dpr));
+            if (slitPx > 0 && prevTopPx !== null && (botPx - topPx) >= slitPx + 2) {
+              botPx = prevTopPx - slitPx;
+            }
             if (b.base >= b.y) {
               b.base = botPx / dpr;
               b.y = topPx / dpr;
@@ -3572,7 +3643,9 @@ function clearAllSetlistTypeOptions() {
             (scales.y && scales.y.stacked)
           );
 
-          if (isBarChart) {
+          const dModeCfg = getCurrentChartDesignMode();
+          const hasLineDs = config.type === 'line' || datasets.some(ds => ds && ds.type === 'line');
+          if (isBarChart || hasLineDs) {
             config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
             if (!config.plugins.some(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id)) {
               config.plugins.push(CRISP_BAR_PIXEL_SNAP_PLUGIN);
@@ -3586,6 +3659,31 @@ function clearAllSetlistTypeOptions() {
               ds.inflateAmount = 0;
               ds.borderSkipped = false;
               ds.borderRadius = stackedTopCapOnlyRadius;
+            });
+          } else if (isBarChart) {
+            const singleR = dModeCfg === '2' ? 0 : (dModeCfg === '3' ? 5 : 2);
+            datasets.forEach(ds => {
+              if (!ds || (ds.type && ds.type !== 'bar')) return;
+              ds.borderRadius = singleR;
+            });
+          }
+
+          if (hasLineDs) {
+            datasets.forEach(ds => {
+              if (!ds || (ds.type !== 'line' && config.type !== 'line')) return;
+              if (dModeCfg === '2') {
+                ds.tension = 0.06;
+                ds.pointStyle = 'rect';
+                ds.fill = false;
+              } else if (dModeCfg === '3') {
+                ds.tension = 0.36;
+                ds.pointStyle = 'circle';
+                ds.fill = 'origin';
+              } else {
+                ds.tension = 0.25;
+                ds.pointStyle = 'circle';
+                ds.fill = false;
+              }
             });
           }
 
