@@ -3162,3 +3162,72 @@ html.dark #wrPageNumToggleBtn.is-on {
   color: #e9d5ff !important;
   border-color: #8b5cf6 !important;
 }
+
+/* Web ＆ Result デザイン切替ピル（Design 1 ベース外観）(v249) */
+.design-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.design-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.82);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+.design-mode-btn:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+.design-mode-btn.is-active {
+  color: #4c1d95;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+}
+html.dark .design-mode-btn.is-active {
+  color: #f3e8ff;
+  background-color: #6d28d9;
+}
+.wr-design-switch {
+  background-color: #ede9fe;
+  border-color: #ddd6fe;
+}
+.wr-design-switch .design-mode-btn {
+  color: #5b21b6;
+}
+.wr-design-switch .design-mode-btn:hover {
+  background-color: rgba(124, 92, 196, 0.12);
+  color: #4c1d95;
+}
+.wr-design-switch .design-mode-btn.is-active {
+  background-color: #7c5cc4;
+  color: #ffffff;
+}
+html.dark .wr-design-switch {
+  background-color: #211a3a;
+  border-color: #322854;
+}
+html.dark .wr-design-switch .design-mode-btn {
+  color: #d8b4fe;
+}
+html.dark .wr-design-switch .design-mode-btn:hover {
+  background-color: rgba(168, 85, 247, 0.16);
+  color: #f3e8ff;
+}
+html.dark .wr-design-switch .design-mode-btn.is-active {
+  background-color: #7e22ce;
+  color: #ffffff;
+}

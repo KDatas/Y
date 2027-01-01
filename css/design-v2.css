@@ -1,0 +1,553 @@
+/* =========================================================================
+   YUKIMI REPORT - DESIGN 2 (2-A: Linear / Vercel Sharp Modern Bento Studio)
+   - html[data-design="2"] 時のみ有効（デザイン1には一切干渉しない完全分離設計）
+   - Light / Dark 両対応・tabular-nums 数値整列・スティッキーグラスバー・Bento階層
+   ========================================================================= */
+
+html[data-design="2"] {
+  --d2-bg-canvas: #f4f5f8;
+  --d2-bg-card: #ffffff;
+  --d2-bg-subtle: #f8f9fb;
+  --d2-bg-muted: #eef0f4;
+  --d2-bg-hover: #f4f5f8;
+  --d2-bg-header: rgba(255, 255, 255, 0.85);
+  --d2-border: rgba(15, 23, 42, 0.085);
+  --d2-border-strong: rgba(15, 23, 42, 0.15);
+  --d2-text-primary: #09090b;
+  --d2-text-secondary: #3f3f46;
+  --d2-text-muted: #71717a;
+  --d2-cta-bg: #18181b;
+  --d2-cta-bg-hover: #27272a;
+  --d2-cta-fg: #ffffff;
+  --d2-focus-ring: rgba(99, 102, 241, 0.38);
+  --d2-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 0 0 1px rgba(15, 23, 42, 0.075);
+  --d2-card-hover-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.07), 0 0 0 1px rgba(15, 23, 42, 0.13);
+  --d2-seg-active-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+html[data-design="2"].dark {
+  --d2-bg-canvas: #09090b;
+  --d2-bg-card: #111216;
+  --d2-bg-subtle: #16171d;
+  --d2-bg-muted: #1b1c23;
+  --d2-bg-hover: #1f2029;
+  --d2-bg-header: rgba(9, 9, 11, 0.82);
+  --d2-border: rgba(255, 255, 255, 0.08);
+  --d2-border-strong: rgba(255, 255, 255, 0.16);
+  --d2-text-primary: #fafafa;
+  --d2-text-secondary: #d4d4d8;
+  --d2-text-muted: #8e8e98;
+  --d2-cta-bg: #fafafa;
+  --d2-cta-bg-hover: #e4e4e7;
+  --d2-cta-fg: #09090b;
+  --d2-focus-ring: rgba(129, 140, 248, 0.45);
+  --d2-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --d2-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -6px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --d2-seg-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+
+/* 1. ベースキャンバス・タイポグラフィ・スクロールバー・フォーカスリング */
+html[data-design="2"] body {
+  background-color: var(--d2-bg-canvas) !important;
+  color: var(--d2-text-primary) !important;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+html[data-design="2"] #kpiSection,
+html[data-design="2"] .font-mono,
+html[data-design="2"] table td,
+html[data-design="2"] #ovStreamsBadge,
+html[data-design="2"] #ovHoursBadge,
+html[data-design="2"] #ovSingingBadge,
+html[data-design="2"] #ovEventsBadge,
+html[data-design="2"] #ovFullBadge,
+html[data-design="2"] #ovShortBadge,
+html[data-design="2"] #streamMonthlySummary,
+html[data-design="2"] #streamHoursSummary {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-design="2"] :focus-visible {
+  outline: 2px solid var(--d2-focus-ring) !important;
+  outline-offset: 1px;
+}
+
+html[data-design="2"] .custom-scroll::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+html[data-design="2"] .custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.32) !important;
+}
+html[data-design="2"] .custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(113, 113, 122, 0.55) !important;
+}
+
+/* 2. Dark / Light 共通ニュートラルZincサーフェス上書き（UI枠から紫の色被りを除去） */
+html[data-design="2"].dark .bg-white,
+html[data-design="2"].dark .bg-white\/80,
+html[data-design="2"].dark .bg-white\/95 {
+  background-color: var(--d2-bg-card) !important;
+}
+html[data-design="2"].dark .bg-slate-50,
+html[data-design="2"].dark .bg-slate-50\/70,
+html[data-design="2"].dark .bg-slate-50\/80,
+html[data-design="2"].dark .bg-slate-50\/90,
+html[data-design="2"].dark .bg-slate-50\/50 {
+  background-color: var(--d2-bg-subtle) !important;
+}
+html[data-design="2"].dark .bg-slate-100 {
+  background-color: var(--d2-bg-muted) !important;
+}
+html[data-design="2"].dark .bg-purple-50,
+html[data-design="2"].dark .bg-purple-50\/30,
+html[data-design="2"].dark .bg-purple-50\/35,
+html[data-design="2"].dark .bg-purple-50\/40,
+html[data-design="2"].dark .bg-purple-50\/50,
+html[data-design="2"].dark .bg-purple-50\/60,
+html[data-design="2"].dark .bg-purple-50\/70,
+html[data-design="2"].dark .bg-purple-50\/80,
+html[data-design="2"].dark .bg-purple-50\/90,
+html[data-design="2"].dark .bg-purple-100,
+html[data-design="2"].dark .bg-purple-100\/70,
+html[data-design="2"].dark .bg-purple-100\/80,
+html[data-design="2"].dark .bg-fuchsia-50,
+html[data-design="2"].dark .bg-indigo-50,
+html[data-design="2"].dark .bg-violet-50 {
+  background-color: var(--d2-bg-muted) !important;
+}
+html[data-design="2"]:not(.dark) .bg-purple-50,
+html[data-design="2"]:not(.dark) .bg-purple-50\/70,
+html[data-design="2"]:not(.dark) .bg-fuchsia-50,
+html[data-design="2"]:not(.dark) .bg-indigo-50,
+html[data-design="2"]:not(.dark) .bg-violet-50 {
+  background-color: var(--d2-bg-muted) !important;
+}
+
+html[data-design="2"] .border-purple-100,
+html[data-design="2"] .border-purple-100\/80,
+html[data-design="2"] .border-purple-200,
+html[data-design="2"] .border-purple-200\/70,
+html[data-design="2"] .border-purple-200\/80,
+html[data-design="2"] .border-purple-300,
+html[data-design="2"] .border-slate-100,
+html[data-design="2"] .border-slate-200,
+html[data-design="2"] .border-slate-200\/80,
+html[data-design="2"] .border-slate-300 {
+  border-color: var(--d2-border) !important;
+}
+
+html[data-design="2"].dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.065) !important;
+}
+html[data-design="2"]:not(.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+html[data-design="2"].dark .text-slate-900,
+html[data-design="2"].dark .text-slate-800 { color: #fafafa !important; }
+html[data-design="2"].dark .text-slate-700 { color: #e4e4e7 !important; }
+html[data-design="2"].dark .text-slate-600 { color: #d4d4d8 !important; }
+html[data-design="2"].dark .text-slate-500 { color: #a1a1aa !important; }
+html[data-design="2"].dark .text-slate-400 { color: #71717a !important; }
+html[data-design="2"].dark .text-purple-950,
+html[data-design="2"].dark .text-purple-900,
+html[data-design="2"].dark .text-purple-800,
+html[data-design="2"].dark .text-purple-700,
+html[data-design="2"].dark .text-indigo-700,
+html[data-design="2"].dark .text-violet-700,
+html[data-design="2"].dark .text-fuchsia-950 {
+  color: #e4e4e7 !important;
+}
+html[data-design="2"]:not(.dark) .text-purple-950,
+html[data-design="2"]:not(.dark) .text-purple-900,
+html[data-design="2"]:not(.dark) .text-purple-800,
+html[data-design="2"]:not(.dark) .text-purple-700,
+html[data-design="2"]:not(.dark) .text-indigo-700,
+html[data-design="2"]:not(.dark) .text-violet-700 {
+  color: #18181b !important;
+}
+
+html[data-design="2"] .bg-purple-700,
+html[data-design="2"] .bg-purple-600 {
+  background-color: var(--d2-cta-bg) !important;
+  color: var(--d2-cta-fg) !important;
+}
+html[data-design="2"] .hover\:bg-purple-800:hover,
+html[data-design="2"] .hover\:bg-purple-700:hover {
+  background-color: var(--d2-cta-bg-hover) !important;
+  color: var(--d2-cta-fg) !important;
+}
+html[data-design="2"] .hover\:bg-purple-50:hover,
+html[data-design="2"] .hover\:bg-purple-50\/40:hover,
+html[data-design="2"] .hover\:bg-purple-100:hover {
+  background-color: var(--d2-bg-hover) !important;
+}
+
+/* 3. すりガラス調スティッキーヘッダー ＆ モダンコントロール群 */
+html[data-design="2"] header.hero-gradient {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: var(--d2-bg-header) !important;
+  background-image: none !important;
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border-bottom: 1px solid var(--d2-border) !important;
+  padding-top: 0.65rem !important;
+  padding-bottom: 0.65rem !important;
+  color: var(--d2-text-primary) !important;
+}
+
+html[data-design="2"] #reportTitle {
+  color: var(--d2-text-primary) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.028em !important;
+  font-size: 1.25rem !important;
+}
+
+html[data-design="2"] #quickSearchOpenBtn,
+html[data-design="2"] #yearFilterBtn,
+html[data-design="2"] #themeToggleBtn {
+  background-color: var(--d2-bg-card) !important;
+  color: var(--d2-text-primary) !important;
+  border: 1px solid var(--d2-border) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+html[data-design="2"] #quickSearchOpenBtn:hover,
+html[data-design="2"] #yearFilterBtn:hover,
+html[data-design="2"] #themeToggleBtn:hover {
+  background-color: var(--d2-bg-muted) !important;
+  border-color: var(--d2-border-strong) !important;
+}
+html[data-design="2"] #quickSearchShortcutKbd {
+  background-color: var(--d2-bg-muted) !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text-muted) !important;
+}
+
+html[data-design="2"] #wrappedOpenBtn {
+  background-color: var(--d2-cta-bg) !important;
+  color: var(--d2-cta-fg) !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+html[data-design="2"] #wrappedOpenBtn:hover {
+  background-color: var(--d2-cta-bg-hover) !important;
+}
+
+html[data-design="2"] .design-mode-switch {
+  background-color: var(--d2-bg-muted) !important;
+  border: 1px solid var(--d2-border) !important;
+  border-radius: 8px !important;
+  padding: 2px !important;
+}
+html[data-design="2"] .design-mode-btn {
+  color: var(--d2-text-muted) !important;
+  border-radius: 6px !important;
+  padding: 3.5px 8.5px !important;
+}
+html[data-design="2"] .design-mode-btn:hover {
+  color: var(--d2-text-primary) !important;
+  background-color: transparent !important;
+}
+html[data-design="2"] .design-mode-btn.is-active {
+  background-color: var(--d2-bg-card) !important;
+  color: var(--d2-text-primary) !important;
+  box-shadow: var(--d2-seg-active-shadow) !important;
+}
+
+/* 4. 上部6連 Mini-Bento KPI カード群 */
+html[data-design="2"] main.max-w-7xl {
+  max-width: 84rem;
+}
+
+html[data-design="2"] #kpiSection {
+  gap: 12px !important;
+  padding-top: 14px !important;
+  padding-bottom: 0 !important;
+}
+
+html[data-design="2"] #kpiSection > div {
+  position: relative;
+  background-color: var(--d2-bg-card);
+  border-radius: 12px;
+  padding: 12px 14px 11px !important;
+  border-bottom: none !important;
+  box-shadow: var(--d2-card-shadow);
+  transition: box-shadow 0.16s ease, transform 0.16s ease;
+}
+html[data-design="2"] #kpiSection > div:hover {
+  box-shadow: var(--d2-card-hover-shadow);
+}
+
+html[data-design="2"] #kpiSection > div > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--d2-text-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+}
+html[data-design="2"] #kpiSection > div > div:first-child::before {
+  content: '';
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+html[data-design="2"] #kpiSection > div:nth-child(1) > div:first-child::before { background-color: #8b5cf6; }
+html[data-design="2"] #kpiSection > div:nth-child(2) > div:first-child::before { background-color: #6366f1; }
+html[data-design="2"] #kpiSection > div:nth-child(3) > div:first-child::before { background-color: #f59e0b; }
+html[data-design="2"] #kpiSection > div:nth-child(4) > div:first-child::before { background-color: #f43f5e; }
+html[data-design="2"] #kpiSection > div:nth-child(5) > div:first-child::before { background-color: #a855f7; }
+html[data-design="2"] #kpiSection > div:nth-child(6) > div:first-child::before { background-color: #3b82f6; }
+
+html[data-design="2"] #kpiStreams,
+html[data-design="2"] #kpiHours,
+html[data-design="2"] #kpiSinging,
+html[data-design="2"] #kpiEvents,
+html[data-design="2"] #kpiFullVideos,
+html[data-design="2"] #kpiShortVideos {
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.18 !important;
+  margin-top: 2px;
+}
+
+/* 5. ピル型メインタブナビゲーションバー */
+html[data-design="2"] #mainTabNav {
+  background-color: var(--d2-bg-card);
+  border-radius: 12px;
+  padding: 4px 6px;
+  border-bottom: none !important;
+  box-shadow: var(--d2-card-shadow);
+}
+html[data-design="2"] .nav-tabs-bar {
+  gap: 2px;
+}
+html[data-design="2"] .nav-tabs-bar > button:not(:last-child)::after {
+  display: none !important;
+}
+html[data-design="2"] .nav-tab-on,
+html[data-design="2"] .nav-tab-off {
+  border-bottom: none !important;
+  border-radius: 8px !important;
+  padding: 6.5px 11px !important;
+  font-weight: 600 !important;
+}
+html[data-design="2"] .nav-tab-on {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 0 0 1px var(--d2-border);
+}
+html[data-design="2"] .nav-tab-off {
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"] .nav-tab-off:hover {
+  color: var(--d2-text-primary) !important;
+  background-color: var(--d2-bg-subtle) !important;
+}
+html[data-design="2"] #kpiToggleBtn {
+  background-color: transparent !important;
+  border-color: var(--d2-border) !important;
+  color: var(--d2-text-muted) !important;
+  border-radius: 7px !important;
+}
+html[data-design="2"] #kpiToggleBtn:hover {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+}
+
+/* 6. Linear / Vercel ニュートラルセグメントボタン・入力欄・フィルタピル */
+html[data-design="2"] .seg-wrap,
+html[data-design="2"] .seg-wrap-sm {
+  background-color: var(--d2-bg-muted) !important;
+  border: 1px solid var(--d2-border) !important;
+  padding: 2.5px !important;
+}
+html[data-design="2"] .seg-wrap { border-radius: 9px !important; }
+html[data-design="2"] .seg-wrap-sm { border-radius: 8px !important; }
+
+html[data-design="2"] .seg-btn-on,
+html[data-design="2"] .seg-sm-on {
+  background-color: var(--d2-bg-card) !important;
+  color: var(--d2-text-primary) !important;
+  box-shadow: var(--d2-seg-active-shadow) !important;
+}
+html[data-design="2"] .seg-btn-on { border-radius: 6.5px !important; }
+html[data-design="2"] .seg-sm-on { border-radius: 5.5px !important; padding: 3.5px 9px !important; }
+
+html[data-design="2"] .seg-btn-off,
+html[data-design="2"] .seg-sm-off {
+  background-color: transparent !important;
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"] .seg-sm-off { padding: 3.5px 9px !important; }
+html[data-design="2"] .seg-btn-off:hover,
+html[data-design="2"] .seg-sm-off:hover {
+  background-color: transparent !important;
+  color: var(--d2-text-primary) !important;
+}
+
+html[data-design="2"] input[type="text"],
+html[data-design="2"] input[type="url"],
+html[data-design="2"] input[type="search"],
+html[data-design="2"] select {
+  border-radius: 8px !important;
+  border-color: var(--d2-border) !important;
+}
+html[data-design="2"].dark main input[type="text"],
+html[data-design="2"].dark main select {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
+}
+
+/* 7. 全9タブ Bento Grid カード構造変換（旧罫線を廃止して独立カード面へ再構成） */
+html[data-design="2"] main .sec-divider-t,
+html[data-design="2"] main .sec-divider-b,
+html[data-design="2"] main .sec-divider-r {
+  border-color: transparent !important;
+}
+
+/* タブ1：年間推移（月別推移 2x3 Bento ／ 年度比較 2x2 Bento ／ 歴代推移 1x2 Bento） */
+html[data-design="2"] #ovSubPane-monthly,
+html[data-design="2"] #ovSubPane-compare,
+html[data-design="2"] #ovSubPane-history,
+html[data-design="2"] #tab-streaming,
+html[data-design="2"] #tab-singing,
+html[data-design="2"] #tab-music,
+html[data-design="2"] #tab-event {
+  gap: 14px;
+}
+
+html[data-design="2"] #ovSubPane-monthly > .grid,
+html[data-design="2"] #ovSubPane-compare > .grid,
+html[data-design="2"] #ovSubPane-history > .grid,
+html[data-design="2"] #tab-streaming > .grid,
+html[data-design="2"] #tab-singing > .grid,
+html[data-design="2"] #tab-event > .grid {
+  gap: 14px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+html[data-design="2"] #ovSubPane-monthly > .grid > div,
+html[data-design="2"] #ovSubPane-compare > .grid > div,
+html[data-design="2"] #ovSubPane-history > .grid > div,
+html[data-design="2"] #tab-streaming > .grid > div,
+html[data-design="2"] #tab-streaming > div.pt-5.sec-divider-t,
+html[data-design="2"] #tab-singing > .grid > div,
+html[data-design="2"] #tab-singing > div.pt-5.sec-divider-t,
+html[data-design="2"] #tab-event > .grid > div,
+html[data-design="2"] #eventTrendSummaryWrap,
+html[data-design="2"] #tab-event > div.pt-5.sec-divider-t,
+html[data-design="2"] #tab-music > .grid:first-child > div:first-child,
+html[data-design="2"] #tab-music > .grid:first-child > div:nth-child(2) > div,
+html[data-design="2"] #tab-music > div.pt-5.sec-divider-t.grid > div,
+html[data-design="2"] #tab-music > div.pt-5.sec-divider-t.space-y-3,
+html[data-design="2"] #tab-explorer > .grid > div,
+html[data-design="2"] #tab-release,
+html[data-design="2"] #tab-youtube,
+html[data-design="2"] #tab-calendar {
+  background-color: var(--d2-bg-card);
+  border-radius: 14px;
+  padding: 16px 18px !important;
+  box-shadow: var(--d2-card-shadow);
+  border: none !important;
+}
+
+html[data-design="2"] #tab-music > .grid:first-child > div:nth-child(2) {
+  padding: 0 !important;
+  border: none !important;
+  gap: 14px !important;
+}
+
+html[data-design="2"] #cmpStatsBar {
+  background-color: var(--d2-bg-subtle);
+  border-radius: 9px;
+  padding: 8px 6px !important;
+  box-shadow: inset 0 0 0 1px var(--d2-border);
+}
+
+/* 8. ギャラリーカード（.mv-gallery-card）＆ データテーブル（.sec-table-wrap） */
+html[data-design="2"] .mv-gallery-card {
+  background-color: var(--d2-bg-subtle);
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--d2-border);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease !important;
+}
+html[data-design="2"] .mv-gallery-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--d2-card-hover-shadow);
+}
+html[data-design="2"] .mv-gallery-card > div:first-child {
+  border-radius: 0 !important;
+}
+html[data-design="2"] .mv-gallery-card > div:last-child {
+  padding: 8px 10px 9px !important;
+}
+
+html[data-design="2"] .sec-table-wrap {
+  background-color: var(--d2-bg-card);
+  border-radius: 10px !important;
+  border: 1px solid var(--d2-border) !important;
+  overflow: hidden;
+}
+html[data-design="2"] .sec-table-wrap thead,
+html[data-design="2"] .detail-modal-table thead {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-muted) !important;
+  border-bottom: 1px solid var(--d2-border) !important;
+}
+html[data-design="2"] .sec-table-wrap th,
+html[data-design="2"] .detail-modal-table th {
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+}
+
+/* 9. モーダル群 ＆ Result 全画面ワークスペースの Design 2 スタイル */
+html[data-design="2"] #detailModal > div,
+html[data-design="2"] #editModal > div,
+html[data-design="2"] #quickSearchModal .qs-modal-panel,
+html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel {
+  background-color: var(--d2-bg-card) !important;
+  border: 1px solid var(--d2-border-strong) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.38) !important;
+}
+
+html[data-design="2"] #wrappedModalPanel {
+  background-color: var(--d2-bg-canvas) !important;
+}
+html[data-design="2"] #wrappedModalPanel > div:first-child,
+html[data-design="2"] #wrAnnualBodyPane > div:first-child,
+html[data-design="2"] #wrPrintSelectBar,
+html[data-design="2"] #wrScheduleBodyPane > div:first-child {
+  background-color: var(--d2-bg-card) !important;
+  border-bottom: 1px solid var(--d2-border) !important;
+}
+html[data-design="2"] #wrAnnualBodyPane > div:last-child,
+html[data-design="2"] #wrScheduleBodyPane > div:last-child {
+  background-color: var(--d2-bg-canvas) !important;
+  background-image: radial-gradient(rgba(113, 113, 122, 0.18) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+html[data-design="2"] #wrappedCanvas,
+html[data-design="2"] #wrappedCategoryCanvas {
+  border-radius: 8px;
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--d2-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-design="2"] *,
+  html[data-design="2"] *::before,
+  html[data-design="2"] *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
