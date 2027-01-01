@@ -1,39 +1,38 @@
 /* =========================================================================
-   YUKIMI REPORT - DESIGN 2 (2-A: Linear / Vercel Sharp Modern Bento Studio)
-   - html[data-design="2"] 時のみ有効（デザイン1には一切干渉しない完全分離設計）
-   - Light / Dark 両対応・tabular-nums 数値整列・スティッキーグラスバー・Bento階層
+   YUKIMI REPORT - DESIGN 2 (2-A: Linear / Vercel Sharp Minimal) (v251)
+   - html[data-design="2"] 時のみ有効（デザイン1・3には一切干渉しない完全分離設計）
+   - 角丸枠の囲いを最小限（テーブル・モーダル・コンパクト操作部品のみ）に抑え、
+     KPI・グラフ・カレンダー・サムネイル一覧の表示領域を100%フルサイズで確保
    ========================================================================= */
 
 html[data-design="2"] {
-  --d2-bg-canvas: #f4f5f8;
-  --d2-bg-card: #ffffff;
-  --d2-bg-subtle: #f8f9fb;
-  --d2-bg-muted: #eef0f4;
-  --d2-bg-hover: #f4f5f8;
-  --d2-bg-header: rgba(255, 255, 255, 0.85);
+  --d2-bg-canvas: #ffffff;
+  --d2-bg-surface: #ffffff;
+  --d2-bg-subtle: #f7f7f8;
+  --d2-bg-muted: #f1f2f4;
+  --d2-bg-hover: #f4f4f6;
+  --d2-bg-header: rgba(255, 255, 255, 0.88);
   --d2-border: rgba(15, 23, 42, 0.085);
-  --d2-border-strong: rgba(15, 23, 42, 0.15);
+  --d2-border-strong: rgba(15, 23, 42, 0.16);
   --d2-text-primary: #09090b;
   --d2-text-secondary: #3f3f46;
   --d2-text-muted: #71717a;
   --d2-cta-bg: #18181b;
   --d2-cta-bg-hover: #27272a;
   --d2-cta-fg: #ffffff;
-  --d2-focus-ring: rgba(99, 102, 241, 0.38);
-  --d2-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 0 0 1px rgba(15, 23, 42, 0.075);
-  --d2-card-hover-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.07), 0 0 0 1px rgba(15, 23, 42, 0.13);
+  --d2-focus-ring: rgba(99, 102, 241, 0.36);
   --d2-seg-active-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
 
 html[data-design="2"].dark {
   --d2-bg-canvas: #09090b;
-  --d2-bg-card: #111216;
-  --d2-bg-subtle: #16171d;
-  --d2-bg-muted: #1b1c23;
-  --d2-bg-hover: #1f2029;
-  --d2-bg-header: rgba(9, 9, 11, 0.82);
-  --d2-border: rgba(255, 255, 255, 0.08);
-  --d2-border-strong: rgba(255, 255, 255, 0.16);
+  --d2-bg-surface: #111216;
+  --d2-bg-subtle: #14151a;
+  --d2-bg-muted: #1b1c22;
+  --d2-bg-hover: #1f2028;
+  --d2-bg-header: rgba(9, 9, 11, 0.86);
+  --d2-border: rgba(255, 255, 255, 0.085);
+  --d2-border-strong: rgba(255, 255, 255, 0.17);
   --d2-text-primary: #fafafa;
   --d2-text-secondary: #d4d4d8;
   --d2-text-muted: #8e8e98;
@@ -41,12 +40,10 @@ html[data-design="2"].dark {
   --d2-cta-bg-hover: #e4e4e7;
   --d2-cta-fg: #09090b;
   --d2-focus-ring: rgba(129, 140, 248, 0.45);
-  --d2-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --d2-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -6px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.16);
   --d2-seg-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.10);
 }
 
-/* 1. ベースキャンバス・タイポグラフィ・スクロールバー・フォーカスリング */
+/* 1. ベースキャンバス・等幅数値タイポグラフィ */
 html[data-design="2"] body {
   background-color: var(--d2-bg-canvas) !important;
   color: var(--d2-text-primary) !important;
@@ -82,11 +79,11 @@ html[data-design="2"] .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(113, 113, 122, 0.55) !important;
 }
 
-/* 2. Dark / Light 共通ニュートラルZincサーフェス上書き（UI枠から紫の色被りを除去） */
+/* 2. 無彩色 Zinc トーン統一（UI装飾から紫の色被りを除去） */
 html[data-design="2"].dark .bg-white,
 html[data-design="2"].dark .bg-white\/80,
 html[data-design="2"].dark .bg-white\/95 {
-  background-color: var(--d2-bg-card) !important;
+  background-color: var(--d2-bg-surface) !important;
 }
 html[data-design="2"].dark .bg-slate-50,
 html[data-design="2"].dark .bg-slate-50\/70,
@@ -136,6 +133,10 @@ html[data-design="2"] .border-slate-300 {
   border-color: var(--d2-border) !important;
 }
 
+html[data-design="2"] .sec-divider-t { border-top: 1px solid var(--d2-border) !important; }
+html[data-design="2"] .sec-divider-b { border-bottom: 1px solid var(--d2-border) !important; }
+html[data-design="2"] .sec-divider-r { border-color: var(--d2-border) !important; }
+
 html[data-design="2"].dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
   border-color: rgba(255, 255, 255, 0.065) !important;
 }
@@ -183,15 +184,15 @@ html[data-design="2"] .hover\:bg-purple-100:hover {
   background-color: var(--d2-bg-hover) !important;
 }
 
-/* 3. すりガラス調スティッキーヘッダー ＆ モダンコントロール群 */
+/* 3. すりガラス調スティッキーヘッダー（コンパクト1行維持） */
 html[data-design="2"] header.hero-gradient {
   position: sticky;
   top: 0;
   z-index: 40;
   background-color: var(--d2-bg-header) !important;
   background-image: none !important;
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
   border-bottom: 1px solid var(--d2-border) !important;
   padding-top: 0.65rem !important;
   padding-bottom: 0.65rem !important;
@@ -202,17 +203,15 @@ html[data-design="2"] #reportTitle {
   color: var(--d2-text-primary) !important;
   font-weight: 800 !important;
   letter-spacing: -0.028em !important;
-  font-size: 1.25rem !important;
 }
 
 html[data-design="2"] #quickSearchOpenBtn,
 html[data-design="2"] #yearFilterBtn,
 html[data-design="2"] #themeToggleBtn {
-  background-color: var(--d2-bg-card) !important;
+  background-color: var(--d2-bg-surface) !important;
   color: var(--d2-text-primary) !important;
   border: 1px solid var(--d2-border) !important;
-  border-radius: 8px !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  border-radius: 6px !important;
 }
 html[data-design="2"] #quickSearchOpenBtn:hover,
 html[data-design="2"] #yearFilterBtn:hover,
@@ -230,8 +229,7 @@ html[data-design="2"] #wrappedOpenBtn {
   background-color: var(--d2-cta-bg) !important;
   color: var(--d2-cta-fg) !important;
   border: 1px solid transparent !important;
-  border-radius: 8px !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  border-radius: 6px !important;
 }
 html[data-design="2"] #wrappedOpenBtn:hover {
   background-color: var(--d2-cta-bg-hover) !important;
@@ -240,46 +238,38 @@ html[data-design="2"] #wrappedOpenBtn:hover {
 html[data-design="2"] .design-mode-switch {
   background-color: var(--d2-bg-muted) !important;
   border: 1px solid var(--d2-border) !important;
-  border-radius: 8px !important;
-  padding: 2px !important;
+  border-radius: 6px !important;
 }
 html[data-design="2"] .design-mode-btn {
   color: var(--d2-text-muted) !important;
-  border-radius: 6px !important;
-  padding: 3.5px 8.5px !important;
+  border-radius: 4px !important;
 }
 html[data-design="2"] .design-mode-btn:hover {
   color: var(--d2-text-primary) !important;
   background-color: transparent !important;
 }
 html[data-design="2"] .design-mode-btn.is-active {
-  background-color: var(--d2-bg-card) !important;
+  background-color: var(--d2-bg-surface) !important;
   color: var(--d2-text-primary) !important;
   box-shadow: var(--d2-seg-active-shadow) !important;
 }
 
-/* 4. 上部6連 Mini-Bento KPI カード群 */
-html[data-design="2"] main.max-w-7xl {
-  max-width: 84rem;
-}
-
+/* 4. 上部6連オープンKPIストリップ（角丸ボックス廃止・横幅100%確保＋縦ヘアライン区分） */
 html[data-design="2"] #kpiSection {
-  gap: 12px !important;
-  padding-top: 14px !important;
-  padding-bottom: 0 !important;
+  border-bottom: 1px solid var(--d2-border);
+  padding-bottom: 12px !important;
 }
 
 html[data-design="2"] #kpiSection > div {
-  position: relative;
-  background-color: var(--d2-bg-card);
-  border-radius: 12px;
-  padding: 12px 14px 11px !important;
   border-bottom: none !important;
-  box-shadow: var(--d2-card-shadow);
-  transition: box-shadow 0.16s ease, transform 0.16s ease;
+  padding-bottom: 2px !important;
 }
-html[data-design="2"] #kpiSection > div:hover {
-  box-shadow: var(--d2-card-hover-shadow);
+
+@media (min-width: 1024px) {
+  html[data-design="2"] #kpiSection > div:not(:last-child) {
+    border-right: 1px solid var(--d2-border);
+    padding-right: 12px;
+  }
 }
 
 html[data-design="2"] #kpiSection > div > div:first-child {
@@ -289,13 +279,12 @@ html[data-design="2"] #kpiSection > div > div:first-child {
   color: var(--d2-text-muted) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.01em;
 }
 html[data-design="2"] #kpiSection > div > div:first-child::before {
   content: '';
-  width: 6.5px;
-  height: 6.5px;
-  border-radius: 9999px;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
   flex-shrink: 0;
 }
 html[data-design="2"] #kpiSection > div:nth-child(1) > div:first-child::before { background-color: #8b5cf6; }
@@ -313,80 +302,59 @@ html[data-design="2"] #kpiFullVideos,
 html[data-design="2"] #kpiShortVideos {
   font-weight: 800 !important;
   letter-spacing: -0.03em !important;
-  line-height: 1.18 !important;
-  margin-top: 2px;
 }
 
-/* 5. ピル型メインタブナビゲーションバー */
+/* 5. シャープ下線型メインタブバー（外枠ボックス廃止・フル幅維持） */
 html[data-design="2"] #mainTabNav {
-  background-color: var(--d2-bg-card);
-  border-radius: 12px;
-  padding: 4px 6px;
-  border-bottom: none !important;
-  box-shadow: var(--d2-card-shadow);
-}
-html[data-design="2"] .nav-tabs-bar {
-  gap: 2px;
+  border-bottom: 1px solid var(--d2-border) !important;
 }
 html[data-design="2"] .nav-tabs-bar > button:not(:last-child)::after {
   display: none !important;
 }
-html[data-design="2"] .nav-tab-on,
-html[data-design="2"] .nav-tab-off {
-  border-bottom: none !important;
-  border-radius: 8px !important;
-  padding: 6.5px 11px !important;
-  font-weight: 600 !important;
-}
 html[data-design="2"] .nav-tab-on {
-  background-color: var(--d2-bg-muted) !important;
   color: var(--d2-text-primary) !important;
-  font-weight: 700 !important;
-  box-shadow: inset 0 0 0 1px var(--d2-border);
+  background-color: transparent !important;
+  border-bottom-color: var(--d2-text-primary) !important;
 }
 html[data-design="2"] .nav-tab-off {
   color: var(--d2-text-muted) !important;
 }
 html[data-design="2"] .nav-tab-off:hover {
   color: var(--d2-text-primary) !important;
-  background-color: var(--d2-bg-subtle) !important;
+  background-color: var(--d2-bg-hover) !important;
 }
 html[data-design="2"] #kpiToggleBtn {
   background-color: transparent !important;
   border-color: var(--d2-border) !important;
   color: var(--d2-text-muted) !important;
-  border-radius: 7px !important;
+  border-radius: 5px !important;
 }
 html[data-design="2"] #kpiToggleBtn:hover {
   background-color: var(--d2-bg-muted) !important;
   color: var(--d2-text-primary) !important;
 }
 
-/* 6. Linear / Vercel ニュートラルセグメントボタン・入力欄・フィルタピル */
+/* 6. コンパクト・ニュートラルセグメントボタン（デザイン1と同一寸法で折り返し防止） */
 html[data-design="2"] .seg-wrap,
 html[data-design="2"] .seg-wrap-sm {
   background-color: var(--d2-bg-muted) !important;
   border: 1px solid var(--d2-border) !important;
-  padding: 2.5px !important;
+  border-radius: 6px !important;
+  padding: 2px !important;
 }
-html[data-design="2"] .seg-wrap { border-radius: 9px !important; }
-html[data-design="2"] .seg-wrap-sm { border-radius: 8px !important; }
-
 html[data-design="2"] .seg-btn-on,
 html[data-design="2"] .seg-sm-on {
-  background-color: var(--d2-bg-card) !important;
+  background-color: var(--d2-bg-surface) !important;
   color: var(--d2-text-primary) !important;
+  border-radius: 4px !important;
   box-shadow: var(--d2-seg-active-shadow) !important;
 }
-html[data-design="2"] .seg-btn-on { border-radius: 6.5px !important; }
-html[data-design="2"] .seg-sm-on { border-radius: 5.5px !important; padding: 3.5px 9px !important; }
-
 html[data-design="2"] .seg-btn-off,
 html[data-design="2"] .seg-sm-off {
   background-color: transparent !important;
   color: var(--d2-text-muted) !important;
+  border-radius: 4px !important;
 }
-html[data-design="2"] .seg-sm-off { padding: 3.5px 9px !important; }
 html[data-design="2"] .seg-btn-off:hover,
 html[data-design="2"] .seg-sm-off:hover {
   background-color: transparent !important;
@@ -397,7 +365,7 @@ html[data-design="2"] input[type="text"],
 html[data-design="2"] input[type="url"],
 html[data-design="2"] input[type="search"],
 html[data-design="2"] select {
-  border-radius: 8px !important;
+  border-radius: 5px !important;
   border-color: var(--d2-border) !important;
 }
 html[data-design="2"].dark main input[type="text"],
@@ -406,97 +374,21 @@ html[data-design="2"].dark main select {
   color: var(--d2-text-primary) !important;
 }
 
-/* 7. 全9タブ Bento Grid カード構造変換（旧罫線を廃止して独立カード面へ再構成） */
-html[data-design="2"] main .sec-divider-t,
-html[data-design="2"] main .sec-divider-b,
-html[data-design="2"] main .sec-divider-r {
-  border-color: transparent !important;
-}
-
-/* タブ1：年間推移（月別推移 2x3 Bento ／ 年度比較 2x2 Bento ／ 歴代推移 1x2 Bento） */
-html[data-design="2"] #ovSubPane-monthly,
-html[data-design="2"] #ovSubPane-compare,
-html[data-design="2"] #ovSubPane-history,
-html[data-design="2"] #tab-streaming,
-html[data-design="2"] #tab-singing,
-html[data-design="2"] #tab-music,
-html[data-design="2"] #tab-event {
-  gap: 14px;
-}
-
-html[data-design="2"] #ovSubPane-monthly > .grid,
-html[data-design="2"] #ovSubPane-compare > .grid,
-html[data-design="2"] #ovSubPane-history > .grid,
-html[data-design="2"] #tab-streaming > .grid,
-html[data-design="2"] #tab-singing > .grid,
-html[data-design="2"] #tab-event > .grid {
-  gap: 14px !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-}
-
-html[data-design="2"] #ovSubPane-monthly > .grid > div,
-html[data-design="2"] #ovSubPane-compare > .grid > div,
-html[data-design="2"] #ovSubPane-history > .grid > div,
-html[data-design="2"] #tab-streaming > .grid > div,
-html[data-design="2"] #tab-streaming > div.pt-5.sec-divider-t,
-html[data-design="2"] #tab-singing > .grid > div,
-html[data-design="2"] #tab-singing > div.pt-5.sec-divider-t,
-html[data-design="2"] #tab-event > .grid > div,
-html[data-design="2"] #eventTrendSummaryWrap,
-html[data-design="2"] #tab-event > div.pt-5.sec-divider-t,
-html[data-design="2"] #tab-music > .grid:first-child > div:first-child,
-html[data-design="2"] #tab-music > .grid:first-child > div:nth-child(2) > div,
-html[data-design="2"] #tab-music > div.pt-5.sec-divider-t.grid > div,
-html[data-design="2"] #tab-music > div.pt-5.sec-divider-t.space-y-3,
-html[data-design="2"] #tab-explorer > .grid > div,
-html[data-design="2"] #tab-release,
-html[data-design="2"] #tab-youtube,
-html[data-design="2"] #tab-calendar {
-  background-color: var(--d2-bg-card);
-  border-radius: 14px;
-  padding: 16px 18px !important;
-  box-shadow: var(--d2-card-shadow);
-  border: none !important;
-}
-
-html[data-design="2"] #tab-music > .grid:first-child > div:nth-child(2) {
-  padding: 0 !important;
-  border: none !important;
-  gap: 14px !important;
-}
-
-html[data-design="2"] #cmpStatsBar {
-  background-color: var(--d2-bg-subtle);
-  border-radius: 9px;
-  padding: 8px 6px !important;
-  box-shadow: inset 0 0 0 1px var(--d2-border);
-}
-
-/* 8. ギャラリーカード（.mv-gallery-card）＆ データテーブル（.sec-table-wrap） */
-html[data-design="2"] .mv-gallery-card {
-  background-color: var(--d2-bg-subtle);
-  border-radius: 10px !important;
-  overflow: hidden;
-  box-shadow: 0 0 0 1px var(--d2-border);
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease !important;
-}
-html[data-design="2"] .mv-gallery-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--d2-card-hover-shadow);
-}
+/* 7. サムネイルギャラリー（外枠カード廃止で画像・タイトル幅100%確保）＆ テーブル */
 html[data-design="2"] .mv-gallery-card > div:first-child {
-  border-radius: 0 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 0 0 1px var(--d2-border);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-html[data-design="2"] .mv-gallery-card > div:last-child {
-  padding: 8px 10px 9px !important;
+html[data-design="2"] .mv-gallery-card:hover > div:first-child {
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--d2-border-strong);
 }
 
 html[data-design="2"] .sec-table-wrap {
-  background-color: var(--d2-bg-card);
-  border-radius: 10px !important;
+  background-color: var(--d2-bg-surface);
+  border-radius: 6px !important;
   border: 1px solid var(--d2-border) !important;
-  overflow: hidden;
 }
 html[data-design="2"] .sec-table-wrap thead,
 html[data-design="2"] .detail-modal-table thead {
@@ -504,43 +396,32 @@ html[data-design="2"] .detail-modal-table thead {
   color: var(--d2-text-muted) !important;
   border-bottom: 1px solid var(--d2-border) !important;
 }
-html[data-design="2"] .sec-table-wrap th,
-html[data-design="2"] .detail-modal-table th {
-  font-weight: 600 !important;
-  letter-spacing: 0.02em;
-}
 
-/* 9. モーダル群 ＆ Result 全画面ワークスペースの Design 2 スタイル */
+/* 8. モーダル ＆ Result 全画面ワークスペース（コンパクトツールバー＆キャンバス最大化） */
 html[data-design="2"] #detailModal > div,
 html[data-design="2"] #editModal > div,
 html[data-design="2"] #quickSearchModal .qs-modal-panel,
 html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel {
-  background-color: var(--d2-bg-card) !important;
+  background-color: var(--d2-bg-surface) !important;
   border: 1px solid var(--d2-border-strong) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.38) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.35) !important;
 }
 
 html[data-design="2"] #wrappedModalPanel {
-  background-color: var(--d2-bg-canvas) !important;
+  background-color: var(--d2-bg-subtle) !important;
 }
 html[data-design="2"] #wrappedModalPanel > div:first-child,
 html[data-design="2"] #wrAnnualBodyPane > div:first-child,
 html[data-design="2"] #wrPrintSelectBar,
 html[data-design="2"] #wrScheduleBodyPane > div:first-child {
-  background-color: var(--d2-bg-card) !important;
+  background-color: var(--d2-bg-surface) !important;
   border-bottom: 1px solid var(--d2-border) !important;
-}
-html[data-design="2"] #wrAnnualBodyPane > div:last-child,
-html[data-design="2"] #wrScheduleBodyPane > div:last-child {
-  background-color: var(--d2-bg-canvas) !important;
-  background-image: radial-gradient(rgba(113, 113, 122, 0.18) 1px, transparent 1px);
-  background-size: 18px 18px;
 }
 html[data-design="2"] #wrappedCanvas,
 html[data-design="2"] #wrappedCategoryCanvas {
-  border-radius: 8px;
-  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--d2-border);
+  border-radius: 2px;
+  box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--d2-border);
 }
 
 @media (prefers-reduced-motion: reduce) {
