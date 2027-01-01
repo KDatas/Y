@@ -727,3 +727,22 @@ html[data-design="2"] #stResetDefaultBtn:not(:disabled):hover {
   background-color: var(--d2-bg-subtle) !important;
   color: var(--d2-text-primary) !important;
 }
+
+/* 8. デザイン2：Result チェックピル・オプションの無彩色トーン統一 (v263) */
+html[data-design="2"] .cal-exp-type-chk-on,
+html[data-design="2"] .cal-exp-batch-btn-on,
+html[data-design="2"] .hl-opt-pill-on,
+html[data-design="2"] .hl-opt-subbtn-open,
+html[data-design="2"] .wr-quiet-opt-btn.is-on {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+  border-color: var(--d2-border-strong) !important;
+}
+html[data-design="2"] .cal-exp-type-chk-off,
+html[data-design="2"] .cal-exp-batch-btn-off,
+html[data-design="2"] .hl-opt-pill-off,
+html[data-design="2"] .hl-opt-subbtn {
+  background-color: var(--d2-bg-surface) !important;
+  color: var(--d2-text-muted) !important;
+  border-color: var(--d2-border) !important;
+}

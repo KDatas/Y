@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v262)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v263)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -374,44 +374,44 @@
     light: {
       pageBg: '#ffffff',
       headerBg: '#ffffff',
-      headerBorder: '#e3e1ee',
-      sectionDivider: '#eceaf4',
+      headerBorder: '#e6e8ef',
+      sectionDivider: '#eceef3',
       headerBrandBar: '#7c5cc4',
       headerFg: '#1e293b',
       headerSub: '#64748b',
       gridStrongLine: '#e2e8f0',
-      colDivider: '#eceaf4',
-      rowLine: '#f1f0f7',
+      colDivider: '#eceef3',
+      rowLine: '#f2f4f8',
       textMain: '#0f172a',
-      textUnit: '#475569',
+      textUnit: '#64748b',
       textMuted: '#64748b',
-      textTime: '#7c3aed',
-      pillBg: '#f3effd',
-      pillFg: '#6d28d9',
-      panelTint: '#faf8ff'
+      textTime: '#6d28d9',
+      pillBg: '#f4f2fb',
+      pillFg: '#5b21b6',
+      panelTint: '#f9fafc'
     },
     dark: {
       pageBg: '#11131f',
       headerBg: '#11131f',
-      headerBorder: '#2a2444',
-      sectionDivider: '#241f3b',
+      headerBorder: '#232536',
+      sectionDivider: '#1f2130',
       headerBrandBar: '#a855f7',
       headerFg: '#f8fafc',
       headerSub: '#94a3b8',
-      gridStrongLine: '#2e274a',
-      colDivider: '#241f3b',
-      rowLine: '#1d1931',
+      gridStrongLine: '#26293d',
+      colDivider: '#1f2130',
+      rowLine: '#191b28',
       textMain: '#f8fafc',
-      textUnit: '#cbd5e1',
+      textUnit: '#94a3b8',
       textMuted: '#94a3b8',
       textTime: '#c4b5fd',
-      pillBg: 'rgba(139, 92, 246, 0.20)',
-      pillFg: '#d8b4fe',
-      panelTint: '#171429'
+      pillBg: 'rgba(139, 92, 246, 0.16)',
+      pillFg: '#ddd6fe',
+      panelTint: '#151726'
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v262)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v263)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -765,12 +765,12 @@
     ctx.save();
     const blobs = isDark
       ? [
-          { cx: widthPt * 0.12, cy: 0, r: widthPt * 0.42, rgba: 'rgba(139, 92, 246, 0.16)' },
-          { cx: widthPt * 0.88, cy: 0, r: widthPt * 0.36, rgba: 'rgba(236, 72, 153, 0.11)' }
+          { cx: widthPt * 0.12, cy: 0, r: widthPt * 0.42, rgba: 'rgba(139, 92, 246, 0.08)' },
+          { cx: widthPt * 0.88, cy: 0, r: widthPt * 0.36, rgba: 'rgba(192, 132, 252, 0.05)' }
         ]
       : [
-          { cx: widthPt * 0.12, cy: 0, r: widthPt * 0.42, rgba: 'rgba(167, 139, 250, 0.14)' },
-          { cx: widthPt * 0.88, cy: 0, r: widthPt * 0.36, rgba: 'rgba(244, 114, 182, 0.10)' }
+          { cx: widthPt * 0.12, cy: 0, r: widthPt * 0.42, rgba: 'rgba(167, 139, 250, 0.065)' },
+          { cx: widthPt * 0.88, cy: 0, r: widthPt * 0.36, rgba: 'rgba(216, 180, 254, 0.045)' }
         ];
     blobs.forEach(b => {
       const grad = ctx.createRadialGradient(b.cx, b.cy, 0, b.cx, b.cy, b.r);
@@ -930,8 +930,8 @@
     if (rankNum === 1) {
       if (d3) {
         const rg = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-        rg.addColorStop(0, '#7c3aed');
-        rg.addColorStop(1, '#ec4899');
+        rg.addColorStop(0, '#6d28d9');
+        rg.addColorStop(1, '#9333ea');
         bgFill = rg;
       } else {
         bgFill = isDark ? '#eab308' : '#e6b400';
@@ -1000,7 +1000,7 @@
     const numFont = resolveDesignNumberFont();
     let rightCursorX = x + w;
     if (rightPillText) {
-      ctx.font = `700 6.5px ${numFont}`;
+      ctx.font = `600 6.5px ${numFont}`;
       if (isDesignMode2()) {
         // デザイン2：四角い背景・枠囲いを完全に廃止し、右寄せのシャープなタイポグラフィのみで表示
         const tw = Math.ceil(ctx.measureText(rightPillText).width);
@@ -1102,7 +1102,7 @@
       ctx.strokeStyle = rg;
       ctx.lineWidth = 0.9;
     } else {
-      ctx.strokeStyle = isDark ? '#272142' : '#e4e0f0';
+      ctx.strokeStyle = isDark ? '#232536' : '#eceef3';
       ctx.lineWidth = 0.75;
     }
     ctx.beginPath();
@@ -2220,18 +2220,18 @@
         ctx.restore();
       }
 
-      // 1行目：KPI項目ラベル
-      ctx.font = (isD2 || isD3) ? '700 6.5px "Inter", "Noto Sans JP", sans-serif' : '700 6.7px "Inter", "Noto Sans JP", sans-serif';
+      // 1行目：KPI項目ラベル（太さを600に抑え、デザイン1では6色下線が映える落ち着いたスレート文字色に調整）
+      ctx.font = '600 6.6px "Inter", "Noto Sans JP", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       let badgeOccupiedW = 0;
       if (k.topBadge) {
         ctx.save();
-        ctx.font = `700 6.0px ${numFont}`;
+        ctx.font = `600 6.0px ${numFont}`;
         const bw = Math.ceil(ctx.measureText(k.topBadge).width) + 7.4;
         const bx = cx + itemW - bw;
         roundRectPath(ctx, bx, y + 4.1, bw, 10.0, isD2 ? 1.2 : 2.4);
-        ctx.fillStyle = (isD2 || isD3) ? pal.pillBg : hexToRgbaSafe(itemColor, isDark ? 0.22 : 0.14);
+        ctx.fillStyle = (isD2 || isD3) ? pal.pillBg : hexToRgbaSafe(itemColor, isDark ? 0.18 : 0.10);
         ctx.fill();
         ctx.fillStyle = (isD2 || isD3) ? pal.pillFg : (isDark ? '#fde68a' : itemColor);
         ctx.textAlign = 'center';
@@ -2250,24 +2250,24 @@
         ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW - 6.8), cx + 6.4, y + 9.3);
       } else if (isD3) {
         ctx.beginPath();
-        ctx.arc(cx + 2.4, y + 9.2, 2.2, 0, Math.PI * 2);
+        ctx.arc(cx + 2.3, y + 9.2, 2.0, 0, Math.PI * 2);
         ctx.fillStyle = itemColor;
         ctx.fill();
-        ctx.fillStyle = isHeroKpiD3 ? itemColor : (isDark ? '#ddd6f3' : '#4c3f70');
-        ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW - 7.0), cx + 6.8, y + 9.3);
+        ctx.fillStyle = isDark ? '#cbc3e6' : '#524675';
+        ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW - 6.8), cx + 6.6, y + 9.3);
       } else {
-        ctx.fillStyle = itemColor;
+        ctx.fillStyle = isDark ? '#cbd5e1' : '#475569';
         ctx.fillText(truncText(ctx, k.label, maxInnerW - badgeOccupiedW), cx, y + 9.2);
       }
 
-      // 2行目：大数字（Design 2＝JetBrains Mono、Design 3＝主役指標 19.4pt Italic 強調）
+      // 2行目：大数字（単位を500に軽量化し、Design 3も斜体・派手なグラデを廃してソリッド文字で端正に強調）
       const parts = Array.isArray(k.parts) && k.parts.length
         ? k.parts
         : [{ num: String(k.num !== undefined ? k.num : (k.value || '')), unit: String(k.unit || '') }];
 
-      let numPt = isHeroKpiD3 ? 19.4 : (isD3 ? 15.6 : (isD2 ? 16.2 : 16.8));
-      let unitPt = isHeroKpiD3 ? 7.2 : 6.8;
-      const numStylePrefix = isHeroKpiD3 ? 'italic 800' : '800';
+      let numPt = isHeroKpiD3 ? 19.0 : (isD3 ? 15.6 : (isD2 ? 16.2 : 16.8));
+      let unitPt = isHeroKpiD3 ? 7.0 : 6.7;
+      const numStylePrefix = isD2 || isD3 ? '800' : '700';
       const measureParts = (np, up) => {
         let tot = 0;
         parts.forEach((pt, pi) => {
@@ -2276,8 +2276,8 @@
             tot += ctx.measureText(pt.num).width;
           }
           if (pt.unit) {
-            if (pt.num) tot += isHeroKpiD3 ? 3.2 : 2.6;
-            ctx.font = `700 ${up}px "Inter", "Noto Sans JP", sans-serif`;
+            if (pt.num) tot += isHeroKpiD3 ? 3.0 : 2.5;
+            ctx.font = `500 ${up}px "Inter", "Noto Sans JP", sans-serif`;
             tot += ctx.measureText(pt.unit).width;
           }
           if (pi < parts.length - 1) tot += 3.0;
@@ -2291,27 +2291,20 @@
         unitPt = Math.round(unitPt * sc * 10) / 10;
       }
 
-      const baseLineY = isHeroKpiD3 ? (y + 30.0) : (y + 29.0);
+      const baseLineY = isHeroKpiD3 ? (y + 29.6) : (y + 29.0);
       ctx.textBaseline = 'alphabetic';
       let curX = cx;
       parts.forEach((pt, pi) => {
         if (pt.num) {
           ctx.font = `${numStylePrefix} ${numPt}px ${numFont}`;
-          if (isHeroKpiD3) {
-            const ng = ctx.createLinearGradient(curX, y + 12, curX + 64, baseLineY);
-            ng.addColorStop(0, isDark ? '#ffffff' : '#2e1065');
-            ng.addColorStop(1, isDark ? '#f472b6' : '#9333ea');
-            ctx.fillStyle = ng;
-          } else {
-            ctx.fillStyle = (isD2 || isD3) ? pal.textMain : (isDark ? '#f8fafc' : '#20162e');
-          }
+          ctx.fillStyle = (isD2 || isD3) ? pal.textMain : (isDark ? '#f8fafc' : '#0f172a');
           ctx.fillText(pt.num, curX, baseLineY);
           curX += ctx.measureText(pt.num).width;
         }
         if (pt.unit) {
-          if (pt.num) curX += isHeroKpiD3 ? 3.2 : 2.6;
-          ctx.font = `700 ${unitPt}px "Inter", "Noto Sans JP", sans-serif`;
-          ctx.fillStyle = (isD2 || isD3) ? pal.textUnit : (isDark ? '#cbd5e1' : '#7c8494');
+          if (pt.num) curX += isHeroKpiD3 ? 3.0 : 2.5;
+          ctx.font = `500 ${unitPt}px "Inter", "Noto Sans JP", sans-serif`;
+          ctx.fillStyle = (isD2 || isD3) ? pal.textUnit : (isDark ? '#94a3b8' : '#64748b');
           ctx.fillText(pt.unit, curX, baseLineY - 0.3);
           curX += ctx.measureText(pt.unit).width;
         }
@@ -2335,8 +2328,8 @@
         ctx.fill();
       } else if (isHeroKpiD3) {
         const bg = ctx.createLinearGradient(cx, barY, cx + itemW * 0.85, barY);
-        bg.addColorStop(0, itemColor);
-        bg.addColorStop(1, 'rgba(236, 72, 153, 0.08)');
+        bg.addColorStop(0, hexToRgbaSafe(itemColor, isDark ? 0.65 : 0.55));
+        bg.addColorStop(1, hexToRgbaSafe(itemColor, 0.04));
         roundRectPath(ctx, cx, barY + 0.3, itemW * 0.92, 1.5, 0.75);
         ctx.fillStyle = bg;
         ctx.fill();
@@ -2795,7 +2788,7 @@
         } else if (dModeRank === '3') {
           const rg = ctx.createLinearGradient(barLeftX, barY, barLeftX + fillW, barY);
           rg.addColorStop(0, baseCol);
-          rg.addColorStop(1, '#ec4899');
+          rg.addColorStop(1, adjustCanvasHexBrightness(baseCol, 0.16));
           roundRectPath(ctx, barLeftX, barY, fillW, barH, barH / 2);
           ctx.fillStyle = rg;
           ctx.fill();
@@ -3464,21 +3457,19 @@
       ctx.textBaseline = 'middle';
 
       if (parsed.magLead) {
-        const leadFp = Math.round(18.6 * sc * 100) / 100;
-        ctx.font = `italic 800 ${leadFp}px ${magFont}`;
+        const leadFp = Math.round(17.6 * sc * 100) / 100;
+        ctx.font = `800 ${leadFp}px ${magFont}`;
         const leadW = ctx.measureText(parsed.magLead).width;
         const lg = ctx.createLinearGradient(cursorX, midY - 8 * sc, cursorX + leadW, midY + 8 * sc);
         if (effDarkInk) {
           lg.addColorStop(0, '#ffffff');
-          lg.addColorStop(0.55, '#d8b4fe');
-          lg.addColorStop(1, '#f472b6');
+          lg.addColorStop(1, '#c4b5fd');
         } else {
-          lg.addColorStop(0, '#2e1065');
-          lg.addColorStop(0.55, '#7c3aed');
-          lg.addColorStop(1, '#db2777');
+          lg.addColorStop(0, '#1e1638');
+          lg.addColorStop(1, '#6d28d9');
         }
         ctx.fillStyle = lg;
-        drawTxt(parsed.magLead, cursorX, midY + 0.4 * sc);
+        drawTxt(parsed.magLead, cursorX, midY + 0.3 * sc);
         cursorX += leadW + 7.5 * sc;
 
         if (parsed.magSubRange) {
@@ -3640,13 +3631,13 @@
         // デザイン3：左端の縦グラデーションリボン ＋ 上部オーロラウォッシュ帯 ＋ 大型イタリック年号
         const hg = ctx.createLinearGradient(0, 0, widthPt, 0);
         if (isDark) {
-          hg.addColorStop(0, 'rgba(139, 92, 246, 0.22)');
-          hg.addColorStop(0.45, 'rgba(236, 72, 153, 0.12)');
-          hg.addColorStop(1, 'rgba(15, 11, 29, 0.40)');
+          hg.addColorStop(0, 'rgba(139, 92, 246, 0.10)');
+          hg.addColorStop(0.5, 'rgba(168, 85, 247, 0.04)');
+          hg.addColorStop(1, 'rgba(15, 11, 29, 0.20)');
         } else {
-          hg.addColorStop(0, 'rgba(139, 92, 246, 0.13)');
-          hg.addColorStop(0.45, 'rgba(244, 114, 182, 0.08)');
-          hg.addColorStop(1, 'rgba(255, 255, 255, 0.50)');
+          hg.addColorStop(0, 'rgba(139, 92, 246, 0.06)');
+          hg.addColorStop(0.5, 'rgba(196, 181, 253, 0.025)');
+          hg.addColorStop(1, 'rgba(255, 255, 255, 0.40)');
         }
         ctx.fillStyle = hg;
         ctx.fillRect(0, 0, widthPt, headerHPt);
@@ -4997,7 +4988,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v262)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v263)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -5466,7 +5457,7 @@
     };
 
     setHid('wrSumSheetTabsWrap', !onSummary);
-    setHid('wrPrintSelectBar', !onSummary);
+    setHid('wrPrintSelectBar', !onSummary || !state.batchMenuOpen);
     setHid('wrSumRatioWrap', !useCatCv);
     setHid('wrSumImgFitWrap', !useCatCv);
     setHid('wrLegacyLayoutWrap', useCatCv);
@@ -5494,11 +5485,25 @@
 
     const ratioLbl = state.ratio === 'a4' ? 'A4横' : '16:9';
     const batchCnt = state.batchSheets.size;
+    const avgBtn = domEl('wrAvgToggleBtn');
+    if (avgBtn) {
+      const avgOn = isCurrentShowAvg();
+      avgBtn.className = `wr-quiet-opt-btn px-2.5 py-1 rounded-[5px] text-[11px] font-semibold cursor-pointer whitespace-nowrap${avgOn ? ' is-on' : ''}${onSummary && state.activeSheet !== 'overview' ? ' hidden' : ''}`;
+    }
     const pageBtn = domEl('wrPageNumToggleBtn');
     if (pageBtn) {
       pageBtn.textContent = state.showPageNum ? 'ページ数：ON' : 'ページ数：OFF';
       pageBtn.classList.toggle('is-on', !!state.showPageNum);
     }
+    const batchToggleBtn = domEl('wrBatchSelectToggleBtn');
+    if (batchToggleBtn) {
+      batchToggleBtn.classList.toggle('is-on', !!state.batchMenuOpen);
+      batchToggleBtn.setAttribute('aria-expanded', state.batchMenuOpen ? 'true' : 'false');
+    }
+    const batchCntEl = domEl('wrBatchSelectCountText');
+    if (batchCntEl) batchCntEl.textContent = `${batchCnt}/${SHEET_DEFS.length}`;
+    const batchChevEl = domEl('wrBatchSelectChevron');
+    if (batchChevEl) batchChevEl.textContent = state.batchMenuOpen ? '▴' : '▾';
 
     if (domEl('wrBatchZipBtnText')) domEl('wrBatchZipBtnText').textContent = `PNG(ZIP·${batchCnt})`;
     if (domEl('wrSinglePdfBtnText')) domEl('wrSinglePdfBtnText').textContent = useCatCv ? `PDF(1枚·${ratioLbl})` : 'PDF(1枚)';
@@ -5788,6 +5793,11 @@
       runWithNormalizedLinkedStreamCounts(_origRenderFns.onWrappedEndMonthChange, window, []);
     }
   }
+
+  window.toggleWrappedBatchSelectBar = function (forceOpen) {
+    state.batchMenuOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.batchMenuOpen;
+    syncAnnualToolbarUI();
+  };
 
   window.toggleWrappedPageNumber = function () {
     state.showPageNum = !state.showPageNum;
@@ -6132,11 +6142,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v262AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v263AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v262AnnualHooked = true;
+      wrapped.__v263AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -6207,12 +6217,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v262LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v263LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v262LinkCountNormHooked = true;
+      wrappedFn.__v263LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -6230,12 +6240,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v262LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v263LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v262LinkRawUnmasked = true;
+      wrappedRawFn.__v263LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -6294,7 +6304,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v262)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v263)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -6859,7 +6869,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v262)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v263)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -6870,7 +6880,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v262)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v263)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -7588,7 +7598,7 @@
 
         if (isDesignMode3()) {
           const washG = ctx.createLinearGradient(0, y0, wPt * 0.48, y0);
-          washG.addColorStop(0, isDark ? 'rgba(139, 92, 246, 0.20)' : 'rgba(139, 92, 246, 0.12)');
+          washG.addColorStop(0, isDark ? 'rgba(139, 92, 246, 0.09)' : 'rgba(139, 92, 246, 0.055)');
           washG.addColorStop(1, 'rgba(139, 92, 246, 0.00)');
           ctx.fillStyle = washG;
           if (origProtoFillRect) origProtoFillRect.call(ctx, 0, y0, wPt * 0.48, hPt);
@@ -7686,7 +7696,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v262)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v263)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -9180,7 +9190,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v262TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v263TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -9196,10 +9206,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v262TruncTracked = true;
+        wrappedShTrunc.__v263TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v262RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v263RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -9218,7 +9228,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v262RectTracked = true;
+        wrappedSharpRect.__v263RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -10122,7 +10132,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v262CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v263CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -10654,10 +10664,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v262CalHdrHooked = true;
+      proto.__v263CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v262CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v263CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -10706,7 +10716,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v262CalExportHooked = true;
+      cProto.__v263CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -10759,8 +10769,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v262PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v262PhraseObserved = true;
+      if (prevEl && !prevEl.__v263PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v263PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -10776,8 +10786,8 @@
       }
 
       const pgChk = domEl('calExpOptPageNum');
-      if (pgChk && !pgChk.__v262InitDone) {
-        pgChk.__v262InitDone = true;
+      if (pgChk && !pgChk.__v263InitDone) {
+        pgChk.__v263InitDone = true;
         try {
           const savedCal = localStorage.getItem(CAL_PAGENUM_STORAGE_KEY);
           const initFlag = (savedCal === '1' || savedCal === '0') ? (savedCal === '1') : !!state.showPageNum;
@@ -10802,8 +10812,8 @@
       };
 
       const pagesWrap = domEl('calExpPagesListWrap') || domEl('calExpImagePreviewWrap');
-      if (pagesWrap && !pagesWrap.__v262PagesObserved && typeof MutationObserver === 'function') {
-        pagesWrap.__v262PagesObserved = true;
+      if (pagesWrap && !pagesWrap.__v263PagesObserved && typeof MutationObserver === 'function') {
+        pagesWrap.__v263PagesObserved = true;
         const pagesObs = new MutationObserver(() => {
           schedulePreviewCalPageNumbersSync();
         });
@@ -10830,7 +10840,7 @@
         schedulePreviewCalPageNumbersSync();
       };
 
-      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v262PageNumReset) {
+      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v263PageNumReset) {
         const origResetPrefs = window.resetCalExportPreferences;
         const wrappedResetPrefs = function () {
           state.showPageNum = false;
@@ -10843,12 +10853,12 @@
           schedulePreviewCalPageNumbersSync();
           return res;
         };
-        wrappedResetPrefs.__v262PageNumReset = true;
+        wrappedResetPrefs.__v263PageNumReset = true;
         window.resetCalExportPreferences = wrappedResetPrefs;
       }
 
       ['downloadCalExportPdf', 'downloadCalExportPng', 'downloadCalExportJpg', 'copyCalExportImage'].forEach(expFnName => {
-        if (typeof window[expFnName] === 'function' && !window[expFnName].__v262BatchPageTracked) {
+        if (typeof window[expFnName] === 'function' && !window[expFnName].__v263BatchPageTracked) {
           const origExp = window[expFnName];
           const wrappedExp = async function () {
             const liveTotal = syncAllPreviewCalCanvasesPageNumbers();
@@ -10863,14 +10873,14 @@
               _calBatchExportSeq = 0;
             }
           };
-          wrappedExp.__v262BatchPageTracked = true;
+          wrappedExp.__v263BatchPageTracked = true;
           window[expFnName] = wrappedExp;
         }
       });
 
       schedulePreviewCalPageNumbersSync();
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v262PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v263PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -10888,13 +10898,13 @@
             }
           }
         };
-        wrappedCopyPhrase.__v262PhraseSynced = true;
+        wrappedCopyPhrase.__v263PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v262)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v263)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -11017,10 +11027,8 @@
         ? (dk ? '#a1a1aa' : '#71717a')
         : (mode === '3' ? (dk ? '#a59cc4' : '#70658e') : (dk ? '#94a3b8' : '#64748b'));
       const gridCol = mode === '2'
-        ? (dk ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.085)')
-        : (mode === '3'
-            ? (dk ? 'rgba(196, 181, 253, 0.085)' : 'rgba(139, 92, 246, 0.085)')
-            : (dk ? 'rgba(139, 92, 246, 0.13)' : 'rgba(196, 181, 253, 0.28)'));
+        ? (dk ? 'rgba(255, 255, 255, 0.075)' : 'rgba(15, 23, 42, 0.075)')
+        : (dk ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)');
       const dashArr = mode === '2' ? [3, 3] : [];
 
       if (Chart.defaults) {
@@ -11102,14 +11110,14 @@
       }
     };
 
-    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v262DesignThemeHooked) {
+    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v263DesignThemeHooked) {
       const origToggleThemeD2 = window.toggleThemeMode;
       const wrappedToggleThemeD2 = function () {
         const res = origToggleThemeD2.apply(this, arguments);
         try { syncChartJsAxesForDesignMode(); } catch (e) {}
         return res;
       };
-      wrappedToggleThemeD2.__v262DesignThemeHooked = true;
+      wrappedToggleThemeD2.__v263DesignThemeHooked = true;
       window.toggleThemeMode = wrappedToggleThemeD2;
     }
 
@@ -11209,39 +11217,39 @@
 
     function installSidebarAndKpiHighlightEnhancements() {
       const sec = domEl('kpiSection');
-      if (sec && !sec.__v262KpiObserved && typeof MutationObserver === 'function') {
-        sec.__v262KpiObserved = true;
+      if (sec && !sec.__v263KpiObserved && typeof MutationObserver === 'function') {
+        sec.__v263KpiObserved = true;
         const obs = new MutationObserver(() => {
           syncKpiToggleButtonsState();
         });
         obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
       }
 
-      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v262KpiHooked) {
+      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v263KpiHooked) {
         const origToggleKpi = window.toggleKpiSection;
         const wrappedToggleKpi = function () {
           const res = origToggleKpi.apply(this, arguments);
           syncKpiToggleButtonsState();
           return res;
         };
-        wrappedToggleKpi.__v262KpiHooked = true;
+        wrappedToggleKpi.__v263KpiHooked = true;
         window.toggleKpiSection = wrappedToggleKpi;
       }
 
-      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v262TempTodayHooked) {
+      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v263TempTodayHooked) {
         const origGoToday = window.autoCalGoToToday;
         const wrappedGoToday = function () {
           const res = origGoToday.apply(this, arguments);
           triggerCalendarTodayJumpAndTempFlash();
           return res;
         };
-        wrappedGoToday.__v262TempTodayHooked = true;
+        wrappedGoToday.__v263TempTodayHooked = true;
         window.autoCalGoToToday = wrappedGoToday;
       }
 
       const calBody = domEl('autoCalBodyContainer') || domEl('tab-calendar');
-      if (calBody && !calBody.__v262CalTodayObserved && typeof MutationObserver === 'function') {
-        calBody.__v262CalTodayObserved = true;
+      if (calBody && !calBody.__v263CalTodayObserved && typeof MutationObserver === 'function') {
+        calBody.__v263CalTodayObserved = true;
         const calObs = new MutationObserver(() => {
           if (_calTodayFlashUntil > Date.now()) {
             const activeEl = calBody.querySelector('.cal-today-flash-active');
@@ -11251,8 +11259,8 @@
         calObs.observe(calBody, { childList: true, subtree: true });
       }
 
-      if (typeof document !== 'undefined' && !document.__v262D2SidebarKeyBound) {
-        document.__v262D2SidebarKeyBound = true;
+      if (typeof document !== 'undefined' && !document.__v263D2SidebarKeyBound) {
+        document.__v263D2SidebarKeyBound = true;
         document.addEventListener('keydown', (ev) => {
           if (ev.key !== '[' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
           if (getActiveDesignMode() !== '2') return;

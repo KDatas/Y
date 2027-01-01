@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270101201128" />
+  <meta name="app-build-version" content="20270101204501" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270101201128';
+    window.__APP_BUILD_VERSION__ = '20270101204501';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -112,9 +112,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270101201128" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270101201128" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270101201128" />
+  <link rel="stylesheet" href="./css/style.css?v=20270101204501" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270101204501" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270101204501" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -172,58 +172,58 @@
   <!-- メインコンテンツ -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
 
-    <!-- 上部ハイライト（非表示時は文字を残さずセクションごと完全に非表示） -->
+    <!-- 上部ハイライト（デザイン1の6色下線は維持しつつ、ラベルと単位の太字を抑えて数値を際立たせる） -->
     <section id="kpiSection" class="pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4 pb-1">
       <div class="pb-2.5 border-b-2 border-purple-500">
-        <div class="text-[11px] font-bold text-purple-600">配信回数</div>
+        <div class="kpi-item-label text-[11px] font-semibold text-purple-600">配信回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiStreams" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-          <span class="text-[11px] font-bold text-slate-500">回</span>
+          <span class="kpi-item-unit text-[11px] font-medium text-slate-500">回</span>
         </div>
         <div id="kpiStreamsSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0回</div>
       </div>
 
       <div class="pb-2.5 border-b-2 border-indigo-500">
-        <div class="text-[11px] font-bold text-indigo-600">総配信時間</div>
+        <div class="kpi-item-label text-[11px] font-semibold text-indigo-600">総配信時間</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiHours" class="text-xl sm:text-2xl font-bold text-slate-900">0.0</span>
-          <span class="text-[11px] font-bold text-slate-500">時間</span>
+          <span class="kpi-item-unit text-[11px] font-medium text-slate-500">時間</span>
         </div>
         <div id="kpiHoursSub" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">月平均 0.0h</div>
       </div>
 
       <div class="pb-2.5 border-b-2 border-amber-500">
-        <div class="text-[11px] font-bold text-amber-600">歌枠回数</div>
+        <div class="kpi-item-label text-[11px] font-semibold text-amber-600">歌枠回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiSinging" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-          <span class="text-[11px] font-bold text-slate-500">回</span>
+          <span class="kpi-item-unit text-[11px] font-medium text-slate-500">回</span>
         </div>
         <div id="kpiSingingSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0回</div>
       </div>
 
       <div class="pb-2.5 border-b-2 border-rose-500">
-        <div class="text-[11px] font-bold text-rose-600">イベント</div>
+        <div class="kpi-item-label text-[11px] font-semibold text-rose-600">イベント</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiEvents" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-          <span class="text-[11px] font-bold text-slate-500">回</span>
+          <span class="kpi-item-unit text-[11px] font-medium text-slate-500">回</span>
         </div>
         <div id="kpiEventsBreakdown" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">内訳：-</div>
       </div>
 
       <div class="pb-2.5 border-b-2 border-violet-500">
-        <div class="text-[11px] font-bold text-violet-600">Full動画</div>
+        <div class="kpi-item-label text-[11px] font-semibold text-violet-600">Full動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiFullVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-          <span class="text-[11px] font-bold text-slate-500">本</span>
+          <span class="kpi-item-unit text-[11px] font-medium text-slate-500">本</span>
         </div>
         <div id="kpiFullSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
       </div>
 
       <div class="pb-2.5 border-b-2 border-blue-500">
-        <div class="text-[11px] font-bold text-blue-600">Short動画</div>
+        <div class="kpi-item-label text-[11px] font-semibold text-blue-600">Short動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiShortVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
-          <span class="text-[11px] font-bold text-slate-500">本</span>
+          <span class="kpi-item-unit text-[11px] font-medium text-slate-500">本</span>
         </div>
         <div id="kpiShortSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
       </div>
@@ -324,14 +324,14 @@
 
         <!-- モード2（年度比較）専用：比較する2か年の選択 -->
         <div id="ovTopControls-compare" class="hidden flex flex-nowrap items-center gap-1.5 text-xs w-full sm:w-auto ml-auto">
-          <select id="cmpYearA" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-rose-200 font-bold text-rose-900 bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 cursor-pointer"></select>
+          <select id="cmpYearA" onchange="onArchiveYearPairChange()" class="cmp-pair-select flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-md border border-rose-200/80 font-semibold text-rose-800 bg-white focus:outline-none focus:ring-2 focus:ring-rose-300 cursor-pointer"></select>
           <span class="font-bold text-slate-400 px-0.5 shrink-0">vs</span>
-          <select id="cmpYearB" onchange="onArchiveYearPairChange()" class="flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-xl border border-sky-200 font-bold text-sky-900 bg-sky-50 focus:outline-none focus:ring-2 focus:ring-sky-300 cursor-pointer"></select>
+          <select id="cmpYearB" onchange="onArchiveYearPairChange()" class="cmp-pair-select flex-1 min-w-0 sm:flex-none sm:w-44 px-2.5 py-1.5 rounded-md border border-sky-200/80 font-semibold text-sky-800 bg-white focus:outline-none focus:ring-2 focus:ring-sky-300 cursor-pointer"></select>
         </div>
 
         <!-- モード3（歴代推移）専用：年別スタイル推移の対象カテゴリ切替 -->
         <div id="ovTopControls-history" class="hidden flex flex-wrap items-center justify-end gap-1.5 ml-auto">
-          <span class="text-[11px] font-bold text-slate-500">スタイル項目：</span>
+          <span class="text-[11px] font-medium text-slate-500">スタイル項目：</span>
           <div class="seg-wrap-sm">
             <button type="button" id="histMetricBtn-hours" onclick="selectOverviewHistoryCategory('hours')" class="seg-sm-on">配信時間</button>
             <button type="button" id="histMetricBtn-songs" onclick="selectOverviewHistoryCategory('songs')" class="seg-sm-off">歌唱曲数</button>
@@ -562,7 +562,7 @@
           </div>
 
           <div class="flex items-center gap-1.5 ml-auto">
-            <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+            <span class="text-[11px] font-medium text-slate-500">範囲：</span>
             <div class="seg-wrap-sm" title="一覧・ギャラリーの表示範囲（全期間で過去のライブ・ツアー履歴も対象年を変えずに通覧できます）">
               <button type="button" id="evScopeBtn-year" onclick="setEventPeriodScope('year')" class="seg-sm-on">2026年のみ</button>
               <button type="button" id="evScopeBtn-all" onclick="setEventPeriodScope('all')" class="seg-sm-off">全期間</button>
@@ -976,7 +976,7 @@
                   <option id="stSerSortOptName" value="name">シリーズ名順</option>
                 </select>
                 <div class="flex items-center gap-1.5">
-                  <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+                  <span class="text-[11px] font-medium text-slate-500">範囲：</span>
                   <div class="seg-wrap-sm" title="集計対象期間（年をまたぐシリーズも全期間で通算話数を確認できます）">
                     <button type="button" id="stSerScopeBtn-year" onclick="setStreamSeriesPeriodScope('year')" class="seg-sm-off">2026年のみ</button>
                     <button type="button" id="stSerScopeBtn-all" onclick="setStreamSeriesPeriodScope('all')" class="seg-sm-on">全期間</button>
@@ -1070,7 +1070,7 @@
     <section id="tab-singing" class="hidden space-y-5">
       <div class="pb-3 sec-divider-b flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs sm:text-sm font-bold text-slate-800">表示対象：</span>
+          <span class="text-xs font-medium text-slate-500">表示対象：</span>
           <div class="seg-wrap">
             <button type="button" id="slScopeBtn-stream" onclick="setSetlistAnalyticsScope('stream')" class="seg-btn-on">歌枠（カラオケ含む）</button>
             <button type="button" id="slScopeBtn-live_all" onclick="setSetlistAnalyticsScope('live_all')" class="seg-btn-off">LIVE（すべて）</button>
@@ -1080,7 +1080,7 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5">
-          <span class="text-[11px] font-bold text-slate-500">歌唱サイズ：</span>
+          <span class="text-[11px] font-medium text-slate-500">歌唱サイズ：</span>
           <div class="seg-wrap-sm">
             <button type="button" id="slChorusBtn-all" onclick="setSetlistChorusFilter('all')" class="seg-sm-on">すべて</button>
             <button type="button" id="slChorusBtn-full" onclick="setSetlistChorusFilter('full')" class="seg-sm-off">フルのみ</button>
@@ -1267,7 +1267,7 @@
           <button type="button" id="sortBtn-release" onclick="toggleSortOrder('release')" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white text-[11px] font-bold text-purple-700 hover:bg-purple-50 cursor-pointer whitespace-nowrap">日付：降順 ↓</button>
 
           <div class="flex items-center gap-1.5 pl-0.5">
-            <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+            <span class="text-[11px] font-medium text-slate-500">範囲：</span>
             <div class="seg-wrap-sm">
               <button type="button" id="relScopeBtn-year" onclick="setReleasePeriodScope('year')" class="seg-sm-on">2026年のみ</button>
               <button type="button" id="relScopeBtn-all" onclick="setReleasePeriodScope('all')" class="seg-sm-off">全期間</button>
@@ -1303,7 +1303,7 @@
             <span id="ytShowExcludedLabel">除外済も表示 (0)</span>
           </label>
           <div class="flex items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+            <span class="text-[11px] font-medium text-slate-500">範囲：</span>
             <div class="seg-wrap-sm">
               <button type="button" id="ytScopeBtn-year" onclick="setYoutubePeriodScope('year')" class="seg-sm-off">2026年のみ</button>
               <button type="button" id="ytScopeBtn-all" onclick="setYoutubePeriodScope('all')" class="seg-sm-on">全期間</button>
@@ -1524,7 +1524,7 @@
         </div>
 
         <div class="flex items-center gap-1.5 ml-auto">
-          <span class="text-[11px] font-bold text-slate-500">範囲：</span>
+          <span class="text-[11px] font-medium text-slate-500">範囲：</span>
           <div class="seg-wrap-sm">
             <button type="button" id="expScopeBtn-year" onclick="setExplorerPeriodScope('year')" class="seg-sm-off">2026年のみ</button>
             <button type="button" id="expScopeBtn-all" onclick="setExplorerPeriodScope('all')" class="seg-sm-on">全期間</button>
@@ -1744,21 +1744,22 @@
               <button type="button" id="wrThemeBtn-dark" onclick="setWrappedTheme('dark')" class="seg-btn-off">Dark</button>
             </div>
 
-            <button type="button" id="wrAvgToggleBtn" onclick="toggleWrappedAvgLine()" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer whitespace-nowrap">平均線：ON</button>
-            <button type="button" id="wrPageNumToggleBtn" onclick="toggleWrappedPageNumber()" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white text-slate-600 border border-slate-300 hover:bg-purple-50 cursor-pointer whitespace-nowrap" title="出力画像・PDF・印刷へのページ番号（1 / 8 等）の表示有無を切り替え">ページ数：OFF</button>
+            <button type="button" id="wrAvgToggleBtn" onclick="toggleWrappedAvgLine()" class="wr-quiet-opt-btn is-on px-2.5 py-1 rounded-[5px] text-[11px] font-semibold cursor-pointer whitespace-nowrap">平均線：ON</button>
+            <button type="button" id="wrPageNumToggleBtn" onclick="toggleWrappedPageNumber()" class="wr-quiet-opt-btn px-2.5 py-1 rounded-[5px] text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="出力画像・PDF・印刷へのページ番号（1 / 8 等）の表示有無を切り替え">ページ数：OFF</button>
 
-            <div id="wrWlKpiUnitWrap" class="hidden inline-flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-500">ハイライト表記：</span><div class="seg-wrap"><button type="button" id="wrWlUnitBtn-daily" onclick="setWorkloadHighlightUnit('daily')" class="seg-btn-on">1日あたり</button><button type="button" id="wrWlUnitBtn-annual" onclick="setWorkloadHighlightUnit('annual')" class="seg-btn-off">年間時間</button></div></div>
+            <div id="wrWlKpiUnitWrap" class="hidden inline-flex items-center gap-1.5"><span class="text-[11px] font-medium text-slate-500">ハイライト表記：</span><div class="seg-wrap"><button type="button" id="wrWlUnitBtn-daily" onclick="setWorkloadHighlightUnit('daily')" class="seg-btn-on">1日あたり</button><button type="button" id="wrWlUnitBtn-annual" onclick="setWorkloadHighlightUnit('annual')" class="seg-btn-off">年間時間</button></div></div>
           </div>
 
-          <!-- 活動サマリー用 書き出し・印刷アクション（単枚 ＋ 選択項目の印刷・一括ZIP/PDF） -->
+          <!-- 活動サマリー用 書き出し・印刷アクション（単枚 ＋ 開閉式の対象選択・一括ZIP/PDF・印刷） -->
           <div id="wrSummaryActionBtns" class="flex flex-wrap items-center gap-1 shrink-0 ml-auto">
-            <button type="button" onclick="copyWrappedAnnualSheetImage()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート画像をクリップボードにコピー">コピー</button>
-            <button type="button" onclick="downloadWrappedPng()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPNG保存">PNG(1枚)</button>
-            <button type="button" onclick="downloadWrappedPdf()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-white hover:bg-purple-50 text-purple-800 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPDF保存"><span id="wrSinglePdfBtnText">PDF(1枚)</span></button>
+            <button type="button" onclick="copyWrappedAnnualSheetImage()" class="wr-sec-action-btn px-2 py-1 rounded-[4px] text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="現在表示中のシート画像をクリップボードにコピー">コピー</button>
+            <button type="button" onclick="downloadWrappedPng()" class="wr-sec-action-btn px-2 py-1 rounded-[4px] text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPNG保存">PNG(1枚)</button>
+            <button type="button" onclick="downloadWrappedPdf()" class="wr-sec-action-btn px-2 py-1 rounded-[4px] text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="現在表示中のシート1枚をPDF保存"><span id="wrSinglePdfBtnText">PDF(1枚)</span></button>
             <span class="text-slate-300 text-xs select-none px-0.5">|</span>
-            <button type="button" onclick="downloadWrappedBatchZip()" class="px-2 py-1 rounded-[4px] border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="下のチェックで選択した項目を連番PNGのZIPで一括保存"><span id="wrBatchZipBtnText">PNG(ZIP·8)</span></button>
-            <button type="button" id="wrBatchPdfBtn" onclick="downloadWrappedBatchPdf()" class="px-2.5 py-1 rounded-[4px] border border-purple-600 bg-purple-50 hover:bg-purple-100 text-purple-900 text-[11px] font-bold cursor-pointer whitespace-nowrap" title="下のチェックで選択した項目を1つのPDFにまとめて保存"><span id="wrBatchPdfBtnText">選択PDF (8p·16:9)</span></button>
-            <button type="button" id="wrPrintBtn" onclick="printWrappedAnnualSheets()" class="px-2.5 py-1 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold shadow-sm cursor-pointer whitespace-nowrap" title="下のチェックで選択した項目（総合〜その他）をまとめて印刷します (Ctrl+P)"><span id="wrPrintBtnText">🖨 印刷 (8枚)</span></button>
+            <button type="button" id="wrBatchSelectToggleBtn" onclick="toggleWrappedBatchSelectBar()" class="wr-quiet-opt-btn inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-[11px] font-semibold cursor-pointer whitespace-nowrap" aria-expanded="false" aria-controls="wrPrintSelectBar" title="一括保存・印刷に含める項目（総合〜その他）を選択"><span>対象</span><span id="wrBatchSelectCountText" class="font-mono">8/8</span><span id="wrBatchSelectChevron" class="text-[9px] opacity-75">▾</span></button>
+            <button type="button" onclick="downloadWrappedBatchZip()" class="wr-sec-action-btn px-2 py-1 rounded-[4px] text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="選択した項目を連番PNGのZIPで一括保存"><span id="wrBatchZipBtnText">PNG(ZIP·8)</span></button>
+            <button type="button" id="wrBatchPdfBtn" onclick="downloadWrappedBatchPdf()" class="wr-sec-action-btn px-2.5 py-1 rounded-[4px] text-[11px] font-semibold cursor-pointer whitespace-nowrap" title="選択した項目を1つのPDFにまとめて保存"><span id="wrBatchPdfBtnText">選択PDF (8p·16:9)</span></button>
+            <button type="button" id="wrPrintBtn" onclick="printWrappedAnnualSheets()" class="px-2.5 py-1 rounded-[4px] bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap" title="選択した項目（総合〜その他）をまとめて印刷します (Ctrl+P)"><span id="wrPrintBtnText">🖨 印刷 (8枚)</span></button>
           </div>
 
           <!-- 作業量・時間換算ページ用の既存保存ボタン -->
@@ -1769,9 +1770,9 @@
         </div>
 
         <!-- 活動サマリー専用：印刷・一括出力する項目（総合〜その他）の選択バー -->
-        <div id="wrPrintSelectBar" class="px-3.5 py-1 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+        <div id="wrPrintSelectBar" class="hidden px-3.5 py-1.5 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-bold text-slate-500 whitespace-nowrap">印刷・出力する項目：</span>
+            <span class="font-medium text-slate-500 whitespace-nowrap">印刷・出力する項目：</span>
             <div id="wrBatchTargetCheckList" class="flex flex-wrap items-center gap-x-3 gap-y-1"></div>
           </div>
           <div class="flex items-center gap-2 text-[10.5px] shrink-0 ml-auto">
@@ -1920,7 +1921,7 @@
         </div>
 
         <!-- 活動ハイライト選択時専用：1行に収まるコンパクトチェックピルバー（KPI順） -->
-        <div id="calExpHighlightEditorBar" class="hidden border-b border-purple-100 bg-purple-50/35 px-3.5 py-1.5 text-xs shrink-0 space-y-1.5">
+        <div id="calExpHighlightEditorBar" class="hidden border-b border-slate-200/70 bg-slate-50/50 px-3.5 py-1.5 text-xs shrink-0 space-y-1.5">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex flex-wrap items-center gap-1 min-w-0">
               <span class="font-bold text-[11px] text-purple-900 whitespace-nowrap mr-0.5">✦ ハイライト</span>
@@ -2171,36 +2172,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270101201128"></script>
-  <script src="./js/charts.js?v=20270101201128"></script>
-  <script src="./js/sample-data.js?v=20270101201128"></script>
-  <script src="./js/store.js?v=20270101201128"></script>
-  <script src="./js/parser.js?v=20270101201128"></script>
-  <script src="./js/core.js?v=20270101201128"></script>
-  <script src="./js/tabs/overview.js?v=20270101201128"></script>
-  <script src="./js/tabs/event.js?v=20270101201128"></script>
-  <script src="./js/tabs/music.js?v=20270101201128"></script>
-  <script src="./js/tabs/streaming.js?v=20270101201128"></script>
-  <script src="./js/tabs/singing.js?v=20270101201128"></script>
-  <script src="./js/tabs/release.js?v=20270101201128"></script>
-  <script src="./js/tabs/youtube.js?v=20270101201128"></script>
-  <script src="./js/tabs/archive.js?v=20270101201128"></script>
-  <script src="./js/modals.js?v=20270101201128"></script>
-  <script src="./js/tabs/calendar.js?v=20270101201128"></script>
-  <script src="./js/tabs/explorer.js?v=20270101201128"></script>
-  <script src="./js/wrapped.js?v=20270101201128"></script>
-  <script src="./js/wrapped-workload.js?v=20270101201128"></script>
-  <script src="./js/cal-export.js?v=20270101201128"></script>
-  <script src="./js/cal-export-highlight.js?v=20270101201128"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270101201128"></script>
-  <script src="./js/main.js?v=20270101201128"></script>
-  <script src="./js/stream-series.js?v=20270101201128"></script>
-  <script src="./js/quick-search.js?v=20270101201128"></script>
-  <script src="./js/archive-insights.js?v=20270101201128"></script>
-  <script src="./js/variant-fixer.js?v=20270101201128"></script>
-  <script src="./js/create-entry.js?v=20270101201128"></script>
-  <script src="./js/url-autofill.js?v=20270101201128"></script>
-  <script src="./js/router.js?v=20270101201128"></script>
+  <script src="./js/config.js?v=20270101204501"></script>
+  <script src="./js/charts.js?v=20270101204501"></script>
+  <script src="./js/sample-data.js?v=20270101204501"></script>
+  <script src="./js/store.js?v=20270101204501"></script>
+  <script src="./js/parser.js?v=20270101204501"></script>
+  <script src="./js/core.js?v=20270101204501"></script>
+  <script src="./js/tabs/overview.js?v=20270101204501"></script>
+  <script src="./js/tabs/event.js?v=20270101204501"></script>
+  <script src="./js/tabs/music.js?v=20270101204501"></script>
+  <script src="./js/tabs/streaming.js?v=20270101204501"></script>
+  <script src="./js/tabs/singing.js?v=20270101204501"></script>
+  <script src="./js/tabs/release.js?v=20270101204501"></script>
+  <script src="./js/tabs/youtube.js?v=20270101204501"></script>
+  <script src="./js/tabs/archive.js?v=20270101204501"></script>
+  <script src="./js/modals.js?v=20270101204501"></script>
+  <script src="./js/tabs/calendar.js?v=20270101204501"></script>
+  <script src="./js/tabs/explorer.js?v=20270101204501"></script>
+  <script src="./js/wrapped.js?v=20270101204501"></script>
+  <script src="./js/wrapped-workload.js?v=20270101204501"></script>
+  <script src="./js/cal-export.js?v=20270101204501"></script>
+  <script src="./js/cal-export-highlight.js?v=20270101204501"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270101204501"></script>
+  <script src="./js/main.js?v=20270101204501"></script>
+  <script src="./js/stream-series.js?v=20270101204501"></script>
+  <script src="./js/quick-search.js?v=20270101204501"></script>
+  <script src="./js/archive-insights.js?v=20270101204501"></script>
+  <script src="./js/variant-fixer.js?v=20270101204501"></script>
+  <script src="./js/create-entry.js?v=20270101204501"></script>
+  <script src="./js/url-autofill.js?v=20270101204501"></script>
+  <script src="./js/router.js?v=20270101204501"></script>
   <script>
     (function () {
       try {

@@ -3502,8 +3502,8 @@ function clearAllSetlistTypeOptions() {
               if (baseHex) {
                 if (dModeDraw === '3') {
                   const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-                  g.addColorStop(0, shiftHexBrightness(baseHex, 0.18));
-                  g.addColorStop(1, shiftHexBrightness(baseHex, -0.10));
+                  g.addColorStop(0, shiftHexBrightness(baseHex, 0.10));
+                  g.addColorStop(1, shiftHexBrightness(baseHex, -0.05));
                   meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = g; });
                 } else {
                   meta.data.forEach(el => { if (el && el.options) el.options.backgroundColor = baseHex; });
@@ -3847,6 +3847,20 @@ function clearAllSetlistTypeOptions() {
           const chartBgGapHex = resolveCanvasEffectiveBgColor(targetCvEl, darkNow);
           const hasLineDs = config.type === 'line' || datasets.some(ds => ds && ds.type === 'line');
           const isOvMonthlyChart = OV_MONTHLY_IDS_SET.has(canvasId);
+
+          if ((isBarChart || hasLineDs) && config.type !== 'radar' && config.options && config.options.scales) {
+            const quietGridCol = dModeCfg === '2'
+              ? (darkNow ? 'rgba(255, 255, 255, 0.075)' : 'rgba(15, 23, 42, 0.075)')
+              : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)');
+            const dashInit = dModeCfg === '2' ? [3, 3] : [];
+            Object.values(config.options.scales).forEach(sc => {
+              if (!sc) return;
+              if (sc.grid && sc.grid.display !== false) {
+                sc.grid.color = quietGridCol;
+                sc.grid.borderDash = dashInit;
+              }
+            });
+          }
 
           if (isBarChart || hasLineDs || isDoughnutOrPieEarly) {
             config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
