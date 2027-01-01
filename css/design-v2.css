@@ -538,7 +538,8 @@ html[data-design="2"] .ov-cmp-group {
 html[data-design="2"] .ov-cmp-group-label {
   color: var(--d2-text-muted) !important;
 }
-html[data-design="2"] .chart-sum-badge {
+html[data-design="2"] span.chart-sum-badge,
+html[data-design="2"].dark span.chart-sum-badge {
   background: transparent !important;
   color: var(--d2-text-muted) !important;
   border: none !important;

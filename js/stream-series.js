@@ -2727,7 +2727,7 @@ function clearAllSetlistTypeOptions() {
       const rng = parseStreamDurationLabelSec(cleanLbl);
       if (rng) parsed.push({ label: cleanLbl, minSec: rng.minSec, maxSec: rng.maxSec, idx });
     });
-    if (parsed.length < (allowSchemaCache ? 2 : 1)) return null;
+    if (parsed.length < 1) return null;
     const ordered = parsed.slice().sort((a, b) => (a.minSec - b.minSec) || (a.maxSec - b.maxSec) || (a.idx - b.idx));
     for (let i = 0; i < ordered.length - 1; i++) {
       if (!Number.isFinite(ordered[i].maxSec) && ordered[i + 1].minSec > ordered[i].minSec) {
@@ -3495,7 +3495,7 @@ function clearAllSetlistTypeOptions() {
             if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
             const mType = meta.type || ds.type || cType;
             if (mType === 'bar') {
-              if (!ds.__v253OrigSolidBg && typeof ds.backgroundColor === 'string') {
+              if (typeof ds.backgroundColor === 'string' && ds.backgroundColor) {
                 ds.__v253OrigSolidBg = ds.backgroundColor;
               }
               const baseHex = typeof ds.__v253OrigSolidBg === 'string' ? ds.__v253OrigSolidBg : null;
@@ -4046,10 +4046,14 @@ function clearAllSetlistTypeOptions() {
           enforceIntegerCountAxisIfNeeded(canvasId, config);
 
           syncFixedStreamCatGlobalMap();
-          const dsLabelsList = datasets.map(ds => String((ds && ds.label) || '').trim()).filter(Boolean);
+          const dsLabelsList = datasets
+            .filter(ds => ds && ds.type !== 'line')
+            .map(ds => String(ds.label || '').trim())
+            .filter(Boolean);
           const isPrimaryStreamDurBar = (canvasId === 'chartStreamMonthly' || canvasId === 'chartStreamHoursMonthly');
           const durationDsColorMap = (
             isPrimaryStreamDurBar ||
+            canvasId === 'chartOvStreams' ||
             canvasId === 'chartStyleYearlyTrend' ||
             canvasId === 'chartStyleComparePair'
           ) ? buildDurationColorMapAndCache(dsLabelsList, darkNow, isPrimaryStreamDurBar) : null;
@@ -4152,7 +4156,8 @@ function clearAllSetlistTypeOptions() {
             syncLegendContainerWithChart('legendStreamCat', labels, ds.backgroundColor);
           } else if (durationDsColorMap) {
             datasets.forEach(ds => {
-              const lbl = String((ds && ds.label) || '').trim();
+              if (!ds || ds.type === 'line') return;
+              const lbl = String(ds.label || '').trim();
               const dHex = durationDsColorMap.get(lbl);
               if (dHex) {
                 ds.backgroundColor = dHex;

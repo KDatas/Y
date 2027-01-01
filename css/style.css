@@ -3468,19 +3468,24 @@ html.dark .ov-cmp-group-label {
   visibility: hidden;
 }
 
-/* 全グラフ共通フォーマットの控えめな右上集計テキスト（枠囲いを廃してスッキリ統一） */
-.chart-sum-badge {
+/* 全グラフ共通フォーマットの控えめな右上集計テキスト（枠囲いを廃し、左右の文字色・数字書体を統一） */
+.chart-sum-badge,
+html:not(.dark) span.chart-sum-badge {
   background-color: transparent !important;
   color: #5b5378 !important;
   border: none !important;
   padding-left: 2px !important;
   padding-right: 2px !important;
-  font-variant-numeric: tabular-nums;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif !important;
+  font-variant-numeric: tabular-nums !important;
 }
-html.dark .chart-sum-badge {
+html.dark .chart-sum-badge,
+html.dark span.chart-sum-badge {
   background-color: transparent !important;
   color: #b4aad4 !important;
   border: none !important;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 /* フッター左下のコンパクトデザイン切替 ＆ 操作ガイドポップオーバー (v259) */

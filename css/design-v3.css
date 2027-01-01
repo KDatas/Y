@@ -450,7 +450,8 @@ html[data-design="3"] .ov-cmp-group {
 html[data-design="3"] .ov-cmp-group-label {
   color: var(--d3-text-muted) !important;
 }
-html[data-design="3"] .chart-sum-badge {
+html[data-design="3"] span.chart-sum-badge,
+html[data-design="3"].dark span.chart-sum-badge {
   background: transparent !important;
   color: var(--d3-text-muted) !important;
   border: none !important;
