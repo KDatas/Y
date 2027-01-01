@@ -797,9 +797,25 @@ html[data-design="4"] .st-link-merge-badge,
 html[data-design="4"] .collab-partner-tag,
 html[data-design="4"] .sl-onechorus-tag,
 html[data-design="4"] .sl-notsung-tag,
-html[data-design="4"] .ev-setlist-btn,
-html[data-design="4"] .cal-item-chip {
+html[data-design="4"] .ev-setlist-btn {
   border-radius: 9999px !important;
+}
+
+/* カレンダー内部の予定チップ・サムネ・タグ・グリッド枠は丸めず標準の端正な角を維持 */
+html[data-design="4"] #autoCalBodyContainer .sec-table-wrap,
+html[data-design="4"] #autoCalBodyContainer > div {
+  border-radius: 4px !important;
+}
+html[data-design="4"] .cal-item-chip,
+html[data-design="4"] .cal-item-chip-thumb,
+html[data-design="4"] .cal-item-chip-compact,
+html[data-design="4"] .cal-thumb-box,
+html[data-design="4"] .cal-thumb-box img,
+html[data-design="4"] .cal-compact-badge,
+html[data-design="4"] #autoCalBodyContainer .cal-item-chip span,
+html[data-design="4"] #autoCalBodyContainer .cal-item-chip-thumb span,
+html[data-design="4"] #autoCalBodyContainer .cal-item-chip-compact span {
+  border-radius: 2px !important;
 }
 
 html[data-design="4"] #heatmapContainer th {
