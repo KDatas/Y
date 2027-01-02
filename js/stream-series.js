@@ -4734,6 +4734,10 @@ function clearAllSetlistTypeOptions() {
         };
       }
     }
+    const isPlainBar = cType === 'bar' || rawDss.some(ds => ds && ds.type === 'bar');
+    if (isPlainBar && cType !== 'doughnut' && cType !== 'pie') {
+      ensureBarChartHeadroomPadding(opts, Boolean(opts.indexAxis === 'y'));
+    }
     return true;
   }
 
@@ -4829,6 +4833,244 @@ function clearAllSetlistTypeOptions() {
     }
     if (typeof Chart !== 'undefined' && Chart && Chart.registry && Chart.registry.plugins && Chart.registry.plugins.items) {
       Object.values(Chart.registry.plugins.items).forEach(wrapDoughnutCenterPluginForDesign4);
+    }
+  } catch (e) {}
+
+  // 棒グラフで最大値の棒が目盛り上限（chartArea.top / chartArea.right）に到達した際も
+  // 上部・右端の数値ラベルが棒と絶対に重ならないよう余白（padding）と描画座標を自動補正 (v296)
+  const MIN_VERT_BAR_TOP_PAD_PX = 24;
+  const MIN_HORIZ_BAR_RIGHT_PAD_PX = 40;
+
+  function ensureBarChartHeadroomPadding(optionsObj, isHorizBar) {
+    if (!optionsObj || typeof optionsObj !== 'object') return false;
+    let changed = false;
+    if (!optionsObj.layout || typeof optionsObj.layout !== 'object') {
+      optionsObj.layout = {};
+      changed = true;
+    }
+    const rawPad = optionsObj.layout.padding;
+    let padObj;
+    if (typeof rawPad === 'number' && Number.isFinite(rawPad)) {
+      padObj = { top: rawPad, right: rawPad, bottom: rawPad, left: rawPad };
+      optionsObj.layout.padding = padObj;
+      changed = true;
+    } else if (rawPad && typeof rawPad === 'object' && !Array.isArray(rawPad)) {
+      padObj = rawPad;
+    } else {
+      padObj = { top: 0, right: 0, bottom: 0, left: 0 };
+      optionsObj.layout.padding = padObj;
+      changed = true;
+    }
+
+    if (isHorizBar) {
+      const curR = Number(padObj.right) || 0;
+      if (curR < MIN_HORIZ_BAR_RIGHT_PAD_PX) {
+        padObj.right = MIN_HORIZ_BAR_RIGHT_PAD_PX;
+        changed = true;
+      }
+    } else {
+      const curT = Number(padObj.top) || 0;
+      if (curT < MIN_VERT_BAR_TOP_PAD_PX) {
+        padObj.top = MIN_VERT_BAR_TOP_PAD_PX;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function collectVisibleBarTipBounds(chart, isHoriz) {
+    const out = [];
+    if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return out;
+    const buckets = new Map();
+    chart.data.datasets.forEach((ds, dsIdx) => {
+      const meta = chart.getDatasetMeta(dsIdx);
+      if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
+      const mType = meta.type || (ds && ds.type) || (chart.config && chart.config.type);
+      if (mType !== 'bar' || !Array.isArray(meta.data)) return;
+      const scalesCfg = (chart.options && chart.options.scales) || {};
+      const isStacked = Boolean((scalesCfg.x && scalesCfg.x.stacked) || (scalesCfg.y && scalesCfg.y.stacked));
+
+      meta.data.forEach((barEl, dIdx) => {
+        if (!barEl) return;
+        if (!isHoriz) {
+          if (!Number.isFinite(barEl.x) || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.base)) return;
+          const h = Math.abs(barEl.base - barEl.y);
+          if (h < 0.5) return;
+          const key = isStacked ? `${dIdx}__${Math.round(barEl.x)}` : `${dIdx}__${dsIdx}`;
+          const topY = Math.min(barEl.y, barEl.base);
+          const botY = Math.max(barEl.y, barEl.base);
+          const w = Number.isFinite(barEl.width) && barEl.width > 0 ? barEl.width : 18;
+          const prev = buckets.get(key);
+          if (!prev) {
+            buckets.set(key, { x: barEl.x, topY, botY, width: w });
+          } else {
+            prev.topY = Math.min(prev.topY, topY);
+            prev.botY = Math.max(prev.botY, botY);
+            prev.width = Math.max(prev.width, w);
+          }
+        } else {
+          if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.base)) return;
+          const w = Math.abs(barEl.x - barEl.base);
+          if (w < 0.5) return;
+          const key = isStacked ? `${dIdx}__${Math.round(barEl.y)}` : `${dIdx}__${dsIdx}`;
+          const leftX = Math.min(barEl.x, barEl.base);
+          const rightX = Math.max(barEl.x, barEl.base);
+          const h = Number.isFinite(barEl.height) && barEl.height > 0 ? barEl.height : 14;
+          const prev = buckets.get(key);
+          if (!prev) {
+            buckets.set(key, { y: barEl.y, leftX, rightX, height: h });
+          } else {
+            prev.leftX = Math.min(prev.leftX, leftX);
+            prev.rightX = Math.max(prev.rightX, rightX);
+            prev.height = Math.max(prev.height, h);
+          }
+        }
+      });
+    });
+    buckets.forEach(v => out.push(v));
+    return out;
+  }
+
+  function wrapBarValueLabelPluginForClearance(pluginObj) {
+    if (!pluginObj || typeof pluginObj !== 'object' || pluginObj.__v296BarClearanceHooked) return;
+    if (pluginObj.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id) return;
+    const pid = String(pluginObj.id || '').toLowerCase();
+    if (/^(?:legend|title|subtitle|tooltip|filler|decimation|colors)$/.test(pid)) return;
+    if (typeof pluginObj.afterDatasetsDraw !== 'function' && typeof pluginObj.afterDraw !== 'function') return;
+
+    pluginObj.__v296BarClearanceHooked = true;
+
+    ['afterDatasetsDraw', 'afterDraw'].forEach(hookName => {
+      if (typeof pluginObj[hookName] !== 'function') return;
+      const origHook = pluginObj[hookName];
+      pluginObj[hookName] = function (chart) {
+        if (!chart || !chart.ctx || !chart.data || !Array.isArray(chart.data.datasets)) {
+          return origHook.apply(this, arguments);
+        }
+        const cTp = String((chart.config && chart.config.type) || '').toLowerCase();
+        if (cTp === 'doughnut' || cTp === 'pie' || cTp === 'radar') {
+          return origHook.apply(this, arguments);
+        }
+        const hasBarDs = cTp === 'bar' || chart.data.datasets.some(d => d && d.type === 'bar');
+        if (!hasBarDs) {
+          return origHook.apply(this, arguments);
+        }
+
+        const isHoriz = Boolean(chart.options && chart.options.indexAxis === 'y');
+        const tipBounds = collectVisibleBarTipBounds(chart, isHoriz);
+        if (!tipBounds.length) {
+          return origHook.apply(this, arguments);
+        }
+
+        const ctx = chart.ctx;
+        const origFillText = ctx.fillText;
+        ctx.fillText = function (txt, px, py, maxW) {
+          let adjX = px;
+          let adjY = py;
+          try {
+            const str = String(txt == null ? '' : txt).trim();
+            if (str && /^[+-]?[\d,.]+(?:\s*[%h回本件曲枠作])?$/i.test(str) && Number.isFinite(px) && Number.isFinite(py)) {
+              const mPx = String(ctx.font || '').match(/(\d+(?:\.\d+)?)px/);
+              const fontPx = mPx ? Number(mPx[1]) : 11;
+
+              if (!isHoriz) {
+                let bestCol = null;
+                let bestDist = Infinity;
+                for (let i = 0; i < tipBounds.length; i++) {
+                  const col = tipBounds[i];
+                  const dx = Math.abs(px - col.x);
+                  const tolX = Math.max(12, col.width * 0.65);
+                  if (dx <= tolX && dx < bestDist) {
+                    bestDist = dx;
+                    bestCol = col;
+                  }
+                }
+                if (bestCol) {
+                  const barH = Math.max(1, bestCol.botY - bestCol.topY);
+                  const maxInsideProbe = bestCol.topY + Math.min(14, barH * 0.46 + 4);
+                  if (py >= bestCol.topY - 28 && py <= maxInsideProbe) {
+                    const bl = String(ctx.textBaseline || 'alphabetic').toLowerCase();
+                    let bottomOffset = 0;
+                    let topOffset = fontPx;
+                    if (bl === 'bottom' || bl === 'ideographic') {
+                      bottomOffset = 0;
+                      topOffset = fontPx * 0.96;
+                    } else if (bl === 'middle') {
+                      bottomOffset = fontPx * 0.48;
+                      topOffset = fontPx * 0.48;
+                    } else if (bl === 'top' || bl === 'hanging') {
+                      bottomOffset = fontPx * 0.96;
+                      topOffset = 0;
+                    } else {
+                      // alphabetic
+                      bottomOffset = fontPx * 0.12;
+                      topOffset = fontPx * 0.86;
+                    }
+                    const glyphBottomY = py + bottomOffset;
+                    const wantMaxBottomY = bestCol.topY - 5.5;
+                    if (glyphBottomY > wantMaxBottomY) {
+                      const shiftedY = py - (glyphBottomY - wantMaxBottomY);
+                      const minCanvasSafeY = topOffset + 1.5;
+                      adjY = Math.max(minCanvasSafeY, shiftedY);
+                    }
+                  }
+                }
+              } else {
+                let bestRow = null;
+                let bestDistY = Infinity;
+                for (let i = 0; i < tipBounds.length; i++) {
+                  const row = tipBounds[i];
+                  const dy = Math.abs(py - row.y);
+                  const tolY = Math.max(10, row.height * 0.65);
+                  if (dy <= tolY && dy < bestDistY) {
+                    bestDistY = dy;
+                    bestRow = row;
+                  }
+                }
+                if (bestRow) {
+                  const barW = Math.max(1, bestRow.rightX - bestRow.leftX);
+                  const minInsideProbeX = bestRow.rightX - Math.min(18, barW * 0.46 + 4);
+                  if (px >= minInsideProbeX && px <= bestRow.rightX + 36) {
+                    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(str).width : str.length * fontPx * 0.6) || 0;
+                    const al = String(ctx.textAlign || 'start').toLowerCase();
+                    let leftOffset = 0;
+                    let rightOffset = tw;
+                    if (al === 'center') {
+                      leftOffset = -tw / 2;
+                      rightOffset = tw / 2;
+                    } else if (al === 'right' || al === 'end') {
+                      leftOffset = -tw;
+                      rightOffset = 0;
+                    }
+                    const glyphLeftX = px + leftOffset;
+                    const wantMinLeftX = bestRow.rightX + 5.5;
+                    if (glyphLeftX < wantMinLeftX) {
+                      const shiftedX = px + (wantMinLeftX - glyphLeftX);
+                      const cvCssW = Number(chart.width) || 9999;
+                      const maxCanvasSafeX = Math.max(wantMinLeftX, cvCssW - rightOffset - 2);
+                      adjX = Math.min(maxCanvasSafeX, shiftedX);
+                    }
+                  }
+                }
+              }
+            }
+          } catch (e) {}
+          return maxW !== undefined
+            ? origFillText.call(this, txt, adjX, adjY, maxW)
+            : origFillText.call(this, txt, adjX, adjY);
+        };
+        try {
+          return origHook.apply(this, arguments);
+        } finally {
+          ctx.fillText = origFillText;
+        }
+      };
+    });
+  }
+
+  try {
+    if (typeof Chart !== 'undefined' && Chart && Chart.registry && Chart.registry.plugins && Chart.registry.plugins.items) {
+      Object.values(Chart.registry.plugins.items).forEach(wrapBarValueLabelPluginForClearance);
     }
   } catch (e) {}
 
@@ -4993,10 +5235,21 @@ function clearAllSetlistTypeOptions() {
             });
           }
 
+          if (isBarChart) {
+            config.options = config.options || {};
+            ensureBarChartHeadroomPadding(config.options, Boolean(config.options.indexAxis === 'y'));
+          }
+
           if (isBarChart || hasLineDs || isDoughnutOrPieEarly) {
             config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
             if (isDoughnutOrPieEarly) {
               config.plugins.forEach(wrapDoughnutCenterPluginForDesign4);
+            }
+            if (isBarChart) {
+              config.plugins.forEach(wrapBarValueLabelPluginForClearance);
+              if (typeof Chart !== 'undefined' && Chart && Chart.registry && Chart.registry.plugins && Chart.registry.plugins.items) {
+                Object.values(Chart.registry.plugins.items).forEach(wrapBarValueLabelPluginForClearance);
+              }
             }
             if (!config.plugins.some(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id)) {
               config.plugins.push(CRISP_BAR_PIXEL_SNAP_PLUGIN);
@@ -5512,6 +5765,15 @@ function clearAllSetlistTypeOptions() {
               }
             }
           });
+          const instHasBar = instType === 'bar' || realChartInst.data.datasets.some(d => d && d.type === 'bar');
+          if (instHasBar && instType !== 'doughnut' && instType !== 'pie' && instType !== 'radar') {
+            if (realChartInst.config && Array.isArray(realChartInst.config.plugins)) {
+              realChartInst.config.plugins.forEach(wrapBarValueLabelPluginForClearance);
+            }
+            if (realChartInst.options && ensureBarChartHeadroomPadding(realChartInst.options, Boolean(realChartInst.options.indexAxis === 'y'))) {
+              restoredAny = true;
+            }
+          }
           if (restoredAny && typeof realChartInst.update === 'function') {
             realChartInst.update('none');
           }
