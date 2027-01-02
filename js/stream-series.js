@@ -5324,14 +5324,58 @@ function clearAllSetlistTypeOptions() {
     return fresh;
   }
 
+  function resolveUnifiedBarCapRadius(dMode, isHoriz) {
+    if (dMode === '2') return 1.8;
+    if (dMode === '3') return isHoriz ? 3.8 : 4.2;
+    if (dMode === '4') return isHoriz ? 3.0 : 3.2;
+    return 2.2;
+  }
+
+  function traceBarClipSpecsToPath(ctx, specs) {
+    if (!ctx || !Array.isArray(specs)) return;
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i];
+      if (!sp || !(sp.w > 0) || !(sp.h > 0)) continue;
+      let tl = Math.max(0, sp.tl || 0);
+      let tr = Math.max(0, sp.tr || 0);
+      let br = Math.max(0, sp.br || 0);
+      let bl = Math.max(0, sp.bl || 0);
+      const f = Math.min(
+        1,
+        tl + tr > 0 ? sp.w / (tl + tr) : 1,
+        bl + br > 0 ? sp.w / (bl + br) : 1,
+        tl + bl > 0 ? sp.h / (tl + bl) : 1,
+        tr + br > 0 ? sp.h / (tr + br) : 1
+      );
+      tl *= f;
+      tr *= f;
+      br *= f;
+      bl *= f;
+      const x0 = sp.x;
+      const y0 = sp.y;
+      const x1 = x0 + sp.w;
+      const y1 = y0 + sp.h;
+      ctx.moveTo(x0 + tl, y0);
+      ctx.lineTo(x1 - tr, y0);
+      if (tr > 0) ctx.arcTo(x1, y0, x1, y0 + tr, tr);
+      ctx.lineTo(x1, y1 - br);
+      if (br > 0) ctx.arcTo(x1, y1, x1 - br, y1, br);
+      ctx.lineTo(x0 + bl, y1);
+      if (bl > 0) ctx.arcTo(x0, y1, x0, y1 - bl, bl);
+      ctx.lineTo(x0, y0 + tl);
+      if (tl > 0) ctx.arcTo(x0, y0, x0 + tl, y0, tl);
+      ctx.closePath();
+    }
+  }
+
   function stackedTopCapOnlyRadius(ctx) {
     const dMode = getCurrentChartDesignMode();
     const ch = ctx && ctx.chart;
     if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return 0;
     const scales = (ch.options && ch.options.scales) || {};
     const isStacked = !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
-    const capR = dMode === '2' ? 1.8 : (dMode === '3' ? 4.2 : 2.0);
     const horiz = !!(ch.options && ch.options.indexAxis === 'y');
+    const capR = resolveUnifiedBarCapRadius(dMode, horiz);
 
     if (!isStacked) {
       return horiz
@@ -5374,6 +5418,11 @@ function clearAllSetlistTypeOptions() {
     beforeDatasetsDraw(chart) {
       try {
         if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
+        chart.__v335BarColumnClipSpecs = null;
+        if (chart.__v335BarClipActive && chart.ctx) {
+          try { chart.ctx.restore(); } catch (e) {}
+          chart.__v335BarClipActive = false;
+        }
         const dModeDraw = getCurrentChartDesignMode();
         const isDkNow = typeof isDarkMode === 'function' && isDarkMode();
         const liveBgHex = resolveCanvasEffectiveBgColor(chart.canvas, isDkNow);
@@ -5563,6 +5612,8 @@ function clearAllSetlistTypeOptions() {
           }
         });
         if (!barMetas.length) return;
+        const barClipSpecs = [];
+        chart.__v335BarColumnClipSpecs = barClipSpecs;
 
         // C) 棒グラフのピクセルスナップ ＋ デザイン3のセグメント別サテンガラスグラデーション
         if (!isHoriz) {
@@ -5596,8 +5647,10 @@ function clearAllSetlistTypeOptions() {
 
             nonZero.sort((a, b) => Math.max(b.barEl.y, b.barEl.base) - Math.max(a.barEl.y, a.barEl.base));
             let prevTopPx = null;
-            const maxBarCapV = dModeDraw === '2' ? 1.8 : (dModeDraw === '3' ? 4.2 : 2.0);
-            nonZero.forEach((item, nzIdx) => {
+            let colMinTopCss = Infinity;
+            let colMaxBotCss = -Infinity;
+            const maxBarCapV = resolveUnifiedBarCapRadius(dModeDraw, false);
+            nonZero.forEach((item) => {
               const b = item.barEl;
               const rawBottom = Math.max(b.y, b.base);
               const rawTop = Math.min(b.y, b.base);
@@ -5606,20 +5659,22 @@ function clearAllSetlistTypeOptions() {
                 botPx = prevTopPx;
               }
               const topPx = Math.min(botPx - 1, Math.round(rawTop * dpr));
+              const snappedBotCss = botPx / dpr;
+              const snappedTopCss = topPx / dpr;
+              if (snappedTopCss < colMinTopCss) colMinTopCss = snappedTopCss;
+              if (snappedBotCss > colMaxBotCss) colMaxBotCss = snappedBotCss;
               if (b.base >= b.y) {
-                b.base = botPx / dpr;
-                b.y = topPx / dpr;
+                b.base = snappedBotCss;
+                b.y = snappedTopCss;
               } else {
-                b.y = botPx / dpr;
-                b.base = topPx / dpr;
+                b.y = snappedBotCss;
+                b.base = snappedTopCss;
               }
               prevTopPx = topPx;
 
               if (b.options && !b.options.$shared) {
-                const isTopBarSeg = !isStacked || nzIdx === nonZero.length - 1;
-                const segHCss = Math.max(0, Math.abs(b.base - b.y));
-                const effCapV = isTopBarSeg ? Math.min(maxBarCapV, Math.max(0, segHCss * 0.44)) : 0;
-                b.options.borderRadius = { topLeft: effCapV, topRight: effCapV, bottomLeft: 0, bottomRight: 0 };
+                // 最上段が1〜3pxの極細種別でも全月で完全に同一の先端角丸になるよう、個別BarElement角丸は0にしてカラム全体のシルエットで一括クリップ (v335)
+                b.options.borderRadius = 0;
                 if (!item.ds.__v253OrigSolidBg && typeof item.ds.backgroundColor === 'string' && /^#|rgb/i.test(item.ds.backgroundColor)) {
                   item.ds.__v253OrigSolidBg = item.ds.backgroundColor;
                 }
@@ -5684,6 +5739,22 @@ function clearAllSetlistTypeOptions() {
                 }
               }
             });
+
+            if (nonZero.length > 0 && Number.isFinite(colMinTopCss) && Number.isFinite(colMaxBotCss) && colMaxBotCss > colMinTopCss) {
+              const colLeftCss = leftPx / dpr;
+              const colTotalH = colMaxBotCss - colMinTopCss;
+              const isInvertedV = nonZero[0].barEl.y > nonZero[0].barEl.base;
+              barClipSpecs.push({
+                x: colLeftCss,
+                y: colMinTopCss,
+                w: snappedW,
+                h: colTotalH,
+                tl: isInvertedV ? 0 : maxBarCapV,
+                tr: isInvertedV ? 0 : maxBarCapV,
+                br: isInvertedV ? maxBarCapV : 0,
+                bl: isInvertedV ? maxBarCapV : 0
+              });
+            }
           });
         } else {
           const rowBuckets = new Map();
@@ -5716,8 +5787,10 @@ function clearAllSetlistTypeOptions() {
 
             nonZero.sort((a, b) => Math.min(a.barEl.x, a.barEl.base) - Math.min(b.barEl.x, b.barEl.base));
             let prevRightPx = null;
-            const maxBarCapH = dModeDraw === '2' ? 1.8 : (dModeDraw === '3' ? 3.8 : 2.0);
-            nonZero.forEach((item, nzIdx) => {
+            let rowMinLeftCss = Infinity;
+            let rowMaxRightCss = -Infinity;
+            const maxBarCapH = resolveUnifiedBarCapRadius(dModeDraw, true);
+            nonZero.forEach((item) => {
               const b = item.barEl;
               const rawLeft = Math.min(b.x, b.base);
               const rawRight = Math.max(b.x, b.base);
@@ -5726,20 +5799,21 @@ function clearAllSetlistTypeOptions() {
                 lPx = prevRightPx;
               }
               const rPx = Math.max(lPx + 1, Math.round(rawRight * dpr));
+              const snappedLeftCss = lPx / dpr;
+              const snappedRightCss = rPx / dpr;
+              if (snappedLeftCss < rowMinLeftCss) rowMinLeftCss = snappedLeftCss;
+              if (snappedRightCss > rowMaxRightCss) rowMaxRightCss = snappedRightCss;
               if (b.x >= b.base) {
-                b.base = lPx / dpr;
-                b.x = rPx / dpr;
+                b.base = snappedLeftCss;
+                b.x = snappedRightCss;
               } else {
-                b.x = lPx / dpr;
-                b.base = rPx / dpr;
+                b.x = snappedLeftCss;
+                b.base = snappedRightCss;
               }
               prevRightPx = rPx;
 
               if (b.options && !b.options.$shared) {
-                const isTipBarSeg = !isStacked || nzIdx === nonZero.length - 1;
-                const segWCss = Math.max(0, Math.abs(b.x - b.base));
-                const effCapH = isTipBarSeg ? Math.min(maxBarCapH, Math.max(0, segWCss * 0.44)) : 0;
-                b.options.borderRadius = { topLeft: 0, bottomLeft: 0, topRight: effCapH, bottomRight: effCapH };
+                b.options.borderRadius = 0;
                 if (!item.ds.__v253OrigSolidBg && typeof item.ds.backgroundColor === 'string' && /^#|rgb/i.test(item.ds.backgroundColor)) {
                   item.ds.__v253OrigSolidBg = item.ds.backgroundColor;
                 }
@@ -5778,7 +5852,50 @@ function clearAllSetlistTypeOptions() {
                 }
               }
             });
+
+            if (nonZero.length > 0 && Number.isFinite(rowMinLeftCss) && Number.isFinite(rowMaxRightCss) && rowMaxRightCss > rowMinLeftCss) {
+              const rowTopCss = topPx / dpr;
+              const rowTotalW = rowMaxRightCss - rowMinLeftCss;
+              const isInvertedH = nonZero[0].barEl.x < nonZero[0].barEl.base;
+              barClipSpecs.push({
+                x: rowMinLeftCss,
+                y: rowTopCss,
+                w: rowTotalW,
+                h: snappedH,
+                tl: isInvertedH ? maxBarCapH : 0,
+                tr: isInvertedH ? 0 : maxBarCapH,
+                br: isInvertedH ? 0 : maxBarCapH,
+                bl: isInvertedH ? maxBarCapH : 0
+              });
+            }
           });
+        }
+      } catch (e) {}
+    },
+    beforeDatasetDraw(chart, args) {
+      try {
+        if (chart && chart.__v335BarClipActive && chart.ctx) {
+          chart.ctx.restore();
+          chart.__v335BarClipActive = false;
+        }
+        const specs = chart && chart.__v335BarColumnClipSpecs;
+        if (!specs || !specs.length || !chart.ctx || !args || !args.meta) return;
+        const ds = (chart.data && Array.isArray(chart.data.datasets)) ? chart.data.datasets[args.index] : null;
+        const mType = args.meta.type || (ds && ds.type) || (chart.config && chart.config.type);
+        if (mType !== 'bar') return;
+        const ctx = chart.ctx;
+        ctx.save();
+        chart.__v335BarClipActive = true;
+        ctx.beginPath();
+        traceBarClipSpecsToPath(ctx, specs);
+        ctx.clip();
+      } catch (e) {}
+    },
+    afterDatasetDraw(chart) {
+      try {
+        if (chart && chart.__v335BarClipActive && chart.ctx) {
+          chart.ctx.restore();
+          chart.__v335BarClipActive = false;
         }
       } catch (e) {}
     },
@@ -5860,16 +5977,31 @@ function clearAllSetlistTypeOptions() {
 
         const ctx = chart.ctx;
 
-        // 1) すべての積み上げ棒グラフ（縦・横・デザイン1/2/3共通）の隣接セグメント間に背景色と調和したごくわずかな隙間を描画
+        if (chart.__v335BarClipActive && chart.ctx) {
+          try { chart.ctx.restore(); } catch (e) {}
+          chart.__v335BarClipActive = false;
+        }
+
+        // 1) すべての積み上げ棒グラフ（縦・横・全デザイン共通）の隣接セグメント間に背景と調和した隙間を描画（先端角丸シルエット内にクリップ）(v335)
         if (barMetas.length >= 2) {
           ctx.save();
-          ctx.fillStyle = resolveCanvasEffectiveBgColor(chart.canvas, isDkAfter);
+          if (chart.__v335BarColumnClipSpecs && chart.__v335BarColumnClipSpecs.length) {
+            ctx.beginPath();
+            traceBarClipSpecsToPath(ctx, chart.__v335BarColumnClipSpecs);
+            ctx.clip();
+          }
+          if (dModeAfter === '3') {
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.86)';
+          } else {
+            ctx.fillStyle = resolveCanvasEffectiveBgColor(chart.canvas, isDkAfter);
+          }
           if (!isHoriz) {
             const colBuckets = new Map();
             barMetas.forEach(({ meta }) => {
               meta.data.forEach((barEl, dIdx) => {
                 if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width <= 0) return;
-                if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.base) || Math.abs(barEl.base - barEl.y) < 1.5) return;
+                if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.base) || Math.abs(barEl.base - barEl.y) < 1.1) return;
                 const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
                 if (!colBuckets.has(colKey)) colBuckets.set(colKey, []);
                 colBuckets.get(colKey).push(barEl);
@@ -5879,10 +6011,13 @@ function clearAllSetlistTypeOptions() {
               if (bars.length < 2) return;
               bars.sort((a, b) => Math.max(b.y, b.base) - Math.max(a.y, a.base));
               for (let i = 1; i < bars.length; i++) {
+                const prevB = bars[i - 1];
                 const b = bars[i];
+                const minAdjH = Math.min(Math.abs(prevB.base - prevB.y), Math.abs(b.base - b.y));
+                const gapH = minAdjH < 2.6 ? Math.max(0.45, minAdjH * 0.30) : 0.9;
                 const boundaryY = Math.max(b.y, b.base);
-                const leftX = b.x - b.width / 2 - 0.3;
-                ctx.fillRect(leftX, boundaryY - 0.45, b.width + 0.6, 0.9);
+                const leftX = b.x - b.width / 2 - 0.5;
+                ctx.fillRect(leftX, boundaryY - gapH / 2, b.width + 1.0, gapH);
               }
             });
           } else {
@@ -5890,7 +6025,7 @@ function clearAllSetlistTypeOptions() {
             barMetas.forEach(({ meta }) => {
               meta.data.forEach((barEl, dIdx) => {
                 if (!barEl || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.height) || barEl.height <= 0) return;
-                if (!Number.isFinite(barEl.x) || !Number.isFinite(barEl.base) || Math.abs(barEl.x - barEl.base) < 1.5) return;
+                if (!Number.isFinite(barEl.x) || !Number.isFinite(barEl.base) || Math.abs(barEl.x - barEl.base) < 1.1) return;
                 const rowKey = `${dIdx}__${Math.round(barEl.y * 2)}`;
                 if (!rowBuckets.has(rowKey)) rowBuckets.set(rowKey, []);
                 rowBuckets.get(rowKey).push(barEl);
@@ -5900,10 +6035,13 @@ function clearAllSetlistTypeOptions() {
               if (bars.length < 2) return;
               bars.sort((a, b) => Math.min(a.x, a.base) - Math.min(b.x, b.base));
               for (let i = 1; i < bars.length; i++) {
+                const prevB = bars[i - 1];
                 const b = bars[i];
+                const minAdjW = Math.min(Math.abs(prevB.x - prevB.base), Math.abs(b.x - b.base));
+                const gapW = minAdjW < 2.6 ? Math.max(0.45, minAdjW * 0.30) : 0.9;
                 const boundaryX = Math.min(b.x, b.base);
-                const topY = b.y - b.height / 2 - 0.3;
-                ctx.fillRect(boundaryX - 0.45, topY, 0.9, b.height + 0.6);
+                const topY = b.y - b.height / 2 - 0.5;
+                ctx.fillRect(boundaryX - gapW / 2, topY, gapW, b.height + 1.0);
               }
             });
           }
@@ -7315,10 +7453,7 @@ function clearAllSetlistTypeOptions() {
               if (!ds || (ds.type && ds.type !== 'bar')) return;
               ds.borderSkipped = false;
               ds.borderRadius = stackedTopCapOnlyRadius;
-              if (barDsCount >= 2) {
-                ds.borderColor = chartBgGapHex;
-                ds.borderWidth = 0.8;
-              }
+              ds.borderWidth = 0;
               if (!isHorizBar) {
                 ds.categoryPercentage = catPct;
                 ds.barPercentage = barPct;

@@ -3170,11 +3170,36 @@
       if (inRange && totals[m] > 0) {
         const nonZeroMonthSeries = drawSeries.filter(sr => (Number(sr.values[m]) || 0) > 0);
         let curBottom = plotBottom;
-        nonZeroMonthSeries.forEach((sr, sIdx) => {
+        const segRects = nonZeroMonthSeries.map((sr, sIdx) => {
           const v = Number(sr.values[m]) || 0;
           const bh = Math.max(1.2, (v / yMax) * plotH);
           const by = curBottom - bh;
+          const entry = { sr, sIdx, by, bh, boundaryY: curBottom };
+          curBottom = by;
+          return entry;
+        });
 
+        const colTopY = curBottom;
+        const totalColH = Math.max(0, plotBottom - colTopY);
+        const targetCapR = isD2Bar ? 1.2 : (dModeBar === '3' ? 2.5 : (dModeBar === '4' ? 2.0 : 1.5));
+        const colCapR = Math.min(targetCapR, barW / 2, totalColH);
+
+        ctx.save();
+        ctx.beginPath();
+        if (colCapR > 0) {
+          ctx.moveTo(bx, plotBottom);
+          ctx.lineTo(bx, colTopY + colCapR);
+          ctx.arcTo(bx, colTopY, bx + colCapR, colTopY, colCapR);
+          ctx.lineTo(bx + barW - colCapR, colTopY);
+          ctx.arcTo(bx + barW, colTopY, bx + barW, colTopY + colCapR, colCapR);
+          ctx.lineTo(bx + barW, plotBottom);
+        } else {
+          ctx.rect(bx, colTopY, barW, totalColH);
+        }
+        ctx.closePath();
+        ctx.clip();
+
+        segRects.forEach(({ sr, sIdx, by, bh, boundaryY }, idx) => {
           if (dModeBar === '3') {
             const vCol = tuneResultHexForDesign3(sr.color, isDark);
             const bgGrad = ctx.createLinearGradient(0, by, 0, by + Math.max(1.5, bh));
@@ -3189,55 +3214,17 @@
           } else {
             ctx.fillStyle = sr.color;
           }
+          ctx.fillRect(bx, by, barW, bh);
 
-          if (isD2Bar) {
-            const isTopSeg2 = sIdx === nonZeroMonthSeries.length - 1;
-            const segH2 = (!isTopSeg2 && bh > 2.2) ? (bh - 0.6) : bh;
-            if (isTopSeg2 && segH2 >= 2.2) {
-              roundRectPath(ctx, bx, by + (bh - segH2), barW, segH2, Math.min(1.2, segH2 * 0.45));
-              ctx.fill();
-            } else {
-              ctx.fillRect(bx, by + (bh - segH2), barW, segH2);
-            }
-          } else {
-            const topCapR = Math.min(1.5, barW * 0.25, bh * 0.45);
-            const isTopSeg = sIdx === nonZeroMonthSeries.length - 1;
-            if (isTopSeg && bh >= 2.2) {
-              ctx.beginPath();
-              const botEdge = by + bh;
-              ctx.moveTo(bx, botEdge);
-              ctx.lineTo(bx, by + topCapR);
-              ctx.arcTo(bx, by, bx + topCapR, by, topCapR);
-              ctx.lineTo(bx + barW - topCapR, by);
-              ctx.arcTo(bx + barW, by, bx + barW, by + topCapR, topCapR);
-              ctx.lineTo(bx + barW, botEdge);
-              ctx.closePath();
-              ctx.fill();
-
-              if (dModeBar === '3' && barW >= 6 && bh >= 3.5) {
-                ctx.save();
-                ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 255, 255, 0.62)';
-                ctx.lineWidth = 0.65;
-                ctx.lineCap = 'round';
-                const spInset = Math.min(2.6, barW * 0.24);
-                ctx.beginPath();
-                ctx.moveTo(bx + spInset, by + 0.45);
-                ctx.lineTo(bx + barW - spInset, by + 0.45);
-                ctx.stroke();
-                ctx.restore();
-              }
-            } else {
-              ctx.fillRect(bx, by, barW, bh);
-            }
-          }
-          if (sIdx > 0) {
-            ctx.save();
+          if (idx > 0) {
+            const prevBh = segRects[idx - 1].bh;
+            const minAdj = Math.min(prevBh, bh);
+            const gapT = minAdj < 2.0 ? Math.max(0.36, minAdj * 0.28) : 0.68;
             ctx.fillStyle = gapBgColor || pal.cardBg || pal.pageBg || (isDark ? '#11131f' : '#ffffff');
-            ctx.fillRect(bx - 0.18, curBottom - 0.36, barW + 0.36, 0.72);
-            ctx.restore();
+            ctx.fillRect(bx - 0.2, boundaryY - gapT / 2, barW + 0.4, gapT);
           }
-          curBottom = by;
         });
+        ctx.restore();
 
         ctx.font = `700 6.1px ${numFontBar}`;
         ctx.fillStyle = isDark ? pal.textMuted : pal.textMain;
