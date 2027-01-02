@@ -2033,3 +2033,13 @@ html[data-design="4"] footer.app-compact-footer {
   margin-top: 10px !important;
   padding-top: 8px !important;
 }
+
+html[data-design="4"] #detailModalBody .modal-sticky-jump-bar {
+  background-color: var(--d4-bg-solid) !important;
+}
+html[data-design="4"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready {
+  overflow: visible !important;
+}
+html[data-design="4"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+  background-color: var(--d4-pink-soft) !important;
+}

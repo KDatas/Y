@@ -880,8 +880,8 @@ html[data-design="2"] #editModal > div > div:first-child,
 html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:first-child {
   background-color: var(--d2-bg-surface) !important;
   border-bottom: 1px solid var(--d2-line) !important;
-  padding-top: 14px !important;
-  padding-bottom: 14px !important;
+  padding-top: 9px !important;
+  padding-bottom: 9px !important;
 }
 html[data-design="2"] #quickSearchModal .qs-modal-panel > div:nth-child(2) {
   background-color: var(--d2-bg-subtle) !important;
@@ -1998,4 +1998,17 @@ html[data-design="2"]:not(.dark) .cal-hol-label {
 }
 html[data-design="2"].dark .cal-hol-label {
   color: #C9827D !important;
+}
+
+html[data-design="2"] #detailModalBody .detail-modal-table thead th {
+  padding-top: 6.5px !important;
+  padding-bottom: 6.5px !important;
+}
+html[data-design="2"] #detailModalBody .detail-modal-table tbody td {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+html[data-design="2"] #detailModalBody .modal-sticky-jump-bar,
+html[data-design="2"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+  background-color: var(--d2-bg-surface) !important;
 }

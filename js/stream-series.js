@@ -1572,9 +1572,7 @@ function renderStreamSeriesDetailModal() {
         <span>1枠平均：<strong class="font-mono text-slate-700">${escapeHtml(avgHms)}</strong></span>
         ${membersLine}
       </div>
-      <button type="button" onclick="toggleStreamSeriesModalSort()" class="px-2.5 py-1 rounded-[3px] border border-purple-200 bg-white hover:bg-purple-50 text-[11px] font-bold text-purple-700 cursor-pointer whitespace-nowrap">
-        ${isAsc ? '古い順（#1 → 最新） ↑' : '新しい順（最新 → #1） ↓'}
-      </button>
+
     </div>
     <div class="sec-table-wrap overflow-x-auto custom-scroll">
       <table class="detail-modal-table w-full text-left">
@@ -1612,7 +1610,7 @@ function renderStreamSeriesDetailModal() {
 
   openDetailModal(
     isGrp ? `『${grp.name}』配信一覧` : `『${grp.name}』話数一覧`,
-    `全${grp.episodeCount}枠 ／ 合計 ${totHms} (${totHrs}h)`,
+    '',
     html
   );
 }
@@ -9178,8 +9176,7 @@ function clearAllSetlistTypeOptions() {
         const wantLineStyle = `background:transparent;border-top:none;border-left:none;border-right:none;border-radius:0;box-shadow:none;border-bottom:2px solid ${isFocused ? bHex : 'transparent'};`;
         const wantLineHtml =
           `<span class="w-2.5 h-2.5 rounded-[2px] shrink-0" style="background-color:${bHex};"></span>` +
-          `<span style="color:${lblHex};">${escapeHtml(key)}</span>` +
-          (meta ? `<span class="font-mono font-semibold text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(meta)}</span>` : '');
+          `<span style="color:${lblHex};">${escapeHtml(key)}</span>`;
         if (btn.className !== wantLineClass) btn.className = wantLineClass;
         if (btn.dataset.v295AppliedStyle !== wantLineStyle) {
           btn.style.cssText = wantLineStyle;
@@ -9206,8 +9203,7 @@ function clearAllSetlistTypeOptions() {
       const dotCol = isFocused ? '#ffffff' : bHex;
       const wantHtml =
         `<span class="w-2 h-2 rounded-full shrink-0" style="background-color:${dotCol};"></span>` +
-        `<span>${escapeHtml(key)}</span>` +
-        (meta ? `<span class="font-mono text-[10.5px] opacity-90">${escapeHtml(meta)}</span>` : '');
+        `<span>${escapeHtml(key)}</span>`;
       if (btn.dataset.v295AppliedHtml !== wantHtml) {
         btn.innerHTML = wantHtml;
         btn.dataset.v295AppliedHtml = wantHtml;
@@ -9319,8 +9315,165 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
+  let _compactingDetailModal = false;
+
+  function isModalPreTableSortButton(btn) {
+    if (!btn || btn.tagName !== 'BUTTON') return false;
+    if (btn.dataset && (btn.dataset.v295JumpPill === '1' || btn.hasAttribute('data-dur-jump-pill'))) return false;
+    const oc = String(btn.getAttribute('onclick') || '');
+    if (/(?:Sort|sortOrder|__toggleDurModalHeaderSort|toggleStreamSeriesModalSort)/i.test(oc)) return true;
+    const tx = String(btn.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!tx) return false;
+    if (/^(?:日付|日時|投稿日|配信日時|開催日|リリース日|時間|配信時間|長さ|曲数|回数|並び順|ソート)\s*[:：]/.test(tx)) return true;
+    if (/(?:昇順|降順)\s*[↑↓⇅▲▼]?$/.test(tx)) return true;
+    if (/^(?:新しい順|古い順|日付順|日時順|時間順|投稿日順)(?:\s*[（(].*[)）])?\s*[↑↓⇅▲▼]?$/.test(tx)) return true;
+    if (/^(?:日時|日付|投稿日|配信日時|開催日|時間|曲数|回数)\s*[↑↓⇅▲▼]$/.test(tx)) return true;
+    return false;
+  }
+
+  function isStandaloneModalCountNode(node) {
+    if (!node || node.nodeType !== 1) return false;
+    if (/^(?:BUTTON|INPUT|SELECT|TEXTAREA|TABLE|THEAD|TBODY|TR|TH|TD|IMG|SVG)$/i.test(node.tagName)) return false;
+    if (node.closest('button, table, .sec-table-wrap, .modal-bottom-right-links')) return false;
+    if (node.querySelector && node.querySelector('button, input, select, textarea, table, img')) return false;
+    const tx = String(node.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!tx || tx.length > 68) return false;
+    // 「4本」「全11本」「対象: 34本」「計18回」「32回 / 58.4h (64%)」「全12件」などの本数・件数表示を判定
+    if (/^(?:全|計|合計|対象|該当|表示)?\s*[:：]?\s*\d[\d,.]*\s*(?:本|件|回|曲|枠|作)(?:\s*(?:[\/／・|｜(（].*)?)?$/i.test(tx)) {
+      return true;
+    }
+    return false;
+  }
+
+  function compactifyDetailModalSpaceAndSticky() {
+    if (_compactingDetailModal || typeof document === 'undefined') return;
+    const modalEl = document.getElementById('detailModal');
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!modalEl || !bodyEl) return;
+
+    _compactingDetailModal = true;
+    try {
+      const firstTable = bodyEl.querySelector('table.detail-modal-table, .sec-table-wrap');
+      const isListModal = Boolean(firstTable || bodyEl.querySelector('[data-dur-group-bucket], .modal-cat-sec-hdr'));
+      modalEl.classList.toggle('is-compact-list-modal', isListModal);
+
+      const cntEl = document.getElementById('detailModalCount');
+      if (cntEl) {
+        if (isListModal) {
+          cntEl.classList.add('hidden');
+        } else {
+          const hasCntText = Boolean(String(cntEl.textContent || '').trim());
+          cntEl.classList.toggle('hidden', !hasCntText);
+        }
+      }
+
+      if (!firstTable) {
+        bodyEl.classList.remove('has-sticky-jump-bar');
+        return;
+      }
+
+      // 1) テーブル直上エリアにあるソートボタン・ソートセレクトを非表示化（列見出しクリックでのソートはそのまま維持）
+      Array.from(bodyEl.querySelectorAll('button')).forEach(btn => {
+        if (btn.closest('table, .sec-table-wrap, .modal-bottom-right-links, .modal-cat-sec-hdr')) return;
+        const beforeTbl = Boolean(btn.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (!beforeTbl) return;
+        if (isModalPreTableSortButton(btn)) {
+          btn.classList.add('modal-hidden-ctrl');
+          const seg = btn.closest('.seg-wrap, .seg-wrap-sm');
+          if (seg && !seg.closest('table')) {
+            const remVis = Array.from(seg.querySelectorAll('button')).filter(b => !b.classList.contains('modal-hidden-ctrl'));
+            if (remVis.length === 0) seg.classList.add('modal-hidden-ctrl');
+          }
+        }
+      });
+
+      Array.from(bodyEl.querySelectorAll('select')).forEach(sel => {
+        if (sel.closest('table, .sec-table-wrap')) return;
+        const beforeTbl = Boolean(sel.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (!beforeTbl) return;
+        const oc = `${sel.getAttribute('onchange') || ''} ${sel.id || ''}`;
+        if (/sort/i.test(oc)) {
+          sel.classList.add('modal-hidden-ctrl');
+        }
+      });
+
+      // 2) テーブル直上および各区分見出し右側の「本数・件数・回数」単独テキストを非表示化
+      Array.from(bodyEl.querySelectorAll('span, div, p')).forEach(node => {
+        if (node.classList.contains('modal-hidden-ctrl')) return;
+        if (node.closest('table, .sec-table-wrap, button, .modal-bottom-right-links')) return;
+        if (isStandaloneModalCountNode(node)) {
+          node.classList.add('modal-hidden-ctrl');
+        }
+      });
+
+      // 3) 本数とソートボタンを消した結果、中身が空になった上部ツールバー行を完全に折りたたんで余白ゼロにする
+      Array.from(bodyEl.querySelectorAll('div')).forEach(div => {
+        if (div === bodyEl || div.classList.contains('modal-hidden-ctrl')) return;
+        if (div.contains(firstTable) || div.closest('table, .sec-table-wrap, .modal-bottom-right-links')) return;
+        const beforeTbl = Boolean(div.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (!beforeTbl) return;
+        const hasActiveCtrl = Array.from(div.querySelectorAll('button, input, select, textarea, img')).some(c => !c.closest('.modal-hidden-ctrl'));
+        if (hasActiveCtrl) return;
+        const clone = div.cloneNode(true);
+        Array.from(clone.querySelectorAll('.modal-hidden-ctrl')).forEach(n => n.remove());
+        if (!String(clone.textContent || '').trim()) {
+          div.classList.add('modal-hidden-ctrl');
+        }
+      });
+
+      // 4) 区分ジャンプピル行が残っている場合はスクロール追従クラス（.modal-sticky-jump-bar）を付与
+      let stickyJumpBar = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
+      if (!stickyJumpBar) {
+        const jumpBtn = bodyEl.querySelector('button[data-v295-jump-pill="1"]:not(.modal-hidden-ctrl), button[data-dur-jump-pill]:not(.modal-hidden-ctrl)');
+        if (jumpBtn) {
+          let bar = jumpBtn.parentElement;
+          if (bar && bar.parentElement && bar.parentElement !== bodyEl && !bar.parentElement.contains(firstTable)) {
+            bar = bar.parentElement;
+          }
+          if (bar && bar !== bodyEl && !bar.contains(firstTable)) {
+            bar.classList.add('modal-sticky-jump-bar');
+            stickyJumpBar = bar;
+          }
+        }
+      }
+      bodyEl.classList.toggle('has-sticky-jump-bar', Boolean(stickyJumpBar));
+
+      // 5) モーダル内部の入れ子縦スクロール制限（max-h-*）を解除して #detailModalBody 全体で広くスクロールさせ、
+      //    横幅が収まるテーブルでは列見出し（thead）も上部固定にする
+      Array.from(bodyEl.querySelectorAll('.sec-table-wrap, div')).forEach(w => {
+        if (!w.querySelector || !w.querySelector('table.detail-modal-table')) return;
+        if (w === bodyEl) return;
+        const cls = String(w.className || '');
+        if (/\bmax-h-/.test(cls)) {
+          w.style.maxHeight = 'none';
+          w.style.overflowY = 'visible';
+        }
+      });
+
+      requestAnimationFrame(() => {
+        if (stickyJumpBar && stickyJumpBar.offsetHeight > 0) {
+          bodyEl.style.setProperty('--modal-jump-bar-offset', `${Math.max(22, stickyJumpBar.offsetHeight - 6)}px`);
+        } else {
+          bodyEl.style.removeProperty('--modal-jump-bar-offset');
+        }
+        Array.from(bodyEl.querySelectorAll('.sec-table-wrap')).forEach(wrap => {
+          const tbl = wrap.querySelector('table.detail-modal-table');
+          if (!tbl) return;
+          const fitsHoriz = wrap.clientWidth > 0 && tbl.scrollWidth <= wrap.clientWidth + 4;
+          wrap.classList.toggle('is-sticky-thead-ready', fitsHoriz);
+        });
+      });
+    } finally {
+      if (bodyEl.__v295JumpPillObs) {
+        try { bodyEl.__v295JumpPillObs.takeRecords(); } catch (e) {}
+      }
+      _compactingDetailModal = false;
+    }
+  }
+
   window.__refreshGroupedModalJumpBadges = function () {
     normalizeGroupedModalJumpBadges(false);
+    compactifyDetailModalSpaceAndSticky();
   };
 
   function ensureDetailModalJumpPillObserver() {
@@ -9328,10 +9481,11 @@ function clearAllSetlistTypeOptions() {
     const bodyEl = document.getElementById('detailModalBody');
     if (bodyEl && !bodyEl.__v295JumpPillObs) {
       const obs = new MutationObserver(() => {
-        if (_normalizingGroupedJumpPills) return;
+        if (_normalizingGroupedJumpPills || _compactingDetailModal) return;
         normalizeGroupedModalJumpBadges(false);
+        compactifyDetailModalSpaceAndSticky();
       });
-      obs.observe(bodyEl, { childList: true });
+      obs.observe(bodyEl, { childList: true, subtree: true });
       bodyEl.__v295JumpPillObs = obs;
     }
     const modalEl = document.getElementById('detailModal');
@@ -9339,6 +9493,7 @@ function clearAllSetlistTypeOptions() {
       const mObs = new MutationObserver(() => {
         if (!modalEl.classList.contains('hidden')) {
           normalizeGroupedModalJumpBadges(false);
+          compactifyDetailModalSpaceAndSticky();
         }
       });
       mObs.observe(modalEl, { attributes: true, attributeFilter: ['class'] });
@@ -9762,6 +9917,7 @@ function clearAllSetlistTypeOptions() {
           relocateDetailModalLinksToBottomRight();
           ensureDetailModalJumpPillObserver();
           normalizeGroupedModalJumpBadges(true);
+          compactifyDetailModalSpaceAndSticky();
         } catch (e) {}
         return res;
       };

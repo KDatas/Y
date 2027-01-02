@@ -1786,3 +1786,17 @@ html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSea
   -webkit-backdrop-filter: blur(32px) saturate(195%) !important;
   box-shadow: var(--d3-glass-shadow) !important;
 }
+
+html[data-design="3"] #detailModalBody .modal-sticky-jump-bar {
+  background-color: var(--d3-bg-surface-strong) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+}
+html[data-design="3"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready {
+  overflow: visible !important;
+}
+html[data-design="3"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+  background-color: var(--d3-bg-surface-strong) !important;
+  backdrop-filter: blur(18px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(175%) !important;
+}

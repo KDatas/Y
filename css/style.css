@@ -5368,3 +5368,73 @@ footer.app-compact-footer {
 footer.app-compact-footer #importerPanel:not(.hidden) {
   margin-bottom: 10px !important;
 }
+
+/* =========================================================================
+   v312 詳細・月別推移モーダル（#detailModal）省スペース化 ＆ 上部タイトル固定スクロール
+   ========================================================================= */
+#detailModal > div {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: min(86vh, 86dvh) !important;
+  overflow: hidden !important;
+}
+#detailModal > div > div:first-child {
+  flex-shrink: 0 !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 30 !important;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+#detailModalBody {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding-top: 8px !important;
+  padding-bottom: 10px !important;
+}
+/* 月別推移などの一覧テーブル表示時は上部の本数・件数サブ行を非表示にして縦スペースを削減 */
+#detailModal.is-compact-list-modal #detailModalCount,
+#detailModal:has(table.detail-modal-table) #detailModalCount {
+  display: none !important;
+}
+#detailModal.is-compact-list-modal #detailModalBody > .space-y-4,
+#detailModal.is-compact-list-modal #detailModalBody > .space-y-3 {
+  margin-top: 0 !important;
+}
+#detailModalBody .modal-hidden-ctrl {
+  display: none !important;
+}
+/* 区分ジャンプバーがある場合はコンパクトに上部追従 */
+#detailModalBody .modal-sticky-jump-bar {
+  position: sticky;
+  top: -8px;
+  z-index: 22;
+  margin-top: -4px;
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+  margin-bottom: 6px !important;
+  background-color: #ffffff;
+}
+html.dark #detailModalBody .modal-sticky-jump-bar {
+  background-color: #181428;
+}
+/* 横スクロール不要なテーブルでは列見出し（日時・タイトル等）もスクロール固定 */
+#detailModalBody .sec-table-wrap.is-sticky-thead-ready {
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+}
+#detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+  position: sticky;
+  top: -8px;
+  z-index: 18;
+  background-color: #f8fafc;
+  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.09);
+}
+html.dark #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+  background-color: #171329;
+  box-shadow: inset 0 -1px 0 rgba(226, 232, 240, 0.10);
+}
+#detailModalBody.has-sticky-jump-bar .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+  top: var(--modal-jump-bar-offset, 28px);
+}
