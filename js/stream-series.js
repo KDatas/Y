@@ -3537,22 +3537,27 @@ function clearAllSetlistTypeOptions() {
   }
   window.__tuneHexForDesign4Pastel = tuneHexForDesign4Pastel;
 
-  // デザイン2専用：元の色相（Hue）をそのまま維持しつつ、彩度と明度を建築・スタジオサイト調の落ち着いたトーンへ調律
+  // デザイン2専用：色味を極力抑え、ベージュ感を出さないニュートラルグレー〜グラファイト基調へ調律 (v306)
   function tuneHexForDesign2Calm(hexStr, isDark) {
     const sRaw = String(hexStr || '').trim();
-    if (!sRaw) return isDark ? '#8d98b3' : '#5e6882';
+    if (!sRaw) return isDark ? '#9499a3' : '#52565e';
     const low = sRaw.toLowerCase();
-    if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#272a32' : '#e6e8ec';
+    if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#26282e' : '#e5e7eb';
     const rgba = parseCssColorToRgba(sRaw);
     if (!rgba) return sRaw;
     const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    if (s <= 0.08) return sRaw;
-    const nextS = isDark
-      ? Math.min(0.45, Math.max(0.22, s * 0.56 + 0.05))
-      : Math.min(0.42, Math.max(0.20, s * 0.52 + 0.05));
+    if (s <= 0.06) return sRaw;
+    const isWarmBeigeHue = h >= 0.06 && h <= 0.19;
+    let nextS = isDark
+      ? Math.min(0.24, Math.max(0.10, s * 0.30 + 0.03))
+      : Math.min(0.21, Math.max(0.09, s * 0.27 + 0.03));
+    if (isWarmBeigeHue) {
+      // 黄色〜ベージュ系が黄土色やベージュに見えないよう無彩色寄りのストーングレーへ抑える
+      nextS = Math.min(nextS, isDark ? 0.11 : 0.09);
+    }
     const nextL = isDark
-      ? Math.min(0.68, Math.max(0.45, l * 0.86 + 0.09))
-      : Math.min(0.64, Math.max(0.38, l * 0.84 + 0.07));
+      ? Math.min(0.68, Math.max(0.44, l * 0.84 + 0.09))
+      : Math.min(0.63, Math.max(0.35, l * 0.82 + 0.06));
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
   }
@@ -3568,133 +3573,134 @@ function clearAllSetlistTypeOptions() {
   ];
   let _syncingD2InlineDom = false;
 
-  // デザイン2 カレンダー専用：マット顔料・ラミネート調マスターパレット（全種別バッジ＝塗りつぶし＋白文字で統一）
+  // デザイン2 カレンダー専用：色数を極力抑えたグラファイト＆スレートグレー・マスターパレット (v306)
+  // チップ背景は全種別とも無彩色のニュートラルグレーに統一し、左3pxバーと小バッジのみ微差のグラファイトトーンで端正に識別
   const D2_CAL_MATTE_PIGMENT_LIGHT = {
-    '雑談': '#1B5E3A',
-    'ゲーム': '#1D478A',
-    '歌枠': '#A66A12',
-    'カラオケ': '#965C10',
-    '弾き語り': '#8A6518',
-    'コラボ歌枠': '#965C10',
-    '記念歌枠': '#A66A12',
-    '企画': '#B83A20',
-    '参加型企画': '#A8364B',
-    'コラボ': '#155B66',
-    'カメラ': '#A64B24',
-    '実写': '#A64B24',
-    'Full': '#731929',
-    'Short': '#353A5E',
-    'Youtube': '#22252A',
-    'YouTube': '#22252A',
-    'YouTubeLive': '#9E2825',
-    'YoutubeLive': '#9E2825',
-    'YouTube Live': '#9E2825',
-    'Release': '#58214C',
-    'Record': '#854E2E',
-    'Notice': '#4E5661',
-    'お知らせ': '#4E5661',
-    'Live': '#8A1C33',
-    'LIVE': '#8A1C33',
-    'ライブ': '#8A1C33',
-    'LIVE (solo)': '#8A1C33',
-    'LIVE(solo)': '#8A1C33',
-    'ワンマン': '#7D1830',
-    'ワンマンライブ': '#7D1830',
-    'ツアー': '#7E2656',
-    '対バン': '#A84320',
-    'フェス': '#533482',
-    'LIVE (Comp)': '#264F82',
-    'LIVE(Comp)': '#264F82',
-    'リリイベ': '#965F14',
-    'リリースイベント': '#965F14',
-    '特典会': '#264F82',
-    'お話会': '#344885',
-    'チェキ会': '#344885',
-    'ファンミ': '#1A6163',
-    'ファンミーティング': '#1A6163',
-    'オンラインライブ': '#1F5D7A',
-    'Online Live': '#1F5D7A',
-    'オンライン': '#1F5D7A',
-    'LIVE (Guest)': '#216143',
-    'LIVE(Guest)': '#216143',
-    'ゲスト': '#216143',
-    'モノパレ': '#4A3878',
-    '凸待ち': '#5B3B8C',
-    '飲酒': '#7A3868',
-    'スペース': '#1E646E',
-    'Space': '#1E646E',
-    '告知': '#394989',
-    '記念': '#A35416',
-    '同時視聴': '#2C5484',
-    '作業': '#286652',
-    'メン限': '#785238',
-    'マシュマロ': '#964068',
-    '別枠': '#4E5661',
-    'その他': '#4E5661'
+    '雑談': '#4A5952',
+    'ゲーム': '#465261',
+    '歌枠': '#5E584F',
+    'カラオケ': '#59534B',
+    '弾き語り': '#5C564E',
+    'コラボ歌枠': '#59534B',
+    '記念歌枠': '#5E584F',
+    '企画': '#664E53',
+    '参加型企画': '#634D54',
+    'コラボ': '#47595E',
+    'カメラ': '#61524C',
+    '実写': '#61524C',
+    'Full': '#594852',
+    'Short': '#4B4E5C',
+    'Youtube': '#2B2E34',
+    'YouTube': '#2B2E34',
+    'YouTubeLive': '#63484B',
+    'YoutubeLive': '#63484B',
+    'YouTube Live': '#63484B',
+    'Release': '#534A5C',
+    'Record': '#5C554E',
+    'Notice': '#4F545C',
+    'お知らせ': '#4F545C',
+    'Live': '#61464D',
+    'LIVE': '#61464D',
+    'ライブ': '#61464D',
+    'LIVE (solo)': '#61464D',
+    'LIVE(solo)': '#61464D',
+    'ワンマン': '#5E444B',
+    'ワンマンライブ': '#5E444B',
+    'ツアー': '#5C4754',
+    '対バン': '#61504A',
+    'フェス': '#524B61',
+    'LIVE (Comp)': '#465261',
+    'LIVE(Comp)': '#465261',
+    'リリイベ': '#5E574E',
+    'リリースイベント': '#5E574E',
+    '特典会': '#485463',
+    'お話会': '#4B5363',
+    'チェキ会': '#4B5363',
+    'ファンミ': '#475A5C',
+    'ファンミーティング': '#475A5C',
+    'オンラインライブ': '#475763',
+    'Online Live': '#475763',
+    'オンライン': '#475763',
+    'LIVE (Guest)': '#495952',
+    'LIVE(Guest)': '#495952',
+    'ゲスト': '#495952',
+    'モノパレ': '#504B5E',
+    '凸待ち': '#534D63',
+    '飲酒': '#5C4B58',
+    'スペース': '#475A5E',
+    'Space': '#475A5E',
+    '告知': '#4B5261',
+    '記念': '#61554C',
+    '同時視聴': '#485463',
+    '作業': '#495953',
+    'メン限': '#5C544D',
+    'マシュマロ': '#614D57',
+    '別枠': '#4F545C',
+    'その他': '#4F545C'
   };
 
   const D2_CAL_MATTE_PIGMENT_DARK = {
-    '雑談': '#28784D',
-    'ゲーム': '#2F5FA8',
-    '歌枠': '#B5761A',
-    'カラオケ': '#A36616',
-    '弾き語り': '#967020',
-    'コラボ歌枠': '#A36616',
-    '記念歌枠': '#B5761A',
-    '企画': '#C6482E',
-    '参加型企画': '#B84359',
-    'コラボ': '#1F707D',
-    'カメラ': '#B5572F',
-    '実写': '#B5572F',
-    'Full': '#8F2639',
-    'Short': '#484F7D',
-    'Youtube': '#383D47',
-    'YouTube': '#383D47',
-    'YouTubeLive': '#B23633',
-    'YoutubeLive': '#B23633',
-    'YouTube Live': '#B23633',
-    'Release': '#733064',
-    'Record': '#9B5D3A',
-    'Notice': '#5C6573',
-    'お知らせ': '#5C6573',
-    'Live': '#A32943',
-    'LIVE': '#A32943',
-    'ライブ': '#A32943',
-    'LIVE (solo)': '#A32943',
-    'LIVE(solo)': '#A32943',
-    'ワンマン': '#96233E',
-    'ワンマンライブ': '#96233E',
-    'ツアー': '#96346A',
-    '対バン': '#BA502C',
-    'フェス': '#69459E',
-    'LIVE (Comp)': '#34639E',
-    'LIVE(Comp)': '#34639E',
-    'リリイベ': '#AB6E1C',
-    'リリースイベント': '#AB6E1C',
-    '特典会': '#34639E',
-    'お話会': '#43599E',
-    'チェキ会': '#43599E',
-    'ファンミ': '#247578',
-    'ファンミーティング': '#247578',
-    'オンラインライブ': '#2B7191',
-    'Online Live': '#2B7191',
-    'オンライン': '#2B7191',
-    'LIVE (Guest)': '#2C7854',
-    'LIVE(Guest)': '#2C7854',
-    'ゲスト': '#2C7854',
-    'モノパレ': '#5D4894',
-    '凸待ち': '#704CA8',
-    '飲酒': '#8F467B',
-    'スペース': '#297985',
-    'Space': '#297985',
-    '告知': '#4A5CA3',
-    '記念': '#B56220',
-    '同時視聴': '#3A689E',
-    '作業': '#347A63',
-    'メン限': '#8C6245',
-    'マシュマロ': '#AB4E79',
-    '別枠': '#5C6573',
-    'その他': '#5C6573'
+    '雑談': '#61736A',
+    'ゲーム': '#5D6B7D',
+    '歌枠': '#756F65',
+    'カラオケ': '#706A61',
+    '弾き語り': '#736D64',
+    'コラボ歌枠': '#706A61',
+    '記念歌枠': '#756F65',
+    '企画': '#7F646A',
+    '参加型企画': '#7C636B',
+    'コラボ': '#5E7278',
+    'カメラ': '#7A6962',
+    '実写': '#7A6962',
+    'Full': '#735F6A',
+    'Short': '#636778',
+    'Youtube': '#454952',
+    'YouTube': '#454952',
+    'YouTubeLive': '#7D5F63',
+    'YoutubeLive': '#7D5F63',
+    'YouTube Live': '#7D5F63',
+    'Release': '#6C6278',
+    'Record': '#746C65',
+    'Notice': '#646A74',
+    'お知らせ': '#646A74',
+    'Live': '#7C5D65',
+    'LIVE': '#7C5D65',
+    'ライブ': '#7C5D65',
+    'LIVE (solo)': '#7C5D65',
+    'LIVE(solo)': '#7C5D65',
+    'ワンマン': '#785A62',
+    'ワンマンライブ': '#785A62',
+    'ツアー': '#765E6D',
+    '対バン': '#7A6760',
+    'フェス': '#6B637A',
+    'LIVE (Comp)': '#5D6B7D',
+    'LIVE(Comp)': '#5D6B7D',
+    'リリイベ': '#756E64',
+    'リリースイベント': '#756E64',
+    '特典会': '#5F6D7F',
+    'お話会': '#626B7D',
+    'チェキ会': '#626B7D',
+    'ファンミ': '#5E7375',
+    'ファンミーティング': '#5E7375',
+    'オンラインライブ': '#5E707D',
+    'Online Live': '#5E707D',
+    'オンライン': '#5E707D',
+    'LIVE (Guest)': '#60736A',
+    'LIVE(Guest)': '#60736A',
+    'ゲスト': '#60736A',
+    'モノパレ': '#686278',
+    '凸待ち': '#6B657D',
+    '飲酒': '#766271',
+    'スペース': '#5E7378',
+    'Space': '#5E7378',
+    '告知': '#626A7B',
+    '記念': '#7A6C62',
+    '同時視聴': '#5F6D7F',
+    '作業': '#60736C',
+    'メン限': '#736A63',
+    'マシュマロ': '#7A636E',
+    '別枠': '#646A74',
+    'その他': '#646A74'
   };
 
   function resolveDesign2CalMattePigment(rawLabel, fallbackCssColor, dark) {
@@ -3727,17 +3733,17 @@ function clearAllSetlistTypeOptions() {
     const rgba = parseCssColorToRgba(String(fallbackCssColor || '').trim());
     if (rgba) {
       const [h, sat] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-      const targetS = sat <= 0.08 ? 0.06 : (dark ? 0.46 : 0.56);
-      const targetL = dark ? 0.40 : 0.32;
+      const targetS = sat <= 0.08 ? 0.04 : (dark ? 0.14 : 0.15);
+      const targetL = dark ? 0.43 : 0.34;
       const [nr, ng, nb] = hslToRgb(h, targetS, targetL);
       return rgbToHexStr(nr, ng, nb);
     }
-    return dark ? '#5C6573' : '#4E5661';
+    return dark ? '#646A74' : '#4F545C';
   }
 
   function findCalendarChipBadgeSpan(chipEl) {
     if (!chipEl || !chipEl.querySelector) return null;
-    const explicit = chipEl.querySelector('.cal-compact-badge, .d2-cal-unified-badge');
+    const explicit = chipEl.querySelector('.cal-compact-badge, .d2-cal-unified-badge, .d4-cal-pastel-badge');
     if (explicit) return explicit;
     const spans = chipEl.querySelectorAll('span');
     for (let i = 0; i < spans.length; i++) {
@@ -3757,31 +3763,11 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
-  function deriveDesign2ChipTintsFromBadgeHex(badgeHex, dark) {
-    const rgba = parseCssColorToRgba(String(badgeHex || '').trim());
-    if (!rgba) {
-      return dark
-        ? { bg: '#222631', hover: '#2B303E' }
-        : { bg: '#EAECEF', hover: '#DFE2E7' };
-    }
-    const [h, s] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    if (s < 0.14) {
-      // 無彩色系（Youtube 墨チャコール・別枠・Notice 等）：クールな淡グレー地
-      const [r1, g1, b1] = hslToRgb(h, Math.min(0.10, s), dark ? 0.215 : 0.905);
-      const [r2, g2, b2] = hslToRgb(h, Math.min(0.12, s), dark ? 0.265 : 0.858);
-      return { bg: rgbToHexStr(r1, g1, b1), hover: rgbToHexStr(r2, g2, b2) };
-    }
-    // 有彩色バッジ：同じ色相（Hue）を保ったまま濁りのない薄色サーフェスへ変換
-    if (dark) {
-      const ns = Math.min(0.46, Math.max(0.32, s * 0.70));
-      const [r1, g1, b1] = hslToRgb(h, ns, 0.210);
-      const [r2, g2, b2] = hslToRgb(h, Math.min(0.50, ns + 0.03), 0.262);
-      return { bg: rgbToHexStr(r1, g1, b1), hover: rgbToHexStr(r2, g2, b2) };
-    }
-    const nsLight = Math.min(0.56, Math.max(0.42, s * 0.78));
-    const [r1, g1, b1] = hslToRgb(h, nsLight, 0.918);
-    const [r2, g2, b2] = hslToRgb(h, Math.min(0.60, nsLight + 0.04), 0.872);
-    return { bg: rgbToHexStr(r1, g1, b1), hover: rgbToHexStr(r2, g2, b2) };
+  function deriveDesign2ChipTintsFromBadgeHex(_badgeHex, dark) {
+    // デザイン2ではチップ面の色分け（緑・赤・紫・ベージュ地）をなくし、全種別ともクリーンなニュートラルグレー面へ統一
+    return dark
+      ? { bg: '#1B1D22', hover: '#24272F' }
+      : { bg: '#F3F4F6', hover: '#E6E8ED' };
   }
 
   function saveElemOrigInlineProps(el, props) {
@@ -3961,8 +3947,10 @@ function clearAllSetlistTypeOptions() {
     return fams.sakura;
   }
 
-  function syncDesign4CalendarFilterPills(isD4, dark) {
+  function syncDesign4CalendarFilterPills(dMode, dark) {
     if (typeof document === 'undefined') return;
+    const isD2 = dMode === '2';
+    const isD4 = dMode === '4';
     const filterIds = [
       'autoCalBaseFilters',
       'autoCalStreamTagFilters',
@@ -3981,7 +3969,7 @@ function clearAllSetlistTypeOptions() {
       const wrap = document.getElementById(fid);
       if (!wrap) return;
       wrap.querySelectorAll('button').forEach(btn => {
-        if (!isD4) {
+        if (!isD4 && !isD2) {
           if (btn.__v304D4CalFilterOrig) {
             Object.keys(btn.__v304D4CalFilterOrig).forEach(p => {
               btn.style[p] = btn.__v304D4CalFilterOrig[p];
@@ -4011,9 +3999,28 @@ function clearAllSetlistTypeOptions() {
         const labelClean = String(btn.textContent || '')
           .replace(/\(\d+\)|\d+件/g, '')
           .trim();
-        const spec = resolveDesign4CalPastelSpec(labelClean, origBg || origBorder || origCol, dark);
-
         const isOff = /opacity-(?:30|35|40|45|50)|line-through/.test(String(btn.className || '')) || btn.style.opacity === '0.4';
+
+        if (isD2) {
+          const pigHex = resolveDesign2CalMattePigment(labelClean, origBg || origBorder || origCol, dark);
+          if (!isOff && origBg && origBg !== 'transparent') {
+            btn.style.backgroundColor = dark ? '#24272F' : '#ECEEF2';
+            btn.style.borderColor = 'transparent';
+            btn.style.color = dark ? '#F4F5F7' : '#17181B';
+          } else if (!isOff && origBorder) {
+            btn.style.borderColor = dark ? '#383C47' : '#D1D5DB';
+          }
+          btn.querySelectorAll('span').forEach(dot => {
+            if (dot.children.length === 0 && !String(dot.textContent || '').trim() && dot.style && dot.style.backgroundColor) {
+              if (dot.__v304D4DotOrig === undefined) dot.__v304D4DotOrig = dot.style.backgroundColor;
+              dot.setAttribute('data-d4-cal-fdot', '1');
+              dot.style.backgroundColor = pigHex;
+            }
+          });
+          return;
+        }
+
+        const spec = resolveDesign4CalPastelSpec(labelClean, origBg || origBorder || origCol, dark);
         if (!isOff && origBg && origBg !== 'transparent') {
           btn.style.backgroundColor = spec.badgeBg;
           btn.style.borderColor = spec.bar;
@@ -4036,7 +4043,7 @@ function clearAllSetlistTypeOptions() {
     if (typeof document === 'undefined') return;
     const isD2 = dMode === '2';
     const isD4 = dMode === '4';
-    syncDesign4CalendarFilterPills(isD4, dark);
+    syncDesign4CalendarFilterPills(dMode, dark);
 
     const roots = [
       document.getElementById('autoCalBodyContainer'),
@@ -4129,13 +4136,13 @@ function clearAllSetlistTypeOptions() {
 
         chip.querySelectorAll('span, div').forEach(node => {
           if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
-          if (node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub')) return;
-          if (node.style && node.style.color) {
+          const isSubMeta = node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub') || /^コラボ[:：]/.test(String(node.textContent || '').trim());
+          if (isSubMeta || (node.style && node.style.color)) {
             saveElemOrigInlineProps(node, ['color']);
             node.setAttribute('data-d2-cal-ink', '1');
-            const isTimeMeta = /^\d{1,2}:\d{2}$/.test(String(node.textContent || '').trim());
-            node.style.color = isTimeMeta
-              ? (dark ? '#9CA3AF' : '#575A61')
+            const isTimeMeta = /^\d{1,2}:\d{2}/.test(String(node.textContent || '').trim());
+            node.style.color = (isTimeMeta || isSubMeta)
+              ? (dark ? '#9CA3AF' : '#52565E')
               : (dark ? '#F3F4F6' : '#17181B');
           }
         });
@@ -4149,31 +4156,33 @@ function clearAllSetlistTypeOptions() {
     const rgba = parseCssColorToRgba(s);
     if (!rgba) return s;
     const [h, sat, lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    if (sat <= 0.34) return s;
+    if (sat <= 0.14) return s;
 
     if (!dark && rgba[3] >= 0.99 && lum >= 0.85) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.26, sat * 0.36), Math.max(0.93, Math.min(0.97, lum)));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.06, sat * 0.12), Math.max(0.94, Math.min(0.97, lum)));
       return rgbToHexStr(nr, ng, nb);
     }
     if (!dark && rgba[3] >= 0.99 && lum <= 0.25) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.45, sat * 0.58), Math.max(0.18, Math.min(0.30, lum * 1.05)));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.18, sat * 0.28), Math.max(0.20, Math.min(0.32, lum * 1.05)));
       return rgbToHexStr(nr, ng, nb);
     }
     if (dark && rgba[3] >= 0.99 && lum <= 0.24) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.32, sat * 0.45), Math.min(0.22, lum));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.10, sat * 0.18), Math.min(0.21, lum));
       return rgbToHexStr(nr, ng, nb);
     }
     if (dark && rgba[3] >= 0.99 && lum >= 0.82) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.38, sat * 0.50), Math.max(0.80, lum));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.18, sat * 0.26), Math.max(0.80, lum));
       return rgbToHexStr(nr, ng, nb);
     }
 
-    const nextS = dark
-      ? Math.min(0.42, Math.max(0.18, sat * 0.52 + 0.04))
-      : Math.min(0.40, Math.max(0.18, sat * 0.50 + 0.04));
+    const isWarmBeige = h >= 0.06 && h <= 0.19;
+    let nextS = dark
+      ? Math.min(0.22, Math.max(0.08, sat * 0.28 + 0.02))
+      : Math.min(0.20, Math.max(0.08, sat * 0.26 + 0.02));
+    if (isWarmBeige) nextS = Math.min(nextS, 0.08);
     const nextL = rgba[3] < 0.99
-      ? (dark ? Math.min(0.68, Math.max(0.42, lum * 0.88 + 0.06)) : Math.min(0.64, Math.max(0.36, lum * 0.88 + 0.04)))
-      : (dark ? Math.min(0.68, Math.max(0.46, lum * 0.86 + 0.09)) : Math.min(0.62, Math.max(0.36, lum * 0.84 + 0.06)));
+      ? (dark ? Math.min(0.68, Math.max(0.42, lum * 0.88 + 0.06)) : Math.min(0.62, Math.max(0.36, lum * 0.88 + 0.04)))
+      : (dark ? Math.min(0.68, Math.max(0.46, lum * 0.86 + 0.09)) : Math.min(0.60, Math.max(0.35, lum * 0.84 + 0.06)));
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     if (rgba[3] < 0.995) {
       const a = Math.round(Math.max(0, Math.min(1, rgba[3])) * 1000) / 1000;
@@ -4223,7 +4232,7 @@ function clearAllSetlistTypeOptions() {
           const rgbaBg = parseCssColorToRgba(origBg);
           if (rgbaBg) {
             const [bh, bs] = rgbToHsl(rgbaBg[0], rgbaBg[1], rgbaBg[2]);
-            const [nr, ng, nb] = hslToRgb(bh, Math.min(0.38, bs * 0.48 + 0.04), dark ? 0.44 : 0.36);
+            const [nr, ng, nb] = hslToRgb(bh, Math.min(0.16, bs * 0.24 + 0.02), dark ? 0.42 : 0.32);
             const calmBg = rgbToHexStr(nr, ng, nb);
             el.style.backgroundColor = calmBg;
             el.style.borderColor = calmBg;
@@ -5859,7 +5868,7 @@ function clearAllSetlistTypeOptions() {
             const quietGridCol = dModeCfg === '4'
               ? (darkNow ? 'rgba(232, 175, 204, 0.14)' : 'rgba(226, 186, 202, 0.38)')
               : (dModeCfg === '2'
-                  ? (darkNow ? 'rgba(245, 244, 240, 0.08)' : 'rgba(20, 20, 19, 0.075)')
+                  ? (darkNow ? 'rgba(255, 255, 255, 0.065)' : 'rgba(17, 19, 23, 0.06)')
                   : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)'));
             const dashInit = dModeCfg === '4' ? [3, 3] : [];
             Object.values(config.options.scales).forEach(sc => {
@@ -11013,8 +11022,8 @@ function clearAllSetlistTypeOptions() {
     el.style.backgroundImage = 'none';
     el.style.boxShadow = 'none';
     el.style.backgroundColor = dark
-      ? `rgba(130, 144, 182, ${alpha})`
-      : `rgba(92, 105, 140, ${alpha})`;
+      ? `rgba(156, 162, 172, ${alpha})`
+      : `rgba(75, 80, 88, ${alpha})`;
     if (!isLegendSwatch) {
       el.style.color = dark
         ? (alpha >= 0.48 ? '#ffffff' : '#e5e7eb')
