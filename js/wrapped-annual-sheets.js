@@ -422,12 +422,12 @@
       headerBorder: '#e5e7eb',
       sectionDivider: '#e5e7eb',
       headerBrandBar: '#52565e',
-      headerFg: '#17181c',
+      headerFg: '#282b32',
       headerSub: '#7c828e',
       gridStrongLine: '#dfe2e8',
       colDivider: '#e5e7eb',
       rowLine: '#eef0f3',
-      textMain: '#17181c',
+      textMain: '#282b32',
       textUnit: '#4b505a',
       textMuted: '#7c828e',
       textTime: '#52565e',
@@ -443,12 +443,12 @@
       headerBorder: '#272a32',
       sectionDivider: '#272a32',
       headerBrandBar: '#9499a3',
-      headerFg: '#f3f4f6',
+      headerFg: '#e3e6ec',
       headerSub: '#8a909e',
       gridStrongLine: '#2e323c',
       colDivider: '#272a32',
       rowLine: '#22252d',
-      textMain: '#f3f4f6',
+      textMain: '#e3e6ec',
       textUnit: '#c5c9d2',
       textMuted: '#8a909e',
       textTime: '#a3b0cc',
@@ -3804,7 +3804,7 @@
               : `rgba(116, 123, 134, ${alpha2})`;
             ctx.fill();
             ctx.font = `600 7.0px ${numFontHm}`;
-            ctx.fillStyle = isDark ? (alpha2 >= 0.48 ? '#ffffff' : '#e5e7eb') : '#17181c';
+            ctx.fillStyle = isDark ? (alpha2 >= 0.48 ? '#ffffff' : '#e5e7eb') : '#282b32';
             ctx.textAlign = 'center';
             ctx.fillText(String(Math.round(val)), cx + cellW / 2, midY + 0.2);
           } else if (dModeHm === '4') {
@@ -4252,7 +4252,7 @@
     if (d2) {
       const stSans = '"Plus Jakarta Sans", "DM Sans", "Inter", "Noto Sans JP", sans-serif';
       ctx.font = `700 ${titlePx}px ${stSans}`;
-      ctx.fillStyle = effDarkInk ? '#f3f4f6' : '#17181c';
+      ctx.fillStyle = effDarkInk ? '#e3e6ec' : '#282b32';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
@@ -6941,8 +6941,8 @@
       cardBg: '#ffffff',
       panelBg: '#ffffff',
       headerBg: '#ffffff',
-      text: '#17181c',
-      textMain: '#17181c',
+      text: '#282b32',
+      textMain: '#282b32',
       subText: '#4b505a',
       textSub: '#4b505a',
       muted: '#7c828e',
@@ -6962,8 +6962,8 @@
       cardBg: '#18191e',
       panelBg: '#202228',
       headerBg: '#16171c',
-      text: '#f3f4f6',
-      textMain: '#f3f4f6',
+      text: '#e3e6ec',
+      textMain: '#e3e6ec',
       subText: '#c5c9d2',
       textSub: '#c5c9d2',
       muted: '#8a909e',
@@ -13095,8 +13095,8 @@
     ]);
 
     const D2_EXPORT_PROTECTED_HEXES = new Set([
-      '#ffffff', '#fff', '#f8f9fa', '#f3f4f6', '#eceef2', '#d1d5db', '#9ca3af', '#dfe2e7',
-      '#17181c', '#4b505a', '#7c828e', '#111215', '#0e0f12', '#16171c', '#18191e', '#1b1d23',
+      '#ffffff', '#fff', '#f8f9fa', '#e3e6ec', '#eceef2', '#d1d5db', '#9ca3af', '#dfe2e7',
+      '#282b32', '#4b505a', '#7c828e', '#111215', '#0e0f12', '#16171c', '#18191e', '#1b1d23',
       '#1e2027', '#383d4b', '#505769', '#2f3440', '#c5c9d2', '#8a909e', '#000000'
     ]);
 
@@ -13136,7 +13136,7 @@
       const sat = mx === mn ? 0 : (lum > 0.5 ? d / (2 - (mx + mn) / 255) : d / ((mx + mn) / 255));
 
       if (sat <= 0.16) return val;
-      if (!isDk && !isRgba && lum >= 0.86) return '#f3f4f6';
+      if (!isDk && !isRgba && lum >= 0.86) return '#e3e6ec';
       if (isDk && !isRgba && lum <= 0.20) return '#1b1d23';
 
       const baseHex = `#${[r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
@@ -14139,14 +14139,14 @@
           cardBg: '#ffffff',
           cellBg: '#ffffff',
           altCellBg: '#f8f9fa',
-          weekendBg: '#f3f4f6',
+          weekendBg: '#e3e6ec',
           outMonthBg: '#eceef2',
           border: '#d1d5db',
           gridBorder: '#d1d5db',
           headerBorder: '#9ca3af',
           divider: '#d1d5db',
           rowDivider: '#dfe2e7',
-          textMain: '#17181c',
+          textMain: '#282b32',
           textSub: '#4b505a',
           textMuted: '#7c828e'
         });
@@ -14165,7 +14165,7 @@
           headerBorder: '#505769',
           divider: '#383d4b',
           rowDivider: '#2f3440',
-          textMain: '#f3f4f6',
+          textMain: '#e3e6ec',
           textSub: '#c5c9d2',
           textMuted: '#8a909e'
         });

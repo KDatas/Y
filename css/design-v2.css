@@ -7,10 +7,10 @@
    ========================================================================= */
 
 html[data-design="2"] {
-  --d2-bg-canvas: #FFFFFF;
-  --d2-bg-surface: #FFFFFF;
+  --d2-bg-canvas: #E5E7EB;
+  --d2-bg-surface: #E5E7EB;
   --d2-bg-sidebar: #FAFAFB;
-  --d2-bg-subtle: #F4F5F7;
+  --d2-bg-subtle: #E2E5EA;
   --d2-bg-muted: #EAECEF;
   --d2-bg-hover: #F2F3F6;
   --d2-bg-header: rgba(255, 255, 255, 0.92);
@@ -25,7 +25,7 @@ html[data-design="2"] {
 
   --d2-inv-bg: #111215;
   --d2-inv-bg-hover: #272930;
-  --d2-inv-fg: #FFFFFF;
+  --d2-inv-fg: #E5E7EB;
 
   --d2-calm-accent: #52565E;
   --d2-shadow-float: 0 16px 40px -12px rgba(17, 18, 21, 0.15), 0 2px 8px -2px rgba(17, 18, 21, 0.05);
@@ -37,7 +37,7 @@ html[data-design="2"] {
 }
 
 html[data-design="2"].dark {
-  --d2-bg-canvas: #0E0F12;
+  --d2-bg-canvas: #17191F;
   --d2-bg-surface: #15171C;
   --d2-bg-sidebar: #121317;
   --d2-bg-subtle: #1B1D24;
@@ -47,13 +47,13 @@ html[data-design="2"].dark {
 
   --d2-line: rgba(255, 255, 255, 0.085);
   --d2-line-mid: rgba(255, 255, 255, 0.18);
-  --d2-sub-black: #F4F5F7;
+  --d2-sub-black: #E2E5EA;
 
-  --d2-text-primary: #F4F5F7;
+  --d2-text-primary: #E2E5EA;
   --d2-text-secondary: #C6CAD3;
   --d2-text-muted: #868C99;
 
-  --d2-inv-bg: #F4F5F7;
+  --d2-inv-bg: #E2E5EA;
   --d2-inv-bg-hover: #DFE2E8;
   --d2-inv-fg: #111215;
 
@@ -846,7 +846,7 @@ html[data-design="2"] #expDetailPane div > div[style*="width:"] {
   background-color: var(--d2-calm-accent) !important;
 }
 html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="1"] {
-  background-color: #17181B !important;
+  background-color: #282B32 !important;
 }
 html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="2"],
 html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="3"] {
@@ -856,7 +856,7 @@ html[data-design="2"]:not(.dark) .ui-rank-fill[data-rank-bar="other"] {
   background-color: rgba(82, 86, 94, 0.32) !important;
 }
 html[data-design="2"].dark .ui-rank-fill[data-rank-bar="1"] {
-  background-color: #F4F5F7 !important;
+  background-color: #E2E5EA !important;
 }
 html[data-design="2"].dark .ui-rank-fill[data-rank-bar="2"],
 html[data-design="2"].dark .ui-rank-fill[data-rank-bar="3"] {
@@ -1345,7 +1345,7 @@ html[data-design="2"].dark #tab-calendar > .sec-table-wrap {
 html[data-design="2"]:not(.dark) .cal-month-table th.cal-sticky-dow,
 html[data-design="2"]:not(.dark) .cal-table th.cal-sticky-month,
 html[data-design="2"]:not(.dark) .cal-table th.cal-sticky-corner {
-  background-color: #F3F4F6 !important;
+  background-color: #E5E7EB !important;
   color: var(--d2-text-primary) !important;
   border-bottom: 1.5px solid #9CA3AF !important;
   border-right: 1px solid #D1D5DB !important;
@@ -1370,11 +1370,11 @@ html[data-design="2"].dark .cal-table th.cal-sticky-corner {
 }
 
 html[data-design="2"]:not(.dark) .cal-month-table th.cal-sticky-dow:first-child {
-  background-color: #F3F4F6 !important;
+  background-color: #E5E7EB !important;
   color: #96423D !important;
 }
 html[data-design="2"]:not(.dark) .cal-month-table th.cal-sticky-dow:last-child {
-  background-color: #F3F4F6 !important;
+  background-color: #E5E7EB !important;
   color: #335A7A !important;
   border-right: none !important;
 }
@@ -1389,7 +1389,7 @@ html[data-design="2"].dark .cal-month-table th.cal-sticky-dow:last-child {
 }
 
 html[data-design="2"]:not(.dark) .cal-table th.cal-sticky-day {
-  background-color: #F3F4F6 !important;
+  background-color: #E5E7EB !important;
   color: var(--d2-text-primary) !important;
   border-left: 1px solid #D1D5DB !important;
   border-right: 1.5px solid #9CA3AF !important;
@@ -1434,7 +1434,7 @@ html[data-design="2"].dark .cal-table tr.cal-milestone-row th {
 /* 平日＝純白、土日＝色味を持たない極薄ニュートラルグレー */
 html[data-design="2"]:not(.dark) .cal-month-table td:not(.cal-sun):not(.cal-sat):not(.cal-hatch),
 html[data-design="2"]:not(.dark) .cal-table td.cal-cell-valid:not(.cal-sun):not(.cal-sat) {
-  background-color: #FFFFFF !important;
+  background-color: #E5E7EB !important;
 }
 html[data-design="2"].dark .cal-month-table td:not(.cal-sun):not(.cal-sat):not(.cal-hatch),
 html[data-design="2"].dark .cal-table td.cal-cell-valid:not(.cal-sun):not(.cal-sat) {
@@ -1521,7 +1521,7 @@ html[data-design="2"] .d2-cal-unified-badge {
   font-size: 9px !important;
   line-height: 1.3 !important;
   font-weight: 700 !important;
-  color: #FFFFFF !important;
+  color: #E5E7EB !important;
   border: none !important;
   box-shadow: none !important;
 }
@@ -2062,7 +2062,7 @@ html[data-design="2"] #editModal :is(button[onclick*="saveToProjectFolder"], but
 }
 
 html[data-design="2"]:not(.dark) .cal-item-excluded {
-  background-color: #F3F4F6 !important;
+  background-color: #E5E7EB !important;
   border-left-color: #9CA3AF !important;
   color: #808693 !important;
 }
@@ -2116,9 +2116,9 @@ html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill) {
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
 }
 html[data-design="2"]:not(.dark) :is(#ovYearBatchPills > button, .ov-year-pill):not([data-ov-pill-on="0"]):not(.opacity-40):not(.opacity-45):not(.opacity-50) {
-  background-color: #FFFFFF !important;
+  background-color: #E5E7EB !important;
   border: 1.5px solid #272A30 !important;
-  color: #141518 !important;
+  color: #262930 !important;
   font-weight: 700 !important;
   box-shadow: 0 1px 2px rgba(15, 18, 24, 0.08) !important;
   opacity: 1 !important;
@@ -2126,7 +2126,7 @@ html[data-design="2"]:not(.dark) :is(#ovYearBatchPills > button, .ov-year-pill):
 html[data-design="2"].dark :is(#ovYearBatchPills > button, .ov-year-pill):not([data-ov-pill-on="0"]):not(.opacity-40):not(.opacity-45):not(.opacity-50) {
   background-color: #282C35 !important;
   border: 1.5px solid #9DA4B3 !important;
-  color: #F4F5F7 !important;
+  color: #E2E5EA !important;
   font-weight: 700 !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
   opacity: 1 !important;
@@ -2177,11 +2177,11 @@ html[data-design="2"].dark :is(#ovYearBatchPills > button, .ov-year-pill)[data-o
 
 /* 17-A. 配信サマリー（配信あり/配信なし比率バー・ドット・見出し・縦区切り線）および各タブ非分類サマリーの完全モノクロ統一 */
 html[data-design="2"]:not(.dark) :is(.st-meter-on-bar, .st-meter-on-dot) {
-  background-color: #17181B !important;
+  background-color: #282B32 !important;
   background-image: none !important;
 }
 html[data-design="2"].dark :is(.st-meter-on-bar, .st-meter-on-dot) {
-  background-color: #F4F5F7 !important;
+  background-color: #E2E5EA !important;
   background-image: none !important;
 }
 html[data-design="2"]:not(.dark) :is(.st-meter-off-bar, .st-meter-off-dot) {
@@ -2230,7 +2230,7 @@ html[data-design="2"]:not(.dark) main :is(#streamSummaryCards, #musicPaceSummary
   .bg-emerald-500, .bg-emerald-600, .bg-sky-500, .bg-sky-600, .bg-blue-500, .bg-blue-600,
   [class*="from-purple-"], [class*="from-indigo-"], [class*="from-blue-"]
 ) {
-  background-color: #17181B !important;
+  background-color: #282B32 !important;
   background-image: none !important;
 }
 html[data-design="2"].dark main :is(#streamSummaryCards, #musicPaceSummaryWrap, #setlistSummaryCardWrap) :is(
@@ -2238,7 +2238,7 @@ html[data-design="2"].dark main :is(#streamSummaryCards, #musicPaceSummaryWrap, 
   .bg-emerald-500, .bg-emerald-600, .bg-sky-500, .bg-sky-600, .bg-blue-500, .bg-blue-600,
   [class*="from-purple-"], [class*="from-indigo-"], [class*="from-blue-"]
 ) {
-  background-color: #F4F5F7 !important;
+  background-color: #E2E5EA !important;
   background-image: none !important;
 }
 html[data-design="2"]:not(.dark) main :is(#streamSummaryCards, #musicPaceSummaryWrap, #setlistSummaryCardWrap) :is(
