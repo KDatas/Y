@@ -5244,6 +5244,16 @@ function clearAllSetlistTypeOptions() {
   };
   const D4_FALLBACK_CMP_RING_LIGHT = ['#e394a9', '#dfb186', '#8bbade', '#88c5ae', '#c79cd8', '#84bfc4', '#9aaee0'];
   const D4_FALLBACK_CMP_RING_DARK  = ['#c27c92', '#bd9973', '#769eb8', '#72a896', '#a682b8', '#71a4ab', '#8192b8'];
+  [
+    ...Object.values(D2_COMPARISON_YEAR_PALETTE_LIGHT),
+    ...Object.values(D2_COMPARISON_YEAR_PALETTE_DARK),
+    ...D2_FALLBACK_CMP_RING_LIGHT,
+    ...D2_FALLBACK_CMP_RING_DARK,
+    ...Object.values(D4_COMPARISON_YEAR_PALETTE_LIGHT),
+    ...Object.values(D4_COMPARISON_YEAR_PALETTE_DARK),
+    ...D4_FALLBACK_CMP_RING_LIGHT,
+    ...D4_FALLBACK_CMP_RING_DARK
+  ].forEach(hx => CURATED_HEX_SET.add(String(hx).toLowerCase()));
 
   function resolveDistinctComparisonYearHex(yearNum, isTargetYear, isDark, designModeOpt) {
     const dm = designModeOpt || getCurrentChartDesignMode();
@@ -5432,8 +5442,70 @@ function clearAllSetlistTypeOptions() {
     return dMode === '2' ? 1.8 : (dMode === '4' ? 2.5 : (dMode === '3' ? 2.8 : 1.2));
   }
 
+  function resolveEffectiveLineStyleForChartDataset(chart, ds, dModeDraw, isDkNow) {
+    if (!ds) return null;
+    if (!ds.__v277OrigLineBorder) {
+      const cand = (typeof ds.__v226LockedBorder === 'string' && ds.__v226LockedBorder)
+        || (typeof ds.borderColor === 'string' && ds.borderColor)
+        || '';
+      if (/^#|rgb/i.test(cand)) ds.__v277OrigLineBorder = cand;
+    }
+    const lineYrMatch = String((ds && ds.label) || '').match(/(20\d{2})/);
+    const lineYrHint = lineYrMatch ? Number(lineYrMatch[1]) : NaN;
+    let effLineCol = ds.__v277OrigLineBorder || (typeof ds.borderColor === 'string' ? ds.borderColor : '');
+    if (dModeDraw === '2') {
+      effLineCol = Number.isFinite(lineYrHint)
+        ? resolveDistinctComparisonYearHex(lineYrHint, Boolean(ds.__v257IsSolidTargetLine), isDkNow, '2')
+        : (ds.__v257IsSolidTargetLine
+            ? (isDkNow ? '#f3f4f6' : '#17181c')
+            : tuneLineHexForDesign2Calm(effLineCol, isDkNow, NaN));
+    } else if (dModeDraw === '4') {
+      const cvIdLine = (chart && chart.canvas && chart.canvas.id) || '';
+      const kpiLineHex = ds.__v257IsSolidTargetLine ? resolveDesign4OvMonthlyKpiHex(cvIdLine, isDkNow) : null;
+      effLineCol = kpiLineHex || (Number.isFinite(lineYrHint)
+        ? resolveDistinctComparisonYearHex(lineYrHint, false, isDkNow, '4')
+        : tuneHexForDesign4Pastel(effLineCol, isDkNow, true));
+    } else if (Number.isFinite(lineYrHint)) {
+      const cvId1 = (chart && chart.canvas && chart.canvas.id) || '';
+      if (OV_MONTHLY_IDS_SET.has(cvId1)) {
+        effLineCol = resolveDistinctComparisonYearHex(lineYrHint, Boolean(ds.__v257IsSolidTargetLine), isDkNow, '1');
+      }
+    }
+    if (!effLineCol) return null;
+    const isSolid = Boolean(ds.__v257IsSolidTargetLine);
+    const wantBw = dModeDraw === '2' ? (isSolid ? 2.4 : 1.75) : (isSolid ? 2.5 : 1.85);
+    const wantPr = dModeDraw === '2' ? (isSolid ? 3.2 : 2.65) : (isSolid ? 3.3 : 2.8);
+    return { effLineCol, wantBw, wantPr, isSolid };
+  }
+
   const CRISP_BAR_PIXEL_SNAP_PLUGIN = {
     id: 'yukimiCrispBarPixelSnap',
+    beforeUpdate(chart) {
+      try {
+        if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
+        const cTp = String((chart.config && chart.config.type) || '').toLowerCase();
+        if (cTp === 'radar' || cTp === 'doughnut' || cTp === 'pie') return;
+        const dModeNow = getCurrentChartDesignMode();
+        const isDkNow = typeof isDarkMode === 'function' && isDarkMode();
+        chart.data.datasets.forEach(ds => {
+          if (!ds) return;
+          const isLineDs = ds.type === 'line' || (cTp === 'line' && ds.type !== 'bar');
+          if (!isLineDs) return;
+          const st = resolveEffectiveLineStyleForChartDataset(chart, ds, dModeNow, isDkNow);
+          if (!st) return;
+          ds.borderColor = st.effLineCol;
+          ds.backgroundColor = st.effLineCol;
+          ds.pointBackgroundColor = st.effLineCol;
+          ds.pointHoverBackgroundColor = st.effLineCol;
+          ds.pointBorderColor = 'transparent';
+          ds.pointHoverBorderColor = 'transparent';
+          ds.pointBorderWidth = 0;
+          ds.pointHoverBorderWidth = 0;
+          ds.borderWidth = st.wantBw;
+          ds.pointRadius = st.wantPr;
+        });
+      } catch (e) {}
+    },
     beforeDatasetsDraw(chart) {
       try {
         if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return;
@@ -5551,49 +5623,41 @@ function clearAllSetlistTypeOptions() {
             if (!ds) return;
             const isLineDs = ds.type === 'line' || (cTypeTop === 'line' && ds.type !== 'bar');
             if (isLineDs) {
-              if (!ds.__v277OrigLineBorder && typeof ds.borderColor === 'string') {
-                ds.__v277OrigLineBorder = ds.borderColor;
-              }
-              const lineYrMatch = String((ds && ds.label) || '').match(/(20\d{2})/);
-              const lineYrHint = lineYrMatch ? Number(lineYrMatch[1]) : NaN;
-              let effLineCol = ds.__v277OrigLineBorder;
-              if (dModeDraw === '2' && ds.__v277OrigLineBorder) {
-                effLineCol = Number.isFinite(lineYrHint)
-                  ? resolveDistinctComparisonYearHex(lineYrHint, Boolean(ds.__v257IsSolidTargetLine), isDkNow, '2')
-                  : (ds.__v257IsSolidTargetLine
-                      ? (isDkNow ? '#f3f4f6' : '#17181c')
-                      : tuneLineHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow, NaN));
-              } else if (dModeDraw === '4' && ds.__v277OrigLineBorder) {
-                const cvIdLine = (chart.canvas && chart.canvas.id) || '';
-                const kpiLineHex = ds.__v257IsSolidTargetLine ? resolveDesign4OvMonthlyKpiHex(cvIdLine, isDkNow) : null;
-                effLineCol = kpiLineHex || (Number.isFinite(lineYrHint)
-                  ? resolveDistinctComparisonYearHex(lineYrHint, false, isDkNow, '4')
-                  : tuneHexForDesign4Pastel(ds.__v277OrigLineBorder, isDkNow, true));
-              }
-              if (effLineCol) {
+              const stLine = resolveEffectiveLineStyleForChartDataset(chart, ds, dModeDraw, isDkNow);
+              if (stLine) {
+                const { effLineCol, wantBw, wantPr } = stLine;
                 ds.borderColor = effLineCol;
+                ds.backgroundColor = effLineCol;
                 ds.pointBackgroundColor = effLineCol;
-                ds.pointBorderColor = effLineCol;
-                const wantBw = dModeDraw === '2'
-                  ? (ds.__v257IsSolidTargetLine ? 2.4 : 1.75)
-                  : (ds.__v257IsSolidTargetLine ? 2.5 : 1.85);
-                const wantPr = dModeDraw === '2'
-                  ? (ds.__v257IsSolidTargetLine ? 3.2 : 2.65)
-                  : (ds.__v257IsSolidTargetLine ? 3.3 : 2.8);
+                ds.pointHoverBackgroundColor = effLineCol;
+                ds.pointBorderColor = 'transparent';
+                ds.pointHoverBorderColor = 'transparent';
+                ds.pointBorderWidth = 0;
                 ds.borderWidth = wantBw;
                 ds.pointRadius = wantPr;
                 const lMeta = chart.getDatasetMeta(dsIdx);
                 if (lMeta) {
                   if (lMeta.dataset && lMeta.dataset.options) {
+                    if (lMeta.dataset.options.$shared) {
+                      lMeta.dataset.options = Object.assign({}, lMeta.dataset.options, { $shared: false });
+                    }
                     lMeta.dataset.options.borderColor = effLineCol;
+                    lMeta.dataset.options.backgroundColor = effLineCol;
                     lMeta.dataset.options.borderWidth = wantBw;
                   }
                   if (Array.isArray(lMeta.data)) {
+                    // Chart.js v4 の共有オプション（$shared: true）でも全12点の丸マーカー塗りが旧色のまま残らないよう分離して確定同期 (v339)
                     lMeta.data.forEach(pt => {
-                      if (pt && pt.options && !pt.options.$shared) {
-                        pt.options.backgroundColor = effLineCol;
-                        pt.options.borderColor = effLineCol;
+                      if (!pt || !pt.options) return;
+                      if (pt.options.$shared) {
+                        pt.options = Object.assign({}, pt.options, { $shared: false });
                       }
+                      pt.options.backgroundColor = effLineCol;
+                      pt.options.hoverBackgroundColor = effLineCol;
+                      pt.options.borderColor = 'transparent';
+                      pt.options.hoverBorderColor = 'transparent';
+                      pt.options.borderWidth = 0;
+                      pt.options.radius = wantPr;
                     });
                   }
                 }
@@ -6240,11 +6304,13 @@ function clearAllSetlistTypeOptions() {
         }
         if (ds.__v277OrigLineBorder) {
           const wantLine = resolveSolidPreviewHexFromDataset(ds, 0, dm, dk, ch);
-          if (wantLine && ds.borderColor !== wantLine) {
+          if (wantLine && (ds.borderColor !== wantLine || ds.pointBackgroundColor !== wantLine || ds.pointHoverBackgroundColor !== wantLine)) {
             ds.borderColor = wantLine;
             ds.backgroundColor = wantLine;
             ds.pointBackgroundColor = wantLine;
             ds.pointHoverBackgroundColor = wantLine;
+            ds.pointBorderColor = 'transparent';
+            ds.pointBorderWidth = 0;
             changed = true;
           }
         }

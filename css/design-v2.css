@@ -551,12 +551,14 @@ html[data-design="2"] .ov-cmp-group {
 html[data-design="2"] .ov-cmp-group-label {
   color: var(--d2-text-muted) !important;
 }
-html[data-design="2"] span.chart-sum-badge,
-html[data-design="2"].dark span.chart-sum-badge {
+html[data-design="2"]:not(.dark) span.chart-sum-badge.chart-sum-badge,
+html[data-design="2"].dark span.chart-sum-badge.chart-sum-badge {
   background: transparent !important;
+  background-color: transparent !important;
   color: var(--d2-text-muted) !important;
   border: none !important;
   border-radius: 0 !important;
+  box-shadow: none !important;
   font-weight: 500 !important;
   padding: 0 2px !important;
 }
@@ -2031,34 +2033,66 @@ html[data-design="2"] #tab-calendar.cal-fullscreen-active {
   background-color: var(--d2-bg-canvas) !important;
 }
 
-/* 16. デザイン2 v324：月別推移「比較年」ピル（#ovYearBatchPills）のカラフル枠・背景塗りを廃止し、モノクロカプセルへ統一 */
+/* 16. デザイン2 v339：月別推移「比較年」ピル（#ovYearBatchPills）の表示中（ON）／非表示（OFF）を一目で識別できるモノクロカプセル設計 */
 html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill) {
   border-radius: 9999px !important;
   background-image: none !important;
-  box-shadow: none !important;
-  background-color: var(--d2-bg-muted) !important;
-  border: 1px solid var(--d2-line-mid) !important;
-  color: var(--d2-text-primary) !important;
-  font-weight: 600 !important;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
 }
-html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill):is(.opacity-40, .opacity-45, .opacity-50, .grayscale, .text-slate-400) {
+html[data-design="2"]:not(.dark) :is(#ovYearBatchPills > button, .ov-year-pill):not([data-ov-pill-on="0"]):not(.opacity-40):not(.opacity-45):not(.opacity-50) {
+  background-color: #FFFFFF !important;
+  border: 1.5px solid #272A30 !important;
+  color: #141518 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 2px rgba(15, 18, 24, 0.08) !important;
+  opacity: 1 !important;
+}
+html[data-design="2"].dark :is(#ovYearBatchPills > button, .ov-year-pill):not([data-ov-pill-on="0"]):not(.opacity-40):not(.opacity-45):not(.opacity-50) {
+  background-color: #282C35 !important;
+  border: 1.5px solid #9DA4B3 !important;
+  color: #F4F5F7 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+  opacity: 1 !important;
+}
+html[data-design="2"]:not(.dark) :is(#ovYearBatchPills > button, .ov-year-pill):is([data-ov-pill-on="0"], .opacity-40, .opacity-45, .opacity-50, .grayscale, .text-slate-400) {
   background-color: transparent !important;
-  border-color: var(--d2-line) !important;
-  color: var(--d2-text-muted) !important;
+  border: 1px dashed #D2D6DE !important;
+  color: #969CA8 !important;
   font-weight: 500 !important;
+  box-shadow: none !important;
+  opacity: 0.72 !important;
+}
+html[data-design="2"].dark :is(#ovYearBatchPills > button, .ov-year-pill):is([data-ov-pill-on="0"], .opacity-40, .opacity-45, .opacity-50, .grayscale, .text-slate-400) {
+  background-color: transparent !important;
+  border: 1px dashed #363B46 !important;
+  color: #686F7D !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  opacity: 0.68 !important;
 }
 html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill):hover {
   background-color: var(--d2-bg-hover) !important;
+  border-style: solid !important;
   border-color: var(--d2-sub-black) !important;
   color: var(--d2-text-primary) !important;
+  opacity: 1 !important;
 }
 html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill) > span:first-child:empty {
-  width: 7.5px !important;
-  height: 7.5px !important;
-  min-width: 7.5px !important;
-  min-height: 7.5px !important;
+  box-sizing: border-box !important;
+  width: 8px !important;
+  height: 8px !important;
+  min-width: 8px !important;
+  min-height: 8px !important;
   border-radius: 9999px !important;
   border: none !important;
   box-shadow: none !important;
+}
+html[data-design="2"]:not(.dark) :is(#ovYearBatchPills > button, .ov-year-pill)[data-ov-pill-on="0"] > span:first-child:empty {
+  background-color: transparent !important;
+  border: 1.5px solid #B6BCC7 !important;
+}
+html[data-design="2"].dark :is(#ovYearBatchPills > button, .ov-year-pill)[data-ov-pill-on="0"] > span:first-child:empty {
+  background-color: transparent !important;
+  border: 1.5px solid #555C6B !important;
 }

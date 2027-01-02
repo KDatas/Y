@@ -5591,3 +5591,24 @@ html[data-design-switching="1"] *::after {
   transition-delay: 0s !important;
   animation-duration: 0.01ms !important;
 }
+
+/* v339 デザイン1：月別推移「比較年」ピルの表示中（ON）／非表示（OFF）の明確化 */
+html[data-design="1"] :is(#ovYearBatchPills > button, .ov-year-pill)[data-ov-pill-on="1"] {
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+html[data-design="1"] :is(#ovYearBatchPills > button, .ov-year-pill)[data-ov-pill-on="0"] {
+  background-color: transparent !important;
+  border-style: dashed !important;
+  opacity: 0.52 !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+html[data-design="1"] :is(#ovYearBatchPills > button, .ov-year-pill)[data-ov-pill-on="0"]:hover {
+  opacity: 0.88 !important;
+}
+html[data-design="1"] :is(#ovYearBatchPills > button, .ov-year-pill)[data-ov-pill-on="0"] > span:first-child:empty {
+  box-sizing: border-box !important;
+  background-color: transparent !important;
+  border: 1.5px solid #94a3b8 !important;
+}

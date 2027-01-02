@@ -7404,7 +7404,11 @@
       if (typeof window[fnName] !== 'function' || window[fnName].__v328LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
-        return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
+        const res = runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
+        if (fnName === 'renderOverviewSection' || fnName === 'setOverviewAllYearsState' || fnName === 'setOverviewChartMode' || fnName === 'setOverviewSubMode' || fnName === 'renderAll') {
+          try { syncOverviewLineLegendChipsAndPills(); } catch (e) {}
+        }
+        return res;
       };
       wrappedFn.__v328LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
@@ -7760,92 +7764,159 @@
     syncDesign3EditorialDom();
   }
 
-  function syncOverviewLineLegendChipsAndPills() {
-    const ovSec = domEl('tab-overview');
-    if (ovSec && ovSec.classList.contains('hidden')) return;
-    const isDk = typeof isDarkMode === 'function' ? isDarkMode() : isCurrentThemeDark();
-    const curMode = getActiveDesignMode();
-    const isSparkleMode = curMode === '4' || curMode === '3';
-    const colorResolver = typeof window.__resolveComparisonYearLineHex === 'function'
-      ? window.__resolveComparisonYearLineHex
-      : null;
+  let _syncingOvCmpPillsDom = false;
 
-    // 1) 上部比較年ピル（#ovYearBatchPills）のカラードット／✦スターを折れ線パレット＆現行デザインと完全同期 (v328)
-    const pillsWrap = domEl('ovYearBatchPills');
-    if (pillsWrap && colorResolver) {
-      pillsWrap.querySelectorAll('button, .ov-year-pill').forEach(btn => {
-        const m = String(btn.textContent || '').match(/(20\d{2})/);
-        if (!m) return;
-        const yr = Number(m[1]);
-        const hex = colorResolver(yr, false, isDk, curMode);
-        const dot = btn.querySelector('span');
-        if (dot && (dot.textContent || '').trim() === '') {
-          if (dot.__v328OrigBg === undefined) {
-            dot.__v328OrigBg = dot.style.backgroundColor || '';
-          }
-          dot.classList.toggle('d4-sparkle-swatch', isSparkleMode);
-          const isOff = /slate-400|opacity-50|opacity-40|grayscale/.test(btn.className || '');
-          if (!isOff) {
-            dot.style.backgroundColor = hex;
-          } else if (curMode === '2') {
-            dot.style.backgroundColor = isDk ? '#4b505c' : '#c2c7d0';
-          } else if (curMode === '4') {
-            dot.style.backgroundColor = isDk ? '#6b5866' : '#d5bec7';
-          } else if (curMode === '3') {
-            dot.style.backgroundColor = isDk ? '#555e8f' : '#9ba4cc';
-          } else {
-            dot.style.backgroundColor = dot.__v328OrigBg || '';
-          }
-        }
+  function collectActualVisibleOverviewLineYears() {
+    const ovChartIds = ['chartOvStreams', 'chartOvHours', 'chartOvSinging', 'chartOvEvents', 'chartOvFull', 'chartOvShort'];
+    const visYears = new Set();
+    let anyOvChartMounted = false;
+    if (typeof Chart !== 'undefined' && Chart && typeof Chart.getChart === 'function') {
+      ovChartIds.forEach(cid => {
+        const ch = Chart.getChart(cid);
+        if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return;
+        anyOvChartMounted = true;
+        ch.data.datasets.forEach((ds, idx) => {
+          if (!ds || ds.type !== 'line') return;
+          const m = String(ds.label || '').match(/(20\d{2})/);
+          if (!m) return;
+          const shown = typeof ch.isDatasetVisible === 'function' ? ch.isDatasetVisible(idx) : !ds.hidden;
+          if (shown) visYears.add(Number(m[1]));
+        });
       });
     }
-
-    // 2) 各グラフ右上の比較年凡例行（.ov-line-stat-chip）：デザイン2は低彩度スレート●、デザイン3・4は✦、デザイン1は●
-    const statIds = [
-      'ovStreamsLineStats', 'ovHoursLineStats', 'ovSingingLineStats',
-      'ovEventsLineStats', 'ovFullLineStats', 'ovShortLineStats'
-    ];
-    let anyChipVisible = false;
-    const markGlyph = isSparkleMode ? '✦' : '●';
-    const markFontPx = isSparkleMode ? '10.5px' : (curMode === '2' ? '9.5px' : '10px');
-    statIds.forEach(id => {
-      const wrap = domEl(id);
-      if (!wrap) return;
-      const chips = wrap.querySelectorAll('.ov-line-stat-chip');
-      if (chips.length > 0) anyChipVisible = true;
-      chips.forEach(chip => {
-        const rawTxt = (chip.textContent || '').replace(/\s+/g, ' ').trim();
-        const ym = rawTxt.match(/(20\d{2})/);
-        if (!ym) return;
-        const yr = Number(ym[1]);
-        const hex = colorResolver ? colorResolver(yr, false, isDk, curMode) : '#6366f1';
-        const bodyTxt = rawTxt.replace(/^[—\-–―●▲■◆•·✦✧]+\s*/, '').trim();
-
-        chip.style.background = 'transparent';
-        chip.style.backgroundColor = 'transparent';
-        chip.style.border = 'none';
-        chip.style.boxShadow = 'none';
-        chip.innerHTML = `<span style="color:${hex};font-size:${markFontPx};line-height:1;" aria-hidden="true">${markGlyph}</span><span>${bodyTxt}</span>`;
+    if (!anyOvChartMounted && typeof document !== 'undefined') {
+      document.querySelectorAll('#ovSubPane-monthly .ov-line-stat-chip').forEach(chip => {
+        const m = String(chip.textContent || '').match(/(20\d{2})/);
+        if (m) visYears.add(Number(m[1]));
       });
-    });
+    }
+    return { visYears, anyOvChartMounted };
+  }
 
-    const monthlyPane = domEl('ovSubPane-monthly');
-    if (monthlyPane) {
-      monthlyPane.classList.toggle('has-active-cmp-lines', anyChipVisible);
-      if (!monthlyPane.__v328CmpClickBound) {
-        monthlyPane.__v328CmpClickBound = true;
-        monthlyPane.addEventListener('click', (ev) => {
+  function syncOverviewLineLegendChipsAndPills() {
+    if (_syncingOvCmpPillsDom) return;
+    const ovSec = domEl('tab-overview');
+    if (ovSec && ovSec.classList.contains('hidden')) return;
+    _syncingOvCmpPillsDom = true;
+    try {
+      const isDk = typeof isDarkMode === 'function' ? isDarkMode() : isCurrentThemeDark();
+      const curMode = getActiveDesignMode();
+      const isSparkleMode = curMode === '4' || curMode === '3';
+      const colorResolver = typeof window.__resolveComparisonYearLineHex === 'function'
+        ? window.__resolveComparisonYearLineHex
+        : null;
+
+      // 実チャートの折れ線表示状態（isDatasetVisible）から現在ONになっている比較年セットを直接取得 (v339)
+      const { visYears, anyOvChartMounted } = collectActualVisibleOverviewLineYears();
+
+      // 1) 上部比較年ピル（#ovYearBatchPills）の表示中(data-ov-pill-on="1")／非表示("0")属性とドット配色を完全同期
+      const pillsWrap = domEl('ovYearBatchPills');
+      if (pillsWrap) {
+        if (!pillsWrap.__v339PillsObs && typeof MutationObserver === 'function') {
+          const pObs = new MutationObserver(() => {
+            if (_syncingOvCmpPillsDom) return;
+            syncOverviewLineLegendChipsAndPills();
+          });
+          pObs.observe(pillsWrap, { childList: true });
+          pillsWrap.__v339PillsObs = pObs;
+        }
+
+        if (colorResolver) {
+          pillsWrap.querySelectorAll('button, .ov-year-pill').forEach(btn => {
+            const m = String(btn.textContent || '').match(/(20\d{2})/);
+            if (!m) return;
+            const yr = Number(m[1]);
+            const hex = colorResolver(yr, false, isDk, curMode);
+            const fallbackOff = /slate-400|opacity-50|opacity-45|opacity-40|grayscale/.test(btn.className || '')
+              || btn.style.opacity === '0.4'
+              || btn.style.opacity === '0.45';
+            const isOn = (anyOvChartMounted || visYears.size > 0) ? visYears.has(yr) : !fallbackOff;
+
+            btn.setAttribute('data-ov-pill-on', isOn ? '1' : '0');
+            btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+
+            const dot = btn.querySelector('span');
+            if (dot && (dot.textContent || '').trim() === '') {
+              if (dot.__v328OrigBg === undefined) {
+                dot.__v328OrigBg = dot.style.backgroundColor || '';
+              }
+              dot.classList.toggle('d4-sparkle-swatch', isSparkleMode);
+              if (isOn) {
+                dot.style.backgroundColor = hex;
+                dot.style.borderColor = 'transparent';
+              } else if (curMode === '2') {
+                dot.style.backgroundColor = 'transparent';
+                dot.style.borderColor = isDk ? '#555c6b' : '#b6bcc7';
+              } else if (curMode === '4') {
+                dot.style.backgroundColor = isDk ? '#5e4d59' : '#d5bec7';
+                dot.style.borderColor = 'transparent';
+              } else if (curMode === '3') {
+                dot.style.backgroundColor = isDk ? '#4e5685' : '#9ba4cc';
+                dot.style.borderColor = 'transparent';
+              } else {
+                dot.style.backgroundColor = 'transparent';
+                dot.style.borderColor = isDk ? '#64748b' : '#94a3b8';
+              }
+            }
+          });
+        }
+        if (pillsWrap.__v339PillsObs) {
+          try { pillsWrap.__v339PillsObs.takeRecords(); } catch (e) {}
+        }
+      }
+
+      // 2) 各グラフ右上の比較年凡例行（.ov-line-stat-chip）
+      const statIds = [
+        'ovStreamsLineStats', 'ovHoursLineStats', 'ovSingingLineStats',
+        'ovEventsLineStats', 'ovFullLineStats', 'ovShortLineStats'
+      ];
+      let anyChipVisible = false;
+      const markGlyph = isSparkleMode ? '✦' : '●';
+      const markFontPx = isSparkleMode ? '10.5px' : (curMode === '2' ? '9.5px' : '10px');
+      statIds.forEach(id => {
+        const wrap = domEl(id);
+        if (!wrap) return;
+        const chips = wrap.querySelectorAll('.ov-line-stat-chip');
+        if (chips.length > 0) anyChipVisible = true;
+        chips.forEach(chip => {
+          const rawTxt = (chip.textContent || '').replace(/\s+/g, ' ').trim();
+          const ym = rawTxt.match(/(20\d{2})/);
+          if (!ym) return;
+          const yr = Number(ym[1]);
+          const hex = colorResolver ? colorResolver(yr, false, isDk, curMode) : '#6366f1';
+          const bodyTxt = rawTxt.replace(/^[—\-–―●▲■◆•·✦✧]+\s*/, '').trim();
+
+          chip.style.background = 'transparent';
+          chip.style.backgroundColor = 'transparent';
+          chip.style.border = 'none';
+          chip.style.boxShadow = 'none';
+          chip.innerHTML = `<span style="color:${hex};font-size:${markFontPx};line-height:1;" aria-hidden="true">${markGlyph}</span><span>${bodyTxt}</span>`;
+        });
+      });
+
+      const monthlyPane = domEl('ovSubPane-monthly');
+      if (monthlyPane) {
+        monthlyPane.classList.toggle('has-active-cmp-lines', anyChipVisible);
+      }
+
+      // #ovTopControls-monthly は #ovSubPane-monthly の兄弟要素のため、親セクション #tab-overview で確実にクリック連動 (v339)
+      if (ovSec && !ovSec.__v339OvTopClickBound) {
+        ovSec.__v339OvTopClickBound = true;
+        ovSec.addEventListener('click', (ev) => {
           const t = ev && ev.target;
           if (t && t.closest && t.closest('#ovYearBatchPills, #ovTopControls-monthly')) {
             requestAnimationFrame(() => {
               try { syncOverviewLineLegendChipsAndPills(); } catch (e) {}
-      try { syncDesign3EditorialDom(); } catch (e) {}
+              try { syncDesign3EditorialDom(); } catch (e) {}
             });
           }
         });
       }
+    } finally {
+      _syncingOvCmpPillsDom = false;
     }
   }
+  window.__syncOverviewLineLegendChipsAndPills = syncOverviewLineLegendChipsAndPills;
 
   // -------------------------------------------------------------------------
   // デザイン3 v326：案Aタイトル（2026 REPORT / ⁘ ＋ TARGET : 2026） ＆

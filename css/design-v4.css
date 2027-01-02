@@ -543,6 +543,8 @@ html[data-design="4"] #autoCalFullscreenBtn:hover {
   color: var(--d4-accent-ink) !important;
 }
 
+html[data-design="4"]:not(.dark) span.chart-sum-badge.chart-sum-badge:not([id^="ov"]),
+html[data-design="4"].dark span.chart-sum-badge.chart-sum-badge:not([id^="ov"]),
 html[data-design="4"] span.chart-sum-badge,
 html[data-design="4"].dark span.chart-sum-badge {
   background-color: var(--d4-beige-soft) !important;
@@ -2099,29 +2101,34 @@ html[data-design="4"] #tab-calendar.cal-fullscreen-active {
    19. デザイン4 v327：比較年カプセル・レパートリー比率バー・残存高彩度ユーティリティの全面パステル統一
    ========================================================================= */
 
-/* 19-A. 月別推移「比較年」ピル（#ovYearBatchPills）：角張ったレインボー枠・濃色塗りを廃止し、ミルキーパステルカプセル＋✦スターへ統一 */
+/* 19-A. 月別推移「比較年」ピル（#ovYearBatchPills）：表示中（ON）はパステルピンク実線ピル、非表示（OFF）は控えめな破線ゴーストピルへ分離 (v339) */
 html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill) {
   border-radius: 9999px !important;
   padding: 3px 10.5px !important;
-  background-color: var(--d4-bg-solid) !important;
   background-image: none !important;
-  border: 1.5px solid var(--d4-border-strong) !important;
-  color: var(--d4-text-primary) !important;
   box-shadow: none !important;
-  font-weight: 700 !important;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
-html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill):is(.opacity-40, .opacity-45, .opacity-50, .grayscale, .text-slate-400) {
+html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill):not([data-ov-pill-on="0"]):not(.opacity-40):not(.opacity-45):not(.opacity-50) {
+  background-color: var(--d4-pink-soft) !important;
+  border: 1.5px solid var(--d4-pink) !important;
+  color: var(--d4-text-primary) !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}
+html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill):is([data-ov-pill-on="0"], .opacity-40, .opacity-45, .opacity-50, .grayscale, .text-slate-400) {
   background-color: transparent !important;
   border: 1.5px dashed var(--d4-border) !important;
   color: var(--d4-text-muted) !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
+  opacity: 0.58 !important;
 }
 html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill):hover {
   background-color: var(--d4-pink-soft) !important;
   border-style: solid !important;
   border-color: var(--d4-pink) !important;
   color: var(--d4-accent-ink) !important;
+  opacity: 1 !important;
 }
 
 /* 19-B. セットリスト「定番曲 / レア曲」比率バー・スウォッチ・未カバーだった Purple 中間階調＆グラデクラスのパステルラベンダー化 */

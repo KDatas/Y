@@ -2620,22 +2620,36 @@ html[data-design="3"] main :is(.seg-wrap, .seg-wrap-sm) {
 }
 
 html[data-design="3"] #ovYearBatchPills > button {
-  border-color: transparent !important;
   border-radius: 9999px !important;
   box-shadow: none !important;
   background-image: none !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
-html[data-design="3"]:not(.dark) #ovYearBatchPills > button {
-  background-color: rgba(106, 77, 212, 0.08) !important;
+html[data-design="3"]:not(.dark) #ovYearBatchPills > button:not([data-ov-pill-on="0"]):not(.opacity-40):not(.opacity-45):not(.opacity-50) {
+  background-color: rgba(106, 77, 212, 0.13) !important;
+  border: 1px solid rgba(106, 77, 212, 0.36) !important;
+  color: var(--d3-text-primary) !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
 }
-html[data-design="3"].dark #ovYearBatchPills > button {
-  background-color: rgba(164, 167, 227, 0.11) !important;
+html[data-design="3"].dark #ovYearBatchPills > button:not([data-ov-pill-on="0"]):not(.opacity-40):not(.opacity-45):not(.opacity-50) {
+  background-color: rgba(164, 167, 227, 0.16) !important;
+  border: 1px solid rgba(164, 167, 227, 0.42) !important;
+  color: var(--d3-text-primary) !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
 }
-html[data-design="3"] #ovYearBatchPills > button:is(.opacity-40, .opacity-45, .opacity-50) {
+html[data-design="3"] #ovYearBatchPills > button:is([data-ov-pill-on="0"], .opacity-40, .opacity-45, .opacity-50) {
   background-color: transparent !important;
+  border: 1px dashed var(--d3-geo-line-strong) !important;
+  color: var(--d3-text-muted) !important;
+  font-weight: 500 !important;
+  opacity: 0.56 !important;
 }
 html[data-design="3"] #ovYearBatchPills > button:hover {
   background-color: var(--d3-bg-hover) !important;
+  border-style: solid !important;
+  opacity: 1 !important;
 }
 
 html[data-design="3"] main :is(input[type="text"], input[type="search"]) {
@@ -2924,7 +2938,7 @@ html[data-design="3"] :is(.nav-tab-on, .seg-btn-on, .seg-sm-on) {
   font-weight: 700 !important;
   letter-spacing: 0.025em;
 }
-html[data-design="3"] main :is(.fair-cmp-btn-off, .fair-cmp-btn-on, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn, #autoCalFsToolsBtn, #autoCalFullscreenBtn, #ovYearBatchPills > button) {
+html[data-design="3"] main :is(.fair-cmp-btn-off, .fair-cmp-btn-on, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn, #autoCalFsToolsBtn, #autoCalFullscreenBtn) {
   font-family: var(--d3-display-font) !important;
   font-weight: 600 !important;
   letter-spacing: 0.02em;

@@ -1544,6 +1544,9 @@
       } else {
         highlightMonthlyPresetBtn('');
       }
+      if (typeof window.__syncOverviewLineLegendChipsAndPills === 'function') {
+        try { window.__syncOverviewLineLegendChipsAndPills(); } catch (e) {}
+      }
     }
 
     // グラフ下部の比較年凡例クリック時も上部一括ピル（#ovYearBatchPills）と連動
@@ -1578,7 +1581,9 @@
           }
         } catch (e) {}
         if (typeof origOnClick === 'function') {
-          return origOnClick.call(this, evt, legendItem, legend);
+          const r = origOnClick.call(this, evt, legendItem, legend);
+          syncPresetHighlightFromActualVisible();
+          return r;
         }
       };
       bridgedOnClick.__v233OvLegendBridged = true;
