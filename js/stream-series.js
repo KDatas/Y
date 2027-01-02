@@ -3488,18 +3488,28 @@ function clearAllSetlistTypeOptions() {
     return `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${a})`;
   }
 
+  // デザイン3専用：添付リファレンス（Majorelle #6A4DD4 / Wisteria #A4A7E3 / Soft Periwinkle #9580D4 /
+  // Pearl Aqua #75CBD1 / Sky Reflection #75ADC9 / Thistle #D99CE8）の透明感あるアイリス＆アクア調へ調律 (v311)
   function tuneHexForDesign3Velvet(hexStr, isDark) {
     const rgba = parseCssColorToRgba(hexStr);
     if (!rgba) return hexStr;
-    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    // くすんだアースカラー感をわずかに澄ませ、ベルベット・アイリス基調のUIグラデーションと同じ彩度・明度帯へ調律
-    const nextS = s < 0.12 ? s : Math.min(0.76, s * 1.12 + 0.03);
+    let [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (s < 0.10) return hexStr;
+    let deg = h * 360;
+    if (deg >= 110 && deg <= 178) {
+      deg = 166 + (deg - 110) * 0.36;
+      h = (deg % 360) / 360;
+    } else if (deg >= 24 && deg <= 58) {
+      s = Math.min(0.72, s * 1.04);
+    }
+    const nextS = Math.min(0.76, Math.max(0.42, s * 1.10 + 0.04));
     const nextL = isDark
-      ? Math.min(0.74, Math.max(0.46, l * 1.04 + 0.015))
-      : Math.min(0.72, Math.max(0.44, l * 0.99));
+      ? Math.min(0.75, Math.max(0.52, l * 1.04 + 0.04))
+      : Math.min(0.68, Math.max(0.48, l * 0.96 + 0.03));
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
   }
+  window.__tuneHexForDesign3Velvet = tuneHexForDesign3Velvet;
 
   // デザイン4専用：パステルの柔らかさを保ちつつ白背景で白浮きしない、色素の乗ったガーリーパステル調へ調律 (v300)
   function tuneHexForDesign4Pastel(hexStr, isDark, isLine = false) {
@@ -4879,9 +4889,21 @@ function clearAllSetlistTypeOptions() {
                   if (dModeDraw === '3' && chart.ctx && Number.isFinite(segTop) && Number.isFinite(segBot)) {
                     const vHex = tuneHexForDesign3Velvet(baseHex, isDkNow);
                     const g = chart.ctx.createLinearGradient(0, segTop, 0, Math.max(segTop + 2, segBot));
-                    g.addColorStop(0, hexToRgbaCss(shiftHexBrightness(vHex, 0.18), isDkNow ? 0.96 : 0.95));
-                    g.addColorStop(0.46, hexToRgbaCss(vHex, isDkNow ? 0.88 : 0.89));
-                    g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.10), isDkNow ? 0.62 : 0.70));
+                    const isSingleSeriesD3 = !isCategorizedBarChartForDesign2(chart);
+                    if (isSingleSeriesD3) {
+                      const c3Solid = isDkNow ? '#7f72e4' : '#7b63dc';
+                      g.addColorStop(0, isDkNow ? 'rgba(164, 167, 227, 0.95)' : 'rgba(149, 128, 212, 0.94)');
+                      g.addColorStop(0.48, isDkNow ? 'rgba(106, 77, 212, 0.88)' : 'rgba(106, 77, 212, 0.86)');
+                      g.addColorStop(1, isDkNow ? 'rgba(62, 91, 163, 0.64)' : 'rgba(117, 173, 201, 0.72)');
+                      if (!Array.isArray(item.ds.backgroundColor) && typeof item.ds.__v253OrigSolidBg === 'string') {
+                        item.ds.backgroundColor = c3Solid;
+                        item.ds.borderColor = c3Solid;
+                      }
+                    } else {
+                      g.addColorStop(0, hexToRgbaCss(shiftHexBrightness(vHex, 0.22), isDkNow ? 0.95 : 0.93));
+                      g.addColorStop(0.48, hexToRgbaCss(vHex, isDkNow ? 0.86 : 0.86));
+                      g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.12), isDkNow ? 0.64 : 0.70));
+                    }
                     b.options.backgroundColor = g;
                   } else if (dModeDraw === '2') {
                     const c2b = isCategorizedBarChartForDesign2(chart)
@@ -6095,7 +6117,7 @@ function clearAllSetlistTypeOptions() {
               ? (darkNow ? 'rgba(232, 175, 204, 0.14)' : 'rgba(226, 186, 202, 0.38)')
               : (dModeCfg === '2'
                   ? (darkNow ? 'rgba(255, 255, 255, 0.065)' : 'rgba(17, 19, 23, 0.06)')
-                  : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)'));
+                  : (dModeCfg === '3' ? (darkNow ? 'rgba(218, 232, 251, 0.09)' : 'rgba(106, 77, 212, 0.085)') : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)')));
             const dashInit = dModeCfg === '4' ? [3, 3] : [];
             Object.values(config.options.scales).forEach(sc => {
               if (!sc) return;
@@ -11102,16 +11124,16 @@ function clearAllSetlistTypeOptions() {
 
   // デザイン3専用：フラット・トランスルーセントガラス調（3D凸グラデ・上端白ハイライトを廃止し、アイリス〜アメジスト〜オーキッドの平面濃淡へ統一）(v297)
   const D3_MULTI_HUE_STOPS_DARK = [
-    { pos: 0.00, r: 92,  g: 102, b: 196 },
-    { pos: 0.36, r: 122, g: 98,  b: 214 },
-    { pos: 0.70, r: 162, g: 92,  b: 216 },
-    { pos: 1.00, r: 206, g: 90,  b: 174 }
+    { pos: 0.00, r: 117, g: 203, b: 209 },
+    { pos: 0.34, r: 117, g: 173, b: 201 },
+    { pos: 0.68, r: 106, g: 77,  b: 212 },
+    { pos: 1.00, r: 168, g: 92,  b: 204 }
   ];
   const D3_MULTI_HUE_STOPS_LIGHT = [
-    { pos: 0.00, r: 96,  g: 110, b: 206 },
-    { pos: 0.36, r: 124, g: 96,  b: 214 },
-    { pos: 0.70, r: 160, g: 88,  b: 212 },
-    { pos: 1.00, r: 204, g: 84,  b: 166 }
+    { pos: 0.00, r: 117, g: 203, b: 209 },
+    { pos: 0.34, r: 117, g: 173, b: 201 },
+    { pos: 0.68, r: 149, g: 128, b: 212 },
+    { pos: 1.00, r: 106, g: 77,  b: 212 }
   ];
   const ORIG_LEGEND_LAVENDER_ALPHAS = [0.16, 0.32, 0.48, 0.66, 0.84];
 

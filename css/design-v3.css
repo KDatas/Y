@@ -10,61 +10,95 @@
    ========================================================================= */
 
 html[data-design="3"] {
-  --d3-bg-canvas: #ffffff;
-  --d3-bg-surface: #ffffff;
-  --d3-bg-surface-strong: rgba(255, 255, 255, 0.96);
-  --d3-bg-dock: rgba(255, 255, 255, 0.88);
-  --d3-bg-band: #ffffff;
-  --d3-bg-track: rgba(124, 92, 196, 0.075);
-  --d3-bg-hover: rgba(124, 92, 196, 0.07);
-  --d3-border: rgba(139, 92, 246, 0.14);
-  --d3-border-strong: rgba(139, 92, 246, 0.25);
-  --d3-specular-top: rgba(255, 255, 255, 0.85);
-  --d3-text-primary: #160f29;
-  --d3-text-secondary: #433960;
-  --d3-text-muted: #726691;
-  --d3-accent-main: #6b4ec6;
-  --d3-accent-grad: linear-gradient(135deg, #6649c4 0%, #8c62d6 52%, #c76795 100%);
-  --d3-accent-grad-hover: linear-gradient(135deg, #593db5 0%, #7d53c8 52%, #b85886 100%);
-  --d3-hero-text-grad: linear-gradient(135deg, #1d123d 0%, #684ac4 54%, #c46492 100%);
-  --d3-focus-ring: rgba(168, 85, 247, 0.36);
+  --d3-bg-canvas: #e8eefb;
+  --d3-bg-surface: rgba(255, 255, 255, 0.44);
+  --d3-bg-surface-strong: rgba(255, 255, 255, 0.72);
+  --d3-bg-dock: rgba(255, 255, 255, 0.52);
+  --d3-bg-band: rgba(255, 255, 255, 0.34);
+  --d3-bg-track: rgba(106, 77, 212, 0.085);
+  --d3-bg-hover: rgba(106, 77, 212, 0.11);
+  --d3-border: rgba(255, 255, 255, 0.64);
+  --d3-border-strong: rgba(255, 255, 255, 0.86);
+  --d3-rim-outer: rgba(106, 77, 212, 0.16);
+  --d3-specular-top: rgba(255, 255, 255, 0.92);
+  --d3-specular-bottom: rgba(117, 203, 209, 0.28);
+  --d3-glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.66) 0%, rgba(226, 236, 245, 0.38) 48%, rgba(242, 210, 255, 0.34) 100%);
+  --d3-glass-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.90),
+    inset 1px 0 1px rgba(255, 255, 255, 0.52),
+    inset -1px -1.5px 2px rgba(149, 128, 212, 0.22),
+    0 20px 48px -18px rgba(62, 91, 163, 0.22),
+    0 4px 16px -4px rgba(106, 77, 212, 0.10),
+    0 0 0 1px rgba(149, 128, 212, 0.18);
+  --d3-text-primary: #0c0d45;
+  --d3-text-secondary: #2e356e;
+  --d3-text-muted: #5c6399;
+  --d3-accent-main: #583bc4;
+  --d3-accent-grad: linear-gradient(135deg, #6a4dd4 0%, #9580d4 52%, #75adc9 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #5b3ec4 0%, #866fc9 52%, #639ebc 100%);
+  --d3-hero-text-grad: linear-gradient(135deg, #0c0d45 0%, #6a4dd4 52%, #5395b8 100%);
+  --d3-focus-ring: rgba(106, 77, 212, 0.38);
   --d3-display-font: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', sans-serif;
 }
 
 html[data-design="3"].dark {
-  --d3-bg-canvas: #090612;
-  --d3-bg-surface: rgba(22, 16, 40, 0.78);
-  --d3-bg-surface-strong: rgba(25, 19, 46, 0.92);
-  --d3-bg-dock: rgba(22, 16, 42, 0.74);
-  --d3-bg-band: rgba(24, 18, 46, 0.56);
-  --d3-bg-track: rgba(196, 181, 253, 0.09);
-  --d3-bg-hover: rgba(196, 181, 253, 0.10);
-  --d3-border: rgba(196, 181, 253, 0.13);
-  --d3-border-strong: rgba(216, 180, 254, 0.25);
-  --d3-specular-top: rgba(255, 255, 255, 0.13);
-  --d3-text-primary: #faf8ff;
-  --d3-text-secondary: #ddd6f3;
-  --d3-text-muted: #a196c2;
-  --d3-accent-main: #efe7ff;
-  --d3-accent-grad: linear-gradient(135deg, #6d50c9 0%, #9267dc 54%, #ca6c9a 100%);
-  --d3-accent-grad-hover: linear-gradient(135deg, #7b5ed6 0%, #a177e8 54%, #d67aa7 100%);
-  --d3-hero-text-grad: linear-gradient(135deg, #ffffff 0%, #e2d6fc 52%, #f0b6d2 100%);
-  --d3-focus-ring: rgba(192, 132, 252, 0.44);
+  --d3-bg-canvas: #050620;
+  --d3-bg-surface: rgba(16, 18, 58, 0.44);
+  --d3-bg-surface-strong: rgba(18, 20, 64, 0.74);
+  --d3-bg-dock: rgba(20, 22, 68, 0.50);
+  --d3-bg-band: rgba(26, 25, 78, 0.36);
+  --d3-bg-track: rgba(164, 167, 227, 0.11);
+  --d3-bg-hover: rgba(164, 167, 227, 0.15);
+  --d3-border: rgba(226, 236, 245, 0.18);
+  --d3-border-strong: rgba(226, 236, 245, 0.32);
+  --d3-rim-outer: rgba(164, 167, 227, 0.16);
+  --d3-specular-top: rgba(255, 255, 255, 0.28);
+  --d3-specular-bottom: rgba(117, 203, 209, 0.18);
+  --d3-glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(106, 77, 212, 0.08) 48%, rgba(117, 203, 209, 0.07) 100%);
+  --d3-glass-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.26),
+    inset 1px 0 1px rgba(226, 236, 245, 0.14),
+    inset -1px -1.5px 2px rgba(117, 203, 209, 0.14),
+    0 24px 54px -16px rgba(0, 2, 24, 0.72),
+    0 4px 16px -4px rgba(106, 77, 212, 0.22),
+    0 0 0 1px rgba(164, 167, 227, 0.15);
+  --d3-text-primary: #f4f7ff;
+  --d3-text-secondary: #d7def7;
+  --d3-text-muted: #9ba5d1;
+  --d3-accent-main: #e2ecf5;
+  --d3-accent-grad: linear-gradient(135deg, #6a4dd4 0%, #8b68de 50%, #63b4c4 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #7b5ee2 0%, #9b7ae8 50%, #75cbd1 100%);
+  --d3-hero-text-grad: linear-gradient(135deg, #ffffff 0%, #dae8fb 46%, #a4a7e3 78%, #75cbd1 100%);
+  --d3-focus-ring: rgba(164, 167, 227, 0.48);
 }
 
-/* 1. 多層オーロラメッシュ照明キャンバス ＆ Plus Jakarta Sans ディスプレイ書体 */
+/* 1. 多点メッシュグラデーション背景 ＆ 微細フロストグレイン質感（Light / Dark 両対応 Liquid Glass 背面光源） */
 html[data-design="3"] body {
+  position: relative;
   background-color: var(--d3-bg-canvas) !important;
-  background-image: none !important;
+  background-attachment: fixed !important;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 8% 6%, rgba(164, 167, 227, 0.62) 0%, transparent 68%),
+    radial-gradient(ellipse 62% 54% at 92% 8%, rgba(242, 210, 255, 0.76) 0%, transparent 66%),
+    radial-gradient(ellipse 56% 52% at 82% 48%, rgba(117, 203, 209, 0.42) 0%, transparent 68%),
+    radial-gradient(ellipse 64% 56% at 16% 62%, rgba(218, 232, 251, 0.85) 0%, transparent 70%),
+    radial-gradient(ellipse 65% 58% at 72% 94%, rgba(149, 128, 212, 0.46) 0%, transparent 70%),
+    radial-gradient(ellipse 55% 48% at 24% 96%, rgba(244, 247, 234, 0.72) 0%, transparent 68%),
+    linear-gradient(135deg, #dae8fb 0%, #e9e4f8 48%, #f1e4fa 100%) !important;
   color: var(--d3-text-primary) !important;
   font-family: var(--d3-display-font);
 }
 
 html[data-design="3"].dark body {
+  background-color: var(--d3-bg-canvas) !important;
+  background-attachment: fixed !important;
   background-image:
-    radial-gradient(ellipse 70% 480px at 8% -50px, rgba(139, 92, 246, 0.28), transparent 72%),
-    radial-gradient(ellipse 56% 430px at 92% -30px, rgba(236, 72, 153, 0.19), transparent 70%),
-    radial-gradient(ellipse 50% 360px at 50% 20px, rgba(56, 189, 248, 0.10), transparent 75%) !important;
+    radial-gradient(ellipse 72% 56% at 10% 4%, rgba(106, 77, 212, 0.46) 0%, transparent 68%),
+    radial-gradient(ellipse 58% 50% at 90% 10%, rgba(110, 51, 119, 0.52) 0%, transparent 66%),
+    radial-gradient(ellipse 60% 54% at 78% 54%, rgba(62, 91, 163, 0.44) 0%, transparent 70%),
+    radial-gradient(ellipse 52% 46% at 88% 92%, rgba(117, 203, 209, 0.25) 0%, transparent 66%),
+    radial-gradient(ellipse 64% 52% at 20% 88%, rgba(106, 77, 212, 0.32) 0%, transparent 70%),
+    linear-gradient(155deg, #000229 0%, #0c0d45 52%, #130b33 100%) !important;
 }
 
 html[data-design="3"] #reportTitle,
@@ -359,11 +393,33 @@ html[data-design="3"] .ui-df-popover {
   border-color: var(--d3-border-strong) !important;
 }
 
-/* 5. ソフトグラス Bento トーン帯セクション区分（グラフ幅縮小ゼロ！） */
-html[data-design="3"] main .sec-divider-t,
-html[data-design="3"] main .sec-divider-b,
+/* 5. iPhone Liquid Glass メインウィジェットパネル ＆ インナー屈折グラスカード */
+html[data-design="3"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
+  position: relative;
+  background-color: var(--d3-bg-surface) !important;
+  background-image: var(--d3-glass-sheen) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  border: 1px solid var(--d3-border) !important;
+  border-radius: 26px;
+  box-shadow: var(--d3-glass-shadow);
+  padding: 20px 22px 18px;
+}
+@media (max-width: 639px) {
+  html[data-design="3"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
+    border-radius: 22px;
+    padding: 15px 14px 14px;
+  }
+}
+
+html[data-design="3"] main .sec-divider-t {
+  border-top: 1px solid var(--d3-border) !important;
+}
+html[data-design="3"] main .sec-divider-b {
+  border-bottom: 1px solid var(--d3-border) !important;
+}
 html[data-design="3"] main .sec-divider-r {
-  border-color: transparent !important;
+  border-right-color: var(--d3-border) !important;
 }
 
 html[data-design="3"] #ovSubPane-monthly > .grid:nth-child(even),
@@ -374,16 +430,17 @@ html[data-design="3"] #tab-music > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #tab-singing > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #cmpStatsBar {
   background-color: var(--d3-bg-band);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--d3-border);
+  background-image: var(--d3-glass-sheen);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid var(--d3-border) !important;
   box-shadow:
     inset 0 1px 0 var(--d3-specular-top),
-    0 12px 30px -18px rgba(88, 56, 168, 0.14);
-  border-radius: 22px;
-  margin-left: -14px;
-  margin-right: -14px;
-  padding: 18px 16px !important;
+    0 12px 28px -18px rgba(62, 91, 163, 0.16);
+  border-radius: 20px;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 16px 16px !important;
 }
 
 /* 6. カプセルセグメント ＆ スタジオ額装ギャラリーカード (shotreel.app × motionin.design) */
@@ -618,15 +675,15 @@ html[data-design="3"] .ui-rank-fill.bg-fuchsia-500 {
 }
 html[data-design="3"] .ui-rank-fill[data-rank-bar="1"] {
   background-color: transparent !important;
-  background-image: linear-gradient(90deg, #7c3aed 0%, #d946ef 52%, #f43f5e 100%) !important;
+  background-image: linear-gradient(90deg, #6a4dd4 0%, #9580d4 52%, #75cbd1 100%) !important;
 }
 html[data-design="3"] .ui-rank-fill[data-rank-bar="2"] {
   background-color: transparent !important;
-  background-image: linear-gradient(90deg, #4338ca 0%, #6366f1 54%, #8b5cf6 100%) !important;
+  background-image: linear-gradient(90deg, #3e5ba3 0%, #75adc9 54%, #75cbd1 100%) !important;
 }
 html[data-design="3"] .ui-rank-fill[data-rank-bar="3"] {
   background-color: transparent !important;
-  background-image: linear-gradient(90deg, #7e22ce 0%, #a855f7 52%, #e879f9 100%) !important;
+  background-image: linear-gradient(90deg, #6e3377 0%, #9580d4 52%, #cdb9dd 100%) !important;
 }
 html[data-design="3"] .ui-rank-fill[data-rank-bar="other"] {
   background-image: none !important;
@@ -680,7 +737,7 @@ html[data-design="3"] .ui-rank-badge {
 }
 html[data-design="3"] .ui-rank-badge[data-rank="1"] {
   background-color: transparent !important;
-  background-image: linear-gradient(135deg, #7c3aed 0%, #c026d3 50%, #f43f5e 100%) !important;
+  background-image: linear-gradient(135deg, #6a4dd4 0%, #9580d4 52%, #75cbd1 100%) !important;
   color: #ffffff !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.40),
@@ -688,7 +745,7 @@ html[data-design="3"] .ui-rank-badge[data-rank="1"] {
 }
 html[data-design="3"] .ui-rank-badge[data-rank="2"] {
   background-color: transparent !important;
-  background-image: linear-gradient(135deg, #4338ca 0%, #6366f1 54%, #8b5cf6 100%) !important;
+  background-image: linear-gradient(135deg, #3e5ba3 0%, #75adc9 54%, #75cbd1 100%) !important;
   color: #ffffff !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
@@ -696,7 +753,7 @@ html[data-design="3"] .ui-rank-badge[data-rank="2"] {
 }
 html[data-design="3"] .ui-rank-badge[data-rank="3"] {
   background-color: transparent !important;
-  background-image: linear-gradient(135deg, #7e22ce 0%, #a855f7 52%, #e879f9 100%) !important;
+  background-image: linear-gradient(135deg, #6e3377 0%, #9580d4 54%, #cdb9dd 100%) !important;
   color: #ffffff !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
@@ -1588,4 +1645,144 @@ html[data-design="3"] #editModal :is(button[onclick*="saveToProjectFolder"], but
 html[data-design="3"] #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100, button.bg-purple-50):hover {
   background-color: var(--d3-bg-surface-strong) !important;
   color: var(--d3-text-primary) !important;
+}
+
+/* 14. iOS Liquid Glass (rdev/liquid-glass-react 参照)：微細フロストグレイン質感・3D屈折スペキュラリム・半透明グラス面統一 (v311) */
+
+/* 背面メッシュグラデーションの上に極薄のアクリル・すりガラス粒子テクスチャを重ね、MALY / iOS壁紙のような上品なフロスト質感を再現 */
+html[data-design="3"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.034;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 160px 160px;
+}
+html[data-design="3"].dark body::before {
+  opacity: 0.044;
+  mix-blend-mode: screen;
+}
+html[data-design="3"] body > header,
+html[data-design="3"] body > main,
+html[data-design="3"] body > footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* KPIストリップ・フローティングタブドック・テーブル枠に Liquid Glass の二重屈折リム（上端白スペキュラ＋下端アクア屈折光）を付与 */
+html[data-design="3"] main > #kpiSection {
+  background-image: var(--d3-glass-sheen) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  box-shadow: var(--d3-glass-shadow) !important;
+}
+
+html[data-design="3"][data-nav-layout^="float"] main > #mainTabNav {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(218, 232, 251, 0.44) 50%, rgba(242, 210, 255, 0.46) 100%) !important;
+  backdrop-filter: blur(30px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(200%) !important;
+  border: 1px solid var(--d3-border-strong) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1.5px rgba(117, 203, 209, 0.28),
+    0 16px 38px -10px rgba(62, 91, 163, 0.26),
+    0 0 0 1px rgba(149, 128, 212, 0.20) !important;
+}
+html[data-design="3"].dark[data-nav-layout^="float"] main > #mainTabNav {
+  background-image: linear-gradient(135deg, rgba(28, 30, 86, 0.66) 0%, rgba(16, 18, 58, 0.56) 52%, rgba(56, 30, 86, 0.60) 100%) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.30),
+    inset 0 -1px 1.5px rgba(117, 203, 209, 0.20),
+    0 20px 44px -10px rgba(0, 2, 24, 0.78),
+    0 0 0 1px rgba(164, 167, 227, 0.22) !important;
+}
+
+html[data-design="3"][data-nav-layout="bar"] main > #mainTabNav {
+  padding: 6px 10px !important;
+  border-radius: 9999px;
+  border: 1px solid var(--d3-border) !important;
+  background-color: var(--d3-bg-dock) !important;
+  background-image: var(--d3-glass-sheen) !important;
+  backdrop-filter: blur(26px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(185%) !important;
+  box-shadow: var(--d3-glass-shadow) !important;
+}
+
+/* セグメントスイッチの選択ピルも Liquid Glass 屈折カプセル化 */
+html[data-design="3"] :is(.seg-wrap, .seg-wrap-sm) {
+  backdrop-filter: blur(16px) saturate(170%);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+}
+html[data-design="3"]:not(.dark) :is(.seg-btn-on, .seg-sm-on) {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(232, 238, 253, 0.84) 100%) !important;
+  color: #3f2b96 !important;
+  box-shadow:
+    inset 0 1.5px 0.5px #ffffff,
+    0 3px 10px -2px rgba(62, 91, 163, 0.20),
+    0 0 0 1px rgba(149, 128, 212, 0.24) !important;
+}
+html[data-design="3"].dark :is(.seg-btn-on, .seg-sm-on) {
+  background-image: linear-gradient(135deg, rgba(106, 77, 212, 0.56) 0%, rgba(62, 91, 163, 0.52) 55%, rgba(117, 203, 209, 0.42) 100%) !important;
+  color: #ffffff !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+    0 4px 12px -2px rgba(0, 2, 28, 0.55),
+    0 0 0 1px rgba(218, 232, 251, 0.22) !important;
+}
+
+/* Light モードでも内部のベタ白（.bg-white / .bg-purple-50 / .bg-slate-50）を半透明すりガラスへ変換し背面グラデーションを透過 */
+html[data-design="3"]:not(.dark) :is(main, footer) :is(.bg-white, .bg-white\/80, .bg-white\/95) {
+  background-color: rgba(255, 255, 255, 0.52) !important;
+}
+html[data-design="3"]:not(.dark) :is(main, footer) :is(.bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-slate-100, .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/60, .bg-purple-50\/70, .bg-indigo-50, .bg-violet-50, .bg-pink-50, .bg-fuchsia-50) {
+  background-color: rgba(255, 255, 255, 0.38) !important;
+}
+html[data-design="3"]:not(.dark) :is(main, footer) :is(.border-purple-100, .border-purple-200, .border-purple-200\/70, .border-purple-200\/80, .border-slate-100, .border-slate-200) {
+  border-color: rgba(255, 255, 255, 0.62) !important;
+}
+
+/* カレンダーセル＆ヒートマップのすりガラス透過度・内縁スペキュラを最適化 */
+html[data-design="3"]:not(.dark) #autoCalBodyContainer :is(.cal-month-table td:not(.cal-sun):not(.cal-sat):not(.cal-hatch), .cal-table td.cal-cell-valid:not(.cal-sun):not(.cal-sat)) {
+  background-color: rgba(255, 255, 255, 0.42) !important;
+}
+html[data-design="3"]:not(.dark) #autoCalBodyContainer .cal-sun {
+  background-color: rgba(242, 210, 255, 0.24) !important;
+}
+html[data-design="3"]:not(.dark) #autoCalBodyContainer .cal-sat {
+  background-color: rgba(117, 203, 209, 0.16) !important;
+}
+html[data-design="3"].dark #autoCalBodyContainer :is(.cal-month-table td:not(.cal-sun):not(.cal-sat):not(.cal-hatch), .cal-table td.cal-cell-valid:not(.cal-sun):not(.cal-sat)) {
+  background-color: rgba(14, 16, 54, 0.44) !important;
+}
+html[data-design="3"].dark #autoCalBodyContainer .cal-sun {
+  background-color: rgba(110, 51, 119, 0.20) !important;
+}
+html[data-design="3"].dark #autoCalBodyContainer .cal-sat {
+  background-color: rgba(62, 91, 163, 0.20) !important;
+}
+
+html[data-design="3"] #heatmapContainer .hm-val-cell:not(.heatmap-zero-hatch) {
+  border-radius: 8px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
+}
+
+/* モーダルバックドロップ＆本体パネルも iPhone シート風の深いフロストグラスに強化 */
+html[data-design="3"]:not(.dark) body > :is(#detailModal, #editModal, #quickSearchModal, #unusedThumbsModal) {
+  background-color: rgba(28, 32, 84, 0.28) !important;
+  backdrop-filter: blur(12px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+}
+html[data-design="3"].dark body > :is(#detailModal, #editModal, #quickSearchModal, #unusedThumbsModal) {
+  background-color: rgba(3, 4, 22, 0.62) !important;
+  backdrop-filter: blur(14px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+}
+html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel) {
+  background-image: var(--d3-glass-sheen) !important;
+  backdrop-filter: blur(32px) saturate(195%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(195%) !important;
+  box-shadow: var(--d3-glass-shadow) !important;
 }
