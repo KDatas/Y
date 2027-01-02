@@ -994,7 +994,7 @@ html[data-design="2"]:not(.dark) .text-teal-700,
 html[data-design="2"]:not(.dark) .text-teal-600,
 html[data-design="2"]:not(.dark) .text-green-700,
 html[data-design="2"]:not(.dark) .text-green-600 {
-  color: #4D5C56 !important;
+  color: #2B6356 !important;
 }
 html[data-design="2"].dark .text-emerald-800,
 html[data-design="2"].dark .text-emerald-700,
@@ -1006,7 +1006,7 @@ html[data-design="2"].dark .text-teal-600,
 html[data-design="2"].dark .text-teal-400,
 html[data-design="2"].dark .text-green-600,
 html[data-design="2"].dark .text-green-400 {
-  color: #99ABA4 !important;
+  color: #72AB9C !important;
 }
 
 html[data-design="2"]:not(.dark) .text-amber-900,
@@ -1018,7 +1018,7 @@ html[data-design="2"]:not(.dark) .text-orange-700,
 html[data-design="2"]:not(.dark) .text-orange-600,
 html[data-design="2"]:not(.dark) .text-yellow-700,
 html[data-design="2"]:not(.dark) .text-yellow-600 {
-  color: #635B50 !important;
+  color: #9E7029 !important;
 }
 html[data-design="2"].dark .text-amber-900,
 html[data-design="2"].dark .text-amber-800,
@@ -1030,7 +1030,7 @@ html[data-design="2"].dark .text-orange-600,
 html[data-design="2"].dark .text-orange-400,
 html[data-design="2"].dark .text-yellow-500,
 html[data-design="2"].dark .text-yellow-400 {
-  color: #B3AAA0 !important;
+  color: #CFA663 !important;
 }
 
 html[data-design="2"]:not(.dark) .text-rose-900,
@@ -1042,7 +1042,7 @@ html[data-design="2"]:not(.dark) .text-pink-700,
 html[data-design="2"]:not(.dark) .text-pink-600,
 html[data-design="2"]:not(.dark) .text-red-700,
 html[data-design="2"]:not(.dark) .text-red-600 {
-  color: #6B5257 !important;
+  color: #9E423D !important;
 }
 html[data-design="2"].dark .text-rose-900,
 html[data-design="2"].dark .text-rose-800,
@@ -1055,7 +1055,7 @@ html[data-design="2"].dark .text-pink-600,
 html[data-design="2"].dark .text-pink-400,
 html[data-design="2"].dark .text-red-600,
 html[data-design="2"].dark .text-red-400 {
-  color: #B59EA3 !important;
+  color: #CC7E78 !important;
 }
 
 html[data-design="2"]:not(.dark) .text-purple-600,
@@ -1065,7 +1065,7 @@ html[data-design="2"]:not(.dark) .text-violet-600,
 html[data-design="2"]:not(.dark) .text-fuchsia-800,
 html[data-design="2"]:not(.dark) .text-fuchsia-700,
 html[data-design="2"]:not(.dark) .text-fuchsia-600 {
-  color: #565363 !important;
+  color: #614870 !important;
 }
 html[data-design="2"].dark .text-purple-600,
 html[data-design="2"].dark .text-purple-500,
@@ -1078,7 +1078,7 @@ html[data-design="2"].dark .text-fuchsia-800,
 html[data-design="2"].dark .text-fuchsia-700,
 html[data-design="2"].dark .text-fuchsia-600,
 html[data-design="2"].dark .text-fuchsia-400 {
-  color: #A3A0B2 !important;
+  color: #AC96BD !important;
 }
 
 html[data-design="2"]:not(.dark) .text-sky-900,
@@ -1092,7 +1092,7 @@ html[data-design="2"]:not(.dark) .text-indigo-600,
 html[data-design="2"]:not(.dark) .text-cyan-800,
 html[data-design="2"]:not(.dark) .text-cyan-700,
 html[data-design="2"]:not(.dark) .text-cyan-600 {
-  color: #4C5866 !important;
+  color: #2F5A7A !important;
 }
 html[data-design="2"].dark .text-sky-900,
 html[data-design="2"].dark .text-sky-800,
@@ -1107,7 +1107,7 @@ html[data-design="2"].dark .text-indigo-400,
 html[data-design="2"].dark .text-cyan-800,
 html[data-design="2"].dark .text-cyan-700,
 html[data-design="2"].dark .text-cyan-400 {
-  color: #98A5B5 !important;
+  color: #84A9C7 !important;
 }
 
 /* 強いビビッド背景色（バー・小四角マーカー・タグ背景）の低彩度化 */
@@ -1115,25 +1115,25 @@ html[data-design="2"] .bg-emerald-500,
 html[data-design="2"] .bg-emerald-600,
 html[data-design="2"] .bg-teal-500,
 html[data-design="2"] .bg-green-500 {
-  background-color: #5A6B64 !important;
+  background-color: #2E695B !important;
 }
 html[data-design="2"] .bg-amber-400,
 html[data-design="2"] .bg-amber-500,
 html[data-design="2"] .bg-amber-600,
 html[data-design="2"] .bg-orange-500 {
-  background-color: #6E665B !important;
+  background-color: #B08032 !important;
 }
 html[data-design="2"] .bg-rose-500,
 html[data-design="2"] .bg-rose-600,
 html[data-design="2"] .bg-pink-500,
 html[data-design="2"] .bg-red-500 {
-  background-color: #735B60 !important;
+  background-color: #A84842 !important;
 }
 html[data-design="2"] .bg-violet-500,
 html[data-design="2"] .bg-violet-600,
 html[data-design="2"] .bg-fuchsia-500,
 html[data-design="2"] .bg-fuchsia-600 {
-  background-color: #5E5B6B !important;
+  background-color: #664D75 !important;
 }
 html[data-design="2"] .bg-sky-500,
 html[data-design="2"] .bg-sky-600,
@@ -1141,7 +1141,7 @@ html[data-design="2"] .bg-blue-500,
 html[data-design="2"] .bg-blue-600,
 html[data-design="2"] .bg-indigo-500,
 html[data-design="2"] .bg-cyan-500 {
-  background-color: #576370 !important;
+  background-color: #356182 !important;
 }
 
 html[data-design="2"] .bg-emerald-50,
@@ -1290,20 +1290,20 @@ html[data-design="2"].dark .cal-table th.cal-sticky-corner {
 
 html[data-design="2"]:not(.dark) .cal-month-table th.cal-sticky-dow:first-child {
   background-color: #F3F4F6 !important;
-  color: #6B5357 !important;
+  color: #96423D !important;
 }
 html[data-design="2"]:not(.dark) .cal-month-table th.cal-sticky-dow:last-child {
   background-color: #F3F4F6 !important;
-  color: #4D5966 !important;
+  color: #335A7A !important;
   border-right: none !important;
 }
 html[data-design="2"].dark .cal-month-table th.cal-sticky-dow:first-child {
   background-color: #16181D !important;
-  color: #B89EA3 !important;
+  color: #C9827D !important;
 }
 html[data-design="2"].dark .cal-month-table th.cal-sticky-dow:last-child {
   background-color: #16181D !important;
-  color: #98A6B5 !important;
+  color: #86A8C7 !important;
   border-right: none !important;
 }
 
@@ -1394,16 +1394,16 @@ html[data-design="2"].dark .cal-hatch {
 }
 
 html[data-design="2"]:not(.dark) td.cal-sun .cal-today-num-pill {
-  color: #6B5357 !important;
+  color: #96423D !important;
 }
 html[data-design="2"].dark td.cal-sun .cal-today-num-pill {
-  color: #B89EA3 !important;
+  color: #C9827D !important;
 }
 html[data-design="2"]:not(.dark) td.cal-sat .cal-today-num-pill {
-  color: #4D5966 !important;
+  color: #335A7A !important;
 }
 html[data-design="2"].dark td.cal-sat .cal-today-num-pill {
-  color: #98A6B5 !important;
+  color: #86A8C7 !important;
 }
 html[data-design="2"] td.cal-cell-today.cal-today-flash-active .cal-today-num-pill {
   background-color: var(--d2-inv-bg) !important;
@@ -1994,8 +1994,8 @@ html[data-design="2"].dark .cal-item-excluded {
   color: #6E7482 !important;
 }
 html[data-design="2"]:not(.dark) .cal-hol-label {
-  color: #6B5357 !important;
+  color: #96423D !important;
 }
 html[data-design="2"].dark .cal-hol-label {
-  color: #B89EA3 !important;
+  color: #C9827D !important;
 }

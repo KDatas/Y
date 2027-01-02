@@ -3537,29 +3537,91 @@ function clearAllSetlistTypeOptions() {
   }
   window.__tuneHexForDesign4Pastel = tuneHexForDesign4Pastel;
 
-  // デザイン2専用：色味を極力抑え、ベージュ感を出さないニュートラルグレー〜グラファイト基調へ調律 (v306)
+  // デザイン2専用：メインUIはモノクロを保ちつつ、分類・種別の識別箇所のみ
+  // ヴィンテージ活版・スタンプインク調（パイングリーン・テラコッタ・アンティークオーカー・封蝋レッド・プルシアンブルー・プラム）の落ち着いた発色へ調律 (v308)
   function tuneHexForDesign2Calm(hexStr, isDark) {
     const sRaw = String(hexStr || '').trim();
-    if (!sRaw) return isDark ? '#9499a3' : '#52565e';
+    if (!sRaw) return isDark ? '#9ca3af' : '#373b42';
     const low = sRaw.toLowerCase();
     if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#26282e' : '#e5e7eb';
     const rgba = parseCssColorToRgba(sRaw);
     if (!rgba) return sRaw;
-    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    if (s <= 0.06) return sRaw;
-    const isWarmBeigeHue = h >= 0.06 && h <= 0.19;
-    let nextS = isDark
-      ? Math.min(0.24, Math.max(0.10, s * 0.30 + 0.03))
-      : Math.min(0.21, Math.max(0.09, s * 0.27 + 0.03));
-    if (isWarmBeigeHue) {
-      // 黄色〜ベージュ系が黄土色やベージュに見えないよう無彩色寄りのストーングレーへ抑える
-      nextS = Math.min(nextS, isDark ? 0.11 : 0.09);
+    let [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (s <= 0.08) return sRaw;
+
+    let deg = h * 360;
+    // 青みの強いピンク・マゼンタ寄りの赤（330°〜359°）は、スタンプ・活版印刷風の落ち着いたブリック／ダスティローズ側へ少し温める
+    if (deg >= 328) {
+      deg = 346 + (deg - 328) * 0.42;
+      if (deg >= 360) deg -= 360;
+      h = deg / 360;
     }
-    const nextL = isDark
-      ? Math.min(0.68, Math.max(0.44, l * 0.84 + 0.09))
-      : Math.min(0.63, Math.max(0.35, l * 0.82 + 0.06));
+
+    const isPurple = deg >= 250 && deg < 328;
+    const isOchreGold = deg >= 33 && deg <= 64;
+    const isTerraCrimson = deg < 33 || deg >= 340;
+    const isGreenTeal = deg > 64 && deg <= 196;
+
+    let nextS;
+    let nextL;
+    if (!isDark) {
+      if (isPurple) {
+        nextS = Math.min(0.34, Math.max(0.22, s * 0.46 + 0.04));
+        nextL = Math.min(0.47, Math.max(0.37, l * 0.68 + 0.06));
+      } else if (isOchreGold) {
+        // アンティークオーカー／マスタードブラス（SUNBORN / CINZEL / スタンプ金）
+        nextS = Math.min(0.54, Math.max(0.40, s * 0.74 + 0.06));
+        nextL = Math.min(0.49, Math.max(0.42, l * 0.68 + 0.05));
+      } else if (isTerraCrimson) {
+        // テラコッタ／ブリック／封蝋クリムゾン（Pairings / LATO / スタンプ赤茶）
+        nextS = Math.min(0.48, Math.max(0.35, s * 0.66 + 0.05));
+        nextL = Math.min(0.48, Math.max(0.39, l * 0.70 + 0.05));
+      } else if (isGreenTeal) {
+        // パイン／スプルースティール／フォレストモス（Canva Font / Brasika / Pacifico）
+        nextS = Math.min(0.45, Math.max(0.30, s * 0.64 + 0.05));
+        nextL = Math.min(0.43, Math.max(0.33, l * 0.64 + 0.04));
+      } else {
+        // プルシアン／ペトロールスレートブルー（Playfair Display / OSWALD）
+        nextS = Math.min(0.43, Math.max(0.28, s * 0.60 + 0.05));
+        nextL = Math.min(0.45, Math.max(0.35, l * 0.68 + 0.05));
+      }
+    } else {
+      if (isPurple) {
+        nextS = Math.min(0.35, Math.max(0.22, s * 0.46 + 0.04));
+        nextL = Math.min(0.62, Math.max(0.49, l * 0.76 + 0.12));
+      } else if (isOchreGold) {
+        nextS = Math.min(0.52, Math.max(0.38, s * 0.70 + 0.05));
+        nextL = Math.min(0.63, Math.max(0.52, l * 0.78 + 0.10));
+      } else if (isTerraCrimson) {
+        nextS = Math.min(0.47, Math.max(0.34, s * 0.64 + 0.05));
+        nextL = Math.min(0.62, Math.max(0.50, l * 0.78 + 0.11));
+      } else if (isGreenTeal) {
+        nextS = Math.min(0.44, Math.max(0.29, s * 0.62 + 0.05));
+        nextL = Math.min(0.57, Math.max(0.46, l * 0.74 + 0.10));
+      } else {
+        nextS = Math.min(0.43, Math.max(0.28, s * 0.58 + 0.05));
+        nextL = Math.min(0.61, Math.max(0.48, l * 0.76 + 0.11));
+      }
+    }
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
+  }
+  window.__tuneHexForDesign2Calm = tuneHexForDesign2Calm;
+
+  // デザイン2において「種別・区分の色分けが必要な棒グラフ」か「単一指標（モノクロでよい棒グラフ）」かを判定
+  function isCategorizedBarChartForDesign2(chartRef) {
+    if (!chartRef || !chartRef.data || !Array.isArray(chartRef.data.datasets)) return false;
+    const barDss = chartRef.data.datasets.filter(d => d && d.type !== 'line');
+    if (barDss.length >= 2) return true;
+    if (barDss.length === 1) {
+      const d0 = barDss[0];
+      const arr = Array.isArray(d0.__v226LockedBg) ? d0.__v226LockedBg : (Array.isArray(d0.backgroundColor) ? d0.backgroundColor : null);
+      if (arr && arr.length >= 2) {
+        const uniq = new Set(arr.filter(x => typeof x === 'string').map(x => x.trim().toLowerCase()));
+        if (uniq.size >= 2) return true;
+      }
+    }
+    return false;
   }
 
   const D2_INLINE_COLOR_PROPS = [
@@ -3573,132 +3635,132 @@ function clearAllSetlistTypeOptions() {
   ];
   let _syncingD2InlineDom = false;
 
-  // デザイン2 カレンダー専用：色数を極力抑えたグラファイト＆スレートグレー・マスターパレット (v306)
-  // チップ背景は全種別とも無彩色のニュートラルグレーに統一し、左3pxバーと小バッジのみ微差のグラファイトトーンで端正に識別
+  // デザイン2 カレンダー専用：ヴィンテージ活版・スタンプインク種別パレット (v308)
+  // カレンダー外枠・セル地はモノクロ（白×ニュートラルグレー）を保ち、種別バッジと左3pxバーのみ落ち着いた活版インク色で明確に識別
   const D2_CAL_MATTE_PIGMENT_LIGHT = {
-    '雑談': '#4A5952',
-    'ゲーム': '#465261',
-    '歌枠': '#5E584F',
-    'カラオケ': '#59534B',
-    '弾き語り': '#5C564E',
-    'コラボ歌枠': '#59534B',
-    '記念歌枠': '#5E584F',
-    '企画': '#664E53',
-    '参加型企画': '#634D54',
-    'コラボ': '#47595E',
-    'カメラ': '#61524C',
-    '実写': '#61524C',
-    'Full': '#594852',
-    'Short': '#4B4E5C',
-    'Youtube': '#2B2E34',
-    'YouTube': '#2B2E34',
-    'YouTubeLive': '#63484B',
-    'YoutubeLive': '#63484B',
-    'YouTube Live': '#63484B',
-    'Release': '#534A5C',
-    'Record': '#5C554E',
-    'Notice': '#4F545C',
+    '雑談': '#2B5E49',           // フォレストパイン
+    'ゲーム': '#2B5275',         // プルシアンスレートブルー
+    '歌枠': '#A67528',           // アンティークオーカー（マスタード金）
+    'カラオケ': '#966823',       // オールドブラス
+    '弾き語り': '#8C6726',
+    'コラボ歌枠': '#966823',
+    '記念歌枠': '#A67528',
+    '企画': '#AD4733',           // テラコッタブリック
+    '参加型企画': '#A14552',     // ダスティクリムゾン
+    'コラボ': '#236268',         // ディープスプルースティール
+    'カメラ': '#9C5236',         // バーントシェンナ
+    '実写': '#9C5236',
+    'Full': '#8A2F3F',           // 封蝋ベリークリムゾン
+    'Short': '#53456B',          // ヴィンテージプラム
+    'Youtube': '#26292E',        // チャコールスタンプインク（モノクロ墨）
+    'YouTube': '#26292E',
+    'YouTubeLive': '#992F32',    // カーマインレッド
+    'YoutubeLive': '#992F32',
+    'YouTube Live': '#992F32',
+    'Release': '#703958',        // オーベルジーヌモーヴ
+    'Record': '#7D4E3D',         // スタンプフレーム・ローストアンバー
+    'Notice': '#4F545C',         // スレートグラファイト
     'お知らせ': '#4F545C',
-    'Live': '#61464D',
-    'LIVE': '#61464D',
-    'ライブ': '#61464D',
-    'LIVE (solo)': '#61464D',
-    'LIVE(solo)': '#61464D',
-    'ワンマン': '#5E444B',
-    'ワンマンライブ': '#5E444B',
-    'ツアー': '#5C4754',
-    '対バン': '#61504A',
-    'フェス': '#524B61',
-    'LIVE (Comp)': '#465261',
-    'LIVE(Comp)': '#465261',
-    'リリイベ': '#5E574E',
-    'リリースイベント': '#5E574E',
-    '特典会': '#485463',
-    'お話会': '#4B5363',
-    'チェキ会': '#4B5363',
-    'ファンミ': '#475A5C',
-    'ファンミーティング': '#475A5C',
-    'オンラインライブ': '#475763',
-    'Online Live': '#475763',
-    'オンライン': '#475763',
-    'LIVE (Guest)': '#495952',
-    'LIVE(Guest)': '#495952',
-    'ゲスト': '#495952',
-    'モノパレ': '#504B5E',
-    '凸待ち': '#534D63',
-    '飲酒': '#5C4B58',
-    'スペース': '#475A5E',
-    'Space': '#475A5E',
-    '告知': '#4B5261',
-    '記念': '#61554C',
-    '同時視聴': '#485463',
-    '作業': '#495953',
-    'メン限': '#5C544D',
-    'マシュマロ': '#614D57',
+    'Live': '#992E34',           // クラシック封蝋レッド
+    'LIVE': '#992E34',
+    'ライブ': '#992E34',
+    'LIVE (solo)': '#992E34',
+    'LIVE(solo)': '#992E34',
+    'ワンマン': '#8F2930',
+    'ワンマンライブ': '#8F2930',
+    'ツアー': '#873654',
+    '対バン': '#A14D32',
+    'フェス': '#5B4273',
+    'LIVE (Comp)': '#2B5275',
+    'LIVE(Comp)': '#2B5275',
+    'リリイベ': '#9C6D26',
+    'リリースイベント': '#9C6D26',
+    '特典会': '#2E5A75',         // ペトロールブルー
+    'お話会': '#365578',
+    'チェキ会': '#365578',
+    'ファンミ': '#246363',
+    'ファンミーティング': '#246363',
+    'オンラインライブ': '#2A5E75',
+    'Online Live': '#2A5E75',
+    'オンライン': '#2A5E75',
+    'LIVE (Guest)': '#2B5E49',
+    'LIVE(Guest)': '#2B5E49',
+    'ゲスト': '#2B5E49',
+    'モノパレ': '#54456E',
+    '凸待ち': '#5E4678',
+    '飲酒': '#7A3E5C',
+    'スペース': '#25636B',
+    'Space': '#25636B',
+    '告知': '#3A5078',
+    '記念': '#A15828',
+    '同時視聴': '#2F5778',
+    '作業': '#2D6353',
+    'メン限': '#78503A',
+    'マシュマロ': '#99475E',
     '別枠': '#4F545C',
     'その他': '#4F545C'
   };
 
   const D2_CAL_MATTE_PIGMENT_DARK = {
-    '雑談': '#61736A',
-    'ゲーム': '#5D6B7D',
-    '歌枠': '#756F65',
-    'カラオケ': '#706A61',
-    '弾き語り': '#736D64',
-    'コラボ歌枠': '#706A61',
-    '記念歌枠': '#756F65',
-    '企画': '#7F646A',
-    '参加型企画': '#7C636B',
-    'コラボ': '#5E7278',
-    'カメラ': '#7A6962',
-    '実写': '#7A6962',
-    'Full': '#735F6A',
-    'Short': '#636778',
-    'Youtube': '#454952',
-    'YouTube': '#454952',
-    'YouTubeLive': '#7D5F63',
-    'YoutubeLive': '#7D5F63',
-    'YouTube Live': '#7D5F63',
-    'Release': '#6C6278',
-    'Record': '#746C65',
+    '雑談': '#427A62',
+    'ゲーム': '#456F96',
+    '歌枠': '#BA893A',
+    'カラオケ': '#AB7B32',
+    '弾き語り': '#A17835',
+    'コラボ歌枠': '#AB7B32',
+    '記念歌枠': '#BA893A',
+    '企画': '#C25B46',
+    '参加型企画': '#B55967',
+    'コラボ': '#387D83',
+    'カメラ': '#B3674B',
+    '実写': '#B3674B',
+    'Full': '#A34455',
+    'Short': '#6B5C85',
+    'Youtube': '#434852',
+    'YouTube': '#434852',
+    'YouTubeLive': '#B24548',
+    'YoutubeLive': '#B24548',
+    'YouTube Live': '#B24548',
+    'Release': '#8A4F70',
+    'Record': '#966452',
     'Notice': '#646A74',
     'お知らせ': '#646A74',
-    'Live': '#7C5D65',
-    'LIVE': '#7C5D65',
-    'ライブ': '#7C5D65',
-    'LIVE (solo)': '#7C5D65',
-    'LIVE(solo)': '#7C5D65',
-    'ワンマン': '#785A62',
-    'ワンマンライブ': '#785A62',
-    'ツアー': '#765E6D',
-    '対バン': '#7A6760',
-    'フェス': '#6B637A',
-    'LIVE (Comp)': '#5D6B7D',
-    'LIVE(Comp)': '#5D6B7D',
-    'リリイベ': '#756E64',
-    'リリースイベント': '#756E64',
-    '特典会': '#5F6D7F',
-    'お話会': '#626B7D',
-    'チェキ会': '#626B7D',
-    'ファンミ': '#5E7375',
-    'ファンミーティング': '#5E7375',
-    'オンラインライブ': '#5E707D',
-    'Online Live': '#5E707D',
-    'オンライン': '#5E707D',
-    'LIVE (Guest)': '#60736A',
-    'LIVE(Guest)': '#60736A',
-    'ゲスト': '#60736A',
-    'モノパレ': '#686278',
-    '凸待ち': '#6B657D',
-    '飲酒': '#766271',
-    'スペース': '#5E7378',
-    'Space': '#5E7378',
-    '告知': '#626A7B',
-    '記念': '#7A6C62',
-    '同時視聴': '#5F6D7F',
-    '作業': '#60736C',
-    'メン限': '#736A63',
-    'マシュマロ': '#7A636E',
+    'Live': '#B2444A',
+    'LIVE': '#B2444A',
+    'ライブ': '#B2444A',
+    'LIVE (solo)': '#B2444A',
+    'LIVE(solo)': '#B2444A',
+    'ワンマン': '#A83E45',
+    'ワンマンライブ': '#A83E45',
+    'ツアー': '#A14D6C',
+    '対バン': '#B86246',
+    'フェス': '#74598F',
+    'LIVE (Comp)': '#456F96',
+    'LIVE(Comp)': '#456F96',
+    'リリイベ': '#B38136',
+    'リリースイベント': '#B38136',
+    '特典会': '#467591',
+    'お話会': '#4E6F94',
+    'チェキ会': '#4E6F94',
+    'ファンミ': '#3A7D7D',
+    'ファンミーティング': '#3A7D7D',
+    'オンラインライブ': '#427791',
+    'Online Live': '#427791',
+    'オンライン': '#427791',
+    'LIVE (Guest)': '#427A62',
+    'LIVE(Guest)': '#427A62',
+    'ゲスト': '#427A62',
+    'モノパレ': '#6E5E8A',
+    '凸待ち': '#785F94',
+    '飲酒': '#945474',
+    'スペース': '#3C7E87',
+    'Space': '#3C7E87',
+    '告知': '#526994',
+    '記念': '#B86D3B',
+    '同時視聴': '#487294',
+    '作業': '#447F6D',
+    'メン限': '#91664E',
+    'マシュマロ': '#B35D75',
     '別枠': '#646A74',
     'その他': '#646A74'
   };
@@ -3733,8 +3795,8 @@ function clearAllSetlistTypeOptions() {
     const rgba = parseCssColorToRgba(String(fallbackCssColor || '').trim());
     if (rgba) {
       const [h, sat] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-      const targetS = sat <= 0.08 ? 0.04 : (dark ? 0.14 : 0.15);
-      const targetL = dark ? 0.43 : 0.34;
+      const targetS = sat <= 0.08 ? 0.05 : (dark ? 0.36 : 0.42);
+      const targetL = dark ? 0.46 : 0.35;
       const [nr, ng, nb] = hslToRgb(h, targetS, targetL);
       return rgbToHexStr(nr, ng, nb);
     }
@@ -3763,11 +3825,31 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
-  function deriveDesign2ChipTintsFromBadgeHex(_badgeHex, dark) {
-    // デザイン2ではチップ面の色分け（緑・赤・紫・ベージュ地）をなくし、全種別ともクリーンなニュートラルグレー面へ統一
-    return dark
-      ? { bg: '#1B1D22', hover: '#24272F' }
-      : { bg: '#F3F4F6', hover: '#E6E8ED' };
+  function deriveDesign2ChipTintsFromBadgeHex(badgeHex, dark) {
+    // 画面全体のメインカラーはモノクロ基調を崩さないよう、チップ背景は極薄のインク気配を帯びたオフグレーに抑え、
+    // 左端3pxバーと種別バッジの落ち着いた発色でクリアに識別させる (v308)
+    const rgba = parseCssColorToRgba(String(badgeHex || '').trim());
+    if (!rgba) {
+      return dark
+        ? { bg: '#1B1D22', hover: '#24272F' }
+        : { bg: '#F4F5F7', hover: '#E8EAEE' };
+    }
+    const [h, s] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (s < 0.14) {
+      return dark
+        ? { bg: '#1B1D22', hover: '#24272F' }
+        : { bg: '#F3F4F6', hover: '#E7E9ED' };
+    }
+    if (dark) {
+      const ns = Math.min(0.24, Math.max(0.14, s * 0.42));
+      const [r1, g1, b1] = hslToRgb(h, ns, 0.182);
+      const [r2, g2, b2] = hslToRgb(h, Math.min(0.28, ns + 0.04), 0.232);
+      return { bg: rgbToHexStr(r1, g1, b1), hover: rgbToHexStr(r2, g2, b2) };
+    }
+    const nsLight = Math.min(0.26, Math.max(0.15, s * 0.44));
+    const [r1, g1, b1] = hslToRgb(h, nsLight, 0.952);
+    const [r2, g2, b2] = hslToRgb(h, Math.min(0.32, nsLight + 0.05), 0.914);
+    return { bg: rgbToHexStr(r1, g1, b1), hover: rgbToHexStr(r2, g2, b2) };
   }
 
   function saveElemOrigInlineProps(el, props) {
@@ -4156,39 +4238,31 @@ function clearAllSetlistTypeOptions() {
     const rgba = parseCssColorToRgba(s);
     if (!rgba) return s;
     const [h, sat, lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    if (sat <= 0.14) return s;
+    if (sat <= 0.16) return s;
 
+    // 淡色サーフェス背景は極薄の落ち着いたインク気配にとどめ、広い面積がカラフルにならないようにする
     if (!dark && rgba[3] >= 0.99 && lum >= 0.85) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.06, sat * 0.12), Math.max(0.94, Math.min(0.97, lum)));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.20, sat * 0.30), Math.max(0.94, Math.min(0.97, lum)));
       return rgbToHexStr(nr, ng, nb);
     }
     if (!dark && rgba[3] >= 0.99 && lum <= 0.25) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.18, sat * 0.28), Math.max(0.20, Math.min(0.32, lum * 1.05)));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.42, sat * 0.56), Math.max(0.20, Math.min(0.32, lum * 1.05)));
       return rgbToHexStr(nr, ng, nb);
     }
     if (dark && rgba[3] >= 0.99 && lum <= 0.24) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.10, sat * 0.18), Math.min(0.21, lum));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.22, sat * 0.34), Math.min(0.21, lum));
       return rgbToHexStr(nr, ng, nb);
     }
     if (dark && rgba[3] >= 0.99 && lum >= 0.82) {
-      const [nr, ng, nb] = hslToRgb(h, Math.min(0.18, sat * 0.26), Math.max(0.80, lum));
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.36, sat * 0.48), Math.max(0.78, lum));
       return rgbToHexStr(nr, ng, nb);
     }
 
-    const isWarmBeige = h >= 0.06 && h <= 0.19;
-    let nextS = dark
-      ? Math.min(0.22, Math.max(0.08, sat * 0.28 + 0.02))
-      : Math.min(0.20, Math.max(0.08, sat * 0.26 + 0.02));
-    if (isWarmBeige) nextS = Math.min(nextS, 0.08);
-    const nextL = rgba[3] < 0.99
-      ? (dark ? Math.min(0.68, Math.max(0.42, lum * 0.88 + 0.06)) : Math.min(0.62, Math.max(0.36, lum * 0.88 + 0.04)))
-      : (dark ? Math.min(0.68, Math.max(0.46, lum * 0.86 + 0.09)) : Math.min(0.60, Math.max(0.35, lum * 0.84 + 0.06)));
-    const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
+    const tunedHex = tuneHexForDesign2Calm(rgbToHexStr(rgba[0], rgba[1], rgba[2]), dark);
     if (rgba[3] < 0.995) {
-      const a = Math.round(Math.max(0, Math.min(1, rgba[3])) * 1000) / 1000;
-      return `rgba(${nr}, ${ng}, ${nb}, ${a})`;
+      return hexToRgbaCss(tunedHex, rgba[3]);
     }
-    return rgbToHexStr(nr, ng, nb);
+    return tunedHex;
   }
 
   // デザイン4専用：JSでインライン付与された蛍光マゼンタ・原色バー・強彩度テキストもマットなパステルへ自動調律 (v304)
@@ -4232,7 +4306,7 @@ function clearAllSetlistTypeOptions() {
           const rgbaBg = parseCssColorToRgba(origBg);
           if (rgbaBg) {
             const [bh, bs] = rgbToHsl(rgbaBg[0], rgbaBg[1], rgbaBg[2]);
-            const [nr, ng, nb] = hslToRgb(bh, Math.min(0.16, bs * 0.24 + 0.02), dark ? 0.42 : 0.32);
+            const [nr, ng, nb] = hslToRgb(bh, Math.min(0.40, bs * 0.54 + 0.04), dark ? 0.44 : 0.36);
             const calmBg = rgbToHexStr(nr, ng, nb);
             el.style.backgroundColor = calmBg;
             el.style.borderColor = calmBg;
@@ -4670,7 +4744,9 @@ function clearAllSetlistTypeOptions() {
               }
               let effLineCol = ds.__v277OrigLineBorder;
               if (dModeDraw === '2' && ds.__v277OrigLineBorder) {
-                effLineCol = tuneHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow);
+                effLineCol = ds.__v257IsSolidTargetLine
+                  ? (isDkNow ? '#f3f4f6' : '#17181c')
+                  : tuneHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow);
               } else if (dModeDraw === '4' && ds.__v277OrigLineBorder) {
                 const cvIdLine = (chart.canvas && chart.canvas.id) || '';
                 const kpiLineHex = ds.__v257IsSolidTargetLine ? resolveDesign4OvMonthlyKpiHex(cvIdLine, isDkNow) : null;
@@ -4805,7 +4881,9 @@ function clearAllSetlistTypeOptions() {
                     g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.10), isDkNow ? 0.62 : 0.70));
                     b.options.backgroundColor = g;
                   } else if (dModeDraw === '2') {
-                    const c2b = tuneHexForDesign2Calm(baseHex, isDkNow);
+                    const c2b = isCategorizedBarChartForDesign2(chart)
+                      ? tuneHexForDesign2Calm(baseHex, isDkNow)
+                      : (isDkNow ? '#c4c9d4' : '#2b2e35');
                     b.options.backgroundColor = c2b;
                     b.options.hoverBackgroundColor = c2b;
                   } else if (dModeDraw === '4') {
@@ -4895,7 +4973,9 @@ function clearAllSetlistTypeOptions() {
                     g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.18), 0.96));
                     b.options.backgroundColor = g;
                   } else if (dModeDraw === '2') {
-                    const c2h = tuneHexForDesign2Calm(baseHex, isDkNow);
+                    const c2h = isCategorizedBarChartForDesign2(chart)
+                      ? tuneHexForDesign2Calm(baseHex, isDkNow)
+                      : (isDkNow ? '#c4c9d4' : '#2b2e35');
                     b.options.backgroundColor = c2h;
                     b.options.hoverBackgroundColor = c2h;
                   } else if (dModeDraw === '4') {
@@ -5049,6 +5129,15 @@ function clearAllSetlistTypeOptions() {
     }
     const hex = (typeof raw === 'string' && raw) ? raw : '#7c5cc4';
     if (dMode === '2') {
+      if (isLine && ds && ds.__v257IsSolidTargetLine) {
+        return isDk ? '#f3f4f6' : '#17181c';
+      }
+      if (!isLine && chartRef) {
+        const cTpRef = String((chartRef.config && chartRef.config.type) || '').toLowerCase();
+        if (cTpRef !== 'doughnut' && cTpRef !== 'pie' && cTpRef !== 'radar' && !isCategorizedBarChartForDesign2(chartRef)) {
+          return isDk ? '#c4c9d4' : '#2b2e35';
+        }
+      }
       return tuneHexForDesign2Calm(hex, isDk);
     }
     if (dMode === '4' && /^#|rgb/i.test(hex)) {
