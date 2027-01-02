@@ -1765,3 +1765,11 @@ html[data-design="4"] .arc-best-mark {
 html[data-design="4"] #archiveYearlySummaryTableWrap :is(.text-amber-600, .text-amber-700, .text-purple-700) {
   color: var(--d4-accent-ink) !important;
 }
+
+/* 15. デザイン4：トレンド内訳・比較デュエル等の横棒および比較年ドットもミルキーパステル調へ統一 (v299) */
+html[data-design="4"] .ui-rank-fill:not([data-rank-bar]) {
+  opacity: 0.68 !important;
+}
+html[data-design="4"] .ov-year-pill > span:first-child {
+  opacity: 0.72;
+}

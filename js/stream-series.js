@@ -3067,7 +3067,7 @@ function clearAllSetlistTypeOptions() {
             sw.style.background = col;
             const dmSw = getCurrentChartDesignMode();
           const dkSw = typeof isDarkMode === 'function' && isDarkMode();
-          const effSwCol = dmSw === '2' ? tuneHexForDesign2Calm(col, dkSw, idx) : (dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : col);
+          const effSwCol = dmSw === '2' ? tuneHexForDesign2Calm(col, dkSw, idx) : (dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : (dmSw === '4' ? tuneHexForDesign4Pastel(col, dkSw, false) : col));
           sw.style.background = effSwCol;
           sw.style.backgroundColor = effSwCol;
           sw.style.borderRadius = dmSw === '2' ? '9999px' : ((dmSw === '3' || dmSw === '4') ? '9999px' : '3px');
@@ -3095,7 +3095,7 @@ function clearAllSetlistTypeOptions() {
         usedPairIdx.add(matched.idx);
         const dmSw2 = getCurrentChartDesignMode();
         const dkSw2 = typeof isDarkMode === 'function' && isDarkMode();
-        const effMatchedCol = dmSw2 === '2' ? tuneHexForDesign2Calm(matched.color, dkSw2, matched.idx) : (dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : matched.color);
+        const effMatchedCol = dmSw2 === '2' ? tuneHexForDesign2Calm(matched.color, dkSw2, matched.idx) : (dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : (dmSw2 === '4' ? tuneHexForDesign4Pastel(matched.color, dkSw2, false) : matched.color));
         sw.style.background = effMatchedCol;
         sw.style.backgroundColor = effMatchedCol;
         sw.style.borderRadius = dmSw2 === '2' ? '9999px' : ((dmSw2 === '3' || dmSw2 === '4') ? '9999px' : '3px');
@@ -3411,8 +3411,12 @@ function clearAllSetlistTypeOptions() {
     const origGetThemeDisp = window.getThemeDisplayColor;
     const wrappedGetThemeDisp = function (col) {
       const dark = typeof isDarkMode === 'function' && isDarkMode();
-      if (getCurrentChartDesignMode() === '2' && typeof col === 'string' && /^(?:#|rgb)/i.test(col.trim())) {
+      const curDmDisp = getCurrentChartDesignMode();
+      if (curDmDisp === '2' && typeof col === 'string' && /^(?:#|rgb)/i.test(col.trim())) {
         return tuneHexForDesign2Calm(col, dark);
+      }
+      if (curDmDisp === '4' && typeof col === 'string' && /^(?:#|rgb)/i.test(col.trim())) {
+        return tuneHexForDesign4Pastel(col, dark, false);
       }
       if (!dark && isCuratedCalmColor(col)) return col;
       return origGetThemeDisp.apply(this, arguments);
@@ -3487,6 +3491,42 @@ function clearAllSetlistTypeOptions() {
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
   }
+
+  // デザイン4専用：元の色相（Hue）の判別性を保ったまま、ガーリーUIに馴染むミルキー＆マットなパステル調へ調律 (v299)
+  function tuneHexForDesign4Pastel(hexStr, isDark, isLine = false) {
+    const sRaw = String(hexStr || '').trim();
+    if (!sRaw) return isDark ? '#d38c9b' : '#e8a6b4';
+    const low = sRaw.toLowerCase();
+    if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#312636' : '#f4e8ed';
+    const rgba = parseCssColorToRgba(sRaw);
+    if (!rgba) return sRaw;
+    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (s <= 0.08) return sRaw;
+    let nextS;
+    let nextL;
+    if (!isDark) {
+      if (isLine) {
+        nextS = Math.min(0.56, Math.max(0.36, s * 0.72 + 0.06));
+        nextL = Math.min(0.74, Math.max(0.66, l * 0.34 + 0.49));
+      } else {
+        nextS = Math.min(0.62, Math.max(0.42, s * 0.82 + 0.07));
+        nextL = Math.min(0.82, Math.max(0.75, l * 0.28 + 0.59));
+        if (h >= 0.08 && h <= 0.19) {
+          nextL = Math.min(0.84, Math.max(0.78, nextL + 0.02));
+          nextS = Math.min(0.66, nextS + 0.04);
+        }
+      }
+    } else if (isLine) {
+      nextS = Math.min(0.50, Math.max(0.32, s * 0.65 + 0.05));
+      nextL = Math.min(0.75, Math.max(0.65, l * 0.34 + 0.47));
+    } else {
+      nextS = Math.min(0.48, Math.max(0.30, s * 0.62 + 0.05));
+      nextL = Math.min(0.73, Math.max(0.64, l * 0.32 + 0.47));
+    }
+    const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
+    return rgbToHexStr(nr, ng, nb);
+  }
+  window.__tuneHexForDesign4Pastel = tuneHexForDesign4Pastel;
 
   // デザイン2専用：元の色相（Hue）をそのまま維持しつつ、彩度と明度を建築・スタジオサイト調の落ち着いたトーンへ調律
   function tuneHexForDesign2Calm(hexStr, isDark) {
@@ -4218,9 +4258,16 @@ function clearAllSetlistTypeOptions() {
                     rg.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.16), 0.97));
                     arcEl.options.backgroundColor = rg;
                   } else if (dModeDraw === '2') {
-                    arcEl.options.backgroundColor = tuneHexForDesign2Calm(rawHex, isDkNow, sIdx);
+                    const c2 = tuneHexForDesign2Calm(rawHex, isDkNow, sIdx);
+                    arcEl.options.backgroundColor = c2;
+                    arcEl.options.hoverBackgroundColor = c2;
+                  } else if (dModeDraw === '4') {
+                    const c4 = tuneHexForDesign4Pastel(rawHex, isDkNow, false);
+                    arcEl.options.backgroundColor = c4;
+                    arcEl.options.hoverBackgroundColor = c4;
                   } else {
                     arcEl.options.backgroundColor = rawHex;
+                    arcEl.options.hoverBackgroundColor = rawHex;
                   }
                 }
               });
@@ -4234,7 +4281,41 @@ function clearAllSetlistTypeOptions() {
         const scalesCfg = (chart.options && chart.options.scales) || {};
         const isStacked = !!((scalesCfg.x && scalesCfg.x.stacked) || (scalesCfg.y && scalesCfg.y.stacked));
 
-        // B) 線グラフの直線・点線/実線維持（デザイン2では墨黒＆グラファイト単色に調律） ＆ 棒グラフ元色キャッシュ
+        // B0) レーダーチャート（デザイン2＝落ち着きトーン、デザイン4＝ミルキーパステル調）
+        if (cTypeTop === 'radar') {
+          chart.data.datasets.forEach((ds, dsIdx) => {
+            if (!ds) return;
+            if (!ds.__v299OrigRadarHex && typeof (ds.__v226LockedBorder || ds.borderColor) === 'string') {
+              ds.__v299OrigRadarHex = ds.__v226LockedBorder || ds.borderColor;
+            }
+            const origRHex = ds.__v299OrigRadarHex;
+            if (!origRHex) return;
+            const effRHex = dModeDraw === '4'
+              ? tuneHexForDesign4Pastel(origRHex, isDkNow, true)
+              : (dModeDraw === '2' ? tuneHexForDesign2Calm(origRHex, isDkNow) : origRHex);
+            const effFill = hexToRgbaCss(effRHex, dModeDraw === '4' ? (isDkNow ? 0.24 : 0.20) : (isDkNow ? 0.22 : 0.16));
+            ds.borderColor = effRHex;
+            ds.backgroundColor = effFill;
+            ds.pointBackgroundColor = effRHex;
+            const rMeta = chart.getDatasetMeta(dsIdx);
+            if (rMeta) {
+              if (rMeta.dataset && rMeta.dataset.options) {
+                rMeta.dataset.options.borderColor = effRHex;
+                rMeta.dataset.options.backgroundColor = effFill;
+              }
+              if (Array.isArray(rMeta.data)) {
+                rMeta.data.forEach(pt => {
+                  if (pt && pt.options && !pt.options.$shared) {
+                    pt.options.backgroundColor = effRHex;
+                  }
+                });
+              }
+            }
+          });
+          return;
+        }
+
+        // B) 線グラフの直線・点線/実線維持（デザイン2＝落ち着きトーン、デザイン4＝パステル調） ＆ 棒グラフ元色キャッシュ
         if (cTypeTop !== 'radar') {
           chart.data.datasets.forEach((ds, dsIdx) => {
             if (!ds) return;
@@ -4243,15 +4324,30 @@ function clearAllSetlistTypeOptions() {
               if (!ds.__v277OrigLineBorder && typeof ds.borderColor === 'string') {
                 ds.__v277OrigLineBorder = ds.borderColor;
               }
+              let effLineCol = ds.__v277OrigLineBorder;
               if (dModeDraw === '2' && ds.__v277OrigLineBorder) {
-                const monoLineCol = tuneHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow);
-                ds.borderColor = monoLineCol;
-                ds.pointBackgroundColor = monoLineCol;
-                ds.pointBorderColor = monoLineCol;
-              } else if (dModeDraw !== '2' && ds.__v277OrigLineBorder) {
-                ds.borderColor = ds.__v277OrigLineBorder;
-                ds.pointBackgroundColor = ds.__v277OrigLineBorder;
-                ds.pointBorderColor = ds.__v277OrigLineBorder;
+                effLineCol = tuneHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow);
+              } else if (dModeDraw === '4' && ds.__v277OrigLineBorder) {
+                effLineCol = tuneHexForDesign4Pastel(ds.__v277OrigLineBorder, isDkNow, true);
+              }
+              if (effLineCol) {
+                ds.borderColor = effLineCol;
+                ds.pointBackgroundColor = effLineCol;
+                ds.pointBorderColor = effLineCol;
+                const lMeta = chart.getDatasetMeta(dsIdx);
+                if (lMeta) {
+                  if (lMeta.dataset && lMeta.dataset.options) {
+                    lMeta.dataset.options.borderColor = effLineCol;
+                  }
+                  if (Array.isArray(lMeta.data)) {
+                    lMeta.data.forEach(pt => {
+                      if (pt && pt.options && !pt.options.$shared) {
+                        pt.options.backgroundColor = effLineCol;
+                        pt.options.borderColor = effLineCol;
+                      }
+                    });
+                  }
+                }
               }
             }
             const meta = chart.getDatasetMeta(dsIdx);
@@ -4363,9 +4459,16 @@ function clearAllSetlistTypeOptions() {
                     g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.10), isDkNow ? 0.62 : 0.70));
                     b.options.backgroundColor = g;
                   } else if (dModeDraw === '2') {
-                    b.options.backgroundColor = tuneHexForDesign2Calm(baseHex, isDkNow);
+                    const c2b = tuneHexForDesign2Calm(baseHex, isDkNow);
+                    b.options.backgroundColor = c2b;
+                    b.options.hoverBackgroundColor = c2b;
+                  } else if (dModeDraw === '4') {
+                    const c4b = tuneHexForDesign4Pastel(baseHex, isDkNow, false);
+                    b.options.backgroundColor = c4b;
+                    b.options.hoverBackgroundColor = c4b;
                   } else {
                     b.options.backgroundColor = baseHex;
+                    b.options.hoverBackgroundColor = baseHex;
                   }
                 }
               }
@@ -4443,8 +4546,17 @@ function clearAllSetlistTypeOptions() {
                     g.addColorStop(0.54, hexToRgbaCss(vHex, isDkNow ? 0.88 : 0.90));
                     g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.18), 0.96));
                     b.options.backgroundColor = g;
+                  } else if (dModeDraw === '2') {
+                    const c2h = tuneHexForDesign2Calm(baseHex, isDkNow);
+                    b.options.backgroundColor = c2h;
+                    b.options.hoverBackgroundColor = c2h;
+                  } else if (dModeDraw === '4') {
+                    const c4h = tuneHexForDesign4Pastel(baseHex, isDkNow, false);
+                    b.options.backgroundColor = c4h;
+                    b.options.hoverBackgroundColor = c4h;
                   } else {
                     b.options.backgroundColor = baseHex;
+                    b.options.hoverBackgroundColor = baseHex;
                   }
                 }
               }
@@ -4590,6 +4702,9 @@ function clearAllSetlistTypeOptions() {
     const hex = (typeof raw === 'string' && raw) ? raw : '#7c5cc4';
     if (dMode === '2') {
       return tuneHexForDesign2Calm(hex, isDk);
+    }
+    if (dMode === '4' && /^#|rgb/i.test(hex)) {
+      return tuneHexForDesign4Pastel(hex, isDk, isLine);
     }
     return (dMode === '3' && !isLine && /^#|rgb/i.test(hex))
       ? tuneHexForDesign3Velvet(hex, isDk)
@@ -4783,6 +4898,9 @@ function clearAllSetlistTypeOptions() {
       if (typeof ch.update === 'function') {
         try { ch.update('none'); } catch (e) {}
       }
+    });
+    ['legendStreamCat', 'legendFullCredits', 'legendShortComposers'].forEach(legId => {
+      try { applyStoredPaletteToLegendDom(legId); } catch (e) {}
     });
   };
 
@@ -8199,7 +8317,8 @@ function clearAllSetlistTypeOptions() {
       const key = btn.dataset.v295JumpKey || '';
       const meta = btn.dataset.v295JumpMeta || '';
       const fbCol = btn.dataset.v295OrigSwatchCol || '';
-      const bHex = resolveGroupedModalPillHex(key, modalTitle, fbCol, dark);
+      const rawBHex = resolveGroupedModalPillHex(key, modalTitle, fbCol, dark);
+      const bHex = dMode === '4' ? tuneHexForDesign4Pastel(rawBHex, dark, false) : rawBHex;
       const isFocused = Boolean(curFocusedKey && key === curFocusedKey);
 
       btn.__v280OrigInline = null;
