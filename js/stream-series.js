@@ -13506,6 +13506,19 @@ function clearAllSetlistTypeOptions() {
       .toLowerCase();
   }
 
+  function isYoutubeGalleryTimeToken(raw) {
+    const t = String(raw || '').normalize('NFKC').trim();
+    if (!t) return false;
+    return /^(?:(?:投稿時刻|開始時刻|時刻|時間)\s*[:：]?\s*)?\d{1,2}:\d{2}(?::\d{2})?$/.test(t)
+      || /^\d{1,2}時(?:\d{1,2}分)?$/.test(t);
+  }
+
+  function stripYoutubeLeadingTimePrefix(raw) {
+    return String(raw || '')
+      .replace(/^(?:(?:投稿時刻|開始時刻|時刻|時間)\s*[:：]?\s*)?\d{1,2}:\d{2}(?::\d{2})?\s*(?:[·・｜|\/\-]\s*|\s+)/, '')
+      .trim();
+  }
+
   function cleanSingleGalleryCard(cardEl) {
     if (!cardEl || cardEl.dataset.v267DedupDone === '1') return;
     cardEl.dataset.v267DedupDone = '1';
@@ -13514,13 +13527,21 @@ function clearAllSetlistTypeOptions() {
     const thumbBox = cardEl.children[0];
     const bodyBox = cardEl.children[1];
     if (!thumbBox || !bodyBox) return;
+    const isYoutubeCard = Boolean(cardEl.closest && cardEl.closest('#youtubeBodyContainer'));
 
-    // 1) サムネイル上のオーバーレイバッジ文字列を収集（代替サムネ .mv-thumb-fallback 内は除外）
+    // 1) サムネイル上のオーバーレイバッジ文字列を収集（YouTubeギャラリーの日付バッジに時刻が付随している場合は日付のみに整形）
     const badgeTokens = new Set();
     thumbBox.querySelectorAll('span, button').forEach(bEl => {
       if (bEl.closest('.mv-thumb-fallback')) return;
-      const raw = String(bEl.textContent || '').trim();
+      let raw = String(bEl.textContent || '').trim();
       if (!raw) return;
+      if (isYoutubeCard) {
+        const strippedDateBadge = raw.replace(/^(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}(?:\s*\([^)]+\))?)\s+\d{1,2}:\d{2}(?::\d{2})?$/, '$1');
+        if (strippedDateBadge !== raw) {
+          raw = strippedDateBadge;
+          bEl.textContent = raw;
+        }
+      }
       const fullKey = normCmpToken(raw);
       if (fullKey) badgeTokens.add(fullKey);
       // 「Full · Solo」「Full / Solo」等の複合バッジは個別トークンも登録（日付 2026/03/28 は分割しない）
@@ -13531,7 +13552,7 @@ function clearAllSetlistTypeOptions() {
         });
       }
     });
-    if (!badgeTokens.size) return;
+    if (!badgeTokens.size && !isYoutubeCard) return;
 
     // 2) 画像未登録・読込失敗時の代替サムネ（.mv-thumb-fallback）内の重複種別名を控えめな記号のみに整理
     thumbBox.querySelectorAll('.mv-thumb-fallback').forEach(fbEl => {
@@ -13547,7 +13568,7 @@ function clearAllSetlistTypeOptions() {
       }
     });
 
-    // 3) タイトル下の補足行から、サムネ上バッジまたはタイトル自身と重複する項目を除去
+    // 3) タイトル下の補足行から、サムネ上バッジ重複項目およびYouTubeギャラリーの時刻表記（19:00 / 21:17 · 共演:...）を除去 (v340)
     const titleEl = bodyBox.querySelector('.log-title-clamp, .detail-title-clamp') || bodyBox.children[0];
     const titleKey = titleEl ? normCmpToken(titleEl.getAttribute('title') || titleEl.textContent || '') : '';
 
@@ -13562,34 +13583,78 @@ function clearAllSetlistTypeOptions() {
           return;
         }
         const parts = rawSub.split(/\s*(?:[·・｜|]|\s\/\s)\s*/).map(s => s.trim()).filter(Boolean);
-        const kept = parts.filter(p => {
+        const kept = [];
+        parts.forEach(origPart => {
+          let p = origPart;
+          if (isYoutubeCard) {
+            if (isYoutubeGalleryTimeToken(p)) return;
+            p = stripYoutubeLeadingTimePrefix(p);
+            if (!p || isYoutubeGalleryTimeToken(p)) return;
+          }
           const pk = normCmpToken(p);
-          if (!pk) return false;
-          if (badgeTokens.has(pk)) return false;
-          if (titleKey && pk === titleKey) return false;
-          return true;
+          if (!pk) return;
+          if (badgeTokens.has(pk)) return;
+          if (titleKey && pk === titleKey) return;
+          kept.push(p);
         });
         if (!kept.length) {
           child.textContent = '';
           child.classList.add('hidden');
-        } else if (kept.length !== parts.length) {
-          child.textContent = kept.join(' · ');
+        } else {
+          const joined = kept.join(' · ');
+          if (joined !== rawSub) {
+            child.textContent = joined;
+          }
         }
       } else {
-        // 子要素がインラインタグピル（<span>群）の場合、サムネ上バッジと同一のピルを非表示化
+        // 子要素がある場合（<span>群、または <span>時刻</span> + テキストノード「 · 共演: ...」の混在構造にも対応）
+        if (isYoutubeCard) {
+          Array.from(child.childNodes).forEach(n => {
+            if (n.nodeType === 3) {
+              const tx = String(n.nodeValue || '');
+              const cleanedTx = tx
+                .replace(/^\s*(?:(?:投稿時刻|開始時刻|時刻|時間)\s*[:：]?\s*)?\d{1,2}:\d{2}(?::\d{2})?\s*(?:[·・｜|]|\/)?\s*/, '')
+                .replace(/^\s*(?:[·・｜|]|\/)\s*/, '');
+              if (cleanedTx !== tx) n.nodeValue = cleanedTx;
+            }
+          });
+        }
         const subChildren = Array.from(child.children);
         const allPlainSpans = subChildren.every(el => el.tagName === 'SPAN' && (!el.children || el.children.length === 0));
-        if (!allPlainSpans) return;
+        if (!allPlainSpans) {
+          if (isYoutubeCard) {
+            const remTx = String(child.textContent || '').trim();
+            if (!remTx || isYoutubeGalleryTimeToken(remTx)) {
+              child.textContent = '';
+              child.classList.add('hidden');
+            }
+          }
+          return;
+        }
         let visibleCount = 0;
         subChildren.forEach(sp => {
-          const sk = normCmpToken(sp.textContent || '');
-          if (!sk || badgeTokens.has(sk) || (titleKey && sk === titleKey)) {
+          let spTx = String(sp.textContent || '').trim();
+          if (isYoutubeCard && spTx && !isYoutubeGalleryTimeToken(spTx)) {
+            const strippedSp = stripYoutubeLeadingTimePrefix(spTx);
+            if (strippedSp !== spTx) {
+              spTx = strippedSp;
+              sp.textContent = spTx;
+            }
+          }
+          const sk = normCmpToken(spTx);
+          const isSepOnly = /^[·・｜|\/-]+$/.test(spTx);
+          if (!sk || isSepOnly || badgeTokens.has(sk) || (titleKey && sk === titleKey) || (isYoutubeCard && isYoutubeGalleryTimeToken(spTx))) {
             sp.classList.add('hidden');
           } else {
             visibleCount += 1;
           }
         });
-        if (visibleCount === 0) {
+        const directTextLeft = Array.from(child.childNodes)
+          .filter(n => n.nodeType === 3)
+          .map(n => String(n.nodeValue || '').replace(/^[\s·・｜|\/-]+|[\s·・｜|\/-]+$/g, '').trim())
+          .filter(Boolean)
+          .join('');
+        if (visibleCount === 0 && !directTextLeft) {
           child.classList.add('hidden');
         }
       }
@@ -13626,6 +13691,9 @@ function clearAllSetlistTypeOptions() {
     'renderStreamLogsTable',
     'renderYoutubeSection',
     'renderYoutubeBodyOnly',
+    'setYoutubeViewMode',
+    'setYoutubeGalleryCols',
+    'setYoutubePeriodScope',
     'renderReleaseSection',
     'renderReleaseBodyOnly'
   ].forEach(fnName => {
