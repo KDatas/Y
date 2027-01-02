@@ -5581,3 +5581,13 @@ html:not([data-design="3"]) number-flow.d3-kpi-number-flow,
 html[data-design="3"]:not([data-nf-ready="1"]) number-flow.d3-kpi-number-flow {
   display: none !important;
 }
+
+/* v333 デザイン切替フレーム専用：width / margin-left / background-color の一斉トランジションによる連続リフローとChart.js ResizeObserver多重再描画を完全抑止 */
+html[data-design-switching="1"],
+html[data-design-switching="1"] *,
+html[data-design-switching="1"] *::before,
+html[data-design-switching="1"] *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  animation-duration: 0.01ms !important;
+}

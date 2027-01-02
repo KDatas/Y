@@ -7774,6 +7774,8 @@
   }
 
   function syncOverviewLineLegendChipsAndPills() {
+    const ovSec = domEl('tab-overview');
+    if (ovSec && ovSec.classList.contains('hidden')) return;
     const isDk = typeof isDarkMode === 'function' ? isDarkMode() : isCurrentThemeDark();
     const curMode = getActiveDesignMode();
     const isSparkleMode = curMode === '4' || curMode === '3';
@@ -7970,11 +7972,15 @@
     return `TARGET : ${body}`;
   }
 
+  let _d3EditorialEverApplied = false;
+
   function syncDesign3EditorialDom() {
     if (_syncingD3EditorialDom || typeof document === 'undefined') return;
+    const isD3 = getActiveDesignMode() === '3';
+    if (!isD3 && !_d3EditorialEverApplied) return;
+    if (isD3) _d3EditorialEverApplied = true;
     _syncingD3EditorialDom = true;
     try {
-      const isD3 = getActiveDesignMode() === '3';
       const esc = (x) => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
       // 1) タイトル（#reportTitle）：案A「2026 REPORT / ⁘」＋「ANNUAL ACTIVITY ARCHIVE」
@@ -8021,8 +8027,8 @@
         }
       }
 
-      // 3) すべてのメイン小見出し（main h2, main h3）へ案C英字リード（data-d3-lead）を自動同期
-      document.querySelectorAll('main section[id^="tab-"] h2, main section[id^="tab-"] h3').forEach(hEl => {
+      // 3) 表示中タブの小見出し（h2, h3）のみ案C英字リード（data-d3-lead）を即時同期（非表示タブはタブ切替時に同期）(v333)
+      document.querySelectorAll('main > section[id^="tab-"]:not(.hidden) h2, main > section[id^="tab-"]:not(.hidden) h3').forEach(hEl => {
         const lead = resolveD3HeadingLeadWord(hEl.textContent || '');
         if (lead) {
           if (hEl.getAttribute('data-d3-lead') !== lead) {
@@ -8031,8 +8037,8 @@
         }
       });
 
-      // 4) 右上集計（.chart-sum-badge）：案C フレームレス2列ミニKPI（510回 / TOTAL ｜ 42.5 / AVG）
-      document.querySelectorAll('main span.chart-sum-badge').forEach(bEl => {
+      // 4) 表示中タブの右上集計（.chart-sum-badge）のみフレームレス2列ミニKPIへ即時同期 (v333)
+      document.querySelectorAll('main > section[id^="tab-"]:not(.hidden) span.chart-sum-badge').forEach(bEl => {
         const hasMini = Boolean(bEl.querySelector('.d3-mini-kpi-wrap'));
         if (!hasMini) {
           const plain = String(bEl.textContent || '').trim();
@@ -14392,17 +14398,28 @@
       return getActiveDesignMode();
     };
 
+    let _designSwitchClearRaf = 0;
+
     window.setUiDesignMode = function (nextMode) {
       const s = String(nextMode);
       const m = (s === '4' || s === '3' || s === '2') ? s : '1';
       const root = typeof document !== 'undefined' ? document.documentElement : null;
       const prevMode = getActiveDesignMode();
+      if (m === prevMode && root && root.getAttribute('data-design') === m) {
+        syncDesignModeSwitchButtonsUI();
+        return;
+      }
+
       const prevEffNav = getActiveEffectiveNavLayout();
       let nextEffNav = prevEffNav;
       if (root) {
+        // トランジションを一時無効化し、width/margin-leftの12フレーム連続リフローや2,000要素の一斉色補間によるフリーズを防止 (v333)
+        root.setAttribute('data-design-switching', '1');
         root.setAttribute('data-design', m);
         nextEffNav = resolveEffectiveNavLayoutForMode(m);
-        root.setAttribute('data-nav-layout', nextEffNav);
+        if (root.getAttribute('data-nav-layout') !== nextEffNav) {
+          root.setAttribute('data-nav-layout', nextEffNav);
+        }
         if (nextEffNav !== 'sidebar') {
           root.setAttribute('data-mobile-drawer', 'closed');
         }
@@ -14415,7 +14432,6 @@
       applyCalExportPaletteForDesignMode(m);
       syncDesignModeSwitchButtonsUI();
 
-      // 全9タブ・全テーブル・全18グラフを破棄再構築していた renderAll() と多重 update ループを廃止し、表示中タブのみ1パスで即時反映 (v328)
       if (typeof window.__syncDesign2InlineColors === 'function') {
         try { window.__syncDesign2InlineColors(); } catch (e) {}
       }
@@ -14431,17 +14447,17 @@
       if (typeof window.__syncDesign3NumberFlowOnModeSwitch === 'function') {
         try { window.__syncDesign3NumberFlowOnModeSwitch(m); } catch (e) {}
       }
-      syncChartJsAxesForDesignMode({ onlyVisible: true });
-      syncAnnualToolbarUI();
 
-      if (prevEffNav !== nextEffNav || prevMode === '3' || m === '3') {
-        scheduleChartsLayoutResize();
-      } else {
-        updateStickyHeaderHeightCssVar();
+      const layoutWidthChanged = (prevEffNav !== nextEffNav || prevMode === '3' || m === '3');
+      if (layoutWidthChanged) {
+        resizeAllActiveChartInstances();
       }
+      syncChartJsAxesForDesignMode({ onlyVisible: true });
 
       const wrModal = domEl('wrappedModal');
-      if (wrModal && !wrModal.classList.contains('hidden')) {
+      const isWrOpen = Boolean(wrModal && !wrModal.classList.contains('hidden'));
+      if (isWrOpen) {
+        syncAnnualToolbarUI();
         if (state.topPage === 'schedule') {
           const shRef = getShared();
           if (shRef && typeof shRef.renderPreview === 'function') shRef.renderPreview();
@@ -14450,6 +14466,18 @@
           refreshCurrentWrappedPreview();
         }
       }
+
+      if (_designSwitchClearRaf) cancelAnimationFrame(_designSwitchClearRaf);
+      _designSwitchClearRaf = requestAnimationFrame(() => {
+        _designSwitchClearRaf = 0;
+        updateStickyHeaderHeightCssVar();
+        if (layoutWidthChanged) {
+          resizeAllActiveChartInstances();
+        }
+        if (root) {
+          root.removeAttribute('data-design-switching');
+        }
+      });
     };
 
     window.setUiNavLayout = function (nextNav) {
@@ -15701,7 +15729,7 @@
       let _lgX = 0;
       let _lgY = 0;
       document.addEventListener('pointermove', (ev) => {
-        if (getActiveDesignMode() !== '3' || isReducedMotionPreferred()) return;
+        if (getActiveDesignMode() !== '3' || (document.documentElement && document.documentElement.hasAttribute('data-design-switching')) || isReducedMotionPreferred()) return;
         const t = ev.target && ev.target.closest
           ? ev.target.closest('#mainTabNav, #uiDesignFuncPopover, #guidePopover, #yearFilterMenu, #evTypeFilterMenu, #logTagFilterMenu, #logTimeFilterMenu, #slSongsTypeFilterMenu, #slLogsTypeFilterMenu, #relTypeFilterMenu, #ytChannelFilterMenu, #ytKindFilterMenu, #detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel, #imageLightboxOverlay .lb-caption-card')
           : null;

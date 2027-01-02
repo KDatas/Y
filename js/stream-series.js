@@ -4258,17 +4258,122 @@ function clearAllSetlistTypeOptions() {
     return buildDesign3CalSpecFromBaseHex(fallbackCssColor || '#9366F2', dark, false);
   }
 
-  function clearDesign3ThumbLayoutClasses(chip) {
-    if (!chip || !chip.classList) return;
-    chip.classList.remove('d3-thumb-flat-children');
-    chip.querySelectorAll('.d3-thumb-top-row').forEach(el => el.classList.remove('d3-thumb-top-row'));
-    chip.querySelectorAll('.d3-thumb-inner-col').forEach(el => el.classList.remove('d3-thumb-inner-col'));
-    chip.querySelectorAll('.d3-thumb-time-chip').forEach(el => el.classList.remove('d3-thumb-time-chip'));
-    chip.querySelectorAll('.d3-cal-time-meta').forEach(el => el.classList.remove('d3-cal-time-meta'));
+  const _calChipColorSpecCache = new Map();
+
+  function getCachedCalSpecForDesign(dMode, labelStr, fallbackCol, dark) {
+    const key = `${dMode}|${dark ? 1 : 0}|${labelStr}|${fallbackCol}`;
+    let hit = _calChipColorSpecCache.get(key);
+    if (hit) return hit;
+    if (_calChipColorSpecCache.size > 600) _calChipColorSpecCache.clear();
+    if (dMode === '2') {
+      const pigHex = resolveDesign2CalMattePigment(labelStr, fallbackCol, dark);
+      const tints = deriveDesign2ChipTintsFromBadgeHex(pigHex, dark);
+      hit = { pigHex, tints };
+    } else if (dMode === '3') {
+      hit = resolveDesign3CalGlassSpec(labelStr, fallbackCol, dark);
+    } else if (dMode === '4') {
+      hit = resolveDesign4CalPastelSpec(labelStr, fallbackCol, dark);
+    }
+    if (hit) _calChipColorSpecCache.set(key, hit);
+    return hit;
   }
 
-  function syncDesign4CalendarFilterPills(dMode, dark) {
+  function clearDesign3ThumbLayoutClasses(chip) {
+    if (!chip || !chip.__v333D3ClsTouched) return;
+    chip.__v333D3ClsTouched = false;
+    chip.classList.remove('d3-thumb-flat-children');
+    const refs = chip.__v333CalRefs;
+    if (refs) {
+      if (refs.topRowEl) refs.topRowEl.classList.remove('d3-thumb-top-row');
+      if (refs.innerColEl) refs.innerColEl.classList.remove('d3-thumb-inner-col');
+      for (let i = 0; i < refs.timeNodes.length; i++) {
+        refs.timeNodes[i].classList.remove('d3-thumb-time-chip', 'd3-cal-time-meta');
+      }
+      return;
+    }
+    chip.querySelectorAll('.d3-thumb-top-row, .d3-thumb-inner-col, .d3-thumb-time-chip, .d3-cal-time-meta').forEach(el => {
+      el.classList.remove('d3-thumb-top-row', 'd3-thumb-inner-col', 'd3-thumb-time-chip', 'd3-cal-time-meta');
+    });
+  }
+
+  function getOrBuildCalendarChipRefs(chip) {
+    if (chip.__v333CalRefs) return chip.__v333CalRefs;
+    const badgeEl = findCalendarChipBadgeSpan(chip);
+    const thumbBox = chip.classList.contains('cal-item-chip-thumb') ? chip.querySelector('.cal-thumb-box') : null;
+    const isThumbCard = Boolean(thumbBox);
+    let topRowEl = null;
+    let innerColEl = null;
+    if (isThumbCard && badgeEl) {
+      const bParent = badgeEl.parentElement;
+      if (bParent && bParent !== chip && !bParent.classList.contains('cal-title-ellipsis')) {
+        topRowEl = bParent;
+        if (bParent.parentElement && bParent.parentElement !== chip && bParent.parentElement.closest('.cal-item-chip-thumb') === chip) {
+          innerColEl = bParent.parentElement;
+        }
+      }
+    }
+
+    const timeNodes = [];
+    const textNodes = [];
+    const subNodes = [];
+    const candidates = chip.querySelectorAll('span, div, p, strong');
+    for (let i = 0; i < candidates.length; i++) {
+      const node = candidates[i];
+      if (!node || node === badgeEl) continue;
+      if (thumbBox && thumbBox.contains(node)) continue;
+      const isCollab = node.classList.contains('cal-collab-sub');
+      const isSetlist = node.classList.contains('cal-setlist-sub');
+      if (isCollab || isSetlist) {
+        subNodes.push(node);
+        continue;
+      }
+      const isLeaf = !node.children || node.children.length === 0;
+      const tx = isLeaf ? String(node.textContent || '').trim() : '';
+      if (isLeaf && /^\d{1,2}:\d{2}$/.test(tx)) {
+        timeNodes.push(node);
+      } else if (
+        isThumbCard ||
+        node.classList.contains('cal-title-ellipsis') ||
+        node.classList.contains('truncate') ||
+        (node.style && node.style.color) ||
+        (isLeaf && /^コラボ[:：]/.test(tx))
+      ) {
+        if (isLeaf && /^コラボ[:：]/.test(tx)) subNodes.push(node);
+        else textNodes.push(node);
+      }
+    }
+
+    const refs = {
+      badgeEl,
+      badgeLabel: badgeEl ? String(badgeEl.textContent || '').trim() : '',
+      isThumbCard,
+      topRowEl,
+      innerColEl,
+      timeNodes,
+      textNodes,
+      subNodes,
+      inkSavedNodes: []
+    };
+    chip.__v333CalRefs = refs;
+    return refs;
+  }
+
+  function markAndSaveCalChildInk(refs, node) {
+    if (!node.__v282CalOrig) {
+      saveElemOrigInlineProps(node, ['color']);
+      refs.inkSavedNodes.push(node);
+    }
+  }
+
+  function syncDesign4CalendarFilterPills(dMode, dark, forceEvenIfHidden) {
     if (typeof document === 'undefined') return;
+    const drawer = document.getElementById('autoCalToolsDrawer');
+    if (!forceEvenIfHidden && drawer && drawer.classList.contains('hidden')) {
+      drawer.__v333NeedsFilterPillSync = true;
+      return;
+    }
+    if (drawer) drawer.__v333NeedsFilterPillSync = false;
+
     const isD2 = dMode === '2';
     const isD3 = dMode === '3';
     const isD4 = dMode === '4';
@@ -4323,7 +4428,8 @@ function clearAllSetlistTypeOptions() {
         const isOff = /opacity-(?:30|35|40|45|50)|line-through/.test(String(btn.className || '')) || btn.style.opacity === '0.4';
 
         if (isD2) {
-          const pigHex = resolveDesign2CalMattePigment(labelClean, origBg || origBorder || origCol, dark);
+          const d2Entry = getCachedCalSpecForDesign('2', labelClean, origBg || origBorder || origCol, dark);
+          const pigHex = d2Entry.pigHex;
           if (!isOff && origBg && origBg !== 'transparent') {
             btn.style.backgroundColor = dark ? '#24272F' : '#ECEEF2';
             btn.style.borderColor = 'transparent';
@@ -4342,7 +4448,7 @@ function clearAllSetlistTypeOptions() {
         }
 
         if (isD3) {
-          const d3f = resolveDesign3CalGlassSpec(labelClean, origBg || origBorder || origCol, dark);
+          const d3f = getCachedCalSpecForDesign('3', labelClean, origBg || origBorder || origCol, dark);
           if (!isOff && origBg && origBg !== 'transparent') {
             btn.style.backgroundColor = d3f.badgeBg;
             btn.style.borderColor = d3f.badgeBorder;
@@ -4360,7 +4466,7 @@ function clearAllSetlistTypeOptions() {
           return;
         }
 
-        const spec = resolveDesign4CalPastelSpec(labelClean, origBg || origBorder || origCol, dark);
+        const spec = getCachedCalSpecForDesign('4', labelClean, origBg || origBorder || origCol, dark);
         if (!isOff && origBg && origBg !== 'transparent') {
           btn.style.backgroundColor = spec.badgeBg;
           btn.style.borderColor = spec.bar;
@@ -4384,37 +4490,61 @@ function clearAllSetlistTypeOptions() {
     const isD2 = dMode === '2';
     const isD3 = dMode === '3';
     const isD4 = dMode === '4';
-    syncDesign4CalendarFilterPills(dMode, dark);
+    const targetSig = `${dMode}_${dark ? 1 : 0}`;
+    syncDesign4CalendarFilterPills(dMode, dark, false);
 
-    const roots = [
-      document.getElementById('autoCalBodyContainer'),
-      document.getElementById('detailModalBody')
-    ].filter(Boolean);
+    const roots = [];
+    const calTab = document.getElementById('tab-calendar');
+    const calBody = document.getElementById('autoCalBodyContainer');
+    if (calBody && (!calTab || !calTab.classList.contains('hidden'))) {
+      roots.push(calBody);
+    }
+    const detMod = document.getElementById('detailModal');
+    const detBody = document.getElementById('detailModalBody');
+    if (detBody && detMod && !detMod.classList.contains('hidden')) {
+      roots.push(detBody);
+    }
     if (!roots.length) return;
 
     roots.forEach(calRoot => {
       const chips = calRoot.querySelectorAll('.cal-item-chip, .cal-item-chip-thumb, .cal-item-chip-compact');
-      chips.forEach(chip => {
-        if (!chip) return;
-        const isExcluded = chip.classList.contains('cal-item-excluded');
-        const badgeEl = findCalendarChipBadgeSpan(chip);
+      for (let cIdx = 0; cIdx < chips.length; cIdx++) {
+        const chip = chips[cIdx];
+        if (!chip || chip.__v333CalAppliedSig === targetSig) continue;
 
-        // デザイン1・2・4では回数除外チップの既存スタイルを維持し、デザイン3からの切替時のみクリーン復元 (v332)
-        if (!isD2 && !isD3 && !isD4 || (isExcluded && !isD3)) {
-          clearDesign3ThumbLayoutClasses(chip);
-          restoreElemOrigInlineProps(chip);
-          chip.style.removeProperty('--d4-chip-bg');
-          chip.style.removeProperty('--d4-chip-bg-hover');
-          if (badgeEl) {
-            restoreElemOrigInlineProps(badgeEl);
-            badgeEl.classList.remove('d2-cal-unified-badge', 'd3-cal-outline-badge', 'd4-cal-pastel-badge');
+        const isExcluded = chip.classList.contains('cal-item-excluded');
+
+        // デザイン1、またはデザイン2・4での回数除外チップ：未加工なら0処理でスキップ、加工済みならO(1)復元 (v333)
+        if ((!isD2 && !isD3 && !isD4) || (isExcluded && !isD3)) {
+          if (chip.__v282CalOrig || chip.__v333D3ClsTouched) {
+            clearDesign3ThumbLayoutClasses(chip);
+            restoreElemOrigInlineProps(chip);
+            chip.style.removeProperty('--d4-chip-bg');
+            chip.style.removeProperty('--d4-chip-bg-hover');
+            const refs = chip.__v333CalRefs;
+            const badgeEl = refs ? refs.badgeEl : findCalendarChipBadgeSpan(chip);
+            if (badgeEl) {
+              restoreElemOrigInlineProps(badgeEl);
+              badgeEl.classList.remove('d2-cal-unified-badge', 'd3-cal-outline-badge', 'd4-cal-pastel-badge');
+            }
+            if (refs && refs.inkSavedNodes.length) {
+              for (let k = 0; k < refs.inkSavedNodes.length; k++) {
+                restoreElemOrigInlineProps(refs.inkSavedNodes[k]);
+              }
+              refs.inkSavedNodes.length = 0;
+            } else {
+              chip.querySelectorAll('[data-d2-cal-ink="1"]').forEach(tn => {
+                restoreElemOrigInlineProps(tn);
+                tn.removeAttribute('data-d2-cal-ink');
+              });
+            }
           }
-          chip.querySelectorAll('[data-d2-cal-ink="1"]').forEach(tn => {
-            restoreElemOrigInlineProps(tn);
-            tn.removeAttribute('data-d2-cal-ink');
-          });
-          return;
+          chip.__v333CalAppliedSig = targetSig;
+          continue;
         }
+
+        const refs = getOrBuildCalendarChipRefs(chip);
+        const badgeEl = refs.badgeEl;
 
         if (!isD3) {
           clearDesign3ThumbLayoutClasses(chip);
@@ -4428,7 +4558,7 @@ function clearAllSetlistTypeOptions() {
         const origLeftCol = (chip.__v282CalOrig && chip.__v282CalOrig.borderLeftColor) || chip.style.borderLeftColor || '';
         const origBadgeBg = (badgeEl && badgeEl.__v282CalOrig && badgeEl.__v282CalOrig.backgroundColor) || (badgeEl && badgeEl.style.backgroundColor) || '';
         const origBadgeCol = (badgeEl && badgeEl.__v282CalOrig && badgeEl.__v282CalOrig.color) || (badgeEl && badgeEl.style.color) || '';
-        const badgeLabel = badgeEl ? String(badgeEl.textContent || '').trim() : '';
+        const badgeLabel = refs.badgeLabel;
 
         if (isD3) {
           chip.style.removeProperty('--d2-chip-bg');
@@ -4436,8 +4566,8 @@ function clearAllSetlistTypeOptions() {
           chip.style.removeProperty('--d4-chip-bg');
           chip.style.removeProperty('--d4-chip-bg-hover');
 
-          const d3Spec = resolveDesign3CalGlassSpec(badgeLabel, origLeftCol || origBadgeBg || origBadgeCol, dark);
-          const isThumbCard = chip.classList.contains('cal-item-chip-thumb') && Boolean(chip.querySelector('.cal-thumb-box'));
+          const d3Spec = getCachedCalSpecForDesign('3', badgeLabel, origLeftCol || origBadgeBg || origBadgeCol, dark);
+          const isThumbCard = refs.isThumbCard;
 
           if (isExcluded && !isThumbCard) {
             clearDesign3ThumbLayoutClasses(chip);
@@ -4467,21 +4597,24 @@ function clearAllSetlistTypeOptions() {
               badgeEl.style.color = d3Spec.badgeFg;
             }
 
-            chip.querySelectorAll('span, div').forEach(node => {
-              if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
-              const tx = String(node.textContent || '').trim();
-              const isLeaf = !node.children || node.children.length === 0;
-              const isTimeMeta = isLeaf && /^\d{1,2}:\d{2}$/.test(tx);
-              saveElemOrigInlineProps(node, ['color']);
-              node.setAttribute('data-d2-cal-ink', '1');
-              if (isTimeMeta) node.classList.add('d3-cal-time-meta');
-              node.style.color = dark ? '#8C96C7' : '#505A88';
-            });
-            return;
+            const exclInk = dark ? '#8C96C7' : '#505A88';
+            for (let i = 0; i < refs.timeNodes.length; i++) {
+              const n = refs.timeNodes[i];
+              markAndSaveCalChildInk(refs, n);
+              n.classList.add('d3-cal-time-meta');
+              chip.__v333D3ClsTouched = true;
+              n.style.color = exclInk;
+            }
+            for (let i = 0; i < refs.textNodes.length; i++) {
+              const n = refs.textNodes[i];
+              markAndSaveCalChildInk(refs, n);
+              n.style.color = exclInk;
+            }
+            chip.__v333CalAppliedSig = targetSig;
+            continue;
           }
 
           if (isThumbCard) {
-            // 案2：フルブリード全面サムネイル表示
             chip.style.removeProperty('--d3-chip-bg');
             chip.style.removeProperty('--d3-chip-bg-hover');
             chip.style.removeProperty('--d3-chip-bar');
@@ -4497,39 +4630,43 @@ function clearAllSetlistTypeOptions() {
               badgeEl.style.borderColor = d3Spec.thumbBadgeBorder;
               badgeEl.style.color = d3Spec.thumbBadgeFg;
 
-              const bParent = badgeEl.parentElement;
-              if (bParent && bParent !== chip && !bParent.classList.contains('cal-title-ellipsis')) {
+              if (refs.topRowEl) {
                 chip.classList.remove('d3-thumb-flat-children');
-                bParent.classList.add('d3-thumb-top-row');
-                if (bParent.parentElement && bParent.parentElement !== chip && bParent.parentElement.closest('.cal-item-chip-thumb') === chip) {
-                  bParent.parentElement.classList.add('d3-thumb-inner-col');
-                }
-              } else if (bParent === chip) {
+                refs.topRowEl.classList.add('d3-thumb-top-row');
+                if (refs.innerColEl) refs.innerColEl.classList.add('d3-thumb-inner-col');
+                chip.__v333D3ClsTouched = true;
+              } else if (badgeEl.parentElement === chip) {
                 chip.classList.add('d3-thumb-flat-children');
+                chip.__v333D3ClsTouched = true;
               }
             }
 
-            chip.querySelectorAll('span, div, p, strong').forEach(node => {
-              if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
-              const tx = String(node.textContent || '').trim();
-              const isLeaf = !node.children || node.children.length === 0;
-              const isTimeMeta = isLeaf && /^\d{1,2}:\d{2}$/.test(tx);
-              saveElemOrigInlineProps(node, ['color']);
-              node.setAttribute('data-d2-cal-ink', '1');
-              if (isTimeMeta) {
-                node.classList.add('d3-thumb-time-chip');
-              }
-              node.style.color = '#FFFFFF';
-            });
+            for (let i = 0; i < refs.timeNodes.length; i++) {
+              const n = refs.timeNodes[i];
+              markAndSaveCalChildInk(refs, n);
+              n.classList.add('d3-thumb-time-chip');
+              chip.__v333D3ClsTouched = true;
+              n.style.color = '#FFFFFF';
+            }
+            for (let i = 0; i < refs.textNodes.length; i++) {
+              const n = refs.textNodes[i];
+              markAndSaveCalChildInk(refs, n);
+              n.style.color = '#FFFFFF';
+            }
+            for (let i = 0; i < refs.subNodes.length; i++) {
+              const n = refs.subNodes[i];
+              markAndSaveCalChildInk(refs, n);
+              n.style.color = '#FFFFFF';
+            }
           } else {
-            // サムネなし通常チップ ＆ コンパクト／年間チップ
             clearDesign3ThumbLayoutClasses(chip);
             chip.style.setProperty('--d3-chip-bg', d3Spec.chipBg);
             chip.style.setProperty('--d3-chip-bg-hover', d3Spec.chipHover);
             chip.style.setProperty('--d3-chip-bar', d3Spec.bar);
             chip.style.backgroundColor = d3Spec.chipBg;
             chip.style.borderLeftColor = d3Spec.bar;
-            chip.style.color = dark ? '#F2F6FC' : '#0B0D2E';
+            const mainInk3 = dark ? '#F2F6FC' : '#0B0D2E';
+            chip.style.color = mainInk3;
 
             if (badgeEl) {
               badgeEl.classList.remove('d2-cal-unified-badge', 'd4-cal-pastel-badge');
@@ -4539,37 +4676,34 @@ function clearAllSetlistTypeOptions() {
               badgeEl.style.color = d3Spec.badgeFg;
             }
 
-            chip.querySelectorAll('span, div').forEach(node => {
-              if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
-              const tx = String(node.textContent || '').trim();
-              const isLeaf = !node.children || node.children.length === 0;
-              const isTimeMeta = isLeaf && /^\d{1,2}:\d{2}$/.test(tx);
-              const isCollabSub = node.classList.contains('cal-collab-sub');
-              const isSetlistSub = node.classList.contains('cal-setlist-sub');
-              if (isTimeMeta) {
-                saveElemOrigInlineProps(node, ['color']);
-                node.setAttribute('data-d2-cal-ink', '1');
-                node.classList.add('d3-cal-time-meta');
-                node.style.color = d3Spec.timeFg;
-              } else if (!isCollabSub && !isSetlistSub && ((node.style && node.style.color) || node.classList.contains('cal-title-ellipsis') || node.classList.contains('truncate'))) {
-                saveElemOrigInlineProps(node, ['color']);
-                node.setAttribute('data-d2-cal-ink', '1');
-                node.style.color = dark ? '#F2F6FC' : '#0B0D2E';
-              }
-            });
+            for (let i = 0; i < refs.timeNodes.length; i++) {
+              const n = refs.timeNodes[i];
+              markAndSaveCalChildInk(refs, n);
+              n.classList.add('d3-cal-time-meta');
+              chip.__v333D3ClsTouched = true;
+              n.style.color = d3Spec.timeFg;
+            }
+            for (let i = 0; i < refs.textNodes.length; i++) {
+              const n = refs.textNodes[i];
+              markAndSaveCalChildInk(refs, n);
+              n.style.color = mainInk3;
+            }
           }
-          return;
+          chip.__v333CalAppliedSig = targetSig;
+          continue;
         }
 
         if (isD4) {
           chip.style.removeProperty('--d2-chip-bg');
           chip.style.removeProperty('--d2-chip-bg-hover');
-          const d4Spec = resolveDesign4CalPastelSpec(badgeLabel, origBadgeBg || origLeftCol, dark);
+          const d4Spec = getCachedCalSpecForDesign('4', badgeLabel, origBadgeBg || origLeftCol, dark);
           chip.style.setProperty('--d4-chip-bg', d4Spec.chipBg);
           chip.style.setProperty('--d4-chip-bg-hover', d4Spec.chipHover);
           chip.style.backgroundColor = d4Spec.chipBg;
           chip.style.borderLeftColor = d4Spec.bar;
-          chip.style.color = dark ? '#F6ECF0' : '#4D3B41';
+          const mainInk4 = dark ? '#F6ECF0' : '#4D3B41';
+          const timeInk4 = dark ? '#A6929C' : '#8A737C';
+          chip.style.color = mainInk4;
 
           if (badgeEl) {
             badgeEl.classList.remove('d2-cal-unified-badge', 'd3-cal-outline-badge');
@@ -4579,32 +4713,34 @@ function clearAllSetlistTypeOptions() {
             badgeEl.style.borderColor = 'transparent';
           }
 
-          chip.querySelectorAll('span, div').forEach(node => {
-            if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
-            if (node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub')) return;
-            if (node.style && node.style.color) {
-              saveElemOrigInlineProps(node, ['color']);
-              node.setAttribute('data-d2-cal-ink', '1');
-              const isTimeMeta = /^\d{1,2}:\d{2}$/.test(String(node.textContent || '').trim());
-              node.style.color = isTimeMeta
-                ? (dark ? '#A6929C' : '#8A737C')
-                : (dark ? '#F6ECF0' : '#4D3B41');
-            }
-          });
-          return;
+          for (let i = 0; i < refs.timeNodes.length; i++) {
+            const n = refs.timeNodes[i];
+            markAndSaveCalChildInk(refs, n);
+            n.style.color = timeInk4;
+          }
+          for (let i = 0; i < refs.textNodes.length; i++) {
+            const n = refs.textNodes[i];
+            markAndSaveCalChildInk(refs, n);
+            n.style.color = mainInk4;
+          }
+          chip.__v333CalAppliedSig = targetSig;
+          continue;
         }
 
-        // デザイン2：左端マット顔料バー ＋ バッジ色を薄くした濁りのない種別背景色 ＋ 濃色タイトル文字
+        // デザイン2：左端マット顔料バー ＋ 落ち着いたインク気配の背景色 ＋ 濃色タイトル文字
         chip.style.removeProperty('--d4-chip-bg');
         chip.style.removeProperty('--d4-chip-bg-hover');
-        const pigmentHex = resolveDesign2CalMattePigment(badgeLabel, origLeftCol, dark);
-        const chipTints = deriveDesign2ChipTintsFromBadgeHex(pigmentHex, dark);
+        const d2Entry = getCachedCalSpecForDesign('2', badgeLabel, origLeftCol, dark);
+        const pigmentHex = d2Entry.pigHex;
+        const chipTints = d2Entry.tints;
+        const mainInk2 = dark ? '#F3F4F6' : '#17181B';
+        const subInk2  = dark ? '#9CA3AF' : '#52565E';
 
         chip.style.setProperty('--d2-chip-bg', chipTints.bg);
         chip.style.setProperty('--d2-chip-bg-hover', chipTints.hover);
         chip.style.backgroundColor = chipTints.bg;
         chip.style.borderLeftColor = pigmentHex;
-        chip.style.color = dark ? '#F3F4F6' : '#17181B';
+        chip.style.color = mainInk2;
 
         if (badgeEl) {
           badgeEl.classList.remove('d3-cal-outline-badge', 'd4-cal-pastel-badge');
@@ -4614,19 +4750,23 @@ function clearAllSetlistTypeOptions() {
           badgeEl.style.borderColor = 'transparent';
         }
 
-        chip.querySelectorAll('span, div').forEach(node => {
-          if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
-          const isSubMeta = node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub') || /^コラボ[:：]/.test(String(node.textContent || '').trim());
-          if (isSubMeta || (node.style && node.style.color)) {
-            saveElemOrigInlineProps(node, ['color']);
-            node.setAttribute('data-d2-cal-ink', '1');
-            const isTimeMeta = /^\d{1,2}:\d{2}/.test(String(node.textContent || '').trim());
-            node.style.color = (isTimeMeta || isSubMeta)
-              ? (dark ? '#9CA3AF' : '#52565E')
-              : (dark ? '#F3F4F6' : '#17181B');
-          }
-        });
-      });
+        for (let i = 0; i < refs.timeNodes.length; i++) {
+          const n = refs.timeNodes[i];
+          markAndSaveCalChildInk(refs, n);
+          n.style.color = subInk2;
+        }
+        for (let i = 0; i < refs.subNodes.length; i++) {
+          const n = refs.subNodes[i];
+          markAndSaveCalChildInk(refs, n);
+          n.style.color = subInk2;
+        }
+        for (let i = 0; i < refs.textNodes.length; i++) {
+          const n = refs.textNodes[i];
+          markAndSaveCalChildInk(refs, n);
+          n.style.color = mainInk2;
+        }
+        chip.__v333CalAppliedSig = targetSig;
+      }
     });
   }
 
@@ -4700,8 +4840,11 @@ function clearAllSetlistTypeOptions() {
 
   function harmonizeInlineColorsWithinRootForD2(rootNode, dMode, dark) {
     if (!rootNode || !rootNode.querySelectorAll) return;
+    if (rootNode.id === 'tab-calendar') return;
     const isD2 = dMode === '2';
     const isD4 = dMode === '4';
+    if (!isD2 && !isD4 && !rootNode.__v333HasD24InlineTuned) return;
+    rootNode.__v333HasD24InlineTuned = Boolean(isD2 || isD4);
     const nodes = rootNode.querySelectorAll('[style]');
     nodes.forEach(el => {
       if (!el || !el.style || el.tagName === 'CANVAS') return;
@@ -4806,7 +4949,6 @@ function clearAllSetlistTypeOptions() {
   function syncCalendarChipsFastOnly() {
     if (_syncingD2InlineDom || typeof document === 'undefined') return;
     const dMode = getCurrentChartDesignMode();
-    if (dMode !== '2' && dMode !== '3' && dMode !== '4') return;
     _syncingD2InlineDom = true;
     try {
       const dark = typeof isDarkMode === 'function' && isDarkMode();
@@ -10802,8 +10944,13 @@ function clearAllSetlistTypeOptions() {
   }
 
   window.__refreshGroupedModalJumpBadges = function () {
+    const modalEl = document.getElementById('detailModal');
     const bodyEl = document.getElementById('detailModalBody');
     if (bodyEl) delete bodyEl.dataset.v320D3ThToneSynced;
+    if (modalEl && modalEl.classList.contains('hidden')) {
+      modalEl.__v333NeedsJumpRefreshOnOpen = true;
+      return;
+    }
     runFullDetailModalDomSync(false);
   };
 
@@ -10854,8 +11001,12 @@ function clearAllSetlistTypeOptions() {
     if (modalEl && !modalEl.__v298ModalOpenObs) {
       const mObs = new MutationObserver(() => {
         if (!modalEl.classList.contains('hidden')) {
-          if (bodyEl) delete bodyEl.dataset.v320D3ThToneSynced;
-          runFullDetailModalDomSync(false);
+          if (modalEl.__v333NeedsJumpRefreshOnOpen) {
+            modalEl.__v333NeedsJumpRefreshOnOpen = false;
+            runFullDetailModalDomSync(false);
+          }
+          syncCalendarChipsFastOnly();
+          requestAnimationFrame(() => updateStuckTheadStatesAndJsFallback(bodyEl));
         }
       });
       mObs.observe(modalEl, { attributes: true, attributeFilter: ['class'] });

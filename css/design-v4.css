@@ -1764,7 +1764,7 @@ html[data-design="4"] .rel-jacket-box,
 html[data-design="4"] .rel-jacket-box img,
 html[data-design="4"] :is(main, #detailModal, #quickSearchModal, #editModal) button[onclick*="openImageLightbox"]:not(.cal-item-chip-thumb),
 html[data-design="4"] :is(main, #detailModal, #quickSearchModal, #editModal) button[onclick*="openImageLightbox"]:not(.cal-item-chip-thumb) img,
-html[data-design="4"] :is(main, #detailModal, #quickSearchModal, #editModal) button:has(> img):not(.cal-item-chip-thumb) {
+html[data-design="4"] :is(main, #detailModal, #quickSearchModal, #editModal) button:not(.cal-item-chip):not(.cal-item-chip-compact):not(.cal-item-chip-thumb):has(> img) {
   border-radius: 10px !important;
 }
 
