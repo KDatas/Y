@@ -196,6 +196,8 @@ html[data-design="3"] #reportTitle {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
+  min-height: 40px;
   gap: 3px;
   font-family: var(--d3-wide-heading-font) !important;
   font-size: clamp(1.56rem, 2.5vw, 2.12rem) !important;
@@ -2521,18 +2523,42 @@ html[data-design="3"] :is(#detailModalTitle, #editModal h3, #unusedThumbsModal h
   letter-spacing: 0.02em !important;
 }
 
-/* 18-B. 案C 右上ミニKPI集計（510回 / TOTAL ｜ 42.5 / AVG）：囲み枠ゼロ・縦ヘアライン区切りのみ */
+/* 18-B. 案C 右上ミニKPI集計（510回 / TOTAL ｜ 42.5 / AVG）：囲み枠ゼロ・高さ28px固定でホバー／対象年切替時の縦揺れを完全防止 (v328) */
+html[data-design="3"] main div:has(> span.chart-sum-badge) {
+  min-height: 30px !important;
+  align-items: center !important;
+}
+html[data-design="3"] main span.chart-sum-badge,
 html[data-design="3"] span.chart-sum-badge:has(.d3-mini-kpi-wrap) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  height: 28px !important;
+  min-height: 28px !important;
   padding: 0 !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
+  line-height: 1.05 !important;
+  vertical-align: middle;
 }
 html[data-design="3"] .d3-mini-kpi-wrap {
   display: inline-flex;
   align-items: center;
+  height: 28px;
   gap: 11px;
   line-height: 1.05;
+}
+html[data-design="3"] .d3-mini-kpi-hover-line {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  font-family: var(--d3-num-font) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+  color: var(--d3-text-primary) !important;
+  white-space: nowrap;
 }
 html[data-design="3"] .d3-mini-kpi-prefix {
   font-family: var(--d3-display-font) !important;

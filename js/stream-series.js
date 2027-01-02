@@ -2820,6 +2820,7 @@ function clearAllSetlistTypeOptions() {
   }
 
   syncFixedStreamCatGlobalMap();
+  window.__syncFixedPaletteMapsOnly = syncFixedStreamCatGlobalMap;
 
   function parseStreamDurationLabelSec(rawLabel) {
     if (window.__yukimiTabColorTheme && typeof window.__yukimiTabColorTheme.parseDurationLabelRangeSec === 'function') {
@@ -3111,6 +3112,12 @@ function clearAllSetlistTypeOptions() {
       }
     });
   }
+
+  window.__syncAllDoughnutHtmlLegends = function () {
+    _latestDoughnutPaletteByLegendId.forEach((_, legId) => {
+      try { applyStoredPaletteToLegendDom(legId); } catch (e) {}
+    });
+  };
 
   function ensureLegendMutationObserver(legendId) {
     if (_observedLegendContainers.has(legendId) || typeof MutationObserver !== 'function') return;
@@ -4419,10 +4426,26 @@ function clearAllSetlistTypeOptions() {
       syncFixedStreamCatGlobalMap();
       const dMode = getCurrentChartDesignMode();
       const dark = typeof isDarkMode === 'function' && isDarkMode();
-      syncDesign2CalendarPlanAChips(dMode, dark);
-      ['main', '#detailModal', '#quickSearchModal', '#editModal'].forEach(sel => {
-        const rootEl = document.querySelector(sel);
-        if (rootEl) harmonizeInlineColorsWithinRootForD2(rootEl, dMode, dark);
+      const calSec = document.getElementById('tab-calendar');
+      const detMod = document.getElementById('detailModal');
+      if ((calSec && !calSec.classList.contains('hidden')) || (detMod && !detMod.classList.contains('hidden'))) {
+        syncDesign2CalendarPlanAChips(dMode, dark);
+      }
+      // 表示中のタブと開いているモーダルのみを対象化し、非表示8タブ（1万要素超）の無駄な走査によるフリーズを防止 (v328)
+      const activeRoots = [];
+      document.querySelectorAll('main > section[id^="tab-"]:not(.hidden)').forEach(sec => activeRoots.push(sec));
+      const impPanel = document.getElementById('importerPanel');
+      if (impPanel && !impPanel.classList.contains('hidden')) activeRoots.push(impPanel);
+      ['#detailModal', '#quickSearchModal', '#editModal'].forEach(sel => {
+        const mEl = document.querySelector(sel);
+        if (mEl && !mEl.classList.contains('hidden')) activeRoots.push(mEl);
+      });
+      if (!activeRoots.length) {
+        const mainFallback = document.querySelector('main');
+        if (mainFallback) activeRoots.push(mainFallback);
+      }
+      activeRoots.forEach(rootEl => {
+        harmonizeInlineColorsWithinRootForD2(rootEl, dMode, dark);
       });
     } finally {
       _d2ColorObserversList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
@@ -4641,58 +4664,25 @@ function clearAllSetlistTypeOptions() {
   }
   window.__resolveComparisonYearLineHex = resolveDistinctComparisonYearHex;
 
+  // getComputedStyle の強制同期レイアウト走査を廃止し、デザインモードと明暗からO(1)で即時解決 (v328)
   function resolveCanvasEffectiveBgColor(canvasEl, darkFallback) {
     const dMode = getCurrentChartDesignMode();
     const isDk = typeof darkFallback === 'boolean'
       ? darkFallback
       : (typeof isDarkMode === 'function' && isDarkMode());
-    if (dMode === '4') {
-      return isDk ? '#211a27' : '#ffffff';
-    }
-    if (dMode === '2') {
-      return isDk ? '#0e0f12' : '#ffffff';
-    }
-    let baseRgb = isDk
-      ? (dMode === '3' ? [10, 7, 20] : [14, 12, 24])
-      : [255, 255, 255];
-
-    if (canvasEl && canvasEl.isConnected && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-      const layers = [];
-      let node = canvasEl;
-      while (node && node.nodeType === 1) {
-        const bg = window.getComputedStyle(node).backgroundColor;
-        const rgba = bg ? parseCssColorToRgba(bg) : null;
-        if (rgba && rgba[3] > 0.005) {
-          layers.push(rgba);
-          if (rgba[3] >= 0.995) break;
-        }
-        node = node.parentElement;
-      }
-      if (layers.length > 0) {
-        let r = baseRgb[0], g = baseRgb[1], b = baseRgb[2];
-        for (let i = layers.length - 1; i >= 0; i--) {
-          const ly = layers[i];
-          const a = Math.max(0, Math.min(1, ly[3]));
-          r = ly[0] * a + r * (1 - a);
-          g = ly[1] * a + g * (1 - a);
-          b = ly[2] * a + b * (1 - a);
-        }
-        baseRgb = [Math.round(r), Math.round(g), Math.round(b)];
-      }
-    }
-    return rgbToHexStr(baseRgb[0], baseRgb[1], baseRgb[2]);
+    if (dMode === '4') return isDk ? '#211a27' : '#ffffff';
+    if (dMode === '2') return isDk ? '#0e0f12' : '#ffffff';
+    if (dMode === '3') return isDk ? '#0b0e30' : '#d8daf0';
+    return isDk ? '#131022' : '#ffffff';
   }
 
-  function applySubtleBgDoughnutGap(ds, gapBgHex) {
+  // 円・ドーナツグラフの外周・内周の白い縁取りを完全にゼロ化し、スライス間のみ destination-out で自然に背景を透過させる (v328)
+  function applySubtleBgDoughnutGap(ds) {
     if (!ds) return;
-    const arr = Array.isArray(ds.data) ? ds.data : [];
-    const nonZeroCnt = arr.filter(v => Number(v) > 0).length;
-    const gapW = nonZeroCnt >= 2 ? 1.15 : 0;
-    const col = gapBgHex || '#ffffff';
-    ds.borderWidth = gapW;
-    ds.hoverBorderWidth = gapW;
-    ds.borderColor = col;
-    ds.hoverBorderColor = col;
+    ds.borderWidth = 0;
+    ds.hoverBorderWidth = 0;
+    ds.borderColor = 'transparent';
+    ds.hoverBorderColor = 'transparent';
   }
 
   const NATIVE_DEFAULT_LEGEND_GEN = (
@@ -4783,7 +4773,10 @@ function clearAllSetlistTypeOptions() {
     const ch = ctx && ctx.chart;
     const labels = (ch && ch.data && ch.data.labels) || [];
     if (isPlaceholderChartLabels(labels)) return 0;
-    return dMode === '2' ? 2.0 : (dMode === '4' ? 4 : (dMode === '3' ? 5 : 1.5));
+    const ds0 = (ch && ch.data && Array.isArray(ch.data.datasets)) ? ch.data.datasets[ctx.datasetIndex || 0] : null;
+    const nonZeroCnt = (ds0 && Array.isArray(ds0.data)) ? ds0.data.filter(v => Number(v) > 0).length : labels.length;
+    if (nonZeroCnt > 12) return 0;
+    return dMode === '2' ? 1.8 : (dMode === '4' ? 2.5 : (dMode === '3' ? 2.8 : 1.2));
   }
 
   const CRISP_BAR_PIXEL_SNAP_PLUGIN = {
@@ -4809,19 +4802,19 @@ function clearAllSetlistTypeOptions() {
             }
             const basePalette = Array.isArray(ds.__v265OrigSliceBgs) ? ds.__v265OrigSliceBgs : origArr;
 
-            const nonZeroCnt = isEmpty ? 0 : (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
-            const gapW = nonZeroCnt >= 2 ? ((dModeDraw === '3' || dModeDraw === '4') ? 1.5 : 1.15) : 0;
-            ds.borderColor = liveBgHex;
-            ds.hoverBorderColor = liveBgHex;
-            ds.borderWidth = gapW;
-            ds.hoverBorderWidth = gapW;
+            ds.borderColor = 'transparent';
+            ds.hoverBorderColor = 'transparent';
+            ds.borderWidth = 0;
+            ds.hoverBorderWidth = 0;
 
             const meta = chart.getDatasetMeta(dsIdx);
             if (meta && Array.isArray(meta.data)) {
               meta.data.forEach((arcEl, sIdx) => {
                 if (!arcEl || !arcEl.options || arcEl.options.$shared) return;
-                arcEl.options.borderColor = liveBgHex;
-                arcEl.options.borderWidth = gapW;
+                arcEl.options.borderColor = 'transparent';
+                arcEl.options.hoverBorderColor = 'transparent';
+                arcEl.options.borderWidth = 0;
+                arcEl.options.hoverBorderWidth = 0;
                 const rawHex = Array.isArray(basePalette) ? basePalette[sIdx % basePalette.length] : null;
                 if (typeof rawHex === 'string' && /^#|rgb/i.test(rawHex) && !isEmpty) {
                   const ax = Number(arcEl.x);
@@ -4831,10 +4824,11 @@ function clearAllSetlistTypeOptions() {
                   if (dModeDraw === '3' && chart.ctx && Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(outR) && outR > inR + 2) {
                     const vHex = tuneHexForDesign3Velvet(rawHex, isDkNow);
                     const rg = chart.ctx.createRadialGradient(ax, ay, inR, ax, ay, outR);
-                    rg.addColorStop(0, hexToRgbaCss(shiftHexBrightness(vHex, -0.08), isDkNow ? 0.72 : 0.76));
-                    rg.addColorStop(0.55, hexToRgbaCss(vHex, isDkNow ? 0.90 : 0.91));
-                    rg.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.16), 0.97));
+                    rg.addColorStop(0, hexToRgbaCss(shiftHexBrightness(vHex, -0.08), isDkNow ? 0.78 : 0.82));
+                    rg.addColorStop(0.55, hexToRgbaCss(vHex, isDkNow ? 0.92 : 0.93));
+                    rg.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.14), 0.98));
                     arcEl.options.backgroundColor = rg;
+                    arcEl.options.hoverBackgroundColor = rg;
                   } else if (dModeDraw === '2') {
                     const c2 = tuneHexForDesign2Calm(rawHex, isDkNow, sIdx);
                     arcEl.options.backgroundColor = c2;
@@ -5068,6 +5062,7 @@ function clearAllSetlistTypeOptions() {
                       g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, -0.12), isDkNow ? 0.64 : 0.70));
                     }
                     b.options.backgroundColor = g;
+                    b.options.hoverBackgroundColor = g;
                   } else if (dModeDraw === '2') {
                     const c2b = isCategorizedBarChartForDesign2(chart)
                       ? tuneHexForDesign2Calm(baseHex, isDkNow)
@@ -5175,6 +5170,7 @@ function clearAllSetlistTypeOptions() {
                     g.addColorStop(0.54, hexToRgbaCss(vHex, isDkNow ? 0.88 : 0.90));
                     g.addColorStop(1, hexToRgbaCss(shiftHexBrightness(vHex, 0.18), 0.96));
                     b.options.backgroundColor = g;
+                    b.options.hoverBackgroundColor = g;
                   } else if (dModeDraw === '2') {
                     const c2h = isCategorizedBarChartForDesign2(chart)
                       ? tuneHexForDesign2Calm(baseHex, isDkNow)
@@ -5200,7 +5196,54 @@ function clearAllSetlistTypeOptions() {
       try {
         if (!chart || !chart.ctx || !chart.data || !Array.isArray(chart.data.datasets)) return;
         const cTypeTop = String((chart.config && chart.config.type) || '').toLowerCase();
-        if (cTypeTop === 'doughnut' || cTypeTop === 'pie' || cTypeTop === 'radar') return;
+        if (cTypeTop === 'radar') return;
+
+        // A) 円・ドーナツグラフ：外周・内周の白縁を出さず、スライス境界の放射ラインのみ destination-out で背景を透過 (v328)
+        if (cTypeTop === 'doughnut' || cTypeTop === 'pie') {
+          if (isPlaceholderChartLabels((chart.data && chart.data.labels) || [])) return;
+          const ctxDnt = chart.ctx;
+          chart.data.datasets.forEach((ds, dsIdx) => {
+            if (!ds || !chart.isDatasetVisible(dsIdx)) return;
+            const meta = chart.getDatasetMeta(dsIdx);
+            if (!meta || !Array.isArray(meta.data) || meta.data.length < 2) return;
+            const activeArcs = meta.data.filter((arcEl, i) => {
+              const v = Array.isArray(ds.data) ? Number(ds.data[i]) : 0;
+              return arcEl && v > 0 && Number.isFinite(arcEl.startAngle) && Number.isFinite(arcEl.endAngle) && Math.abs(arcEl.endAngle - arcEl.startAngle) > 0.004;
+            });
+            // Short Music のような30分割超の極細スライスでは放射線を引かず滑らかなカラーリングにする
+            if (activeArcs.length < 2 || activeArcs.length > 28) return;
+            const refArc = activeArcs[0];
+            const ax = Number(refArc.x);
+            const ay = Number(refArc.y);
+            const inR = Math.max(0, Number(refArc.innerRadius) || 0);
+            const outR = Number(refArc.outerRadius);
+            if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(outR) || outR <= inR + 1) return;
+
+            const isDense = activeArcs.length > 14;
+            ctxDnt.save();
+            ctxDnt.beginPath();
+            ctxDnt.arc(ax, ay, outR + 0.6, 0, Math.PI * 2);
+            if (inR > 0.5) {
+              ctxDnt.arc(ax, ay, Math.max(0, inR - 0.6), 0, Math.PI * 2, true);
+            }
+            ctxDnt.clip('evenodd');
+            ctxDnt.globalCompositeOperation = 'destination-out';
+            ctxDnt.strokeStyle = isDense ? 'rgba(0, 0, 0, 0.55)' : 'rgba(0, 0, 0, 0.90)';
+            ctxDnt.lineWidth = isDense ? 0.6 : 1.05;
+            ctxDnt.lineCap = 'butt';
+            ctxDnt.beginPath();
+            activeArcs.forEach(arcEl => {
+              const ang = arcEl.startAngle;
+              const c = Math.cos(ang);
+              const s = Math.sin(ang);
+              ctxDnt.moveTo(ax + c * Math.max(0, inR - 1), ay + s * Math.max(0, inR - 1));
+              ctxDnt.lineTo(ax + c * (outR + 1), ay + s * (outR + 1));
+            });
+            ctxDnt.stroke();
+            ctxDnt.restore();
+          });
+          return;
+        }
         const isHoriz = !!(chart.options && chart.options.indexAxis === 'y');
         const dModeAfter = getCurrentChartDesignMode();
         const isDkAfter = typeof isDarkMode === 'function' && isDarkMode();
@@ -5499,6 +5542,13 @@ function clearAllSetlistTypeOptions() {
     // 注意：Chart.js v4 の ch.options は ResolverProxy のため絶対に代入せず、生の ch.config._config.options プレーンオブジェクトのみを更新する (v325)
     const rawOpts = getRawChartOptions(ch);
     if (rawOpts) {
+      const trRoot = ensurePlainSubObject(rawOpts, 'transitions');
+      const trAct = trRoot ? ensurePlainSubObject(trRoot, 'active') : null;
+      const trAnim = trAct ? ensurePlainSubObject(trAct, 'animation') : null;
+      if (trAnim && trAnim.duration !== 0) {
+        trAnim.duration = 0;
+        changed = true;
+      }
       const plugins = ensurePlainSubObject(rawOpts, 'plugins');
       const leg = plugins ? ensurePlainSubObject(plugins, 'legend') : null;
       const legLabels = leg ? ensurePlainSubObject(leg, 'labels') : null;
@@ -5621,6 +5671,10 @@ function clearAllSetlistTypeOptions() {
 
     const opts = ensurePlainSubObject(rawConfig, 'options');
     if (!opts) return false;
+    const trRoot = ensurePlainSubObject(opts, 'transitions');
+    const trAct = trRoot ? ensurePlainSubObject(trRoot, 'active') : null;
+    const trAnim = trAct ? ensurePlainSubObject(trAct, 'animation') : null;
+    if (trAnim) trAnim.duration = 0;
     const plugins = ensurePlainSubObject(opts, 'plugins');
     if (!plugins) return false;
 
@@ -5752,38 +5806,37 @@ function clearAllSetlistTypeOptions() {
     return true;
   }
 
-  window.__syncAllChartsTasteForDesignMode = function () {
+  window.__syncSingleChartTasteForDesignMode = function (ch, skipUpdate) {
+    if (!ch || !ch.config) return false;
+    const rawCfg = ch.config._config || ch.config;
+    const cvId = (ch.canvas && ch.canvas.id) || '';
+    if (isPlainJsObject(rawCfg)) {
+      applyUnifiedTasteToPlainConfig(rawCfg, cvId);
+    }
+    if (rawCfg && isPlainJsObject(rawCfg.options)) {
+      ensureBarChartHeadroomPadding(rawCfg.options, Boolean(rawCfg.options.indexAxis === 'y'));
+    }
+    const changed = syncLiveChartInstanceColorsAndLegendForDesign(ch, cvId);
+    if (!skipUpdate && typeof ch.update === 'function') {
+      try { ch.update('none'); } catch (e) {}
+    }
+    return changed;
+  };
+
+  window.__syncAllChartsTasteForDesignMode = function (optsArg) {
+    const onlyVis = Boolean(optsArg && optsArg.onlyVisible);
+    const skipUpd = Boolean(optsArg && optsArg.skipUpdate);
     const instSet = new Set((typeof chartInstances === 'object' && chartInstances) ? Object.values(chartInstances).filter(Boolean) : []);
     if (typeof Chart !== 'undefined' && Chart && Chart.instances) {
       Object.values(Chart.instances).forEach(c => { if (c) instSet.add(c); });
     }
-    const insts = Array.from(instSet);
-    insts.forEach(ch => {
+    instSet.forEach(ch => {
       if (!ch || !ch.config) return;
-      const rawCfg = ch.config._config || ch.config;
-      const cvId = (ch.canvas && ch.canvas.id) || '';
-      if (isPlainJsObject(rawCfg)) {
-        applyUnifiedTasteToPlainConfig(rawCfg, cvId);
+      if (onlyVis && ch.canvas && ch.canvas.closest) {
+        const hiddenTab = ch.canvas.closest('section[id^="tab-"].hidden, .hidden');
+        if (hiddenTab) return;
       }
-      syncLiveChartInstanceColorsAndLegendForDesign(ch, cvId);
-      const dss = (ch.data && Array.isArray(ch.data.datasets)) ? ch.data.datasets : [];
-      const cTp = String((ch.config && ch.config.type) || '').toLowerCase();
-      if (cTp === 'doughnut' || cTp === 'pie') {
-        dss.forEach(d => { if (d) d.borderRadius = unifiedArcCornerRadius; });
-      } else if (cTp !== 'radar') {
-        dss.forEach(d => {
-          if (d && (!d.type || d.type === 'bar') && cTp !== 'line') {
-            d.borderSkipped = false;
-            d.borderRadius = stackedTopCapOnlyRadius;
-          }
-        });
-      }
-      if (typeof ch.update === 'function') {
-        try { ch.update('none'); } catch (e) {}
-      }
-    });
-    ['legendStreamCat', 'legendFullCredits', 'legendShortComposers'].forEach(legId => {
-      try { applyStoredPaletteToLegendDom(legId); } catch (e) {}
+      window.__syncSingleChartTasteForDesignMode(ch, skipUpd);
     });
   };
 
@@ -6983,22 +7036,19 @@ function clearAllSetlistTypeOptions() {
               }
             }
 
-            const postBgGapHex = resolveCanvasEffectiveBgColor(realChartInst.canvas);
-            if (isDoughnutInst && !isEmptyRingInst) {
-              const nonZeroCnt = (Array.isArray(ds.data) ? ds.data : []).filter(v => Number(v) > 0).length;
-              const wantW = nonZeroCnt >= 2 ? 1.15 : 0;
-              if (ds.borderWidth !== wantW || ds.borderColor !== postBgGapHex) {
-                ds.borderWidth = wantW;
-                ds.hoverBorderWidth = wantW;
-                ds.borderColor = postBgGapHex;
-                ds.hoverBorderColor = postBgGapHex;
+            if (isDoughnutInst) {
+              if (ds.borderWidth !== 0 || ds.borderColor !== 'transparent') {
+                ds.borderWidth = 0;
+                ds.hoverBorderWidth = 0;
+                ds.borderColor = 'transparent';
+                ds.hoverBorderColor = 'transparent';
                 restoredAny = true;
               }
             }
 
             const lockedBg = (ds && ds.__v226LockedBg) || (srcDs && srcDs.__v226LockedBg);
-            const lockedBorder = isDoughnutInst && !isEmptyRingInst
-              ? postBgGapHex
+            const lockedBorder = isDoughnutInst
+              ? 'transparent'
               : ((ds && ds.__v226LockedBorder) || (srcDs && srcDs.__v226LockedBorder));
             const lockedPointBg = (ds && ds.__v230LockedPointBg) || (srcDs && srcDs.__v230LockedPointBg);
             if (!lockedBg) return;
@@ -9014,9 +9064,11 @@ function clearAllSetlistTypeOptions() {
     return s.replace(/\/+$/, '').toLowerCase();
   }
 
-  function findRecordByExternalUrl(rawUrl) {
-    const key = normalizeLookupUrl(rawUrl);
-    if (!key || typeof appData !== 'object' || !appData) return null;
+  let _extUrlIndexMap = null;
+  let _extUrlIndexSig = '';
+
+  function ensureExternalUrlLookupIndex() {
+    if (typeof appData !== 'object' || !appData) return null;
     const defs = [
       ['full', 'fullVideos'],
       ['short', 'shortVideos'],
@@ -9027,6 +9079,18 @@ function clearAllSetlistTypeOptions() {
       ['record', 'records'],
       ['notice', 'notices']
     ];
+    const sig = defs.map(([, ck]) => {
+      const a = appData[ck];
+      if (!Array.isArray(a) || !a.length) return '0';
+      const firstUid = (a[0] && (a[0]._uid || a[0].sortKey)) || '';
+      const lastUid = (a[a.length - 1] && (a[a.length - 1]._uid || a[a.length - 1].sortKey)) || '';
+      return `${a.length}:${firstUid}:${lastUid}`;
+    }).join('|');
+
+    if (_extUrlIndexMap && _extUrlIndexSig === sig) {
+      return _extUrlIndexMap;
+    }
+    const mp = new Map();
     for (const [kind, colKey] of defs) {
       const arr = Array.isArray(appData[colKey]) ? appData[colKey] : [];
       for (let i = 0; i < arr.length; i++) {
@@ -9035,12 +9099,22 @@ function clearAllSetlistTypeOptions() {
         const itUrl = (kind === 'stream' && typeof resolveStreamArchiveUrl === 'function')
           ? resolveStreamArchiveUrl(it)
           : String(it.url || '').trim();
-        if (itUrl && normalizeLookupUrl(itUrl) === key) {
-          return { kind, item: it };
+        if (itUrl) {
+          const nk = normalizeLookupUrl(itUrl);
+          if (nk && !mp.has(nk)) mp.set(nk, { kind, item: it });
         }
       }
     }
-    return null;
+    _extUrlIndexMap = mp;
+    _extUrlIndexSig = sig;
+    return mp;
+  }
+
+  function findRecordByExternalUrl(rawUrl) {
+    const key = normalizeLookupUrl(rawUrl);
+    if (!key) return null;
+    const mp = ensureExternalUrlLookupIndex();
+    return mp ? (mp.get(key) || null) : null;
   }
 
   function findRecordByUidOrRowText(rowEl) {
@@ -12406,11 +12480,24 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
-  function syncAllWebRankingDom() {
-    if (typeof window.__syncStreamingHeatmapDesign === 'function') {
+  function polishSingleObservedRankingRoot(rootEl) {
+    if (_syncingRankDom || !rootEl) return;
+    _syncingRankDom = true;
+    try {
+      polishRankingContainer(rootEl, getActiveDesign());
+      if (rootEl.__v290RankObs) { try { rootEl.__v290RankObs.takeRecords(); } catch (e) {} }
+    } finally {
+      _syncingRankDom = false;
+    }
+  }
+
+  function syncAllWebRankingDom(optsArg) {
+    const skipInline = Boolean(optsArg && optsArg.skipInlineSync);
+    const hmSec = typeof document !== 'undefined' ? document.getElementById('tab-streaming') : null;
+    if ((!hmSec || !hmSec.classList.contains('hidden')) && typeof window.__syncStreamingHeatmapDesign === 'function') {
       try { window.__syncStreamingHeatmapDesign(); } catch (e) {}
     }
-    if (typeof window.__syncDesign2InlineColors === 'function') {
+    if (!skipInline && typeof window.__syncDesign2InlineColors === 'function') {
       try { window.__syncDesign2InlineColors(); } catch (e) {}
     }
     if (_syncingRankDom || typeof document === 'undefined') return;
@@ -12422,11 +12509,14 @@ function clearAllSetlistTypeOptions() {
         if (!rootEl) return;
         if (!rootEl.__v270RankObserved && typeof MutationObserver === 'function') {
           rootEl.__v270RankObserved = true;
-          const obs = new MutationObserver(() => syncAllWebRankingDom());
+          const obs = new MutationObserver(() => polishSingleObservedRankingRoot(rootEl));
           obs.observe(rootEl, { childList: true, subtree: true });
           rootEl.__v290RankObs = obs;
         }
-        polishRankingContainer(rootEl, dMode);
+        const hiddenTab = rootEl.closest && rootEl.closest('section[id^="tab-"].hidden');
+        if (!hiddenTab) {
+          polishRankingContainer(rootEl, dMode);
+        }
         if (rootEl.__v290RankObs) { try { rootEl.__v290RankObs.takeRecords(); } catch (e) {} }
       });
     } finally {
