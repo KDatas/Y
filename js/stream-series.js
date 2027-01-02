@@ -4028,7 +4028,7 @@ function clearAllSetlistTypeOptions() {
     }
     let baseRgb = isDk
       ? (dMode === '3' ? [10, 7, 20] : [14, 12, 24])
-      : (dMode === '3' ? [251, 250, 255] : [255, 255, 255]);
+      : [255, 255, 255];
 
     if (canvasEl && canvasEl.isConnected && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
       const layers = [];
