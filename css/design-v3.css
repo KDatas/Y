@@ -474,7 +474,7 @@ html[data-design="3"] .mv-gallery-card:hover > div:first-child img {
   transform: scale(1.045);
 }
 html[data-design="3"] .mv-gallery-card > div:first-child span,
-html[data-design="3"] .mv-gallery-card > div:first-child button {
+html[data-design="3"] .mv-gallery-card > div:first-child button:not(.modal-thumb-sharp):not(:has(img)) {
   border-radius: 9999px !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
@@ -1117,8 +1117,6 @@ html[data-design="3"] #unusedThumbsModal .unused-thumbs-panel > div:first-child 
   border-color: var(--d3-border-strong) !important;
 }
 
-html[data-design="3"] #detailModal .modal-thumb-sharp,
-html[data-design="3"] #detailModal .modal-thumb-sharp img,
 html[data-design="3"] #editThumbPreviewBox,
 html[data-design="3"] #editThumbPreviewBox img {
   border-radius: 9px !important;
@@ -1398,7 +1396,7 @@ html[data-design="3"] #wrappedModalPanel button.bg-purple-700 {
   border-color: transparent !important;
   color: #ffffff !important;
 }
-html[data-design="3"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn) {
+html[data-design="3"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
 }
 html[data-design="3"] #detailModal .ev-setlist-btn,
@@ -1462,8 +1460,8 @@ html[data-design="3"] #createKindTabsBar > button,
 html[data-design="3"] #finderKindTabsBar > button,
 html[data-design="3"] #editPlatformPills > button,
 html[data-design="3"] #editQuickTagPills > button,
-html[data-design="3"] #editModal button:not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off),
-html[data-design="3"] #unusedThumbsModal button {
+html[data-design="3"] #editModal button:not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full),
+html[data-design="3"] #unusedThumbsModal button:not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
 }
 html[data-design="3"] #pendingChangesBar {
@@ -1529,4 +1527,18 @@ html[data-design="3"] .sec-table-wrap.detail-group-highlight {
   box-shadow:
     inset 0 1px 0 var(--d3-specular-top),
     0 12px 32px -16px rgba(88, 56, 168, 0.14) !important;
+}
+
+/* 13. デザイン3：配信・イベント・動画・リリースの全サムネイル角丸を9px角丸長方形へ統一（楕円・丸化防止）(v292) */
+html[data-design="3"] .modal-thumb-sharp,
+html[data-design="3"] .modal-thumb-sharp img,
+html[data-design="3"] .modal-thumb-release-sq,
+html[data-design="3"] .modal-thumb-release-sq img,
+html[data-design="3"] .modal-thumb-fallback-box,
+html[data-design="3"] .rel-jacket-box,
+html[data-design="3"] .rel-jacket-box img,
+html[data-design="3"] :is(main, #detailModal, #quickSearchModal, #editModal) button[onclick*="openImageLightbox"]:not(.cal-item-chip-thumb),
+html[data-design="3"] :is(main, #detailModal, #quickSearchModal, #editModal) button[onclick*="openImageLightbox"]:not(.cal-item-chip-thumb) img,
+html[data-design="3"] :is(main, #detailModal, #quickSearchModal, #editModal) button:has(> img):not(.cal-item-chip-thumb) {
+  border-radius: 9px !important;
 }

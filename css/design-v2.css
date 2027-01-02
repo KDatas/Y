@@ -710,7 +710,7 @@ html[data-design="2"] .mv-thumb-fallback {
   color: var(--d2-text-muted) !important;
 }
 html[data-design="2"] .mv-gallery-card > div:first-child span,
-html[data-design="2"] .mv-gallery-card > div:first-child button {
+html[data-design="2"] .mv-gallery-card > div:first-child button:not(.modal-thumb-sharp):not(:has(img)) {
   border-radius: 9999px !important;
 }
 
@@ -886,11 +886,6 @@ html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:first-child 
 html[data-design="2"] #quickSearchModal .qs-modal-panel > div:nth-child(2) {
   background-color: var(--d2-bg-subtle) !important;
   border-bottom: 1px solid var(--d2-line) !important;
-}
-
-html[data-design="2"] #detailModal .modal-thumb-sharp,
-html[data-design="2"] #detailModal .modal-thumb-sharp img {
-  border-radius: 6px !important;
 }
 
 html[data-design="2"] .modal-bottom-right-links {
@@ -1742,7 +1737,7 @@ html[data-design="2"] #wrappedModalPanel button.bg-purple-700:hover {
   background-color: var(--d2-inv-bg-hover) !important;
   color: var(--d2-inv-fg) !important;
 }
-html[data-design="2"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn) {
+html[data-design="2"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
   border-color: var(--d2-line-mid) !important;
 }
@@ -1816,7 +1811,7 @@ html[data-design="2"] #editPlatformPills > button,
 html[data-design="2"] #editQuickTagPills > button {
   border-radius: 9999px !important;
 }
-html[data-design="2"] #editModal button:not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off) {
+html[data-design="2"] #editModal button:not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
 }
 html[data-design="2"] #editThumbPreviewBox,
@@ -1834,7 +1829,7 @@ html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:last-child {
   background-color: var(--d2-bg-subtle) !important;
   border-color: var(--d2-line) !important;
 }
-html[data-design="2"] #unusedThumbsModal button {
+html[data-design="2"] #unusedThumbsModal button:not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
 }
 html[data-design="2"] #unusedThumbsListBody label {
@@ -1897,4 +1892,19 @@ html[data-design="2"] #calExpHlYoutubePickerPanel {
   background-color: var(--d2-bg-surface) !important;
   border-color: var(--d2-line) !important;
   border-radius: 12px !important;
+}
+
+/* 15. デザイン2：配信・イベント・動画・リリースの全サムネイル角丸を6px角丸長方形へ統一（楕円・丸化防止）(v292) */
+html[data-design="2"] .modal-thumb-sharp,
+html[data-design="2"] .modal-thumb-sharp img,
+html[data-design="2"] .modal-thumb-release-sq,
+html[data-design="2"] .modal-thumb-release-sq img,
+html[data-design="2"] .modal-thumb-fallback-box,
+html[data-design="2"] .rel-jacket-box,
+html[data-design="2"] .rel-jacket-box img,
+html[data-design="2"] :is(main, #detailModal, #quickSearchModal, #editModal) button[onclick*="openImageLightbox"]:not(.cal-item-chip-thumb),
+html[data-design="2"] :is(main, #detailModal, #quickSearchModal, #editModal) button[onclick*="openImageLightbox"]:not(.cal-item-chip-thumb) img,
+html[data-design="2"] :is(main, #detailModal, #quickSearchModal, #editModal) button:has(> img):not(.cal-item-chip-thumb) {
+  border-radius: 6px !important;
+  border-color: transparent !important;
 }
