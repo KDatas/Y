@@ -4767,3 +4767,38 @@ html[data-design="1"] #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platf
   background-color: #e11d48 !important;
   border-color: #fda4af !important;
 }
+
+/* v288 ライトボックス単一カード統合リセット（内側行の二重ボックス化を防止）＆ デザイン1 モーダル統一 */
+#imageLightboxOverlay .lb-modal-inner {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+#imageLightboxOverlay .lb-caption-top-row {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+#imageLightboxOverlay .lb-caption-extra-row {
+  margin-top: 8px !important;
+  padding-top: 8px !important;
+}
+html[data-design="1"] #imageLightboxOverlay .lb-caption-card {
+  background-color: rgba(17, 15, 30, 0.94) !important;
+  border: 1px solid rgba(196, 181, 253, 0.22) !important;
+  border-radius: 6px !important;
+  padding: 11px 14px !important;
+}
+html[data-design="1"] #imageLightboxOverlay .lb-caption-extra-row {
+  border-top: 1px solid rgba(196, 181, 253, 0.16) !important;
+}
+html[data-design="1"] #imageLightboxImg {
+  border-radius: 4px !important;
+}
+html[data-design="1"] #toastEl {
+  border-radius: 6px !important;
+}

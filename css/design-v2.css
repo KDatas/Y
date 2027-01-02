@@ -1684,3 +1684,239 @@ html[data-design="2"] #imageLightboxOverlay button.lb-secondary-action-btn:hover
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
 }
+
+/* 14. デザイン2：全モーダル（ライトボックス下段クレジット・詳細・横断検索・新規登録/編集・未使用サムネ・Result・メニュー・トースト）完全統一 (v288) */
+html[data-design="2"] #yearFilterMenu,
+html[data-design="2"] #calExpMonthPickerMenu,
+html[data-design="2"] #calExpDisplayOptsMenu,
+html[data-design="2"] .sl-suggest-dropdown {
+  background-color: var(--d2-bg-surface) !important;
+  border: 1px solid var(--d2-line) !important;
+  border-radius: 14px !important;
+  color: var(--d2-text-primary) !important;
+  box-shadow: var(--d2-shadow-modal) !important;
+}
+html[data-design="2"] .sl-suggest-item:hover,
+html[data-design="2"] .sl-suggest-item.is-active,
+html[data-design="2"] .collab-suggest-row:hover,
+html[data-design="2"] .collab-suggest-row.is-active {
+  background-color: var(--d2-bg-hover) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #toastEl {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  padding: 9px 18px !important;
+  box-shadow: var(--d2-shadow-modal) !important;
+}
+
+/* ライトボックス下段クレジット（Music / Vocal / Illust / Movie / MIX 等）と別枠パネルを単一白/深墨カードに完全統合 */
+html[data-design="2"] #imageLightboxOverlay .lb-img-frame {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 8px !important;
+}
+html[data-design="2"] #imageLightboxOverlay .lb-caption-extra-row,
+html[data-design="2"] #imageLightboxOverlay .lb-sibling-panel {
+  background: transparent !important;
+  border-color: var(--d2-line) !important;
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn) {
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] #imageLightboxOverlay .lb-caption-card .lb-title-full,
+html[data-design="2"] #imageLightboxOverlay .lb-caption-extra-row :is(button, a, strong, .text-white, .text-slate-100, .text-slate-200) {
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #imageLightboxOverlay .lb-caption-card .lb-sub-meta,
+html[data-design="2"] #imageLightboxOverlay .lb-caption-extra-row :is(.text-slate-400, .text-slate-500) {
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"] #imageLightboxOverlay .lb-caption-extra-row button:not(.lb-secondary-action-btn):hover {
+  color: var(--d2-text-primary) !important;
+  text-decoration: underline !important;
+}
+
+/* 詳細モーダル（#detailModal）：内部の紫ピル・並び替えボタン・テーブルホバー・バッジを無彩色×サブ黒カプセルへ統一 */
+html[data-design="2"] #detailModal button.bg-purple-600,
+html[data-design="2"] #detailModal button.bg-purple-700,
+html[data-design="2"] #editModal button.bg-purple-600,
+html[data-design="2"] #editModal button.bg-purple-700,
+html[data-design="2"] #unusedThumbsModal button.bg-purple-700,
+html[data-design="2"] #wrappedModalPanel button.bg-purple-600,
+html[data-design="2"] #wrappedModalPanel button.bg-purple-700 {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+  border-color: transparent !important;
+  border-radius: 9999px !important;
+  box-shadow: none !important;
+}
+html[data-design="2"] #detailModal button.bg-purple-600:hover,
+html[data-design="2"] #detailModal button.bg-purple-700:hover,
+html[data-design="2"] #editModal button.bg-purple-600:hover,
+html[data-design="2"] #editModal button.bg-purple-700:hover,
+html[data-design="2"] #unusedThumbsModal button.bg-purple-700:hover,
+html[data-design="2"] #wrappedModalPanel button.bg-purple-600:hover,
+html[data-design="2"] #wrappedModalPanel button.bg-purple-700:hover {
+  background-color: var(--d2-inv-bg-hover) !important;
+  color: var(--d2-inv-fg) !important;
+}
+html[data-design="2"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn) {
+  border-radius: 9999px !important;
+  border-color: var(--d2-line-mid) !important;
+}
+html[data-design="2"] #detailModal .ev-setlist-btn,
+html[data-design="2"] #detailModal .collab-partner-tag,
+html[data-design="2"] #detailModal .st-group-badge,
+html[data-design="2"] #detailModal .st-multi-chip,
+html[data-design="2"] #detailModal .sl-onechorus-tag,
+html[data-design="2"] #detailModal .sl-notsung-tag {
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: transparent !important;
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] #detailModal .ev-setlist-btn:hover {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+}
+html[data-design="2"] #detailModal .rel-track-row {
+  border-bottom-color: var(--d2-line) !important;
+}
+
+/* 横断検索モーダル（#quickSearchModal）：虫眼鏡アイコン・ESC・カテゴリピル・検索結果ホバーの完全無彩色化 */
+html[data-design="2"] #quickSearchModal .qs-modal-panel > div:first-child {
+  background-color: var(--d2-bg-surface) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+}
+html[data-design="2"] #quickSearchModal .qs-modal-panel > div:first-child svg {
+  color: var(--d2-text-muted) !important;
+}
+html[data-design="2"] #quickSearchModal .qs-modal-panel > div:first-child button {
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: transparent !important;
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] #quickSearchModal .qs-modal-panel > div:first-child button:hover {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+}
+html[data-design="2"] #quickSearchModal .qs-cat-pill-on {
+  border-radius: 9999px !important;
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+  border-color: transparent !important;
+}
+html[data-design="2"] #quickSearchModal .qs-cat-pill-off {
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-surface) !important;
+  color: var(--d2-text-secondary) !important;
+  border-color: transparent !important;
+}
+html[data-design="2"] #quickSearchModal .qs-cat-pill-off:hover {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #quickSearchModal .qs-result-row:hover,
+html[data-design="2"] #quickSearchModal .qs-result-row.is-active {
+  background-color: var(--d2-bg-hover) !important;
+}
+html[data-design="2"] #quickSearchModal .qs-modal-panel > div:last-child {
+  background-color: var(--d2-bg-subtle) !important;
+  border-top: 1px solid var(--d2-line) !important;
+  color: var(--d2-text-muted) !important;
+}
+
+/* 新規登録・データ編集（#editModal）＆ 未使用サムネ整理（#unusedThumbsModal） */
+html[data-design="2"] #createKindTabsBar > button,
+html[data-design="2"] #finderKindTabsBar > button,
+html[data-design="2"] #editPlatformPills > button,
+html[data-design="2"] #editQuickTagPills > button {
+  border-radius: 9999px !important;
+}
+html[data-design="2"] #editModal button:not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off) {
+  border-radius: 9999px !important;
+}
+html[data-design="2"] #editThumbPreviewBox,
+html[data-design="2"] #editThumbPreviewBox img {
+  border-radius: 8px !important;
+}
+html[data-design="2"] #pendingChangesBar {
+  border-radius: 12px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border: 1px solid var(--d2-line) !important;
+  border-left: 3px solid var(--d2-sub-black) !important;
+}
+html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:nth-child(2),
+html[data-design="2"] #unusedThumbsModal .unused-thumbs-panel > div:last-child {
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: var(--d2-line) !important;
+}
+html[data-design="2"] #unusedThumbsModal button {
+  border-radius: 9999px !important;
+}
+html[data-design="2"] #unusedThumbsListBody label {
+  border-radius: 10px !important;
+}
+html[data-design="2"] #unusedThumbsListBody label:hover {
+  background-color: var(--d2-bg-hover) !important;
+}
+html[data-design="2"] #unusedThumbsListBody label > div:first-of-type {
+  border-radius: 6px !important;
+  border-color: transparent !important;
+}
+
+/* Result 全画面モーダル（#wrappedModal）ツールバー・ピル・入力欄の統一 */
+html[data-design="2"] .wr-quiet-opt-btn:not(.is-on),
+html[data-design="2"] .wr-sec-action-btn,
+html[data-design="2"] #wrappedModalPanel > div:first-child > button,
+html[data-design="2"] #wrWorkloadActionBtns > button:not(.bg-purple-700),
+html[data-design="2"] #calExpImageActionBtns button:not(#calExpPdfBtn),
+html[data-design="2"] #calExpTextActionBtns > button:not(.bg-purple-700),
+html[data-design="2"] #calExpDisplayOptsBtn,
+html[data-design="2"] #calExpTypeAllBtn,
+html[data-design="2"] #calExpTextPhraseEditBtn,
+html[data-design="2"] #calExpHlCollapseBtn {
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: transparent !important;
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] .wr-quiet-opt-btn:not(.is-on):hover,
+html[data-design="2"] .wr-sec-action-btn:hover,
+html[data-design="2"] #wrappedModalPanel > div:first-child > button:hover,
+html[data-design="2"] #calExpDisplayOptsBtn:hover,
+html[data-design="2"] #calExpTypeAllBtn:hover {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #calExpImageActionBtns > div:first-child,
+html[data-design="2"] #wrScheduleHeaderControls > div.inline-flex.bg-white {
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: transparent !important;
+}
+html[data-design="2"] #calExpFilterStatusBadge,
+html[data-design="2"] #calExpHlEditMonthBadge,
+html[data-design="2"] #calExpHlImgCountBadge {
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: transparent !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #calExpHighlightEditorBar,
+html[data-design="2"] #calExpPhraseTemplateBar,
+html[data-design="2"] #wrappedWorkloadSimBar {
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: var(--d2-line) !important;
+}
+html[data-design="2"] #calExpHlStreamPickerPanel,
+html[data-design="2"] #calExpHlYoutubePickerPanel {
+  background-color: var(--d2-bg-surface) !important;
+  border-color: var(--d2-line) !important;
+  border-radius: 12px !important;
+}

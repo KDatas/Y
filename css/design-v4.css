@@ -1382,3 +1382,336 @@ html[data-design="4"] #imageLightboxOverlay button.lb-secondary-action-btn:hover
   border-color: var(--d4-pink) !important;
   color: #ffffff !important;
 }
+
+/* 13. デザイン4：全モーダル（ライトボックス下段クレジット・詳細・横断検索・新規登録/編集・未使用サムネ・Result・メニュー・トースト）完全統一（グラデーションゼロ）(v288) */
+html[data-design="4"]:not(.dark) #detailModal,
+html[data-design="4"]:not(.dark) #editModal,
+html[data-design="4"]:not(.dark) #quickSearchModal,
+html[data-design="4"]:not(.dark) #unusedThumbsModal {
+  background-color: rgba(77, 59, 65, 0.42) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+html[data-design="4"].dark #detailModal,
+html[data-design="4"].dark #editModal,
+html[data-design="4"].dark #quickSearchModal,
+html[data-design="4"].dark #unusedThumbsModal {
+  background-color: rgba(18, 13, 20, 0.78) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+html[data-design="4"] #yearFilterMenu,
+html[data-design="4"] #calExpMonthPickerMenu,
+html[data-design="4"] #calExpDisplayOptsMenu,
+html[data-design="4"] .sl-suggest-dropdown {
+  background-color: var(--d4-bg-solid) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  border-radius: 18px !important;
+  color: var(--d4-text-primary) !important;
+  box-shadow: var(--d4-shadow-hover) !important;
+}
+html[data-design="4"] .sl-suggest-item:hover,
+html[data-design="4"] .sl-suggest-item.is-active,
+html[data-design="4"] .collab-suggest-row:hover,
+html[data-design="4"] .collab-suggest-row.is-active {
+  background-color: var(--d4-pink-soft) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #toastEl {
+  background-color: var(--d4-bg-solid) !important;
+  background-image: none !important;
+  color: var(--d4-text-primary) !important;
+  border: 1.5px solid var(--d4-pink) !important;
+  border-radius: 9999px !important;
+  padding: 9px 18px !important;
+  box-shadow: var(--d4-shadow-hover) !important;
+}
+
+/* ライトボックス（#imageLightboxOverlay）：外側黒枠の完全解消 ＆ 下段クレジット（Music/Vocal/Illust/Movie/MIX等）の単一白ウィジェット統合 */
+html[data-design="4"] #imageLightboxOverlay .lb-img-frame {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 16px !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-caption-extra-row {
+  background: transparent !important;
+  border-top: 1.5px dashed var(--d4-border) !important;
+  border-bottom: none !important;
+  color: var(--d4-text-secondary) !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-sibling-panel {
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  border-radius: 16px !important;
+  color: var(--d4-text-primary) !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn) {
+  color: var(--d4-text-secondary) !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-caption-card .lb-title-full,
+html[data-design="4"] #imageLightboxOverlay .lb-caption-extra-row :is(button, a, strong, .text-white, .text-slate-100, .text-slate-200) {
+  color: var(--d4-text-primary) !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-caption-card .lb-sub-meta,
+html[data-design="4"] #imageLightboxOverlay .lb-caption-extra-row :is(.text-slate-400, .text-slate-500) {
+  color: var(--d4-text-muted) !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-caption-extra-row button:not(.lb-secondary-action-btn):hover {
+  color: var(--d4-accent-ink) !important;
+  text-decoration: underline !important;
+}
+
+/* モーダル共通：内部の紫・インディゴ系配色をくすみピンク／ミルキーパステルへ全面変換 */
+html[data-design="4"] :is(#detailModal, #editModal, #quickSearchModal, #unusedThumbsModal, #wrappedModalPanel, #yearFilterMenu) :is(.text-purple-600, .text-purple-700, .text-purple-800, .text-purple-900, .text-purple-950, .text-indigo-600, .text-indigo-700, .text-indigo-800) {
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] :is(#detailModal, #editModal, #unusedThumbsModal, #wrappedModalPanel, #yearFilterMenu) :is(.border-purple-100, .border-purple-200, .border-purple-300, .border-indigo-200) {
+  border-color: var(--d4-border-strong) !important;
+}
+html[data-design="4"] :is(#detailModal, #editModal, #unusedThumbsModal) :is(button.bg-purple-600, button.bg-purple-700),
+html[data-design="4"] #wrappedModalPanel :is(button.bg-purple-600, button.bg-purple-700) {
+  border-radius: 9999px !important;
+  background-color: var(--d4-pink) !important;
+  background-image: none !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] :is(#detailModal, #editModal, #unusedThumbsModal) :is(button.bg-purple-600:hover, button.bg-purple-700:hover),
+html[data-design="4"] #wrappedModalPanel :is(button.bg-purple-600:hover, button.bg-purple-700:hover) {
+  background-color: var(--d4-pink-hover) !important;
+  border-color: var(--d4-pink-hover) !important;
+  color: #ffffff !important;
+}
+
+/* 詳細モーダル（#detailModal）：内部ボタン・一覧テーブル・セトリ/コラボピルの統一 */
+html[data-design="4"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn) {
+  border-radius: 9999px !important;
+}
+html[data-design="4"] .detail-modal-table tbody tr:hover {
+  background-color: var(--d4-pink-soft) !important;
+}
+html[data-design="4"] #detailModal .ev-setlist-btn {
+  border-radius: 9999px !important;
+  background-color: var(--d4-pink-soft) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #detailModal .ev-setlist-btn:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] #detailModal .collab-partner-tag {
+  border-radius: 9999px !important;
+  background-color: var(--d4-blue-soft) !important;
+  border-color: var(--d4-blue) !important;
+  color: #3D709B !important;
+}
+html[data-design="4"].dark #detailModal .collab-partner-tag {
+  color: #A8D2F2 !important;
+}
+html[data-design="4"] #detailModal :is(.st-group-badge, .st-multi-chip, .sl-onechorus-tag, .sl-notsung-tag) {
+  border-radius: 9999px !important;
+  background-color: var(--d4-lavender-soft) !important;
+  border-color: var(--d4-lavender) !important;
+  color: var(--d4-text-primary) !important;
+}
+html[data-design="4"] #detailModal .rel-track-row {
+  border-bottom: 1px dashed var(--d4-border) !important;
+}
+
+/* 横断検索モーダル（#quickSearchModal）：パステルピンク検索バー・カプセル絞り込みピル・行ホバー統一 */
+html[data-design="4"] #quickSearchModal .qs-modal-panel > div:first-child {
+  background-color: var(--d4-bg-solid) !important;
+  border-bottom: 1.5px dashed var(--d4-border) !important;
+}
+html[data-design="4"] #quickSearchModal .qs-modal-panel > div:first-child svg {
+  color: var(--d4-pink) !important;
+}
+html[data-design="4"] #quickSearchModal .qs-modal-panel > div:first-child button {
+  border-radius: 9999px !important;
+  background-color: var(--d4-pink-soft) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #quickSearchModal .qs-modal-panel > div:first-child button:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] #quickSearchModal .qs-modal-panel > div:nth-child(2) {
+  background-color: var(--d4-bg-subtle) !important;
+  border-bottom: 1.5px solid var(--d4-border) !important;
+}
+html[data-design="4"] #quickSearchModal .qs-cat-pill-on {
+  border-radius: 9999px !important;
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] #quickSearchModal .qs-cat-pill-off {
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-secondary) !important;
+}
+html[data-design="4"] #quickSearchModal .qs-cat-pill-off:hover {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #quickSearchModal .qs-result-row:hover,
+html[data-design="4"] #quickSearchModal .qs-result-row.is-active {
+  background-color: var(--d4-pink-soft) !important;
+}
+html[data-design="4"] #quickSearchModal mark.qs-hl {
+  background-color: rgba(228, 141, 164, 0.32) !important;
+  border-radius: 4px !important;
+  padding: 0 2px !important;
+}
+html[data-design="4"] #quickSearchModal .qs-modal-panel > div:last-child {
+  background-color: var(--d4-bg-subtle) !important;
+  border-top: 1.5px dashed var(--d4-border) !important;
+  color: var(--d4-text-muted) !important;
+}
+
+/* 新規登録・データ編集モーダル（#editModal）＆ 未使用サムネ整理モーダル（#unusedThumbsModal） */
+html[data-design="4"] #editModal input[type="text"],
+html[data-design="4"] #editModal input[type="url"],
+html[data-design="4"] #editModal input[type="number"],
+html[data-design="4"] #editModal input[type="date"],
+html[data-design="4"] #editModal input[type="time"],
+html[data-design="4"] #editModal select,
+html[data-design="4"] #editModal textarea {
+  border-radius: 14px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-primary) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] #editModal input:focus,
+html[data-design="4"] #editModal select:focus,
+html[data-design="4"] #editModal textarea:focus {
+  background-color: var(--d4-bg-solid) !important;
+  border-color: var(--d4-pink) !important;
+  box-shadow: 0 0 0 2.5px var(--d4-focus-ring) !important;
+}
+html[data-design="4"] #createKindTabsBar > button,
+html[data-design="4"] #finderKindTabsBar > button,
+html[data-design="4"] #editPlatformPills > button,
+html[data-design="4"] #editQuickTagPills > button,
+html[data-design="4"] #editModal button:not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off),
+html[data-design="4"] #unusedThumbsModal button {
+  border-radius: 9999px !important;
+}
+html[data-design="4"] #pendingChangesBar {
+  border-radius: 16px !important;
+  background-color: var(--d4-pink-soft) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  border-left: 4px solid var(--d4-pink) !important;
+}
+html[data-design="4"] #unusedThumbsModal .unused-thumbs-panel > div:nth-child(2),
+html[data-design="4"] #unusedThumbsModal .unused-thumbs-panel > div:last-child {
+  background-color: var(--d4-bg-subtle) !important;
+  border-color: var(--d4-border) !important;
+}
+html[data-design="4"] #unusedThumbsListBody label {
+  border-radius: 12px !important;
+}
+html[data-design="4"] #unusedThumbsListBody label:hover {
+  background-color: var(--d4-pink-soft) !important;
+}
+html[data-design="4"] #unusedThumbsListBody label > div:first-of-type {
+  border-radius: 8px !important;
+  border-color: var(--d4-border) !important;
+}
+
+/* Result 全画面モーダル（#wrappedModal）：紫ボタン残りをすべて解消し、フラットパステルカプセルへ完全統一 */
+html[data-design="4"] .wr-quiet-opt-btn:not(.is-on),
+html[data-design="4"] .wr-sec-action-btn,
+html[data-design="4"] .cal-exp-type-chk-off,
+html[data-design="4"] .cal-exp-batch-btn-off,
+html[data-design="4"] .hl-opt-pill-off,
+html[data-design="4"] .hl-opt-subbtn,
+html[data-design="4"] #wrappedModalPanel > div:first-child > button,
+html[data-design="4"] #wrWorkloadActionBtns > button:not(.bg-purple-700),
+html[data-design="4"] #calExpImageActionBtns button:not(#calExpPdfBtn),
+html[data-design="4"] #calExpTextActionBtns > button:not(.bg-purple-700),
+html[data-design="4"] #calExpDisplayOptsBtn,
+html[data-design="4"] #calExpTypeAllBtn,
+html[data-design="4"] #calExpTextPhraseEditBtn,
+html[data-design="4"] #calExpHlCollapseBtn {
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-secondary) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] .wr-quiet-opt-btn:not(.is-on):hover,
+html[data-design="4"] .wr-sec-action-btn:hover,
+html[data-design="4"] .cal-exp-type-chk-off:hover,
+html[data-design="4"] .cal-exp-batch-btn-off:hover,
+html[data-design="4"] .hl-opt-pill-off:hover,
+html[data-design="4"] .hl-opt-subbtn:hover,
+html[data-design="4"] #wrappedModalPanel > div:first-child > button:hover,
+html[data-design="4"] #calExpDisplayOptsBtn:hover,
+html[data-design="4"] #calExpTypeAllBtn:hover {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] .wr-quiet-opt-btn.is-on,
+html[data-design="4"] .cal-exp-type-chk-on,
+html[data-design="4"] .cal-exp-batch-btn-on,
+html[data-design="4"] .hl-opt-pill-on,
+html[data-design="4"] .hl-opt-subbtn-open {
+  border-radius: 9999px !important;
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-pink) !important;
+  color: var(--d4-accent-ink) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] #wrappedYearSelect,
+html[data-design="4"] #wrappedEndMonthSelect,
+html[data-design="4"] #calExpImageActionBtns > div:first-child,
+html[data-design="4"] #wrScheduleHeaderControls > div.inline-flex.bg-white {
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-primary) !important;
+}
+html[data-design="4"] #calExpFilterStatusBadge,
+html[data-design="4"] #calExpHlEditMonthBadge,
+html[data-design="4"] #calExpHlImgCountBadge {
+  border-radius: 9999px !important;
+  background-color: var(--d4-pink-soft) !important;
+  border: 1px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #calExpHighlightEditorBar,
+html[data-design="4"] #calExpPhraseTemplateBar,
+html[data-design="4"] #wrappedWorkloadSimBar {
+  background-color: var(--d4-bg-subtle) !important;
+  border-bottom: 1.5px dashed var(--d4-border) !important;
+}
+html[data-design="4"] #calExpHlStreamPickerPanel,
+html[data-design="4"] #calExpHlYoutubePickerPanel {
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] #calExportTextarea,
+html[data-design="4"] #calExpPhraseTemplateInput,
+html[data-design="4"] #calExpHlNoteInput,
+html[data-design="4"] #calExpCustomTitleInput {
+  border-radius: 14px !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-primary) !important;
+}

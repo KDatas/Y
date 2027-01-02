@@ -3908,10 +3908,10 @@ function clearAllSetlistTypeOptions() {
       const isD2 = getCurrentChartDesignMode() === '2';
       const dark = typeof isDarkMode === 'function' && isDarkMode();
       syncDesign2CalendarPlanAChips(isD2, dark);
-      const mainEl = document.querySelector('main');
-      const detailEl = document.getElementById('detailModal');
-      if (mainEl) harmonizeInlineColorsWithinRootForD2(mainEl, isD2, dark);
-      if (detailEl) harmonizeInlineColorsWithinRootForD2(detailEl, isD2, dark);
+      ['main', '#detailModal', '#quickSearchModal', '#editModal'].forEach(sel => {
+        const rootEl = document.querySelector(sel);
+        if (rootEl) harmonizeInlineColorsWithinRootForD2(rootEl, isD2, dark);
+      });
     } finally {
       _syncingD2InlineDom = false;
     }
@@ -3930,7 +3930,7 @@ function clearAllSetlistTypeOptions() {
         syncDesign2InlineElementColors();
       });
     };
-    ['main', '#detailModalBody'].forEach(sel => {
+    ['main', '#detailModalBody', '#quickSearchResultsList', '#editModal'].forEach(sel => {
       const target = document.querySelector(sel);
       if (target && !target.__v280D2ColorObserved) {
         target.__v280D2ColorObserved = true;
@@ -7415,39 +7415,87 @@ function clearAllSetlistTypeOptions() {
       }
     }
 
+    // 以前のクラス付与を一旦リセットして二重カード化を防止
+    overlay.querySelectorAll('.lb-caption-card, .lb-caption-top-row, .lb-caption-extra-row, .lb-modal-inner, .lb-sibling-panel').forEach(el => {
+      el.classList.remove('lb-caption-card', 'lb-caption-top-row', 'lb-caption-extra-row', 'lb-modal-inner', 'lb-sibling-panel');
+    });
+
     const captionCloseBtn = closeBtns.find(b => linkEl && b.parentElement === linkEl.parentElement) || closeBtns[closeBtns.length - 1] || null;
     const btnGroup = (linkEl && linkEl.parentElement) || (captionCloseBtn && captionCloseBtn.parentElement);
-    const captionBar = (btnGroup && btnGroup.parentElement) ||
+    const topRow = (btnGroup && btnGroup.parentElement) ||
+      (titleNodeId && titleNodeId.parentElement) ||
       (titleNodeId && titleNodeId.closest && titleNodeId.closest('div:not(#imageLightboxOverlay)'));
 
-    if (imgEl && imgEl.parentElement && imgEl.parentElement !== overlay && (!captionBar || !imgEl.parentElement.contains(captionBar))) {
+    // 画像を含まない最外周のキャプションパネル（タイトル行＋クレジット行＋下部ボタン行を包む親枠）を特定
+    let outerCaptionPanel = topRow;
+    while (
+      outerCaptionPanel &&
+      outerCaptionPanel.parentElement &&
+      outerCaptionPanel.parentElement !== overlay &&
+      (!imgEl || !outerCaptionPanel.parentElement.contains(imgEl))
+    ) {
+      outerCaptionPanel = outerCaptionPanel.parentElement;
+    }
+
+    if (imgEl && imgEl.parentElement && imgEl.parentElement !== overlay && (!outerCaptionPanel || !imgEl.parentElement.contains(outerCaptionPanel))) {
       imgEl.parentElement.classList.add('lb-img-frame');
     }
 
-    if (captionBar && captionBar !== overlay && (!imgEl || !captionBar.contains(imgEl))) {
-      captionBar.classList.add('lb-caption-card');
-      const otherKids = Array.from(captionBar.children).filter(c => c !== btnGroup);
+    if (outerCaptionPanel && outerCaptionPanel !== overlay && (!imgEl || !outerCaptionPanel.contains(imgEl))) {
+      outerCaptionPanel.classList.add('lb-caption-card');
+      const modalInner = outerCaptionPanel.parentElement;
+      if (modalInner && modalInner !== overlay) {
+        modalInner.classList.add('lb-modal-inner');
+        Array.from(modalInner.children).forEach(sib => {
+          if (sib === outerCaptionPanel || sib === imgEl || (imgEl && sib.contains(imgEl))) return;
+          sib.classList.add('lb-sibling-panel');
+        });
+      }
+    }
+
+    if (topRow && topRow !== overlay && (!imgEl || !topRow.contains(imgEl))) {
+      if (outerCaptionPanel && topRow !== outerCaptionPanel) {
+        topRow.classList.add('lb-caption-top-row');
+        Array.from(outerCaptionPanel.children).forEach(ch => {
+          if (ch !== topRow) ch.classList.add('lb-caption-extra-row');
+        });
+      }
+      const otherKids = Array.from(topRow.children).filter(c => c !== btnGroup);
       if (otherKids.length === 1) {
         const textGroup = otherKids[0];
         const textKids = Array.from(textGroup.children);
         if (textKids.length >= 1) {
-          captionBar.classList.add('lb-caption-grid');
+          topRow.classList.add('lb-caption-grid');
           textGroup.classList.add('lb-text-contents');
           textKids[0].classList.add('lb-title-full');
           for (let i = 1; i < textKids.length; i++) {
             textKids[i].classList.add('lb-sub-meta');
           }
-          btnGroup.classList.add('lb-actions-br');
+          if (btnGroup) btnGroup.classList.add('lb-actions-br');
         }
       } else if (otherKids.length >= 2) {
-        captionBar.classList.add('lb-caption-grid');
+        topRow.classList.add('lb-caption-grid');
         otherKids[0].classList.add('lb-title-full');
         for (let i = 1; i < otherKids.length; i++) {
           otherKids[i].classList.add('lb-sub-meta');
         }
-        btnGroup.classList.add('lb-actions-br');
+        if (btnGroup) btnGroup.classList.add('lb-actions-br');
       }
     }
+  }
+
+  let _lbMutBusy = false;
+  function ensureLightboxOverlayObserver() {
+    const overlay = document.getElementById('imageLightboxOverlay');
+    if (!overlay || overlay.__v288LbObserved || typeof MutationObserver !== 'function') return;
+    overlay.__v288LbObserved = true;
+    const obs = new MutationObserver(() => {
+      if (_lbMutBusy || overlay.classList.contains('hidden')) return;
+      _lbMutBusy = true;
+      try { compactifyImageLightboxLayout(); } catch (e) {}
+      _lbMutBusy = false;
+    });
+    obs.observe(overlay, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
   function attachYearAndLightboxHooks() {
@@ -7457,7 +7505,12 @@ function clearAllSetlistTypeOptions() {
       const origOpenLb = window.openImageLightbox;
       const wrappedOpenLb = function () {
         const res = origOpenLb.apply(this, arguments);
-        try { compactifyImageLightboxLayout(); } catch (e) {}
+        try {
+          _lbMutBusy = true;
+          compactifyImageLightboxLayout();
+          ensureLightboxOverlayObserver();
+        } catch (e) {}
+        _lbMutBusy = false;
         return res;
       };
       wrappedOpenLb.__v191CompactLbHooked = true;
@@ -7467,7 +7520,10 @@ function clearAllSetlistTypeOptions() {
       window.openImageLightbox = wrappedOpenLb;
     }
 
-    try { compactifyImageLightboxLayout(); } catch (e) {}
+    try {
+      compactifyImageLightboxLayout();
+      ensureLightboxOverlayObserver();
+    } catch (e) {}
   }
 
   attachYearAndLightboxHooks();
