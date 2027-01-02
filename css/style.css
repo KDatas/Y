@@ -5334,23 +5334,23 @@ html.dark #importerCloseBtn:hover {
   color: #f3e8ff;
 }
 
-/* v302 データ編集モーダル内「フォルダ保存」ボタン配色を紫トーンへ統一 */
-html[data-design="1"]:not(.dark) #editModal button[onclick*="saveToProjectFolder"] {
+/* v307 データ編集モーダル内「フォルダ保存」ボタン配色を紫トーンへ統一（addEventListener型ボタンにも対応） */
+html[data-design="1"]:not(.dark) #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100) {
   background-color: #f5f3ff !important;
   border-color: #ddd6fe !important;
   color: #5b21b6 !important;
 }
-html[data-design="1"]:not(.dark) #editModal button[onclick*="saveToProjectFolder"]:hover {
+html[data-design="1"]:not(.dark) #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100):hover {
   background-color: #ede9fe !important;
   border-color: #c4b5fd !important;
   color: #4c1d95 !important;
 }
-html[data-design="1"].dark #editModal button[onclick*="saveToProjectFolder"] {
+html[data-design="1"].dark #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100) {
   background-color: #1f1936 !important;
   border-color: #463973 !important;
   color: #e9d5ff !important;
 }
-html[data-design="1"].dark #editModal button[onclick*="saveToProjectFolder"]:hover {
+html[data-design="1"].dark #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100):hover {
   background-color: #2b224a !important;
   border-color: #6d58a8 !important;
   color: #ffffff !important;
