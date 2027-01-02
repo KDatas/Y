@@ -4649,7 +4649,7 @@ function clearAllSetlistTypeOptions() {
     if (!ch || !ch.data || !Array.isArray(ch.data.datasets)) return 0;
     const scales = (ch.options && ch.options.scales) || {};
     const isStacked = !!((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked));
-    const capR = dMode === '2' ? 1.8 : 2.0;
+    const capR = dMode === '2' ? 1.8 : (dMode === '3' ? 4.2 : 2.0);
     const horiz = !!(ch.options && ch.options.indexAxis === 'y');
 
     if (!isStacked) {
@@ -4909,7 +4909,7 @@ function clearAllSetlistTypeOptions() {
 
             nonZero.sort((a, b) => Math.max(b.barEl.y, b.barEl.base) - Math.max(a.barEl.y, a.barEl.base));
             let prevTopPx = null;
-            const maxBarCapV = dModeDraw === '2' ? 1.8 : 2.0;
+            const maxBarCapV = dModeDraw === '2' ? 1.8 : (dModeDraw === '3' ? 4.2 : 2.0);
             nonZero.forEach((item, nzIdx) => {
               const b = item.barEl;
               const rawBottom = Math.max(b.y, b.base);
@@ -4951,10 +4951,10 @@ function clearAllSetlistTypeOptions() {
                     const g = chart.ctx.createLinearGradient(0, segTop, 0, Math.max(segTop + 2, segBot));
                     const isSingleSeriesD3 = !isCategorizedBarChartForDesign2(chart);
                     if (isSingleSeriesD3) {
-                      const c3Solid = isDkNow ? '#75cbd1' : '#6a4dd4';
-                      g.addColorStop(0, isDkNow ? 'rgba(117, 203, 209, 0.95)' : 'rgba(106, 77, 212, 0.94)');
-                      g.addColorStop(0.46, isDkNow ? 'rgba(106, 77, 212, 0.90)' : 'rgba(149, 128, 212, 0.88)');
-                      g.addColorStop(1, isDkNow ? 'rgba(62, 91, 163, 0.70)' : 'rgba(117, 173, 201, 0.74)');
+                      const c3Solid = isDkNow ? '#8b76f4' : '#6d53df';
+                      g.addColorStop(0, isDkNow ? 'rgba(124, 99, 239, 0.95)' : 'rgba(109, 83, 223, 0.95)');
+                      g.addColorStop(0.50, isDkNow ? 'rgba(107, 136, 218, 0.91)' : 'rgba(113, 137, 216, 0.91)');
+                      g.addColorStop(1, isDkNow ? 'rgba(94, 174, 195, 0.84)' : 'rgba(117, 183, 200, 0.88)');
                       if (!Array.isArray(item.ds.backgroundColor) && typeof item.ds.__v253OrigSolidBg === 'string') {
                         item.ds.backgroundColor = c3Solid;
                         item.ds.borderColor = c3Solid;
@@ -5028,7 +5028,7 @@ function clearAllSetlistTypeOptions() {
 
             nonZero.sort((a, b) => Math.min(a.barEl.x, a.barEl.base) - Math.min(b.barEl.x, b.barEl.base));
             let prevRightPx = null;
-            const maxBarCapH = dModeDraw === '2' ? 1.8 : 2.0;
+            const maxBarCapH = dModeDraw === '2' ? 1.8 : (dModeDraw === '3' ? 3.8 : 2.0);
             nonZero.forEach((item, nzIdx) => {
               const b = item.barEl;
               const rawLeft = Math.min(b.x, b.base);
@@ -5165,42 +5165,7 @@ function clearAllSetlistTypeOptions() {
           ctx.restore();
         }
 
-        // 2) デザイン3専用：各棒の最上段キャップに1pxのスペキュラ（ガラス上端光沢）ハイライトを描画
-        if (dModeAfter === '3' && !isHoriz) {
-          const topByCol = new Map();
-          barMetas.forEach(({ meta }) => {
-            meta.data.forEach((barEl, dIdx) => {
-              if (!barEl || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.width) || barEl.width < 8) return;
-              if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.base)) return;
-              const h = Math.abs(barEl.base - barEl.y);
-              if (h < 5) return;
-              const colKey = `${dIdx}__${Math.round(barEl.x * 2)}`;
-              const topY = Math.min(barEl.y, barEl.base);
-              const cur = topByCol.get(colKey);
-              if (!cur || topY < cur.topY) {
-                topByCol.set(colKey, { barEl, topY });
-              }
-            });
-          });
-          if (topByCol.size > 0) {
-            ctx.save();
-            ctx.strokeStyle = isDkAfter ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.58)';
-            ctx.lineWidth = 1.05;
-            ctx.lineCap = 'round';
-            topByCol.forEach(({ barEl, topY }) => {
-              const inset = Math.min(5.5, barEl.width * 0.24);
-              const x1 = barEl.x - barEl.width / 2 + inset;
-              const x2 = barEl.x + barEl.width / 2 - inset;
-              if (x2 > x1 + 1) {
-                ctx.beginPath();
-                ctx.moveTo(x1, topY + 0.8);
-                ctx.lineTo(x2, topY + 0.8);
-                ctx.stroke();
-              }
-            });
-            ctx.restore();
-          }
-        }
+        // デザイン3（案Aグラフ）：上端白ハイライト線を廃し、滑らかな角丸バイオレット〜スカイティール棒へ統一 (v326)
       } catch (e) {}
     }
   };
@@ -5264,7 +5229,7 @@ function clearAllSetlistTypeOptions() {
       if (!isLine && chartRef) {
         const cTpRef3 = String((chartRef.config && chartRef.config.type) || '').toLowerCase();
         if (cTpRef3 !== 'doughnut' && cTpRef3 !== 'pie' && cTpRef3 !== 'radar' && !isCategorizedBarChartForDesign2(chartRef)) {
-          return isDk ? '#75cbd1' : '#6a4dd4';
+          return isDk ? '#8b76f4' : '#6d53df';
         }
       }
       return isLine ? hex : tuneHexForDesign3Velvet(hex, isDk);
@@ -5407,7 +5372,7 @@ function clearAllSetlistTypeOptions() {
             nextHex = kpiOvHex || tuneHexForDesign4Pastel(ds.__v253OrigSolidBg, dk, false);
           } else if (dm === '3') {
             nextHex = !isCategorizedBarChartForDesign2(ch)
-              ? (dk ? '#75cbd1' : '#6a4dd4')
+              ? (dk ? '#8b76f4' : '#6d53df')
               : tuneHexForDesign3Velvet(ds.__v253OrigSolidBg, dk);
           } else if (dm === '2') {
             nextHex = !isCategorizedBarChartForDesign2(ch)
@@ -6005,7 +5970,7 @@ function clearAllSetlistTypeOptions() {
         const lightTopInk = resolveLightModeBarTopTextHex();
         const interiorDarkInk = resolveInteriorDarkBarTextHex();
         // 棒の内部テキストで濃色文字へ切り替える相対輝度しきい値（明度が高めの棒・淡色セグメントで白文字が埋もれるのを解消）
-        const lumDarkInkThreshold = (dmNow === '2' || dmNow === '4') ? 0.24 : 0.31;
+        const lumDarkInkThreshold = (dmNow === '2' || dmNow === '4') ? 0.24 : (dmNow === '3' ? 0.56 : 0.31);
 
         const areaTop = (chart.chartArea && Number.isFinite(chart.chartArea.top)) ? chart.chartArea.top : 24;
         const areaRight = (chart.chartArea && Number.isFinite(chart.chartArea.right)) ? chart.chartArea.right : ((Number(chart.width) || 600) - 24);
@@ -6090,7 +6055,7 @@ function clearAllSetlistTypeOptions() {
 
             // 棒の内部に描画される数値ラベル：デザイン1・デザイン4はLight/Darkどちらも常に白文字（#ffffff）、デザイン2・3は背後セグメント輝度に応じて自動切替 (v317)
             const hitBg = findInteriorBarColorAt(px, glyphMidY);
-            if (dmNow === '1' || dmNow === '4') {
+            if (dmNow === '1' || dmNow === '4' || (dmNow === '3' && !isCategorizedBarChartForDesign2(chart))) {
               const isInsideBarCol = Boolean(hitBg) || (glyphMidY > bestCol.topY + 1.5 && glyphMidY <= bestCol.botY + 2);
               return { adjX: px, adjY: py, isOutsideTip: false, interiorInk: isInsideBarCol ? '#ffffff' : '', slotKey: '' };
             }
@@ -6409,10 +6374,11 @@ function clearAllSetlistTypeOptions() {
               ? (darkNow ? 'rgba(232, 175, 204, 0.14)' : 'rgba(226, 186, 202, 0.38)')
               : (dModeCfg === '2'
                   ? (darkNow ? 'rgba(255, 255, 255, 0.065)' : 'rgba(17, 19, 23, 0.06)')
-                  : (dModeCfg === '3' ? (darkNow ? 'rgba(218, 232, 251, 0.09)' : 'rgba(106, 77, 212, 0.085)') : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)')));
-            const dashInit = dModeCfg === '4' ? [3, 3] : [];
+                  : (dModeCfg === '3' ? (darkNow ? 'rgba(164, 167, 227, 0.15)' : 'rgba(37, 45, 92, 0.13)') : (darkNow ? 'rgba(226, 232, 240, 0.068)' : 'rgba(15, 23, 42, 0.058)')));
+            const dashInit = dModeCfg === '4' ? [3, 3] : (dModeCfg === '3' ? [4, 4] : []);
             Object.values(config.options.scales).forEach(sc => {
               if (!sc) return;
+              sc.border = { ...(sc.border || {}), dash: dashInit };
               if (sc.grid && sc.grid.display !== false) {
                 sc.grid.color = quietGridCol;
                 sc.grid.borderDash = dashInit;

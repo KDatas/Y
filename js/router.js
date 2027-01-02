@@ -1153,11 +1153,18 @@
 
     OV_BADGE_IDS.forEach(id => {
       const el = document.getElementById(id);
-      if (!el || !el.textContent) return;
-      if (!el.textContent.includes('月時点') && !el.textContent.startsWith(`[${tagTxt}]`)) {
-        el.textContent = `[${tagTxt}] ${el.textContent}`;
+      if (!el) return;
+      const baseTx = String((el.querySelector && el.querySelector('.d3-mini-kpi-wrap') ? el.dataset.d3RawBadge : el.textContent) || '').trim();
+      if (!baseTx) return;
+      if (!baseTx.includes('月時点') && !baseTx.startsWith(`[${tagTxt}]`)) {
+        const nextTx = `[${tagTxt}] ${baseTx}`;
+        el.dataset.d3RawBadge = nextTx;
+        el.textContent = nextTx;
       }
     });
+    if (typeof window.__syncDesign3EditorialDom === 'function') {
+      try { window.__syncDesign3EditorialDom(); } catch (e) {}
+    }
 
     OV_LINESTATS_IDS.forEach(id => {
       const wrap = document.getElementById(id);
