@@ -2054,10 +2054,10 @@ html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill):hover {
   color: var(--d2-text-primary) !important;
 }
 html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill) > span:first-child:empty {
-  width: 6.5px !important;
-  height: 6.5px !important;
-  min-width: 6.5px !important;
-  min-height: 6.5px !important;
+  width: 7.5px !important;
+  height: 7.5px !important;
+  min-width: 7.5px !important;
+  min-height: 7.5px !important;
   border-radius: 9999px !important;
   border: none !important;
   box-shadow: none !important;

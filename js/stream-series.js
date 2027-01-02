@@ -5160,31 +5160,32 @@ function clearAllSetlistTypeOptions() {
     return !!(btn && btn.classList.contains('seg-btn-on'));
   }
 
-  // デザイン2（2 · モノ）専用：複数年を重ねても派手にならない低彩度スレート＆ミネラルグレー系パレット（彩度8〜20%）(v324)
+  // デザイン2（2 · モノ）専用：カレンダー種別バッジ（D2_CAL_MATTE_PIGMENT_*）と統一した
+  // ヴィンテージ活版・スタンプインク調の折れ線パレット（モノクロ基調を保ちつつ全年重ねても一目で識別可能）(v337)
   const D2_COMPARISON_YEAR_PALETTE_LIGHT = {
-    2020: '#6c6478', // ウォームスレートプラム
-    2021: '#566b61', // セージアッシュ
-    2022: '#526875', // ミストスチール
-    2023: '#786c58', // サンドストーン
-    2024: '#785e62', // トープアッシュ
-    2025: '#4b5565', // アーキテクチャルスレート（前年メイン）
-    2026: '#5a6665', // ミネラルグレー
-    2027: '#5c6c70', // ピュータースレート
-    2028: '#736358'  // クレイグレー
+    2020: '#70428A', // ヴィンテージプラム（Calendar: フェス／Short系）
+    2021: '#2E6E46', // フォレストパイン（Calendar: 雑談系）
+    2022: '#187582', // ディープスプルースティール（Calendar: コラボ系）
+    2023: '#A8731C', // アンティークオーカー（Calendar: 歌枠／マスタード金系）
+    2024: '#AD3238', // クラシック封蝋レッド（Calendar: Live／カーマイン系）
+    2025: '#2B4D8C', // プルシアンインディゴブルー（Calendar: ゲーム系）
+    2026: '#B35629', // テラコッタシェンナ（Calendar: 企画／カメラ系）
+    2027: '#963566', // オーベルジーヌベリー（Calendar: Release／ツアー系）
+    2028: '#5C7026'  // モスオリーブ（活版オリーブインク）
   };
   const D2_COMPARISON_YEAR_PALETTE_DARK = {
-    2020: '#938b9e', // ダスティラベンダーアッシュ
-    2021: '#80968c', // セージミスト
-    2022: '#7d93a1', // スチールミスト
-    2023: '#a1957e', // ウォームストーン
-    2024: '#a1878b', // ローズトープアッシュ
-    2025: '#8f9bad', // クールスチール（前年メイン）
-    2026: '#869493', // ミネラルアッシュ
-    2027: '#8b9da1', // ピューターミスト
-    2028: '#9c8c81'  // クレイアッシュ
+    2020: '#A87CC4', // ヴィンテージプラム（Dark）
+    2021: '#54AB76', // フォレストパイン（Dark）
+    2022: '#3FAAB8', // ディープスプルースティール（Dark）
+    2023: '#D9A145', // アンティークオーカー（Dark）
+    2024: '#D95F65', // クラシック封蝋レッド（Dark）
+    2025: '#6189D1', // プルシアンインディゴブルー（Dark）
+    2026: '#D97E52', // テラコッタシェンナ（Dark）
+    2027: '#CC6A9A', // オーベルジーヌベリー（Dark）
+    2028: '#94AB52'  // モスオリーブ（Dark）
   };
-  const D2_FALLBACK_CMP_RING_LIGHT = ['#4b5565', '#786c58', '#526875', '#566b61', '#785e62', '#6c6478', '#5c6c70'];
-  const D2_FALLBACK_CMP_RING_DARK  = ['#8f9bad', '#a1957e', '#7d93a1', '#80968c', '#a1878b', '#938b9e', '#8b9da1'];
+  const D2_FALLBACK_CMP_RING_LIGHT = ['#2B4D8C', '#AD3238', '#A8731C', '#2E6E46', '#70428A', '#187582', '#963566', '#B35629', '#5C7026'];
+  const D2_FALLBACK_CMP_RING_DARK  = ['#6189D1', '#D95F65', '#D9A145', '#54AB76', '#A87CC4', '#3FAAB8', '#CC6A9A', '#D97E52', '#94AB52'];
 
   function tuneLineHexForDesign2Calm(hexStr, isDark, yearHint) {
     if (Number.isFinite(yearHint)) {
@@ -5194,13 +5195,22 @@ function clearAllSetlistTypeOptions() {
       return ring[Math.abs(Number(yearHint) || 0) % ring.length];
     }
     const rgba = parseCssColorToRgba(hexStr);
-    if (!rgba) return isDark ? '#8f9bad' : '#4b5565';
-    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    if (s <= 0.14) return hexStr;
-    const nextS = Math.min(0.18, s * 0.24 + 0.04);
+    if (!rgba) return isDark ? '#6189D1' : '#2B4D8C';
+    let [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (s <= 0.10) return hexStr;
+    let deg = h * 360;
+    if (deg >= 328) {
+      deg = 344 + (deg - 328) * 0.45;
+      if (deg >= 360) deg -= 360;
+      h = deg / 360;
+    }
+    const isWarmOchre = deg >= 28 && deg <= 68;
+    const nextS = isDark
+      ? (isWarmOchre ? Math.min(0.66, Math.max(0.50, s * 0.78 + 0.12)) : Math.min(0.58, Math.max(0.42, s * 0.72 + 0.10)))
+      : (isWarmOchre ? Math.min(0.70, Math.max(0.54, s * 0.82 + 0.12)) : Math.min(0.60, Math.max(0.44, s * 0.74 + 0.10)));
     const nextL = isDark
-      ? Math.min(0.64, Math.max(0.54, l * 0.35 + 0.36))
-      : Math.min(0.46, Math.max(0.35, l * 0.35 + 0.24));
+      ? (isWarmOchre ? 0.57 : Math.min(0.63, Math.max(0.53, l * 0.30 + 0.42)))
+      : (isWarmOchre ? 0.39 : Math.min(0.43, Math.max(0.32, l * 0.26 + 0.25)));
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
   }
@@ -5235,7 +5245,12 @@ function clearAllSetlistTypeOptions() {
   function resolveDistinctComparisonYearHex(yearNum, isTargetYear, isDark, designModeOpt) {
     const dm = designModeOpt || getCurrentChartDesignMode();
     if (dm === '2') {
-      if (isTargetYear) return isDark ? '#f3f4f6' : '#17181c';
+      if (isTargetYear) {
+        const tSet = getSelectedTargetYearSetForCharts();
+        if (tSet.size <= 1 || Number(yearNum) === Math.max(...tSet)) {
+          return isDark ? '#f3f4f6' : '#17181c';
+        }
+      }
       return tuneLineHexForDesign2Calm('', isDark, Number(yearNum));
     }
     if (dm === '4') {
@@ -5504,7 +5519,7 @@ function clearAllSetlistTypeOptions() {
             if (!origRHex) return;
             const effRHex = dModeDraw === '4'
               ? tuneHexForDesign4Pastel(origRHex, isDkNow, true)
-              : (dModeDraw === '2' ? tuneHexForDesign2Calm(origRHex, isDkNow) : origRHex);
+              : (dModeDraw === '2' ? tuneLineHexForDesign2Calm(origRHex, isDkNow, NaN) : origRHex);
             const effFill = hexToRgbaCss(effRHex, dModeDraw === '4' ? (isDkNow ? 0.24 : 0.20) : (isDkNow ? 0.22 : 0.16));
             ds.borderColor = effRHex;
             ds.backgroundColor = effFill;
@@ -5540,9 +5555,11 @@ function clearAllSetlistTypeOptions() {
               const lineYrHint = lineYrMatch ? Number(lineYrMatch[1]) : NaN;
               let effLineCol = ds.__v277OrigLineBorder;
               if (dModeDraw === '2' && ds.__v277OrigLineBorder) {
-                effLineCol = ds.__v257IsSolidTargetLine
-                  ? (isDkNow ? '#f3f4f6' : '#17181c')
-                  : tuneLineHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow, lineYrHint);
+                effLineCol = Number.isFinite(lineYrHint)
+                  ? resolveDistinctComparisonYearHex(lineYrHint, Boolean(ds.__v257IsSolidTargetLine), isDkNow, '2')
+                  : (ds.__v257IsSolidTargetLine
+                      ? (isDkNow ? '#f3f4f6' : '#17181c')
+                      : tuneLineHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow, NaN));
               } else if (dModeDraw === '4' && ds.__v277OrigLineBorder) {
                 const cvIdLine = (chart.canvas && chart.canvas.id) || '';
                 const kpiLineHex = ds.__v257IsSolidTargetLine ? resolveDesign4OvMonthlyKpiHex(cvIdLine, isDkNow) : null;
@@ -5555,10 +5572,10 @@ function clearAllSetlistTypeOptions() {
                 ds.pointBackgroundColor = effLineCol;
                 ds.pointBorderColor = effLineCol;
                 const wantBw = dModeDraw === '2'
-                  ? (ds.__v257IsSolidTargetLine ? 2.2 : 1.45)
+                  ? (ds.__v257IsSolidTargetLine ? 2.4 : 1.75)
                   : (ds.__v257IsSolidTargetLine ? 2.5 : 1.85);
                 const wantPr = dModeDraw === '2'
-                  ? (ds.__v257IsSolidTargetLine ? 2.9 : 2.15)
+                  ? (ds.__v257IsSolidTargetLine ? 3.2 : 2.65)
                   : (ds.__v257IsSolidTargetLine ? 3.3 : 2.8);
                 ds.borderWidth = wantBw;
                 ds.pointRadius = wantPr;
@@ -6079,11 +6096,14 @@ function clearAllSetlistTypeOptions() {
     const hex = (typeof raw === 'string' && raw) ? raw : '#7c5cc4';
     if (dMode === '2') {
       if (isLine) {
+        const ym2 = String((ds && ds.label) || '').match(/(20\d{2})/);
+        if (ym2) {
+          return resolveDistinctComparisonYearHex(Number(ym2[1]), Boolean(ds && ds.__v257IsSolidTargetLine), isDk, '2');
+        }
         if (ds && ds.__v257IsSolidTargetLine) {
           return isDk ? '#f3f4f6' : '#17181c';
         }
-        const ym2 = String((ds && ds.label) || '').match(/(20\d{2})/);
-        return tuneLineHexForDesign2Calm(hex, isDk, ym2 ? Number(ym2[1]) : NaN);
+        return tuneLineHexForDesign2Calm(hex, isDk, NaN);
       }
       if (chartRef) {
         const cTpRef = String((chartRef.config && chartRef.config.type) || '').toLowerCase();

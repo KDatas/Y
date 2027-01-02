@@ -7807,7 +7807,7 @@
     ];
     let anyChipVisible = false;
     const markGlyph = isSparkleMode ? '✦' : '●';
-    const markFontPx = isSparkleMode ? '10.5px' : (curMode === '2' ? '8.5px' : '10px');
+    const markFontPx = isSparkleMode ? '10.5px' : (curMode === '2' ? '9.5px' : '10px');
     statIds.forEach(id => {
       const wrap = domEl(id);
       if (!wrap) return;
