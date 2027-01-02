@@ -710,10 +710,10 @@
     }
     if (s <= 0.08) return hexColor;
     let ns = isDark
-      ? Math.min(0.50, Math.max(0.34, s * 0.60 + 0.08))
+      ? Math.min(0.64, Math.max(0.48, s * 0.80 + 0.14))
       : Math.min(0.54, Math.max(0.38, s * 0.64 + 0.10));
     let nl = isDark
-      ? Math.min(0.69, Math.max(0.60, l * 0.32 + 0.44))
+      ? Math.min(0.63, Math.max(0.56, l * 0.20 + 0.46))
       : Math.min(0.74, Math.max(0.67, l * 0.28 + 0.53));
     if (!isDark && h >= 0.08 && h <= 0.19) {
       nl = Math.min(0.76, Math.max(0.70, nl + 0.015));
@@ -7038,7 +7038,7 @@
       accent: '#f29ab3',
       pillBg: 'rgba(242, 154, 179, 0.16)',
       pillText: '#fce8ef',
-      kpiColors: ['#f29ab3', '#99ccf0', '#dec7b4', '#f0a6be', '#c5b0ee', '#95c4e8']
+      kpiColors: ['#e27a9a', '#72aee2', '#d99e74', '#e082a2', '#a688e4', '#6ab5de']
     }
   };
   window.V4_RESULT_THEMES = V4_RESULT_THEMES;
