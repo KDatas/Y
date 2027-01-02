@@ -1284,8 +1284,14 @@ html[data-design="3"] #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platf
 html[data-design="3"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover {
   filter: brightness(1.07);
 }
-html[data-design="3"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-lock-icon {
+html[data-design="3"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) :is(span:not(.tc-vis-private-chip), svg, .tc-vis-lock-icon, .ext-plat-svg, .ext-arrow-mark) {
   color: #ffffff !important;
+  opacity: 1 !important;
+}
+html[data-design="3"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-private-chip {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
 }
 html[data-design="3"]:not(.dark) #imageLightboxOverlay button.lb-compact-close-btn {
   border-radius: 9999px !important;
@@ -1355,7 +1361,7 @@ html[data-design="3"] #imageLightboxOverlay .lb-sibling-panel {
   background: transparent !important;
   border-color: var(--d3-border-strong) !important;
 }
-html[data-design="3"]:not(.dark) #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn) {
+html[data-design="3"]:not(.dark) #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn):not(a.lb-compact-link-btn *) {
   color: #433960 !important;
 }
 html[data-design="3"]:not(.dark) #imageLightboxOverlay .lb-caption-card .lb-title-full,
@@ -1366,7 +1372,7 @@ html[data-design="3"]:not(.dark) #imageLightboxOverlay .lb-caption-card .lb-sub-
 html[data-design="3"]:not(.dark) #imageLightboxOverlay .lb-caption-extra-row :is(.text-slate-400, .text-slate-500) {
   color: #726691 !important;
 }
-html[data-design="3"].dark #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn) {
+html[data-design="3"].dark #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn):not(a.lb-compact-link-btn *) {
   color: #ddd6f3 !important;
 }
 html[data-design="3"].dark #imageLightboxOverlay .lb-caption-card .lb-title-full,

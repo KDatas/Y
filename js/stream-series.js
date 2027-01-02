@@ -4611,7 +4611,17 @@ function clearAllSetlistTypeOptions() {
     const plugins = ensurePlainSubObject(opts, 'plugins');
     if (!plugins) return false;
 
+    const rawDss = (rawConfig.data && Array.isArray(rawConfig.data.datasets)) ? rawConfig.data.datasets : [];
+    const hasDurationBarDatasets = cType !== 'doughnut' && cType !== 'pie' && rawDss.some(ds => {
+      if (!ds || ds.type === 'line') return false;
+      return Boolean(parseStreamDurationLabelSec(String(ds.label || '').trim()));
+    });
+
     const legend = ensurePlainSubObject(plugins, 'legend');
+    if (legend && hasDurationBarDatasets) {
+      // 時間帯別グラフの legend.reverse=true を引き継いで 4h~ → ~30m と逆順にならないよう解除し、左から短い順（~30m → 4h~）に固定
+      legend.reverse = false;
+    }
     const legLabels = legend ? ensurePlainSubObject(legend, 'labels') : null;
     if (legLabels) {
       legLabels.usePointStyle = true;
@@ -4623,6 +4633,24 @@ function clearAllSetlistTypeOptions() {
       }
       if (NATIVE_DEFAULT_LEGEND_GEN) {
         legLabels.generateLabels = unifiedTasteGenerateLabels;
+      }
+      if (hasDurationBarDatasets) {
+        legLabels.sort = function (a, b, chartData) {
+          const dssArr = (chartData && Array.isArray(chartData.datasets)) ? chartData.datasets : [];
+          const da = dssArr[a.datasetIndex] || null;
+          const db = dssArr[b.datasetIndex] || null;
+          const isLineA = Boolean(da && da.type === 'line');
+          const isLineB = Boolean(db && db.type === 'line');
+          if (isLineA !== isLineB) {
+            return isLineA ? -1 : 1;
+          }
+          const rngA = parseStreamDurationLabelSec(String((da && da.label) || a.text || '').trim());
+          const rngB = parseStreamDurationLabelSec(String((db && db.label) || b.text || '').trim());
+          if (rngA && rngB && rngA.minSec !== rngB.minSec) {
+            return rngA.minSec - rngB.minSec;
+          }
+          return (a.datasetIndex || 0) - (b.datasetIndex || 0);
+        };
       }
       if (isOvMonthly) {
         legLabels.filter = function (legendItem, chartData) {

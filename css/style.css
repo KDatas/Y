@@ -4807,3 +4807,36 @@ html[data-design="1"] #toastEl {
 .detail-modal-table tbody tr:not([onclick]):not(.cursor-pointer):hover {
   background-color: transparent !important;
 }
+
+/* v293 外部リンク（ツイキャス・YouTube等）内の文字・鍵アイコン・矢印を左側アイコンと完全に同一カラー・不透明度100%へ統一 */
+#imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) :is(span:not(.tc-vis-private-chip), svg, .ext-plat-svg, .tc-vis-lock-icon, .ext-arrow-mark),
+.modal-discreet-ext-link :is(span:not(.tc-vis-private-chip), svg, .ext-plat-svg, .tc-vis-lock-icon, .ext-arrow-mark) {
+  color: inherit !important;
+  opacity: 1 !important;
+}
+#imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-private-chip {
+  color: inherit !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid currentColor !important;
+  opacity: 0.95;
+}
+html[data-design="1"]:not(.dark) .modal-discreet-ext-link.is-tc-private[data-ext-platform="twitcasting"] {
+  color: #0369a1 !important;
+  background-color: #f0f9ff !important;
+  border-color: #bae6fd !important;
+}
+html[data-design="1"]:not(.dark) .modal-discreet-ext-link.is-tc-private[data-ext-platform="twitcasting"]:hover {
+  color: #075985 !important;
+  background-color: #e0f2fe !important;
+  border-color: #7dd3fc !important;
+}
+html[data-design="1"].dark .modal-discreet-ext-link.is-tc-private[data-ext-platform="twitcasting"] {
+  color: #7dd3fc !important;
+  background-color: rgba(14, 165, 233, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+}
+html[data-design="1"].dark .modal-discreet-ext-link.is-tc-private[data-ext-platform="twitcasting"]:hover {
+  color: #e0f2fe !important;
+  background-color: rgba(14, 165, 233, 0.26) !important;
+  border-color: rgba(125, 211, 252, 0.55) !important;
+}

@@ -1353,8 +1353,16 @@ html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):h
   border-color: var(--d4-pink) !important;
   color: #ffffff !important;
 }
-html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover .tc-vis-lock-icon,
-html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover .ext-plat-svg {
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) :is(span:not(.tc-vis-private-chip), svg, .tc-vis-lock-icon, .ext-plat-svg, .ext-arrow-mark) {
+  color: inherit !important;
+  opacity: 1 !important;
+}
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-private-chip {
+  color: inherit !important;
+  background-color: transparent !important;
+  border: 1px solid currentColor !important;
+}
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover :is(span, svg, .tc-vis-lock-icon, .ext-plat-svg, .ext-arrow-mark, .tc-vis-private-chip) {
   color: #ffffff !important;
 }
 
@@ -1448,7 +1456,7 @@ html[data-design="4"] #imageLightboxOverlay .lb-sibling-panel {
   border-radius: 16px !important;
   color: var(--d4-text-primary) !important;
 }
-html[data-design="4"] #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn) {
+html[data-design="4"] #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn):not(a.lb-compact-link-btn *) {
   color: var(--d4-text-secondary) !important;
 }
 html[data-design="4"] #imageLightboxOverlay .lb-caption-card .lb-title-full,

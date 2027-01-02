@@ -1551,17 +1551,21 @@ html[data-design="2"] .modal-discreet-ext-link.is-tc-private {
   background-color: var(--d2-bg-subtle) !important;
   border: none !important;
 }
-html[data-design="2"] .modal-discreet-ext-link[data-ext-platform="twitcasting"] .ext-plat-svg {
-  color: #155B66;
+html[data-design="2"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="twitcasting"],
+html[data-design="2"]:not(.dark) .modal-discreet-ext-link.is-tc-private[data-ext-platform="twitcasting"],
+html[data-design="2"]:not(.dark) .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn {
+  color: #155B66 !important;
 }
-html[data-design="2"].dark .modal-discreet-ext-link[data-ext-platform="twitcasting"] .ext-plat-svg {
-  color: #6DB3BF;
+html[data-design="2"].dark .modal-discreet-ext-link[data-ext-platform="twitcasting"],
+html[data-design="2"].dark .modal-discreet-ext-link.is-tc-private[data-ext-platform="twitcasting"],
+html[data-design="2"].dark .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn {
+  color: #6DB3BF !important;
 }
-html[data-design="2"] .modal-discreet-ext-link[data-ext-platform="youtube"] .ext-plat-svg {
-  color: #9E2825;
+html[data-design="2"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="youtube"] {
+  color: #9E2825 !important;
 }
-html[data-design="2"].dark .modal-discreet-ext-link[data-ext-platform="youtube"] .ext-plat-svg {
-  color: #E07A78;
+html[data-design="2"].dark .modal-discreet-ext-link[data-ext-platform="youtube"] {
+  color: #E07A78 !important;
 }
 html[data-design="2"] .modal-discreet-ext-link:hover,
 html[data-design="2"] .modal-discreet-ext-link.is-tc-private:hover {
@@ -1626,9 +1630,19 @@ html[data-design="2"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) {
   color: var(--d2-inv-fg) !important;
   border: none !important;
 }
-html[data-design="2"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-lock-icon,
-html[data-design="2"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .ext-plat-svg {
+html[data-design="2"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) :is(span:not(.tc-vis-private-chip), svg, .tc-vis-lock-icon, .ext-plat-svg, .ext-arrow-mark) {
   color: var(--d2-inv-fg) !important;
+  opacity: 1 !important;
+}
+html[data-design="2"]:not(.dark) #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-private-chip {
+  color: var(--d2-inv-fg) !important;
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+}
+html[data-design="2"].dark #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-private-chip {
+  color: var(--d2-inv-fg) !important;
+  background-color: rgba(18, 19, 23, 0.10) !important;
+  border: 1px solid rgba(18, 19, 23, 0.34) !important;
 }
 html[data-design="2"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover {
   background-color: var(--d2-inv-bg-hover) !important;
@@ -1697,7 +1711,7 @@ html[data-design="2"] #imageLightboxOverlay .lb-sibling-panel {
   border-color: var(--d2-line) !important;
   color: var(--d2-text-secondary) !important;
 }
-html[data-design="2"] #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn) {
+html[data-design="2"] #imageLightboxOverlay .lb-caption-card :is(span, div, p, strong, button):not(.lb-compact-close-btn):not(.lb-secondary-action-btn):not(a.lb-compact-link-btn *) {
   color: var(--d2-text-secondary) !important;
 }
 html[data-design="2"] #imageLightboxOverlay .lb-caption-card .lb-title-full,
