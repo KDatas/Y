@@ -5347,7 +5347,7 @@ html.dark .v295-opt-restore-chip:hover {
 /* =========================================================================
    v298 デザイン1 モーダル凡例下線ハイライト統一 ＆ 歴代1位ミニマルマーカー（.arc-best-mark）
    ========================================================================= */
-html #detailModalBody :is(button.modal-d1-line-jump-btn, .modal-d1-line-jump-btn) {
+html #detailModal :is(button.modal-d1-line-jump-btn, .modal-d1-line-jump-btn) {
   border-radius: 0 !important;
   border-top: none !important;
   border-left: none !important;
@@ -5357,13 +5357,13 @@ html #detailModalBody :is(button.modal-d1-line-jump-btn, .modal-d1-line-jump-btn
   background-image: none !important;
   box-shadow: none !important;
 }
-html:not(.dark) #detailModalBody :is(button.modal-d1-line-jump-btn, .modal-d1-line-jump-btn)[data-jump-focused="0"]:hover {
+html:not(.dark) #detailModal :is(button.modal-d1-line-jump-btn, .modal-d1-line-jump-btn)[data-jump-focused="0"]:hover {
   background-color: rgba(100, 116, 139, 0.06) !important;
 }
-html.dark #detailModalBody :is(button.modal-d1-line-jump-btn, .modal-d1-line-jump-btn)[data-jump-focused="0"]:hover {
+html.dark #detailModal :is(button.modal-d1-line-jump-btn, .modal-d1-line-jump-btn)[data-jump-focused="0"]:hover {
   background-color: rgba(226, 232, 240, 0.07) !important;
 }
-html #detailModalBody .modal-d1-line-jump-btn > .modal-d1-line-swatch {
+html #detailModal .modal-d1-line-jump-btn > .modal-d1-line-swatch {
   border-radius: 2px !important;
   clip-path: none !important;
   transform: none !important;
@@ -5443,10 +5443,9 @@ footer.app-compact-footer #importerPanel:not(.hidden) {
 }
 
 /* =========================================================================
-   v318 詳細・月別推移モーダル（#detailModal）：
-   - 角丸外枠のはみ出しゼロ（overflow: clip）
-   - 各一覧（テーブル）ごとの列見出し固定 ＆ 全月別棒グラフモーダル共通対応
-   - 区分ジャンプバーを全デザインでデザイン1の四角スウォッチ＋件数＋2px選択下線に統一
+   v320 詳細・月別推移モーダル（#detailModal）：
+   - 区分ジャンプバーをスクロール領域外（#detailModalJumpSlot）へ分離固定（背景色浮きゼロ・隙間ゼロ）
+   - 全月別モーダル（月別配信数・時間帯別・歌枠・イベント・Full・Short等）の6列テーブル幅最適化＆列見出し完全固定
    ========================================================================= */
 #detailModal > div {
   display: flex !important;
@@ -5454,13 +5453,33 @@ footer.app-compact-footer #importerPanel:not(.hidden) {
   max-height: min(86vh, 86dvh) !important;
   overflow: hidden !important;
 }
+#detailModal.is-compact-list-modal > div {
+  max-width: min(54rem, calc(100vw - 24px)) !important;
+}
 #detailModal > div > div:first-child {
   flex-shrink: 0 !important;
-  position: sticky !important;
-  top: 0 !important;
+  position: relative !important;
   z-index: 30 !important;
   padding-top: 8px !important;
   padding-bottom: 8px !important;
+}
+#detailModalJumpSlot {
+  flex-shrink: 0 !important;
+  position: relative;
+  z-index: 26;
+  background-color: #ffffff;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+html.dark #detailModalJumpSlot {
+  background-color: #181428;
+  border-bottom-color: rgba(226, 232, 240, 0.09);
+}
+#detailModalJumpSlot .modal-sticky-jump-bar {
+  position: static !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
 }
 #detailModalBody {
   flex: 1 1 0% !important;
@@ -5472,10 +5491,9 @@ footer.app-compact-footer #importerPanel:not(.hidden) {
 #detailModal.is-compact-list-modal #detailModalBody {
   padding-top: 0 !important;
 }
-#detailModal.is-compact-list-modal #detailModalBody:not(.has-sticky-jump-bar) > :first-child {
+#detailModal.is-compact-list-modal #detailModalBody > :first-child {
   padding-top: 8px;
 }
-/* 月別推移などの一覧テーブル表示時は上部の本数・件数サブ行を非表示にして縦スペースを削減 */
 #detailModal.is-compact-list-modal #detailModalCount,
 #detailModal:has(table.detail-modal-table) #detailModalCount {
   display: none !important;
@@ -5487,43 +5505,34 @@ footer.app-compact-footer #importerPanel:not(.hidden) {
 #detailModalBody .modal-hidden-ctrl {
   display: none !important;
 }
-/* 区分ジャンプバー：モーダルタイトル直下に隙間ゼロで上部固定 */
-#detailModalBody .modal-sticky-jump-bar {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 24 !important;
-  margin-top: 0 !important;
-  margin-left: -12px !important;
-  margin-right: -12px !important;
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  padding-top: 7px !important;
-  padding-bottom: 7px !important;
-  margin-bottom: 8px !important;
-  background-color: #ffffff;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-}
+/* 6列一覧テーブル（サムネ・日時・タイトル・タグ・Setlist・時間）でも右端列が見切れず収まるよう自動折り返し最適化 */
 @media (min-width: 640px) {
-  #detailModalBody .modal-sticky-jump-bar {
-    margin-left: -16px !important;
-    margin-right: -16px !important;
-    padding-left: 16px !important;
-    padding-right: 16px !important;
+  #detailModalBody table.detail-modal-table {
+    width: 100% !important;
+  }
+  #detailModalBody .detail-modal-table td.detail-title-cell {
+    min-width: 11rem !important;
+    max-width: 21rem !important;
   }
 }
-html.dark #detailModalBody .modal-sticky-jump-bar {
-  background-color: #181428;
-  border-bottom-color: rgba(226, 232, 240, 0.09);
+#detailModalBody .detail-modal-table td.detail-wrap-badges-cell {
+  white-space: normal !important;
+  min-width: 5.5rem;
+  max-width: 11.5rem;
 }
-#detailModalBody :is([id], [data-dur-group-bucket], .modal-cat-sec-hdr) {
-  scroll-margin-top: calc(var(--modal-sticky-thead-top, 0px) + 8px);
+#detailModalBody .detail-modal-table .st-link-merge-badge {
+  max-width: min(19rem, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
-/* 各一覧ごとの列見出し（日時・タイトル等）固定：
-   overflow: clip によりスクロールコンテナを作らず角丸枠線内へ厳密にクリップ（角のはみ出しゼロ） */
+/* 各一覧ごとの列見出し固定（overflow: clip で角丸はみ出しゼロ、top: 0px で浮き・隙間ゼロ） */
 #detailModalBody .is-sticky-thead-ready {
   overflow: clip !important;
   overflow-x: clip !important;
   overflow-y: clip !important;
+  max-height: none !important;
 }
 #detailModalBody .is-sticky-thead-inner-pass {
   overflow: visible !important;
@@ -5533,12 +5542,26 @@ html.dark #detailModalBody .modal-sticky-jump-bar {
 }
 #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
   position: sticky !important;
-  top: var(--modal-sticky-thead-top, 0px) !important;
+  top: 0 !important;
   z-index: 18 !important;
   background-color: #f8fafc;
   box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.09);
 }
 html.dark #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
+  background-color: #171329;
+  box-shadow: inset 0 -1px 0 rgba(226, 232, 240, 0.10);
+}
+/* 小画面で横スクロールが必要なテーブル用の垂直追従ヘッダー */
+#detailModalBody .is-js-sticky-thead :is(table.detail-modal-table, table) thead {
+  position: relative;
+  z-index: 18;
+  will-change: transform;
+}
+#detailModalBody .is-js-sticky-thead :is(table.detail-modal-table, table) thead th {
+  background-color: #f8fafc;
+  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.09);
+}
+html.dark #detailModalBody .is-js-sticky-thead :is(table.detail-modal-table, table) thead th {
   background-color: #171329;
   box-shadow: inset 0 -1px 0 rgba(226, 232, 240, 0.10);
 }

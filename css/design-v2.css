@@ -2008,11 +2008,11 @@ html[data-design="2"] #detailModalBody .detail-modal-table tbody td {
   padding-top: 6px !important;
   padding-bottom: 6px !important;
 }
-html[data-design="2"] #detailModalBody .modal-sticky-jump-bar {
+html[data-design="2"] #detailModalJumpSlot {
   background-color: var(--d2-bg-surface) !important;
   border-bottom: 1px solid var(--d2-line) !important;
 }
-html[data-design="2"] #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
+html[data-design="2"] #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead th {
   background-color: var(--d2-bg-surface) !important;
   box-shadow: inset 0 -1px 0 var(--d2-line-mid) !important;
 }

@@ -1625,7 +1625,7 @@ html[data-design="3"] #wrappedModalPanel button.bg-purple-700 {
   border-color: transparent !important;
   color: #ffffff !important;
 }
-html[data-design="3"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
+html[data-design="3"] #detailModalBody button:not(.modal-d1-line-jump-btn):not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
 }
 html[data-design="3"] #detailModal .ev-setlist-btn,
@@ -1932,16 +1932,13 @@ html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSea
   box-shadow: var(--d3-glass-shadow) !important;
 }
 
-html[data-design="3"]:not(.dark) #detailModalBody .modal-sticky-jump-bar {
-  background-color: rgba(242, 246, 254, 0.94) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+/* デザイン3 モーダル内ジャンプバー＆列見出し：白ベタ浮きを完全に解消し、Liquid Glass 面に自然に溶け込ませる (v320) */
+html[data-design="3"]:not(.dark) #detailModalJumpSlot {
+  background-color: rgba(255, 255, 255, 0.10) !important;
   border-bottom: 1px solid var(--d3-geo-line) !important;
 }
-html[data-design="3"].dark #detailModalBody .modal-sticky-jump-bar {
-  background-color: rgba(16, 19, 60, 0.94) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+html[data-design="3"].dark #detailModalJumpSlot {
+  background-color: rgba(16, 19, 64, 0.22) !important;
   border-bottom: 1px solid var(--d3-border) !important;
 }
 html[data-design="3"] #detailModalBody .is-sticky-thead-ready {
@@ -1949,16 +1946,30 @@ html[data-design="3"] #detailModalBody .is-sticky-thead-ready {
   overflow-x: clip !important;
   overflow-y: clip !important;
 }
-html[data-design="3"]:not(.dark) #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
-  background-color: rgba(235, 240, 252, 0.95) !important;
-  backdrop-filter: blur(16px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
+/* 通常位置（未スタック時）は背面のガラス色を透過させ、白い帯が浮いて見えないようにする */
+html[data-design="3"]:not(.dark) #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead:not(.is-thead-stuck) th {
+  background-color: rgba(106, 77, 212, 0.075) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   box-shadow: inset 0 -1px 0 var(--d3-geo-line) !important;
 }
-html[data-design="3"].dark #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
-  background-color: rgba(20, 23, 70, 0.95) !important;
-  backdrop-filter: blur(16px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
+html[data-design="3"].dark #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead:not(.is-thead-stuck) th {
+  background-color: rgba(164, 167, 227, 0.095) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: inset 0 -1px 0 var(--d3-border) !important;
+}
+/* スクロール追従中（上端スタック時）のみ、モーダルタイトルバーと同系色のラベンダーフロストガラスで背後行をマスク */
+html[data-design="3"]:not(.dark) #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead.is-thead-stuck th {
+  background-color: var(--d3-modal-stuck-th-bg, rgba(196, 186, 228, 0.90)) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  box-shadow: inset 0 -1px 0 var(--d3-geo-line) !important;
+}
+html[data-design="3"].dark #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead.is-thead-stuck th {
+  background-color: var(--d3-modal-stuck-th-bg, rgba(18, 21, 66, 0.92)) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
   box-shadow: inset 0 -1px 0 var(--d3-border) !important;
 }
 

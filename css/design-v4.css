@@ -1525,7 +1525,7 @@ html[data-design="4"] #wrappedModalPanel :is(button.bg-purple-600:hover, button.
 }
 
 /* 詳細モーダル（#detailModal）：内部ボタン・一覧テーブル・セトリ/コラボピルの統一 */
-html[data-design="4"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
+html[data-design="4"] #detailModalBody button:not(.modal-d1-line-jump-btn):not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
 }
 html[data-design="4"] .detail-modal-table tbody tr:is([onclick], .cursor-pointer):hover {
@@ -2029,7 +2029,7 @@ html[data-design="4"] footer.app-compact-footer {
   padding-top: 8px !important;
 }
 
-html[data-design="4"] #detailModalBody .modal-sticky-jump-bar {
+html[data-design="4"] #detailModalJumpSlot {
   background-color: var(--d4-bg-solid) !important;
   border-bottom: 1.5px dashed var(--d4-border) !important;
 }
@@ -2038,7 +2038,7 @@ html[data-design="4"] #detailModalBody .is-sticky-thead-ready {
   overflow-x: clip !important;
   overflow-y: clip !important;
 }
-html[data-design="4"] #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
+html[data-design="4"] #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead th {
   background-color: var(--d4-pink-soft) !important;
   box-shadow: inset 0 -1px 0 var(--d4-border) !important;
 }

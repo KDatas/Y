@@ -9202,8 +9202,9 @@ function clearAllSetlistTypeOptions() {
     if (!bodyEl || !targetEl) return false;
     const bodyRect = bodyEl.getBoundingClientRect();
     const targetRect = targetEl.getBoundingClientRect();
-    const stickyJump = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
-    const jumpH = stickyJump ? (stickyJump.offsetHeight || 0) : 0;
+    // #detailModalJumpSlot へ分離後は bodyEl 内ジャンプバー高さは 0
+    const inBodyJump = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
+    const jumpH = inBodyJump ? (inBodyJump.offsetHeight || 0) : 0;
     const scaleY = (bodyRect.height > 0 && bodyEl.clientHeight > 0)
       ? (bodyRect.height / bodyEl.clientHeight || 1)
       : 1;
@@ -9229,7 +9230,6 @@ function clearAllSetlistTypeOptions() {
       parentRow.classList.add('gap-x-3.5', 'gap-y-1.5');
     }
 
-    // 全デザイン（1〜4）共通でデザイン1と同一の「四角スウォッチ ＋ 色文字 ＋ 件数/時間 ＋ 選択2pxカラー下線」形式へ統一 (v318)
     btns.forEach(btn => {
       const key = btn.dataset.v295JumpKey || '';
       const meta = btn.dataset.v295JumpMeta || '';
@@ -9282,16 +9282,30 @@ function clearAllSetlistTypeOptions() {
 
   function normalizeGroupedModalJumpBadges(isFreshOpen = false) {
     if (_normalizingGroupedJumpPills || typeof document === 'undefined') return;
+    const modalEl = document.getElementById('detailModal');
     const bodyEl = document.getElementById('detailModalBody');
-    if (!bodyEl) return;
-    if (bodyEl.querySelector('[data-dur-jump-pill]')) return;
+    const jumpSlot = document.getElementById('detailModalJumpSlot');
+    if (!modalEl || !bodyEl) return;
+    if (modalEl.querySelector('[data-dur-jump-pill]')) return;
 
     const firstTable = bodyEl.querySelector('table.detail-modal-table, .sec-table-wrap, table');
     if (!firstTable) return;
 
     const modalTitle = String((document.getElementById('detailModalTitle') && document.getElementById('detailModalTitle').textContent) || '').trim();
 
-    // 1) ボタン・リンク形式の区分ジャンプ項目を検出（日本語単位「回・件・本・曲・枠・作」直後のASCII \b バグを解消）
+    // 既に #detailModalJumpSlot に移動済みのピルがある場合はデザイン切替・再描画用に再スタイリングのみ行う
+    const existingSlotPills = jumpSlot ? Array.from(jumpSlot.querySelectorAll('[data-v295-jump-pill="1"]')) : [];
+    if (!isFreshOpen && existingSlotPills.length >= 2 && bodyEl.querySelector('[data-v320-body-stamp]')) {
+      _normalizingGroupedJumpPills = true;
+      try {
+        applyUnifiedJumpPillStylesToGroup(existingSlotPills, modalTitle);
+      } finally {
+        _d2ColorObserversList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
+        _normalizingGroupedJumpPills = false;
+      }
+      return;
+    }
+
     let candidateBtns = Array.from(bodyEl.querySelectorAll('button, a[onclick], [role="button"]')).filter(btn => {
       if (!btn || btn.closest('table, .sec-table-wrap, .seg-wrap, .seg-wrap-sm, .modal-bottom-right-links, .modal-cat-sec-hdr')) return false;
       const relPos = btn.compareDocumentPosition(firstTable);
@@ -9310,7 +9324,6 @@ function clearAllSetlistTypeOptions() {
       return hasSwatchEl || hasMarkerChar || (hasJumpOc && hasCountUnit);
     });
 
-    // 2) modals.js が静的 <span> / <div> 凡例行として出力している場合も自動検出し、クリック選択＆スクロール移動可能な <button> へ昇格
     if (candidateBtns.length < 2) {
       const preDivs = Array.from(bodyEl.querySelectorAll('div')).filter(d => {
         if (d === bodyEl || d.contains(firstTable) || d.closest('table, .sec-table-wrap, .seg-wrap, .seg-wrap-sm, .modal-cat-sec-hdr')) return false;
@@ -9354,16 +9367,16 @@ function clearAllSetlistTypeOptions() {
     if (pillBtns.length < 2) return;
 
     const uninitialized = pillBtns.some(b => b.dataset.v295JumpPill !== '1');
-    if (isFreshOpen || uninitialized || _groupedModalFocusState.modalTitle !== modalTitle) {
-      if (_groupedModalFocusState.modalTitle !== modalTitle || isFreshOpen) {
-        _groupedModalFocusState = { modalTitle, focusedKey: '' };
-      }
+    if (isFreshOpen || _groupedModalFocusState.modalTitle !== modalTitle) {
+      _groupedModalFocusState = { modalTitle, focusedKey: '' };
     }
 
     _normalizingGroupedJumpPills = true;
     try {
+      let hadExplicitNativeFocus = false;
       if (uninitialized) {
         const nativeFocusIdx = detectNativeFocusedJumpPillIndex(pillBtns);
+        hadExplicitNativeFocus = nativeFocusIdx >= 0;
 
         pillBtns.forEach((btn, idx) => {
           const swatchCol = extractSwatchColorFromJumpItem(btn);
@@ -9388,29 +9401,34 @@ function clearAllSetlistTypeOptions() {
           if (!btn.__v295JumpClickBound) {
             btn.__v295JumpClickBound = true;
             btn.addEventListener('click', (ev) => {
+              const liveBody = document.getElementById('detailModalBody');
               _groupedModalFocusState.focusedKey = keyPart;
-              const allGroupBtns = Array.from((btn.parentElement || bodyEl).querySelectorAll('[data-v295-jump-pill="1"]'));
+              const container = btn.parentElement || document.getElementById('detailModal') || liveBody;
+              const allGroupBtns = Array.from(container.querySelectorAll('[data-v295-jump-pill="1"]'));
               applyUnifiedJumpPillStylesToGroup(allGroupBtns, _groupedModalFocusState.modalTitle);
 
-              // ネイティブ onclick の有無に関わらず、固定ジャンプバー高さを差し引いた正確な位置へスムーズスクロール
-              const targetSec = findSectionTargetForJumpKey(bodyEl, keyPart, idx);
-              if (targetSec) {
+              const targetSec = findSectionTargetForJumpKey(liveBody, keyPart, idx);
+              if (targetSec && liveBody) {
                 if (btn.getAttribute('onclick')) {
-                  requestAnimationFrame(() => scrollModalBodyToTargetWithStickyClearance(bodyEl, targetSec, true));
+                  requestAnimationFrame(() => scrollModalBodyToTargetWithStickyClearance(liveBody, targetSec, true));
                 } else {
                   ev.preventDefault();
-                  scrollModalBodyToTargetWithStickyClearance(bodyEl, targetSec, true);
+                  scrollModalBodyToTargetWithStickyClearance(liveBody, targetSec, true);
                 }
               }
             });
           }
         });
+
+        // 初期オープン時にどの区分も選択下線がない場合は先頭区分を選択表示にする（スクロール位置は0のまま維持）
+        if (!_groupedModalFocusState.focusedKey && pillBtns[0]) {
+          _groupedModalFocusState.focusedKey = pillBtns[0].dataset.v295JumpKey || '';
+        }
       }
 
       applyUnifiedJumpPillStylesToGroup(pillBtns, modalTitle);
 
-      // 初回オープン時に特定区分がフォーカスされている場合は固定バー高さを考慮した位置へ補正
-      if (isFreshOpen && _groupedModalFocusState.focusedKey) {
+      if (isFreshOpen && hadExplicitNativeFocus && _groupedModalFocusState.focusedKey) {
         const fIdx = pillBtns.findIndex(b => b.dataset.v295JumpKey === _groupedModalFocusState.focusedKey);
         const targetSec = findSectionTargetForJumpKey(bodyEl, _groupedModalFocusState.focusedKey, fIdx);
         if (targetSec) {
@@ -9445,7 +9463,7 @@ function clearAllSetlistTypeOptions() {
   function isStandaloneModalCountNode(node) {
     if (!node || node.nodeType !== 1) return false;
     if (/^(?:BUTTON|A|INPUT|SELECT|TEXTAREA|TABLE|THEAD|TBODY|TR|TH|TD|IMG|SVG)$/i.test(node.tagName)) return false;
-    if (node.closest('button, a, table, .sec-table-wrap, .modal-bottom-right-links, .modal-sticky-jump-bar, .modal-d1-line-jump-btn, [data-v295-jump-pill], [data-dur-jump-pill]')) return false;
+    if (node.closest('button, a, table, .sec-table-wrap, .modal-bottom-right-links, #detailModalJumpSlot, .modal-sticky-jump-bar, .modal-d1-line-jump-btn, [data-v295-jump-pill], [data-dur-jump-pill]')) return false;
     if (node.querySelector && node.querySelector('button, a, input, select, textarea, table, img, [data-v295-jump-pill], [data-dur-jump-pill]')) return false;
     const tx = String(node.textContent || '').replace(/\s+/g, ' ').trim();
     if (!tx || tx.length > 68) return false;
@@ -9455,12 +9473,90 @@ function clearAllSetlistTypeOptions() {
     return false;
   }
 
+  function markMultiBadgeCellsForCleanTableFit(tbl) {
+    if (!tbl || tbl.dataset.v320CellsMarked === '1') return;
+    const headRow = tbl.querySelector('thead tr');
+    if (!headRow) return;
+    const ths = Array.from(headRow.children);
+    const wrapColIndices = [];
+    let titleColIdx = -1;
+    ths.forEach((th, idx) => {
+      const hTx = String(th.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/タイトル|曲名/.test(hTx)) titleColIdx = idx;
+      else if (/^(?:タグ|種別|種別タグ|分類|カテゴリ|共演|コラボ|クレジット|媒体)/.test(hTx)) {
+        wrapColIndices.push(idx);
+      }
+    });
+    if (titleColIdx >= 0 || wrapColIndices.length > 0) {
+      Array.from(tbl.querySelectorAll('tbody tr')).forEach(tr => {
+        const cells = tr.children;
+        if (!cells) return;
+        if (titleColIdx >= 0 && cells[titleColIdx] && !cells[titleColIdx].classList.contains('detail-title-cell')) {
+          cells[titleColIdx].classList.add('detail-title-cell');
+        }
+        wrapColIndices.forEach(cIdx => {
+          if (cells[cIdx]) cells[cIdx].classList.add('detail-wrap-badges-cell');
+        });
+      });
+    }
+    tbl.dataset.v320CellsMarked = '1';
+  }
+
+  function updateStuckTheadStatesAndJsFallback(bodyEl) {
+    if (!bodyEl) return;
+    const bodyRect = bodyEl.getBoundingClientRect();
+    if (bodyRect.height <= 0) return;
+
+    // デザイン3用：上端スタック中の thead が #detailModalHeaderBar と完全に同トーンになるよう実効背景色をサンプル同期
+    if (getCurrentChartDesignMode() === '3' && !bodyEl.dataset.v320D3ThToneSynced) {
+      const hdrBar = document.getElementById('detailModalHeaderBar');
+      if (hdrBar) {
+        const dark = typeof isDarkMode === 'function' && isDarkMode();
+        const effHex = resolveCanvasEffectiveBgColor(hdrBar, dark);
+        const rgba = parseCssColorToRgba(effHex);
+        if (rgba) {
+          bodyEl.style.setProperty('--d3-modal-stuck-th-bg', `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${dark ? 0.92 : 0.90})`);
+          bodyEl.dataset.v320D3ThToneSynced = '1';
+        }
+      }
+    }
+
+    const stickyEdgeY = bodyRect.top;
+    const tables = Array.from(bodyEl.querySelectorAll('table.detail-modal-table, table'));
+    tables.forEach(tbl => {
+      const thead = tbl.querySelector('thead');
+      if (!thead) return;
+      const tblRect = tbl.getBoundingClientRect();
+      const theadH = thead.offsetHeight || 28;
+      const cardWrap = tbl._v320CardWrap;
+
+      if (cardWrap && cardWrap.classList.contains('is-js-sticky-thead')) {
+        // 小画面で横スクロールが有効なテーブル：translate3d で垂直方向のみ上端に固定追従
+        if (tblRect.top < stickyEdgeY - 0.5 && tblRect.bottom > stickyEdgeY + theadH + 4) {
+          const maxDy = Math.max(0, tblRect.height - theadH);
+          const dy = Math.min(maxDy, Math.max(0, stickyEdgeY - tblRect.top));
+          thead.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
+          thead.classList.add('is-thead-stuck');
+        } else {
+          if (thead.style.transform) thead.style.transform = '';
+          thead.classList.remove('is-thead-stuck');
+        }
+      } else {
+        if (thead.style.transform) thead.style.transform = '';
+        const thRect = thead.getBoundingClientRect();
+        const isStuckNow =
+          bodyEl.scrollTop > 2 &&
+          tblRect.top < stickyEdgeY - 1 &&
+          tblRect.bottom > stickyEdgeY + theadH + 2 &&
+          Math.abs(thRect.top - stickyEdgeY) <= 3.5;
+        thead.classList.toggle('is-thead-stuck', isStuckNow);
+      }
+    });
+  }
+
   function syncModalStickyOffsetsAndTableHeaders(bodyEl) {
     if (!bodyEl) return;
-    const stickyJumpBar = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
-    const jumpH = (stickyJumpBar && stickyJumpBar.offsetHeight > 0) ? stickyJumpBar.offsetHeight : 0;
-    bodyEl.classList.toggle('has-sticky-jump-bar', jumpH > 0);
-    bodyEl.style.setProperty('--modal-sticky-thead-top', `${jumpH}px`);
+    bodyEl.style.setProperty('--modal-sticky-thead-top', '0px');
 
     const allModalTables = Array.from(bodyEl.querySelectorAll('table.detail-modal-table, .sec-table-wrap table, table'));
     allModalTables.forEach(tbl => {
@@ -9468,48 +9564,78 @@ function clearAllSetlistTypeOptions() {
       if (!tbl.classList.contains('detail-modal-table')) {
         tbl.classList.add('detail-modal-table');
       }
-      const outerWrap = tbl.closest('.sec-table-wrap') || tbl.parentElement;
-      if (!outerWrap || outerWrap === bodyEl) return;
+      markMultiBadgeCellsForCleanTableFit(tbl);
 
-      // まず中間ラッパー（.overflow-x-auto / .max-h-* 等）を一時解除して正確な幅を計測
-      const innerAncestors = [];
+      // tbl から #detailModalBody 直下までの全祖先要素を収集し、途中の overflow:hidden / overflow:auto トラップをすべて解除可能にする
+      const ancestorsToBody = [];
       let cur = tbl.parentElement;
-      while (cur && cur !== outerWrap && cur !== bodyEl) {
-        innerAncestors.push(cur);
+      while (cur && cur !== bodyEl) {
+        ancestorsToBody.push(cur);
         cur = cur.parentElement;
       }
+      if (!ancestorsToBody.length) return;
 
-      const availW = outerWrap.clientWidth || Math.max(0, bodyEl.clientWidth - 24);
-      const fitsHoriz = availW > 0 && tbl.scrollWidth <= availW + 6;
+      // 単一テーブルだけを囲むカード枠（.sec-table-wrap または角丸ボーダー枠）を特定
+      let cardWrap = tbl.closest('.sec-table-wrap');
+      if (!cardWrap || !bodyEl.contains(cardWrap)) {
+        cardWrap = ancestorsToBody.find(anc => {
+          if (anc.querySelectorAll('table').length !== 1) return false;
+          const cls = String(anc.className || '');
+          return /\b(?:rounded|border)\b/.test(cls);
+        }) || ancestorsToBody[0];
+      }
+      tbl._v320CardWrap = cardWrap;
 
-      outerWrap.classList.toggle('is-sticky-thead-ready', fitsHoriz);
-      innerAncestors.forEach(anc => {
-        anc.classList.toggle('is-sticky-thead-inner-pass', fitsHoriz);
+      // 一旦全祖先の overflow 制限を解除した状態で実テーブル幅を正確に計測
+      ancestorsToBody.forEach(anc => {
+        if (anc === cardWrap) {
+          anc.classList.remove('is-js-sticky-thead', 'is-sticky-thead-inner-pass');
+          anc.classList.add('is-sticky-thead-ready');
+        } else {
+          anc.classList.remove('is-sticky-thead-ready', 'is-js-sticky-thead');
+          anc.classList.add('is-sticky-thead-inner-pass');
+        }
       });
+
+      const availW = cardWrap.clientWidth || Math.max(0, bodyEl.clientWidth - 24);
+      const fitsHoriz = availW <= 0 || tbl.scrollWidth <= availW + 8;
+
+      if (!fitsHoriz) {
+        // スマホ等の狭幅画面で横スクロールが必要な場合：最も内側のラッパーの横スクロールを残し、JS translate3d 垂直固定を有効化
+        ancestorsToBody.forEach(anc => {
+          anc.classList.remove('is-sticky-thead-ready', 'is-sticky-thead-inner-pass');
+        });
+        cardWrap.classList.add('is-js-sticky-thead');
+      }
     });
+
+    updateStuckTheadStatesAndJsFallback(bodyEl);
   }
 
   function syncActiveJumpUnderlineOnManualScroll(bodyEl) {
     if (!bodyEl || Date.now() < _programmaticModalJumpUntil) return;
-    const stickyJump = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
-    if (!stickyJump) return;
-    const jumpH = stickyJump.offsetHeight || 0;
+    const jumpSlot = document.getElementById('detailModalJumpSlot');
+    const searchRoot = (jumpSlot && !jumpSlot.classList.contains('hidden') && jumpSlot.children.length > 0)
+      ? jumpSlot
+      : bodyEl;
     const bodyRect = bodyEl.getBoundingClientRect();
     if (bodyRect.height <= 0) return;
 
+    const probeY = bodyRect.top + 32;
+
     // A) 枠の長さ別モーダル（data-dur-jump-pill）
-    const durPills = Array.from(stickyJump.querySelectorAll('button[data-dur-jump-pill]'));
+    const durPills = Array.from(searchRoot.querySelectorAll('button[data-dur-jump-pill]'));
     if (durPills.length >= 2) {
       const durSecs = Array.from(bodyEl.querySelectorAll('[data-dur-group-bucket]'));
       if (!durSecs.length) return;
-      if (bodyEl.scrollTop <= 4) return;
       let activeLbl = durSecs[0].getAttribute('data-dur-group-bucket') || '';
-      const probeY = bodyRect.top + jumpH + 26;
-      durSecs.forEach(sec => {
-        if (sec.getBoundingClientRect().top <= probeY) {
-          activeLbl = sec.getAttribute('data-dur-group-bucket') || activeLbl;
-        }
-      });
+      if (bodyEl.scrollTop > 4) {
+        durSecs.forEach(sec => {
+          if (sec.getBoundingClientRect().top <= probeY) {
+            activeLbl = sec.getAttribute('data-dur-group-bucket') || activeLbl;
+          }
+        });
+      }
       if (activeLbl) {
         durPills.forEach(btn => {
           const bLbl = btn.getAttribute('data-dur-jump-pill') || '';
@@ -9523,18 +9649,18 @@ function clearAllSetlistTypeOptions() {
     }
 
     // B) 時間帯別・種別別等の一般グループモーダル（data-v295-jump-pill）
-    const grpPills = Array.from(stickyJump.querySelectorAll('[data-v295-jump-pill="1"]'));
+    const grpPills = Array.from(searchRoot.querySelectorAll('[data-v295-jump-pill="1"]'));
     if (grpPills.length >= 2) {
-      if (bodyEl.scrollTop <= 4) return;
-      const probeY = bodyRect.top + jumpH + 26;
-      let activeKey = '';
-      grpPills.forEach((btn, idx) => {
-        const key = btn.dataset.v295JumpKey || '';
-        const sec = findSectionTargetForJumpKey(bodyEl, key, idx);
-        if (sec && sec.getBoundingClientRect().top <= probeY) {
-          activeKey = key;
-        }
-      });
+      let activeKey = grpPills[0].dataset.v295JumpKey || '';
+      if (bodyEl.scrollTop > 4) {
+        grpPills.forEach((btn, idx) => {
+          const key = btn.dataset.v295JumpKey || '';
+          const sec = findSectionTargetForJumpKey(bodyEl, key, idx);
+          if (sec && sec.getBoundingClientRect().top <= probeY) {
+            activeKey = key;
+          }
+        });
+      }
       if (activeKey && _groupedModalFocusState.focusedKey !== activeKey) {
         _groupedModalFocusState.focusedKey = activeKey;
         grpPills.forEach(btn => {
@@ -9551,10 +9677,20 @@ function clearAllSetlistTypeOptions() {
     if (_compactingDetailModal || typeof document === 'undefined') return;
     const modalEl = document.getElementById('detailModal');
     const bodyEl = document.getElementById('detailModalBody');
+    const jumpSlot = document.getElementById('detailModalJumpSlot');
     if (!modalEl || !bodyEl) return;
 
     _compactingDetailModal = true;
     try {
+      const isFreshBodyDom = !bodyEl.querySelector('[data-v320-body-stamp]');
+      if (isFreshBodyDom) {
+        delete bodyEl.dataset.v320D3ThToneSynced;
+        if (jumpSlot) {
+          jumpSlot.innerHTML = '';
+          jumpSlot.classList.add('hidden');
+        }
+      }
+
       const firstTable = bodyEl.querySelector('table.detail-modal-table, .sec-table-wrap, table');
       const isListModal = Boolean(firstTable || bodyEl.querySelector('[data-dur-group-bucket], .modal-cat-sec-hdr'));
       modalEl.classList.toggle('is-compact-list-modal', isListModal);
@@ -9570,12 +9706,21 @@ function clearAllSetlistTypeOptions() {
       }
 
       if (!firstTable) {
-        bodyEl.classList.remove('has-sticky-jump-bar');
-        bodyEl.style.setProperty('--modal-sticky-thead-top', '0px');
+        if (jumpSlot) {
+          jumpSlot.innerHTML = '';
+          jumpSlot.classList.add('hidden');
+        }
+        if (isFreshBodyDom) {
+          const stamp = document.createElement('span');
+          stamp.setAttribute('data-v320-body-stamp', '1');
+          stamp.className = 'hidden';
+          stamp.hidden = true;
+          bodyEl.appendChild(stamp);
+        }
         return;
       }
 
-      // 1) テーブル直上エリアにあるソートボタン・ソートセレクトを非表示化（列見出しクリックでのソートはそのまま維持）
+      // 1) テーブル直上エリアにあるソートボタン・ソートセレクトを非表示化
       Array.from(bodyEl.querySelectorAll('button')).forEach(btn => {
         if (btn.closest('table, .sec-table-wrap, .modal-bottom-right-links, .modal-cat-sec-hdr')) return;
         const beforeTbl = Boolean(btn.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -9600,9 +9745,9 @@ function clearAllSetlistTypeOptions() {
         }
       });
 
-      // 2) 区分ジャンプピル行がある場合は先に .modal-sticky-jump-bar を確定させて内部の件数テキストを保護
-      let stickyJumpBar = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
-      if (!stickyJumpBar) {
+      // 2) 区分ジャンプバーを検出し、スクロール領域外の固定スロット（#detailModalJumpSlot）へ移動
+      let inBodyJumpBar = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
+      if (!inBodyJumpBar) {
         const jumpBtn = bodyEl.querySelector('[data-v295-jump-pill="1"]:not(.modal-hidden-ctrl), button[data-dur-jump-pill]:not(.modal-hidden-ctrl)');
         if (jumpBtn) {
           let bar = jumpBtn.parentElement;
@@ -9611,12 +9756,17 @@ function clearAllSetlistTypeOptions() {
           }
           if (bar && bar !== bodyEl && !bar.contains(firstTable)) {
             bar.classList.add('modal-sticky-jump-bar');
-            stickyJumpBar = bar;
+            inBodyJumpBar = bar;
           }
         }
       }
+      if (inBodyJumpBar && jumpSlot) {
+        jumpSlot.innerHTML = '';
+        jumpSlot.appendChild(inBodyJumpBar);
+        jumpSlot.classList.remove('hidden');
+      }
 
-      // 3) テーブル直上および各区分見出し右側の「本数・件数・回数」単独テキストを非表示化（ジャンプバー内は保護）
+      // 3) テーブル直上および各区分見出し右側の「本数・件数・回数」単独テキストを非表示化（ジャンプスロット内は保護）
       Array.from(bodyEl.querySelectorAll('span, div, p')).forEach(node => {
         if (node.classList.contains('modal-hidden-ctrl')) return;
         if (node.closest('table, .sec-table-wrap, button, a, .modal-bottom-right-links, .modal-sticky-jump-bar')) return;
@@ -9640,7 +9790,7 @@ function clearAllSetlistTypeOptions() {
         }
       });
 
-      // 5) モーダル内部の入れ子縦スクロール制限（max-h-*）を解除し、各一覧ごとに列見出しを固定
+      // 5) 入れ子縦スクロール制限（max-h-*）を解除し、全一覧テーブルの列見出しを固定
       Array.from(bodyEl.querySelectorAll('.sec-table-wrap, div')).forEach(w => {
         if (!w.querySelector || !w.querySelector('table')) return;
         if (w === bodyEl) return;
@@ -9650,6 +9800,14 @@ function clearAllSetlistTypeOptions() {
           w.style.overflowY = 'visible';
         }
       });
+
+      if (isFreshBodyDom) {
+        const stamp = document.createElement('span');
+        stamp.setAttribute('data-v320-body-stamp', '1');
+        stamp.className = 'hidden';
+        stamp.hidden = true;
+        bodyEl.appendChild(stamp);
+      }
 
       syncModalStickyOffsetsAndTableHeaders(bodyEl);
       requestAnimationFrame(() => {
@@ -9664,23 +9822,42 @@ function clearAllSetlistTypeOptions() {
   }
 
   window.__refreshGroupedModalJumpBadges = function () {
+    const bodyEl = document.getElementById('detailModalBody');
+    if (bodyEl) delete bodyEl.dataset.v320D3ThToneSynced;
     normalizeGroupedModalJumpBadges(false);
     compactifyDetailModalSpaceAndSticky();
   };
+
+  function runFullDetailModalDomSync(isFreshOpen = false) {
+    if (_normalizingGroupedJumpPills || _compactingDetailModal || _relocatingModalLinks) return;
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!bodyEl) return;
+    const isFreshBody = isFreshOpen || !bodyEl.querySelector('[data-v320-body-stamp]');
+    if (isFreshBody) {
+      const jumpSlot = document.getElementById('detailModalJumpSlot');
+      if (jumpSlot) {
+        jumpSlot.innerHTML = '';
+        jumpSlot.classList.add('hidden');
+      }
+      relocateDetailModalLinksToBottomRight();
+    }
+    normalizeGroupedModalJumpBadges(isFreshOpen);
+    compactifyDetailModalSpaceAndSticky();
+  }
 
   function ensureDetailModalJumpPillObserver() {
     if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
     const bodyEl = document.getElementById('detailModalBody');
     if (bodyEl && !bodyEl.__v295JumpPillObs) {
       const obs = new MutationObserver(() => {
-        if (_normalizingGroupedJumpPills || _compactingDetailModal) return;
-        normalizeGroupedModalJumpBadges(false);
-        compactifyDetailModalSpaceAndSticky();
+        if (_normalizingGroupedJumpPills || _compactingDetailModal || _relocatingModalLinks) return;
+        runFullDetailModalDomSync(false);
       });
       obs.observe(bodyEl, { childList: true, subtree: true });
       bodyEl.__v295JumpPillObs = obs;
 
       bodyEl.addEventListener('scroll', () => {
+        updateStuckTheadStatesAndJsFallback(bodyEl);
         syncActiveJumpUnderlineOnManualScroll(bodyEl);
       }, { passive: true });
 
@@ -9698,8 +9875,8 @@ function clearAllSetlistTypeOptions() {
     if (modalEl && !modalEl.__v298ModalOpenObs) {
       const mObs = new MutationObserver(() => {
         if (!modalEl.classList.contains('hidden')) {
-          normalizeGroupedModalJumpBadges(false);
-          compactifyDetailModalSpaceAndSticky();
+          if (bodyEl) delete bodyEl.dataset.v320D3ThToneSynced;
+          runFullDetailModalDomSync(false);
         }
       });
       mObs.observe(modalEl, { attributes: true, attributeFilter: ['class'] });
@@ -9742,9 +9919,13 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
+  let _relocatingModalLinks = false;
   function relocateDetailModalLinksToBottomRight() {
+    if (_relocatingModalLinks) return;
     const bodyEl = document.getElementById('detailModalBody');
     if (!bodyEl) return;
+    _relocatingModalLinks = true;
+    try {
 
     const modalTitleEl = document.getElementById('detailModalTitle');
     if (modalTitleEl && /詳細モーダル/.test(modalTitleEl.textContent || '')) {
@@ -10060,6 +10241,9 @@ function clearAllSetlistTypeOptions() {
       }
     });
     bodyEl.appendChild(footer);
+    } finally {
+      _relocatingModalLinks = false;
+    }
   }
 
   function attachModalAndMainLinkHooks() {
@@ -10120,10 +10304,8 @@ function clearAllSetlistTypeOptions() {
         _groupedModalFocusState = { modalTitle: String(arguments[0] || '').trim(), focusedKey: '' };
         const res = origOpen.apply(this, arguments);
         try {
-          relocateDetailModalLinksToBottomRight();
           ensureDetailModalJumpPillObserver();
-          normalizeGroupedModalJumpBadges(true);
-          compactifyDetailModalSpaceAndSticky();
+          runFullDetailModalDomSync(true);
         } catch (e) {}
         return res;
       };
