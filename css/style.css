@@ -5438,3 +5438,9 @@ html.dark #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-t
 #detailModalBody.has-sticky-jump-bar .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
   top: var(--modal-jump-bar-offset, 28px);
 }
+
+/* v313 公式 <number-flow> Web Component 表示制御（デザイン3かつハイドレーション完了時のみ有効化） */
+html:not([data-design="3"]) number-flow.d3-kpi-number-flow,
+html[data-design="3"]:not([data-nf-ready="1"]) number-flow.d3-kpi-number-flow {
+  display: none !important;
+}

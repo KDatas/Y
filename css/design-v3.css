@@ -39,6 +39,9 @@ html[data-design="3"] {
   --d3-hero-text-grad: linear-gradient(135deg, #0c0d45 0%, #6a4dd4 52%, #5395b8 100%);
   --d3-focus-ring: rgba(106, 77, 212, 0.38);
   --d3-display-font: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', sans-serif;
+  --d3-ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --d3-ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --d3-ease-bar: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html[data-design="3"].dark {
@@ -271,8 +274,10 @@ html[data-design="3"].dark #kpiSection {
 html[data-design="3"] #kpiSection > div {
   border-bottom: none !important;
   border-right: none !important;
-  padding-right: 0 !important;
-  padding-bottom: 1px !important;
+  border-radius: 14px;
+  padding: 6px 8px 5px !important;
+  margin: -6px -8px -5px;
+  transition: background-color 180ms var(--d3-ease-glide), box-shadow 180ms var(--d3-ease-glide);
 }
 
 html[data-design="3"] #kpiStreams,
@@ -348,11 +353,15 @@ html[data-design="3"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
   padding: 7.5px 12px !important;
 }
 html[data-design="3"] .nav-tab-on {
-  background-image: var(--d3-accent-grad) !important;
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: visible;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
   color: #ffffff !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    0 4px 14px -3px rgba(118, 82, 208, 0.34);
 }
 html[data-design="3"] .nav-tab-on .nav-tab-icon {
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
@@ -464,13 +473,16 @@ html[data-design="3"] .seg-wrap-sm {
 }
 html[data-design="3"] .seg-btn-on,
 html[data-design="3"] .seg-sm-on {
-  background-color: var(--d3-bg-surface-strong) !important;
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: visible;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
   color: var(--d3-accent-main) !important;
   border-radius: 9999px !important;
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 2px 8px rgba(88, 56, 168, 0.16),
-    0 0 0 1px var(--d3-border) !important;
 }
 html[data-design="3"] .seg-btn-off,
 html[data-design="3"] .seg-sm-off {
@@ -1717,20 +1729,10 @@ html[data-design="3"] :is(.seg-wrap, .seg-wrap-sm) {
   -webkit-backdrop-filter: blur(16px) saturate(170%);
 }
 html[data-design="3"]:not(.dark) :is(.seg-btn-on, .seg-sm-on) {
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(232, 238, 253, 0.84) 100%) !important;
   color: #3f2b96 !important;
-  box-shadow:
-    inset 0 1.5px 0.5px #ffffff,
-    0 3px 10px -2px rgba(62, 91, 163, 0.20),
-    0 0 0 1px rgba(149, 128, 212, 0.24) !important;
 }
 html[data-design="3"].dark :is(.seg-btn-on, .seg-sm-on) {
-  background-image: linear-gradient(135deg, rgba(106, 77, 212, 0.56) 0%, rgba(62, 91, 163, 0.52) 55%, rgba(117, 203, 209, 0.42) 100%) !important;
   color: #ffffff !important;
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
-    0 4px 12px -2px rgba(0, 2, 28, 0.55),
-    0 0 0 1px rgba(218, 232, 251, 0.22) !important;
 }
 
 /* Light モードでも内部のベタ白（.bg-white / .bg-purple-50 / .bg-slate-50）を半透明すりガラスへ変換し背面グラデーションを透過 */
@@ -1799,4 +1801,185 @@ html[data-design="3"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .de
   background-color: var(--d3-bg-surface-strong) !important;
   backdrop-filter: blur(18px) saturate(175%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(175%) !important;
+}
+
+/* 15. デザイン3：NumberFlow 公式 Web Component・Liquid Glass 小パーツ精緻化・共有ピル滑走・Bézier Easing 統一 (v313) */
+
+/* 15-A. 公式 <number-flow> Web Component (jsDelivr CDN) スタイリング */
+html[data-design="3"][data-nf-ready="1"] :is(#kpiStreams, #kpiHours, #kpiSinging, #kpiEvents, #kpiFullVideos, #kpiShortVideos) {
+  display: none !important;
+}
+html[data-design="3"][data-nf-ready="1"] number-flow.d3-kpi-number-flow {
+  display: inline-block !important;
+  font-family: var(--d3-display-font) !important;
+  font-size: 1.6rem !important;
+  font-weight: 800 !important;
+  font-style: normal !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.03em !important;
+  font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" 1 !important;
+  color: var(--d3-text-primary) !important;
+  --number-flow-mask-height: 0.14em;
+  --number-flow-mask-width: 0.22em;
+  vertical-align: baseline;
+}
+
+/* 15-B. タブバー ＆ セグメントスイッチの Liquid Glass カプセル共有レイアウト滑走（Motion / Animate UI 参照） */
+html[data-design="3"] :is(#mainTabNav .nav-tabs-bar, #wrSumSheetTabsWrap) {
+  position: relative;
+  isolation: isolate;
+}
+html[data-design="3"] :is(.nav-tab-off, .seg-btn-off, .seg-sm-off) {
+  position: relative;
+  z-index: 2;
+  transition:
+    color 150ms var(--d3-ease-press),
+    background-color 150ms var(--d3-ease-press),
+    transform 120ms var(--d3-ease-press) !important;
+}
+html[data-design="3"] .nav-tab-on::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: var(--d3-accent-grad);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.44),
+    inset 0 -1px 1px rgba(117, 203, 209, 0.26),
+    0 5px 16px -3px rgba(106, 77, 212, 0.36);
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+html[data-design="3"]:not(.dark) :is(.seg-btn-on, .seg-sm-on)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(232, 238, 253, 0.86) 100%);
+  box-shadow:
+    inset 0 1.5px 0.5px #ffffff,
+    inset 0 -1px 1px rgba(117, 203, 209, 0.22),
+    0 3px 10px -2px rgba(62, 91, 163, 0.20),
+    0 0 0 1px rgba(149, 128, 212, 0.24);
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+html[data-design="3"].dark :is(.seg-btn-on, .seg-sm-on)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: linear-gradient(135deg, rgba(106, 77, 212, 0.62) 0%, rgba(62, 91, 163, 0.56) 54%, rgba(117, 203, 209, 0.46) 100%);
+  box-shadow:
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 1px rgba(117, 203, 209, 0.22),
+    0 4px 12px -2px rgba(0, 2, 28, 0.58),
+    0 0 0 1px rgba(218, 232, 251, 0.24);
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+html[data-design="3"] :is(.nav-tab-on, .seg-btn-on, .seg-sm-on).d1-pill-sliding::before {
+  animation: d1PillGlideIn 220ms var(--d3-ease-glide) both;
+}
+
+/* 15-C. 小パーツの二重屈折スペキュラリム ＆ 控えめな押下弾性フィードバック（Liquid Glass React + Bézier Easing） */
+html[data-design="3"] :is(.hdr-ctrl-btn, .ui-df-trigger-btn, .wr-quiet-opt-btn:not(.is-on), .wr-sec-action-btn, .fair-cmp-btn-off, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn, #autoCalFsToolsBtn, #autoCalFullscreenBtn) {
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0.5px var(--d3-specular-top),
+    inset 0 -1px 1px var(--d3-specular-bottom),
+    0 4px 12px -4px rgba(62, 91, 163, 0.12) !important;
+  transition:
+    transform 120ms var(--d3-ease-press),
+    background-color 165ms var(--d3-ease-press),
+    border-color 165ms var(--d3-ease-press),
+    box-shadow 180ms var(--d3-ease-glide),
+    color 150ms var(--d3-ease-press) !important;
+}
+html[data-design="3"] :is(.hdr-ctrl-btn, .hdr-primary-btn, .ui-df-trigger-btn, .wr-quiet-opt-btn, .wr-sec-action-btn, .fair-cmp-btn-off, .fair-cmp-btn-on, .imp-result-btn, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #autoCalFsToolsBtn, #autoCalFullscreenBtn):active:not(:disabled) {
+  transform: scale(0.978) !important;
+}
+
+/* KPI 各セルの繊細なホバー光沢（レイアウトずれゼロ） */
+html[data-design="3"] #kpiSection > div:hover {
+  background-color: var(--d3-bg-hover);
+  box-shadow: inset 0 1px 0 var(--d3-specular-top);
+}
+
+/* 15-D. ドロップダウン開閉時のシェブロン（▾ / SVG）180度スムーズ回転 */
+html[data-design="3"] #yearFilterBtn > svg:last-child,
+html[data-design="3"] #uiDesignFuncChevron,
+html[data-design="3"] :is(#evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #calExpMonthPickerBtn, #calExpDisplayOptsBtn) > span:last-child {
+  display: inline-block;
+  transition: transform 200ms var(--d3-ease-glide);
+}
+html[data-design="3"] #yearFilterBtn[data-dd-open="1"] > svg:last-child,
+html[data-design="3"] #uiDesignFuncBtn.is-open #uiDesignFuncChevron,
+html[data-design="3"] :is(#evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #calExpMonthPickerBtn, #calExpDisplayOptsBtn)[data-dd-open="1"] > span:last-child {
+  transform: rotate(180deg);
+}
+
+/* 15-E. 進捗・ランキング・投稿ペース比率バーの「すりガラス溝トラック」＆ 滑らかな伸長（Magic UI 参照） */
+html[data-design="3"] :is(.ui-rank-track, #musicPaceSummaryWrap .h-2, #musicPaceSummaryWrap .h-2\.5) {
+  background-color: var(--d3-bg-track) !important;
+  border-radius: 9999px !important;
+  box-shadow:
+    inset 0 1px 2px rgba(12, 13, 69, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.42) !important;
+  overflow: hidden;
+}
+html[data-design="3"].dark :is(.ui-rank-track, #musicPaceSummaryWrap .h-2, #musicPaceSummaryWrap .h-2\.5) {
+  box-shadow:
+    inset 0 1px 2px rgba(0, 2, 20, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html[data-design="3"] :is(.ui-rank-fill, #musicPaceSummaryWrap .h-2 > div, #musicPaceSummaryWrap .h-2\.5 > div) {
+  transition: width 320ms var(--d3-ease-bar);
+}
+
+/* 15-F. コピー完了インラインフィードバック（✓ コピー済）の Pearl Aqua × Liquid Glass カプセル */
+html[data-design="3"]:not(.dark) button.d1-copy-done-active {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  background-image: linear-gradient(135deg, rgba(218, 248, 250, 0.92) 0%, rgba(186, 238, 244, 0.86) 100%) !important;
+  background-color: transparent !important;
+  border-color: rgba(117, 203, 209, 0.72) !important;
+  color: #0e5869 !important;
+  box-shadow:
+    inset 0 1px 0.5px #ffffff,
+    0 4px 12px -3px rgba(62, 138, 163, 0.25) !important;
+}
+html[data-design="3"].dark button.d1-copy-done-active {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  background-image: linear-gradient(135deg, rgba(36, 114, 132, 0.58) 0%, rgba(62, 91, 163, 0.54) 100%) !important;
+  background-color: transparent !important;
+  border-color: rgba(117, 203, 209, 0.52) !important;
+  color: #cffafe !important;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.30),
+    0 4px 14px -3px rgba(0, 2, 24, 0.60) !important;
+}
+html[data-design="3"] button.d1-copy-done-active.is-solid-copy-btn {
+  background-image: linear-gradient(135deg, #2b8a9e 0%, #5271c4 100%) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+html[data-design="3"] .d1-copy-check-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  animation: d1CopyCheckPop 165ms var(--d3-ease-bar) both;
 }

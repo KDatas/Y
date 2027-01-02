@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270102203410" />
+  <meta name="app-build-version" content="20270102205144" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270102203410';
+    window.__APP_BUILD_VERSION__ = '20270102205144';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -138,10 +138,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Allura&family=DM+Sans:opsz,wght@9..40,400..700&family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Parisienne&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270102203410" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270102203410" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270102203410" />
-  <link rel="stylesheet" href="./css/design-v4.css?v=20270102203410" />
+  <link rel="stylesheet" href="./css/style.css?v=20270102205144" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270102205144" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270102205144" />
+  <link rel="stylesheet" href="./css/design-v4.css?v=20270102205144" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm" />
+  <script type="module">
+    (async function () {
+      try {
+        const nfMod = await import('https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm');
+        if (typeof customElements !== 'undefined' && !customElements.get('number-flow')) {
+          const Ctor = nfMod && (nfMod.default || nfMod.NumberFlowElement || nfMod.NumberFlow);
+          if (Ctor && typeof Ctor.define === 'function') Ctor.define();
+          else if (typeof Ctor === 'function') customElements.define('number-flow', Ctor);
+        }
+        if (typeof customElements !== 'undefined' && customElements.get('number-flow')) {
+          document.documentElement.setAttribute('data-nf-defined', '1');
+          window.__NumberFlowModule = nfMod;
+          window.dispatchEvent(new CustomEvent('yukimi:number-flow-ready'));
+        }
+      } catch (_err) {}
+    })();
+  </script>
 </head>
 <body class="min-h-screen antialiased pb-2.5">
   <!-- デザイン3専用：Liquid Glass 光学屈折SVGフィルタ定義（レイアウト面積ゼロ） -->
@@ -218,6 +236,7 @@
         <div class="kpi-item-label text-[11px] font-semibold text-purple-600">配信回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiStreams" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+          <number-flow id="nf-kpiStreams" data-nf-for="kpiStreams" class="d3-kpi-number-flow" aria-hidden="true"></number-flow>
           <span class="kpi-item-unit text-[11px] font-medium text-slate-500">回</span>
         </div>
         <div id="kpiStreamsSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0回</div>
@@ -227,6 +246,7 @@
         <div class="kpi-item-label text-[11px] font-semibold text-indigo-600">総配信時間</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiHours" class="text-xl sm:text-2xl font-bold text-slate-900">0.0</span>
+          <number-flow id="nf-kpiHours" data-nf-for="kpiHours" class="d3-kpi-number-flow" aria-hidden="true"></number-flow>
           <span class="kpi-item-unit text-[11px] font-medium text-slate-500">時間</span>
         </div>
         <div id="kpiHoursSub" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">月平均 0.0h</div>
@@ -236,6 +256,7 @@
         <div class="kpi-item-label text-[11px] font-semibold text-amber-600">歌枠回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiSinging" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+          <number-flow id="nf-kpiSinging" data-nf-for="kpiSinging" class="d3-kpi-number-flow" aria-hidden="true"></number-flow>
           <span class="kpi-item-unit text-[11px] font-medium text-slate-500">回</span>
         </div>
         <div id="kpiSingingSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0回</div>
@@ -245,6 +266,7 @@
         <div class="kpi-item-label text-[11px] font-semibold text-rose-600">イベント</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiEvents" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+          <number-flow id="nf-kpiEvents" data-nf-for="kpiEvents" class="d3-kpi-number-flow" aria-hidden="true"></number-flow>
           <span class="kpi-item-unit text-[11px] font-medium text-slate-500">回</span>
         </div>
         <div id="kpiEventsBreakdown" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">内訳：-</div>
@@ -254,6 +276,7 @@
         <div class="kpi-item-label text-[11px] font-semibold text-violet-600">Full動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiFullVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+          <number-flow id="nf-kpiFullVideos" data-nf-for="kpiFullVideos" class="d3-kpi-number-flow" aria-hidden="true"></number-flow>
           <span class="kpi-item-unit text-[11px] font-medium text-slate-500">本</span>
         </div>
         <div id="kpiFullSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
@@ -263,6 +286,7 @@
         <div class="kpi-item-label text-[11px] font-semibold text-blue-600">Short動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiShortVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+          <number-flow id="nf-kpiShortVideos" data-nf-for="kpiShortVideos" class="d3-kpi-number-flow" aria-hidden="true"></number-flow>
           <span class="kpi-item-unit text-[11px] font-medium text-slate-500">本</span>
         </div>
         <div id="kpiShortSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
@@ -2348,36 +2372,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270102203410"></script>
-  <script src="./js/charts.js?v=20270102203410"></script>
-  <script src="./js/sample-data.js?v=20270102203410"></script>
-  <script src="./js/store.js?v=20270102203410"></script>
-  <script src="./js/parser.js?v=20270102203410"></script>
-  <script src="./js/core.js?v=20270102203410"></script>
-  <script src="./js/tabs/overview.js?v=20270102203410"></script>
-  <script src="./js/tabs/event.js?v=20270102203410"></script>
-  <script src="./js/tabs/music.js?v=20270102203410"></script>
-  <script src="./js/tabs/streaming.js?v=20270102203410"></script>
-  <script src="./js/tabs/singing.js?v=20270102203410"></script>
-  <script src="./js/tabs/release.js?v=20270102203410"></script>
-  <script src="./js/tabs/youtube.js?v=20270102203410"></script>
-  <script src="./js/tabs/archive.js?v=20270102203410"></script>
-  <script src="./js/modals.js?v=20270102203410"></script>
-  <script src="./js/tabs/calendar.js?v=20270102203410"></script>
-  <script src="./js/tabs/explorer.js?v=20270102203410"></script>
-  <script src="./js/wrapped.js?v=20270102203410"></script>
-  <script src="./js/wrapped-workload.js?v=20270102203410"></script>
-  <script src="./js/cal-export.js?v=20270102203410"></script>
-  <script src="./js/cal-export-highlight.js?v=20270102203410"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270102203410"></script>
-  <script src="./js/main.js?v=20270102203410"></script>
-  <script src="./js/stream-series.js?v=20270102203410"></script>
-  <script src="./js/quick-search.js?v=20270102203410"></script>
-  <script src="./js/archive-insights.js?v=20270102203410"></script>
-  <script src="./js/variant-fixer.js?v=20270102203410"></script>
-  <script src="./js/create-entry.js?v=20270102203410"></script>
-  <script src="./js/url-autofill.js?v=20270102203410"></script>
-  <script src="./js/router.js?v=20270102203410"></script>
+  <script src="./js/config.js?v=20270102205144"></script>
+  <script src="./js/charts.js?v=20270102205144"></script>
+  <script src="./js/sample-data.js?v=20270102205144"></script>
+  <script src="./js/store.js?v=20270102205144"></script>
+  <script src="./js/parser.js?v=20270102205144"></script>
+  <script src="./js/core.js?v=20270102205144"></script>
+  <script src="./js/tabs/overview.js?v=20270102205144"></script>
+  <script src="./js/tabs/event.js?v=20270102205144"></script>
+  <script src="./js/tabs/music.js?v=20270102205144"></script>
+  <script src="./js/tabs/streaming.js?v=20270102205144"></script>
+  <script src="./js/tabs/singing.js?v=20270102205144"></script>
+  <script src="./js/tabs/release.js?v=20270102205144"></script>
+  <script src="./js/tabs/youtube.js?v=20270102205144"></script>
+  <script src="./js/tabs/archive.js?v=20270102205144"></script>
+  <script src="./js/modals.js?v=20270102205144"></script>
+  <script src="./js/tabs/calendar.js?v=20270102205144"></script>
+  <script src="./js/tabs/explorer.js?v=20270102205144"></script>
+  <script src="./js/wrapped.js?v=20270102205144"></script>
+  <script src="./js/wrapped-workload.js?v=20270102205144"></script>
+  <script src="./js/cal-export.js?v=20270102205144"></script>
+  <script src="./js/cal-export-highlight.js?v=20270102205144"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270102205144"></script>
+  <script src="./js/main.js?v=20270102205144"></script>
+  <script src="./js/stream-series.js?v=20270102205144"></script>
+  <script src="./js/quick-search.js?v=20270102205144"></script>
+  <script src="./js/archive-insights.js?v=20270102205144"></script>
+  <script src="./js/variant-fixer.js?v=20270102205144"></script>
+  <script src="./js/create-entry.js?v=20270102205144"></script>
+  <script src="./js/url-autofill.js?v=20270102205144"></script>
+  <script src="./js/router.js?v=20270102205144"></script>
   <script>
     (function () {
       try {
