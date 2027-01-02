@@ -42,6 +42,20 @@ html[data-design="3"] {
   --d3-ease-press: cubic-bezier(0.2, 0, 0, 1);
   --d3-ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --d3-ease-bar: cubic-bezier(0.16, 1, 0.3, 1);
+  --d3-geo-line: rgba(106, 77, 212, 0.17);
+  --d3-geo-line-strong: rgba(106, 77, 212, 0.30);
+  --d3-geo-star: #6a4dd4;
+  --d3-lg-float-bg: rgba(255, 255, 255, 0.34);
+  --d3-lg-modal-bg: rgba(255, 255, 255, 0.56);
+  --d3-lg-popover-bg: rgba(255, 255, 255, 0.52);
+  --d3-lg-rim-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.68),
+    inset -1px -1.5px 2.5px rgba(117, 203, 209, 0.38),
+    inset 0 0 22px rgba(255, 255, 255, 0.24),
+    0 22px 52px -14px rgba(46, 53, 110, 0.26),
+    0 4px 14px -4px rgba(106, 77, 212, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.62);
 }
 
 html[data-design="3"].dark {
@@ -73,6 +87,20 @@ html[data-design="3"].dark {
   --d3-accent-grad-hover: linear-gradient(135deg, #7b5ee2 0%, #9b7ae8 50%, #75cbd1 100%);
   --d3-hero-text-grad: linear-gradient(135deg, #ffffff 0%, #dae8fb 46%, #a4a7e3 78%, #75cbd1 100%);
   --d3-focus-ring: rgba(164, 167, 227, 0.48);
+  --d3-geo-line: rgba(164, 167, 227, 0.19);
+  --d3-geo-line-strong: rgba(117, 203, 209, 0.34);
+  --d3-geo-star: #75cbd1;
+  --d3-lg-float-bg: rgba(16, 19, 64, 0.42);
+  --d3-lg-modal-bg: rgba(14, 17, 56, 0.60);
+  --d3-lg-popover-bg: rgba(16, 19, 62, 0.56);
+  --d3-lg-rim-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.36),
+    inset 1.2px 0 1px rgba(218, 232, 251, 0.20),
+    inset -1px -1.5px 2.5px rgba(117, 203, 209, 0.28),
+    inset 0 0 24px rgba(106, 77, 212, 0.16),
+    0 26px 60px -14px rgba(0, 2, 20, 0.78),
+    0 6px 18px -4px rgba(106, 77, 212, 0.28),
+    0 0 0 1px rgba(218, 232, 251, 0.22);
 }
 
 /* 1. 多点メッシュグラデーション背景 ＆ 微細フロストグレイン質感（Light / Dark 両対応 Liquid Glass 背面光源） */
@@ -164,24 +192,8 @@ html[data-design="3"] #reportTitle::before {
   display: none !important;
 }
 html[data-design="3"] #reportTitle::after {
-  content: 'ARCHIVE & STUDIO';
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: var(--d3-text-muted);
-  -webkit-text-fill-color: var(--d3-text-muted);
-  background-color: var(--d3-bg-dock);
-  border: 1px solid var(--d3-border);
-  box-shadow: inset 0 1px 0 var(--d3-specular-top);
-  border-radius: 9999px;
-  padding: 3.5px 9px;
-  line-height: 1;
-}
-@media (max-width: 639px) {
-  html[data-design="3"] #reportTitle::after {
-    display: none;
-  }
+  display: none !important;
+  content: none !important;
 }
 
 html[data-design="3"] .hdr-ctrl-btn {
@@ -244,40 +256,42 @@ html[data-design="3"] .design-mode-btn.is-active {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 3px 10px -2px rgba(147, 51, 234, 0.40) !important;
 }
 
-/* 3. 均等6列グラスBento KPIストリップ（全6指標を同列・同サイズで整然と表示） */
+/* 3. オープン・ジオメトリック KPIストリップ（外枠囲いを廃止し、1px幾何学ライン＋✦スターノードで端正に区切る） */
 html[data-design="3"] #kpiSection {
-  margin-top: 8px !important;
-  padding: 15px 22px 14px !important;
-  border-radius: 22px;
-  background-color: var(--d3-bg-surface) !important;
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  border: 1px solid var(--d3-border) !important;
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 16px 38px -18px rgba(88, 56, 168, 0.16);
+  position: relative;
+  margin-top: 4px !important;
+  padding: 8px 2px 16px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
   align-items: start;
 }
 html[data-design="3"].dark #kpiSection {
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 20px 44px -18px rgba(0, 0, 0, 0.62);
+  box-shadow: none !important;
 }
 
 @media (min-width: 1024px) {
   html[data-design="3"] #kpiSection {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-    gap: 18px !important;
+    gap: 20px !important;
   }
 }
 
 html[data-design="3"] #kpiSection > div {
+  position: relative;
   border-bottom: none !important;
   border-right: none !important;
-  border-radius: 14px;
-  padding: 6px 8px 5px !important;
-  margin: -6px -8px -5px;
-  transition: background-color 180ms var(--d3-ease-glide), box-shadow 180ms var(--d3-ease-glide);
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 html[data-design="3"] #kpiStreams,
@@ -402,33 +416,36 @@ html[data-design="3"] .ui-df-popover {
   border-color: var(--d3-border-strong) !important;
 }
 
-/* 5. iPhone Liquid Glass メインウィジェットパネル ＆ インナー屈折グラスカード */
+/* 5. オープン・エディトリアルキャンバス（過剰な外枠カード囲いを全撤廃し、幾何学ヘアラインと✦ノードで空間構成） */
 html[data-design="3"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
   position: relative;
-  background-color: var(--d3-bg-surface) !important;
-  background-image: var(--d3-glass-sheen) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  border: 1px solid var(--d3-border) !important;
-  border-radius: 26px;
-  box-shadow: var(--d3-glass-shadow);
-  padding: 20px 22px 18px;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 0 0 !important;
 }
 @media (max-width: 639px) {
   html[data-design="3"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
-    border-radius: 22px;
-    padding: 15px 14px 14px;
+    border-radius: 0 !important;
+    padding: 4px 0 0 !important;
   }
 }
 
 html[data-design="3"] main .sec-divider-t {
-  border-top: 1px solid var(--d3-border) !important;
+  position: relative;
+  border-top: 1px solid var(--d3-geo-line) !important;
 }
 html[data-design="3"] main .sec-divider-b {
-  border-bottom: 1px solid var(--d3-border) !important;
+  position: relative;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
 }
 html[data-design="3"] main .sec-divider-r {
-  border-right-color: var(--d3-border) !important;
+  border-right-color: var(--d3-geo-line) !important;
 }
 
 html[data-design="3"] #ovSubPane-monthly > .grid:nth-child(even),
@@ -438,18 +455,18 @@ html[data-design="3"] #tab-event > #eventTrendSummaryWrap,
 html[data-design="3"] #tab-music > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #tab-singing > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #cmpStatsBar {
-  background-color: var(--d3-bg-band);
-  background-image: var(--d3-glass-sheen);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1px solid var(--d3-border) !important;
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 12px 28px -18px rgba(62, 91, 163, 0.16);
-  border-radius: 20px;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-top: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
   margin-left: 0;
   margin-right: 0;
-  padding: 16px 16px !important;
+  padding: 18px 0 0 !important;
 }
 
 /* 6. カプセルセグメント ＆ スタジオ額装ギャラリーカード (shotreel.app × motionin.design) */
@@ -553,15 +570,17 @@ html[data-design="3"] .mv-gallery-card > div:first-child button:not(.modal-thumb
 }
 
 html[data-design="3"] .sec-table-wrap {
-  background-color: var(--d3-bg-surface) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-radius: 18px !important;
-  border: 1px solid var(--d3-border) !important;
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 12px 32px -16px rgba(88, 56, 168, 0.14);
-  overflow: hidden !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-top: 1px solid var(--d3-geo-line) !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
+  overflow: visible !important;
 }
 html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit,
 html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit > div {
@@ -1684,13 +1703,7 @@ html[data-design="3"] body > footer {
   z-index: 1;
 }
 
-/* KPIストリップ・フローティングタブドック・テーブル枠に Liquid Glass の二重屈折リム（上端白スペキュラ＋下端アクア屈折光）を付与 */
-html[data-design="3"] main > #kpiSection {
-  background-image: var(--d3-glass-sheen) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  box-shadow: var(--d3-glass-shadow) !important;
-}
+/* フローティングタブドック・モーダル・ポップオーバー専用 Liquid Glass 二重屈折リム */
 
 html[data-design="3"][data-nav-layout^="float"] main > #mainTabNav {
   background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(218, 232, 251, 0.44) 50%, rgba(242, 210, 255, 0.46) 100%) !important;
@@ -1713,14 +1726,15 @@ html[data-design="3"].dark[data-nav-layout^="float"] main > #mainTabNav {
 }
 
 html[data-design="3"][data-nav-layout="bar"] main > #mainTabNav {
-  padding: 6px 10px !important;
-  border-radius: 9999px;
-  border: 1px solid var(--d3-border) !important;
-  background-color: var(--d3-bg-dock) !important;
-  background-image: var(--d3-glass-sheen) !important;
-  backdrop-filter: blur(26px) saturate(185%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(185%) !important;
-  box-shadow: var(--d3-glass-shadow) !important;
+  padding: 4px 2px 10px !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  background: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 
 /* セグメントスイッチの選択ピルも Liquid Glass 屈折カプセル化 */
@@ -1735,15 +1749,18 @@ html[data-design="3"].dark :is(.seg-btn-on, .seg-sm-on) {
   color: #ffffff !important;
 }
 
-/* Light モードでも内部のベタ白（.bg-white / .bg-purple-50 / .bg-slate-50）を半透明すりガラスへ変換し背面グラデーションを透過 */
-html[data-design="3"]:not(.dark) :is(main, footer) :is(.bg-white, .bg-white\/80, .bg-white\/95) {
-  background-color: rgba(255, 255, 255, 0.52) !important;
+/* メイン領域内の不要な白背景ボックス・カード枠線を透過・フレームレス化（フローティングメニュー類は除く） */
+html[data-design="3"] main :is(#streamSummaryCards, #setlistSummaryCardWrap, #musicPaceSummaryWrap, #eventTrendSummaryWrap, #archiveRecordDuelWrap, #expDirectoryPane, #expDetailPane) :is(.bg-white, .bg-white\/80, .bg-white\/95, .bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/60, .bg-purple-50\/70) {
+  background-color: transparent !important;
+  box-shadow: none !important;
 }
-html[data-design="3"]:not(.dark) :is(main, footer) :is(.bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-slate-100, .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/60, .bg-purple-50\/70, .bg-indigo-50, .bg-violet-50, .bg-pink-50, .bg-fuchsia-50) {
-  background-color: rgba(255, 255, 255, 0.38) !important;
-}
-html[data-design="3"]:not(.dark) :is(main, footer) :is(.border-purple-100, .border-purple-200, .border-purple-200\/70, .border-purple-200\/80, .border-slate-100, .border-slate-200) {
-  border-color: rgba(255, 255, 255, 0.62) !important;
+html[data-design="3"] main :is(#streamSummaryCards, #setlistSummaryCardWrap, #musicPaceSummaryWrap, #eventTrendSummaryWrap, #archiveRecordDuelWrap) :is(.border, .border-purple-100, .border-purple-200, .border-slate-100, .border-slate-200) {
+  border-top-color: transparent !important;
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+  border-bottom-color: var(--d3-geo-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* カレンダーセル＆ヒートマップのすりガラス透過度・内縁スペキュラを最適化 */
@@ -1908,12 +1925,6 @@ html[data-design="3"] :is(.hdr-ctrl-btn, .hdr-primary-btn, .ui-df-trigger-btn, .
   transform: scale(0.978) !important;
 }
 
-/* KPI 各セルの繊細なホバー光沢（レイアウトずれゼロ） */
-html[data-design="3"] #kpiSection > div:hover {
-  background-color: var(--d3-bg-hover);
-  box-shadow: inset 0 1px 0 var(--d3-specular-top);
-}
-
 /* 15-D. ドロップダウン開閉時のシェブロン（▾ / SVG）180度スムーズ回転 */
 html[data-design="3"] #yearFilterBtn > svg:last-child,
 html[data-design="3"] #uiDesignFuncChevron,
@@ -1982,4 +1993,235 @@ html[data-design="3"] .d1-copy-check-svg {
   height: 12px;
   flex-shrink: 0;
   animation: d1CopyCheckPop 165ms var(--d3-ease-bar) both;
+}
+
+/* =========================================================================
+   16. デザイン3 v315：脱ボックス（フレームレス空間） × ✦幾何学ベクター装飾 ×
+       モーダル＆フロート専用 Liquid Glass (rdev/liquid-glass-react 光学屈折)
+   ========================================================================= */
+
+/* 16-A. 背面ジオメトリック・コンステレーション＆オービタルワイヤーフレーム層（HYPERION × SANITY studio 参照） */
+html[data-design="3"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201440%20900%27%20fill%3D%27none%27%3E%3Cg%20stroke%3D%27%236a4dd4%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%270.9%27%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27175%27%20ry%3D%2756%27%20transform%3D%27rotate%28-16%201270%20150%29%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27108%27%20ry%3D%27108%27%20stroke-dasharray%3D%273%204%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27108%27%20ry%3D%2742%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%2746%27%20ry%3D%27108%27%2F%3E%3Cline%20x1%3D%271075%27%20y1%3D%27150%27%20x2%3D%271425%27%20y2%3D%27150%27%20stroke-opacity%3D%270.165%27%2F%3E%3Cline%20x1%3D%271270%27%20y1%3D%2718%27%20x2%3D%271270%27%20y2%3D%27282%27%20stroke-opacity%3D%270.165%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%235395b8%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%270.85%27%3E%3Cline%20x1%3D%2776%27%20y1%3D%270%27%20x2%3D%2776%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%270%27%20y1%3D%27218%27%20x2%3D%27280%27%20y2%3D%27218%27%2F%3E%3Cline%20x1%3D%2776%27%20y1%3D%27680%27%20x2%3D%27390%27%20y2%3D%27680%27%2F%3E%3Cline%20x1%3D%27224%27%20y1%3D%27545%27%20x2%3D%27224%27%20y2%3D%27865%27%2F%3E%3Cline%20x1%3D%271364%27%20y1%3D%27520%27%20x2%3D%271364%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%271160%27%20y1%3D%27742%27%20x2%3D%271440%27%20y2%3D%27742%27%2F%3E%3Ccircle%20cx%3D%27224%27%20cy%3D%27680%27%20r%3D%2744%27%20stroke-dasharray%3D%272.5%203.5%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%236a4dd4%27%20fill-opacity%3D%270.34%27%3E%3Cpath%20d%3D%27M76%20207%20C76%20215.2%2078.8%20218%2087%20218%20C78.8%20218%2076%20220.8%2076%20229%20C76%20220.8%2073.2%20218%2065%20218%20C73.2%20218%2076%20215.2%2076%20207%20Z%27%2F%3E%3Cpath%20d%3D%27M224%20666%20C224%20676.5%20227.5%20680%20238%20680%20C227.5%20680%20224%20683.5%20224%20694%20C224%20683.5%20220.5%20680%20210%20680%20C220.5%20680%20224%20676.5%20224%20666%20Z%27%2F%3E%3Cpath%20d%3D%27M76%20672%20C76%20678%2078%20680%2084%20680%20C78%20680%2076%20682%2076%20688%20C76%20682%2074%20680%2068%20680%20C74%20680%2076%20678%2076%20672%20Z%27%2F%3E%3Cpath%20d%3D%27M1112%2079%20C1112%2088.8%201115.2%2092%201125%2092%20C1115.2%2092%201112%2095.2%201112%20105%20C1112%2095.2%201108.8%2092%201099%2092%20C1108.8%2092%201112%2088.8%201112%2079%20Z%27%2F%3E%3Cpath%20d%3D%27M1131%2069%20C1131%2074.2%201132.8%2076%201138%2076%20C1132.8%2076%201131%2077.8%201131%2083%20C1131%2077.8%201129.2%2076%201124%2076%20C1129.2%2076%201131%2074.2%201131%2069%20Z%27%2F%3E%3Cpath%20d%3D%27M1364%20731%20C1364%20739.2%201366.8%20742%201375%20742%20C1366.8%20742%201364%20744.8%201364%20753%20C1364%20744.8%201361.2%20742%201353%20742%20C1361.2%20742%201364%20739.2%201364%20731%20Z%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%236a4dd4%27%20stroke-opacity%3D%270.253%27%20stroke-width%3D%271%27%3E%3Cpath%20d%3D%27M385%20675%20v10%20M380%20680%20h10%27%2F%3E%3Cpath%20d%3D%27M219%20545%20h10%20M224%20540%20v10%27%2F%3E%3Cpath%20d%3D%27M1155%20742%20h10%20M1160%20737%20v10%27%2F%3E%3Cpath%20d%3D%27M1388%2052%20v-12%20h12%20M40%20848%20v12%20h12%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%236a4dd4%27%20fill-opacity%3D%270.275%27%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+html[data-design="3"].dark body::after {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201440%20900%27%20fill%3D%27none%27%3E%3Cg%20stroke%3D%27%23a4a7e3%27%20stroke-opacity%3D%270.2%27%20stroke-width%3D%270.9%27%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27175%27%20ry%3D%2756%27%20transform%3D%27rotate%28-16%201270%20150%29%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27108%27%20ry%3D%27108%27%20stroke-dasharray%3D%273%204%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27108%27%20ry%3D%2742%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%2746%27%20ry%3D%27108%27%2F%3E%3Cline%20x1%3D%271075%27%20y1%3D%27150%27%20x2%3D%271425%27%20y2%3D%27150%27%20stroke-opacity%3D%270.150%27%2F%3E%3Cline%20x1%3D%271270%27%20y1%3D%2718%27%20x2%3D%271270%27%20y2%3D%27282%27%20stroke-opacity%3D%270.150%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%2375cbd1%27%20stroke-opacity%3D%270.2%27%20stroke-width%3D%270.85%27%3E%3Cline%20x1%3D%2776%27%20y1%3D%270%27%20x2%3D%2776%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%270%27%20y1%3D%27218%27%20x2%3D%27280%27%20y2%3D%27218%27%2F%3E%3Cline%20x1%3D%2776%27%20y1%3D%27680%27%20x2%3D%27390%27%20y2%3D%27680%27%2F%3E%3Cline%20x1%3D%27224%27%20y1%3D%27545%27%20x2%3D%27224%27%20y2%3D%27865%27%2F%3E%3Cline%20x1%3D%271364%27%20y1%3D%27520%27%20x2%3D%271364%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%271160%27%20y1%3D%27742%27%20x2%3D%271440%27%20y2%3D%27742%27%2F%3E%3Ccircle%20cx%3D%27224%27%20cy%3D%27680%27%20r%3D%2744%27%20stroke-dasharray%3D%272.5%203.5%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%2375cbd1%27%20fill-opacity%3D%270.36%27%3E%3Cpath%20d%3D%27M76%20207%20C76%20215.2%2078.8%20218%2087%20218%20C78.8%20218%2076%20220.8%2076%20229%20C76%20220.8%2073.2%20218%2065%20218%20C73.2%20218%2076%20215.2%2076%20207%20Z%27%2F%3E%3Cpath%20d%3D%27M224%20666%20C224%20676.5%20227.5%20680%20238%20680%20C227.5%20680%20224%20683.5%20224%20694%20C224%20683.5%20220.5%20680%20210%20680%20C220.5%20680%20224%20676.5%20224%20666%20Z%27%2F%3E%3Cpath%20d%3D%27M76%20672%20C76%20678%2078%20680%2084%20680%20C78%20680%2076%20682%2076%20688%20C76%20682%2074%20680%2068%20680%20C74%20680%2076%20678%2076%20672%20Z%27%2F%3E%3Cpath%20d%3D%27M1112%2079%20C1112%2088.8%201115.2%2092%201125%2092%20C1115.2%2092%201112%2095.2%201112%20105%20C1112%2095.2%201108.8%2092%201099%2092%20C1108.8%2092%201112%2088.8%201112%2079%20Z%27%2F%3E%3Cpath%20d%3D%27M1131%2069%20C1131%2074.2%201132.8%2076%201138%2076%20C1132.8%2076%201131%2077.8%201131%2083%20C1131%2077.8%201129.2%2076%201124%2076%20C1129.2%2076%201131%2074.2%201131%2069%20Z%27%2F%3E%3Cpath%20d%3D%27M1364%20731%20C1364%20739.2%201366.8%20742%201375%20742%20C1366.8%20742%201364%20744.8%201364%20753%20C1364%20744.8%201361.2%20742%201353%20742%20C1361.2%20742%201364%20739.2%201364%20731%20Z%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%23a4a7e3%27%20stroke-opacity%3D%270.230%27%20stroke-width%3D%271%27%3E%3Cpath%20d%3D%27M385%20675%20v10%20M380%20680%20h10%27%2F%3E%3Cpath%20d%3D%27M219%20545%20h10%20M224%20540%20v10%27%2F%3E%3Cpath%20d%3D%27M1155%20742%20h10%20M1160%20737%20v10%27%2F%3E%3Cpath%20d%3D%27M1388%2052%20v-12%20h12%20M40%20848%20v12%20h12%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23a4a7e3%27%20fill-opacity%3D%270.250%27%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+
+/* 16-B. ✦（4光星）＆ 幾何学ライン装飾（見出し・KPI境界・セクション区切り線） */
+html[data-design="3"] #kpiSection::after {
+  content: "✦";
+  position: absolute;
+  left: 50%;
+  bottom: -6.5px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--d3-geo-star);
+  letter-spacing: 0;
+  pointer-events: none;
+  text-shadow: 0 0 10px rgba(117, 203, 209, 0.45);
+}
+
+html[data-design="3"] #kpiSection .kpi-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  letter-spacing: 0.04em;
+}
+html[data-design="3"] #kpiSection .kpi-item-label::before {
+  content: "+";
+  font-family: monospace;
+  font-weight: 400;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--d3-geo-star);
+  opacity: 0.72;
+}
+
+html[data-design="3"] main section[id^="tab-"] :is(h2, h3)::before {
+  content: "✦";
+  display: inline-block;
+  margin-right: 6px;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.84em;
+  line-height: 1;
+  background-image: var(--d3-accent-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  vertical-align: baseline;
+}
+
+html[data-design="3"] main > section[id^="tab-"] > div.sec-divider-t::before {
+  content: "✦";
+  position: absolute;
+  left: 0;
+  top: -5.5px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--d3-geo-star);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* 16-C. メイン画面の脱ボックス化（セグメント外枠・比較年ボタン枠・インライン検索枠を撤廃） */
+html[data-design="3"] main :is(.seg-wrap, .seg-wrap-sm) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  gap: 4px !important;
+}
+
+html[data-design="3"] #ovYearBatchPills > button {
+  border-color: transparent !important;
+  border-radius: 9999px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+html[data-design="3"]:not(.dark) #ovYearBatchPills > button {
+  background-color: rgba(106, 77, 212, 0.08) !important;
+}
+html[data-design="3"].dark #ovYearBatchPills > button {
+  background-color: rgba(164, 167, 227, 0.11) !important;
+}
+html[data-design="3"] #ovYearBatchPills > button:is(.opacity-40, .opacity-45, .opacity-50) {
+  background-color: transparent !important;
+}
+html[data-design="3"] #ovYearBatchPills > button:hover {
+  background-color: var(--d3-bg-hover) !important;
+}
+
+html[data-design="3"] main :is(input[type="text"], input[type="search"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line-strong) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding-left: 4px !important;
+  padding-right: 6px !important;
+}
+html[data-design="3"] main :is(input[type="text"], input[type="search"]):focus {
+  border-bottom-color: var(--d3-geo-star) !important;
+  outline: none !important;
+}
+
+/* インライン操作ピル（同月時点・ソート・絞込ボタン）も太い枠線を消して軽やかなフラットティントへ */
+html[data-design="3"] main :is(.fair-cmp-btn-off, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn, #autoCalFsToolsBtn, #autoCalFullscreenBtn) {
+  background-color: var(--d3-bg-track) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-design="3"] main :is(.fair-cmp-btn-off, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn:not(:disabled), #autoCalFsToolsBtn, #autoCalFullscreenBtn):hover {
+  background-color: var(--d3-bg-hover) !important;
+  border-color: var(--d3-geo-line-strong) !important;
+}
+
+/* 16-D. モーダル ＆ フロート要素専用：rdev/liquid-glass-react 光学屈折・色収差リム・ポインタ追従グレア */
+
+/* ① フローティングタブドック（上部／下部 float）・サイドバードロワー・固定ヘッダー */
+html[data-design="3"][data-nav-layout^="float"] main > #mainTabNav,
+html[data-design="3"][data-nav-layout="sidebar"] #mainTabNav,
+html[data-design="3"][data-nav-layout="sidebar"] #navSidebarEdgeBtn,
+html[data-design="3"][data-sticky-header="on"] header.hero-gradient {
+  background-color: var(--d3-lg-float-bg) !important;
+  background-image:
+    radial-gradient(220px circle at var(--d3-lg-mx, 30%) var(--d3-lg-my, 15%), rgba(255, 255, 255, 0.42), transparent 70%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, rgba(164, 167, 227, 0.14) 50%, rgba(117, 203, 209, 0.18) 100%) !important;
+  backdrop-filter: blur(26px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  box-shadow: var(--d3-lg-rim-shadow) !important;
+  border-color: rgba(255, 255, 255, 0.48) !important;
+}
+html[data-design="3"].dark[data-nav-layout^="float"] main > #mainTabNav,
+html[data-design="3"].dark[data-nav-layout="sidebar"] #mainTabNav,
+html[data-design="3"].dark[data-nav-layout="sidebar"] #navSidebarEdgeBtn,
+html[data-design="3"].dark[data-sticky-header="on"] header.hero-gradient {
+  background-image:
+    radial-gradient(240px circle at var(--d3-lg-mx, 30%) var(--d3-lg-my, 15%), rgba(164, 167, 227, 0.24), transparent 72%),
+    linear-gradient(135deg, rgba(106, 77, 212, 0.22) 0%, rgba(16, 19, 64, 0.18) 52%, rgba(117, 203, 209, 0.16) 100%) !important;
+  border-color: rgba(218, 232, 251, 0.24) !important;
+}
+
+/* ② すべてのフローティングポップオーバー＆ドロップダウンメニュー */
+html[data-design="3"] :is(#uiDesignFuncPopover, #guidePopover, #yearFilterMenu, #evTypeFilterMenu, #logTagFilterMenu, #logTimeFilterMenu, #slSongsTypeFilterMenu, #slLogsTypeFilterMenu, #relTypeFilterMenu, #ytChannelFilterMenu, #ytKindFilterMenu, #calExpMonthPickerMenu, #calExpDisplayOptsMenu, .sl-suggest-dropdown) {
+  background-color: var(--d3-lg-popover-bg) !important;
+  background-image:
+    radial-gradient(240px circle at var(--d3-lg-mx, 26%) var(--d3-lg-my, 14%), rgba(255, 255, 255, 0.36), transparent 70%),
+    linear-gradient(140deg, rgba(255, 255, 255, 0.32) 0%, rgba(164, 167, 227, 0.12) 52%, rgba(117, 203, 209, 0.14) 100%) !important;
+  backdrop-filter: blur(28px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--d3-lg-rim-shadow) !important;
+}
+html[data-design="3"].dark :is(#uiDesignFuncPopover, #guidePopover, #yearFilterMenu, #evTypeFilterMenu, #logTagFilterMenu, #logTimeFilterMenu, #slSongsTypeFilterMenu, #slLogsTypeFilterMenu, #relTypeFilterMenu, #ytChannelFilterMenu, #ytKindFilterMenu, #calExpMonthPickerMenu, #calExpDisplayOptsMenu, .sl-suggest-dropdown) {
+  background-image:
+    radial-gradient(240px circle at var(--d3-lg-mx, 26%) var(--d3-lg-my, 14%), rgba(164, 167, 227, 0.20), transparent 72%),
+    linear-gradient(140deg, rgba(106, 77, 212, 0.20) 0%, rgba(14, 17, 56, 0.24) 52%, rgba(117, 203, 209, 0.14) 100%) !important;
+  border-color: rgba(218, 232, 251, 0.24) !important;
+}
+
+/* ③ すべてのモーダル本体（#detailModal / #editModal / #quickSearchModal / #unusedThumbsModal / ライトボックスカード） */
+html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel),
+html[data-design="3"] #imageLightboxOverlay .lb-caption-card {
+  position: relative;
+  background-color: var(--d3-lg-modal-bg) !important;
+  background-image:
+    radial-gradient(380px circle at var(--d3-lg-mx, 24%) var(--d3-lg-my, 10%), rgba(255, 255, 255, 0.34), transparent 72%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.36) 0%, rgba(218, 232, 251, 0.16) 50%, rgba(242, 210, 255, 0.18) 100%) !important;
+  backdrop-filter: blur(32px) saturate(200%) contrast(1.04) brightness(1.02) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(200%) contrast(1.04) brightness(1.02) !important;
+  border: 1px solid rgba(255, 255, 255, 0.62) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--d3-lg-rim-shadow) !important;
+}
+html[data-design="3"].dark body > :is(#detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel),
+html[data-design="3"].dark #imageLightboxOverlay .lb-caption-card {
+  background-image:
+    radial-gradient(380px circle at var(--d3-lg-mx, 24%) var(--d3-lg-my, 10%), rgba(164, 167, 227, 0.18), transparent 72%),
+    linear-gradient(145deg, rgba(106, 77, 212, 0.20) 0%, rgba(12, 14, 52, 0.28) 52%, rgba(117, 203, 209, 0.14) 100%) !important;
+  border-color: rgba(218, 232, 251, 0.26) !important;
+}
+
+/* モーダル＆ポップオーバー内部の不透明白背景を透過させ、Liquid Glass の屈折感を全面に活かす */
+html[data-design="3"] :is(#detailModal, #editModal, #quickSearchModal, #unusedThumbsModal, #uiDesignFuncPopover, #guidePopover) :is(.bg-white, .bg-slate-50, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/60, .bg-purple-50\/70, .bg-purple-50\/90) {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+}
+html[data-design="3"].dark :is(#detailModal, #editModal, #quickSearchModal, #unusedThumbsModal, #uiDesignFuncPopover, #guidePopover) :is(.bg-white, .bg-slate-50, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/60, .bg-purple-50\/70, .bg-purple-50\/90) {
+  background-color: rgba(18, 22, 68, 0.28) !important;
+}
+
+/* Chromium系など SVG backdrop-filter 対応ブラウザでは rdev/liquid-glass-react 方式の RGB色収差＋レンズ屈折フィルタを適用 */
+@supports (backdrop-filter: url(#d3LiquidGlassRefract)) {
+  html[data-design="3"][data-nav-layout^="float"] main > #mainTabNav,
+  html[data-design="3"][data-nav-layout="sidebar"] #navSidebarEdgeBtn,
+  html[data-design="3"] :is(#uiDesignFuncPopover, #guidePopover, #yearFilterMenu, #evTypeFilterMenu, #logTagFilterMenu, #logTimeFilterMenu, #slSongsTypeFilterMenu, #slLogsTypeFilterMenu, #relTypeFilterMenu, #ytChannelFilterMenu, #ytKindFilterMenu, #calExpMonthPickerMenu, #calExpDisplayOptsMenu) {
+    backdrop-filter: url(#d3LiquidGlassRefract) blur(22px) saturate(210%) contrast(1.05) brightness(1.03) !important;
+  }
+  html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel),
+  html[data-design="3"] #imageLightboxOverlay .lb-caption-card {
+    backdrop-filter: url(#d3LiquidGlassModalLens) blur(28px) saturate(200%) contrast(1.04) brightness(1.02) !important;
+  }
+}
+html[data-design="3"] .d4-sparkle-swatch {
+  border-radius: 0 !important;
+  clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%) !important;
+  transform: scale(1.18);
 }

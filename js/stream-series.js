@@ -3068,8 +3068,8 @@ function clearAllSetlistTypeOptions() {
           const effSwCol = dmSw === '2' ? tuneHexForDesign2Calm(col, dkSw, idx) : (dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : (dmSw === '4' ? tuneHexForDesign4Pastel(col, dkSw, false) : col));
           sw.style.background = effSwCol;
           sw.style.backgroundColor = effSwCol;
-          sw.classList.toggle('d4-sparkle-swatch', dmSw === '4');
-          sw.style.borderRadius = dmSw === '4' ? '0' : (dmSw === '2' || dmSw === '3' ? '9999px' : '3px');
+          sw.classList.toggle('d4-sparkle-swatch', dmSw === '4' || dmSw === '3');
+          sw.style.borderRadius = (dmSw === '4' || dmSw === '3') ? '0' : (dmSw === '2' ? '9999px' : '3px');
           }
         });
         return;
@@ -3097,8 +3097,8 @@ function clearAllSetlistTypeOptions() {
         const effMatchedCol = dmSw2 === '2' ? tuneHexForDesign2Calm(matched.color, dkSw2, matched.idx) : (dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : (dmSw2 === '4' ? tuneHexForDesign4Pastel(matched.color, dkSw2, false) : matched.color));
         sw.style.background = effMatchedCol;
         sw.style.backgroundColor = effMatchedCol;
-        sw.classList.toggle('d4-sparkle-swatch', dmSw2 === '4');
-        sw.style.borderRadius = dmSw2 === '4' ? '0' : (dmSw2 === '2' || dmSw2 === '3' ? '9999px' : '3px');
+        sw.classList.toggle('d4-sparkle-swatch', dmSw2 === '4' || dmSw2 === '3');
+        sw.style.borderRadius = (dmSw2 === '4' || dmSw2 === '3') ? '0' : (dmSw2 === '2' ? '9999px' : '3px');
       }
     });
   }
@@ -5253,7 +5253,7 @@ function clearAllSetlistTypeOptions() {
       const d = Array.isArray(chartArg.data.datasets) ? chartArg.data.datasets[dsIdx] : null;
       const isLine = Boolean(d && (d.type === 'line' || (cTp === 'line' && d.type !== 'bar')));
       const col = resolveSolidPreviewHexFromDataset(d, isDnt ? it.index : 0, dm, dk, chartArg);
-      it.pointStyle = dm === '4' ? getDesign4SparklePointCanvas(col, 10) : (isLine ? 'circle' : defaultPt);
+      it.pointStyle = (dm === '4' || dm === '3') ? getDesign4SparklePointCanvas(col, dm === '3' ? 9.5 : 10) : (isLine ? 'circle' : defaultPt);
       it.fillStyle = col;
       it.strokeStyle = 'transparent';
       it.lineWidth = 0;
