@@ -989,3 +989,367 @@ html[data-design="2"] .hl-opt-subbtn {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* 11. デザイン2：蛍光色（emerald / amber / fuchsia / cyan / rose / purple 等）の全面低彩度トーン調律 (v280) */
+html[data-design="2"]:not(.dark) .text-emerald-800,
+html[data-design="2"]:not(.dark) .text-emerald-700,
+html[data-design="2"]:not(.dark) .text-emerald-600,
+html[data-design="2"]:not(.dark) .text-emerald-500,
+html[data-design="2"]:not(.dark) .text-teal-700,
+html[data-design="2"]:not(.dark) .text-teal-600,
+html[data-design="2"]:not(.dark) .text-green-700,
+html[data-design="2"]:not(.dark) .text-green-600 {
+  color: #4A7568 !important;
+}
+html[data-design="2"].dark .text-emerald-800,
+html[data-design="2"].dark .text-emerald-700,
+html[data-design="2"].dark .text-emerald-600,
+html[data-design="2"].dark .text-emerald-500,
+html[data-design="2"].dark .text-emerald-400,
+html[data-design="2"].dark .text-teal-700,
+html[data-design="2"].dark .text-teal-600,
+html[data-design="2"].dark .text-teal-400,
+html[data-design="2"].dark .text-green-600,
+html[data-design="2"].dark .text-green-400 {
+  color: #86AFA2 !important;
+}
+
+html[data-design="2"]:not(.dark) .text-amber-900,
+html[data-design="2"]:not(.dark) .text-amber-800,
+html[data-design="2"]:not(.dark) .text-amber-700,
+html[data-design="2"]:not(.dark) .text-amber-600,
+html[data-design="2"]:not(.dark) .text-amber-500,
+html[data-design="2"]:not(.dark) .text-orange-700,
+html[data-design="2"]:not(.dark) .text-orange-600,
+html[data-design="2"]:not(.dark) .text-yellow-700,
+html[data-design="2"]:not(.dark) .text-yellow-600 {
+  color: #8D6E42 !important;
+}
+html[data-design="2"].dark .text-amber-900,
+html[data-design="2"].dark .text-amber-800,
+html[data-design="2"].dark .text-amber-700,
+html[data-design="2"].dark .text-amber-600,
+html[data-design="2"].dark .text-amber-500,
+html[data-design="2"].dark .text-amber-400,
+html[data-design="2"].dark .text-orange-600,
+html[data-design="2"].dark .text-orange-400,
+html[data-design="2"].dark .text-yellow-500,
+html[data-design="2"].dark .text-yellow-400 {
+  color: #C4A97E !important;
+}
+
+html[data-design="2"]:not(.dark) .text-rose-900,
+html[data-design="2"]:not(.dark) .text-rose-800,
+html[data-design="2"]:not(.dark) .text-rose-700,
+html[data-design="2"]:not(.dark) .text-rose-600,
+html[data-design="2"]:not(.dark) .text-rose-500,
+html[data-design="2"]:not(.dark) .text-pink-700,
+html[data-design="2"]:not(.dark) .text-pink-600,
+html[data-design="2"]:not(.dark) .text-red-700,
+html[data-design="2"]:not(.dark) .text-red-600 {
+  color: #9E5A68 !important;
+}
+html[data-design="2"].dark .text-rose-900,
+html[data-design="2"].dark .text-rose-800,
+html[data-design="2"].dark .text-rose-700,
+html[data-design="2"].dark .text-rose-600,
+html[data-design="2"].dark .text-rose-500,
+html[data-design="2"].dark .text-rose-400,
+html[data-design="2"].dark .text-pink-700,
+html[data-design="2"].dark .text-pink-600,
+html[data-design="2"].dark .text-pink-400,
+html[data-design="2"].dark .text-red-600,
+html[data-design="2"].dark .text-red-400 {
+  color: #C48A95 !important;
+}
+
+html[data-design="2"]:not(.dark) .text-purple-600,
+html[data-design="2"]:not(.dark) .text-purple-500,
+html[data-design="2"]:not(.dark) .text-violet-700,
+html[data-design="2"]:not(.dark) .text-violet-600,
+html[data-design="2"]:not(.dark) .text-fuchsia-800,
+html[data-design="2"]:not(.dark) .text-fuchsia-700,
+html[data-design="2"]:not(.dark) .text-fuchsia-600 {
+  color: #655E87 !important;
+}
+html[data-design="2"].dark .text-purple-600,
+html[data-design="2"].dark .text-purple-500,
+html[data-design="2"].dark .text-purple-400,
+html[data-design="2"].dark .text-violet-700,
+html[data-design="2"].dark .text-violet-600,
+html[data-design="2"].dark .text-violet-400,
+html[data-design="2"].dark .text-fuchsia-950,
+html[data-design="2"].dark .text-fuchsia-800,
+html[data-design="2"].dark .text-fuchsia-700,
+html[data-design="2"].dark .text-fuchsia-600,
+html[data-design="2"].dark .text-fuchsia-400 {
+  color: #A49DC2 !important;
+}
+
+html[data-design="2"]:not(.dark) .text-sky-900,
+html[data-design="2"]:not(.dark) .text-sky-800,
+html[data-design="2"]:not(.dark) .text-sky-700,
+html[data-design="2"]:not(.dark) .text-sky-600,
+html[data-design="2"]:not(.dark) .text-blue-800,
+html[data-design="2"]:not(.dark) .text-blue-700,
+html[data-design="2"]:not(.dark) .text-blue-600,
+html[data-design="2"]:not(.dark) .text-indigo-600,
+html[data-design="2"]:not(.dark) .text-cyan-800,
+html[data-design="2"]:not(.dark) .text-cyan-700,
+html[data-design="2"]:not(.dark) .text-cyan-600 {
+  color: #4D6C8A !important;
+}
+html[data-design="2"].dark .text-sky-900,
+html[data-design="2"].dark .text-sky-800,
+html[data-design="2"].dark .text-sky-700,
+html[data-design="2"].dark .text-sky-600,
+html[data-design="2"].dark .text-sky-400,
+html[data-design="2"].dark .text-blue-700,
+html[data-design="2"].dark .text-blue-600,
+html[data-design="2"].dark .text-blue-400,
+html[data-design="2"].dark .text-indigo-600,
+html[data-design="2"].dark .text-indigo-400,
+html[data-design="2"].dark .text-cyan-800,
+html[data-design="2"].dark .text-cyan-700,
+html[data-design="2"].dark .text-cyan-400 {
+  color: #8CA7C2 !important;
+}
+
+/* 強いビビッド背景色（バー・小四角マーカー・タグ背景）の低彩度化 */
+html[data-design="2"] .bg-emerald-500,
+html[data-design="2"] .bg-emerald-600,
+html[data-design="2"] .bg-teal-500,
+html[data-design="2"] .bg-green-500 {
+  background-color: #648E81 !important;
+}
+html[data-design="2"] .bg-amber-400,
+html[data-design="2"] .bg-amber-500,
+html[data-design="2"] .bg-amber-600,
+html[data-design="2"] .bg-orange-500 {
+  background-color: #AD8D5D !important;
+}
+html[data-design="2"] .bg-rose-500,
+html[data-design="2"] .bg-rose-600,
+html[data-design="2"] .bg-pink-500,
+html[data-design="2"] .bg-red-500 {
+  background-color: #B06D7A !important;
+}
+html[data-design="2"] .bg-violet-500,
+html[data-design="2"] .bg-violet-600,
+html[data-design="2"] .bg-fuchsia-500,
+html[data-design="2"] .bg-fuchsia-600 {
+  background-color: #7871A6 !important;
+}
+html[data-design="2"] .bg-sky-500,
+html[data-design="2"] .bg-sky-600,
+html[data-design="2"] .bg-blue-500,
+html[data-design="2"] .bg-blue-600,
+html[data-design="2"] .bg-indigo-500,
+html[data-design="2"] .bg-cyan-500 {
+  background-color: #6582A1 !important;
+}
+
+html[data-design="2"] .bg-emerald-50,
+html[data-design="2"] .bg-emerald-50\/70,
+html[data-design="2"] .bg-emerald-100,
+html[data-design="2"] .bg-amber-50,
+html[data-design="2"] .bg-amber-50\/35,
+html[data-design="2"] .bg-amber-50\/70,
+html[data-design="2"] .bg-amber-100,
+html[data-design="2"] .bg-amber-100\/50,
+html[data-design="2"] .bg-rose-50,
+html[data-design="2"] .bg-rose-100,
+html[data-design="2"] .bg-sky-50,
+html[data-design="2"] .bg-sky-100,
+html[data-design="2"] .bg-blue-50,
+html[data-design="2"] .bg-cyan-50,
+html[data-design="2"] .loaded-chip-ok {
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: transparent !important;
+}
+html[data-design="2"] .loaded-chip-ok {
+  color: var(--d2-text-primary) !important;
+}
+
+/* 12. デザイン2 カレンダー（オープンホワイト × サブカラー黒 エディトリアルスケジュール帳）(v280) */
+html[data-design="2"] #autoCalYearLabel {
+  color: var(--d2-text-primary) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+}
+html[data-design="2"] #autoCalPrimaryRow button[onclick^="autoCalChange"] {
+  border-radius: 9999px !important;
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] #autoCalPrimaryRow button[onclick^="autoCalChange"]:hover {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #calMonthNavWrap {
+  border-left-color: var(--d2-line-mid) !important;
+}
+
+html[data-design="2"] .cal-today-btn {
+  border-radius: 9999px !important;
+  border: none !important;
+  padding: 4px 10px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-secondary) !important;
+  font-weight: 600 !important;
+}
+html[data-design="2"] .cal-today-btn:hover {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] .cal-today-btn.cal-today-btn-away {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+  font-weight: 700 !important;
+}
+html[data-design="2"] .cal-today-btn.cal-today-btn-away:hover {
+  background-color: var(--d2-inv-bg-hover) !important;
+}
+
+/* 月選択バー・各タブ月別ピル：角張った紫下線を廃し、選択月＝サブカラー黒のシャープな下線キーラインに統一 */
+html[data-design="2"] #autoCalMonthPills > button,
+html[data-design="2"] #streamLogMonthPills > button,
+html[data-design="2"] #setlistLogMonthPills > button,
+html[data-design="2"] #fullLogMonthPills > button,
+html[data-design="2"] #shortLogMonthPills > button,
+html[data-design="2"] #evMonthPillsWrap > button,
+html[data-design="2"] #ytMonthPillsWrap > button {
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  color: var(--d2-text-muted) !important;
+  font-weight: 500 !important;
+}
+html[data-design="2"] #autoCalMonthPills > button:hover,
+html[data-design="2"] #streamLogMonthPills > button:hover,
+html[data-design="2"] #setlistLogMonthPills > button:hover,
+html[data-design="2"] #fullLogMonthPills > button:hover,
+html[data-design="2"] #shortLogMonthPills > button:hover,
+html[data-design="2"] #evMonthPillsWrap > button:hover,
+html[data-design="2"] #ytMonthPillsWrap > button:hover {
+  color: var(--d2-text-primary) !important;
+  background-color: transparent !important;
+}
+html[data-design="2"] #autoCalMonthPills > button[class*="border-purple"],
+html[data-design="2"] #autoCalMonthPills > button[class*="bg-purple"],
+html[data-design="2"] #streamLogMonthPills > button[class*="border-purple"],
+html[data-design="2"] #setlistLogMonthPills > button[class*="border-purple"],
+html[data-design="2"] #fullLogMonthPills > button[class*="border-purple"],
+html[data-design="2"] #shortLogMonthPills > button[class*="border-purple"],
+html[data-design="2"] #evMonthPillsWrap > button[class*="border-purple"],
+html[data-design="2"] #ytMonthPillsWrap > button[class*="border-purple"] {
+  color: var(--d2-text-primary) !important;
+  border-bottom: 2px solid var(--d2-sub-black) !important;
+  font-weight: 700 !important;
+}
+
+html[data-design="2"] #autoCalToolsDrawer {
+  background-color: var(--d2-bg-subtle) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+}
+html[data-design="2"] #autoCalToolsDrawer button {
+  border-radius: 9999px !important;
+  border-color: transparent !important;
+}
+
+/* カレンダー本体グリッド・曜日ヘッダー・年間固定ヘッダー */
+html[data-design="2"] #tab-calendar > .sec-table-wrap {
+  border-top: 1.5px solid var(--d2-sub-black) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+}
+html[data-design="2"] .cal-month-table th.cal-sticky-dow,
+html[data-design="2"] .cal-table th.cal-sticky-month,
+html[data-design="2"] .cal-table th.cal-sticky-corner {
+  background-color: var(--d2-bg-canvas) !important;
+  color: var(--d2-text-secondary) !important;
+  border-bottom: 1px solid var(--d2-line-mid) !important;
+  border-right-color: var(--d2-line) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em;
+}
+html[data-design="2"] .cal-table th.cal-sticky-day {
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-secondary) !important;
+  border-left-color: var(--d2-line) !important;
+  border-right: 1px solid var(--d2-line-mid) !important;
+}
+html[data-design="2"] .cal-table tr.cal-milestone-row th.cal-sticky-day {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] .cal-table tr.cal-milestone-row td,
+html[data-design="2"] .cal-table tr.cal-milestone-row th {
+  border-bottom-color: var(--d2-line-mid) !important;
+}
+
+html[data-design="2"] .cal-month-table td,
+html[data-design="2"] .cal-table td.cal-cell-valid {
+  background-color: var(--d2-bg-canvas) !important;
+  border-bottom-color: var(--d2-line) !important;
+  border-right-color: var(--d2-line) !important;
+}
+html[data-design="2"] .cal-month-table td:first-child {
+  border-left: none !important;
+}
+html[data-design="2"] .cal-month-table td:last-child {
+  border-right: none !important;
+}
+html[data-design="2"] .cal-table td.cal-cell-valid:hover,
+html[data-design="2"] .cal-month-cell:hover {
+  background-color: var(--d2-bg-hover) !important;
+}
+
+html[data-design="2"]:not(.dark) .cal-sun {
+  background-color: rgba(17, 18, 21, 0.018) !important;
+}
+html[data-design="2"]:not(.dark) .cal-sat {
+  background-color: rgba(17, 18, 21, 0.012) !important;
+}
+html[data-design="2"].dark .cal-sun {
+  background-color: rgba(255, 255, 255, 0.022) !important;
+}
+html[data-design="2"].dark .cal-sat {
+  background-color: rgba(255, 255, 255, 0.016) !important;
+}
+html[data-design="2"] .cal-hatch {
+  background-color: var(--d2-bg-subtle) !important;
+}
+
+html[data-design="2"] td.cal-sun .cal-today-num-pill {
+  color: #9E5A68 !important;
+}
+html[data-design="2"].dark td.cal-sun .cal-today-num-pill {
+  color: #C48A95 !important;
+}
+html[data-design="2"] td.cal-sat .cal-today-num-pill {
+  color: #4D6C8A !important;
+}
+html[data-design="2"].dark td.cal-sat .cal-today-num-pill {
+  color: #8CA7C2 !important;
+}
+html[data-design="2"] td.cal-cell-today.cal-today-flash-active .cal-today-num-pill {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+}
+
+/* カレンダー内予定チップ：丸めすぎず端正な4px角＋落ち着いた左バー */
+html[data-design="2"] .cal-item-chip,
+html[data-design="2"] .cal-item-chip-thumb {
+  border-radius: 4px !important;
+  border-left-width: 2.5px !important;
+}
+html[data-design="2"] .cal-item-chip-compact {
+  border-radius: 3px !important;
+}
+html[data-design="2"] .cal-thumb-box,
+html[data-design="2"] .cal-thumb-box img {
+  border-radius: 4px !important;
+}
+html[data-design="2"] .cal-compact-badge {
+  border-radius: 3px !important;
+}

@@ -2669,22 +2669,34 @@ function clearAllSetlistTypeOptions() {
     ].map(h => h.toLowerCase())
   );
 
+  function mapPaletteForActiveDesign(srcMap, dark) {
+    const isD2 = typeof document !== 'undefined' &&
+      document.documentElement &&
+      document.documentElement.getAttribute('data-design') === '2';
+    if (!isD2 || typeof tuneHexForDesign2Calm !== 'function') return srcMap;
+    const out = {};
+    Object.keys(srcMap).forEach(k => {
+      out[k] = tuneHexForDesign2Calm(srcMap[k], dark);
+    });
+    return out;
+  }
+
   function syncFixedStreamCatGlobalMap() {
     const dark = typeof isDarkMode === 'function' && isDarkMode();
     if (typeof FIXED_STREAM_CAT_COLORS === 'object' && FIXED_STREAM_CAT_COLORS) {
-      Object.assign(FIXED_STREAM_CAT_COLORS, dark ? DISTINCT_STREAM_CAT_COLORS_DARK : DISTINCT_STREAM_CAT_COLORS_LIGHT);
+      Object.assign(FIXED_STREAM_CAT_COLORS, mapPaletteForActiveDesign(dark ? DISTINCT_STREAM_CAT_COLORS_DARK : DISTINCT_STREAM_CAT_COLORS_LIGHT, dark));
     }
     if (typeof FIXED_EVENT_TYPE_COLORS === 'object' && FIXED_EVENT_TYPE_COLORS) {
-      Object.assign(FIXED_EVENT_TYPE_COLORS, dark ? DISTINCT_EVENT_TYPE_COLORS_DARK : DISTINCT_EVENT_TYPE_COLORS_LIGHT);
+      Object.assign(FIXED_EVENT_TYPE_COLORS, mapPaletteForActiveDesign(dark ? DISTINCT_EVENT_TYPE_COLORS_DARK : DISTINCT_EVENT_TYPE_COLORS_LIGHT, dark));
     }
     if (typeof FIXED_SETLIST_TYPE_COLORS === 'object' && FIXED_SETLIST_TYPE_COLORS) {
-      Object.assign(FIXED_SETLIST_TYPE_COLORS, dark ? CALM_SETLIST_TYPE_COLORS_DARK : CALM_SETLIST_TYPE_COLORS_LIGHT);
+      Object.assign(FIXED_SETLIST_TYPE_COLORS, mapPaletteForActiveDesign(dark ? CALM_SETLIST_TYPE_COLORS_DARK : CALM_SETLIST_TYPE_COLORS_LIGHT, dark));
     }
     if (typeof FIXED_YOUTUBE_CHANNEL_COLORS === 'object' && FIXED_YOUTUBE_CHANNEL_COLORS) {
-      Object.assign(FIXED_YOUTUBE_CHANNEL_COLORS, dark ? UNIFIED_YOUTUBE_CH_COLORS_DARK : UNIFIED_YOUTUBE_CH_COLORS_LIGHT);
+      Object.assign(FIXED_YOUTUBE_CHANNEL_COLORS, mapPaletteForActiveDesign(dark ? UNIFIED_YOUTUBE_CH_COLORS_DARK : UNIFIED_YOUTUBE_CH_COLORS_LIGHT, dark));
     }
     if (typeof FIXED_RELEASE_TYPE_COLORS === 'object' && FIXED_RELEASE_TYPE_COLORS) {
-      Object.assign(FIXED_RELEASE_TYPE_COLORS, dark ? UNIFIED_RELEASE_TYPE_COLORS_DARK : UNIFIED_RELEASE_TYPE_COLORS_LIGHT);
+      Object.assign(FIXED_RELEASE_TYPE_COLORS, mapPaletteForActiveDesign(dark ? UNIFIED_RELEASE_TYPE_COLORS_DARK : UNIFIED_RELEASE_TYPE_COLORS_LIGHT, dark));
     }
   }
 
@@ -3287,6 +3299,9 @@ function clearAllSetlistTypeOptions() {
     const origGetThemeDisp = window.getThemeDisplayColor;
     const wrappedGetThemeDisp = function (col) {
       const dark = typeof isDarkMode === 'function' && isDarkMode();
+      if (getCurrentChartDesignMode() === '2' && typeof col === 'string' && /^(?:#|rgb)/i.test(col.trim())) {
+        return tuneHexForDesign2Calm(col, dark);
+      }
       if (!dark && isCuratedCalmColor(col)) return col;
       return origGetThemeDisp.apply(this, arguments);
     };
@@ -3379,6 +3394,125 @@ function clearAllSetlistTypeOptions() {
       : Math.min(0.64, Math.max(0.38, l * 0.84 + 0.07));
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
+  }
+
+  const D2_INLINE_COLOR_PROPS = [
+    'color',
+    'backgroundColor',
+    'borderColor',
+    'borderLeftColor',
+    'borderTopColor',
+    'borderRightColor',
+    'borderBottomColor'
+  ];
+  let _syncingD2InlineDom = false;
+
+  function calmInlineCssColorValueForDesign2(cssVal, dark) {
+    const s = String(cssVal || '').trim();
+    if (!s || s === 'transparent' || s === 'inherit' || s === 'currentColor' || s === 'none') return s;
+    const rgba = parseCssColorToRgba(s);
+    if (!rgba) return s;
+    const [h, sat, lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (sat <= 0.34) return s;
+    const nextS = dark
+      ? Math.min(0.42, Math.max(0.18, sat * 0.52 + 0.04))
+      : Math.min(0.40, Math.max(0.18, sat * 0.50 + 0.04));
+    const nextL = rgba[3] < 0.99
+      ? (dark ? Math.min(0.68, Math.max(0.42, lum * 0.88 + 0.06)) : Math.min(0.64, Math.max(0.36, lum * 0.88 + 0.04)))
+      : (dark ? Math.min(0.68, Math.max(0.46, lum * 0.86 + 0.09)) : Math.min(0.62, Math.max(0.36, lum * 0.84 + 0.06)));
+    const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
+    if (rgba[3] < 0.995) {
+      const a = Math.round(Math.max(0, Math.min(1, rgba[3])) * 1000) / 1000;
+      return `rgba(${nr}, ${ng}, ${nb}, ${a})`;
+    }
+    return rgbToHexStr(nr, ng, nb);
+  }
+
+  function harmonizeInlineColorsWithinRootForD2(rootNode, isD2, dark) {
+    if (!rootNode || !rootNode.querySelectorAll) return;
+    const nodes = rootNode.querySelectorAll('[style]');
+    nodes.forEach(el => {
+      if (!el || !el.style || el.tagName === 'CANVAS') return;
+      if (el.closest && el.closest('#heatmapContainer')) return;
+
+      if (isD2) {
+        if (!el.__v280OrigInline) el.__v280OrigInline = {};
+        if (!el.__v280AppliedInline) el.__v280AppliedInline = {};
+        D2_INLINE_COLOR_PROPS.forEach(prop => {
+          const curVal = el.style[prop];
+          if (!curVal) return;
+          if (curVal !== el.__v280AppliedInline[prop]) {
+            el.__v280OrigInline[prop] = curVal;
+          }
+          const origVal = el.__v280OrigInline[prop];
+          if (!origVal) return;
+          const nextVal = calmInlineCssColorValueForDesign2(origVal, dark);
+          if (nextVal && nextVal !== curVal) {
+            el.style[prop] = nextVal;
+          }
+          el.__v280AppliedInline[prop] = el.style[prop];
+        });
+      } else if (el.__v280OrigInline) {
+        D2_INLINE_COLOR_PROPS.forEach(prop => {
+          if (Object.prototype.hasOwnProperty.call(el.__v280OrigInline, prop)) {
+            const curVal = el.style[prop];
+            if (el.__v280AppliedInline && curVal === el.__v280AppliedInline[prop]) {
+              el.style[prop] = el.__v280OrigInline[prop];
+            }
+          }
+        });
+        el.__v280OrigInline = null;
+        el.__v280AppliedInline = null;
+      }
+    });
+  }
+
+  function syncDesign2InlineElementColors() {
+    if (_syncingD2InlineDom || typeof document === 'undefined') return;
+    _syncingD2InlineDom = true;
+    try {
+      syncFixedStreamCatGlobalMap();
+      const isD2 = getCurrentChartDesignMode() === '2';
+      const dark = typeof isDarkMode === 'function' && isDarkMode();
+      const mainEl = document.querySelector('main');
+      const detailEl = document.getElementById('detailModal');
+      if (mainEl) harmonizeInlineColorsWithinRootForD2(mainEl, isD2, dark);
+      if (detailEl) harmonizeInlineColorsWithinRootForD2(detailEl, isD2, dark);
+    } finally {
+      _syncingD2InlineDom = false;
+    }
+  }
+  window.__syncDesign2InlineColors = syncDesign2InlineElementColors;
+
+  function installDesign2InlineColorObserver() {
+    if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
+    let rafPending = false;
+    const scheduleSync = () => {
+      if (_syncingD2InlineDom || rafPending) return;
+      if (getCurrentChartDesignMode() !== '2') return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        syncDesign2InlineElementColors();
+      });
+    };
+    ['main', '#detailModalBody'].forEach(sel => {
+      const target = document.querySelector(sel);
+      if (target && !target.__v280D2ColorObserved) {
+        target.__v280D2ColorObserved = true;
+        const obs = new MutationObserver(scheduleSync);
+        obs.observe(target, { childList: true, subtree: true });
+      }
+    });
+    syncDesign2InlineElementColors();
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', installDesign2InlineColorObserver, { once: true });
+    } else {
+      setTimeout(installDesign2InlineColorObserver, 0);
+    }
   }
 
   const OV_MONTHLY_IDS_SET = new Set([
@@ -8250,6 +8384,9 @@ function clearAllSetlistTypeOptions() {
   function syncAllWebRankingDom() {
     if (typeof window.__syncStreamingHeatmapDesign === 'function') {
       try { window.__syncStreamingHeatmapDesign(); } catch (e) {}
+    }
+    if (typeof window.__syncDesign2InlineColors === 'function') {
+      try { window.__syncDesign2InlineColors(); } catch (e) {}
     }
     if (_syncingRankDom || typeof document === 'undefined') return;
     _syncingRankDom = true;

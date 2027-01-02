@@ -728,13 +728,168 @@ html[data-design="4"] .ev-setlist-btn {
   border-radius: 9999px !important;
 }
 
-/* カレンダー内部の予定チップ・サムネ・タグ・グリッド枠は丸めず標準の端正な角を維持 */
+/* 8-B. デザイン4 カレンダー（WidgetClub フラットガーリー手帳・ダイアリー調 ／ 予定チップは丸めない端正な付箋型）(v280) */
+html[data-design="4"] #autoCalYearLabel {
+  color: var(--d4-text-primary) !important;
+  font-weight: 800 !important;
+}
+html[data-design="4"] #autoCalPrimaryRow button[onclick^="autoCalChange"] {
+  border-radius: 8px !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #autoCalPrimaryRow button[onclick^="autoCalChange"]:hover {
+  background-color: var(--d4-pink-soft) !important;
+}
+html[data-design="4"] #calMonthNavWrap {
+  border-left: 1.5px dashed var(--d4-border-strong) !important;
+}
+
+html[data-design="4"] .cal-today-btn {
+  border-radius: 9999px !important;
+  padding: 4px 10.5px !important;
+  background-color: var(--d4-pink-soft) !important;
+  border: 1px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] .cal-today-btn:hover {
+  background-color: var(--d4-bg-hover) !important;
+}
+html[data-design="4"] .cal-today-btn.cal-today-btn-away {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+
+/* 月選択バー：手帳インデックス風フラットタブ（選択月＝単色くすみピンク） */
+html[data-design="4"] #autoCalMonthPills > button,
+html[data-design="4"] #streamLogMonthPills > button,
+html[data-design="4"] #setlistLogMonthPills > button,
+html[data-design="4"] #fullLogMonthPills > button,
+html[data-design="4"] #shortLogMonthPills > button,
+html[data-design="4"] #evMonthPillsWrap > button,
+html[data-design="4"] #ytMonthPillsWrap > button {
+  border-radius: 8px !important;
+  border-bottom-width: 0 !important;
+  padding: 3.5px 9.5px !important;
+  color: var(--d4-text-secondary) !important;
+}
+html[data-design="4"] #autoCalMonthPills > button:hover,
+html[data-design="4"] #streamLogMonthPills > button:hover,
+html[data-design="4"] #setlistLogMonthPills > button:hover,
+html[data-design="4"] #fullLogMonthPills > button:hover,
+html[data-design="4"] #shortLogMonthPills > button:hover,
+html[data-design="4"] #evMonthPillsWrap > button:hover,
+html[data-design="4"] #ytMonthPillsWrap > button:hover {
+  background-color: var(--d4-pink-soft) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #autoCalMonthPills > button[class*="border-purple"],
+html[data-design="4"] #autoCalMonthPills > button[class*="bg-purple"],
+html[data-design="4"] #streamLogMonthPills > button[class*="border-purple"],
+html[data-design="4"] #setlistLogMonthPills > button[class*="border-purple"],
+html[data-design="4"] #fullLogMonthPills > button[class*="border-purple"],
+html[data-design="4"] #shortLogMonthPills > button[class*="border-purple"],
+html[data-design="4"] #evMonthPillsWrap > button[class*="border-purple"],
+html[data-design="4"] #ytMonthPillsWrap > button[class*="border-purple"] {
+  background-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+
+html[data-design="4"] #autoCalToolsDrawer {
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px dashed var(--d4-border) !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+}
+
+/* 手帳ウィジェット外枠 ＆ ミルキーピンク曜日ヘッダー ＆ ステッチ破線セル */
+html[data-design="4"] #tab-calendar:not(.cal-fullscreen-active) > .sec-table-wrap {
+  border-radius: 14px !important;
+  border: 1.5px solid var(--d4-border) !important;
+  background-color: var(--d4-bg-solid) !important;
+  overflow: hidden;
+}
 html[data-design="4"] #autoCalBodyContainer .sec-table-wrap,
 html[data-design="4"] #autoCalBodyContainer > div {
-  border-radius: 4px !important;
+  border-radius: 0 !important;
 }
+
+html[data-design="4"] .cal-month-table th.cal-sticky-dow,
+html[data-design="4"] .cal-table th.cal-sticky-month,
+html[data-design="4"] .cal-table th.cal-sticky-corner {
+  background-color: var(--d4-pink-soft) !important;
+  color: var(--d4-text-primary) !important;
+  border-bottom: 1.5px dashed var(--d4-border-strong) !important;
+  border-right-color: var(--d4-border) !important;
+  font-weight: 700 !important;
+}
+html[data-design="4"]:not(.dark) .cal-month-table th.cal-sticky-dow:first-child {
+  color: #C85A78 !important;
+}
+html[data-design="4"]:not(.dark) .cal-month-table th.cal-sticky-dow:last-child {
+  color: #5286B0 !important;
+}
+html[data-design="4"].dark .cal-month-table th.cal-sticky-dow:first-child {
+  color: #F2A6BA !important;
+}
+html[data-design="4"].dark .cal-month-table th.cal-sticky-dow:last-child {
+  color: #98C5EA !important;
+}
+html[data-design="4"] .cal-table th.cal-sticky-day {
+  background-color: var(--d4-beige-soft) !important;
+  color: var(--d4-text-secondary) !important;
+  border-left-color: var(--d4-border) !important;
+  border-right: 1.5px solid var(--d4-border-strong) !important;
+}
+html[data-design="4"] .cal-table tr.cal-milestone-row th.cal-sticky-day {
+  background-color: var(--d4-pink-soft) !important;
+  color: var(--d4-accent-ink) !important;
+}
+
+html[data-design="4"] .cal-month-table td,
+html[data-design="4"] .cal-table td.cal-cell-valid {
+  background-color: var(--d4-bg-solid) !important;
+  border-right: 1px solid var(--d4-border) !important;
+  border-bottom: 1px dashed var(--d4-border) !important;
+}
+html[data-design="4"] .cal-month-table td:first-child {
+  border-left: none !important;
+}
+html[data-design="4"] .cal-month-table td:last-child {
+  border-right: none !important;
+}
+html[data-design="4"] .cal-table td.cal-cell-valid:hover,
+html[data-design="4"] .cal-month-cell:hover {
+  background-color: var(--d4-bg-subtle) !important;
+}
+
+html[data-design="4"]:not(.dark) .cal-sun {
+  background-color: rgba(228, 141, 164, 0.055) !important;
+}
+html[data-design="4"]:not(.dark) .cal-sat {
+  background-color: rgba(142, 187, 224, 0.06) !important;
+}
+html[data-design="4"].dark .cal-sun {
+  background-color: rgba(229, 143, 166, 0.065) !important;
+}
+html[data-design="4"].dark .cal-sat {
+  background-color: rgba(148, 194, 232, 0.06) !important;
+}
+html[data-design="4"] .cal-hatch {
+  background-color: var(--d4-bg-subtle) !important;
+}
+
+html[data-design="4"] td.cal-cell-today.cal-today-flash-active .cal-today-num-pill {
+  background-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+
+/* カレンダー内部の予定チップ・サムネ・タグは丸めずシャープな付箋形状（2px〜3px角）を厳守 */
 html[data-design="4"] .cal-item-chip,
-html[data-design="4"] .cal-item-chip-thumb,
+html[data-design="4"] .cal-item-chip-thumb {
+  border-radius: 3px !important;
+  border-left-width: 3px !important;
+}
 html[data-design="4"] .cal-item-chip-compact,
 html[data-design="4"] .cal-thumb-box,
 html[data-design="4"] .cal-thumb-box img,
