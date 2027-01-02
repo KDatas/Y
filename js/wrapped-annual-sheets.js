@@ -2688,10 +2688,6 @@
       const kpiGap = 12.0;
       const itemW = (w - kpiGap * (n - 1)) / n;
       const lineCol = isDark ? 'rgba(164, 167, 227, 0.22)' : 'rgba(106, 77, 212, 0.18)';
-      const ringCol2 = isDark ? 'rgba(117, 203, 209, 0.22)' : 'rgba(83, 149, 184, 0.18)';
-      const starCol = isDark ? 'rgba(164, 167, 227, 0.56)' : 'rgba(106, 77, 212, 0.46)';
-      const astCol  = isDark ? 'rgba(117, 203, 209, 0.68)' : 'rgba(88, 59, 196, 0.54)';
-
       // 1) 下端ヘアラインのみ（外枠・四隅ブラケットなし）(v328)
       ctx.strokeStyle = lineCol;
       ctx.lineWidth = 0.7;
@@ -8793,8 +8789,6 @@
     refreshDurationModalBodyInPlace(true);
     scrollDurationModalToBucket(lbl || 'all', true);
   };
-
-  window.__setDurModalBucketFilter = window.__jumpToDurModalBucket;
   window.__refreshDurationModalIfOpen = function () {
     const mEl = domEl('detailModal');
     const bEl = domEl('detailModalBody');
@@ -8815,12 +8809,6 @@
     }
     refreshDurationModalBodyInPlace(true);
   };
-
-  window.__setDurModalSortMode = function (nextSort) {
-    _durModalState.sortMode = String(nextSort || 'dateDesc');
-    refreshDurationModalBodyInPlace(true);
-  };
-
   window.__openDurModalStreamItem = function (idx) {
     const sess = _durModalState.sessions && _durModalState.sessions[idx];
     if (!sess) return;
@@ -8836,10 +8824,8 @@
     if (!sessions.length) return false;
 
     const bucketsDesc = getOrderedDurationBucketsDesc();
-    const activeBucketCount = new Set(sessions.map(s => s.bucketLabel)).size;
     const validCount = sessions.filter(s => !s.isErrorOnly).length || sessions.length;
     const totSec = sessions.reduce((acc, s) => acc + (Number(s.seconds) || 0), 0);
-    const avgSec = validCount > 0 ? Math.round(totSec / validCount) : 0;
     const hrs1 = (totSec / 3600).toFixed(1);
 
     const rawFocus = String((opts && (opts.focusBucket || opts.initialFilter)) || '');

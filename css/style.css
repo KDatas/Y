@@ -2649,7 +2649,6 @@ html.dark #unusedThumbsModal .unused-thumbs-panel {
   border-color: #3f3163 !important;
   color: #f1f5f9 !important;
 }
-html.dark #unusedThumbsCountBadge,
 html.dark #unusedThumbCountBadge {
   background-color: rgba(225, 29, 72, 0.18) !important;
   border-color: rgba(244, 63, 94, 0.42) !important;
@@ -3331,57 +3330,6 @@ html.dark #wrPageNumToggleBtn.is-on {
   border-color: #8b5cf6 !important;
 }
 
-/* Web ＆ Result デザイン切替ピル（Design 1 クリーンヘッダー対応）(v253) */
-.design-mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 6px;
-  background-color: #f2effa;
-  border: 1px solid #dfd8f2;
-}
-.design-mode-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.3;
-  color: #64748b;
-  background: transparent;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
-}
-.design-mode-btn:hover {
-  color: #3b1d78;
-  background-color: rgba(124, 92, 196, 0.10);
-}
-.design-mode-btn.is-active {
-  font-weight: 700;
-  color: #ffffff;
-  background-color: #7c5cc4;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
-}
-html.dark .design-mode-switch {
-  background-color: #1c1732;
-  border-color: #322952;
-}
-html.dark .design-mode-btn {
-  color: #c4b5fd;
-}
-html.dark .design-mode-btn:hover {
-  color: #f3e8ff;
-  background-color: rgba(168, 85, 247, 0.15);
-}
-html.dark .design-mode-btn.is-active {
-  color: #ffffff;
-  background-color: #7e22ce;
-}
-
 /* =========================================================================
    一体型ハイライト（6指標）ヘッダー＆折りたたみバー ＋ 操作フィール向上 (v254)
    ========================================================================= */
@@ -3405,7 +3353,6 @@ header button,
 .seg-wrap > button,
 .seg-wrap-sm > button,
 .nav-tabs-bar > button,
-.design-mode-btn,
 .d2-sidebar-collapse-btn,
 .d2-hdr-sidebar-btn,
 .ev-setlist-btn,
@@ -3427,7 +3374,6 @@ footer button {
 header button:active:not(:disabled),
 .seg-wrap > button:active:not(:disabled),
 .seg-wrap-sm > button:active:not(:disabled),
-.design-mode-btn:active:not(:disabled),
 .d2-sidebar-collapse-btn:active:not(:disabled),
 .d2-hdr-sidebar-btn:active:not(:disabled),
 .ev-setlist-btn:active:not(:disabled),
@@ -3550,16 +3496,7 @@ html.dark span.chart-sum-badge {
   font-variant-numeric: tabular-nums !important;
 }
 
-/* フッター左下のコンパクトデザイン切替 ＆ 操作ガイドポップオーバー (v259) */
-.footer-design-switch {
-  padding: 1.5px;
-  border-radius: 6px;
-}
-.footer-design-switch .design-mode-btn {
-  font-size: 10.5px;
-  padding: 2px 7.5px;
-  line-height: 1.25;
-}
+/* フッター左下の操作ガイドポップオーバー (v259) */
 .guide-popover-panel::after {
   content: '';
   position: absolute;

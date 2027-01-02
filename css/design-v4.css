@@ -20,8 +20,7 @@ html[data-design="4"] {
   --d4-bg-card: #FFFFFF;
   --d4-bg-solid: #FFFFFF;
   --d4-bg-subtle: #FCF6F8;
-  --d4-bg-track: #F6E8ED;
-  --d4-bg-hover: #FBE6EC;
+--d4-bg-hover: #FBE6EC;
 
   --d4-text-primary: #4D3B41;
   --d4-text-secondary: #786169;
@@ -54,8 +53,7 @@ html[data-design="4"].dark {
   --d4-bg-card: #221B26;
   --d4-bg-solid: #221B26;
   --d4-bg-subtle: #271F2B;
-  --d4-bg-track: #2D2331;
-  --d4-bg-hover: #332738;
+--d4-bg-hover: #332738;
 
   --d4-text-primary: #F6ECF0;
   --d4-text-secondary: #D7C6CE;

@@ -1556,7 +1556,6 @@ function renderStreamSeriesDetailModal() {
   const isGrp = !!grp.isGroup || grp.category === 'group';
   const catLabel = isGrp ? '配信グループ' : (grp.category === 'game' ? 'ゲームシリーズ' : '企画シリーズ');
   const catColor = isGrp ? '#7c3aed' : (grp.category === 'game' ? '#0891b2' : '#db2777');
-  const totHms = formatSecondsHMS(grp.totalSeconds);
   const totHrs = formatHours1Dec(grp.totalSeconds);
   const avgHms = formatSecondsHMS(grp.avgSeconds);
   const hasAnyThumb = ordered.some(x => !!x.sess.thumb);
@@ -2822,8 +2821,6 @@ function clearAllSetlistTypeOptions() {
   }
 
   syncFixedStreamCatGlobalMap();
-  window.__syncFixedPaletteMapsOnly = syncFixedStreamCatGlobalMap;
-
   function parseStreamDurationLabelSec(rawLabel) {
     if (window.__yukimiTabColorTheme && typeof window.__yukimiTabColorTheme.parseDurationLabelRangeSec === 'function') {
       return window.__yukimiTabColorTheme.parseDurationLabelRangeSec(rawLabel);
@@ -5254,8 +5251,6 @@ function clearAllSetlistTypeOptions() {
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
   }
-  window.__tuneLineHexForDesign2Calm = tuneLineHexForDesign2Calm;
-
   // デザイン4（4 · パステル）専用：全年重ねても優しいミルキーパステル比較年パレット (v327)
   const D4_COMPARISON_YEAR_PALETTE_LIGHT = {
     2020: '#c79cd8', // ミルキーライラック
@@ -7579,7 +7574,6 @@ function clearAllSetlistTypeOptions() {
               }
             });
           } else if (isBarChart) {
-            const barDsCount = datasets.filter(d => d && (!d.type || d.type === 'bar')).length;
             datasets.forEach(ds => {
               if (!ds || (ds.type && ds.type !== 'bar')) return;
               ds.borderSkipped = false;
@@ -10506,20 +10500,6 @@ function clearAllSetlistTypeOptions() {
     const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
     if (l > 0.66) {
       const [r, g, b] = hslToRgb(h, Math.min(0.66, s * 1.05), 0.52);
-      return rgbToHexStr(r, g, b);
-    }
-    return baseHex;
-  }
-
-  function resolveFocusedFillHexForReadability(baseHex, labelPart, dark) {
-    if (!dark && /^朝/.test(String(labelPart || '').trim())) {
-      return '#cfa042';
-    }
-    const rgba = parseCssColorToRgba(baseHex);
-    if (!rgba) return baseHex;
-    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
-    if (l > 0.70) {
-      const [r, g, b] = hslToRgb(h, Math.min(0.68, s * 1.06), 0.58);
       return rgbToHexStr(r, g, b);
     }
     return baseHex;

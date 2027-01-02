@@ -15,13 +15,11 @@ html[data-design="3"] {
   --d3-bg-surface: rgba(255, 255, 255, 0.44);
   --d3-bg-surface-strong: rgba(248, 250, 255, 0.80);
   --d3-bg-dock: rgba(255, 255, 255, 0.56);
-  --d3-bg-band: rgba(255, 255, 255, 0.34);
-  --d3-bg-track: rgba(12, 13, 69, 0.065);
+--d3-bg-track: rgba(12, 13, 69, 0.065);
   --d3-bg-hover: rgba(109, 83, 223, 0.11);
   --d3-border: rgba(12, 13, 69, 0.14);
   --d3-border-strong: rgba(12, 13, 69, 0.28);
-  --d3-rim-outer: rgba(62, 91, 163, 0.16);
-  --d3-specular-top: rgba(255, 255, 255, 0.94);
+--d3-specular-top: rgba(255, 255, 255, 0.94);
   --d3-specular-bottom: rgba(117, 183, 200, 0.28);
   --d3-grain-tile: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27160%27%20height%3D%27160%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.86%27%20numOctaves%3D%273%27%20stitchTiles%3D%27stitch%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23n%29%27%2F%3E%3C%2Fsvg%3E");
   --d3-glass-sheen:
@@ -39,15 +37,12 @@ html[data-design="3"] {
   --d3-accent-main: #6d53df;
   --d3-accent-grad: linear-gradient(135deg, #6d53df 0%, #7189d8 52%, #75b7c8 100%);
   --d3-accent-grad-hover: linear-gradient(135deg, #5c42cf 0%, #6079ca 52%, #63a6b8 100%);
-  --d3-hero-text-grad: none;
-  --d3-focus-ring: rgba(109, 83, 223, 0.38);
+--d3-focus-ring: rgba(109, 83, 223, 0.38);
   --d3-wide-heading-font: 'Montserrat', 'Space Grotesk', 'Plus Jakarta Sans', 'Noto Sans JP', 'Zen Kaku Gothic New', sans-serif;
-  --d3-gothic-title-font: 'Montserrat', 'Space Grotesk', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
-  --d3-display-font: 'Plus Jakarta Sans', 'DM Sans', 'Noto Sans JP', 'Zen Kaku Gothic New', sans-serif;
+--d3-display-font: 'Plus Jakarta Sans', 'DM Sans', 'Noto Sans JP', 'Zen Kaku Gothic New', sans-serif;
   --d3-kpi-serif-font: 'Cormorant Infant', 'Georgia', 'Times New Roman', serif;
   --d3-num-font: 'Space Grotesk', 'DM Sans', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
-  --d3-kpi-orbital-bg: none;
-  --d3-kpi-div-star4: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2710%27%20y1%3D%278%27%20x2%3D%2710%27%20y2%3D%2792%27%20stroke%3D%27%2328336b%27%20stroke-opacity%3D%270.19%27%20stroke-width%3D%271%27%2F%3E%3C%2Fsvg%3E");
+--d3-kpi-div-star4: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2710%27%20y1%3D%278%27%20x2%3D%2710%27%20y2%3D%2792%27%20stroke%3D%27%2328336b%27%20stroke-opacity%3D%270.19%27%20stroke-width%3D%271%27%2F%3E%3C%2Fsvg%3E");
   --d3-kpi-div-ast8: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2712%27%20y1%3D%276%27%20x2%3D%2712%27%20y2%3D%2734%27%20stroke%3D%27%2328336b%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271%27%2F%3E%3Cline%20x1%3D%2712%27%20y1%3D%2766%27%20x2%3D%2712%27%20y2%3D%2794%27%20stroke%3D%27%2328336b%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271%27%2F%3E%3Cg%20fill%3D%27%230c0d45%27%20fill-opacity%3D%270.82%27%3E%3Cpath%20d%3D%27M12.00%2040.20%20L13.57%2048.43%20L21.80%2050.00%20L13.57%2051.57%20L12.00%2059.80%20L10.43%2051.57%20L2.20%2050.00%20L10.43%2048.43%20Z%27%2F%3E%3Cpath%20d%3D%27M12.00%2043.20%20L13.02%2048.98%20L18.80%2050.00%20L13.02%2051.02%20L12.00%2056.80%20L10.98%2051.02%20L5.20%2050.00%20L10.98%2048.98%20Z%27%20transform%3D%27rotate%2845%2012.00%2050.00%29%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --d3-title-pixel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2017%2017%27%3E%3Crect%20x%3D%2712%27%20y%3D%270%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%230c0d45%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%276%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%230c0d45%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%276%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%230c0d45%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2712%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%230c0d45%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%2712%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%230c0d45%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%2712%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%230c0d45%27%2F%3E%3C%2Fsvg%3E");
   --d3-heading-slash-svg: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%209%2016%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%271.5%27%20y1%3D%2714.5%27%20x2%3D%277.5%27%20y2%3D%271.5%27%20stroke%3D%27%2328336b%27%20stroke-opacity%3D%270.58%27%20stroke-width%3D%271.45%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E");
@@ -76,13 +71,11 @@ html[data-design="3"].dark {
   --d3-bg-surface: rgba(12, 15, 52, 0.46);
   --d3-bg-surface-strong: rgba(10, 13, 48, 0.80);
   --d3-bg-dock: rgba(12, 15, 52, 0.56);
-  --d3-bg-band: rgba(18, 22, 72, 0.36);
-  --d3-bg-track: rgba(164, 167, 227, 0.10);
+--d3-bg-track: rgba(164, 167, 227, 0.10);
   --d3-bg-hover: rgba(124, 99, 239, 0.20);
   --d3-border: rgba(164, 167, 227, 0.19);
   --d3-border-strong: rgba(226, 236, 245, 0.38);
-  --d3-rim-outer: rgba(164, 167, 227, 0.18);
-  --d3-specular-top: rgba(226, 236, 245, 0.30);
+--d3-specular-top: rgba(226, 236, 245, 0.30);
   --d3-specular-bottom: rgba(117, 203, 209, 0.24);
   --d3-glass-sheen:
     linear-gradient(135deg, rgba(226, 236, 245, 0.10) 0%, rgba(124, 99, 239, 0.10) 50%, rgba(94, 174, 195, 0.08) 100%);
@@ -99,13 +92,11 @@ html[data-design="3"].dark {
   --d3-accent-main: #8b76f4;
   --d3-accent-grad: linear-gradient(135deg, #7c63ef 0%, #6b88da 52%, #5eaec3 100%);
   --d3-accent-grad-hover: linear-gradient(135deg, #8d76f7 0%, #7c98e4 52%, #70bed2 100%);
-  --d3-hero-text-grad: none;
-  --d3-focus-ring: rgba(117, 203, 209, 0.48);
+--d3-focus-ring: rgba(117, 203, 209, 0.48);
   --d3-geo-line: rgba(164, 167, 227, 0.18);
   --d3-geo-line-strong: rgba(226, 236, 245, 0.46);
   --d3-geo-star: #8b76f4;
-  --d3-kpi-orbital-bg: none;
-  --d3-kpi-div-star4: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2710%27%20y1%3D%278%27%20x2%3D%2710%27%20y2%3D%2792%27%20stroke%3D%27%23c7cef0%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271%27%2F%3E%3C%2Fsvg%3E");
+--d3-kpi-div-star4: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2710%27%20y1%3D%278%27%20x2%3D%2710%27%20y2%3D%2792%27%20stroke%3D%27%23c7cef0%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271%27%2F%3E%3C%2Fsvg%3E");
   --d3-kpi-div-ast8: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2712%27%20y1%3D%276%27%20x2%3D%2712%27%20y2%3D%2734%27%20stroke%3D%27%23c7cef0%27%20stroke-opacity%3D%270.24%27%20stroke-width%3D%271%27%2F%3E%3Cline%20x1%3D%2712%27%20y1%3D%2766%27%20x2%3D%2712%27%20y2%3D%2794%27%20stroke%3D%27%23c7cef0%27%20stroke-opacity%3D%270.24%27%20stroke-width%3D%271%27%2F%3E%3Cg%20fill%3D%27%23eef4fb%27%20fill-opacity%3D%270.88%27%3E%3Cpath%20d%3D%27M12.00%2040.20%20L13.57%2048.43%20L21.80%2050.00%20L13.57%2051.57%20L12.00%2059.80%20L10.43%2051.57%20L2.20%2050.00%20L10.43%2048.43%20Z%27%2F%3E%3Cpath%20d%3D%27M12.00%2043.20%20L13.02%2048.98%20L18.80%2050.00%20L13.02%2051.02%20L12.00%2056.80%20L10.98%2051.02%20L5.20%2050.00%20L10.98%2048.98%20Z%27%20transform%3D%27rotate%2845%2012.00%2050.00%29%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --d3-title-pixel-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2017%2017%27%3E%3Crect%20x%3D%2712%27%20y%3D%270%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%23eef4fb%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%276%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%23eef4fb%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%276%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%23eef4fb%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2712%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%23eef4fb%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%2712%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%23eef4fb%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%2712%27%20width%3D%274.3%27%20height%3D%274.3%27%20fill%3D%27%23eef4fb%27%2F%3E%3C%2Fsvg%3E");
   --d3-heading-slash-svg: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%209%2016%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%271.5%27%20y1%3D%2714.5%27%20x2%3D%277.5%27%20y2%3D%271.5%27%20stroke%3D%27%23c7cef0%27%20stroke-opacity%3D%270.62%27%20stroke-width%3D%271.45%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E");
@@ -321,25 +312,6 @@ html[data-design="3"] .hdr-primary-btn:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 10px 22px -5px rgba(118, 82, 208, 0.44),
     0 3px 8px -1px rgba(196, 100, 146, 0.24) !important;
-}
-
-html[data-design="3"] .design-mode-switch {
-  background-color: var(--d3-bg-dock) !important;
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid var(--d3-border) !important;
-  border-radius: 9999px !important;
-  box-shadow: inset 0 1px 0 var(--d3-specular-top) !important;
-  padding: 2.5px !important;
-}
-html[data-design="3"] .design-mode-btn {
-  color: var(--d3-text-muted) !important;
-  border-radius: 9999px !important;
-}
-html[data-design="3"] .design-mode-btn.is-active {
-  background-image: var(--d3-accent-grad) !important;
-  color: #ffffff !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 3px 10px -2px rgba(147, 51, 234, 0.40) !important;
 }
 
 /* 3. 案C（フレームレス版）KPIストリップ：外枠・ラベル枠なし、縦ヘアライン＋中央8光星(✴)＋ボールド英字＆Cormorantセリフ大数字 (v326) */
@@ -2263,7 +2235,7 @@ html[data-design="3"].dark :is(.seg-btn-on, .seg-sm-on) {
 }
 
 /* メイン領域内の不要な白背景ボックス・カード枠線を透過・フレームレス化（フローティングメニュー類は除く） */
-html[data-design="3"] main :is(#streamSummaryCards, #setlistSummaryCardWrap, #musicPaceSummaryWrap, #eventTrendSummaryWrap, #archiveRecordDuelWrap, #expDirectoryPane, #expDetailPane) :is(.bg-white, .bg-white\/80, .bg-white\/95, .bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/60, .bg-purple-50\/70) {
+html[data-design="3"] main :is(#streamSummaryCards, #setlistSummaryCardWrap, #musicPaceSummaryWrap, #eventTrendSummaryWrap, #archiveRecordDuelWrap, #expDetailPane) :is(.bg-white, .bg-white\/80, .bg-white\/95, .bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/60, .bg-purple-50\/70) {
   background-color: transparent !important;
   box-shadow: none !important;
 }

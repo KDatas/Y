@@ -2029,9 +2029,6 @@ html[data-design="2"] .v295-opt-restore-chip:hover {
   color: var(--d2-text-primary) !important;
 }
 
-html[data-design="2"] #detailModalBody :is(button[data-dur-jump-pill], button.modal-unified-jump-pill) {
-  border-radius: 9999px !important;
-}
 html[data-design="2"] .arc-best-mark {
   color: var(--d2-text-primary) !important;
 }
