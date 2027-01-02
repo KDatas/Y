@@ -496,7 +496,19 @@ html[data-design="3"] .sec-table-wrap {
   box-shadow:
     inset 0 1px 0 var(--d3-specular-top),
     0 12px 32px -16px rgba(88, 56, 168, 0.14);
-  overflow: hidden;
+  overflow: hidden !important;
+}
+html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit,
+html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit > div {
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+}
+@media (max-width: 539px) {
+  html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit,
+  html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit > div {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
 }
 html[data-design="3"] .sec-table-wrap thead,
 html[data-design="3"] .detail-modal-table thead {
@@ -983,4 +995,24 @@ html[data-design="3"] .cal-thumb-box img {
 }
 html[data-design="3"] .cal-compact-badge {
   border-radius: 4px !important;
+}
+
+html[data-design="3"] .fair-cmp-btn-off {
+  border-radius: 9999px !important;
+  padding: 4.5px 12px !important;
+  background-color: var(--d3-bg-dock) !important;
+  border: 1px solid var(--d3-border) !important;
+  color: var(--d3-text-secondary) !important;
+}
+html[data-design="3"] .fair-cmp-btn-on {
+  border-radius: 9999px !important;
+  padding: 4.5px 12px !important;
+  background-image: var(--d3-accent-grad) !important;
+  background-color: transparent !important;
+  border: 1px solid transparent !important;
+  color: #ffffff !important;
+}
+html[data-design="3"] .fair-cmp-select {
+  border-radius: 9999px !important;
+  padding: 4px 11px !important;
 }

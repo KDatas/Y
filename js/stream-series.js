@@ -3518,6 +3518,272 @@ function clearAllSetlistTypeOptions() {
   ];
   let _syncingD2InlineDom = false;
 
+  // デザイン2 カレンダー専用：マット顔料・ラミネート調マスターパレット（全種別バッジ＝塗りつぶし＋白文字で統一）
+  const D2_CAL_MATTE_PIGMENT_LIGHT = {
+    '雑談': '#1B5E3A',
+    'ゲーム': '#1D478A',
+    '歌枠': '#A66A12',
+    'カラオケ': '#965C10',
+    '弾き語り': '#8A6518',
+    'コラボ歌枠': '#965C10',
+    '記念歌枠': '#A66A12',
+    '企画': '#B83A20',
+    '参加型企画': '#A8364B',
+    'コラボ': '#155B66',
+    'カメラ': '#A64B24',
+    '実写': '#A64B24',
+    'Full': '#731929',
+    'Short': '#353A5E',
+    'Youtube': '#22252A',
+    'YouTube': '#22252A',
+    'YouTubeLive': '#9E2825',
+    'YoutubeLive': '#9E2825',
+    'YouTube Live': '#9E2825',
+    'Release': '#58214C',
+    'Record': '#854E2E',
+    'Notice': '#4E5661',
+    'お知らせ': '#4E5661',
+    'Live': '#8A1C33',
+    'LIVE': '#8A1C33',
+    'ライブ': '#8A1C33',
+    'LIVE (solo)': '#8A1C33',
+    'LIVE(solo)': '#8A1C33',
+    'ワンマン': '#7D1830',
+    'ワンマンライブ': '#7D1830',
+    'ツアー': '#7E2656',
+    '対バン': '#A84320',
+    'フェス': '#533482',
+    'LIVE (Comp)': '#264F82',
+    'LIVE(Comp)': '#264F82',
+    'リリイベ': '#965F14',
+    'リリースイベント': '#965F14',
+    '特典会': '#264F82',
+    'お話会': '#344885',
+    'チェキ会': '#344885',
+    'ファンミ': '#1A6163',
+    'ファンミーティング': '#1A6163',
+    'オンラインライブ': '#1F5D7A',
+    'Online Live': '#1F5D7A',
+    'オンライン': '#1F5D7A',
+    'LIVE (Guest)': '#216143',
+    'LIVE(Guest)': '#216143',
+    'ゲスト': '#216143',
+    'モノパレ': '#4A3878',
+    '凸待ち': '#5B3B8C',
+    '飲酒': '#7A3868',
+    'スペース': '#1E646E',
+    'Space': '#1E646E',
+    '告知': '#394989',
+    '記念': '#A35416',
+    '同時視聴': '#2C5484',
+    '作業': '#286652',
+    'メン限': '#785238',
+    'マシュマロ': '#964068',
+    '別枠': '#4E5661',
+    'その他': '#4E5661'
+  };
+
+  const D2_CAL_MATTE_PIGMENT_DARK = {
+    '雑談': '#28784D',
+    'ゲーム': '#2F5FA8',
+    '歌枠': '#B5761A',
+    'カラオケ': '#A36616',
+    '弾き語り': '#967020',
+    'コラボ歌枠': '#A36616',
+    '記念歌枠': '#B5761A',
+    '企画': '#C6482E',
+    '参加型企画': '#B84359',
+    'コラボ': '#1F707D',
+    'カメラ': '#B5572F',
+    '実写': '#B5572F',
+    'Full': '#8F2639',
+    'Short': '#484F7D',
+    'Youtube': '#383D47',
+    'YouTube': '#383D47',
+    'YouTubeLive': '#B23633',
+    'YoutubeLive': '#B23633',
+    'YouTube Live': '#B23633',
+    'Release': '#733064',
+    'Record': '#9B5D3A',
+    'Notice': '#5C6573',
+    'お知らせ': '#5C6573',
+    'Live': '#A32943',
+    'LIVE': '#A32943',
+    'ライブ': '#A32943',
+    'LIVE (solo)': '#A32943',
+    'LIVE(solo)': '#A32943',
+    'ワンマン': '#96233E',
+    'ワンマンライブ': '#96233E',
+    'ツアー': '#96346A',
+    '対バン': '#BA502C',
+    'フェス': '#69459E',
+    'LIVE (Comp)': '#34639E',
+    'LIVE(Comp)': '#34639E',
+    'リリイベ': '#AB6E1C',
+    'リリースイベント': '#AB6E1C',
+    '特典会': '#34639E',
+    'お話会': '#43599E',
+    'チェキ会': '#43599E',
+    'ファンミ': '#247578',
+    'ファンミーティング': '#247578',
+    'オンラインライブ': '#2B7191',
+    'Online Live': '#2B7191',
+    'オンライン': '#2B7191',
+    'LIVE (Guest)': '#2C7854',
+    'LIVE(Guest)': '#2C7854',
+    'ゲスト': '#2C7854',
+    'モノパレ': '#5D4894',
+    '凸待ち': '#704CA8',
+    '飲酒': '#8F467B',
+    'スペース': '#297985',
+    'Space': '#297985',
+    '告知': '#4A5CA3',
+    '記念': '#B56220',
+    '同時視聴': '#3A689E',
+    '作業': '#347A63',
+    'メン限': '#8C6245',
+    'マシュマロ': '#AB4E79',
+    '別枠': '#5C6573',
+    'その他': '#5C6573'
+  };
+
+  function resolveDesign2CalMattePigment(rawLabel, fallbackCssColor, dark) {
+    const tbl = dark ? D2_CAL_MATTE_PIGMENT_DARK : D2_CAL_MATTE_PIGMENT_LIGHT;
+    const clean = String(rawLabel || '').replace(/^[★☆♪♫♬🎤🎬🎥📺💿📀🎵🎶▶▷✦◆●■\s]+/, '').trim();
+    if (clean && tbl[clean]) return tbl[clean];
+    if (clean) {
+      const low = clean.toLowerCase();
+      const hitKey = Object.keys(tbl).find(k => k.toLowerCase() === low);
+      if (hitKey) return tbl[hitKey];
+      if (/^youtube\s*live/i.test(clean)) return tbl['YouTubeLive'];
+      if (/^youtube/i.test(clean)) return tbl['Youtube'];
+      if (/^full/i.test(clean)) return tbl['Full'];
+      if (/^short/i.test(clean)) return tbl['Short'];
+      if (/^rel/i.test(clean) || /リリース/.test(clean)) return tbl['Release'];
+      if (/^rec/i.test(clean)) return tbl['Record'];
+      if (/歌枠|sing/i.test(clean)) return tbl['歌枠'];
+      if (/カラオケ/i.test(clean)) return tbl['カラオケ'];
+      if (/雑談/i.test(clean)) return tbl['雑談'];
+      if (/ゲーム|game/i.test(clean)) return tbl['ゲーム'];
+      if (/企画/i.test(clean)) return tbl['企画'];
+      if (/コラボ/i.test(clean)) return tbl['コラボ'];
+      if (/特典|お話|チェキ/.test(clean)) return tbl['特典会'];
+      if (/リリイベ/.test(clean)) return tbl['リリイベ'];
+      if (/ワンマン/.test(clean)) return tbl['ワンマン'];
+      if (/ツアー/.test(clean)) return tbl['ツアー'];
+      if (/フェス/.test(clean)) return tbl['フェス'];
+      if (/live|ライブ/i.test(clean)) return tbl['Live'];
+    }
+    const rgba = parseCssColorToRgba(String(fallbackCssColor || '').trim());
+    if (rgba) {
+      const [h, sat] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+      const targetS = sat <= 0.08 ? 0.06 : (dark ? 0.46 : 0.56);
+      const targetL = dark ? 0.40 : 0.32;
+      const [nr, ng, nb] = hslToRgb(h, targetS, targetL);
+      return rgbToHexStr(nr, ng, nb);
+    }
+    return dark ? '#5C6573' : '#4E5661';
+  }
+
+  function findCalendarChipBadgeSpan(chipEl) {
+    if (!chipEl || !chipEl.querySelector) return null;
+    const explicit = chipEl.querySelector('.cal-compact-badge, .d2-cal-unified-badge');
+    if (explicit) return explicit;
+    const spans = chipEl.querySelectorAll('span');
+    for (let i = 0; i < spans.length; i++) {
+      const sp = spans[i];
+      if (!sp || (sp.children && sp.children.length > 0)) continue;
+      if (sp.closest('.cal-thumb-box, .cal-setlist-sub, .cal-collab-sub')) continue;
+      if (sp.classList.contains('cal-title-ellipsis') || sp.classList.contains('cal-collab-sub') || sp.classList.contains('cal-setlist-sub') || sp.classList.contains('truncate')) continue;
+      const tx = String(sp.textContent || '').trim();
+      if (!tx || tx.length > 16) continue;
+      if (/^\d{1,2}:\d{2}$/.test(tx)) continue;
+      if (/^(?:\+|他|ほか)\s*\d+/.test(tx)) continue;
+      const cls = String(sp.className || '');
+      if (/\bpx-(?:1|1\.5|2)\b|\brounded/.test(cls) || Boolean(sp.style && (sp.style.backgroundColor || sp.style.color))) {
+        return sp;
+      }
+    }
+    return null;
+  }
+
+  function saveElemOrigInlineProps(el, props) {
+    if (!el.__v282CalOrig) {
+      const snap = {};
+      props.forEach(p => { snap[p] = el.style[p] || ''; });
+      el.__v282CalOrig = snap;
+    }
+  }
+
+  function restoreElemOrigInlineProps(el) {
+    if (!el || !el.__v282CalOrig) return;
+    Object.keys(el.__v282CalOrig).forEach(p => {
+      el.style[p] = el.__v282CalOrig[p];
+    });
+    el.__v282CalOrig = null;
+  }
+
+  function syncDesign2CalendarPlanAChips(isD2, dark) {
+    if (typeof document === 'undefined') return;
+    const calRoot = document.getElementById('autoCalBodyContainer');
+    if (!calRoot) return;
+
+    const chips = calRoot.querySelectorAll('.cal-item-chip, .cal-item-chip-thumb, .cal-item-chip-compact');
+    chips.forEach(chip => {
+      if (!chip || chip.classList.contains('cal-item-excluded')) return;
+      const badgeEl = findCalendarChipBadgeSpan(chip);
+
+      if (!isD2) {
+        restoreElemOrigInlineProps(chip);
+        if (badgeEl) {
+          restoreElemOrigInlineProps(badgeEl);
+          badgeEl.classList.remove('d2-cal-unified-badge');
+        }
+        chip.querySelectorAll('[data-d2-cal-ink="1"]').forEach(tn => {
+          restoreElemOrigInlineProps(tn);
+          tn.removeAttribute('data-d2-cal-ink');
+        });
+        return;
+      }
+
+      saveElemOrigInlineProps(chip, ['backgroundColor', 'borderLeftColor', 'borderColor', 'color']);
+      if (badgeEl) {
+        saveElemOrigInlineProps(badgeEl, ['backgroundColor', 'color', 'borderColor']);
+      }
+
+      const origLeftCol = (chip.__v282CalOrig && chip.__v282CalOrig.borderLeftColor) || chip.style.borderLeftColor || '';
+      const badgeLabel = badgeEl ? String(badgeEl.textContent || '').trim() : '';
+      const pigmentHex = resolveDesign2CalMattePigment(badgeLabel, origLeftCol, dark);
+
+      // 案A：左端マット顔料ソリッドバー ＋ 清潔なウォームストーングレー（ペーパー）地 ＋ 濃色タイトル文字
+      chip.style.backgroundColor = dark ? '#1C1E25' : '#F2F0EB';
+      chip.style.borderLeftColor = pigmentHex;
+      chip.style.color = dark ? '#F3F4F6' : '#17181B';
+
+      // 種別バッジ：雑談・歌枠も含め全種別を「マット顔料塗りつぶし ＋ 白抜き文字」に完全統一
+      if (badgeEl) {
+        badgeEl.classList.add('d2-cal-unified-badge');
+        badgeEl.style.backgroundColor = pigmentHex;
+        badgeEl.style.color = '#FFFFFF';
+        badgeEl.style.borderColor = 'transparent';
+      }
+
+      // チップ内のタイトル・時刻テキストに淡色系のインライン文字色が残っていれば読みやすい濃色インクへ統一
+      chip.querySelectorAll('span, div').forEach(node => {
+        if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
+        if (node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub')) return;
+        if (node.style && node.style.color) {
+          saveElemOrigInlineProps(node, ['color']);
+          node.setAttribute('data-d2-cal-ink', '1');
+          const isTimeMeta = /^\d{1,2}:\d{2}$/.test(String(node.textContent || '').trim());
+          node.style.color = isTimeMeta
+            ? (dark ? '#9CA3AF' : '#575A61')
+            : (dark ? '#F3F4F6' : '#17181B');
+        }
+      });
+    });
+  }
+
   function calmInlineCssColorValueForDesign2(cssVal, dark) {
     const s = String(cssVal || '').trim();
     if (!s || s === 'transparent' || s === 'inherit' || s === 'currentColor' || s === 'none') return s;
@@ -3525,6 +3791,25 @@ function clearAllSetlistTypeOptions() {
     if (!rgba) return s;
     const [h, sat, lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
     if (sat <= 0.34) return s;
+
+    // 淡色サーフェス背景（明度85%超の不透明パステル地）を62%の中間色に暗く潰して濁らせないよう明度を保持
+    if (!dark && rgba[3] >= 0.99 && lum >= 0.85) {
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.26, sat * 0.36), Math.max(0.93, Math.min(0.97, lum)));
+      return rgbToHexStr(nr, ng, nb);
+    }
+    if (!dark && rgba[3] >= 0.99 && lum <= 0.25) {
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.45, sat * 0.58), Math.max(0.18, Math.min(0.30, lum * 1.05)));
+      return rgbToHexStr(nr, ng, nb);
+    }
+    if (dark && rgba[3] >= 0.99 && lum <= 0.24) {
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.32, sat * 0.45), Math.min(0.22, lum));
+      return rgbToHexStr(nr, ng, nb);
+    }
+    if (dark && rgba[3] >= 0.99 && lum >= 0.82) {
+      const [nr, ng, nb] = hslToRgb(h, Math.min(0.38, sat * 0.50), Math.max(0.80, lum));
+      return rgbToHexStr(nr, ng, nb);
+    }
+
     const nextS = dark
       ? Math.min(0.42, Math.max(0.18, sat * 0.52 + 0.04))
       : Math.min(0.40, Math.max(0.18, sat * 0.50 + 0.04));
@@ -3544,7 +3829,7 @@ function clearAllSetlistTypeOptions() {
     const nodes = rootNode.querySelectorAll('[style]');
     nodes.forEach(el => {
       if (!el || !el.style || el.tagName === 'CANVAS') return;
-      if (el.closest && el.closest('#heatmapContainer')) return;
+      if (el.closest && el.closest('#heatmapContainer, #autoCalBodyContainer')) return;
 
       if (isD2) {
         if (!el.__v280OrigInline) el.__v280OrigInline = {};
@@ -3585,6 +3870,7 @@ function clearAllSetlistTypeOptions() {
       syncFixedStreamCatGlobalMap();
       const isD2 = getCurrentChartDesignMode() === '2';
       const dark = typeof isDarkMode === 'function' && isDarkMode();
+      syncDesign2CalendarPlanAChips(isD2, dark);
       const mainEl = document.querySelector('main');
       const detailEl = document.getElementById('detailModal');
       if (mainEl) harmonizeInlineColorsWithinRootForD2(mainEl, isD2, dark);

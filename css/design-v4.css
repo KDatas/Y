@@ -550,7 +550,25 @@ html[data-design="4"] .sec-table-wrap {
   border-radius: 18px !important;
   border: 1.5px solid var(--d4-border) !important;
   box-shadow: none !important;
-  overflow: hidden;
+  overflow: hidden !important;
+}
+html[data-design="4"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit,
+html[data-design="4"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit > div {
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+}
+@media (max-width: 539px) {
+  html[data-design="4"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit,
+  html[data-design="4"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit > div {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+}
+html[data-design="4"] main section:not(#tab-calendar) .sec-table-wrap thead tr:first-child th:first-child {
+  border-top-left-radius: 16px !important;
+}
+html[data-design="4"] main section:not(#tab-calendar) .sec-table-wrap thead tr:first-child th:last-child {
+  border-top-right-radius: 16px !important;
 }
 html[data-design="4"] .sec-table-wrap thead,
 html[data-design="4"] .detail-modal-table thead {
@@ -986,4 +1004,42 @@ html[data-design="4"] .border-slate-200\/70,
 html[data-design="4"] .border-slate-200\/80,
 html[data-design="4"] .border-slate-300 {
   border-color: var(--d4-border) !important;
+}
+
+/* 10. デザイン4：同月時点（フェア比較）バッジ＆月選択セレクトを周囲のフラットパステルピルに調和 (v282) */
+html[data-design="4"] .fair-cmp-btn-off {
+  border-radius: 9999px !important;
+  padding: 4.5px 12px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-secondary) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] .fair-cmp-btn-off:hover {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] .fair-cmp-btn-on {
+  border-radius: 9999px !important;
+  padding: 4.5px 12px !important;
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-pink) !important;
+  color: var(--d4-accent-ink) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] .fair-cmp-btn-on:hover {
+  background-color: var(--d4-bg-hover) !important;
+  border-color: var(--d4-pink-hover) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] .fair-cmp-select {
+  border-radius: 9999px !important;
+  padding: 4px 12px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-text-primary) !important;
+  box-shadow: none !important;
 }
