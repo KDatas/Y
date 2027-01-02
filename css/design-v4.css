@@ -213,12 +213,9 @@ html[data-design="4"] #kpiSection > div {
   padding: 13px 15px 12px !important;
   background-image: none !important;
   box-shadow: var(--d4-shadow) !important;
-  transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease;
-}
-html[data-design="4"] #kpiSection > div:hover {
-  transform: translateY(-1.5px);
+  transform: none !important;
+  transition: none !important;
+  cursor: default;
 }
 
 /* Light Mode: マット＆フラットなパステル単色ウィジェット（ピンク・ミルクティーベージュ・ラベンダー・ベビーブルー） */
@@ -923,10 +920,6 @@ html[data-design="4"] .cal-month-table td:first-child {
 html[data-design="4"] .cal-month-table td:last-child {
   border-right: none !important;
 }
-html[data-design="4"] .cal-table td.cal-cell-valid:hover,
-html[data-design="4"] .cal-month-cell:hover {
-  background-color: var(--d4-bg-subtle) !important;
-}
 
 html[data-design="4"]:not(.dark) .cal-sun {
   background-color: rgba(228, 141, 164, 0.055) !important;
@@ -1490,7 +1483,7 @@ html[data-design="4"] #wrappedModalPanel :is(button.bg-purple-600:hover, button.
 html[data-design="4"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn) {
   border-radius: 9999px !important;
 }
-html[data-design="4"] .detail-modal-table tbody tr:hover {
+html[data-design="4"] .detail-modal-table tbody tr:is([onclick], .cursor-pointer):hover {
   background-color: var(--d4-pink-soft) !important;
 }
 html[data-design="4"] #detailModal .ev-setlist-btn {

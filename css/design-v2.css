@@ -684,8 +684,8 @@ html[data-design="2"] .detail-modal-table tbody tr {
   border-color: var(--d2-line) !important;
   transition: background-color 130ms ease;
 }
-html[data-design="2"] .sec-table-wrap table:not(.cal-month-table):not(.cal-table) tbody tr:hover,
-html[data-design="2"] .detail-modal-table tbody tr:hover {
+html[data-design="2"] .sec-table-wrap table:not(.cal-month-table):not(.cal-table) tbody tr:is([onclick], .cursor-pointer):hover,
+html[data-design="2"] .detail-modal-table tbody tr:is([onclick], .cursor-pointer):hover {
   background-color: var(--d2-bg-hover) !important;
 }
 html[data-design="2"] .cal-month-table tbody tr:hover,
@@ -723,7 +723,7 @@ html[data-design="2"] #streamSeriesGrid > button {
   border-radius: 0 !important;
   box-shadow: none !important;
 }
-html[data-design="2"] #setlistCardsGrid > div:hover,
+html[data-design="2"] #setlistCardsGrid > div:is([onclick], .cursor-pointer):hover,
 html[data-design="2"] #streamSeriesGrid > button:hover {
   background-color: var(--d2-bg-hover) !important;
 }
@@ -1360,48 +1360,26 @@ html[data-design="2"].dark .cal-month-table td:not(.cal-sun):not(.cal-sat):not(.
 html[data-design="2"].dark .cal-table td.cal-cell-valid:not(.cal-sun):not(.cal-sat) {
   background-color: #121317 !important;
 }
-html[data-design="2"]:not(.dark) .cal-month-table td.cal-month-cell:not(.cal-sun):not(.cal-sat):hover,
-html[data-design="2"]:not(.dark) .cal-table td.cal-cell-valid:not(.cal-sun):not(.cal-sat):hover {
-  background-color: #F5F4F0 !important;
-}
-html[data-design="2"].dark .cal-month-table td.cal-month-cell:not(.cal-sun):not(.cal-sat):hover,
-html[data-design="2"].dark .cal-table td.cal-cell-valid:not(.cal-sun):not(.cal-sat):hover {
-  background-color: #1B1D24 !important;
-}
 
 /* 日曜（ウォームローズ紙色）・土曜（ノルディックスレートブルー紙色）の色分け */
 html[data-design="2"]:not(.dark) .cal-month-table td.cal-sun,
 html[data-design="2"]:not(.dark) .cal-table td.cal-sun {
   background-color: #FDF2F1 !important;
 }
-html[data-design="2"]:not(.dark) .cal-month-table td.cal-sun:hover,
-html[data-design="2"]:not(.dark) .cal-table td.cal-cell-valid.cal-sun:hover {
-  background-color: #F8E5E3 !important;
-}
+
 html[data-design="2"]:not(.dark) .cal-month-table td.cal-sat,
 html[data-design="2"]:not(.dark) .cal-table td.cal-sat {
   background-color: #EFF4FA !important;
-}
-html[data-design="2"]:not(.dark) .cal-month-table td.cal-sat:hover,
-html[data-design="2"]:not(.dark) .cal-table td.cal-cell-valid.cal-sat:hover {
-  background-color: #E3ECF7 !important;
 }
 
 html[data-design="2"].dark .cal-month-table td.cal-sun,
 html[data-design="2"].dark .cal-table td.cal-sun {
   background-color: #1C1416 !important;
 }
-html[data-design="2"].dark .cal-month-table td.cal-sun:hover,
-html[data-design="2"].dark .cal-table td.cal-cell-valid.cal-sun:hover {
-  background-color: #251A1D !important;
-}
+
 html[data-design="2"].dark .cal-month-table td.cal-sat,
 html[data-design="2"].dark .cal-table td.cal-sat {
   background-color: #131820 !important;
-}
-html[data-design="2"].dark .cal-month-table td.cal-sat:hover,
-html[data-design="2"].dark .cal-table td.cal-cell-valid.cal-sat:hover {
-  background-color: #1A212C !important;
 }
 
 html[data-design="2"] .cal-month-table td:first-child {

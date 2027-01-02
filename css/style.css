@@ -344,10 +344,7 @@ html.dark select option {
   overflow: hidden;
   transition: background-color 0.12s ease;
 }
-.cal-table td.cal-cell-valid:hover,
-.cal-month-cell:hover {
-  background-color: rgba(147, 51, 234, 0.05);
-}
+
 .cal-table tr.cal-milestone-row td,
 .cal-table tr.cal-milestone-row th {
   border-bottom: 1.5px solid #9f90cc !important;
@@ -412,10 +409,7 @@ html.dark .cal-table td {
   border-bottom-color: #463c6b !important;
   border-right-color: #463c6b !important;
 }
-html.dark .cal-table td.cal-cell-valid:hover,
-html.dark .cal-month-cell:hover {
-  background-color: rgba(168, 85, 247, 0.12);
-}
+
 html.dark .cal-table tr.cal-milestone-row td,
 html.dark .cal-table tr.cal-milestone-row th {
   border-bottom-color: #635394 !important;
@@ -4802,4 +4796,14 @@ html[data-design="1"] #imageLightboxImg {
 }
 html[data-design="1"] #toastEl {
   border-radius: 6px !important;
+}
+
+/* v291 クリックしてもモーダル等が開かない静的要素（上部KPI・サマリー・非クリック行）のホバー浮き・色変化を抑止 */
+#kpiSection > div {
+  cursor: default;
+  transform: none !important;
+}
+.sec-table-wrap table:not(.cal-month-table):not(.cal-table) tbody tr:not([onclick]):not(.cursor-pointer):hover,
+.detail-modal-table tbody tr:not([onclick]):not(.cursor-pointer):hover {
+  background-color: transparent !important;
 }

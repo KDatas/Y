@@ -996,10 +996,7 @@ html[data-design="3"] .cal-month-table td:first-child {
 html[data-design="3"] .cal-month-table td:last-child {
   border-right: none !important;
 }
-html[data-design="3"] .cal-table td.cal-cell-valid:hover,
-html[data-design="3"] .cal-month-cell:hover {
-  background-color: var(--d3-bg-hover) !important;
-}
+
 html[data-design="3"] .cal-hatch {
   background-color: var(--d3-bg-track) !important;
 }
@@ -1412,7 +1409,7 @@ html[data-design="3"] #detailModal .sl-onechorus-tag,
 html[data-design="3"] #detailModal .sl-notsung-tag {
   border-radius: 9999px !important;
 }
-html[data-design="3"] .detail-modal-table tbody tr:hover {
+html[data-design="3"] .detail-modal-table tbody tr:is([onclick], .cursor-pointer):hover {
   background-color: var(--d3-bg-hover) !important;
 }
 
