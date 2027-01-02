@@ -1,3 +1,9 @@
+:root {
+  --ui-ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 body {
   font-family: 'Inter', 'Noto Sans JP', sans-serif;
   background-color: #ffffff;
@@ -708,7 +714,7 @@ html.dark .sec-divider-r {
   border-bottom: 2.5px solid transparent;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  transition: color 135ms var(--ui-ease-snappy), background-color 135ms var(--ui-ease-snappy), border-color 135ms var(--ui-ease-snappy);
 }
 .nav-tabs-bar > button:not(:last-child)::after {
   content: '';
@@ -729,7 +735,7 @@ html.dark .nav-tabs-bar > button:not(:last-child)::after {
   height: 13.5px;
   flex-shrink: 0;
   stroke-width: 1.95;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  transition: transform 185ms var(--ui-ease-glide), opacity 150ms var(--ui-ease-snappy);
 }
 .nav-tab-on {
   color: #6b21a8 !important;
@@ -2775,7 +2781,7 @@ html.dark .modal-bottom-right-links {
   border: 1px solid #e2e8f0;
   text-decoration: none !important;
   white-space: nowrap;
-  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  transition: color 135ms var(--ui-ease-snappy), background-color 135ms var(--ui-ease-snappy), border-color 135ms var(--ui-ease-snappy);
 }
 .modal-discreet-ext-link:hover {
   color: #6b21a8;
@@ -2984,7 +2990,7 @@ html.dark .modal-thumb-release-sq {
   border: 1px dashed #cbd5e1;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  transition: color 135ms var(--ui-ease-snappy), background-color 135ms var(--ui-ease-snappy), border-color 135ms var(--ui-ease-snappy);
 }
 .exp-detail-orig-add-btn:hover {
   color: #6b21a8;
@@ -3173,7 +3179,7 @@ html.dark .modal-discreet-ext-link.is-tc-private:hover {
   border-left: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  transition: color 135ms var(--ui-ease-snappy), background-color 135ms var(--ui-ease-snappy), border-color 135ms var(--ui-ease-snappy);
 }
 .tc-vis-quick-cycle-btn:hover {
   color: #6b21a8;
@@ -3371,12 +3377,12 @@ header button,
 #calExpTextActionBtns button,
 footer button {
   transition:
-    transform 115ms cubic-bezier(0.23, 1, 0.32, 1),
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease,
-    opacity 140ms ease;
+    transform 120ms var(--ui-ease-snappy),
+    background-color 140ms var(--ui-ease-snappy),
+    border-color 140ms var(--ui-ease-snappy),
+    color 140ms var(--ui-ease-snappy),
+    box-shadow 140ms var(--ui-ease-snappy),
+    opacity 140ms var(--ui-ease-snappy);
 }
 
 header button:active:not(:disabled),
@@ -3428,13 +3434,13 @@ footer button:active:not(:disabled) {
 #ytChannelFilterMenu:not(.hidden),
 #ytKindFilterMenu:not(.hidden) {
   transform-origin: top center;
-  animation: uiPopoverIn 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: uiPopoverIn 145ms var(--ui-ease-out-expo);
 }
 
 #detailModal:not(.hidden) > div,
 #editModal:not(.hidden) > div,
 #quickSearchModal:not(.hidden) .qs-modal-panel {
-  animation: uiModalPanelIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: uiModalPanelIn 155ms var(--ui-ease-out-expo);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3759,7 +3765,7 @@ html.dark #calExpHighlightEditorBar {
   }
 }
 main > section[id^="tab-"]:not(.hidden):not(.cal-fullscreen-active) {
-  animation: uiTabPaneReveal 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: uiTabPaneReveal 200ms var(--ui-ease-glide);
 }
 
 /* shotreel.app: Result プレビューステージのスタジオ照明バックドロップ＆フレーミング */
@@ -4026,14 +4032,18 @@ html[data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
   font-size: 12px !important;
 }
 html[data-design="1"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on {
-  background-color: rgba(124, 92, 196, 0.11) !important;
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: visible;
+  background-color: transparent !important;
   color: #5b21b6 !important;
-  box-shadow: inset 2.5px 0 0 #7c5cc4;
+  box-shadow: none !important;
 }
 html.dark[data-design="1"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on {
-  background-color: rgba(168, 85, 247, 0.18) !important;
+  background-color: transparent !important;
   color: #f3e8ff !important;
-  box-shadow: inset 2.5px 0 0 #c084fc;
+  box-shadow: none !important;
 }
 
 /* 画面左端のスライド引き出しトリガー（サイドバー収納時またはモバイル閉鎖時に表示） */
@@ -4341,13 +4351,18 @@ html[data-design="1"][data-nav-layout^="float"] .nav-tab-off {
   padding: 6px 11px !important;
 }
 html[data-design="1"][data-nav-layout^="float"] .nav-tab-on {
-  background-color: #7c5cc4 !important;
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: visible;
+  background-color: transparent !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 6px -1px rgba(124, 92, 196, 0.35);
+  box-shadow: none !important;
 }
 html.dark[data-design="1"][data-nav-layout^="float"] .nav-tab-on {
-  background-color: #8b5cf6 !important;
+  background-color: transparent !important;
   color: #ffffff !important;
+  box-shadow: none !important;
 }
 html[data-design="1"][data-nav-layout^="float"] #kpiToggleBtn {
   border-radius: 7px !important;
@@ -4839,4 +4854,293 @@ html[data-design="1"].dark .modal-discreet-ext-link.is-tc-private[data-ext-platf
   color: #e0f2fe !important;
   background-color: rgba(14, 165, 233, 0.26) !important;
   border-color: rgba(125, 211, 252, 0.55) !important;
+}
+
+/* =========================================================================
+   v294 デザイン1（1 · ライン）専用ブラッシュアップ
+   1. KPI 6指標の等幅数値固定（数値アニメーション時の横揺れゼロ）
+   2. メインタブ下線 ＆ セグメント切替ピルの滑らかなスライド追従（FLIP・追加DOMゼロ）
+   3. コピー完了インライン表示（✓ コピー済）＆ ドロップダウン矢印回転
+   4. ボタン・セグメント・入力欄の1px境界階層とフォーカスリング精緻化
+   ========================================================================= */
+#kpiStreams,
+#kpiHours,
+#kpiSinging,
+#kpiEvents,
+#kpiFullVideos,
+#kpiShortVideos {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* --- A) デザイン1：セグメント切替（.seg-wrap / .seg-wrap-sm）のスライド追従ピル ＆ トラック精緻化 --- */
+@keyframes d1PillGlideIn {
+  from {
+    transform: translate(var(--d1-flip-dx, 0px), var(--d1-flip-dy, 0px)) scale(var(--d1-flip-sx, 1), var(--d1-flip-sy, 1));
+  }
+  to {
+    transform: translate(0, 0) scale(1, 1);
+  }
+}
+
+@keyframes d1TabBarGlideIn {
+  from {
+    transform: translateX(var(--d1-flip-dx, 0px)) scaleX(var(--d1-flip-sx, 1));
+  }
+  to {
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+html[data-design="1"] .seg-wrap,
+html[data-design="1"] .seg-wrap-sm {
+  position: relative;
+  isolation: isolate;
+}
+html[data-design="1"]:not(.dark) .seg-wrap,
+html[data-design="1"]:not(.dark) .seg-wrap-sm {
+  background-color: #f4f1fd;
+  border-color: #e2daf8;
+  box-shadow: inset 0 1px 1.5px rgba(30, 20, 60, 0.04);
+}
+html[data-design="1"].dark .seg-wrap,
+html[data-design="1"].dark .seg-wrap-sm {
+  background-color: #151324;
+  border-color: #292540;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.30);
+}
+
+html[data-design="1"] .seg-btn-off,
+html[data-design="1"] .seg-sm-off {
+  position: relative;
+  z-index: 2;
+}
+html[data-design="1"] .seg-btn-on,
+html[data-design="1"] .seg-sm-on {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  overflow: visible;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-design="1"] .seg-btn-on::before,
+html[data-design="1"] .seg-sm-on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: #ffffff;
+  box-shadow:
+    0 1px 2.5px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(124, 92, 196, 0.22);
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+html[data-design="1"].dark .seg-btn-on::before,
+html[data-design="1"].dark .seg-sm-on::before {
+  background-color: #282147;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 1px 3px rgba(0, 0, 0, 0.38),
+    0 0 0 1px rgba(192, 132, 252, 0.30);
+}
+html[data-design="1"] .seg-btn-on.d1-pill-sliding::before,
+html[data-design="1"] .seg-sm-on.d1-pill-sliding::before {
+  animation: d1PillGlideIn 195ms var(--ui-ease-glide) both;
+}
+
+/* --- B) デザイン1：メインタブ（上部バー下線 ／ 左サイドバー ／ フロートピル）のスライド追従 --- */
+html[data-design="1"] #mainTabNav .nav-tabs-bar {
+  position: relative;
+  isolation: isolate;
+}
+
+/* 1) 標準・上部バー方式：2.5px紫アンダーバーがタブ間を滑らかに横スライド */
+html[data-design="1"]:not([data-nav-layout="sidebar"]):not([data-nav-layout^="float"]) #mainTabNav .nav-tab-on {
+  border-bottom-color: transparent !important;
+  overflow: visible;
+}
+html[data-design="1"]:not([data-nav-layout="sidebar"]):not([data-nav-layout^="float"]) #mainTabNav .nav-tab-on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2.5px;
+  height: 2.5px;
+  background-color: #7c5cc4;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  z-index: 3;
+  will-change: transform;
+}
+html[data-design="1"].dark:not([data-nav-layout="sidebar"]):not([data-nav-layout^="float"]) #mainTabNav .nav-tab-on::before {
+  background-color: #c084fc;
+}
+html[data-design="1"]:not([data-nav-layout="sidebar"]):not([data-nav-layout^="float"]) #mainTabNav .nav-tab-on.d1-tab-sliding::before {
+  animation: d1TabBarGlideIn 210ms var(--ui-ease-glide) both;
+}
+
+/* 2) 横から出る式（左サイドバー）：アクティブ背景＋左2.5pxアクセント線が上下スライド */
+html[data-design="1"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-off {
+  position: relative;
+  z-index: 2;
+}
+html[data-design="1"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: rgba(124, 92, 196, 0.11);
+  box-shadow: inset 2.5px 0 0 #7c5cc4;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+html[data-design="1"].dark[data-nav-layout="sidebar"] #mainTabNav .nav-tab-on::before {
+  background-color: rgba(168, 85, 247, 0.18);
+  box-shadow: inset 2.5px 0 0 #c084fc;
+}
+html[data-design="1"][data-nav-layout="sidebar"] #mainTabNav .nav-tab-on.d1-pill-sliding::before {
+  animation: d1PillGlideIn 205ms var(--ui-ease-glide) both;
+}
+
+/* 3) フロート式：紫アクティブピルがタブ間を横スライド */
+html[data-design="1"][data-nav-layout^="float"] #mainTabNav .nav-tab-off {
+  position: relative;
+  z-index: 2;
+}
+html[data-design="1"][data-nav-layout^="float"] #mainTabNav .nav-tab-on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: #7c5cc4;
+  box-shadow: 0 2px 6px -1px rgba(124, 92, 196, 0.35);
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+html[data-design="1"].dark[data-nav-layout^="float"] #mainTabNav .nav-tab-on::before {
+  background-color: #8b5cf6;
+  box-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.45);
+}
+html[data-design="1"][data-nav-layout^="float"] #mainTabNav .nav-tab-on.d1-pill-sliding::before {
+  animation: d1PillGlideIn 205ms var(--ui-ease-glide) both;
+}
+
+/* --- C) デザイン1：コピー完了インラインフィードバック（✓ コピー済） --- */
+@keyframes d1CopyCheckPop {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+html[data-design="1"] button.d1-copy-done-active {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3.5px !important;
+  background-color: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+  color: #047857 !important;
+}
+html[data-design="1"].dark button.d1-copy-done-active {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(52, 211, 153, 0.45) !important;
+  color: #a7f3d0 !important;
+}
+html[data-design="1"] button.d1-copy-done-active.is-solid-copy-btn {
+  background-color: #059669 !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+}
+html[data-design="1"].dark button.d1-copy-done-active.is-solid-copy-btn {
+  background-color: #059669 !important;
+  border-color: #34d399 !important;
+  color: #ffffff !important;
+}
+html[data-design="1"] .d1-copy-check-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  animation: d1CopyCheckPop 155ms var(--ui-ease-out-expo) both;
+}
+
+/* --- D) デザイン1：ドロップダウン開閉時のシェブロン（▾ / SVG）180度スムーズ回転 --- */
+html[data-design="1"] #yearFilterBtn > svg:last-child,
+html[data-design="1"] #uiDesignFuncChevron,
+html[data-design="1"] :is(#evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #calExpMonthPickerBtn, #calExpDisplayOptsBtn) > span:last-child {
+  display: inline-block;
+  transition: transform 185ms var(--ui-ease-glide);
+}
+html[data-design="1"] #yearFilterBtn[data-dd-open="1"] > svg:last-child,
+html[data-design="1"] #uiDesignFuncBtn.is-open #uiDesignFuncChevron,
+html[data-design="1"] :is(#evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #calExpMonthPickerBtn, #calExpDisplayOptsBtn)[data-dd-open="1"] > span:last-child {
+  transform: rotate(180deg);
+}
+
+/* --- E) デザイン1：ボタン・入力欄・フォーカスリングの境界階層精緻化（素朴さの解消） --- */
+html[data-design="1"]:not(.dark) :is(.hdr-ctrl-btn, .wr-sec-action-btn, .wr-quiet-opt-btn:not(.is-on), .ui-df-trigger-btn) {
+  border-color: #dfe3ec;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+}
+html[data-design="1"]:not(.dark) :is(.hdr-ctrl-btn, .wr-sec-action-btn, .wr-quiet-opt-btn:not(.is-on), .ui-df-trigger-btn):hover {
+  background-color: #f7f5fd;
+  border-color: #c7b8f3;
+  color: #4c1d95;
+  box-shadow: 0 1px 2.5px rgba(91, 33, 182, 0.08);
+}
+html[data-design="1"].dark :is(.hdr-ctrl-btn, .wr-sec-action-btn, .wr-quiet-opt-btn:not(.is-on), .ui-df-trigger-btn) {
+  border-color: #2c2844;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+html[data-design="1"].dark :is(.hdr-ctrl-btn, .wr-sec-action-btn, .wr-quiet-opt-btn:not(.is-on), .ui-df-trigger-btn):hover {
+  background-color: #211c37;
+  border-color: #4c3d78;
+  color: #f3e8ff;
+}
+
+html[data-design="1"]:not(.dark) :is(button[id^="sortBtn-"], #mvGalSortBtn, #logTagFilterBtn:not(.bg-purple-600), #logTimeFilterBtn:not(.bg-purple-600)) {
+  border-color: #e2dcf3 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+html[data-design="1"]:not(.dark) :is(button[id^="sortBtn-"], #mvGalSortBtn, #logTagFilterBtn:not(.bg-purple-600), #logTimeFilterBtn:not(.bg-purple-600)):hover {
+  background-color: #f6f3fd !important;
+  border-color: #c9baf2 !important;
+}
+
+html[data-design="1"] :is(main input[type="text"], main input[type="search"], main input[type="url"], main select, #editModal input[type="text"], #editModal input[type="url"], #editModal input[type="number"], #editModal input[type="date"], #editModal input[type="time"], #editModal select, #editModal textarea) {
+  transition:
+    border-color 135ms var(--ui-ease-snappy),
+    box-shadow 135ms var(--ui-ease-snappy),
+    background-color 135ms var(--ui-ease-snappy);
+}
+html[data-design="1"]:not(.dark) :is(main input[type="text"], main input[type="search"], main input[type="url"], main select:not(.cmp-pair-select), #editModal input[type="text"], #editModal input[type="url"], #editModal input[type="number"], #editModal input[type="date"], #editModal input[type="time"], #editModal select, #editModal textarea):focus {
+  border-color: #8b6cd1 !important;
+  box-shadow: 0 0 0 2.5px rgba(124, 92, 196, 0.16) !important;
+  outline: none !important;
+}
+html[data-design="1"].dark :is(main input[type="text"], main input[type="search"], main input[type="url"], main select:not(.cmp-pair-select), #editModal input[type="text"], #editModal input[type="url"], #editModal input[type="number"], #editModal input[type="date"], #editModal input[type="time"], #editModal select, #editModal textarea):focus {
+  border-color: #a78bfa !important;
+  box-shadow: 0 0 0 2.5px rgba(168, 85, 247, 0.24) !important;
+  outline: none !important;
+}
+
+html[data-design="1"] :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid rgba(124, 92, 196, 0.45) !important;
+  outline-offset: 1.5px !important;
+}
+html[data-design="1"].dark :is(button, a, [tabindex]):focus-visible {
+  outline-color: rgba(192, 132, 252, 0.55) !important;
 }
