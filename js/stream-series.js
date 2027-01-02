@@ -3857,7 +3857,7 @@ function clearAllSetlistTypeOptions() {
 
   function findCalendarChipBadgeSpan(chipEl) {
     if (!chipEl || !chipEl.querySelector) return null;
-    const explicit = chipEl.querySelector('.cal-compact-badge, .d2-cal-unified-badge, .d4-cal-pastel-badge');
+    const explicit = chipEl.querySelector('.cal-compact-badge, .d2-cal-unified-badge, .d3-cal-outline-badge, .d4-cal-pastel-badge');
     if (explicit) return explicit;
     const spans = chipEl.querySelectorAll('span');
     for (let i = 0; i < spans.length; i++) {
@@ -3919,6 +3919,9 @@ function clearAllSetlistTypeOptions() {
     });
     el.style.removeProperty('--d2-chip-bg');
     el.style.removeProperty('--d2-chip-bg-hover');
+    el.style.removeProperty('--d3-chip-bg');
+    el.style.removeProperty('--d3-chip-bg-hover');
+    el.style.removeProperty('--d3-chip-bar');
     el.__v282CalOrig = null;
   }
 
@@ -4081,9 +4084,189 @@ function clearAllSetlistTypeOptions() {
     return fams.sakura;
   }
 
+  // デザイン3 カレンダー専用：現行カレンダーの種別色分類（Record=アンバー金・雑談=エメラルド・ゲーム=スカイシアン・歌枠=アプリコット橙・企画=ローズピンク・Short=バイオレット・Full=オーキッド紫・Release=ペリウィンクル・Youtube=シルバーグレー）を完全維持したグラスアウトラインタグ配色 (v329)
+  const D3_CAL_SAME_HUE_HEX_MAP = {
+    'Record': '#E29D3E',
+    'メン限': '#D99445',
+    '雑談': '#28B894',
+    '作業': '#34BA9E',
+    'LIVE (Guest)': '#28B894',
+    'LIVE(Guest)': '#28B894',
+    'ゲスト': '#28B894',
+    'ゲーム': '#289CE4',
+    '同時視聴': '#3A94E6',
+    'コラボ': '#26B4C2',
+    'スペース': '#26B4C2',
+    'Space': '#26B4C2',
+    'ファンミ': '#26B4C2',
+    'ファンミーティング': '#26B4C2',
+    'オンラインライブ': '#2EA8D4',
+    'Online Live': '#2EA8D4',
+    'オンライン': '#2EA8D4',
+    '歌枠': '#EC883E',
+    'カラオケ': '#E58038',
+    '弾き語り': '#DE8F42',
+    'コラボ歌枠': '#EC883E',
+    '記念歌枠': '#EC883E',
+    'リリイベ': '#E6923C',
+    'リリースイベント': '#E6923C',
+    '記念': '#E6923C',
+    'カメラ': '#E67356',
+    '実写': '#E67356',
+    '対バン': '#E67356',
+    '企画': '#E85C9C',
+    '参加型企画': '#E464AE',
+    'マシュマロ': '#E874B4',
+    'Short': '#9366F2',
+    '凸待ち': '#9366F2',
+    'フェス': '#8C68EE',
+    'モノパレ': '#8C68EE',
+    'Full': '#BA62EE',
+    'ツアー': '#BA62EE',
+    '飲酒': '#B668E4',
+    'Release': '#7577F0',
+    '告知': '#7577F0',
+    'Youtube': '#8E9AB8',
+    'YouTube': '#8E9AB8',
+    'YouTubeLive': '#EA5866',
+    'YoutubeLive': '#EA5866',
+    'YouTube Live': '#EA5866',
+    'Live': '#EA5866',
+    'LIVE': '#EA5866',
+    'ライブ': '#EA5866',
+    'LIVE (solo)': '#EA5866',
+    'LIVE(solo)': '#EA5866',
+    'ワンマン': '#E84E60',
+    'ワンマンライブ': '#E84E60',
+    '特典会': '#4E8AE8',
+    'お話会': '#5484E6',
+    'チェキ会': '#5484E6',
+    'LIVE (Comp)': '#4E8AE8',
+    'LIVE(Comp)': '#4E8AE8',
+    'Notice': '#8892AE',
+    'お知らせ': '#8892AE',
+    '別枠': '#8892AE',
+    '削除済': '#8892AE',
+    'その他': '#8892AE'
+  };
+
+  function buildDesign3CalSpecFromBaseHex(baseHex, dark, forceNeutral) {
+    const rgba = parseCssColorToRgba(String(baseHex || '').trim());
+    if (!rgba) return buildDesign3CalSpecFromBaseHex('#9366F2', dark, false);
+    const [h, s] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (forceNeutral || s <= 0.22) {
+      if (dark) {
+        return {
+          bar: '#98A4C2',
+          chipBg: 'rgba(142, 154, 184, 0.11)',
+          chipHover: 'rgba(142, 154, 184, 0.19)',
+          badgeBg: 'rgba(142, 154, 184, 0.22)',
+          badgeBorder: 'rgba(198, 208, 234, 0.56)',
+          badgeFg: '#ECF1FA',
+          timeFg: '#9AA5C4',
+          thumbBadgeBg: 'rgba(20, 24, 44, 0.82)',
+          thumbBadgeBorder: 'rgba(204, 214, 238, 0.68)',
+          thumbBadgeFg: '#F2F6FC'
+        };
+      }
+      return {
+        bar: '#606C8A',
+        chipBg: 'rgba(100, 112, 142, 0.09)',
+        chipHover: 'rgba(100, 112, 142, 0.16)',
+        badgeBg: 'rgba(100, 112, 142, 0.14)',
+        badgeBorder: 'rgba(100, 112, 142, 0.46)',
+        badgeFg: '#283048',
+        timeFg: '#505A78',
+        thumbBadgeBg: 'rgba(20, 24, 44, 0.82)',
+        thumbBadgeBorder: 'rgba(204, 214, 238, 0.68)',
+        thumbBadgeFg: '#F2F6FC'
+      };
+    }
+
+    const [rDk, gDk, bDk] = hslToRgb(h, Math.min(0.82, Math.max(0.62, s)), 0.55);
+    const [bdrR, bdrG, bdrB] = hslToRgb(h, Math.min(0.86, Math.max(0.65, s)), 0.68);
+    const [fgDkR, fgDkG, fgDkB] = hslToRgb(h, Math.min(0.88, Math.max(0.66, s)), 0.89);
+    const [fgThR, fgThG, fgThB] = hslToRgb(h, Math.min(0.90, Math.max(0.68, s)), 0.92);
+    const tr = Math.round(12 * 0.66 + rDk * 0.34);
+    const tg = Math.round(14 * 0.66 + gDk * 0.34);
+    const tb = Math.round(30 * 0.66 + bDk * 0.34);
+    const thumbBadgeBg = `rgba(${tr}, ${tg}, ${tb}, 0.82)`;
+    const thumbBadgeBorder = `rgba(${bdrR}, ${bdrG}, ${bdrB}, 0.74)`;
+    const thumbBadgeFg = rgbToHexStr(fgThR, fgThG, fgThB);
+
+    if (dark) {
+      const [tmR, tmG, tmB] = hslToRgb(h, Math.min(0.45, s * 0.60), 0.74);
+      return {
+        bar: rgbToHexStr(rDk, gDk, bDk),
+        chipBg: `rgba(${rDk}, ${gDk}, ${bDk}, 0.11)`,
+        chipHover: `rgba(${rDk}, ${gDk}, ${bDk}, 0.18)`,
+        badgeBg: `rgba(${rDk}, ${gDk}, ${bDk}, 0.24)`,
+        badgeBorder: `rgba(${bdrR}, ${bdrG}, ${bdrB}, 0.62)`,
+        badgeFg: rgbToHexStr(fgDkR, fgDkG, fgDkB),
+        timeFg: rgbToHexStr(tmR, tmG, tmB),
+        thumbBadgeBg,
+        thumbBadgeBorder,
+        thumbBadgeFg
+      };
+    }
+
+    const [rLt, gLt, bLt] = hslToRgb(h, Math.min(0.78, Math.max(0.58, s)), 0.47);
+    const [fgLtR, fgLtG, fgLtB] = hslToRgb(h, Math.min(0.82, Math.max(0.62, s)), 0.26);
+    const [tmLtR, tmLtG, tmLtB] = hslToRgb(h, Math.min(0.44, s * 0.56), 0.39);
+    return {
+      bar: rgbToHexStr(rLt, gLt, bLt),
+      chipBg: `rgba(${rLt}, ${gLt}, ${bLt}, 0.095)`,
+      chipHover: `rgba(${rLt}, ${gLt}, ${bLt}, 0.165)`,
+      badgeBg: `rgba(${rLt}, ${gLt}, ${bLt}, 0.15)`,
+      badgeBorder: `rgba(${rLt}, ${gLt}, ${bLt}, 0.48)`,
+      badgeFg: rgbToHexStr(fgLtR, fgLtG, fgLtB),
+      timeFg: rgbToHexStr(tmLtR, tmLtG, tmLtB),
+      thumbBadgeBg,
+      thumbBadgeBorder,
+      thumbBadgeFg
+    };
+  }
+
+  function resolveDesign3CalGlassSpec(rawLabel, fallbackCssColor, dark) {
+    const clean = String(rawLabel || '').replace(/^[★☆♪♫♬🎤🎬🎥📺💿📀🎵🎶▶▷✦◆●■♡\s]+/, '').trim();
+    let baseHex = clean ? D3_CAL_SAME_HUE_HEX_MAP[clean] : '';
+    let isNeutral = /^youtube$/i.test(clean) || /^(?:notice|お知らせ|別枠|削除済|その他)$/i.test(clean);
+    if (!baseHex && clean) {
+      const low = clean.toLowerCase();
+      const exactK = Object.keys(D3_CAL_SAME_HUE_HEX_MAP).find(k => k.toLowerCase() === low);
+      if (exactK) baseHex = D3_CAL_SAME_HUE_HEX_MAP[exactK];
+      else if (/^youtube\s*live/i.test(clean)) baseHex = '#EA5866';
+      else if (/^youtube/i.test(clean)) { baseHex = '#8E9AB8'; isNeutral = true; }
+      else if (/^full/i.test(clean)) baseHex = '#BA62EE';
+      else if (/^short/i.test(clean)) baseHex = '#9366F2';
+      else if (/^rel/i.test(clean) || /リリース/.test(clean)) baseHex = '#7577F0';
+      else if (/^rec/i.test(clean)) baseHex = '#E29D3E';
+      else if (/歌枠|カラオケ|弾き語り|sing/i.test(clean)) baseHex = '#EC883E';
+      else if (/雑談|作業/.test(clean)) baseHex = '#28B894';
+      else if (/ゲーム|game/i.test(clean)) baseHex = '#289CE4';
+      else if (/企画|マシュマロ/.test(clean)) baseHex = '#E85C9C';
+      else if (/コラボ|スペース|ファンミ|オンライン/.test(clean)) baseHex = '#26B4C2';
+      else if (/カメラ|実写|対バン/.test(clean)) baseHex = '#E67356';
+      else if (/特典|お話|チェキ/.test(clean)) baseHex = '#4E8AE8';
+      else if (/リリイベ/.test(clean)) baseHex = '#E6923C';
+      else if (/live|ライブ|ワンマン/i.test(clean)) baseHex = '#EA5866';
+    }
+    if (baseHex) return buildDesign3CalSpecFromBaseHex(baseHex, dark, isNeutral);
+    return buildDesign3CalSpecFromBaseHex(fallbackCssColor || '#9366F2', dark, false);
+  }
+
+  function clearDesign3ThumbLayoutClasses(chip) {
+    if (!chip || !chip.classList) return;
+    chip.classList.remove('d3-thumb-flat-children');
+    chip.querySelectorAll('.d3-thumb-top-row').forEach(el => el.classList.remove('d3-thumb-top-row'));
+    chip.querySelectorAll('.d3-thumb-inner-col').forEach(el => el.classList.remove('d3-thumb-inner-col'));
+    chip.querySelectorAll('.d3-thumb-time-chip').forEach(el => el.classList.remove('d3-thumb-time-chip'));
+  }
+
   function syncDesign4CalendarFilterPills(dMode, dark) {
     if (typeof document === 'undefined') return;
     const isD2 = dMode === '2';
+    const isD3 = dMode === '3';
     const isD4 = dMode === '4';
     const filterIds = [
       'autoCalBaseFilters',
@@ -4103,7 +4286,7 @@ function clearAllSetlistTypeOptions() {
       const wrap = document.getElementById(fid);
       if (!wrap) return;
       wrap.querySelectorAll('button').forEach(btn => {
-        if (!isD4 && !isD2) {
+        if (!isD4 && !isD3 && !isD2) {
           if (btn.__v304D4CalFilterOrig) {
             Object.keys(btn.__v304D4CalFilterOrig).forEach(p => {
               btn.style[p] = btn.__v304D4CalFilterOrig[p];
@@ -4154,6 +4337,25 @@ function clearAllSetlistTypeOptions() {
           return;
         }
 
+        if (isD3) {
+          const d3f = resolveDesign3CalGlassSpec(labelClean, origBg || origBorder || origCol, dark);
+          if (!isOff && origBg && origBg !== 'transparent') {
+            btn.style.backgroundColor = d3f.badgeBg;
+            btn.style.borderColor = d3f.badgeBorder;
+            btn.style.color = d3f.badgeFg;
+          } else if (!isOff && origBorder) {
+            btn.style.borderColor = d3f.badgeBorder;
+          }
+          btn.querySelectorAll('span').forEach(dot => {
+            if (dot.children.length === 0 && !String(dot.textContent || '').trim() && dot.style && dot.style.backgroundColor) {
+              if (dot.__v304D4DotOrig === undefined) dot.__v304D4DotOrig = dot.style.backgroundColor;
+              dot.setAttribute('data-d4-cal-fdot', '1');
+              dot.style.backgroundColor = d3f.bar;
+            }
+          });
+          return;
+        }
+
         const spec = resolveDesign4CalPastelSpec(labelClean, origBg || origBorder || origCol, dark);
         if (!isOff && origBg && origBg !== 'transparent') {
           btn.style.backgroundColor = spec.badgeBg;
@@ -4176,6 +4378,7 @@ function clearAllSetlistTypeOptions() {
   function syncDesign2CalendarPlanAChips(dMode, dark) {
     if (typeof document === 'undefined') return;
     const isD2 = dMode === '2';
+    const isD3 = dMode === '3';
     const isD4 = dMode === '4';
     syncDesign4CalendarFilterPills(dMode, dark);
 
@@ -4191,19 +4394,24 @@ function clearAllSetlistTypeOptions() {
         if (!chip || chip.classList.contains('cal-item-excluded')) return;
         const badgeEl = findCalendarChipBadgeSpan(chip);
 
-        if (!isD2 && !isD4) {
+        if (!isD2 && !isD3 && !isD4) {
+          clearDesign3ThumbLayoutClasses(chip);
           restoreElemOrigInlineProps(chip);
           chip.style.removeProperty('--d4-chip-bg');
           chip.style.removeProperty('--d4-chip-bg-hover');
           if (badgeEl) {
             restoreElemOrigInlineProps(badgeEl);
-            badgeEl.classList.remove('d2-cal-unified-badge', 'd4-cal-pastel-badge');
+            badgeEl.classList.remove('d2-cal-unified-badge', 'd3-cal-outline-badge', 'd4-cal-pastel-badge');
           }
           chip.querySelectorAll('[data-d2-cal-ink="1"]').forEach(tn => {
             restoreElemOrigInlineProps(tn);
             tn.removeAttribute('data-d2-cal-ink');
           });
           return;
+        }
+
+        if (!isD3) {
+          clearDesign3ThumbLayoutClasses(chip);
         }
 
         saveElemOrigInlineProps(chip, ['backgroundColor', 'borderLeftColor', 'borderColor', 'color']);
@@ -4213,7 +4421,105 @@ function clearAllSetlistTypeOptions() {
 
         const origLeftCol = (chip.__v282CalOrig && chip.__v282CalOrig.borderLeftColor) || chip.style.borderLeftColor || '';
         const origBadgeBg = (badgeEl && badgeEl.__v282CalOrig && badgeEl.__v282CalOrig.backgroundColor) || (badgeEl && badgeEl.style.backgroundColor) || '';
+        const origBadgeCol = (badgeEl && badgeEl.__v282CalOrig && badgeEl.__v282CalOrig.color) || (badgeEl && badgeEl.style.color) || '';
         const badgeLabel = badgeEl ? String(badgeEl.textContent || '').trim() : '';
+
+        if (isD3) {
+          chip.style.removeProperty('--d2-chip-bg');
+          chip.style.removeProperty('--d2-chip-bg-hover');
+          chip.style.removeProperty('--d4-chip-bg');
+          chip.style.removeProperty('--d4-chip-bg-hover');
+
+          const d3Spec = resolveDesign3CalGlassSpec(badgeLabel, origLeftCol || origBadgeBg || origBadgeCol, dark);
+          const isThumbCard = chip.classList.contains('cal-item-chip-thumb') && Boolean(chip.querySelector('.cal-thumb-box'));
+
+          if (isThumbCard) {
+            // 案2：フルブリード全面サムネイル表示
+            chip.style.removeProperty('--d3-chip-bg');
+            chip.style.removeProperty('--d3-chip-bg-hover');
+            chip.style.removeProperty('--d3-chip-bar');
+            chip.style.backgroundColor = '#0d1024';
+            chip.style.borderLeftColor = 'transparent';
+            chip.style.borderColor = 'transparent';
+            chip.style.color = '#FFFFFF';
+
+            if (badgeEl) {
+              badgeEl.classList.remove('d2-cal-unified-badge', 'd4-cal-pastel-badge');
+              badgeEl.classList.add('d3-cal-outline-badge');
+              badgeEl.style.backgroundColor = d3Spec.thumbBadgeBg;
+              badgeEl.style.borderColor = d3Spec.thumbBadgeBorder;
+              badgeEl.style.color = d3Spec.thumbBadgeFg;
+
+              const bParent = badgeEl.parentElement;
+              if (bParent && bParent !== chip && !bParent.classList.contains('cal-title-ellipsis')) {
+                chip.classList.remove('d3-thumb-flat-children');
+                bParent.classList.add('d3-thumb-top-row');
+                if (bParent.parentElement && bParent.parentElement !== chip && bParent.parentElement.closest('.cal-item-chip-thumb') === chip) {
+                  bParent.parentElement.classList.add('d3-thumb-inner-col');
+                }
+              } else if (bParent === chip) {
+                chip.classList.add('d3-thumb-flat-children');
+              }
+            }
+
+            chip.querySelectorAll('span, div').forEach(node => {
+              if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
+              const tx = String(node.textContent || '').trim();
+              const isLeaf = !node.children || node.children.length === 0;
+              const isTimeMeta = isLeaf && /^\d{1,2}:\d{2}$/.test(tx);
+              const isTitleNode = node.classList.contains('cal-title-ellipsis');
+              const isCollabSub = node.classList.contains('cal-collab-sub');
+              const isSetlistSub = node.classList.contains('cal-setlist-sub');
+
+              if (isTimeMeta) {
+                saveElemOrigInlineProps(node, ['color']);
+                node.setAttribute('data-d2-cal-ink', '1');
+                node.classList.add('d3-thumb-time-chip');
+                node.style.color = '#F8FAFC';
+              } else if (isTitleNode || isCollabSub || isSetlistSub || (node.style && node.style.color)) {
+                saveElemOrigInlineProps(node, ['color']);
+                node.setAttribute('data-d2-cal-ink', '1');
+                node.style.color = isSetlistSub ? '#FFD8EE' : (isCollabSub ? '#C8EEFF' : '#FFFFFF');
+              }
+            });
+          } else {
+            // サムネなし通常チップ ＆ コンパクト／年間チップ
+            clearDesign3ThumbLayoutClasses(chip);
+            chip.style.setProperty('--d3-chip-bg', d3Spec.chipBg);
+            chip.style.setProperty('--d3-chip-bg-hover', d3Spec.chipHover);
+            chip.style.setProperty('--d3-chip-bar', d3Spec.bar);
+            chip.style.backgroundColor = d3Spec.chipBg;
+            chip.style.borderLeftColor = d3Spec.bar;
+            chip.style.color = dark ? '#F2F6FC' : '#0B0D2E';
+
+            if (badgeEl) {
+              badgeEl.classList.remove('d2-cal-unified-badge', 'd4-cal-pastel-badge');
+              badgeEl.classList.add('d3-cal-outline-badge');
+              badgeEl.style.backgroundColor = d3Spec.badgeBg;
+              badgeEl.style.borderColor = d3Spec.badgeBorder;
+              badgeEl.style.color = d3Spec.badgeFg;
+            }
+
+            chip.querySelectorAll('span, div').forEach(node => {
+              if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
+              const tx = String(node.textContent || '').trim();
+              const isLeaf = !node.children || node.children.length === 0;
+              const isTimeMeta = isLeaf && /^\d{1,2}:\d{2}$/.test(tx);
+              const isCollabSub = node.classList.contains('cal-collab-sub');
+              const isSetlistSub = node.classList.contains('cal-setlist-sub');
+              if (isTimeMeta) {
+                saveElemOrigInlineProps(node, ['color']);
+                node.setAttribute('data-d2-cal-ink', '1');
+                node.style.color = d3Spec.timeFg;
+              } else if (!isCollabSub && !isSetlistSub && ((node.style && node.style.color) || node.classList.contains('cal-title-ellipsis') || node.classList.contains('truncate'))) {
+                saveElemOrigInlineProps(node, ['color']);
+                node.setAttribute('data-d2-cal-ink', '1');
+                node.style.color = dark ? '#F2F6FC' : '#0B0D2E';
+              }
+            });
+          }
+          return;
+        }
 
         if (isD4) {
           chip.style.removeProperty('--d2-chip-bg');
@@ -4226,7 +4532,7 @@ function clearAllSetlistTypeOptions() {
           chip.style.color = dark ? '#F6ECF0' : '#4D3B41';
 
           if (badgeEl) {
-            badgeEl.classList.remove('d2-cal-unified-badge');
+            badgeEl.classList.remove('d2-cal-unified-badge', 'd3-cal-outline-badge');
             badgeEl.classList.add('d4-cal-pastel-badge');
             badgeEl.style.backgroundColor = d4Spec.badgeBg;
             badgeEl.style.color = d4Spec.badgeFg;
@@ -4261,7 +4567,7 @@ function clearAllSetlistTypeOptions() {
         chip.style.color = dark ? '#F3F4F6' : '#17181B';
 
         if (badgeEl) {
-          badgeEl.classList.remove('d4-cal-pastel-badge');
+          badgeEl.classList.remove('d3-cal-outline-badge', 'd4-cal-pastel-badge');
           badgeEl.classList.add('d2-cal-unified-badge');
           badgeEl.style.backgroundColor = pigmentHex;
           badgeEl.style.color = '#FFFFFF';
@@ -4431,7 +4737,7 @@ function clearAllSetlistTypeOptions() {
       if ((calSec && !calSec.classList.contains('hidden')) || (detMod && !detMod.classList.contains('hidden'))) {
         syncDesign2CalendarPlanAChips(dMode, dark);
       }
-      // 表示中のタブと開いているモーダルのみを対象化し、非表示8タブ（1万要素超）の無駄な走査によるフリーズを防止 (v328)
+      // 表示中のタブと開いているモーダルのみを対象化し、非表示8タブ（1万要素超）の無駄な走査によるフリーズを防止 (v329)
       const activeRoots = [];
       document.querySelectorAll('main > section[id^="tab-"]:not(.hidden)').forEach(sec => activeRoots.push(sec));
       const impPanel = document.getElementById('importerPanel');
@@ -4457,8 +4763,54 @@ function clearAllSetlistTypeOptions() {
     _d2ColorObserversList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
   };
 
+  function syncCalendarChipsFastOnly() {
+    if (_syncingD2InlineDom || typeof document === 'undefined') return;
+    const dMode = getCurrentChartDesignMode();
+    if (dMode !== '2' && dMode !== '3' && dMode !== '4') return;
+    _syncingD2InlineDom = true;
+    try {
+      const dark = typeof isDarkMode === 'function' && isDarkMode();
+      syncDesign2CalendarPlanAChips(dMode, dark);
+    } finally {
+      _d2ColorObserversList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
+      _syncingD2InlineDom = false;
+    }
+  }
+
+  function attachCalendarChipsSyncHooks() {
+    [
+      'renderAutoCalBody',
+      'renderAutoCalSection',
+      'renderAutoCalendar',
+      'setAutoCalViewMode',
+      'setAutoCalCompactMode',
+      'autoCalChangeYear',
+      'autoCalChangeMonth',
+      'autoCalGoToToday',
+      'autoCalApplyPreset',
+      'autoCalApplyThumbPreset',
+      'toggleAutoCalFsTools',
+      'toggleAutoCalFinePanel',
+      'toggleAutoCalThumbFinePanel'
+    ].forEach(fnName => {
+      if (typeof window[fnName] !== 'function' || window[fnName].__v329CalChipSyncHooked) return;
+      const orig = window[fnName];
+      const wrapped = function () {
+        const res = orig.apply(this, arguments);
+        syncCalendarChipsFastOnly();
+        return res;
+      };
+      wrapped.__v329CalChipSyncHooked = true;
+      Object.keys(orig).forEach(k => {
+        if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
+      });
+      window[fnName] = wrapped;
+    });
+  }
+
   function installDesign2InlineColorObserver() {
     if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
+    attachCalendarChipsSyncHooks();
     let rafPending = false;
     const scheduleSync = () => {
       if (_syncingD2InlineDom || rafPending) return;
@@ -4479,6 +4831,31 @@ function clearAllSetlistTypeOptions() {
         _d2ColorObserversList.push(obs);
       }
     });
+
+    // カレンダー本体・絞込ドロワー・詳細モーダルはデザイン2/3/4すべてでピンポイント即時同期（main全体走査なし）(v329)
+    let calMicroQueued = false;
+    const scheduleCalOnlySync = () => {
+      if (_syncingD2InlineDom || calMicroQueued) return;
+      const dmNow = getCurrentChartDesignMode();
+      if (dmNow !== '2' && dmNow !== '3' && dmNow !== '4') return;
+      calMicroQueued = true;
+      const runCal = () => {
+        calMicroQueued = false;
+        syncCalendarChipsFastOnly();
+      };
+      if (typeof queueMicrotask === 'function') queueMicrotask(runCal);
+      else Promise.resolve().then(runCal);
+    };
+    ['#autoCalBodyContainer', '#autoCalToolsDrawer', '#detailModalBody'].forEach(sel => {
+      const calTarget = document.querySelector(sel);
+      if (calTarget && !calTarget.__v329CalChipObserved) {
+        calTarget.__v329CalChipObserved = true;
+        const calObs = new MutationObserver(scheduleCalOnlySync);
+        calObs.observe(calTarget, { childList: true, subtree: true });
+        _d2ColorObserversList.push(calObs);
+      }
+    });
+
     syncDesign2InlineElementColors();
   }
 
