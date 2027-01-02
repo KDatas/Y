@@ -4875,10 +4875,10 @@ function clearAllSetlistTypeOptions() {
                     const g = chart.ctx.createLinearGradient(0, segTop, 0, Math.max(segTop + 2, segBot));
                     const isSingleSeriesD3 = !isCategorizedBarChartForDesign2(chart);
                     if (isSingleSeriesD3) {
-                      const c3Solid = isDkNow ? '#7f72e4' : '#7b63dc';
-                      g.addColorStop(0, isDkNow ? 'rgba(164, 167, 227, 0.95)' : 'rgba(149, 128, 212, 0.94)');
-                      g.addColorStop(0.48, isDkNow ? 'rgba(106, 77, 212, 0.88)' : 'rgba(106, 77, 212, 0.86)');
-                      g.addColorStop(1, isDkNow ? 'rgba(62, 91, 163, 0.64)' : 'rgba(117, 173, 201, 0.72)');
+                      const c3Solid = isDkNow ? '#7c5cff' : '#5b3df5';
+                      g.addColorStop(0, isDkNow ? 'rgba(235, 134, 108, 0.94)' : 'rgba(143, 72, 232, 0.93)');
+                      g.addColorStop(0.42, isDkNow ? 'rgba(124, 92, 255, 0.90)' : 'rgba(91, 61, 245, 0.88)');
+                      g.addColorStop(1, isDkNow ? 'rgba(67, 56, 202, 0.66)' : 'rgba(59, 73, 184, 0.72)');
                       if (!Array.isArray(item.ds.backgroundColor) && typeof item.ds.__v253OrigSolidBg === 'string') {
                         item.ds.backgroundColor = c3Solid;
                         item.ds.borderColor = c3Solid;
@@ -5460,11 +5460,11 @@ function clearAllSetlistTypeOptions() {
               }
             } else if (dmNow === '3') {
               if (isMainTotal && pxNum >= 13.5) {
-                ctx.font = `500 ${Math.round(pxNum * 1.06 * 10) / 10}px "Bodoni Moda", "Shippori Mincho", "Times New Roman", serif`;
-                ctx.fillStyle = dk ? '#f4f7ff' : '#0c0d45';
+                ctx.font = `600 ${Math.round(pxNum * 1.08 * 10) / 10}px "Cormorant Infant", Georgia, "Times New Roman", serif`;
+                ctx.fillStyle = dk ? '#f8f9fc' : '#0d0f1a';
               } else {
-                ctx.font = `500 ${pxNum}px "Jost", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#9ba5d1' : '#5c6399';
+                ctx.font = `600 ${pxNum}px "Space Grotesk", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#8c93ad' : '#626985';
               }
             } else if (isMainTotal && pxNum >= 13.5) {
               ctx.font = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
@@ -11668,16 +11668,16 @@ function clearAllSetlistTypeOptions() {
 
   // デザイン3専用：フラット・トランスルーセントガラス調（3D凸グラデ・上端白ハイライトを廃止し、アイリス〜アメジスト〜オーキッドの平面濃淡へ統一）(v297)
   const D3_MULTI_HUE_STOPS_DARK = [
-    { pos: 0.00, r: 117, g: 203, b: 209 },
-    { pos: 0.34, r: 117, g: 173, b: 201 },
-    { pos: 0.68, r: 106, g: 77,  b: 212 },
-    { pos: 1.00, r: 168, g: 92,  b: 204 }
+    { pos: 0.00, r: 79,  g: 98,  b: 218 },
+    { pos: 0.36, r: 109, g: 74,  b: 255 },
+    { pos: 0.72, r: 186, g: 76,  b: 196 },
+    { pos: 1.00, r: 235, g: 122, b: 94  }
   ];
   const D3_MULTI_HUE_STOPS_LIGHT = [
-    { pos: 0.00, r: 117, g: 203, b: 209 },
-    { pos: 0.34, r: 117, g: 173, b: 201 },
-    { pos: 0.68, r: 149, g: 128, b: 212 },
-    { pos: 1.00, r: 106, g: 77,  b: 212 }
+    { pos: 0.00, r: 84,  g: 114, b: 216 },
+    { pos: 0.36, r: 91,  g: 61,  b: 245 },
+    { pos: 0.72, r: 164, g: 72,  b: 214 },
+    { pos: 1.00, r: 226, g: 109, b: 92  }
   ];
   const ORIG_LEGEND_LAVENDER_ALPHAS = [0.16, 0.32, 0.48, 0.66, 0.84];
 
