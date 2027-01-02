@@ -4617,7 +4617,21 @@ function clearAllSetlistTypeOptions() {
 
   function isPlainJsObject(obj) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+    if (obj._proxy === true || obj._scopes !== undefined || obj._cacheable !== undefined || obj.$context !== undefined) {
+      return false;
+    }
     return Object.getPrototypeOf(obj) === Object.prototype;
+  }
+
+  // Chart.js v4 の ResolverProxy (ch.options) には一切触れず、生の ch.config._config.options プレーンオブジェクトのみを安全に取得 (v325)
+  function getRawChartOptions(ch) {
+    if (!ch || !ch.config) return null;
+    const rawCfg = ch.config._config;
+    if (!rawCfg || typeof rawCfg !== 'object' || rawCfg._proxy === true) return null;
+    if (!rawCfg.options || typeof rawCfg.options !== 'object' || rawCfg.options._proxy === true) {
+      rawCfg.options = {};
+    }
+    return isPlainJsObject(rawCfg.options) ? rawCfg.options : null;
   }
 
   function ensurePlainSubObject(parentObj, key) {
@@ -5410,33 +5424,13 @@ function clearAllSetlistTypeOptions() {
       }
     });
 
-    // Chart.js v4 では ch.options は ResolverProxy のため、再計算元の ch.config.options (_config.options) と実体の両方を更新する (v324)
-    const backingOptsList = [];
-    if (ch.config && ch.config._config && typeof ch.config._config === 'object') {
-      ch.config._config.options = ch.config._config.options || {};
-      backingOptsList.push(ch.config._config.options);
-    }
-    if (ch.config && ch.config.options && typeof ch.config.options === 'object' && !backingOptsList.includes(ch.config.options)) {
-      backingOptsList.push(ch.config.options);
-    }
-    if (ch.options && typeof ch.options === 'object' && !backingOptsList.includes(ch.options)) {
-      backingOptsList.push(ch.options);
-    }
-
-    const wantBox = dm === '4' ? 10 : (dm === '3' ? 9.5 : 8);
-    const wantLblCol = dm === '4'
-      ? (dk ? '#d9c8d2' : '#7d6873')
-      : (dm === '3'
-          ? (dk ? '#c7cef0' : '#28336b')
-          : (dm === '2' ? (dk ? '#8a909e' : '#7c828e') : (dk ? '#cbd5e1' : '#475569')));
-
-    backingOptsList.forEach(optRoot => {
-      try {
-        optRoot.plugins = optRoot.plugins || {};
-        optRoot.plugins.legend = optRoot.plugins.legend || {};
-        optRoot.plugins.legend.labels = optRoot.plugins.legend.labels || {};
-        const legLabels = optRoot.plugins.legend.labels;
-
+    // 注意：Chart.js v4 の ch.options は ResolverProxy のため絶対に代入せず、生の ch.config._config.options プレーンオブジェクトのみを更新する (v325)
+    const rawOpts = getRawChartOptions(ch);
+    if (rawOpts) {
+      const plugins = ensurePlainSubObject(rawOpts, 'plugins');
+      const leg = plugins ? ensurePlainSubObject(plugins, 'legend') : null;
+      const legLabels = leg ? ensurePlainSubObject(leg, 'labels') : null;
+      if (legLabels) {
         if (legLabels.generateLabels && legLabels.generateLabels !== unifiedTasteGenerateLabels && !ch.__v323OrigChartsJsLegendGen) {
           ch.__v323OrigChartsJsLegendGen = legLabels.generateLabels;
         }
@@ -5446,6 +5440,12 @@ function clearAllSetlistTypeOptions() {
         const wantUsePt = (dm === '1' && ch.__v323OrigChartsJsLegendGen)
           ? Boolean(ch.__v323OrigUsePointStyle)
           : true;
+        const wantBox = dm === '4' ? 10 : (dm === '3' ? 9.5 : 8);
+        const wantLblCol = dm === '4'
+          ? (dk ? '#d9c8d2' : '#7d6873')
+          : (dm === '3'
+              ? (dk ? '#c7cef0' : '#28336b')
+              : (dm === '2' ? (dk ? '#8a909e' : '#7c828e') : (dk ? '#cbd5e1' : '#475569')));
 
         if (legLabels.usePointStyle !== wantUsePt) { legLabels.usePointStyle = wantUsePt; changed = true; }
         if (legLabels.boxWidth !== wantBox || legLabels.boxHeight !== wantBox) {
@@ -5458,9 +5458,12 @@ function clearAllSetlistTypeOptions() {
           legLabels.generateLabels = unifiedTasteGenerateLabels;
           changed = true;
         }
-      } catch (e) {}
-    });
+      }
+    }
 
+    if (changed && ch.config && typeof ch.config.clearCache === 'function') {
+      try { ch.config.clearCache(); } catch (e) {}
+    }
     return changed;
   }
 
@@ -5474,9 +5477,7 @@ function clearAllSetlistTypeOptions() {
     const dk = typeof isDarkMode === 'function' && isDarkMode();
     const defaultPt = (dm === '2' || dm === '3') ? 'circle' : 'rectRounded';
 
-    if (chart.legend.options && chart.legend.options.labels) {
-      chart.legend.options.labels.usePointStyle = true;
-    }
+    // chart.legend.options (ResolverProxy) には触れず、生成済みのプレーンな legendItems 配列要素のみを安全に補正 (v325)
     chart.legend.legendItems.forEach(it => {
       if (!it) return;
       const dsIdx = isDnt ? 0 : it.datasetIndex;
@@ -5491,18 +5492,13 @@ function clearAllSetlistTypeOptions() {
       it.strokeStyle = 'transparent';
       it.lineWidth = 0;
       it.borderRadius = 0;
+      it.lineDash = [];
     });
   }
 
-  // 全チャート（new Chart 直呼び出し・比較年トグル update 等すべて）に対してデザイン別パレット＆凡例を常時保証するグローバルプラグイン (v324)
+  // beforeUpdate でのオプション書き換えは行わず、afterUpdate / beforeDraw でプレーンな legendItems のみを整える安全設計 (v325)
   const YUKIMI_DESIGN_LEGEND_GUARD_PLUGIN = {
     id: 'yukimiDesignLegendGuard',
-    beforeUpdate(chart) {
-      try {
-        const cvId = (chart && chart.canvas && chart.canvas.id) || '';
-        syncLiveChartInstanceColorsAndLegendForDesign(chart, cvId);
-      } catch (e) {}
-    },
     afterUpdate(chart) {
       try {
         enforceLegendItemsForActiveDesign(chart);
@@ -5801,7 +5797,7 @@ function clearAllSetlistTypeOptions() {
   const MIN_HORIZ_BAR_RIGHT_PAD_PX = 40;
 
   function ensureBarChartHeadroomPadding(optionsObj, isHorizBar) {
-    if (!optionsObj || typeof optionsObj !== 'object') return false;
+    if (!isPlainJsObject(optionsObj)) return false;
     let changed = false;
     if (!optionsObj.layout || typeof optionsObj.layout !== 'object') {
       optionsObj.layout = {};
@@ -6980,7 +6976,11 @@ function clearAllSetlistTypeOptions() {
             if (realChartInst.config && Array.isArray(realChartInst.config.plugins)) {
               realChartInst.config.plugins.forEach(wrapBarValueLabelPluginForClearance);
             }
-            if (realChartInst.options && ensureBarChartHeadroomPadding(realChartInst.options, Boolean(realChartInst.options.indexAxis === 'y'))) {
+            const rawInstOpts = getRawChartOptions(realChartInst);
+            if (rawInstOpts && ensureBarChartHeadroomPadding(rawInstOpts, Boolean(rawInstOpts.indexAxis === 'y'))) {
+              if (realChartInst.config && typeof realChartInst.config.clearCache === 'function') {
+                try { realChartInst.config.clearCache(); } catch (e) {}
+              }
               restoredAny = true;
             }
           }
