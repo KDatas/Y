@@ -1527,3 +1527,9 @@ html[data-design="3"] #calExpHlYoutubePickerPanel {
   border-color: var(--d3-border-strong) !important;
   border-radius: 16px !important;
 }
+
+html[data-design="3"] .sec-table-wrap.detail-group-highlight {
+  box-shadow:
+    inset 0 1px 0 var(--d3-specular-top),
+    0 12px 32px -16px rgba(88, 56, 168, 0.14) !important;
+}

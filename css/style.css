@@ -461,8 +461,9 @@ html.dark .cal-hol-label {
   overflow-wrap: anywhere;
 }
 .detail-group-highlight {
-  box-shadow: 0 0 0 2px #a855f7 !important;
-  transition: box-shadow 0.4s ease;
+  box-shadow: none !important;
+  outline: none !important;
+  transition: none !important;
 }
 
 /* 詳細ログ・一覧テーブル：長いタイトルは最大2行まで折り返し、それ以上は省略 */
