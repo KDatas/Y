@@ -1926,7 +1926,7 @@ html[data-design="2"] :is(main, #detailModal, #quickSearchModal, #editModal) but
   border-color: transparent !important;
 }
 
-html[data-design="2"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not([data-dur-jump-pill]):not(.modal-unified-jump-pill):not([style*="border-color"]) {
+html[data-design="2"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-d1-line-jump-btn):not([data-dur-jump-pill]):not(.modal-unified-jump-pill):not([style*="border-color"]) {
   border-color: var(--d2-line-mid) !important;
 }
 html[data-design="2"] .v295-opt-mgr-panel {
@@ -2008,9 +2008,13 @@ html[data-design="2"] #detailModalBody .detail-modal-table tbody td {
   padding-top: 6px !important;
   padding-bottom: 6px !important;
 }
-html[data-design="2"] #detailModalBody .modal-sticky-jump-bar,
-html[data-design="2"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+html[data-design="2"] #detailModalBody .modal-sticky-jump-bar {
   background-color: var(--d2-bg-surface) !important;
+  border-bottom: 1px solid var(--d2-line) !important;
+}
+html[data-design="2"] #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
+  background-color: var(--d2-bg-surface) !important;
+  box-shadow: inset 0 -1px 0 var(--d2-line-mid) !important;
 }
 html[data-design="2"] :is(.mv-gallery-card, .mv-gallery-card > div:last-child),
 html[data-design="2"].dark :is(.mv-gallery-card, .mv-gallery-card > div:last-child) {

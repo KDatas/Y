@@ -1818,11 +1818,6 @@ html[data-design="4"] main section[id^="tab-"] :is(h2, h3)::before {
 
 html[data-design="4"] :is(#legendStreamCat, #legendFullCredits, #legendShortComposers) .d4-sparkle-swatch,
 html[data-design="4"] .ov-year-pill > span:first-child,
-html[data-design="4"] #detailModalBody :is(button[data-dur-jump-pill], button.modal-unified-jump-pill) > span:first-child {
-  border-radius: 0 !important;
-  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%) !important;
-  transform: scale(1.18);
-}
 
 html[data-design="4"] #importerCloseBtn {
   width: 28px !important;
@@ -2036,12 +2031,22 @@ html[data-design="4"] footer.app-compact-footer {
 
 html[data-design="4"] #detailModalBody .modal-sticky-jump-bar {
   background-color: var(--d4-bg-solid) !important;
+  border-bottom: 1.5px dashed var(--d4-border) !important;
 }
-html[data-design="4"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready {
-  overflow: visible !important;
+html[data-design="4"] #detailModalBody .is-sticky-thead-ready {
+  overflow: clip !important;
+  overflow-x: clip !important;
+  overflow-y: clip !important;
 }
-html[data-design="4"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
+html[data-design="4"] #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
   background-color: var(--d4-pink-soft) !important;
+  box-shadow: inset 0 -1px 0 var(--d4-border) !important;
+}
+html[data-design="4"] #detailModalBody .sec-table-wrap :is(table.detail-modal-table, table) thead tr:first-child th:first-child {
+  border-top-left-radius: 16px !important;
+}
+html[data-design="4"] #detailModalBody .sec-table-wrap :is(table.detail-modal-table, table) thead tr:first-child th:last-child {
+  border-top-right-radius: 16px !important;
 }
 html[data-design="4"] :is(.mv-gallery-card, .mv-gallery-card > div:last-child),
 html[data-design="4"].dark :is(.mv-gallery-card, .mv-gallery-card > div:last-child) {

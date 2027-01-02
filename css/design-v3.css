@@ -1926,18 +1926,34 @@ html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSea
   box-shadow: var(--d3-glass-shadow) !important;
 }
 
-html[data-design="3"] #detailModalBody .modal-sticky-jump-bar {
-  background-color: var(--d3-bg-surface-strong) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+html[data-design="3"]:not(.dark) #detailModalBody .modal-sticky-jump-bar {
+  background-color: rgba(242, 246, 254, 0.94) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
 }
-html[data-design="3"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready {
-  overflow: visible !important;
+html[data-design="3"].dark #detailModalBody .modal-sticky-jump-bar {
+  background-color: rgba(16, 19, 60, 0.94) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  border-bottom: 1px solid var(--d3-border) !important;
 }
-html[data-design="3"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
-  background-color: var(--d3-bg-surface-strong) !important;
-  backdrop-filter: blur(18px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(175%) !important;
+html[data-design="3"] #detailModalBody .is-sticky-thead-ready {
+  overflow: clip !important;
+  overflow-x: clip !important;
+  overflow-y: clip !important;
+}
+html[data-design="3"]:not(.dark) #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
+  background-color: rgba(235, 240, 252, 0.95) !important;
+  backdrop-filter: blur(16px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
+  box-shadow: inset 0 -1px 0 var(--d3-geo-line) !important;
+}
+html[data-design="3"].dark #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
+  background-color: rgba(20, 23, 70, 0.95) !important;
+  backdrop-filter: blur(16px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
+  box-shadow: inset 0 -1px 0 var(--d3-border) !important;
 }
 
 /* 15. デザイン3：NumberFlow 公式 Web Component・Liquid Glass 小パーツ精緻化・共有ピル滑走・Bézier Easing 統一 (v313) */

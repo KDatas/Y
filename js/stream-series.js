@@ -4304,21 +4304,7 @@ function clearAllSetlistTypeOptions() {
     nodes.forEach(el => {
       if (!el || !el.style || el.tagName === 'CANVAS') return;
       if (el.closest && el.closest('#heatmapContainer, #autoCalBodyContainer, #autoCalFilterPanel')) return;
-      if (el.getAttribute && el.getAttribute('data-jump-focused') === '1') {
-        if (isD2) {
-          if (!el.__v280OrigInline) el.__v280OrigInline = { backgroundColor: el.style.backgroundColor, borderColor: el.style.borderColor, color: el.style.color };
-          const origBg = el.__v280OrigInline.backgroundColor || el.style.backgroundColor;
-          const rgbaBg = parseCssColorToRgba(origBg);
-          if (rgbaBg) {
-            const [bh, bs] = rgbToHsl(rgbaBg[0], rgbaBg[1], rgbaBg[2]);
-            const [nr, ng, nb] = hslToRgb(bh, Math.min(0.40, bs * 0.54 + 0.04), dark ? 0.44 : 0.36);
-            const calmBg = rgbToHexStr(nr, ng, nb);
-            el.style.backgroundColor = calmBg;
-            el.style.borderColor = calmBg;
-            el.style.color = '#ffffff';
-          }
-          el.__v280AppliedInline = { backgroundColor: el.style.backgroundColor, borderColor: el.style.borderColor, color: el.style.color };
-        }
+      if (el.classList && (el.classList.contains('modal-d1-line-jump-btn') || (el.closest && el.closest('.modal-d1-line-jump-btn')))) {
         return;
       }
 
@@ -9153,68 +9139,118 @@ function clearAllSetlistTypeOptions() {
     return -1;
   }
 
+  function tuneJumpHexForActiveDesign(rawHex, dMode, dark) {
+    if (dMode === '4') return tuneHexForDesign4Pastel(rawHex, dark, false);
+    if (dMode === '3') return tuneHexForDesign3Velvet(rawHex, dark);
+    if (dMode === '2') return tuneHexForDesign2Calm(rawHex, dark);
+    return rawHex;
+  }
+
+  function findSectionTargetForJumpKey(bodyEl, keyStr, idxFallback) {
+    if (!bodyEl || !keyStr) return null;
+    const norm = (s) => String(s || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+    const wantFull = norm(keyStr);
+    const wantHead = wantFull.split(/[\s(（]/)[0];
+
+    const durHit = Array.from(bodyEl.querySelectorAll('[data-dur-group-bucket]'))
+      .find(el => norm(el.getAttribute('data-dur-group-bucket')) === wantFull);
+    if (durHit) return durHit;
+
+    // 各テーブルカード直前の見出し行（┃ 朝 (5-9時) や .modal-cat-sec-hdr 等）を探索
+    const tables = Array.from(bodyEl.querySelectorAll('table.detail-modal-table, .sec-table-wrap table'));
+    const secCandidates = [];
+    tables.forEach(tbl => {
+      const wrap = tbl.closest('.sec-table-wrap') || tbl.parentElement;
+      if (!wrap) return;
+      let secBlock = wrap;
+      if (wrap.previousElementSibling && !wrap.previousElementSibling.querySelector('table')) {
+        const prev = wrap.previousElementSibling;
+        if (!prev.classList.contains('modal-sticky-jump-bar')) {
+          secBlock = prev;
+        }
+      } else if (wrap.parentElement && wrap.parentElement !== bodyEl && wrap.parentElement.children.length <= 3) {
+        secBlock = wrap.parentElement;
+      }
+      secCandidates.push({ secBlock, wrap });
+    });
+
+    for (let i = 0; i < secCandidates.length; i++) {
+      const { secBlock } = secCandidates[i];
+      const hdrNode = secBlock.querySelector('.modal-cat-sec-hdr, h4, h5') || secBlock;
+      const hdrTx = norm(hdrNode.textContent || '');
+      if (hdrTx && (hdrTx.includes(wantFull) || (wantHead && hdrTx.startsWith(wantHead)))) {
+        return secBlock;
+      }
+    }
+    if (Number.isFinite(idxFallback) && idxFallback >= 0 && idxFallback < secCandidates.length) {
+      return secCandidates[idxFallback].secBlock;
+    }
+    return null;
+  }
+
+  let _programmaticModalJumpUntil = 0;
+
+  function scrollModalBodyToTargetWithStickyClearance(bodyEl, targetEl, smooth = true) {
+    if (!bodyEl || !targetEl) return false;
+    const bodyRect = bodyEl.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const stickyJump = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
+    const jumpH = stickyJump ? (stickyJump.offsetHeight || 0) : 0;
+    const scaleY = (bodyRect.height > 0 && bodyEl.clientHeight > 0)
+      ? (bodyRect.height / bodyEl.clientHeight || 1)
+      : 1;
+    const nextTop = Math.max(0, bodyEl.scrollTop + ((targetRect.top - bodyRect.top) / scaleY) - jumpH - 6);
+    _programmaticModalJumpUntil = Date.now() + (smooth ? 460 : 120);
+    if (smooth && typeof bodyEl.scrollTo === 'function') {
+      bodyEl.scrollTo({ top: nextTop, behavior: 'smooth' });
+    } else {
+      bodyEl.scrollTop = nextTop;
+    }
+    return true;
+  }
+
   function applyUnifiedJumpPillStylesToGroup(btns, modalTitle) {
     if (!Array.isArray(btns) || !btns.length) return;
     const dark = typeof isDarkMode === 'function' && isDarkMode();
     const dMode = getCurrentChartDesignMode();
-    const isD1Line = dMode === '1';
     const curFocusedKey = _groupedModalFocusState.focusedKey || '';
 
     const parentRow = btns[0].parentElement;
     if (parentRow && parentRow.classList) {
-      parentRow.classList.toggle('gap-x-3.5', isD1Line);
-      parentRow.classList.toggle('gap-y-1.5', isD1Line);
+      parentRow.classList.remove('gap-1', 'gap-1.5', 'gap-2');
+      parentRow.classList.add('gap-x-3.5', 'gap-y-1.5');
     }
 
+    // 全デザイン（1〜4）共通でデザイン1と同一の「四角スウォッチ ＋ 色文字 ＋ 件数/時間 ＋ 選択2pxカラー下線」形式へ統一 (v318)
     btns.forEach(btn => {
       const key = btn.dataset.v295JumpKey || '';
       const meta = btn.dataset.v295JumpMeta || '';
       const fbCol = btn.dataset.v295OrigSwatchCol || '';
       const rawBHex = resolveGroupedModalPillHex(key, modalTitle, fbCol, dark);
-      const bHex = dMode === '4' ? tuneHexForDesign4Pastel(rawBHex, dark, false) : rawBHex;
+      const bHex = tuneJumpHexForActiveDesign(rawBHex, dMode, dark);
       const isFocused = Boolean(curFocusedKey && key === curFocusedKey);
 
       btn.__v280OrigInline = null;
       btn.__v280AppliedInline = null;
       btn.setAttribute('data-jump-focused', isFocused ? '1' : '0');
+      btn.dataset.v295ResolvedHex = bHex;
 
-      if (isD1Line) {
-        const lblHex = resolveReadableLineLabelHex(bHex, key, dark);
-        const wantLineClass = 'modal-d1-line-jump-btn inline-flex items-center gap-1.5 px-1 py-1 text-[11.5px] font-bold transition cursor-pointer';
-        const wantLineStyle = `background:transparent;border-top:none;border-left:none;border-right:none;border-radius:0;box-shadow:none;border-bottom:2px solid ${isFocused ? bHex : 'transparent'};`;
-        const wantLineHtml =
-          `<span class="w-2.5 h-2.5 rounded-[2px] shrink-0" style="background-color:${bHex};"></span>` +
-          `<span style="color:${lblHex};">${escapeHtml(key)}</span>`;
-        if (btn.className !== wantLineClass) btn.className = wantLineClass;
-        if (btn.dataset.v295AppliedStyle !== wantLineStyle) {
-          btn.style.cssText = wantLineStyle;
-          btn.dataset.v295AppliedStyle = wantLineStyle;
-        }
-        if (btn.dataset.v295AppliedHtml !== wantLineHtml) {
-          btn.innerHTML = wantLineHtml;
-          btn.dataset.v295AppliedHtml = wantLineHtml;
-        }
-        return;
+      const lblHex = resolveReadableLineLabelHex(bHex, key, dark);
+      const wantLineClass = 'modal-d1-line-jump-btn inline-flex items-center gap-1.5 px-1 py-0.5 text-[11.5px] font-bold transition cursor-pointer';
+      const wantLineStyle = `background:transparent;border-top:none;border-left:none;border-right:none;border-radius:0;box-shadow:none;border-bottom:2px solid ${isFocused ? bHex : 'transparent'};`;
+      const wantLineHtml =
+        `<span class="modal-d1-line-swatch w-2.5 h-2.5 rounded-[2px] shrink-0" style="background-color:${bHex};"></span>` +
+        `<span style="color:${lblHex};">${escapeHtml(key)}</span>` +
+        (meta ? `<span class="font-mono font-semibold text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(meta)}</span>` : '');
+
+      if (btn.className !== wantLineClass) btn.className = wantLineClass;
+      if (btn.dataset.v295AppliedStyle !== wantLineStyle) {
+        btn.style.cssText = wantLineStyle;
+        btn.dataset.v295AppliedStyle = wantLineStyle;
       }
-
-      const fillHex = resolveFocusedFillHexForReadability(bHex, key, dark);
-      const wantStyle = isFocused
-        ? `background-color:${fillHex};color:#ffffff;border-color:${fillHex};`
-        : `background-color:${hexToRgbaCss(bHex, dark ? 0.14 : 0.10)};color:${dark ? '#e2e8f0' : '#334155'};border-color:${hexToRgbaCss(bHex, dark ? 0.36 : 0.32)};`;
-      const wantClass = 'modal-unified-jump-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-bold border transition cursor-pointer';
-      if (btn.className !== wantClass) btn.className = wantClass;
-      if (btn.dataset.v295AppliedStyle !== wantStyle) {
-        btn.style.cssText = wantStyle;
-        btn.dataset.v295AppliedStyle = wantStyle;
-      }
-
-      const dotCol = isFocused ? '#ffffff' : bHex;
-      const wantHtml =
-        `<span class="w-2 h-2 rounded-full shrink-0" style="background-color:${dotCol};"></span>` +
-        `<span>${escapeHtml(key)}</span>`;
-      if (btn.dataset.v295AppliedHtml !== wantHtml) {
-        btn.innerHTML = wantHtml;
-        btn.dataset.v295AppliedHtml = wantHtml;
+      if (btn.dataset.v295AppliedHtml !== wantLineHtml) {
+        btn.innerHTML = wantLineHtml;
+        btn.dataset.v295AppliedHtml = wantLineHtml;
       }
     });
 
@@ -9223,34 +9259,83 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
+  function extractSwatchColorFromJumpItem(itemEl) {
+    if (!itemEl || !itemEl.querySelector) return '';
+    const swEl = itemEl.querySelector('span[style], i[style], div[style]');
+    if (swEl && swEl.style) {
+      const c = swEl.style.backgroundColor || swEl.style.background || swEl.style.color || '';
+      if (c) return c;
+    }
+    if (itemEl.style) {
+      return itemEl.style.borderBottomColor || itemEl.style.borderColor || itemEl.style.color || '';
+    }
+    return '';
+  }
+
   function normalizeGroupedModalJumpBadges(isFreshOpen = false) {
     if (_normalizingGroupedJumpPills || typeof document === 'undefined') return;
     const bodyEl = document.getElementById('detailModalBody');
     if (!bodyEl) return;
     if (bodyEl.querySelector('[data-dur-jump-pill]')) return;
 
-    const firstTable = bodyEl.querySelector('table.detail-modal-table, .sec-table-wrap');
+    const firstTable = bodyEl.querySelector('table.detail-modal-table, .sec-table-wrap, table');
     if (!firstTable) return;
 
     const modalTitle = String((document.getElementById('detailModalTitle') && document.getElementById('detailModalTitle').textContent) || '').trim();
 
-    const candidateBtns = Array.from(bodyEl.querySelectorAll('button')).filter(btn => {
+    // 1) ボタン・リンク形式の区分ジャンプ項目を検出（日本語単位「回・件・本・曲・枠・作」直後のASCII \b バグを解消）
+    let candidateBtns = Array.from(bodyEl.querySelectorAll('button, a[onclick], [role="button"]')).filter(btn => {
       if (!btn || btn.closest('table, .sec-table-wrap, .seg-wrap, .seg-wrap-sm, .modal-bottom-right-links, .modal-cat-sec-hdr')) return false;
       const relPos = btn.compareDocumentPosition(firstTable);
       if (!(relPos & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
-      if (btn.dataset.v295JumpPill === '1') return true;
+      if (btn.dataset && btn.dataset.v295JumpPill === '1') return true;
       const rawTx = String(btn.textContent || '').replace(/\s+/g, ' ').trim();
       if (!rawTx) return false;
-      if (/^(?:日付|日時|投稿日|配信日時|開催日|リリース日|時間|長さ|曲数|回数)\s*[：:]|(?:昇順|降順)\s*[↑↓]?$/.test(rawTx)) return false;
+      if (/^(?:日付|日時|投稿日|配信日時|開催日|リリース日|時間|長さ|曲数|回数|並び順|ソート)\s*[：:]|(?:昇順|降順)\s*[↑↓]?$/.test(rawTx)) return false;
       const oc = String(btn.getAttribute('onclick') || '');
       if (/Sort|sortOrder/i.test(oc)) return false;
       if (/^すべて(?:\s+\d+)?$/.test(rawTx)) return false;
-      const hasSwatchEl = Boolean(btn.querySelector('span[style*="background"], span[style*="color"]'));
-      const hasMarkerChar = /^[■●◆▪▫]/.test(rawTx);
-      const hasCountUnit = /\d[\d,.]*\s*(?:回|件|本|曲|枠|作)\b/.test(rawTx);
+      const hasSwatchEl = Boolean(btn.querySelector('span[style*="background"], span[style*="color"], i[style*="background"], div[style*="background"], .rounded-\[2px\], .w-2\.5'));
+      const hasMarkerChar = /^[■●◆▪▫✦]/.test(rawTx);
+      const hasCountUnit = /\d[\d,.]*\s*(?:回|件|本|曲|枠|作)(?![A-Za-z0-9_])/.test(rawTx);
       const hasJumpOc = /(?:scroll|jump|Group|Section|detail)/i.test(oc);
-      return (hasSwatchEl || hasMarkerChar || hasJumpOc) && (hasCountUnit || hasSwatchEl || hasMarkerChar);
+      return hasSwatchEl || hasMarkerChar || (hasJumpOc && hasCountUnit);
     });
+
+    // 2) modals.js が静的 <span> / <div> 凡例行として出力している場合も自動検出し、クリック選択＆スクロール移動可能な <button> へ昇格
+    if (candidateBtns.length < 2) {
+      const preDivs = Array.from(bodyEl.querySelectorAll('div')).filter(d => {
+        if (d === bodyEl || d.contains(firstTable) || d.closest('table, .sec-table-wrap, .seg-wrap, .seg-wrap-sm, .modal-cat-sec-hdr')) return false;
+        return Boolean(d.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      for (let i = 0; i < preDivs.length; i++) {
+        const rowDiv = preDivs[i];
+        const kids = Array.from(rowDiv.children).filter(c => /^(?:SPAN|DIV|A|BUTTON)$/i.test(c.tagName) && !isModalPreTableSortButton(c));
+        if (kids.length >= 2) {
+          const validKids = kids.filter(k => {
+            const tx = String(k.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!tx || tx.length > 64) return false;
+            const hasSw = Boolean(k.querySelector('span[style*="background"], i[style*="background"], div[style*="background"], .w-2\.5, .w-2')) || /^[■●◆▪▫]/.test(tx);
+            const hasCnt = /\d[\d,.]*\s*(?:回|件|本|曲|枠|作)(?![A-Za-z0-9_])/.test(tx);
+            return hasSw && hasCnt;
+          });
+          if (validKids.length >= 2) {
+            candidateBtns = validKids.map(k => {
+              if (k.tagName === 'BUTTON') return k;
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = k.className;
+              b.style.cssText = k.style ? k.style.cssText : '';
+              b.innerHTML = k.innerHTML;
+              if (k.getAttribute('onclick')) b.setAttribute('onclick', k.getAttribute('onclick'));
+              k.replaceWith(b);
+              return b;
+            });
+            break;
+          }
+        }
+      }
+    }
 
     if (candidateBtns.length < 2) return;
 
@@ -9273,19 +9358,11 @@ function clearAllSetlistTypeOptions() {
         const nativeFocusIdx = detectNativeFocusedJumpPillIndex(pillBtns);
 
         pillBtns.forEach((btn, idx) => {
-          let swatchCol = '';
-          const swEl = btn.querySelector('span[style]');
-          if (swEl && swEl.style) {
-            swatchCol = swEl.style.backgroundColor || swEl.style.color || '';
-          }
-          if (!swatchCol && btn.style) {
-            swatchCol = btn.style.borderBottomColor || btn.style.borderColor || btn.style.color || '';
-          }
-
+          const swatchCol = extractSwatchColorFromJumpItem(btn);
           const cleanFull = String(btn.textContent || '')
             .replace(/\s+/g, ' ')
             .trim()
-            .replace(/^[■●◆▪▫・\s]+/, '')
+            .replace(/^[■●◆▪▫✦・\s]+/, '')
             .trim();
           const mSplit = cleanFull.match(/^(.+?)\s+(\d[\d,.]*\s*(?:回|件|本|曲|枠|作)(?:\s*[\/／]\s*[\d,.]+\s*h)?(?:\s*\(\d+%\))?)$/i);
           const keyPart = mSplit ? mSplit[1].trim() : cleanFull;
@@ -9302,18 +9379,36 @@ function clearAllSetlistTypeOptions() {
 
           if (!btn.__v295JumpClickBound) {
             btn.__v295JumpClickBound = true;
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', (ev) => {
               _groupedModalFocusState.focusedKey = keyPart;
-              applyUnifiedJumpPillStylesToGroup(
-                Array.from((btn.parentElement || bodyEl).querySelectorAll('button[data-v295-jump-pill="1"]')),
-                _groupedModalFocusState.modalTitle
-              );
+              const allGroupBtns = Array.from((btn.parentElement || bodyEl).querySelectorAll('[data-v295-jump-pill="1"]'));
+              applyUnifiedJumpPillStylesToGroup(allGroupBtns, _groupedModalFocusState.modalTitle);
+
+              // ネイティブ onclick の有無に関わらず、固定ジャンプバー高さを差し引いた正確な位置へスムーズスクロール
+              const targetSec = findSectionTargetForJumpKey(bodyEl, keyPart, idx);
+              if (targetSec) {
+                if (btn.getAttribute('onclick')) {
+                  requestAnimationFrame(() => scrollModalBodyToTargetWithStickyClearance(bodyEl, targetSec, true));
+                } else {
+                  ev.preventDefault();
+                  scrollModalBodyToTargetWithStickyClearance(bodyEl, targetSec, true);
+                }
+              }
             });
           }
         });
       }
 
       applyUnifiedJumpPillStylesToGroup(pillBtns, modalTitle);
+
+      // 初回オープン時に特定区分がフォーカスされている場合は固定バー高さを考慮した位置へ補正
+      if (isFreshOpen && _groupedModalFocusState.focusedKey) {
+        const fIdx = pillBtns.findIndex(b => b.dataset.v295JumpKey === _groupedModalFocusState.focusedKey);
+        const targetSec = findSectionTargetForJumpKey(bodyEl, _groupedModalFocusState.focusedKey, fIdx);
+        if (targetSec) {
+          requestAnimationFrame(() => scrollModalBodyToTargetWithStickyClearance(bodyEl, targetSec, false));
+        }
+      }
     } finally {
       _d2ColorObserversList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
       if (bodyEl.__v295JumpPillObs) {
@@ -9341,16 +9436,107 @@ function clearAllSetlistTypeOptions() {
 
   function isStandaloneModalCountNode(node) {
     if (!node || node.nodeType !== 1) return false;
-    if (/^(?:BUTTON|INPUT|SELECT|TEXTAREA|TABLE|THEAD|TBODY|TR|TH|TD|IMG|SVG)$/i.test(node.tagName)) return false;
-    if (node.closest('button, table, .sec-table-wrap, .modal-bottom-right-links')) return false;
-    if (node.querySelector && node.querySelector('button, input, select, textarea, table, img')) return false;
+    if (/^(?:BUTTON|A|INPUT|SELECT|TEXTAREA|TABLE|THEAD|TBODY|TR|TH|TD|IMG|SVG)$/i.test(node.tagName)) return false;
+    if (node.closest('button, a, table, .sec-table-wrap, .modal-bottom-right-links, .modal-sticky-jump-bar, .modal-d1-line-jump-btn, [data-v295-jump-pill], [data-dur-jump-pill]')) return false;
+    if (node.querySelector && node.querySelector('button, a, input, select, textarea, table, img, [data-v295-jump-pill], [data-dur-jump-pill]')) return false;
     const tx = String(node.textContent || '').replace(/\s+/g, ' ').trim();
     if (!tx || tx.length > 68) return false;
-    // 「4本」「全11本」「対象: 34本」「計18回」「32回 / 58.4h (64%)」「全12件」などの本数・件数表示を判定
     if (/^(?:全|計|合計|対象|該当|表示)?\s*[:：]?\s*\d[\d,.]*\s*(?:本|件|回|曲|枠|作)(?:\s*(?:[\/／・|｜(（].*)?)?$/i.test(tx)) {
       return true;
     }
     return false;
+  }
+
+  function syncModalStickyOffsetsAndTableHeaders(bodyEl) {
+    if (!bodyEl) return;
+    const stickyJumpBar = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
+    const jumpH = (stickyJumpBar && stickyJumpBar.offsetHeight > 0) ? stickyJumpBar.offsetHeight : 0;
+    bodyEl.classList.toggle('has-sticky-jump-bar', jumpH > 0);
+    bodyEl.style.setProperty('--modal-sticky-thead-top', `${jumpH}px`);
+
+    const allModalTables = Array.from(bodyEl.querySelectorAll('table.detail-modal-table, .sec-table-wrap table, table'));
+    allModalTables.forEach(tbl => {
+      if (!tbl.querySelector('thead')) return;
+      if (!tbl.classList.contains('detail-modal-table')) {
+        tbl.classList.add('detail-modal-table');
+      }
+      const outerWrap = tbl.closest('.sec-table-wrap') || tbl.parentElement;
+      if (!outerWrap || outerWrap === bodyEl) return;
+
+      // まず中間ラッパー（.overflow-x-auto / .max-h-* 等）を一時解除して正確な幅を計測
+      const innerAncestors = [];
+      let cur = tbl.parentElement;
+      while (cur && cur !== outerWrap && cur !== bodyEl) {
+        innerAncestors.push(cur);
+        cur = cur.parentElement;
+      }
+
+      const availW = outerWrap.clientWidth || Math.max(0, bodyEl.clientWidth - 24);
+      const fitsHoriz = availW > 0 && tbl.scrollWidth <= availW + 6;
+
+      outerWrap.classList.toggle('is-sticky-thead-ready', fitsHoriz);
+      innerAncestors.forEach(anc => {
+        anc.classList.toggle('is-sticky-thead-inner-pass', fitsHoriz);
+      });
+    });
+  }
+
+  function syncActiveJumpUnderlineOnManualScroll(bodyEl) {
+    if (!bodyEl || Date.now() < _programmaticModalJumpUntil) return;
+    const stickyJump = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
+    if (!stickyJump) return;
+    const jumpH = stickyJump.offsetHeight || 0;
+    const bodyRect = bodyEl.getBoundingClientRect();
+    if (bodyRect.height <= 0) return;
+
+    // A) 枠の長さ別モーダル（data-dur-jump-pill）
+    const durPills = Array.from(stickyJump.querySelectorAll('button[data-dur-jump-pill]'));
+    if (durPills.length >= 2) {
+      const durSecs = Array.from(bodyEl.querySelectorAll('[data-dur-group-bucket]'));
+      if (!durSecs.length) return;
+      if (bodyEl.scrollTop <= 4) return;
+      let activeLbl = durSecs[0].getAttribute('data-dur-group-bucket') || '';
+      const probeY = bodyRect.top + jumpH + 26;
+      durSecs.forEach(sec => {
+        if (sec.getBoundingClientRect().top <= probeY) {
+          activeLbl = sec.getAttribute('data-dur-group-bucket') || activeLbl;
+        }
+      });
+      if (activeLbl) {
+        durPills.forEach(btn => {
+          const bLbl = btn.getAttribute('data-dur-jump-pill') || '';
+          const bHex = btn.getAttribute('data-dur-pill-hex') || '#7c5cc4';
+          const isFoc = bLbl === activeLbl;
+          btn.setAttribute('data-jump-focused', isFoc ? '1' : '0');
+          btn.style.borderBottomColor = isFoc ? bHex : 'transparent';
+        });
+      }
+      return;
+    }
+
+    // B) 時間帯別・種別別等の一般グループモーダル（data-v295-jump-pill）
+    const grpPills = Array.from(stickyJump.querySelectorAll('[data-v295-jump-pill="1"]'));
+    if (grpPills.length >= 2) {
+      if (bodyEl.scrollTop <= 4) return;
+      const probeY = bodyRect.top + jumpH + 26;
+      let activeKey = '';
+      grpPills.forEach((btn, idx) => {
+        const key = btn.dataset.v295JumpKey || '';
+        const sec = findSectionTargetForJumpKey(bodyEl, key, idx);
+        if (sec && sec.getBoundingClientRect().top <= probeY) {
+          activeKey = key;
+        }
+      });
+      if (activeKey && _groupedModalFocusState.focusedKey !== activeKey) {
+        _groupedModalFocusState.focusedKey = activeKey;
+        grpPills.forEach(btn => {
+          const isFoc = (btn.dataset.v295JumpKey || '') === activeKey;
+          const bHex = btn.dataset.v295ResolvedHex || '#7c5cc4';
+          btn.setAttribute('data-jump-focused', isFoc ? '1' : '0');
+          btn.style.borderBottomColor = isFoc ? bHex : 'transparent';
+        });
+      }
+    }
   }
 
   function compactifyDetailModalSpaceAndSticky() {
@@ -9361,7 +9547,7 @@ function clearAllSetlistTypeOptions() {
 
     _compactingDetailModal = true;
     try {
-      const firstTable = bodyEl.querySelector('table.detail-modal-table, .sec-table-wrap');
+      const firstTable = bodyEl.querySelector('table.detail-modal-table, .sec-table-wrap, table');
       const isListModal = Boolean(firstTable || bodyEl.querySelector('[data-dur-group-bucket], .modal-cat-sec-hdr'));
       modalEl.classList.toggle('is-compact-list-modal', isListModal);
 
@@ -9377,6 +9563,7 @@ function clearAllSetlistTypeOptions() {
 
       if (!firstTable) {
         bodyEl.classList.remove('has-sticky-jump-bar');
+        bodyEl.style.setProperty('--modal-sticky-thead-top', '0px');
         return;
       }
 
@@ -9405,34 +9592,10 @@ function clearAllSetlistTypeOptions() {
         }
       });
 
-      // 2) テーブル直上および各区分見出し右側の「本数・件数・回数」単独テキストを非表示化
-      Array.from(bodyEl.querySelectorAll('span, div, p')).forEach(node => {
-        if (node.classList.contains('modal-hidden-ctrl')) return;
-        if (node.closest('table, .sec-table-wrap, button, .modal-bottom-right-links')) return;
-        if (isStandaloneModalCountNode(node)) {
-          node.classList.add('modal-hidden-ctrl');
-        }
-      });
-
-      // 3) 本数とソートボタンを消した結果、中身が空になった上部ツールバー行を完全に折りたたんで余白ゼロにする
-      Array.from(bodyEl.querySelectorAll('div')).forEach(div => {
-        if (div === bodyEl || div.classList.contains('modal-hidden-ctrl')) return;
-        if (div.contains(firstTable) || div.closest('table, .sec-table-wrap, .modal-bottom-right-links')) return;
-        const beforeTbl = Boolean(div.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
-        if (!beforeTbl) return;
-        const hasActiveCtrl = Array.from(div.querySelectorAll('button, input, select, textarea, img')).some(c => !c.closest('.modal-hidden-ctrl'));
-        if (hasActiveCtrl) return;
-        const clone = div.cloneNode(true);
-        Array.from(clone.querySelectorAll('.modal-hidden-ctrl')).forEach(n => n.remove());
-        if (!String(clone.textContent || '').trim()) {
-          div.classList.add('modal-hidden-ctrl');
-        }
-      });
-
-      // 4) 区分ジャンプピル行が残っている場合はスクロール追従クラス（.modal-sticky-jump-bar）を付与
+      // 2) 区分ジャンプピル行がある場合は先に .modal-sticky-jump-bar を確定させて内部の件数テキストを保護
       let stickyJumpBar = bodyEl.querySelector('.modal-sticky-jump-bar:not(.modal-hidden-ctrl)');
       if (!stickyJumpBar) {
-        const jumpBtn = bodyEl.querySelector('button[data-v295-jump-pill="1"]:not(.modal-hidden-ctrl), button[data-dur-jump-pill]:not(.modal-hidden-ctrl)');
+        const jumpBtn = bodyEl.querySelector('[data-v295-jump-pill="1"]:not(.modal-hidden-ctrl), button[data-dur-jump-pill]:not(.modal-hidden-ctrl)');
         if (jumpBtn) {
           let bar = jumpBtn.parentElement;
           if (bar && bar.parentElement && bar.parentElement !== bodyEl && !bar.parentElement.contains(firstTable)) {
@@ -9444,12 +9607,34 @@ function clearAllSetlistTypeOptions() {
           }
         }
       }
-      bodyEl.classList.toggle('has-sticky-jump-bar', Boolean(stickyJumpBar));
 
-      // 5) モーダル内部の入れ子縦スクロール制限（max-h-*）を解除して #detailModalBody 全体で広くスクロールさせ、
-      //    横幅が収まるテーブルでは列見出し（thead）も上部固定にする
+      // 3) テーブル直上および各区分見出し右側の「本数・件数・回数」単独テキストを非表示化（ジャンプバー内は保護）
+      Array.from(bodyEl.querySelectorAll('span, div, p')).forEach(node => {
+        if (node.classList.contains('modal-hidden-ctrl')) return;
+        if (node.closest('table, .sec-table-wrap, button, a, .modal-bottom-right-links, .modal-sticky-jump-bar')) return;
+        if (isStandaloneModalCountNode(node)) {
+          node.classList.add('modal-hidden-ctrl');
+        }
+      });
+
+      // 4) 本数とソートボタンを消した結果、中身が空になった上部ツールバー行を完全に折りたたむ
+      Array.from(bodyEl.querySelectorAll('div')).forEach(div => {
+        if (div === bodyEl || div.classList.contains('modal-hidden-ctrl') || div.classList.contains('modal-sticky-jump-bar')) return;
+        if (div.contains(firstTable) || div.closest('table, .sec-table-wrap, .modal-bottom-right-links, .modal-sticky-jump-bar')) return;
+        const beforeTbl = Boolean(div.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (!beforeTbl) return;
+        const hasActiveCtrl = Array.from(div.querySelectorAll('button, a, input, select, textarea, img')).some(c => !c.closest('.modal-hidden-ctrl'));
+        if (hasActiveCtrl) return;
+        const clone = div.cloneNode(true);
+        Array.from(clone.querySelectorAll('.modal-hidden-ctrl')).forEach(n => n.remove());
+        if (!String(clone.textContent || '').trim()) {
+          div.classList.add('modal-hidden-ctrl');
+        }
+      });
+
+      // 5) モーダル内部の入れ子縦スクロール制限（max-h-*）を解除し、各一覧ごとに列見出しを固定
       Array.from(bodyEl.querySelectorAll('.sec-table-wrap, div')).forEach(w => {
-        if (!w.querySelector || !w.querySelector('table.detail-modal-table')) return;
+        if (!w.querySelector || !w.querySelector('table')) return;
         if (w === bodyEl) return;
         const cls = String(w.className || '');
         if (/\bmax-h-/.test(cls)) {
@@ -9458,18 +9643,9 @@ function clearAllSetlistTypeOptions() {
         }
       });
 
+      syncModalStickyOffsetsAndTableHeaders(bodyEl);
       requestAnimationFrame(() => {
-        if (stickyJumpBar && stickyJumpBar.offsetHeight > 0) {
-          bodyEl.style.setProperty('--modal-jump-bar-offset', `${Math.max(22, stickyJumpBar.offsetHeight - 6)}px`);
-        } else {
-          bodyEl.style.removeProperty('--modal-jump-bar-offset');
-        }
-        Array.from(bodyEl.querySelectorAll('.sec-table-wrap')).forEach(wrap => {
-          const tbl = wrap.querySelector('table.detail-modal-table');
-          if (!tbl) return;
-          const fitsHoriz = wrap.clientWidth > 0 && tbl.scrollWidth <= wrap.clientWidth + 4;
-          wrap.classList.toggle('is-sticky-thead-ready', fitsHoriz);
-        });
+        syncModalStickyOffsetsAndTableHeaders(bodyEl);
       });
     } finally {
       if (bodyEl.__v295JumpPillObs) {
@@ -9495,6 +9671,20 @@ function clearAllSetlistTypeOptions() {
       });
       obs.observe(bodyEl, { childList: true, subtree: true });
       bodyEl.__v295JumpPillObs = obs;
+
+      bodyEl.addEventListener('scroll', () => {
+        syncActiveJumpUnderlineOnManualScroll(bodyEl);
+      }, { passive: true });
+
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => {
+          const m = document.getElementById('detailModal');
+          if (m && !m.classList.contains('hidden')) {
+            syncModalStickyOffsetsAndTableHeaders(bodyEl);
+          }
+        });
+        ro.observe(bodyEl);
+      }
     }
     const modalEl = document.getElementById('detailModal');
     if (modalEl && !modalEl.__v298ModalOpenObs) {
