@@ -437,9 +437,9 @@
       panelTint: '#ffffff'
     },
     dark: {
-      pageBg: '#0e0f12',
+      pageBg: '#16181d',
       cardBg: '#15171c',
-      headerBg: '#0e0f12',
+      headerBg: '#16181d',
       headerBorder: '#272a32',
       sectionDivider: '#272a32',
       headerBrandBar: '#9499a3',
@@ -3804,7 +3804,7 @@
               : `rgba(116, 123, 134, ${alpha2})`;
             ctx.fill();
             ctx.font = `600 7.0px ${numFontHm}`;
-            ctx.fillStyle = isDark ? (alpha2 >= 0.48 ? '#ffffff' : '#e5e7eb') : '#282b32';
+            ctx.fillStyle = isDark ? (alpha2 >= 0.48 ? '#f3f4f6' : '#e3e6ec') : '#282b32';
             ctx.textAlign = 'center';
             ctx.fillText(String(Math.round(val)), cx + cellW / 2, midY + 0.2);
           } else if (dModeHm === '4') {
@@ -6957,8 +6957,8 @@
       kpiColors: ['#4b4e57', '#595d66', '#676a72', '#525660', '#5e626b', '#4f5560']
     },
     dark: {
-      bg: '#0e0f12',
-      pageBg: '#0e0f12',
+      bg: '#16181d',
+      pageBg: '#16181d',
       cardBg: '#18191e',
       panelBg: '#202228',
       headerBg: '#16171c',
@@ -10695,7 +10695,7 @@
       if (shPal && shPal.pageBg) return shPal.pageBg;
       if (isDesignMode4()) return '#18131a';
       if (isDesignMode3()) return '#0b0816';
-      if (isDesignMode2()) return isDark ? '#0e0f12' : '#ffffff';
+      if (isDesignMode2()) return isDark ? '#16181d' : '#ffffff';
       return isDark ? '#11131f' : '#ffffff';
     }
 
@@ -12498,7 +12498,7 @@
       if (!isDark) return '#ffffff';
       if (isDesignMode4()) return '#18131a';
       if (isDesignMode3()) return '#0b0816';
-      if (isDesignMode2()) return isDark ? '#0e0f12' : '#ffffff';
+      if (isDesignMode2()) return isDark ? '#16181d' : '#ffffff';
       return isDark ? '#11131f' : '#ffffff';
     }
 
@@ -13095,8 +13095,8 @@
     ]);
 
     const D2_EXPORT_PROTECTED_HEXES = new Set([
-      '#ffffff', '#fff', '#f8f9fa', '#e3e6ec', '#eceef2', '#d1d5db', '#9ca3af', '#dfe2e7',
-      '#282b32', '#4b505a', '#7c828e', '#111215', '#0e0f12', '#16171c', '#18191e', '#1b1d23',
+      '#ffffff', '#fff', '#f8f9fa', '#f3f4f6', '#eceef2', '#d1d5db', '#9ca3af', '#dfe2e7',
+      '#282b32', '#17181c', '#16181d', '#e3e6ec', '#4b505a', '#7c828e', '#111215', '#0e0f12', '#16171c', '#18191e', '#1b1d23',
       '#1e2027', '#383d4b', '#505769', '#2f3440', '#c5c9d2', '#8a909e', '#000000'
     ]);
 
@@ -13136,7 +13136,7 @@
       const sat = mx === mn ? 0 : (lum > 0.5 ? d / (2 - (mx + mn) / 255) : d / ((mx + mn) / 255));
 
       if (sat <= 0.16) return val;
-      if (!isDk && !isRgba && lum >= 0.86) return '#e3e6ec';
+      if (!isDk && !isRgba && lum >= 0.86) return '#f3f4f6';
       if (isDk && !isRgba && lum <= 0.20) return '#1b1d23';
 
       const baseHex = `#${[r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
@@ -14139,7 +14139,7 @@
           cardBg: '#ffffff',
           cellBg: '#ffffff',
           altCellBg: '#f8f9fa',
-          weekendBg: '#e3e6ec',
+          weekendBg: '#f3f4f6',
           outMonthBg: '#eceef2',
           border: '#d1d5db',
           gridBorder: '#d1d5db',
@@ -14153,13 +14153,13 @@
       }
       if (shRef.CAL_EXP_PALETTES.dark) {
         Object.assign(shRef.CAL_EXP_PALETTES.dark, {
-          pageBg: '#0e0f12',
+          pageBg: '#16181d',
           headerBg: '#16171c',
           cardBg: '#18191e',
           cellBg: '#18191e',
           altCellBg: '#1b1d23',
           weekendBg: '#1e2027',
-          outMonthBg: '#0e0f12',
+          outMonthBg: '#16181d',
           border: '#383d4b',
           gridBorder: '#383d4b',
           headerBorder: '#505769',

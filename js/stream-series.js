@@ -3916,13 +3916,13 @@ function clearAllSetlistTypeOptions() {
     if (!rgba) {
       return dark
         ? { bg: '#1B1D22', hover: '#24272F' }
-        : { bg: '#E2E5EA', hover: '#E8EAEE' };
+        : { bg: '#F4F5F7', hover: '#E8EAEE' };
     }
     const [h, s] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
     if (s < 0.14) {
       return dark
         ? { bg: '#1B1D22', hover: '#24272F' }
-        : { bg: '#E3E6EC', hover: '#E7E9ED' };
+        : { bg: '#F3F4F6', hover: '#E7E9ED' };
     }
     if (dark) {
       const ns = Math.min(0.24, Math.max(0.14, s * 0.42));
@@ -4465,7 +4465,7 @@ function clearAllSetlistTypeOptions() {
           if (!isOff && origBg && origBg !== 'transparent') {
             btn.style.backgroundColor = dark ? '#24272F' : '#ECEEF2';
             btn.style.borderColor = 'transparent';
-            btn.style.color = dark ? '#E2E5EA' : '#282b32';
+            btn.style.color = dark ? '#E3E6EC' : '#282B32';
           } else if (!isOff && origBorder) {
             btn.style.borderColor = dark ? '#383C47' : '#D1D5DB';
           }
@@ -4765,7 +4765,7 @@ function clearAllSetlistTypeOptions() {
         const d2Entry = getCachedCalSpecForDesign('2', badgeLabel, origLeftCol, dark);
         const pigmentHex = d2Entry.pigHex;
         const chipTints = d2Entry.tints;
-        const mainInk2 = dark ? '#E3E6EC' : '#282b32';
+        const mainInk2 = dark ? '#E3E6EC' : '#282B32';
         const subInk2  = dark ? '#9CA3AF' : '#52565E';
 
         chip.style.setProperty('--d2-chip-bg', chipTints.bg);
@@ -4818,8 +4818,8 @@ function clearAllSetlistTypeOptions() {
     // 背景色（ドット・比率バー）：元が淡いトラック色なら淡グレー、主色なら濃黒（Dark時は明グレー/オフホワイト）
     if (!dark && lum >= 0.76) return '#E5E7EB';
     if (dark && lum <= 0.30) return '#2B2E37';
-    if (rgba[3] < 0.35) return dark ? 'rgba(255, 255, 255, 0.06)' : '#E3E6EC';
-    return dark ? '#E2E5EA' : '#282b32';
+    if (rgba[3] < 0.35) return dark ? 'rgba(255, 255, 255, 0.06)' : '#F3F4F6';
+    return dark ? '#DFE3EA' : '#2C2F36';
   }
 
   function isDesign2NonCategoricalSummaryElement(el) {
@@ -5322,7 +5322,7 @@ function clearAllSetlistTypeOptions() {
       ? darkFallback
       : (typeof isDarkMode === 'function' && isDarkMode());
     if (dMode === '4') return isDk ? '#211a27' : '#ffffff';
-    if (dMode === '2') return isDk ? '#17191f' : '#ffffff';
+    if (dMode === '2') return isDk ? '#16181d' : '#ffffff';
     if (dMode === '3') return isDk ? '#0b0e30' : '#d8daf0';
     return isDk ? '#131022' : '#ffffff';
   }
