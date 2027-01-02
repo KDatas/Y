@@ -837,7 +837,7 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] },
       customFieldOptions: normalizeCustomFieldOptionsMap(parsed.customFieldOptions)
     };
-    syncCustomFieldOptionsWithLocalStorage(appData, isLocalEnvironment() || hasUnexportedLocalEdits());
+    syncCustomFieldOptionsWithLocalStorage(appData, true);
     sanitizeLoadedDataCollections(appData);
     backfillMissingXVideoPostTimes(appData);
     clearTransientSanitizeFlags(appData);

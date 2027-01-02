@@ -544,7 +544,9 @@
 
             <!-- 種別 / タグ ＋ クイック選択ピル（Recordは種別分け不要のため非表示） -->
             <div id="editTagSectionWrap">
-              <label id="editFieldTagLabel" class="block font-bold text-slate-600 mb-1">種別 / タグ</label>
+              <div id="editTagHeaderRow" class="flex items-center justify-between gap-2 mb-1">
+                <label id="editFieldTagLabel" class="block font-bold text-slate-600">種別 / タグ</label>
+              </div>
               <input id="editFieldTags" type="text" oninput="onEditTagsManualInput()" class="w-full px-3 py-2 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
               <div id="editQuickTagPills" class="flex flex-wrap gap-1 mt-1.5"></div>
             </div>
@@ -603,7 +605,9 @@
                   </div>
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">投稿媒体</label>
+                  <div id="editPlatformHeaderRow" class="flex items-center justify-between gap-2 mb-1">
+                    <label id="editFieldPlatformLabel" class="block font-bold text-slate-600">投稿媒体</label>
+                  </div>
                   <input id="editFieldPlatform" type="text" oninput="onEditPlatformManualInput()" placeholder="YouTube" class="w-full px-3 py-1.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400" />
                   <div id="editPlatformPills" class="flex flex-wrap gap-1 mt-1"></div>
                 </div>
@@ -3275,31 +3279,74 @@
     }
   };
 
+  const RETIRED_EVENT_TYPE_CANDIDATES = new Set([
+    'ライブ', 'LIVE (Guest)', 'LIVE(Guest)', 'ワンマン', 'ワンマンライブ', '対バン', 'オンラインライブ'
+  ]);
+  const RETIRED_FULL_TYPE_CANDIDATES = new Set([
+    'Live action', 'live action'
+  ]);
+
+  function applyStoredCustomScopeFilter(list, scopeKey, defaultRemovedSet) {
+    const cfo = (appData && appData.customFieldOptions && typeof appData.customFieldOptions === 'object')
+      ? appData.customFieldOptions[scopeKey]
+      : null;
+    const added = Array.isArray(cfo && cfo.added) ? cfo.added.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const addedSet = new Set(added);
+    const removedSet = new Set(
+      cfo && Array.isArray(cfo.removed)
+        ? cfo.removed.map(x => String(x || '').trim()).filter(Boolean)
+        : (defaultRemovedSet ? Array.from(defaultRemovedSet) : [])
+    );
+    // 既定除外項目はユーザーが明示的に追加（復元）していない限り常に除外
+    if (defaultRemovedSet) {
+      defaultRemovedSet.forEach(r => {
+        if (!addedSet.has(r)) removedSet.add(r);
+      });
+    }
+    const out = [];
+    const seen = new Set();
+    [...list, ...added].forEach(item => {
+      const v = String(item || '').trim();
+      if (!v || seen.has(v) || removedSet.has(v)) return;
+      seen.add(v);
+      out.push(v);
+    });
+    return out;
+  }
+
   function getQuickTagCandidates(kind) {
     if (kind === 'stream') {
       const base = ['雑談', '企画', 'ゲーム', '歌枠', 'コラボ', 'カメラ', '飲酒', 'スペース', '告知', '別枠', '参加型企画', 'YouTubeLive', '凸待ち'];
       const extra = [];
       (appData.streams || []).forEach(s => (s.tags || []).forEach(t => { if (t && !base.includes(t)) extra.push(t); }));
-      return [...base, ...Array.from(new Set(extra))];
+      return applyStoredCustomScopeFilter([...base, ...Array.from(new Set(extra))], 'stream::tags', null);
     }
     if (kind === 'full') {
-      const base = ['Solo', 'Collab', 'Original', 'Live action'];
+      const base = ['Solo', 'Collab', 'Original', 'Live Action', 'Vocaloid'];
       const extra = [];
-      (appData.fullVideos || []).forEach(v => { if (v.type && !base.includes(v.type)) extra.push(v.type); });
-      return [...base, ...Array.from(new Set(extra))];
+      (appData.fullVideos || []).forEach(v => {
+        const tp = String((v && v.type) || '').trim();
+        if (tp && !base.includes(tp) && !RETIRED_FULL_TYPE_CANDIDATES.has(tp)) extra.push(tp);
+      });
+      return applyStoredCustomScopeFilter([...base, ...Array.from(new Set(extra))], 'full::type', RETIRED_FULL_TYPE_CANDIDATES);
     }
-    if (kind === 'short') return ['Shortのみ', 'Full関連'];
+    if (kind === 'short') {
+      return applyStoredCustomScopeFilter(['Shortのみ', 'Full関連'], 'short::category', null);
+    }
     if (kind === 'event') {
-      const base = ['ライブ', 'LIVE (Guest)', 'ワンマン', '対バン', 'リリイベ', 'ファンミ', '特典会', 'オンラインライブ'];
+      const base = ['Live', 'Online Live', 'リリイベ', 'ファンミ', '特典会'];
       const extra = [];
-      (appData.events || []).forEach(e => { if (e.type && !base.includes(e.type)) extra.push(e.type); });
-      return [...base, ...Array.from(new Set(extra))];
+      (appData.events || []).forEach(e => {
+        const tp = String((e && e.type) || '').trim();
+        if (tp && !base.includes(tp) && !RETIRED_EVENT_TYPE_CANDIDATES.has(tp)) extra.push(tp);
+      });
+      return applyStoredCustomScopeFilter([...base, ...Array.from(new Set(extra))], 'event::type', RETIRED_EVENT_TYPE_CANDIDATES);
     }
     if (kind === 'release') {
       const base = ['Album', 'Mini Album', 'EP', 'Single', 'Compilation'];
       const extra = [];
       (appData.releases || []).forEach(r => { if (r && r.type && !base.includes(r.type)) extra.push(r.type); });
-      return [...base, ...Array.from(new Set(extra))];
+      return applyStoredCustomScopeFilter([...base, ...Array.from(new Set(extra))], 'release::type', null);
     }
     if (kind === 'youtube') {
       const base = ['雪見サブ', 'モノパレ', 'モノパレサブ', '外部出演'];
@@ -3308,16 +3355,16 @@
         const ch = normalizeYoutubeChannelName(v && v.channel);
         if (ch && !base.includes(ch)) extra.push(ch);
       });
-      return [...base, ...Array.from(new Set(extra))];
+      return applyStoredCustomScopeFilter([...base, ...Array.from(new Set(extra))], 'youtube::channel', null);
     }
     if (kind === 'record') return [];
     if (kind === 'notice') {
       const base = ['メンテ', 'お知らせ', '休止', '予定', '障害', '備考'];
       const extra = [];
       (appData.notices || []).forEach(n => { if (n && n.type && !base.includes(n.type)) extra.push(n.type); });
-      return [...base, ...Array.from(new Set(extra))];
+      return applyStoredCustomScopeFilter([...base, ...Array.from(new Set(extra))], 'notice::type', null);
     }
-    return ['歌枠', 'カラオケ', 'LIVE (solo)', 'LIVE (Comp)', 'LIVE (Guest)'];
+    return applyStoredCustomScopeFilter(['歌枠', 'カラオケ', 'LIVE (solo)', 'LIVE (Comp)', 'LIVE (Guest)'], 'setlist::type', null);
   }
 
   function getTagPillColor(kind, label) {
@@ -3351,6 +3398,9 @@
       const safeJs = escapeJsAttr(tag);
       return `<button type="button" onclick="onEditQuickTagClick('${safeJs}')" class="rounded-full font-bold transition cursor-pointer hover:opacity-85" style="${style}">${escapeHtml(tag)}</button>`;
     }).join('');
+    if (typeof window.__syncEditModalCustomFieldOptionPills === 'function') {
+      try { window.__syncEditModalCustomFieldOptionPills(); } catch (e) {}
+    }
   }
 
   window.onEditQuickTagClick = function (tag) {
@@ -3799,15 +3849,19 @@
     const wrap = el('editPlatformPills');
     const inp = el('editFieldPlatform');
     if (!wrap || !inp) return;
-    const cands = currentModalKind === 'short' ? ['YouTube', 'TikTok', 'Instagram', 'X'] : ['YouTube', 'ニコニコ', 'X'];
+    const baseCands = currentModalKind === 'short' ? ['YouTube', 'TikTok', 'Instagram', 'X'] : ['YouTube', 'ニコニコ', 'X'];
+    const cands = applyStoredCustomScopeFilter(baseCands, `${currentModalKind}::platform`, null);
     const cur = splitMultiValues(inp.value);
     wrap.innerHTML = cands.map(p => {
       const active = cur.some(x => x.toLowerCase() === p.toLowerCase());
       const cls = active
         ? 'rounded-md bg-purple-700 text-white font-bold cursor-pointer'
         : 'rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-bold cursor-pointer hover:bg-purple-100';
-      return `<button type="button" onclick="onEditPlatformPillClick('${escapeJsAttr(p)}')" class="${cls}">${p}</button>`;
+      return `<button type="button" onclick="onEditPlatformPillClick('${escapeJsAttr(p)}')" class="${cls}">${escapeHtml(p)}</button>`;
     }).join('');
+    if (typeof window.__syncEditModalCustomFieldOptionPills === 'function') {
+      try { window.__syncEditModalCustomFieldOptionPills(); } catch (e) {}
+    }
   }
 
   function syncShortXOnlyFlag() {
@@ -4117,9 +4171,9 @@
 
     const tagLabels = {
       stream:  '種別タグ（複数選択可・カンマ区切り）',
-      full:    '種別（Solo / Collab / Original / Live action）',
+      full:    '種別（Solo / Collab / Original / Live Action / Vocaloid）',
       short:   '分類（Shortのみ / Full関連）',
-      event:   '種別（ライブ / リリイベ / ファンミ / 特典会 等）',
+      event:   '種別（Live / Online Live / リリイベ / ファンミ / 特典会）',
       setlist: '種別（歌枠 / カラオケ / LIVE (solo) / LIVE (Comp) / LIVE (Guest)）',
       release: 'リリース種別（Album / Mini Album / EP / Single / Compilation 等）',
       youtube: 'チャンネル名（雪見サブ / モノパレ / モノパレサブ または出演先チャンネル名を自由入力）',
@@ -4853,7 +4907,7 @@
     if (el('editFieldStreamGroup')) el('editFieldStreamGroup').value = '';
     if (el('editFieldStreamGroupExcl')) el('editFieldStreamGroupExcl').checked = false;
 
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: getDefaultYoutubeChannelForCreate(), record: 'Record', notice: 'メンテ' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'Live', setlist: '歌枠', release: 'Album', youtube: getDefaultYoutubeChannelForCreate(), record: 'Record', notice: 'メンテ' };
     el('editFieldTags').value = defaultTags[kind] || '';
     setEditEventChannel('リアル', false);
     setEditYoutubeKind(prefill.category || prefill.kind || '動画', false);
@@ -4875,7 +4929,7 @@
   window.switchCreateModalKind = function (kind) {
     if (modalMode !== 'create') return;
     editingSetlistSession = null;
-    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'ライブ', setlist: '歌枠', release: 'Album', youtube: getDefaultYoutubeChannelForCreate(), record: 'Record', notice: 'メンテ' };
+    const defaultTags = { stream: '雑談', full: 'Solo', short: 'Shortのみ', event: 'Live', setlist: '歌枠', release: 'Album', youtube: getDefaultYoutubeChannelForCreate(), record: 'Record', notice: 'メンテ' };
     el('editFieldTags').value = defaultTags[kind] || '';
     el('editFieldFlag').checked = false;
     isEventChannelManual = false;
@@ -5013,7 +5067,7 @@
       currentEditThumbValue = String(item.thumbUrl || '').trim();
       updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
     } else if (kind === 'event') {
-      el('editFieldTags').value = item.type || 'ライブ';
+      el('editFieldTags').value = item.type || 'Live';
       setEditEventChannel(item.channel || classifyEventChannel(item.title, item.type), true);
       currentEditThumbValue = String(item.thumb || '').trim();
       updateEditThumbPreviewUI(currentEditThumbValue, '', item.thumbPos || '50% 50%');
@@ -5408,7 +5462,7 @@
         dateStr: `${year}/${mm}/${dd}`,
         sortKey: `${year}${mm}${dd}`,
         title: titleVal,
-        type: tagsVal || 'ライブ',
+        type: tagsVal || 'Live',
         channel: currentEditEventChannel === 'オンライン' ? 'オンライン' : 'リアル'
       };
       if (eventCollabVal) fields.collab = eventCollabVal;
@@ -5862,6 +5916,8 @@
     getSlBuilderRows: () => slBuilderRows,
     populateDatalists: () => populateDatalists(),
     renderCollabQuickPills: () => renderCollabQuickPills(),
-    renderSlBuilderRows: () => renderSlBuilderRows()
+    renderSlBuilderRows: () => renderSlBuilderRows(),
+    renderQuickTagPills: () => renderQuickTagPills(),
+    renderPlatformPills: () => renderPlatformPills()
   };
 })();
