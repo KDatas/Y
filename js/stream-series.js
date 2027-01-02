@@ -7038,10 +7038,10 @@ function clearAllSetlistTypeOptions() {
     if (/^種別$/.test(headName) || (/^種別/.test(headName) && !/タグ/.test(headName))) {
       return { role: 'type', noun: '種別', isMulti: /複数|カンマ/.test(lbl) };
     }
-    if (!headName && /platform/i.test(inpMeta)) {
+    if (!headName && /\bplatform\b/i.test(inpMeta)) {
       return { role: 'platform', noun: '媒体', isMulti: false };
     }
-    if (!headName && /tags/i.test(inpMeta)) {
+    if (!headName && /\btags\b/i.test(inpMeta)) {
       return { role: 'tags', noun: 'タグ', isMulti: true };
     }
     return null;
