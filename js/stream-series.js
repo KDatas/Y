@@ -3527,11 +3527,12 @@ function clearAllSetlistTypeOptions() {
   }
   window.__tuneHexForDesign3Velvet = tuneHexForDesign3Velvet;
 
-  // デザイン4専用：ライトモードはミルキーパステル、ナイトモードは暗色カード(#221B26)上で白浮きしないよう色素量（彩度）を足して明度を引き締めたリッチパステルへ統一＋多重適用による白飛びを完全防止 (v336)
+  // デザイン4専用：ライトモードはミルキーパステル、ダークモードは左タブやヒートマップ（#b67387〜#c67c92）と調和する
+  // 落ち着いた「くすみココアパステル」（S:24〜39%, L:55〜61%）へ調律し、原色ぎらつきと白浮きの双方を解消 (v338)
   function tuneHexForDesign4Pastel(hexStr, isDark, isLine = false) {
     if (!_d4TunedOutputSet) _d4TunedOutputSet = new Set();
     const sRaw = String(hexStr || '').trim();
-    if (!sRaw) return isDark ? '#e07a9a' : '#e48da4';
+    if (!sRaw) return isDark ? '#c27a92' : '#e48da4';
     const low = sRaw.toLowerCase();
     if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#312636' : '#f2e4ea';
     const modeTag = `${isDark ? 'd' : 'l'}_${isLine ? '1' : '0'}|`;
@@ -3544,13 +3545,15 @@ function clearAllSetlistTypeOptions() {
 
     // 「別枠・その他」など元々彩度の低いスレートグレー系（s <= 0.24）は青色に化けないよう落ち着いたモーヴスレートに保つ
     if (s <= 0.24) {
-      const nsMuted = isDark ? Math.min(0.24, Math.max(0.15, s * 1.05)) : Math.min(0.26, Math.max(0.16, s * 1.05));
-      const nlMuted = isDark ? 0.58 : 0.73;
+      const nsMuted = isDark ? Math.min(0.18, max0(0.11, s * 0.85)) : Math.min(0.26, max0(0.16, s * 1.05));
+      const nlMuted = isDark ? 0.56 : 0.73;
       const [mr, mg, mb] = hslToRgb(h, nsMuted, nlMuted);
       const outMuted = rgbToHexStr(mr, mg, mb);
       _d4TunedOutputSet.add(modeTag + outMuted.toLowerCase());
       return outMuted;
     }
+
+    function max0(a, b) { return a > b ? a : b; }
 
     let deg = h * 360;
     // 蛍光感が出やすい青紫〜マゼンタ紫（268°〜318°）を、デザイン4標準のソフトラベンダー／ライラック帯（258°〜292°）へ穏やかに寄せる
@@ -3592,28 +3595,28 @@ function clearAllSetlistTypeOptions() {
           : Math.min(0.76, Math.max(0.70, l * 0.22 + 0.60));
       }
     } else {
-      // ナイトモード：暗色背景上で粉っぽく白浮きしていた高明度・低彩度（L:68〜73%, S:30〜42%）を改め、
-      // デザイン4の愛らしいパステル色相のまましっかり色が乗る中明度・中彩度（L:56〜64%, S:46〜64%）へ調整 (v334)
+      // ダークモード：ヒートマップ高濃度セル（#b67387: S=31.5%, L=58.2% 〜 #c67c92: S=39.4%, L=63.1%）や
+      // ココアプラム背景（#221B26）と同トーンの落ち着いたくすみパステルへ統一 (v338)
       if (isPurpleLilac) {
-        nextS = Math.min(0.62, Math.max(0.50, s * 0.80 + 0.14));
+        nextS = Math.min(0.35, Math.max(0.27, s * 0.38 + 0.08));
         nextL = isLine
-          ? Math.min(0.66, Math.max(0.60, l * 0.20 + 0.50))
-          : Math.min(0.64, Math.max(0.58, l * 0.20 + 0.47));
+          ? Math.min(0.65, Math.max(0.60, l * 0.14 + 0.54))
+          : Math.min(0.61, Math.max(0.56, l * 0.14 + 0.50));
       } else if (isMintGreen) {
-        nextS = Math.min(0.54, Math.max(0.45, s * 0.76 + 0.16));
+        nextS = Math.min(0.31, Math.max(0.24, s * 0.34 + 0.07));
         nextL = isLine
-          ? Math.min(0.63, Math.max(0.57, l * 0.20 + 0.48))
-          : Math.min(0.60, Math.max(0.55, l * 0.18 + 0.46));
+          ? Math.min(0.63, Math.max(0.58, l * 0.14 + 0.52))
+          : Math.min(0.59, Math.max(0.54, l * 0.14 + 0.48));
       } else if (isWarmHoney) {
-        nextS = Math.min(0.65, Math.max(0.53, s * 0.82 + 0.14));
+        nextS = Math.min(0.38, Math.max(0.29, s * 0.42 + 0.08));
         nextL = isLine
-          ? Math.min(0.66, Math.max(0.60, l * 0.20 + 0.50))
-          : Math.min(0.63, Math.max(0.58, l * 0.18 + 0.48));
+          ? Math.min(0.65, Math.max(0.60, l * 0.14 + 0.54))
+          : Math.min(0.61, Math.max(0.56, l * 0.14 + 0.50));
       } else {
-        nextS = Math.min(0.64, Math.max(0.52, s * 0.82 + 0.14));
+        nextS = Math.min(0.39, Math.max(0.30, s * 0.44 + 0.08));
         nextL = isLine
-          ? Math.min(0.65, Math.max(0.59, l * 0.20 + 0.49))
-          : Math.min(0.63, Math.max(0.57, l * 0.20 + 0.46));
+          ? Math.min(0.65, Math.max(0.60, l * 0.14 + 0.54))
+          : Math.min(0.61, Math.max(0.56, l * 0.14 + 0.50));
       }
     }
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
@@ -4861,7 +4864,7 @@ function clearAllSetlistTypeOptions() {
 
     // すでにパステル域（高明度・中低彩度）に収まっている塗りは再変換による色ズレを防ぐ
     if (!dark && lum >= 0.70 && lum <= 0.87 && sat <= 0.56) return s;
-    if (dark && lum >= 0.55 && lum <= 0.65 && sat >= 0.44 && sat <= 0.66) return s;
+    if (dark && lum >= 0.53 && lum <= 0.63 && sat >= 0.22 && sat <= 0.40) return s;
 
     const tunedHex = tuneHexForDesign4Pastel(rgbToHexStr(rgba[0], rgba[1], rgba[2]), dark, false);
     if (rgba[3] < 0.995) {
@@ -5096,12 +5099,12 @@ function clearAllSetlistTypeOptions() {
     chartOvShort:   '#cca089'  // 6. Short動画（ミルクティーキャラメル）
   };
   const OV_MONTHLY_D4_KPI_HEX_DARK = {
-    chartOvStreams: '#e07696',
-    chartOvHours:   '#d99c70',
-    chartOvSinging: '#a685e2',
-    chartOvEvents:  '#72aee2',
-    chartOvFull:    '#e27fa0',
-    chartOvShort:   '#d29679'
+    chartOvStreams: '#ba758c',
+    chartOvHours:   '#b89474',
+    chartOvSinging: '#967fb8',
+    chartOvEvents:  '#7596b8',
+    chartOvFull:    '#bc7c93',
+    chartOvShort:   '#b38e7a'
   };
 
   function resolveDesign4OvMonthlyKpiHex(canvasId, isDark) {
@@ -5229,18 +5232,18 @@ function clearAllSetlistTypeOptions() {
     2028: '#d4a894'  // ミルクティーシナモン
   };
   const D4_COMPARISON_YEAR_PALETTE_DARK = {
-    2020: '#c082db',
-    2021: '#64bfa0',
-    2022: '#6dadae',
-    2023: '#dca36a',
-    2024: '#e27d9b',
-    2025: '#7c9be2',
-    2026: '#65b8c2',
-    2027: '#a688e4',
-    2028: '#d89274'
+    2020: '#a682b8',
+    2021: '#72a896',
+    2022: '#769eb8',
+    2023: '#bd9973',
+    2024: '#c27c92',
+    2025: '#8192b8',
+    2026: '#71a4ab',
+    2027: '#9a86bd',
+    2028: '#b88f7c'
   };
   const D4_FALLBACK_CMP_RING_LIGHT = ['#e394a9', '#dfb186', '#8bbade', '#88c5ae', '#c79cd8', '#84bfc4', '#9aaee0'];
-  const D4_FALLBACK_CMP_RING_DARK  = ['#e27d9b', '#dca36a', '#72aee2', '#64bfa0', '#c082db', '#65b8c2', '#7c9be2'];
+  const D4_FALLBACK_CMP_RING_DARK  = ['#c27c92', '#bd9973', '#769eb8', '#72a896', '#a682b8', '#71a4ab', '#8192b8'];
 
   function resolveDistinctComparisonYearHex(yearNum, isTargetYear, isDark, designModeOpt) {
     const dm = designModeOpt || getCurrentChartDesignMode();
