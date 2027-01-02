@@ -5575,7 +5575,7 @@ function clearAllSetlistTypeOptions() {
         const cTypeTop = String((chart.config && chart.config.type) || '').toLowerCase();
         if (cTypeTop === 'radar') return;
 
-        // A) 円・ドーナツグラフ：外周・内周の白縁を出さず、スライス境界の放射ラインのみ destination-out で背景を透過 (v328)
+        // A) 円・ドーナツグラフ：外周・内周の白縁は出さず、クレジット別・Short Music 等の多分割リングも含め全スライス境界を destination-out で鮮明に透過分離 (v330)
         if (cTypeTop === 'doughnut' || cTypeTop === 'pie') {
           if (isPlaceholderChartLabels((chart.data && chart.data.labels) || [])) return;
           const ctxDnt = chart.ctx;
@@ -5585,10 +5585,10 @@ function clearAllSetlistTypeOptions() {
             if (!meta || !Array.isArray(meta.data) || meta.data.length < 2) return;
             const activeArcs = meta.data.filter((arcEl, i) => {
               const v = Array.isArray(ds.data) ? Number(ds.data[i]) : 0;
-              return arcEl && v > 0 && Number.isFinite(arcEl.startAngle) && Number.isFinite(arcEl.endAngle) && Math.abs(arcEl.endAngle - arcEl.startAngle) > 0.004;
+              return arcEl && v > 0 && Number.isFinite(arcEl.startAngle) && Number.isFinite(arcEl.endAngle) && Math.abs(arcEl.endAngle - arcEl.startAngle) > 0.002;
             });
-            // Short Music のような30分割超の極細スライスでは放射線を引かず滑らかなカラーリングにする
-            if (activeArcs.length < 2 || activeArcs.length > 28) return;
+            const nArcs = activeArcs.length;
+            if (nArcs < 2) return;
             const refArc = activeArcs[0];
             const ax = Number(refArc.x);
             const ay = Number(refArc.y);
@@ -5596,27 +5596,36 @@ function clearAllSetlistTypeOptions() {
             const outR = Number(refArc.outerRadius);
             if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(outR) || outR <= inR + 1) return;
 
-            const isDense = activeArcs.length > 14;
+            const baseGapW = nArcs <= 10 ? 1.4 : (nArcs <= 24 ? 1.2 : (nArcs <= 48 ? 1.05 : 0.92));
+            const effRForMin = Math.max(24, inR > 4 ? inR : outR * 0.5);
+
             ctxDnt.save();
             ctxDnt.beginPath();
-            ctxDnt.arc(ax, ay, outR + 0.6, 0, Math.PI * 2);
-            if (inR > 0.5) {
-              ctxDnt.arc(ax, ay, Math.max(0, inR - 0.6), 0, Math.PI * 2, true);
+            ctxDnt.arc(ax, ay, outR + 0.7, 0, Math.PI * 2);
+            if (inR > 0.8) {
+              ctxDnt.arc(ax, ay, Math.max(0, inR - 0.7), 0, Math.PI * 2, true);
             }
             ctxDnt.clip('evenodd');
             ctxDnt.globalCompositeOperation = 'destination-out';
-            ctxDnt.strokeStyle = isDense ? 'rgba(0, 0, 0, 0.55)' : 'rgba(0, 0, 0, 0.90)';
-            ctxDnt.lineWidth = isDense ? 0.6 : 1.05;
+            ctxDnt.strokeStyle = 'rgba(0, 0, 0, 1)';
             ctxDnt.lineCap = 'butt';
-            ctxDnt.beginPath();
-            activeArcs.forEach(arcEl => {
-              const ang = arcEl.startAngle;
+
+            for (let i = 0; i < nArcs; i++) {
+              const curArc = activeArcs[i];
+              const prevArc = activeArcs[(i - 1 + nArcs) % nArcs];
+              const curSweep = Math.abs(curArc.endAngle - curArc.startAngle);
+              const prevSweep = Math.abs(prevArc.endAngle - prevArc.startAngle);
+              const adjMinPx = effRForMin * Math.min(curSweep, prevSweep);
+              const lineW = Math.min(baseGapW, Math.max(0.52, adjMinPx * 0.36));
+              const ang = curArc.startAngle;
               const c = Math.cos(ang);
               const s = Math.sin(ang);
-              ctxDnt.moveTo(ax + c * Math.max(0, inR - 1), ay + s * Math.max(0, inR - 1));
-              ctxDnt.lineTo(ax + c * (outR + 1), ay + s * (outR + 1));
-            });
-            ctxDnt.stroke();
+              ctxDnt.lineWidth = lineW;
+              ctxDnt.beginPath();
+              ctxDnt.moveTo(ax + c * Math.max(0, inR - 1.2), ay + s * Math.max(0, inR - 1.2));
+              ctxDnt.lineTo(ax + c * (outR + 1.2), ay + s * (outR + 1.2));
+              ctxDnt.stroke();
+            }
             ctxDnt.restore();
           });
           return;
@@ -6253,12 +6262,12 @@ function clearAllSetlistTypeOptions() {
                 ctx.fillStyle = dk ? '#8a909e' : '#7c828e';
               }
             } else if (dmNow === '3') {
-              if (isMainTotal && pxNum >= 13.5) {
-                ctx.font = `600 ${Math.round(pxNum * 1.08 * 10) / 10}px "Cormorant Infant", Georgia, "Times New Roman", serif`;
-                ctx.fillStyle = dk ? '#eef4fb' : '#0c0d45';
+              if (isMainTotal) {
+                ctx.font = `700 ${pxNum}px "Montserrat", "Space Grotesk", "Plus Jakarta Sans", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#f2f6fc' : '#0b0d2e';
               } else {
-                ctx.font = `600 ${pxNum}px "Space Grotesk", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#8a93c7' : '#546096';
+                ctx.font = `600 ${pxNum}px "Plus Jakarta Sans", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#8c96c7' : '#505a88';
               }
             } else if (isMainTotal && pxNum >= 13.5) {
               ctx.font = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
@@ -7471,6 +7480,9 @@ function clearAllSetlistTypeOptions() {
               }
             }
           });
+          if ((instType === 'doughnut' || instType === 'pie') && realChartInst.config && Array.isArray(realChartInst.config.plugins)) {
+            realChartInst.config.plugins.forEach(wrapDoughnutCenterPluginForDesign4);
+          }
           const instHasBar = instType === 'bar' || realChartInst.data.datasets.some(d => d && d.type === 'bar');
           if (instHasBar && instType !== 'doughnut' && instType !== 'pie' && instType !== 'radar') {
             if (realChartInst.config && Array.isArray(realChartInst.config.plugins)) {

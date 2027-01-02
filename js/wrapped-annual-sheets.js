@@ -3334,12 +3334,12 @@
       ctx.fill();
       startAng += sweep;
     });
-    if (valid.length >= 2 && valid.length <= 28) {
+    if (valid.length >= 2) {
       ctx.save();
       ctx.strokeStyle = dModeDonut === '3'
-        ? (isDark ? 'rgba(11, 14, 46, 0.52)' : 'rgba(212, 214, 240, 0.56)')
+        ? (isDark ? 'rgba(11, 14, 46, 0.82)' : 'rgba(212, 214, 242, 0.84)')
         : (pal.cardBg || pal.pageBg || (isDark ? '#11131f' : '#ffffff'));
-      ctx.lineWidth = valid.length > 14 ? 0.55 : 0.88;
+      ctx.lineWidth = valid.length <= 14 ? 0.88 : (valid.length <= 36 ? 0.68 : 0.52);
       ctx.lineCap = 'butt';
       boundaryAngles.forEach(ang => {
         const cosA = Math.cos(ang);
@@ -3352,14 +3352,21 @@
       ctx.restore();
     }
 
+    const dntCenterFont = dModeDonut === '3'
+      ? '"Montserrat", "Space Grotesk", "Plus Jakarta Sans", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif'
+      : (dModeDonut === '4'
+          ? '"Zen Maru Gothic", "Plus Jakarta Sans", "Noto Sans JP", sans-serif'
+          : (dModeDonut === '2'
+              ? '"Plus Jakarta Sans", "DM Sans", "Inter", "Noto Sans JP", sans-serif'
+              : '"Inter", "Noto Sans JP", sans-serif'));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (centerTop) {
-      ctx.font = `600 ${useTwoCols ? 6.2 : 6.7}px "Inter", "Noto Sans JP", sans-serif`;
+      ctx.font = `600 ${useTwoCols ? 6.2 : 6.7}px ${dntCenterFont}`;
       ctx.fillStyle = pal.textMuted;
       ctx.fillText(centerTop, cx, cy - 4.8);
     }
-    ctx.font = `700 ${useTwoCols ? 9.2 : 10.2}px "Inter", "Noto Sans JP", sans-serif`;
+    ctx.font = `700 ${useTwoCols ? 9.2 : 10.2}px ${dntCenterFont}`;
     ctx.fillStyle = pal.textMain;
     ctx.fillText(centerMain || String(total), cx, centerTop ? (cy + 4.5) : cy);
 
