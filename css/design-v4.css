@@ -1043,3 +1043,28 @@ html[data-design="4"] .fair-cmp-select {
   color: var(--d4-text-primary) !important;
   box-shadow: none !important;
 }
+
+/* 11. デザイン4 × 横から出る式（左サイドバー）下部 [?] [デザイン] ボタン調和 (v283) */
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-top-bar {
+  border-bottom: 1.5px dashed var(--d4-border) !important;
+}
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-bottom-bar {
+  border-top: 1.5px dashed var(--d4-border) !important;
+}
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-guide-btn,
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn {
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-secondary) !important;
+  font-family: var(--d4-body-font) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-guide-btn:hover,
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-guide-btn.is-open,
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn:hover,
+html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn.is-open {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-pink) !important;
+  color: var(--d4-accent-ink) !important;
+}

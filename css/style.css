@@ -3849,10 +3849,16 @@ html.dark[data-nav-layout="sidebar"] .d2-sidebar-top-bar {
   border-bottom-color: rgba(226, 232, 240, 0.09);
 }
 
+/* 横から出る式（sidebar）選択時はフッター左下の [?] [デザイン] を非表示にし、左タブ最下部へ集約 */
+html[data-nav-layout="sidebar"] #footerLeftControls {
+  display: none !important;
+}
+
 html[data-nav-layout="sidebar"] .d2-sidebar-bottom-bar {
   display: flex;
   align-items: center;
-  padding: 7px 2px 0;
+  gap: 6px;
+  padding: 8px 2px 0;
   margin-top: auto;
   border-top: 1px solid rgba(15, 23, 42, 0.07);
   flex-shrink: 0;
@@ -3861,30 +3867,84 @@ html.dark[data-nav-layout="sidebar"] .d2-sidebar-bottom-bar {
   border-top-color: rgba(226, 232, 240, 0.08);
 }
 
+.d2-sidebar-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
+  border-radius: 9999px;
+  font-family: 'Inter', monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #64748b;
+  background-color: rgba(15, 23, 42, 0.035);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.d2-sidebar-guide-btn:hover,
+.d2-sidebar-guide-btn.is-open {
+  background-color: #f5f3ff;
+  border-color: #c4b5fd;
+  color: #5b21b6;
+}
+html.dark .d2-sidebar-guide-btn {
+  color: #94a3b8;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+html.dark .d2-sidebar-guide-btn:hover,
+html.dark .d2-sidebar-guide-btn.is-open {
+  background-color: rgba(139, 92, 246, 0.20);
+  border-color: rgba(196, 181, 253, 0.40);
+  color: #f3e8ff;
+}
+
 .d2-sidebar-settings-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  padding: 6px 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5.5px 9px;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
   color: #64748b;
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
-.d2-sidebar-settings-btn:hover {
+.d2-sidebar-settings-btn:hover,
+.d2-sidebar-settings-btn.is-open {
   background-color: rgba(124, 92, 196, 0.08);
   color: #4c1d95;
 }
 html.dark .d2-sidebar-settings-btn {
   color: #94a3b8;
 }
-html.dark .d2-sidebar-settings-btn:hover {
+html.dark .d2-sidebar-settings-btn:hover,
+html.dark .d2-sidebar-settings-btn.is-open {
   background-color: rgba(168, 85, 247, 0.14);
   color: #f3e8ff;
+}
+
+.ui-guide-floating-popover {
+  position: fixed;
+  left: 16px;
+  bottom: 44px;
+  z-index: 62;
+  animation: uiModalPanelIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+html.dark #guidePopover {
+  background-color: rgba(20, 17, 35, 0.97) !important;
+  border-color: rgba(196, 181, 253, 0.22) !important;
+  color: #cbd5e1 !important;
 }
 
 html[data-nav-layout="sidebar"] .d2-sidebar-kpi-btn {
@@ -4340,7 +4400,7 @@ html.dark .ui-df-summary-chip {
   position: fixed;
   left: 16px;
   bottom: 44px;
-  z-index: 60;
+  z-index: 62;
   width: 22.5rem;
   max-width: calc(100vw - 24px);
   padding: 13px 14px;

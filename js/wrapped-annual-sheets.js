@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v282)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v283)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -411,7 +411,7 @@
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v282)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v283)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -5473,7 +5473,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v282)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v283)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -6479,7 +6479,7 @@
   // 9) 既存 wrapped.js グローバル関数との非破壊フック統合
   // -------------------------------------------------------------------------
 
-  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v282)
+  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v283)
   const V2_RESULT_THEMES = {
     light: {
       bg: '#ffffff',
@@ -6635,7 +6635,7 @@
     return (globalFlat && globalFlat[key]) ? globalFlat[key] : V4_RESULT_THEMES[key];
   };
 
-  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v282D4WlHooked) {
+  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v283D4WlHooked) {
     const origBuildWlTheme = window.buildWorkloadCanvasTheme;
     const wrappedBuildWlTheme = function (themeKey) {
       captureAndSyncFlatResultThemesForDesignMode(getActiveDesignMode());
@@ -6662,7 +6662,7 @@
         kpiColors: v4t.kpiColors.slice()
       };
     };
-    wrappedBuildWlTheme.__v282D4WlHooked = true;
+    wrappedBuildWlTheme.__v283D4WlHooked = true;
     window.buildWorkloadCanvasTheme = wrappedBuildWlTheme;
   }
 
@@ -6831,11 +6831,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v282AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v283AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v282AnnualHooked = true;
+      wrapped.__v283AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -6906,12 +6906,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v282LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v283LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v282LinkCountNormHooked = true;
+      wrappedFn.__v283LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -6929,12 +6929,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v282LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v283LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v282LinkRawUnmasked = true;
+      wrappedRawFn.__v283LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -6993,7 +6993,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v282)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v283)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -7337,7 +7337,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 枠の長さ別（4h~ 〜 ~30m）配信一覧モーダル ＆ 時間別グラフクリック連動 (v282)
+  // 枠の長さ別（4h~ 〜 ~30m）配信一覧モーダル ＆ 時間別グラフクリック連動 (v283)
   // - 枠の長さ別の棒グラフ（月別配信回数・月別配信時間[枠の長さ]・年間推移配信回数・構成比・ヒートマップ[枠の長さ]）
   //   をクリックした際、朝〜深夜ではなく「4h~ / 3h~ / 2h~ / 1.5h~ / 1h~ / 30m~ / ~30m」区分で一覧表を表示
   // -------------------------------------------------------------------------
@@ -7988,7 +7988,7 @@
   function bindDurationChartOnClickIfApplicable(key, canvasId, config) {
     if (!isDurationConfigApplicable(config)) return null;
     config.options = config.options || {};
-    const origClick = (typeof config.options.onClick === 'function' && !config.options.onClick.__v282DurBound)
+    const origClick = (typeof config.options.onClick === 'function' && !config.options.onClick.__v283DurBound)
       ? config.options.onClick
       : null;
     const handler = function (event, activeElements, chart) {
@@ -7998,15 +7998,15 @@
         handleDurationChartInteraction(key, canvasId, inst, nativeEv, event, activeElements, origClick, arguments, this);
       } catch (e) {}
     };
-    handler.__v282DurBound = true;
+    handler.__v283DurBound = true;
     config.options.onClick = handler;
     return handler;
   }
 
   function attachDirectCanvasDurationFallback(key, canvasId) {
     const cvEl = domEl(canvasId);
-    if (!cvEl || cvEl.__v282DurCanvasClickBound) return;
-    cvEl.__v282DurCanvasClickBound = true;
+    if (!cvEl || cvEl.__v283DurCanvasClickBound) return;
+    cvEl.__v283DurCanvasClickBound = true;
     cvEl.addEventListener('click', (domEv) => {
       try {
         if (Date.now() - _lastDurModalOpenedAt < 180) return;
@@ -8034,8 +8034,8 @@
           rowEl.classList.add('cursor-pointer');
         }
       });
-      if (!legEl.__v282DurLegendBound) {
-        legEl.__v282DurLegendBound = true;
+      if (!legEl.__v283DurLegendBound) {
+        legEl.__v283DurLegendBound = true;
         legEl.addEventListener('click', (ev) => {
           const rowEl = ev.target && ev.target.closest ? ev.target.closest('#legendStreamCat > *') : null;
           if (!rowEl) return;
@@ -8076,8 +8076,8 @@
       hmWrap.querySelectorAll('.hm-val-cell:not(.heatmap-zero-hatch)').forEach(cell => {
         cell.classList.add('cursor-pointer');
       });
-      if (!hmWrap.__v282DurHmClickBound) {
-        hmWrap.__v282DurHmClickBound = true;
+      if (!hmWrap.__v283DurHmClickBound) {
+        hmWrap.__v283DurHmClickBound = true;
         hmWrap.addEventListener('click', (ev) => {
           const valEl = ev.target && ev.target.closest ? ev.target.closest('.hm-val-cell') : null;
           if (!valEl || valEl.classList.contains('heatmap-zero-hatch')) return;
@@ -8160,8 +8160,8 @@
 
     // 3) 配信サマリー（#streamSummaryCards）内の「1枠平均／中央値／枠ごとの時間」カード・行フォールバック
     const sumWrap = domEl('streamSummaryCards');
-    if (sumWrap && !sumWrap.__v282DurSumClickBound) {
-      sumWrap.__v282DurSumClickBound = true;
+    if (sumWrap && !sumWrap.__v283DurSumClickBound) {
+      sumWrap.__v283DurSumClickBound = true;
       sumWrap.addEventListener('click', (ev) => {
         if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, textarea, [onclick]')) return;
         const cardNode = ev.target && ev.target.closest ? ev.target.closest('#streamSummaryCards > *, #streamSummaryCards tr, #streamSummaryCards [class*="rounded"]') : null;
@@ -8390,20 +8390,20 @@
       window.resetStreamingChartsToDefault = wrappedResetSt;
     }
 
-    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v282DurProbeHooked) {
+    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v283DurProbeHooked) {
       const origOpenDetail = window.openDetailModal;
       const wrappedOpenDetail = function () {
         _modalOpenedDuringClickProbe = true;
         return origOpenDetail.apply(this, arguments);
       };
-      wrappedOpenDetail.__v282DurProbeHooked = true;
+      wrappedOpenDetail.__v283DurProbeHooked = true;
       Object.keys(origOpenDetail).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedOpenDetail)) wrappedOpenDetail[k] = origOpenDetail[k];
       });
       window.openDetailModal = wrappedOpenDetail;
     }
 
-    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v282DurModalHooked) {
+    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v283DurModalHooked) {
       const origShowStreamModal = window.showStreamDetailModal;
       const wrappedShowStreamModal = function (titleArg, listArg) {
         _modalOpenedDuringClickProbe = true;
@@ -8425,7 +8425,7 @@
         }
         return origShowStreamModal.apply(this, arguments);
       };
-      wrappedShowStreamModal.__v282DurModalHooked = true;
+      wrappedShowStreamModal.__v283DurModalHooked = true;
       Object.keys(origShowStreamModal).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedShowStreamModal)) wrappedShowStreamModal[k] = origShowStreamModal[k];
       });
@@ -8470,7 +8470,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v282)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v283)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -8481,7 +8481,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v282)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v283)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -9308,7 +9308,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v282)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v283)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -10890,7 +10890,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v282TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v283TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -10906,10 +10906,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v282TruncTracked = true;
+        wrappedShTrunc.__v283TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v282RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v283RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -10928,7 +10928,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v282RectTracked = true;
+        wrappedSharpRect.__v283RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -11845,7 +11845,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v282CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v283CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -12377,10 +12377,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v282CalHdrHooked = true;
+      proto.__v283CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v282CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v283CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -12429,7 +12429,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v282CalExportHooked = true;
+      cProto.__v283CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -12482,8 +12482,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v282PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v282PhraseObserved = true;
+      if (prevEl && !prevEl.__v283PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v283PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -12499,8 +12499,8 @@
       }
 
       const pgChk = domEl('calExpOptPageNum');
-      if (pgChk && !pgChk.__v282InitDone) {
-        pgChk.__v282InitDone = true;
+      if (pgChk && !pgChk.__v283InitDone) {
+        pgChk.__v283InitDone = true;
         try {
           const savedCal = localStorage.getItem(CAL_PAGENUM_STORAGE_KEY);
           const initFlag = (savedCal === '1' || savedCal === '0') ? (savedCal === '1') : !!state.showPageNum;
@@ -12525,8 +12525,8 @@
       };
 
       const pagesWrap = domEl('calExpPagesListWrap') || domEl('calExpImagePreviewWrap');
-      if (pagesWrap && !pagesWrap.__v282PagesObserved && typeof MutationObserver === 'function') {
-        pagesWrap.__v282PagesObserved = true;
+      if (pagesWrap && !pagesWrap.__v283PagesObserved && typeof MutationObserver === 'function') {
+        pagesWrap.__v283PagesObserved = true;
         const pagesObs = new MutationObserver(() => {
           schedulePreviewCalPageNumbersSync();
         });
@@ -12553,7 +12553,7 @@
         schedulePreviewCalPageNumbersSync();
       };
 
-      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v282PageNumReset) {
+      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v283PageNumReset) {
         const origResetPrefs = window.resetCalExportPreferences;
         const wrappedResetPrefs = function () {
           state.showPageNum = false;
@@ -12566,12 +12566,12 @@
           schedulePreviewCalPageNumbersSync();
           return res;
         };
-        wrappedResetPrefs.__v282PageNumReset = true;
+        wrappedResetPrefs.__v283PageNumReset = true;
         window.resetCalExportPreferences = wrappedResetPrefs;
       }
 
       ['downloadCalExportPdf', 'downloadCalExportPng', 'downloadCalExportJpg', 'copyCalExportImage'].forEach(expFnName => {
-        if (typeof window[expFnName] === 'function' && !window[expFnName].__v282BatchPageTracked) {
+        if (typeof window[expFnName] === 'function' && !window[expFnName].__v283BatchPageTracked) {
           const origExp = window[expFnName];
           const wrappedExp = async function () {
             const liveTotal = syncAllPreviewCalCanvasesPageNumbers();
@@ -12586,14 +12586,14 @@
               _calBatchExportSeq = 0;
             }
           };
-          wrappedExp.__v282BatchPageTracked = true;
+          wrappedExp.__v283BatchPageTracked = true;
           window[expFnName] = wrappedExp;
         }
       });
 
       schedulePreviewCalPageNumbersSync();
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v282PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v283PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -12611,13 +12611,13 @@
             }
           }
         };
-        wrappedCopyPhrase.__v282PhraseSynced = true;
+        wrappedCopyPhrase.__v283PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v282)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v283)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -13113,59 +13113,143 @@
       positionUiDesignFuncPopover();
     };
 
-    function positionUiDesignFuncPopover() {
-      const pop = domEl('uiDesignFuncPopover');
-      const btn = domEl('uiDesignFuncBtn');
-      if (!pop || pop.classList.contains('hidden')) return;
+    let _lastDesignTriggerEl = null;
+    let _lastGuideTriggerEl = null;
+    let _guidePinnedByClick = false;
+    let _guideHoverCloseTimer = null;
+
+    function resolveVisibleTriggerBtn(preferredEl, sidebarBtnId, footerBtnId) {
       const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
       const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-      if (btn) {
-        const rect = btn.getBoundingClientRect();
-        const inView = rect.top < vh - 8 && rect.bottom > 8 && rect.width > 0;
-        if (inView) {
-          const popW = pop.offsetWidth || 360;
+      const isVisible = (el) => {
+        if (!el || typeof el.getBoundingClientRect !== 'function') return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh;
+      };
+      if (isVisible(preferredEl)) return preferredEl;
+      const sbBtn = domEl(sidebarBtnId);
+      const ftBtn = domEl(footerBtnId);
+      if (getActiveEffectiveNavLayout() === 'sidebar' && isVisible(sbBtn)) return sbBtn;
+      if (isVisible(ftBtn)) return ftBtn;
+      if (isVisible(sbBtn)) return sbBtn;
+      return preferredEl || ftBtn || sbBtn || null;
+    }
+
+    function positionFloatingBottomLeftPopover(popEl, triggerBtn) {
+      if (!popEl || popEl.classList.contains('hidden')) return;
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+      if (triggerBtn && typeof triggerBtn.getBoundingClientRect === 'function') {
+        const rect = triggerBtn.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const popW = popEl.offsetWidth || 360;
+          const popH = popEl.offsetHeight || 280;
           const leftPx = Math.max(12, Math.min(rect.left, vw - popW - 12));
-          const botPx = Math.max(12, Math.min(vh - 16, Math.round(vh - rect.top + 8)));
-          pop.style.left = `${Math.round(leftPx)}px`;
-          pop.style.bottom = `${botPx}px`;
+          let botPx = Math.max(12, Math.round(vh - rect.top + 8));
+          if (botPx + popH > vh - 12) {
+            botPx = Math.max(12, vh - popH - 12);
+          }
+          popEl.style.left = `${Math.round(leftPx)}px`;
+          popEl.style.bottom = `${botPx}px`;
           return;
         }
       }
-      pop.style.left = '16px';
-      pop.style.bottom = '16px';
+      popEl.style.left = '16px';
+      popEl.style.bottom = '48px';
+    }
+
+    function positionUiDesignFuncPopover() {
+      const pop = domEl('uiDesignFuncPopover');
+      const anchor = resolveVisibleTriggerBtn(_lastDesignTriggerEl, 'd2SidebarDesignBtn', 'uiDesignFuncBtn');
+      positionFloatingBottomLeftPopover(pop, anchor);
+    }
+
+    function positionGuidePopover() {
+      const gp = domEl('guidePopover');
+      const anchor = resolveVisibleTriggerBtn(_lastGuideTriggerEl, 'd2SidebarGuideBtn', 'footerGuideBtn');
+      positionFloatingBottomLeftPopover(gp, anchor);
+    }
+
+    function setGuidePopoverOpenState(nextOpen, anchorOpt, pinnedOpt) {
+      const gp = domEl('guidePopover');
+      if (!gp) return;
+      if (_guideHoverCloseTimer) {
+        clearTimeout(_guideHoverCloseTimer);
+        _guideHoverCloseTimer = null;
+      }
+      if (anchorOpt) _lastGuideTriggerEl = anchorOpt;
+      _guidePinnedByClick = nextOpen ? Boolean(pinnedOpt) : false;
+      gp.classList.toggle('hidden', !nextOpen);
+      ['footerGuideBtn', 'd2SidebarGuideBtn'].forEach(id => {
+        const b = domEl(id);
+        if (b) {
+          b.classList.toggle('is-open', nextOpen);
+          b.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        }
+      });
+      if (nextOpen) {
+        window.toggleUiDesignFuncPopover(false);
+        positionGuidePopover();
+      }
     }
 
     window.toggleUiDesignFuncPopover = function (evOrForce) {
-      if (evOrForce && typeof evOrForce === 'object' && typeof evOrForce.stopPropagation === 'function') {
-        evOrForce.stopPropagation();
+      let clickedTrigger = null;
+      if (evOrForce && typeof evOrForce === 'object') {
+        if (typeof evOrForce.stopPropagation === 'function') evOrForce.stopPropagation();
+        if (evOrForce.currentTarget && evOrForce.currentTarget.nodeType === 1) {
+          clickedTrigger = evOrForce.currentTarget;
+        } else if (evOrForce.target && evOrForce.target.closest) {
+          clickedTrigger = evOrForce.target.closest('#uiDesignFuncBtn, #d2SidebarDesignBtn');
+        }
       }
+      if (clickedTrigger) _lastDesignTriggerEl = clickedTrigger;
+
       const pop = domEl('uiDesignFuncPopover');
-      const btn = domEl('uiDesignFuncBtn');
       if (!pop) return;
       const curOpen = !pop.classList.contains('hidden');
       const nextOpen = typeof evOrForce === 'boolean' ? evOrForce : !curOpen;
       pop.classList.toggle('hidden', !nextOpen);
-      if (btn) {
-        btn.classList.toggle('is-open', nextOpen);
-        btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-      }
+      ['uiDesignFuncBtn', 'd2SidebarDesignBtn'].forEach(id => {
+        const b = domEl(id);
+        if (b) {
+          b.classList.toggle('is-open', nextOpen);
+          b.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        }
+      });
       if (nextOpen) {
-        domEl('guidePopover')?.classList.add('hidden');
+        setGuidePopoverOpenState(false, null, false);
         syncDesignModeSwitchButtonsUI();
         positionUiDesignFuncPopover();
       }
     };
 
-    if (typeof window.toggleGuidePopover !== 'function') {
-      window.toggleGuidePopover = function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        const gp = domEl('guidePopover');
-        if (!gp) return;
-        const willOpen = gp.classList.contains('hidden');
-        if (willOpen) window.toggleUiDesignFuncPopover(false);
-        gp.classList.toggle('hidden');
-      };
-    }
+    window.toggleGuidePopover = function (evOrForce) {
+      let clickedTrigger = null;
+      if (evOrForce && typeof evOrForce === 'object') {
+        if (typeof evOrForce.stopPropagation === 'function') evOrForce.stopPropagation();
+        if (evOrForce.currentTarget && evOrForce.currentTarget.nodeType === 1) {
+          clickedTrigger = evOrForce.currentTarget;
+        } else if (evOrForce.target && evOrForce.target.closest) {
+          clickedTrigger = evOrForce.target.closest('#footerGuideBtn, #d2SidebarGuideBtn');
+        }
+      }
+      const gp = domEl('guidePopover');
+      if (!gp) return;
+      if (typeof evOrForce === 'boolean') {
+        setGuidePopoverOpenState(evOrForce, clickedTrigger, evOrForce);
+        return;
+      }
+      const isHidden = gp.classList.contains('hidden');
+      if (isHidden) {
+        setGuidePopoverOpenState(true, clickedTrigger, true);
+      } else if (!_guidePinnedByClick) {
+        // ホバープレビュー表示中にクリックされた場合はピン留め状態へ移行
+        _guidePinnedByClick = true;
+      } else {
+        setGuidePopoverOpenState(false, clickedTrigger, false);
+      }
+    };
 
     window.closeMobileNavDrawer = function () {
       const root = typeof document !== 'undefined' ? document.documentElement : null;
@@ -13192,7 +13276,7 @@
       scheduleChartsLayoutResize();
     };
 
-    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v282DesignThemeHooked) {
+    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v283DesignThemeHooked) {
       const origToggleThemeD2 = window.toggleThemeMode;
       const wrappedToggleThemeD2 = function () {
         const res = origToggleThemeD2.apply(this, arguments);
@@ -13205,7 +13289,7 @@
         } catch (e) {}
         return res;
       };
-      wrappedToggleThemeD2.__v282DesignThemeHooked = true;
+      wrappedToggleThemeD2.__v283DesignThemeHooked = true;
       window.toggleThemeMode = wrappedToggleThemeD2;
     }
 
@@ -13281,15 +13365,15 @@
     function installSidebarAndKpiHighlightEnhancements() {
       updateStickyHeaderHeightCssVar();
       const hdrEl = typeof document !== 'undefined' ? document.querySelector('header.hero-gradient') : null;
-      if (hdrEl && !hdrEl.__v282HdrResizeObserved && typeof ResizeObserver === 'function') {
-        hdrEl.__v282HdrResizeObserved = true;
+      if (hdrEl && !hdrEl.__v283HdrResizeObserved && typeof ResizeObserver === 'function') {
+        hdrEl.__v283HdrResizeObserved = true;
         const ro = new ResizeObserver(() => updateStickyHeaderHeightCssVar());
         ro.observe(hdrEl);
       }
 
       const tabNav = domEl('mainTabNav');
-      if (tabNav && !tabNav.__v282NavClickBound) {
-        tabNav.__v282NavClickBound = true;
+      if (tabNav && !tabNav.__v283NavClickBound) {
+        tabNav.__v283NavClickBound = true;
         tabNav.addEventListener('click', (ev) => {
           const tabBtn = ev.target && ev.target.closest ? ev.target.closest('button[id^="tabBtn-"]') : null;
           if (!tabBtn) return;
@@ -13304,39 +13388,39 @@
       }
 
       const sec = domEl('kpiSection');
-      if (sec && !sec.__v282KpiObserved && typeof MutationObserver === 'function') {
-        sec.__v282KpiObserved = true;
+      if (sec && !sec.__v283KpiObserved && typeof MutationObserver === 'function') {
+        sec.__v283KpiObserved = true;
         const obs = new MutationObserver(() => {
           syncKpiToggleButtonsState();
         });
         obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
       }
 
-      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v282KpiHooked) {
+      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v283KpiHooked) {
         const origToggleKpi = window.toggleKpiSection;
         const wrappedToggleKpi = function () {
           const res = origToggleKpi.apply(this, arguments);
           syncKpiToggleButtonsState();
           return res;
         };
-        wrappedToggleKpi.__v282KpiHooked = true;
+        wrappedToggleKpi.__v283KpiHooked = true;
         window.toggleKpiSection = wrappedToggleKpi;
       }
 
-      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v282TempTodayHooked) {
+      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v283TempTodayHooked) {
         const origGoToday = window.autoCalGoToToday;
         const wrappedGoToday = function () {
           const res = origGoToday.apply(this, arguments);
           triggerCalendarTodayJumpAndTempFlash();
           return res;
         };
-        wrappedGoToday.__v282TempTodayHooked = true;
+        wrappedGoToday.__v283TempTodayHooked = true;
         window.autoCalGoToToday = wrappedGoToday;
       }
 
       const calBody = domEl('autoCalBodyContainer') || domEl('tab-calendar');
-      if (calBody && !calBody.__v282CalTodayObserved && typeof MutationObserver === 'function') {
-        calBody.__v282CalTodayObserved = true;
+      if (calBody && !calBody.__v283CalTodayObserved && typeof MutationObserver === 'function') {
+        calBody.__v283CalTodayObserved = true;
         const calObs = new MutationObserver(() => {
           if (_calTodayFlashUntil > Date.now()) {
             const activeEl = calBody.querySelector('.cal-today-flash-active');
@@ -13346,20 +13430,100 @@
         calObs.observe(calBody, { childList: true, subtree: true });
       }
 
-      if (typeof document !== 'undefined' && !document.__v282D2SidebarKeyBound) {
-        document.__v282D2SidebarKeyBound = true;
+      // フッターおよび左サイドバーの「?」ボタンへのホバープレビュー連動 ＆「⚙ データ管理」開閉時の自動スクロール補助
+      ['footerGuideBtn', 'd2SidebarGuideBtn'].forEach(gId => {
+        const gBtn = domEl(gId);
+        if (gBtn && !gBtn.__v283GuideHoverBound) {
+          gBtn.__v283GuideHoverBound = true;
+          gBtn.addEventListener('mouseenter', () => {
+            if (_guideHoverCloseTimer) {
+              clearTimeout(_guideHoverCloseTimer);
+              _guideHoverCloseTimer = null;
+            }
+            const dfPop = domEl('uiDesignFuncPopover');
+            if (dfPop && !dfPop.classList.contains('hidden')) return;
+            const gp = domEl('guidePopover');
+            if (gp && gp.classList.contains('hidden')) {
+              setGuidePopoverOpenState(true, gBtn, false);
+            } else if (gp && !_guidePinnedByClick) {
+              _lastGuideTriggerEl = gBtn;
+              positionGuidePopover();
+            }
+          });
+          gBtn.addEventListener('mouseleave', () => {
+            if (_guidePinnedByClick) return;
+            if (_guideHoverCloseTimer) clearTimeout(_guideHoverCloseTimer);
+            _guideHoverCloseTimer = setTimeout(() => {
+              _guideHoverCloseTimer = null;
+              if (!_guidePinnedByClick) setGuidePopoverOpenState(false, null, false);
+            }, 170);
+          });
+        }
+      });
+
+      const guidePopEl = domEl('guidePopover');
+      if (guidePopEl && !guidePopEl.__v283GuidePopHoverBound) {
+        guidePopEl.__v283GuidePopHoverBound = true;
+        guidePopEl.addEventListener('mouseenter', () => {
+          if (_guideHoverCloseTimer) {
+            clearTimeout(_guideHoverCloseTimer);
+            _guideHoverCloseTimer = null;
+          }
+        });
+        guidePopEl.addEventListener('mouseleave', () => {
+          if (_guidePinnedByClick) return;
+          if (_guideHoverCloseTimer) clearTimeout(_guideHoverCloseTimer);
+          _guideHoverCloseTimer = setTimeout(() => {
+            _guideHoverCloseTimer = null;
+            if (!_guidePinnedByClick) setGuidePopoverOpenState(false, null, false);
+          }, 170);
+        });
+      }
+
+      if (typeof window.toggleImporter === 'function' && !window.toggleImporter.__v283DataManageHooked) {
+        const origToggleImp = window.toggleImporter;
+        const wrappedToggleImp = function () {
+          const res = origToggleImp.apply(this, arguments);
+          const imp = domEl('importerPanel');
+          const dmBtn = domEl('footerDataManageBtn');
+          const isOpen = Boolean(imp && !imp.classList.contains('hidden'));
+          if (dmBtn) {
+            dmBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          }
+          if (isOpen && imp && typeof imp.scrollIntoView === 'function') {
+            setTimeout(() => {
+              try { imp.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+            }, 20);
+          }
+          return res;
+        };
+        wrappedToggleImp.__v283DataManageHooked = true;
+        window.toggleImporter = wrappedToggleImp;
+      }
+
+      if (typeof document !== 'undefined' && !document.__v283D2SidebarKeyBound) {
+        document.__v283D2SidebarKeyBound = true;
         document.addEventListener('click', (ev) => {
+          const tNode = ev.target && ev.target.closest ? ev.target : null;
           const pop = domEl('uiDesignFuncPopover');
           if (pop && !pop.classList.contains('hidden')) {
-            const wrap = domEl('uiDesignFuncWrap');
-            if (!wrap || !wrap.contains(ev.target)) {
+            const onDesignTrigger = tNode && tNode.closest('#uiDesignFuncBtn, #d2SidebarDesignBtn');
+            if (!pop.contains(ev.target) && !onDesignTrigger) {
               window.toggleUiDesignFuncPopover(false);
+            }
+          }
+          const gp = domEl('guidePopover');
+          if (gp && !gp.classList.contains('hidden')) {
+            const onGuideTrigger = tNode && tNode.closest('#footerGuideBtn, #d2SidebarGuideBtn');
+            if (!gp.contains(ev.target) && !onGuideTrigger) {
+              setGuidePopoverOpenState(false, null, false);
             }
           }
         });
         window.addEventListener('resize', () => {
           updateStickyHeaderHeightCssVar();
           positionUiDesignFuncPopover();
+          positionGuidePopover();
         });
         window.addEventListener('scroll', () => {
           if (getActiveEffectiveNavLayout() === 'sidebar') {
@@ -13372,6 +13536,12 @@
             if (pop && !pop.classList.contains('hidden')) {
               ev.preventDefault();
               window.toggleUiDesignFuncPopover(false);
+              return;
+            }
+            const gp = domEl('guidePopover');
+            if (gp && !gp.classList.contains('hidden')) {
+              ev.preventDefault();
+              setGuidePopoverOpenState(false, null, false);
               return;
             }
             if (document.documentElement.getAttribute('data-mobile-drawer') === 'open') {

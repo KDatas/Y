@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270102122714" />
+  <meta name="app-build-version" content="20270102123859" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270102122714';
+    window.__APP_BUILD_VERSION__ = '20270102123859';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -138,10 +138,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270102122714" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270102122714" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270102122714" />
-  <link rel="stylesheet" href="./css/design-v4.css?v=20270102122714" />
+  <link rel="stylesheet" href="./css/style.css?v=20270102123859" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270102123859" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270102123859" />
+  <link rel="stylesheet" href="./css/design-v4.css?v=20270102123859" />
 </head>
 <body class="min-h-screen antialiased pb-10">
 
@@ -319,9 +319,11 @@
       </div>
 
       <div id="d2SidebarBottomBar" class="d2-sidebar-bottom-bar">
-        <button type="button" onclick="toggleUiDesignFuncPopover(event)" class="d2-sidebar-settings-btn" title="デザイン設定を開く">
+        <button type="button" id="d2SidebarGuideBtn" onclick="toggleGuidePopover(event)" class="d2-sidebar-guide-btn" title="使い方・操作ガイド" aria-label="使い方・操作ガイド" aria-expanded="false" aria-controls="guidePopover">?</button>
+        <button type="button" id="d2SidebarDesignBtn" onclick="toggleUiDesignFuncPopover(event)" class="d2-sidebar-settings-btn" title="デザイン・タブ表示・レイアウトの設定" aria-expanded="false" aria-controls="uiDesignFuncPopover">
           <svg class="w-3.5 h-3.5 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
           <span>デザイン</span>
+          <span class="text-[9px] opacity-70 ml-auto">▴</span>
         </button>
       </div>
     </nav>
@@ -1592,16 +1594,23 @@
     </section>
   </main>
 
-  <!-- フッター：左下のテキストをなくし、右下のみに新規登録・データ編集・データ管理を集約 -->
+  <!-- フッター：右下は「データ管理」に一本化し、左下は「横から出る式」タブ時は左タブ下部へ移動 -->
   <footer class="max-w-7xl mx-auto px-4 sm:px-6 mt-10 pt-4 sec-divider-t">
-    <div id="importerPanel" class="hidden mb-4 sec-table-wrap py-4 px-1">
+    <div id="importerPanel" class="hidden mb-4 sec-table-wrap py-4 px-3.5 sm:px-4">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap items-center gap-2">
-          <div class="text-xs font-bold text-slate-700">データ管理（読込・出力）</div>
+          <div class="text-xs font-bold text-slate-700">データ管理（登録・編集・保存・読込）</div>
           <span id="embeddedThumbCountBadge" class="hidden px-2 py-0.5 rounded-[3px] bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-bold"></span>
           <button type="button" id="unusedThumbCountBadge" onclick="openUnusedThumbsCleanup()" class="hidden px-2 py-0.5 rounded-[3px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer" title="クリックして未使用サムネイル画像を確認・退避・削除"></button>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-1 bg-white hover:bg-purple-50 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer" title="データの新規登録">
+            <span>＋</span><span>新規登録</span>
+          </button>
+          <button type="button" onclick="openManageEditModal()" class="inline-flex items-center gap-1 bg-white hover:bg-purple-50 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer" title="既存データの検索・編集・削除">
+            <span>✎</span><span>データ編集</span>
+          </button>
+          <span class="hidden sm:inline-block h-3.5 w-px bg-slate-200 mx-0.5" aria-hidden="true"></span>
           <button type="button" onclick="saveToProjectFolder()" class="bg-purple-700 hover:bg-purple-800 text-white px-2.5 py-1 rounded-[3px] text-[11px] font-bold shadow-sm cursor-pointer" title="埋め込み画像の分離・default_data.json保存・version.json自動更新・未使用サムネ診断を実行します">フォルダ保存（画像分離）</button>
           <button type="button" onclick="openUnusedThumbsCleanup(true)" class="bg-white hover:bg-purple-50 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer" title="作業フォルダ内の images/thumbs/ から参照されていない孤立画像を検出・退避・削除します">未使用サムネ整理</button>
           <button type="button" onclick="exportStateJson()" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 px-2.5 py-1 rounded-[3px] text-[11px] font-bold cursor-pointer">JSON出力</button>
@@ -1629,21 +1638,9 @@
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-      <div class="flex flex-wrap items-center gap-2">
-        <div id="guidePopoverWrap" class="relative group">
-          <button type="button" onclick="toggleGuidePopover(event)" class="w-6 h-6 rounded-full border border-purple-200/80 bg-white/80 hover:bg-purple-50 text-slate-400 hover:text-purple-700 hover:border-purple-300 font-mono font-bold text-xs flex items-center justify-center transition cursor-pointer" title="使い方・操作ガイド" aria-label="使い方・操作ガイド">?</button>
-          <div id="guidePopover" class="guide-popover-panel hidden group-hover:block absolute bottom-full left-0 mb-2 w-80 sm:w-[25.5rem] max-w-[calc(100vw-2rem)] bg-white border border-purple-200 rounded-2xl p-3.5 shadow-xl z-40 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
-            <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
-              <span class="font-bold text-slate-800 text-xs">使い方・操作ガイド</span>
-              <span class="text-[10px] font-mono text-slate-400">Ctrl+K 検索 / Esc 閉じる</span>
-            </div>
-            <div>・<span class="font-bold text-purple-700">横断検索・対象年（右上）</span>：<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">Ctrl+K</span>（または <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">/</span>）で全記録を検索。対象年は複数年選択・全期間切替に対応（年間推移の「同月時点」で途中月フェア比較も可）</div>
-            <div>・<span class="font-bold text-purple-700">Result 出力（右上）</span>：活動サマリー全8シート（<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">←</span><span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">→</span> 切替）・作業量換算・月間カレンダー／一覧／ハイライト（年一括対応）を 16:9・A4横の PNG / ZIP / PDF / 印刷 / 定型文で出力（ページ数表示 ON/OFF 可）</div>
-            <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・詳細</span>：棒・円・セル・行クリックで詳細（右下に元リンク・ツイキャス公開状態バッジ表示）、サムネクリックで拡大。カレンダーの「今日」で当日位置へ移動＆一時ハイライト</div>
-            <div>・<span class="font-bold text-purple-700">インデックス＆カルテ</span>：曲名・コラボ相手・制作クレジットをクリックすると該当カルテへ直接移動（ブラウザの戻る操作に対応）</div>
-            <div>・<span class="font-bold text-purple-700">デザイン設定（左下）</span>：左下の <span class="font-bold">デザイン</span> ボタンから、<span class="font-bold">デザイン 1〜4</span>・<span class="font-bold">タブ選択（上部バー ／ 横から出る式 ／ フロート式）</span>・コンテンツ幅・上部ヘッダー固定を自由に組み合わせて切替可能（横から出る式は <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">[</span> で開閉）</div>
-            <div>・<span class="font-bold text-purple-700">登録・編集・公開（右下）</span>：新規登録（URL自動補完・<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">Ctrl+V</span> 画像貼付）、データ編集（表記ゆれ修正・配信枠リンク結合）、データ管理（フォルダ保存＋<span class="font-mono text-[10px]">更新して公開.bat</span> で公開）</div>
-          </div>
+      <div id="footerLeftControls" class="footer-left-controls flex flex-wrap items-center gap-2">
+        <div id="guidePopoverWrap" class="relative">
+          <button type="button" id="footerGuideBtn" onclick="toggleGuidePopover(event)" class="w-6 h-6 rounded-full border border-purple-200/80 bg-white/80 hover:bg-purple-50 text-slate-400 hover:text-purple-700 hover:border-purple-300 font-mono font-bold text-xs flex items-center justify-center transition cursor-pointer" title="使い方・操作ガイド" aria-label="使い方・操作ガイド" aria-expanded="false" aria-controls="guidePopover">?</button>
         </div>
 
         <div id="designSwitchWrap" class="hidden" hidden aria-hidden="true">
@@ -1660,144 +1657,152 @@
             <span>デザイン</span>
             <span id="uiDesignFuncChevron" class="text-[9px] opacity-70">▴</span>
           </button>
+        </div>
+      </div>
 
-          <div id="uiDesignFuncPopover" class="ui-df-popover hidden" role="dialog" aria-label="デザイン設定" onclick="event.stopPropagation()">
-            <div class="ui-df-header">
-              <div class="flex items-center gap-1.5">
-                <span class="font-bold text-xs ui-df-title">デザイン設定</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="resetUiDesignAndFuncSettings()" class="ui-df-reset-btn" title="デザインと機能設定を初期状態に戻します">初期設定に戻す</button>
-                <button type="button" onclick="toggleUiDesignFuncPopover(false)" class="ui-df-close-btn" aria-label="閉じる">✕</button>
-              </div>
+      <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
+        <button type="button" id="footerDataManageBtn" onclick="toggleImporter()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="新規登録・データ編集・ファイル読込・保存パネルを開閉" aria-expanded="false" aria-controls="importerPanel">
+          <span>⚙</span><span>データ管理</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- フッター／左サイドバー共通フローティングポップオーバー（横から出る式でも隠れずトリガー直上に表示） -->
+    <div id="guidePopover" class="guide-popover-panel ui-guide-floating-popover hidden w-80 sm:w-[25.5rem] max-w-[calc(100vw-1.5rem)] bg-white border border-purple-200 rounded-2xl p-3.5 shadow-xl text-[11px] text-slate-600 space-y-1.5 leading-relaxed" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+        <span class="font-bold text-slate-800 text-xs">使い方・操作ガイド</span>
+        <span class="text-[10px] font-mono text-slate-400">Ctrl+K 検索 / Esc 閉じる</span>
+      </div>
+      <div>・<span class="font-bold text-purple-700">横断検索・対象年（右上）</span>：<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">Ctrl+K</span>（または <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">/</span>）で全記録を検索。対象年は複数年選択・全期間切替に対応（年間推移の「同月時点」で途中月フェア比較も可）</div>
+      <div>・<span class="font-bold text-purple-700">Result 出力（右上）</span>：活動サマリー全8シート（<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">←</span><span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">→</span> 切替）・作業量換算・月間カレンダー／一覧／ハイライト（年一括対応）を 16:9・A4横の PNG / ZIP / PDF / 印刷 / 定型文で出力（ページ数表示 ON/OFF 可）</div>
+      <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・詳細</span>：棒・円・セル・行クリックで詳細（右下に元リンク・ツイキャス公開状態バッジ表示）、サムネクリックで拡大。カレンダーの「今日」で当日位置へ移動＆一時ハイライト</div>
+      <div>・<span class="font-bold text-purple-700">インデックス＆カルテ</span>：曲名・コラボ相手・制作クレジットをクリックすると該当カルテへ直接移動（ブラウザの戻る操作に対応）</div>
+      <div>・<span class="font-bold text-purple-700">デザイン設定（左下／サイドタブ下部）</span>：<span class="font-bold">デザイン</span> ボタンから、<span class="font-bold">デザイン 1〜4</span>・<span class="font-bold">タブ選択（上部バー ／ 横から出る式 ／ フロート式）</span>・コンテンツ幅・上部ヘッダー固定を自由に組み合わせて切替可能（横から出る式は <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">[</span> で開閉）</div>
+      <div>・<span class="font-bold text-purple-700">データ管理（右下）</span>：右下の <span class="font-bold">⚙ データ管理</span> から、新規登録（URL自動補完・<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">Ctrl+V</span> 画像貼付）・データ編集（表記ゆれ修正・配信枠リンク結合）・フォルダ保存・ファイル読込を実行できます（<span class="font-mono text-[10px]">更新して公開.bat</span> で公開）</div>
+    </div>
+
+    <div id="uiDesignFuncPopover" class="ui-df-popover hidden" role="dialog" aria-label="デザイン設定" onclick="event.stopPropagation()">
+      <div class="ui-df-header">
+        <div class="flex items-center gap-1.5">
+          <span class="font-bold text-xs ui-df-title">デザイン設定</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetUiDesignAndFuncSettings()" class="ui-df-reset-btn" title="デザインと機能設定を初期状態に戻します">初期設定に戻す</button>
+          <button type="button" onclick="toggleUiDesignFuncPopover(false)" class="ui-df-close-btn" aria-label="閉じる">✕</button>
+        </div>
+      </div>
+
+      <!-- 1. デザイン（見た目・Result連動） ＋ 外観テーマ -->
+      <div class="ui-df-section">
+        <div class="flex items-center justify-between gap-2">
+          <span class="ui-df-sec-label">デザイン（配色・質感・Result連動）</span>
+          <div class="ui-df-mini-seg" role="group" aria-label="外観テーマ">
+            <button type="button" id="dfThemeBtn-light" onclick="setUiThemeExplicit('light')" class="ui-df-mini-btn">Light</button>
+            <button type="button" id="dfThemeBtn-dark" onclick="setUiThemeExplicit('dark')" class="ui-df-mini-btn">Dark</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <button type="button" id="dfDesignBtn-1" onclick="setUiDesignMode('1')" class="ui-df-card-btn">
+            <span class="ui-df-card-head">1 · ライン</span>
+            <span class="ui-df-card-sub">フラット＆6色線</span>
+          </button>
+          <button type="button" id="dfDesignBtn-2" onclick="setUiDesignMode('2')" class="ui-df-card-btn">
+            <span class="ui-df-card-head">2 · モダン</span>
+            <span class="ui-df-card-sub">枠なし白×サブ黒</span>
+          </button>
+          <button type="button" id="dfDesignBtn-3" onclick="setUiDesignMode('3')" class="ui-df-card-btn">
+            <span class="ui-df-card-head">3 · グラス</span>
+            <span class="ui-df-card-sub">光彩サテンガラス</span>
+          </button>
+          <button type="button" id="dfDesignBtn-4" onclick="setUiDesignMode('4')" class="ui-df-card-btn">
+            <span class="ui-df-card-head">4 · ガーリー</span>
+            <span class="ui-df-card-sub">フラットウィジェット</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. タブ選択（どのデザインでも自由に組み合わせ可能） -->
+      <div class="ui-df-section">
+        <div class="flex items-center justify-between gap-2">
+          <span class="ui-df-sec-label">タブ選択（ナビゲーション方式）</span>
+          <span id="dfNavLockStatus" class="text-[9.5px] opacity-70">全デザイン共通</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" id="dfNavBtn-bar" onclick="setUiNavLayout('bar')" class="ui-df-nav-card">
+            <svg class="w-6 h-4 shrink-0" viewBox="0 0 28 18" fill="none" aria-hidden="true">
+              <rect x="1" y="1" width="26" height="16" rx="2.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.4"/>
+              <line x1="3.5" y1="5.5" x2="24.5" y2="5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span class="ui-df-card-head">上部バー</span>
+            <span class="ui-df-card-sub">標準横並び</span>
+          </button>
+          <button type="button" id="dfNavBtn-sidebar" onclick="setUiNavLayout('sidebar')" class="ui-df-nav-card">
+            <svg class="w-6 h-4 shrink-0" viewBox="0 0 28 18" fill="none" aria-hidden="true">
+              <rect x="1" y="1" width="26" height="16" rx="2.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.4"/>
+              <rect x="2.5" y="2.5" width="7" height="13" rx="1.2" fill="currentColor" fill-opacity="0.28"/>
+              <line x1="9.8" y1="2" x2="9.8" y2="16" stroke="currentColor" stroke-width="1.4"/>
+            </svg>
+            <span class="ui-df-card-head">横から出る式</span>
+            <span class="ui-df-card-sub">左スライド開閉</span>
+          </button>
+          <button type="button" id="dfNavBtn-float" onclick="setUiNavLayout('float')" class="ui-df-nav-card">
+            <svg class="w-6 h-4 shrink-0" viewBox="0 0 28 18" fill="none" aria-hidden="true">
+              <rect x="1" y="1" width="26" height="16" rx="2.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.4"/>
+              <rect x="5.5" y="3.5" width="17" height="4" rx="2" fill="currentColor"/>
+            </svg>
+            <span class="ui-df-card-head">フロート式</span>
+            <span class="ui-df-card-sub">スクロール追従</span>
+          </button>
+        </div>
+
+        <!-- 横から出る式 選択時のサブ設定 -->
+        <div id="dfSidebarSubOpts" class="ui-df-sub-row hidden">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10.5px] font-medium opacity-85">タブ選択後の動作</span>
+            <div class="ui-df-mini-seg">
+              <button type="button" id="dfSbAutoBtn-0" onclick="setUiSidebarAutoClose(false)" class="ui-df-mini-btn">開いたまま</button>
+              <button type="button" id="dfSbAutoBtn-1" onclick="setUiSidebarAutoClose(true)" class="ui-df-mini-btn">自動で閉じる</button>
             </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[10px] opacity-70">ショートカット：<kbd class="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono">[</kbd> キー</span>
+            <button type="button" onclick="toggleD2Sidebar()" class="ui-df-action-link">今すぐ開閉 ⇄</button>
+          </div>
+        </div>
 
-            <!-- 1. デザイン（見た目・Result連動） ＋ 外観テーマ -->
-            <div class="ui-df-section">
-              <div class="flex items-center justify-between gap-2">
-                <span class="ui-df-sec-label">デザイン（配色・質感・Result連動）</span>
-                <div class="ui-df-mini-seg" role="group" aria-label="外観テーマ">
-                  <button type="button" id="dfThemeBtn-light" onclick="setUiThemeExplicit('light')" class="ui-df-mini-btn">Light</button>
-                  <button type="button" id="dfThemeBtn-dark" onclick="setUiThemeExplicit('dark')" class="ui-df-mini-btn">Dark</button>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                <button type="button" id="dfDesignBtn-1" onclick="setUiDesignMode('1')" class="ui-df-card-btn">
-                  <span class="ui-df-card-head">1 · ライン</span>
-                  <span class="ui-df-card-sub">フラット＆6色線</span>
-                </button>
-                <button type="button" id="dfDesignBtn-2" onclick="setUiDesignMode('2')" class="ui-df-card-btn">
-                  <span class="ui-df-card-head">2 · モダン</span>
-                  <span class="ui-df-card-sub">枠なし白×サブ黒</span>
-                </button>
-                <button type="button" id="dfDesignBtn-3" onclick="setUiDesignMode('3')" class="ui-df-card-btn">
-                  <span class="ui-df-card-head">3 · グラス</span>
-                  <span class="ui-df-card-sub">光彩サテンガラス</span>
-                </button>
-                <button type="button" id="dfDesignBtn-4" onclick="setUiDesignMode('4')" class="ui-df-card-btn">
-                  <span class="ui-df-card-head">4 · ガーリー</span>
-                  <span class="ui-df-card-sub">フラットウィジェット</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- 2. タブ選択（どのデザインでも自由に組み合わせ可能） -->
-            <div class="ui-df-section">
-              <div class="flex items-center justify-between gap-2">
-                <span class="ui-df-sec-label">タブ選択（ナビゲーション方式）</span>
-                <span id="dfNavLockStatus" class="text-[9.5px] opacity-70">全デザイン共通</span>
-              </div>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button type="button" id="dfNavBtn-bar" onclick="setUiNavLayout('bar')" class="ui-df-nav-card">
-                  <svg class="w-6 h-4 shrink-0" viewBox="0 0 28 18" fill="none" aria-hidden="true">
-                    <rect x="1" y="1" width="26" height="16" rx="2.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.4"/>
-                    <line x1="3.5" y1="5.5" x2="24.5" y2="5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  </svg>
-                  <span class="ui-df-card-head">上部バー</span>
-                  <span class="ui-df-card-sub">標準横並び</span>
-                </button>
-                <button type="button" id="dfNavBtn-sidebar" onclick="setUiNavLayout('sidebar')" class="ui-df-nav-card">
-                  <svg class="w-6 h-4 shrink-0" viewBox="0 0 28 18" fill="none" aria-hidden="true">
-                    <rect x="1" y="1" width="26" height="16" rx="2.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.4"/>
-                    <rect x="2.5" y="2.5" width="7" height="13" rx="1.2" fill="currentColor" fill-opacity="0.28"/>
-                    <line x1="9.8" y1="2" x2="9.8" y2="16" stroke="currentColor" stroke-width="1.4"/>
-                  </svg>
-                  <span class="ui-df-card-head">横から出る式</span>
-                  <span class="ui-df-card-sub">左スライド開閉</span>
-                </button>
-                <button type="button" id="dfNavBtn-float" onclick="setUiNavLayout('float')" class="ui-df-nav-card">
-                  <svg class="w-6 h-4 shrink-0" viewBox="0 0 28 18" fill="none" aria-hidden="true">
-                    <rect x="1" y="1" width="26" height="16" rx="2.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.4"/>
-                    <rect x="5.5" y="3.5" width="17" height="4" rx="2" fill="currentColor"/>
-                  </svg>
-                  <span class="ui-df-card-head">フロート式</span>
-                  <span class="ui-df-card-sub">スクロール追従</span>
-                </button>
-              </div>
-
-              <!-- 横から出る式 選択時のサブ設定 -->
-              <div id="dfSidebarSubOpts" class="ui-df-sub-row hidden">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[10.5px] font-medium opacity-85">タブ選択後の動作</span>
-                  <div class="ui-df-mini-seg">
-                    <button type="button" id="dfSbAutoBtn-0" onclick="setUiSidebarAutoClose(false)" class="ui-df-mini-btn">開いたまま</button>
-                    <button type="button" id="dfSbAutoBtn-1" onclick="setUiSidebarAutoClose(true)" class="ui-df-mini-btn">自動で閉じる</button>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between gap-2 pt-1">
-                  <span class="text-[10px] opacity-70">ショートカット：<kbd class="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono">[</kbd> キー</span>
-                  <button type="button" onclick="toggleD2Sidebar()" class="ui-df-action-link">今すぐ開閉 ⇄</button>
-                </div>
-              </div>
-
-              <!-- フロート式 選択時のサブ設定 -->
-              <div id="dfFloatSubOpts" class="ui-df-sub-row hidden">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[10.5px] font-medium opacity-85">フロート位置</span>
-                  <div class="ui-df-mini-seg">
-                    <button type="button" id="dfFloatPosBtn-top" onclick="setUiNavLayout('float')" class="ui-df-mini-btn">画面上部</button>
-                    <button type="button" id="dfFloatPosBtn-bottom" onclick="setUiNavLayout('float-bottom')" class="ui-df-mini-btn">画面下部</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3. 画面レイアウト・表示機能 -->
-            <div class="ui-df-section">
-              <span class="ui-df-sec-label">画面レイアウト・表示機能</span>
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-medium opacity-90">コンテンツ幅</span>
-                  <div class="ui-df-mini-seg">
-                    <button type="button" id="dfWidthBtn-auto" onclick="setUiLayoutWidth('auto')" class="ui-df-mini-btn">自動</button>
-                    <button type="button" id="dfWidthBtn-standard" onclick="setUiLayoutWidth('standard')" class="ui-df-mini-btn">標準</button>
-                    <button type="button" id="dfWidthBtn-wide" onclick="setUiLayoutWidth('wide')" class="ui-df-mini-btn">ワイド</button>
-                    <button type="button" id="dfWidthBtn-full" onclick="setUiLayoutWidth('full')" class="ui-df-mini-btn">フル幅</button>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-medium opacity-90">上部ヘッダー</span>
-                  <div class="ui-df-mini-seg">
-                    <button type="button" id="dfStickyHdrBtn-off" onclick="setUiStickyHeader('off')" class="ui-df-mini-btn">標準</button>
-                    <button type="button" id="dfStickyHdrBtn-on" onclick="setUiStickyHeader('on')" class="ui-df-mini-btn">固定（追従）</button>
-                  </div>
-                </div>
-              </div>
+        <!-- フロート式 選択時のサブ設定 -->
+        <div id="dfFloatSubOpts" class="ui-df-sub-row hidden">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10.5px] font-medium opacity-85">フロート位置</span>
+            <div class="ui-df-mini-seg">
+              <button type="button" id="dfFloatPosBtn-top" onclick="setUiNavLayout('float')" class="ui-df-mini-btn">画面上部</button>
+              <button type="button" id="dfFloatPosBtn-bottom" onclick="setUiNavLayout('float-bottom')" class="ui-df-mini-btn">画面下部</button>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
-        <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="データの新規登録">
-          <span>＋</span><span>新規登録</span>
-        </button>
-        <button type="button" onclick="openManageEditModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="既存データの検索・編集・削除">
-          <span>✎</span><span>データ編集</span>
-        </button>
-        <button type="button" onclick="toggleImporter()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-400 hover:text-purple-700 hover:bg-purple-50/70 font-bold cursor-pointer" title="ファイル読込・JSON出力パネルを開閉">
-          <span>⚙</span><span>データ管理</span>
-        </button>
+      <!-- 3. 画面レイアウト・表示機能 -->
+      <div class="ui-df-section">
+        <span class="ui-df-sec-label">画面レイアウト・表示機能</span>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium opacity-90">コンテンツ幅</span>
+            <div class="ui-df-mini-seg">
+              <button type="button" id="dfWidthBtn-auto" onclick="setUiLayoutWidth('auto')" class="ui-df-mini-btn">自動</button>
+              <button type="button" id="dfWidthBtn-standard" onclick="setUiLayoutWidth('standard')" class="ui-df-mini-btn">標準</button>
+              <button type="button" id="dfWidthBtn-wide" onclick="setUiLayoutWidth('wide')" class="ui-df-mini-btn">ワイド</button>
+              <button type="button" id="dfWidthBtn-full" onclick="setUiLayoutWidth('full')" class="ui-df-mini-btn">フル幅</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium opacity-90">上部ヘッダー</span>
+            <div class="ui-df-mini-seg">
+              <button type="button" id="dfStickyHdrBtn-off" onclick="setUiStickyHeader('off')" class="ui-df-mini-btn">標準</button>
+              <button type="button" id="dfStickyHdrBtn-on" onclick="setUiStickyHeader('on')" class="ui-df-mini-btn">固定（追従）</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </footer>
@@ -2345,36 +2350,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270102122714"></script>
-  <script src="./js/charts.js?v=20270102122714"></script>
-  <script src="./js/sample-data.js?v=20270102122714"></script>
-  <script src="./js/store.js?v=20270102122714"></script>
-  <script src="./js/parser.js?v=20270102122714"></script>
-  <script src="./js/core.js?v=20270102122714"></script>
-  <script src="./js/tabs/overview.js?v=20270102122714"></script>
-  <script src="./js/tabs/event.js?v=20270102122714"></script>
-  <script src="./js/tabs/music.js?v=20270102122714"></script>
-  <script src="./js/tabs/streaming.js?v=20270102122714"></script>
-  <script src="./js/tabs/singing.js?v=20270102122714"></script>
-  <script src="./js/tabs/release.js?v=20270102122714"></script>
-  <script src="./js/tabs/youtube.js?v=20270102122714"></script>
-  <script src="./js/tabs/archive.js?v=20270102122714"></script>
-  <script src="./js/modals.js?v=20270102122714"></script>
-  <script src="./js/tabs/calendar.js?v=20270102122714"></script>
-  <script src="./js/tabs/explorer.js?v=20270102122714"></script>
-  <script src="./js/wrapped.js?v=20270102122714"></script>
-  <script src="./js/wrapped-workload.js?v=20270102122714"></script>
-  <script src="./js/cal-export.js?v=20270102122714"></script>
-  <script src="./js/cal-export-highlight.js?v=20270102122714"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270102122714"></script>
-  <script src="./js/main.js?v=20270102122714"></script>
-  <script src="./js/stream-series.js?v=20270102122714"></script>
-  <script src="./js/quick-search.js?v=20270102122714"></script>
-  <script src="./js/archive-insights.js?v=20270102122714"></script>
-  <script src="./js/variant-fixer.js?v=20270102122714"></script>
-  <script src="./js/create-entry.js?v=20270102122714"></script>
-  <script src="./js/url-autofill.js?v=20270102122714"></script>
-  <script src="./js/router.js?v=20270102122714"></script>
+  <script src="./js/config.js?v=20270102123859"></script>
+  <script src="./js/charts.js?v=20270102123859"></script>
+  <script src="./js/sample-data.js?v=20270102123859"></script>
+  <script src="./js/store.js?v=20270102123859"></script>
+  <script src="./js/parser.js?v=20270102123859"></script>
+  <script src="./js/core.js?v=20270102123859"></script>
+  <script src="./js/tabs/overview.js?v=20270102123859"></script>
+  <script src="./js/tabs/event.js?v=20270102123859"></script>
+  <script src="./js/tabs/music.js?v=20270102123859"></script>
+  <script src="./js/tabs/streaming.js?v=20270102123859"></script>
+  <script src="./js/tabs/singing.js?v=20270102123859"></script>
+  <script src="./js/tabs/release.js?v=20270102123859"></script>
+  <script src="./js/tabs/youtube.js?v=20270102123859"></script>
+  <script src="./js/tabs/archive.js?v=20270102123859"></script>
+  <script src="./js/modals.js?v=20270102123859"></script>
+  <script src="./js/tabs/calendar.js?v=20270102123859"></script>
+  <script src="./js/tabs/explorer.js?v=20270102123859"></script>
+  <script src="./js/wrapped.js?v=20270102123859"></script>
+  <script src="./js/wrapped-workload.js?v=20270102123859"></script>
+  <script src="./js/cal-export.js?v=20270102123859"></script>
+  <script src="./js/cal-export-highlight.js?v=20270102123859"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270102123859"></script>
+  <script src="./js/main.js?v=20270102123859"></script>
+  <script src="./js/stream-series.js?v=20270102123859"></script>
+  <script src="./js/quick-search.js?v=20270102123859"></script>
+  <script src="./js/archive-insights.js?v=20270102123859"></script>
+  <script src="./js/variant-fixer.js?v=20270102123859"></script>
+  <script src="./js/create-entry.js?v=20270102123859"></script>
+  <script src="./js/url-autofill.js?v=20270102123859"></script>
+  <script src="./js/router.js?v=20270102123859"></script>
   <script>
     (function () {
       try {
