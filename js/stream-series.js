@@ -5438,7 +5438,7 @@ function clearAllSetlistTypeOptions() {
       pluginObj[hookName] = function (chart) {
         const cTp = String((chart && chart.config && chart.config.type) || '').toLowerCase();
         const dmNow = getCurrentChartDesignMode();
-        if ((dmNow !== '4' && dmNow !== '2') || (cTp !== 'doughnut' && cTp !== 'pie') || !chart || !chart.ctx) {
+        if ((dmNow !== '4' && dmNow !== '3' && dmNow !== '2') || (cTp !== 'doughnut' && cTp !== 'pie') || !chart || !chart.ctx) {
           return origHook.apply(this, arguments);
         }
         const ctx = chart.ctx;
@@ -5457,6 +5457,14 @@ function clearAllSetlistTypeOptions() {
               } else {
                 ctx.font = `500 ${pxNum}px "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", sans-serif`;
                 ctx.fillStyle = dk ? '#8a909e' : '#7c828e';
+              }
+            } else if (dmNow === '3') {
+              if (isMainTotal && pxNum >= 13.5) {
+                ctx.font = `500 ${Math.round(pxNum * 1.06 * 10) / 10}px "Bodoni Moda", "Shippori Mincho", "Times New Roman", serif`;
+                ctx.fillStyle = dk ? '#f4f7ff' : '#0c0d45';
+              } else {
+                ctx.font = `500 ${pxNum}px "Jost", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
+                ctx.fillStyle = dk ? '#9ba5d1' : '#5c6399';
               }
             } else if (isMainTotal && pxNum >= 13.5) {
               ctx.font = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
