@@ -4303,7 +4303,7 @@ function clearAllSetlistTypeOptions() {
     const nodes = rootNode.querySelectorAll('[style]');
     nodes.forEach(el => {
       if (!el || !el.style || el.tagName === 'CANVAS') return;
-      if (el.closest && el.closest('#heatmapContainer, #autoCalBodyContainer, #autoCalFilterPanel')) return;
+      if (el.closest && el.closest('#heatmapContainer, #autoCalBodyContainer, #autoCalFilterPanel, #ovYearBatchPills, .ov-line-stats-row')) return;
       if (el.classList && (el.classList.contains('modal-d1-line-jump-btn') || (el.closest && el.closest('.modal-d1-line-jump-btn')))) {
         return;
       }
@@ -4478,7 +4478,58 @@ function clearAllSetlistTypeOptions() {
     return !!(btn && btn.classList.contains('seg-btn-on'));
   }
 
-  function resolveDistinctComparisonYearHex(yearNum, isTargetYear, isDark) {
+  // デザイン2（2 · モノ）専用：複数年を重ねても派手にならない低彩度スレート＆ミネラルグレー系パレット（彩度8〜20%）(v324)
+  const D2_COMPARISON_YEAR_PALETTE_LIGHT = {
+    2020: '#6c6478', // ウォームスレートプラム
+    2021: '#566b61', // セージアッシュ
+    2022: '#526875', // ミストスチール
+    2023: '#786c58', // サンドストーン
+    2024: '#785e62', // トープアッシュ
+    2025: '#4b5565', // アーキテクチャルスレート（前年メイン）
+    2026: '#5a6665', // ミネラルグレー
+    2027: '#5c6c70', // ピュータースレート
+    2028: '#736358'  // クレイグレー
+  };
+  const D2_COMPARISON_YEAR_PALETTE_DARK = {
+    2020: '#938b9e', // ダスティラベンダーアッシュ
+    2021: '#80968c', // セージミスト
+    2022: '#7d93a1', // スチールミスト
+    2023: '#a1957e', // ウォームストーン
+    2024: '#a1878b', // ローズトープアッシュ
+    2025: '#8f9bad', // クールスチール（前年メイン）
+    2026: '#869493', // ミネラルアッシュ
+    2027: '#8b9da1', // ピューターミスト
+    2028: '#9c8c81'  // クレイアッシュ
+  };
+  const D2_FALLBACK_CMP_RING_LIGHT = ['#4b5565', '#786c58', '#526875', '#566b61', '#785e62', '#6c6478', '#5c6c70'];
+  const D2_FALLBACK_CMP_RING_DARK  = ['#8f9bad', '#a1957e', '#7d93a1', '#80968c', '#a1878b', '#938b9e', '#8b9da1'];
+
+  function tuneLineHexForDesign2Calm(hexStr, isDark, yearHint) {
+    if (Number.isFinite(yearHint)) {
+      const tbl = isDark ? D2_COMPARISON_YEAR_PALETTE_DARK : D2_COMPARISON_YEAR_PALETTE_LIGHT;
+      if (tbl[yearHint]) return tbl[yearHint];
+      const ring = isDark ? D2_FALLBACK_CMP_RING_DARK : D2_FALLBACK_CMP_RING_LIGHT;
+      return ring[Math.abs(Number(yearHint) || 0) % ring.length];
+    }
+    const rgba = parseCssColorToRgba(hexStr);
+    if (!rgba) return isDark ? '#8f9bad' : '#4b5565';
+    const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (s <= 0.14) return hexStr;
+    const nextS = Math.min(0.18, s * 0.24 + 0.04);
+    const nextL = isDark
+      ? Math.min(0.64, Math.max(0.54, l * 0.35 + 0.36))
+      : Math.min(0.46, Math.max(0.35, l * 0.35 + 0.24));
+    const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
+    return rgbToHexStr(nr, ng, nb);
+  }
+  window.__tuneLineHexForDesign2Calm = tuneLineHexForDesign2Calm;
+
+  function resolveDistinctComparisonYearHex(yearNum, isTargetYear, isDark, designModeOpt) {
+    const dm = designModeOpt || getCurrentChartDesignMode();
+    if (dm === '2') {
+      if (isTargetYear) return isDark ? '#f3f4f6' : '#17181c';
+      return tuneLineHexForDesign2Calm('', isDark, Number(yearNum));
+    }
     if (isTargetYear) {
       return isDark ? '#c084fc' : '#6d28d9';
     }
@@ -4736,11 +4787,13 @@ function clearAllSetlistTypeOptions() {
               if (!ds.__v277OrigLineBorder && typeof ds.borderColor === 'string') {
                 ds.__v277OrigLineBorder = ds.borderColor;
               }
+              const lineYrMatch = String((ds && ds.label) || '').match(/(20\d{2})/);
+              const lineYrHint = lineYrMatch ? Number(lineYrMatch[1]) : NaN;
               let effLineCol = ds.__v277OrigLineBorder;
               if (dModeDraw === '2' && ds.__v277OrigLineBorder) {
                 effLineCol = ds.__v257IsSolidTargetLine
                   ? (isDkNow ? '#f3f4f6' : '#17181c')
-                  : tuneHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow);
+                  : tuneLineHexForDesign2Calm(ds.__v277OrigLineBorder, isDkNow, lineYrHint);
               } else if (dModeDraw === '4' && ds.__v277OrigLineBorder) {
                 const cvIdLine = (chart.canvas && chart.canvas.id) || '';
                 const kpiLineHex = ds.__v257IsSolidTargetLine ? resolveDesign4OvMonthlyKpiHex(cvIdLine, isDkNow) : null;
@@ -4750,10 +4803,19 @@ function clearAllSetlistTypeOptions() {
                 ds.borderColor = effLineCol;
                 ds.pointBackgroundColor = effLineCol;
                 ds.pointBorderColor = effLineCol;
+                const wantBw = dModeDraw === '2'
+                  ? (ds.__v257IsSolidTargetLine ? 2.2 : 1.45)
+                  : (ds.__v257IsSolidTargetLine ? 2.5 : 1.85);
+                const wantPr = dModeDraw === '2'
+                  ? (ds.__v257IsSolidTargetLine ? 2.9 : 2.15)
+                  : (ds.__v257IsSolidTargetLine ? 3.3 : 2.8);
+                ds.borderWidth = wantBw;
+                ds.pointRadius = wantPr;
                 const lMeta = chart.getDatasetMeta(dsIdx);
                 if (lMeta) {
                   if (lMeta.dataset && lMeta.dataset.options) {
                     lMeta.dataset.options.borderColor = effLineCol;
+                    lMeta.dataset.options.borderWidth = wantBw;
                   }
                   if (Array.isArray(lMeta.data)) {
                     lMeta.data.forEach(pt => {
@@ -4892,7 +4954,7 @@ function clearAllSetlistTypeOptions() {
                   } else if (dModeDraw === '2') {
                     const c2b = isCategorizedBarChartForDesign2(chart)
                       ? tuneHexForDesign2Calm(baseHex, isDkNow)
-                      : (isDkNow ? '#c4c9d4' : '#c8cdd6');
+                      : (isDkNow ? '#a5acb8' : '#cfd4dc');
                     b.options.backgroundColor = c2b;
                     b.options.hoverBackgroundColor = c2b;
                     if (!Array.isArray(item.ds.backgroundColor) && typeof item.ds.__v253OrigSolidBg === 'string') {
@@ -4999,7 +5061,7 @@ function clearAllSetlistTypeOptions() {
                   } else if (dModeDraw === '2') {
                     const c2h = isCategorizedBarChartForDesign2(chart)
                       ? tuneHexForDesign2Calm(baseHex, isDkNow)
-                      : (isDkNow ? '#c4c9d4' : '#c8cdd6');
+                      : (isDkNow ? '#a5acb8' : '#cfd4dc');
                     b.options.backgroundColor = c2h;
                     b.options.hoverBackgroundColor = c2h;
                   } else if (dModeDraw === '4') {
@@ -5153,13 +5215,17 @@ function clearAllSetlistTypeOptions() {
     }
     const hex = (typeof raw === 'string' && raw) ? raw : '#7c5cc4';
     if (dMode === '2') {
-      if (isLine && ds && ds.__v257IsSolidTargetLine) {
-        return isDk ? '#f3f4f6' : '#17181c';
+      if (isLine) {
+        if (ds && ds.__v257IsSolidTargetLine) {
+          return isDk ? '#f3f4f6' : '#17181c';
+        }
+        const ym2 = String((ds && ds.label) || '').match(/(20\d{2})/);
+        return tuneLineHexForDesign2Calm(hex, isDk, ym2 ? Number(ym2[1]) : NaN);
       }
-      if (!isLine && chartRef) {
+      if (chartRef) {
         const cTpRef = String((chartRef.config && chartRef.config.type) || '').toLowerCase();
         if (cTpRef !== 'doughnut' && cTpRef !== 'pie' && cTpRef !== 'radar' && !isCategorizedBarChartForDesign2(chartRef)) {
-          return isDk ? '#c4c9d4' : '#c8cdd6';
+          return isDk ? '#a5acb8' : '#cfd4dc';
         }
       }
       return tuneHexForDesign2Calm(hex, isDk);
@@ -5331,7 +5397,7 @@ function clearAllSetlistTypeOptions() {
               : tuneHexForDesign3Velvet(ds.__v253OrigSolidBg, dk);
           } else if (dm === '2') {
             nextHex = !isCategorizedBarChartForDesign2(ch)
-              ? (dk ? '#c4c9d4' : '#c8cdd6')
+              ? (dk ? '#a5acb8' : '#cfd4dc')
               : tuneHexForDesign2Calm(ds.__v253OrigSolidBg, dk);
           }
           if (ds.backgroundColor !== nextHex || ds.borderColor !== nextHex) {
@@ -5344,44 +5410,135 @@ function clearAllSetlistTypeOptions() {
       }
     });
 
-    if (ch.options) {
-      ch.options.plugins = ch.options.plugins || {};
-      ch.options.plugins.legend = ch.options.plugins.legend || {};
-      const leg = ch.options.plugins.legend;
-      leg.labels = leg.labels || {};
-      const legLabels = leg.labels;
-
-      if (legLabels.generateLabels && legLabels.generateLabels !== unifiedTasteGenerateLabels && !ch.__v323OrigChartsJsLegendGen) {
-        ch.__v323OrigChartsJsLegendGen = legLabels.generateLabels;
-      }
-      if (ch.__v323OrigUsePointStyle === undefined && legLabels.usePointStyle !== undefined) {
-        ch.__v323OrigUsePointStyle = legLabels.usePointStyle;
-      }
-
-      const wantUsePt = (dm === '1' && ch.__v323OrigChartsJsLegendGen)
-        ? Boolean(ch.__v323OrigUsePointStyle)
-        : true;
-      const wantBox = dm === '4' ? 10 : (dm === '3' ? 9.5 : 8);
-      const wantLblCol = dm === '4'
-        ? (dk ? '#d9c8d2' : '#7d6873')
-        : (dm === '3'
-            ? (dk ? '#c7cef0' : '#28336b')
-            : (dm === '2' ? (dk ? '#8a909e' : '#7c828e') : (dk ? '#cbd5e1' : '#475569')));
-
-      if (legLabels.usePointStyle !== wantUsePt) { legLabels.usePointStyle = wantUsePt; changed = true; }
-      if (legLabels.boxWidth !== wantBox || legLabels.boxHeight !== wantBox) {
-        legLabels.boxWidth = wantBox;
-        legLabels.boxHeight = wantBox;
-        changed = true;
-      }
-      if (legLabels.color !== wantLblCol) { legLabels.color = wantLblCol; changed = true; }
-      if (NATIVE_DEFAULT_LEGEND_GEN && legLabels.generateLabels !== unifiedTasteGenerateLabels) {
-        legLabels.generateLabels = unifiedTasteGenerateLabels;
-        changed = true;
-      }
+    // Chart.js v4 では ch.options は ResolverProxy のため、再計算元の ch.config.options (_config.options) と実体の両方を更新する (v324)
+    const backingOptsList = [];
+    if (ch.config && ch.config._config && typeof ch.config._config === 'object') {
+      ch.config._config.options = ch.config._config.options || {};
+      backingOptsList.push(ch.config._config.options);
     }
+    if (ch.config && ch.config.options && typeof ch.config.options === 'object' && !backingOptsList.includes(ch.config.options)) {
+      backingOptsList.push(ch.config.options);
+    }
+    if (ch.options && typeof ch.options === 'object' && !backingOptsList.includes(ch.options)) {
+      backingOptsList.push(ch.options);
+    }
+
+    const wantBox = dm === '4' ? 10 : (dm === '3' ? 9.5 : 8);
+    const wantLblCol = dm === '4'
+      ? (dk ? '#d9c8d2' : '#7d6873')
+      : (dm === '3'
+          ? (dk ? '#c7cef0' : '#28336b')
+          : (dm === '2' ? (dk ? '#8a909e' : '#7c828e') : (dk ? '#cbd5e1' : '#475569')));
+
+    backingOptsList.forEach(optRoot => {
+      try {
+        optRoot.plugins = optRoot.plugins || {};
+        optRoot.plugins.legend = optRoot.plugins.legend || {};
+        optRoot.plugins.legend.labels = optRoot.plugins.legend.labels || {};
+        const legLabels = optRoot.plugins.legend.labels;
+
+        if (legLabels.generateLabels && legLabels.generateLabels !== unifiedTasteGenerateLabels && !ch.__v323OrigChartsJsLegendGen) {
+          ch.__v323OrigChartsJsLegendGen = legLabels.generateLabels;
+        }
+        if (ch.__v323OrigUsePointStyle === undefined && legLabels.usePointStyle !== undefined) {
+          ch.__v323OrigUsePointStyle = legLabels.usePointStyle;
+        }
+        const wantUsePt = (dm === '1' && ch.__v323OrigChartsJsLegendGen)
+          ? Boolean(ch.__v323OrigUsePointStyle)
+          : true;
+
+        if (legLabels.usePointStyle !== wantUsePt) { legLabels.usePointStyle = wantUsePt; changed = true; }
+        if (legLabels.boxWidth !== wantBox || legLabels.boxHeight !== wantBox) {
+          legLabels.boxWidth = wantBox;
+          legLabels.boxHeight = wantBox;
+          changed = true;
+        }
+        if (legLabels.color !== wantLblCol) { legLabels.color = wantLblCol; changed = true; }
+        if (NATIVE_DEFAULT_LEGEND_GEN && legLabels.generateLabels !== unifiedTasteGenerateLabels) {
+          legLabels.generateLabels = unifiedTasteGenerateLabels;
+          changed = true;
+        }
+      } catch (e) {}
+    });
+
     return changed;
   }
+
+  function enforceLegendItemsForActiveDesign(chart) {
+    if (!chart || !chart.legend || !Array.isArray(chart.legend.legendItems)) return;
+    const dm = getCurrentChartDesignMode();
+    if (dm === '1') return;
+    const cTp = String((chart.config && chart.config.type) || '').toLowerCase();
+    if (cTp === 'radar') return;
+    const isDnt = cTp === 'doughnut' || cTp === 'pie';
+    const dk = typeof isDarkMode === 'function' && isDarkMode();
+    const defaultPt = (dm === '2' || dm === '3') ? 'circle' : 'rectRounded';
+
+    if (chart.legend.options && chart.legend.options.labels) {
+      chart.legend.options.labels.usePointStyle = true;
+    }
+    chart.legend.legendItems.forEach(it => {
+      if (!it) return;
+      const dsIdx = isDnt ? 0 : it.datasetIndex;
+      const d = (chart.data && Array.isArray(chart.data.datasets)) ? chart.data.datasets[dsIdx] : null;
+      if (!d) return;
+      const isLine = Boolean(d.type === 'line' || (cTp === 'line' && d.type !== 'bar'));
+      const col = resolveSolidPreviewHexFromDataset(d, isDnt ? it.index : 0, dm, dk, chart);
+      it.pointStyle = (dm === '4' || dm === '3')
+        ? getDesign4SparklePointCanvas(col, dm === '3' ? 10 : 11)
+        : (isLine ? 'circle' : defaultPt);
+      it.fillStyle = col;
+      it.strokeStyle = 'transparent';
+      it.lineWidth = 0;
+      it.borderRadius = 0;
+    });
+  }
+
+  // 全チャート（new Chart 直呼び出し・比較年トグル update 等すべて）に対してデザイン別パレット＆凡例を常時保証するグローバルプラグイン (v324)
+  const YUKIMI_DESIGN_LEGEND_GUARD_PLUGIN = {
+    id: 'yukimiDesignLegendGuard',
+    beforeUpdate(chart) {
+      try {
+        const cvId = (chart && chart.canvas && chart.canvas.id) || '';
+        syncLiveChartInstanceColorsAndLegendForDesign(chart, cvId);
+      } catch (e) {}
+    },
+    afterUpdate(chart) {
+      try {
+        enforceLegendItemsForActiveDesign(chart);
+      } catch (e) {}
+    },
+    beforeDraw(chart) {
+      try {
+        enforceLegendItemsForActiveDesign(chart);
+      } catch (e) {}
+    }
+  };
+  try {
+    if (typeof Chart !== 'undefined' && Chart && typeof Chart.register === 'function') {
+      Chart.register(YUKIMI_DESIGN_LEGEND_GUARD_PLUGIN);
+    }
+    // charts.js が混合グラフ用にカスタム凡例描画プラグイン（--●-- / ■ 上書き）を登録している場合、デザイン2〜4では標準 pointStyle 描画を優先させる
+    if (typeof Chart !== 'undefined' && Chart && Chart.registry && Chart.registry.plugins && Chart.registry.plugins.items) {
+      Object.values(Chart.registry.plugins.items).forEach(pl => {
+        if (!pl || typeof pl !== 'object' || pl.__v324LegendGuardWrapped) return;
+        const pid = String(pl.id || '');
+        if (!pid || pid === 'legend' || pid === 'title' || pid === 'subtitle' || pid === 'tooltip' || pid === 'filler' || pid === 'decimation' || pid === 'colors' || /^yukimi/i.test(pid)) return;
+        if (/legend/i.test(pid)) {
+          pl.__v324LegendGuardWrapped = true;
+          ['beforeDraw', 'afterDraw', 'afterUpdate'].forEach(hk => {
+            if (typeof pl[hk] === 'function') {
+              const origHk = pl[hk];
+              pl[hk] = function () {
+                if (getCurrentChartDesignMode() !== '1') return;
+                return origHk.apply(this, arguments);
+              };
+            }
+          });
+        }
+      });
+    }
+  } catch (e) {}
 
   // 生のプレーンな config オブジェクト（Chart.js の ResolverProxy ではないもの）のみに凡例・ツールチップ設定を適用
   function applyUnifiedTasteToPlainConfig(rawConfig, canvasId) {
@@ -5528,7 +5685,11 @@ function clearAllSetlistTypeOptions() {
   }
 
   window.__syncAllChartsTasteForDesignMode = function () {
-    const insts = (typeof chartInstances === 'object' && chartInstances) ? Object.values(chartInstances) : [];
+    const instSet = new Set((typeof chartInstances === 'object' && chartInstances) ? Object.values(chartInstances).filter(Boolean) : []);
+    if (typeof Chart !== 'undefined' && Chart && Chart.instances) {
+      Object.values(Chart.instances).forEach(c => { if (c) instSet.add(c); });
+    }
+    const insts = Array.from(instSet);
     insts.forEach(ch => {
       if (!ch || !ch.config) return;
       const rawCfg = ch.config._config || ch.config;
@@ -6272,7 +6433,23 @@ function clearAllSetlistTypeOptions() {
           }
 
           if (isBarChart || hasLineDs || isDoughnutOrPieEarly) {
-            config.plugins = Array.isArray(config.plugins) ? config.plugins.slice() : [];
+            config.plugins = (Array.isArray(config.plugins) ? config.plugins : []).map(pl => {
+              if (!pl || typeof pl !== 'object' || pl.__v324LegendGuardWrapped) return pl;
+              const pid = String(pl.id || '');
+              if (/legend/i.test(pid) && pid !== 'legend') {
+                pl.__v324LegendGuardWrapped = true;
+                ['beforeDraw', 'afterDraw', 'afterUpdate'].forEach(hk => {
+                  if (typeof pl[hk] === 'function') {
+                    const origHk = pl[hk];
+                    pl[hk] = function () {
+                      if (getCurrentChartDesignMode() !== '1') return;
+                      return origHk.apply(this, arguments);
+                    };
+                  }
+                });
+              }
+              return pl;
+            });
             if (isDoughnutOrPieEarly) {
               config.plugins.forEach(wrapDoughnutCenterPluginForDesign4);
             }
@@ -6342,11 +6519,13 @@ function clearAllSetlistTypeOptions() {
               ds.__v257IsSolidTargetLine = isSolidTarget;
 
               if (isOvMonthlyChart && yrNum !== null) {
-                const distinctHex = resolveDistinctComparisonYearHex(yrNum, isSolidTarget, darkNow);
-                ds.borderColor = distinctHex;
-                ds.backgroundColor = distinctHex;
-                ds.__v226LockedBorder = distinctHex;
-                ds.__v230LockedPointBg = distinctHex;
+                const baseD1Hex = resolveDistinctComparisonYearHex(yrNum, isSolidTarget, darkNow, '1');
+                const activeHex = resolveDistinctComparisonYearHex(yrNum, isSolidTarget, darkNow, dModeCfg);
+                ds.__v277OrigLineBorder = baseD1Hex;
+                ds.borderColor = activeHex;
+                ds.backgroundColor = activeHex;
+                ds.__v226LockedBorder = baseD1Hex;
+                ds.__v230LockedPointBg = activeHex;
               }
 
               const lineHex = (typeof ds.borderColor === 'string' && ds.borderColor) || '#6366f1';

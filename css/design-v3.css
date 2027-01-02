@@ -10,84 +10,126 @@
    ========================================================================= */
 
 html[data-design="3"] {
-  --d3-bg-canvas: #e8eefb;
-  --d3-bg-surface: rgba(255, 255, 255, 0.44);
-  --d3-bg-surface-strong: rgba(255, 255, 255, 0.72);
-  --d3-bg-dock: rgba(255, 255, 255, 0.52);
-  --d3-bg-band: rgba(255, 255, 255, 0.34);
-  --d3-bg-track: rgba(106, 77, 212, 0.085);
-  --d3-bg-hover: rgba(106, 77, 212, 0.11);
-  --d3-border: rgba(255, 255, 255, 0.64);
-  --d3-border-strong: rgba(255, 255, 255, 0.86);
-  --d3-rim-outer: rgba(106, 77, 212, 0.16);
-  --d3-specular-top: rgba(255, 255, 255, 0.92);
-  --d3-specular-bottom: rgba(117, 203, 209, 0.28);
-  --d3-glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.66) 0%, rgba(226, 236, 245, 0.38) 48%, rgba(242, 210, 255, 0.34) 100%);
+  /* NYNÄ Light Palette × MALY Grainy Periwinkle-Sky-Alice × Deep Navy (#0C0D45) Graphical Contrast (v323) */
+  --d3-bg-canvas: #e4ecf9;
+  --d3-bg-surface: rgba(244, 247, 252, 0.50);
+  --d3-bg-surface-strong: rgba(246, 249, 254, 0.80);
+  --d3-bg-dock: rgba(240, 245, 253, 0.58);
+  --d3-bg-band: rgba(226, 236, 245, 0.40);
+  --d3-bg-track: rgba(62, 91, 163, 0.09);
+  --d3-bg-hover: rgba(106, 77, 212, 0.12);
+  --d3-border: rgba(62, 91, 163, 0.18);
+  --d3-border-strong: rgba(12, 13, 69, 0.30);
+  --d3-rim-outer: rgba(62, 91, 163, 0.18);
+  --d3-specular-top: rgba(255, 255, 255, 0.94);
+  --d3-specular-bottom: rgba(117, 203, 209, 0.30);
+  --d3-grain-tile: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27160%27%20height%3D%27160%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.88%27%20numOctaves%3D%273%27%20stitchTiles%3D%27stitch%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23n%29%27%2F%3E%3C%2Fsvg%3E");
+  --d3-glass-sheen:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(218, 232, 251, 0.44) 52%, rgba(205, 185, 221, 0.36) 100%);
   --d3-glass-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.90),
-    inset 1px 0 1px rgba(255, 255, 255, 0.52),
-    inset -1px -1.5px 2px rgba(149, 128, 212, 0.22),
-    0 20px 48px -18px rgba(62, 91, 163, 0.22),
-    0 4px 16px -4px rgba(106, 77, 212, 0.10),
-    0 0 0 1px rgba(149, 128, 212, 0.18);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 1px 0 1px rgba(255, 255, 255, 0.58),
+    inset -1px -1.5px 2px rgba(106, 77, 212, 0.18),
+    0 22px 48px -18px rgba(12, 13, 69, 0.22),
+    0 4px 14px -4px rgba(62, 91, 163, 0.12),
+    0 0 0 1px rgba(62, 91, 163, 0.18);
   --d3-text-primary: #0c0d45;
-  --d3-text-secondary: #2e356e;
-  --d3-text-muted: #5c6399;
-  --d3-accent-main: #583bc4;
-  --d3-accent-grad: linear-gradient(135deg, #6a4dd4 0%, #9580d4 52%, #75adc9 100%);
-  --d3-accent-grad-hover: linear-gradient(135deg, #5b3ec4 0%, #866fc9 52%, #639ebc 100%);
-  --d3-hero-text-grad: linear-gradient(135deg, #0c0d45 0%, #6a4dd4 52%, #5395b8 100%);
+  --d3-text-secondary: #28336b;
+  --d3-text-muted: #546096;
+  --d3-accent-main: #6a4dd4;
+  --d3-accent-grad: linear-gradient(135deg, #6a4dd4 0%, #3e5ba3 52%, #75adc9 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #593cc4 0%, #334e91 52%, #639dba 100%);
+  --d3-hero-text-grad: linear-gradient(125deg, #0c0d45 0%, #3e5ba3 46%, #6a4dd4 100%);
   --d3-focus-ring: rgba(106, 77, 212, 0.38);
-  --d3-display-font: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', sans-serif;
+  --d3-gothic-title-font: 'Space Grotesk', 'Plus Jakarta Sans', 'Zen Kaku Gothic New', 'Noto Sans JP', sans-serif;
+  --d3-display-font: 'Plus Jakarta Sans', 'Space Grotesk', 'Zen Kaku Gothic New', 'Noto Sans JP', sans-serif;
+  --d3-kpi-serif-font: 'Cormorant Infant', 'Georgia', 'Times New Roman', serif;
+  --d3-num-font: 'Space Grotesk', 'Jost', 'DM Sans', 'Zen Kaku Gothic New', 'Noto Sans JP', sans-serif;
+  --d3-kpi-orbital-bg: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201200%20140%27%20preserveAspectRatio%3D%27none%27%20fill%3D%27none%27%3E%3Cg%20stroke%3D%27%230c0d45%27%20stroke-opacity%3D%270.34%27%20stroke-width%3D%271.2%27%20stroke-linecap%3D%27square%27%3E%3Cpath%20d%3D%27M3%2017%20V3%20H17%27%2F%3E%3Cpath%20d%3D%27M1183%203%20H1197%20V17%27%2F%3E%3Cpath%20d%3D%27M3%20123%20V137%20H17%27%2F%3E%3Cpath%20d%3D%27M1183%20137%20H1197%20V123%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%236a4dd4%27%20fill-opacity%3D%270.56%27%3E%3Crect%20x%3D%2731.6%27%20y%3D%276.0%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2727.8%27%20y%3D%279.8%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2731.6%27%20y%3D%279.8%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2724.0%27%20y%3D%2713.6%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2727.8%27%20y%3D%2713.6%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2731.6%27%20y%3D%2713.6%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%271134.0%27%20y%3D%276%27%20width%3D%271.8%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271137.9%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271140.9%27%20y%3D%276%27%20width%3D%272.2%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271145.2%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271148.2%27%20y%3D%276%27%20width%3D%271.4%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271151.7%27%20y%3D%276%27%20width%3D%272.4%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271156.2%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271159.2%27%20y%3D%276%27%20width%3D%271.5%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271162.8%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271165.8%27%20y%3D%276%27%20width%3D%272.0%27%20height%3D%278%27%2F%3E%3Cpath%20d%3D%27M1173.0%20125.6%20C1173.0%20129.2%201173.8%20130.0%201177.4%20130.0%20C1173.8%20130.0%201173.0%20130.8%201173.0%20134.4%20C1173.0%20130.8%201172.2%20130.0%201168.6%20130.0%20C1172.2%20130.0%201173.0%20129.2%201173.0%20125.6%20Z%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --d3-kpi-div-star4: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2710%27%20y1%3D%276%27%20x2%3D%2710%27%20y2%3D%2739%27%20stroke%3D%27%233e5ba3%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271%27%2F%3E%3Cline%20x1%3D%2710%27%20y1%3D%2761%27%20x2%3D%2710%27%20y2%3D%2794%27%20stroke%3D%27%233e5ba3%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%271%27%2F%3E%3Cpath%20d%3D%27M10.0%2044.4%20C10.0%2048.9%2011.1%2050.0%2015.6%2050.0%20C11.1%2050.0%2010.0%2051.1%2010.0%2055.6%20C10.0%2051.1%208.9%2050.0%204.4%2050.0%20C8.9%2050.0%2010.0%2048.9%2010.0%2044.4%20Z%27%20fill%3D%27%236a4dd4%27%20fill-opacity%3D%270.6%27%2F%3E%3C%2Fsvg%3E");
+  --d3-kpi-div-ast8: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2712%27%20y1%3D%274%27%20x2%3D%2712%27%20y2%3D%2735%27%20stroke%3D%27%233e5ba3%27%20stroke-opacity%3D%270.24%27%20stroke-width%3D%271%27%2F%3E%3Cline%20x1%3D%2712%27%20y1%3D%2765%27%20x2%3D%2712%27%20y2%3D%2796%27%20stroke%3D%27%233e5ba3%27%20stroke-opacity%3D%270.24%27%20stroke-width%3D%271%27%2F%3E%3Cg%20fill%3D%27%230c0d45%27%20fill-opacity%3D%270.68%27%3E%3Cpath%20d%3D%27M12.00%2040.60%20L13.50%2048.50%20L21.40%2050.00%20L13.50%2051.50%20L12.00%2059.40%20L10.50%2051.50%20L2.60%2050.00%20L10.50%2048.50%20Z%27%2F%3E%3Cpath%20d%3D%27M12.00%2043.40%20L12.99%2049.01%20L18.60%2050.00%20L12.99%2050.99%20L12.00%2056.60%20L11.01%2050.99%20L5.40%2050.00%20L11.01%2049.01%20Z%27%20transform%3D%27rotate%2845%2012.00%2050.00%29%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --d3-ease-press: cubic-bezier(0.2, 0, 0, 1);
   --d3-ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --d3-ease-bar: cubic-bezier(0.16, 1, 0.3, 1);
+  --d3-geo-line: rgba(62, 91, 163, 0.17);
+  --d3-geo-line-strong: rgba(12, 13, 69, 0.30);
+  --d3-geo-star: #6a4dd4;
+  --d3-lg-float-bg: rgba(242, 246, 253, 0.50);
+  --d3-lg-modal-bg: rgba(238, 244, 253, 0.72);
+  --d3-lg-popover-bg: rgba(240, 245, 253, 0.68);
+  --d3-lg-rim-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 1.5px 0 1px rgba(255, 255, 255, 0.70),
+    inset -1px -1.5px 2.5px rgba(117, 173, 201, 0.34),
+    inset 0 0 22px rgba(255, 255, 255, 0.26),
+    0 24px 54px -14px rgba(12, 13, 69, 0.24),
+    0 4px 14px -4px rgba(62, 91, 163, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.70);
 }
 
 html[data-design="3"].dark {
-  --d3-bg-canvas: #050620;
-  --d3-bg-surface: rgba(16, 18, 58, 0.44);
-  --d3-bg-surface-strong: rgba(18, 20, 64, 0.74);
-  --d3-bg-dock: rgba(20, 22, 68, 0.50);
-  --d3-bg-band: rgba(26, 25, 78, 0.36);
-  --d3-bg-track: rgba(164, 167, 227, 0.11);
-  --d3-bg-hover: rgba(164, 167, 227, 0.15);
-  --d3-border: rgba(226, 236, 245, 0.18);
-  --d3-border-strong: rgba(226, 236, 245, 0.32);
-  --d3-rim-outer: rgba(164, 167, 227, 0.16);
-  --d3-specular-top: rgba(255, 255, 255, 0.28);
-  --d3-specular-bottom: rgba(117, 203, 209, 0.18);
-  --d3-glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(106, 77, 212, 0.08) 48%, rgba(117, 203, 209, 0.07) 100%);
+  /* NYNÄ Dark Palette: Prussian Blue (#000229) & Deep Navy (#0C0D45) × Majorelle (#6A4DD4) × Dusk Blue (#3E5BA3) × Velvet Orchid (#6E3377) × Pearl Aqua (#75CBD1) × Wisteria (#A4A7E3) (v323) */
+  --d3-bg-canvas: #010326;
+  --d3-bg-surface: rgba(12, 13, 69, 0.48);
+  --d3-bg-surface-strong: rgba(10, 12, 56, 0.78);
+  --d3-bg-dock: rgba(12, 13, 69, 0.56);
+  --d3-bg-band: rgba(18, 22, 82, 0.38);
+  --d3-bg-track: rgba(164, 167, 227, 0.10);
+  --d3-bg-hover: rgba(106, 77, 212, 0.20);
+  --d3-border: rgba(164, 167, 227, 0.20);
+  --d3-border-strong: rgba(226, 236, 245, 0.36);
+  --d3-rim-outer: rgba(164, 167, 227, 0.18);
+  --d3-specular-top: rgba(226, 236, 245, 0.32);
+  --d3-specular-bottom: rgba(117, 203, 209, 0.26);
+  --d3-glass-sheen:
+    linear-gradient(135deg, rgba(226, 236, 245, 0.10) 0%, rgba(106, 77, 212, 0.10) 50%, rgba(117, 203, 209, 0.08) 100%);
   --d3-glass-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.26),
-    inset 1px 0 1px rgba(226, 236, 245, 0.14),
-    inset -1px -1.5px 2px rgba(117, 203, 209, 0.14),
-    0 24px 54px -16px rgba(0, 2, 24, 0.72),
-    0 4px 16px -4px rgba(106, 77, 212, 0.22),
-    0 0 0 1px rgba(164, 167, 227, 0.15);
-  --d3-text-primary: #f4f7ff;
-  --d3-text-secondary: #d7def7;
-  --d3-text-muted: #9ba5d1;
-  --d3-accent-main: #e2ecf5;
-  --d3-accent-grad: linear-gradient(135deg, #6a4dd4 0%, #8b68de 50%, #63b4c4 100%);
-  --d3-accent-grad-hover: linear-gradient(135deg, #7b5ee2 0%, #9b7ae8 50%, #75cbd1 100%);
-  --d3-hero-text-grad: linear-gradient(135deg, #ffffff 0%, #dae8fb 46%, #a4a7e3 78%, #75cbd1 100%);
-  --d3-focus-ring: rgba(164, 167, 227, 0.48);
+    inset 0 1.5px 1px rgba(226, 236, 245, 0.28),
+    inset 1px 0 1px rgba(164, 167, 227, 0.16),
+    inset -1px -1.5px 2px rgba(117, 203, 209, 0.18),
+    0 26px 58px -16px rgba(0, 1, 20, 0.84),
+    0 4px 16px -4px rgba(106, 77, 212, 0.26),
+    0 0 0 1px rgba(164, 167, 227, 0.20);
+  --d3-text-primary: #eef4fb;
+  --d3-text-secondary: #c7cef0;
+  --d3-text-muted: #8a93c7;
+  --d3-accent-main: #a4a7e3;
+  --d3-accent-grad: linear-gradient(135deg, #6a4dd4 0%, #3e5ba3 50%, #75cbd1 100%);
+  --d3-accent-grad-hover: linear-gradient(135deg, #7c60e3 0%, #4e6db8 50%, #87d7dc 100%);
+  --d3-hero-text-grad: linear-gradient(125deg, #ffffff 0%, #e2ecf5 38%, #a4a7e3 72%, #75cbd1 100%);
+  --d3-focus-ring: rgba(117, 203, 209, 0.48);
+  --d3-geo-line: rgba(164, 167, 227, 0.20);
+  --d3-geo-line-strong: rgba(117, 203, 209, 0.40);
+  --d3-geo-star: #75cbd1;
+  --d3-kpi-orbital-bg: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201200%20140%27%20preserveAspectRatio%3D%27none%27%20fill%3D%27none%27%3E%3Cg%20stroke%3D%27%23e2ecf5%27%20stroke-opacity%3D%270.36%27%20stroke-width%3D%271.2%27%20stroke-linecap%3D%27square%27%3E%3Cpath%20d%3D%27M3%2017%20V3%20H17%27%2F%3E%3Cpath%20d%3D%27M1183%203%20H1197%20V17%27%2F%3E%3Cpath%20d%3D%27M3%20123%20V137%20H17%27%2F%3E%3Cpath%20d%3D%27M1183%20137%20H1197%20V123%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%2375cbd1%27%20fill-opacity%3D%270.74%27%3E%3Crect%20x%3D%2731.6%27%20y%3D%276.0%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2727.8%27%20y%3D%279.8%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2731.6%27%20y%3D%279.8%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2724.0%27%20y%3D%2713.6%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2727.8%27%20y%3D%2713.6%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2731.6%27%20y%3D%2713.6%27%20width%3D%272.4%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%271134.0%27%20y%3D%276%27%20width%3D%271.8%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271137.9%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271140.9%27%20y%3D%276%27%20width%3D%272.2%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271145.2%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271148.2%27%20y%3D%276%27%20width%3D%271.4%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271151.7%27%20y%3D%276%27%20width%3D%272.4%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271156.2%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271159.2%27%20y%3D%276%27%20width%3D%271.5%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271162.8%27%20y%3D%276%27%20width%3D%270.9%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%271165.8%27%20y%3D%276%27%20width%3D%272.0%27%20height%3D%278%27%2F%3E%3Cpath%20d%3D%27M1173.0%20125.6%20C1173.0%20129.2%201173.8%20130.0%201177.4%20130.0%20C1173.8%20130.0%201173.0%20130.8%201173.0%20134.4%20C1173.0%20130.8%201172.2%20130.0%201168.6%20130.0%20C1172.2%20130.0%201173.0%20129.2%201173.0%20125.6%20Z%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --d3-kpi-div-star4: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2020%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2710%27%20y1%3D%276%27%20x2%3D%2710%27%20y2%3D%2739%27%20stroke%3D%27%23a4a7e3%27%20stroke-opacity%3D%270.25%27%20stroke-width%3D%271%27%2F%3E%3Cline%20x1%3D%2710%27%20y1%3D%2761%27%20x2%3D%2710%27%20y2%3D%2794%27%20stroke%3D%27%23a4a7e3%27%20stroke-opacity%3D%270.25%27%20stroke-width%3D%271%27%2F%3E%3Cpath%20d%3D%27M10.0%2044.4%20C10.0%2048.9%2011.1%2050.0%2015.6%2050.0%20C11.1%2050.0%2010.0%2051.1%2010.0%2055.6%20C10.0%2051.1%208.9%2050.0%204.4%2050.0%20C8.9%2050.0%2010.0%2048.9%2010.0%2044.4%20Z%27%20fill%3D%27%2375cbd1%27%20fill-opacity%3D%270.74%27%2F%3E%3C%2Fsvg%3E");
+  --d3-kpi-div-ast8: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20fill%3D%27none%27%3E%3Cline%20x1%3D%2712%27%20y1%3D%274%27%20x2%3D%2712%27%20y2%3D%2735%27%20stroke%3D%27%23a4a7e3%27%20stroke-opacity%3D%270.28%27%20stroke-width%3D%271%27%2F%3E%3Cline%20x1%3D%2712%27%20y1%3D%2765%27%20x2%3D%2712%27%20y2%3D%2796%27%20stroke%3D%27%23a4a7e3%27%20stroke-opacity%3D%270.28%27%20stroke-width%3D%271%27%2F%3E%3Cg%20fill%3D%27%23e2ecf5%27%20fill-opacity%3D%270.84%27%3E%3Cpath%20d%3D%27M12.00%2040.60%20L13.50%2048.50%20L21.40%2050.00%20L13.50%2051.50%20L12.00%2059.40%20L10.50%2051.50%20L2.60%2050.00%20L10.50%2048.50%20Z%27%2F%3E%3Cpath%20d%3D%27M12.00%2043.40%20L12.99%2049.01%20L18.60%2050.00%20L12.99%2050.99%20L12.00%2056.60%20L11.01%2050.99%20L5.40%2050.00%20L11.01%2049.01%20Z%27%20transform%3D%27rotate%2845%2012.00%2050.00%29%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --d3-lg-float-bg: rgba(8, 10, 48, 0.54);
+  --d3-lg-modal-bg: rgba(6, 8, 42, 0.72);
+  --d3-lg-popover-bg: rgba(8, 10, 46, 0.68);
+  --d3-lg-rim-shadow:
+    inset 0 1.5px 1px rgba(226, 236, 245, 0.34),
+    inset 1.2px 0 1px rgba(164, 167, 227, 0.20),
+    inset -1px -1.5px 2.5px rgba(117, 203, 209, 0.28),
+    inset 0 0 24px rgba(106, 77, 212, 0.18),
+    0 28px 64px -14px rgba(0, 1, 18, 0.88),
+    0 6px 18px -4px rgba(106, 77, 212, 0.28),
+    0 0 0 1px rgba(164, 167, 227, 0.26);
 }
 
-/* 1. 多点メッシュグラデーション背景 ＆ 微細フロストグレイン質感（Light / Dark 両対応 Liquid Glass 背面光源） */
+/* 1. グラフィカル・グレイングラデーション背景（Vibrant gradient Texture × MALY × NYNÄ Prussian/Majorelle/Aqua パレット） */
 html[data-design="3"] body {
   position: relative;
+  isolation: isolate;
   background-color: var(--d3-bg-canvas) !important;
   background-attachment: fixed !important;
   background-image:
-    radial-gradient(ellipse 68% 58% at 8% 6%, rgba(164, 167, 227, 0.62) 0%, transparent 68%),
-    radial-gradient(ellipse 62% 54% at 92% 8%, rgba(242, 210, 255, 0.76) 0%, transparent 66%),
-    radial-gradient(ellipse 56% 52% at 82% 48%, rgba(117, 203, 209, 0.42) 0%, transparent 68%),
-    radial-gradient(ellipse 64% 56% at 16% 62%, rgba(218, 232, 251, 0.85) 0%, transparent 70%),
-    radial-gradient(ellipse 65% 58% at 72% 94%, rgba(149, 128, 212, 0.46) 0%, transparent 70%),
-    radial-gradient(ellipse 55% 48% at 24% 96%, rgba(244, 247, 234, 0.72) 0%, transparent 68%),
-    linear-gradient(135deg, #dae8fb 0%, #e9e4f8 48%, #f1e4fa 100%) !important;
+    radial-gradient(ellipse 64% 44% at 14% 8%, rgba(149, 128, 212, 0.44) 0%, transparent 66%),
+    radial-gradient(ellipse 56% 40% at 86% 12%, rgba(106, 77, 212, 0.26) 0%, transparent 64%),
+    radial-gradient(ellipse 58% 46% at 82% 56%, rgba(117, 173, 201, 0.36) 0%, transparent 68%),
+    radial-gradient(ellipse 54% 42% at 16% 74%, rgba(117, 203, 209, 0.26) 0%, transparent 68%),
+    radial-gradient(ellipse 50% 38% at 54% 94%, rgba(205, 185, 221, 0.44) 0%, transparent 68%),
+    linear-gradient(135deg, #dae8fb 0%, #e2e5f8 48%, #ebe5f7 82%, #f4f7ea 100%) !important;
   color: var(--d3-text-primary) !important;
   font-family: var(--d3-display-font);
 }
@@ -96,22 +138,23 @@ html[data-design="3"].dark body {
   background-color: var(--d3-bg-canvas) !important;
   background-attachment: fixed !important;
   background-image:
-    radial-gradient(ellipse 72% 56% at 10% 4%, rgba(106, 77, 212, 0.46) 0%, transparent 68%),
-    radial-gradient(ellipse 58% 50% at 90% 10%, rgba(110, 51, 119, 0.52) 0%, transparent 66%),
-    radial-gradient(ellipse 60% 54% at 78% 54%, rgba(62, 91, 163, 0.44) 0%, transparent 70%),
-    radial-gradient(ellipse 52% 46% at 88% 92%, rgba(117, 203, 209, 0.25) 0%, transparent 66%),
-    radial-gradient(ellipse 64% 52% at 20% 88%, rgba(106, 77, 212, 0.32) 0%, transparent 70%),
-    linear-gradient(155deg, #000229 0%, #0c0d45 52%, #130b33 100%) !important;
+    radial-gradient(ellipse 58% 40% at 12% 6%, rgba(164, 167, 227, 0.28) 0%, transparent 64%),
+    radial-gradient(ellipse 72% 42% at 56% 64%, rgba(106, 77, 212, 0.44) 0%, transparent 68%),
+    radial-gradient(ellipse 56% 38% at 86% 88%, rgba(164, 167, 227, 0.30) 0%, transparent 66%),
+    radial-gradient(ellipse 52% 36% at 22% 38%, rgba(110, 51, 119, 0.38) 0%, transparent 66%),
+    radial-gradient(ellipse 48% 34% at 16% 90%, rgba(62, 91, 163, 0.42) 0%, transparent 68%),
+    linear-gradient(160deg, #000229 0%, #060838 42%, #0c0d45 76%, #181a62 100%) !important;
 }
 
-html[data-design="3"] #reportTitle,
-html[data-design="3"] #kpiSection,
-html[data-design="3"] h2,
-html[data-design="3"] h3,
-html[data-design="3"] .font-mono,
-html[data-design="3"] table td {
+html[data-design="3"] button,
+html[data-design="3"] input,
+html[data-design="3"] select,
+html[data-design="3"] textarea,
+html[data-design="3"] table,
+html[data-design="3"] table td,
+html[data-design="3"] table th {
   font-family: var(--d3-display-font) !important;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 html[data-design="3"] :focus-visible {
@@ -148,12 +191,15 @@ html[data-design="3"] header.hero-gradient {
 
 html[data-design="3"] #reportTitle {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 10px;
-  font-size: clamp(1.55rem, 2.5vw, 2.05rem) !important;
+  font-family: var(--d3-gothic-title-font) !important;
+  font-size: clamp(1.62rem, 2.55vw, 2.12rem) !important;
   font-weight: 800 !important;
-  font-style: italic;
-  letter-spacing: -0.035em !important;
+  font-style: normal !important;
+  letter-spacing: -0.032em !important;
+  font-variant-numeric: lining-nums tabular-nums !important;
+  font-feature-settings: "lnum" 1, "tnum" 1 !important;
   background-image: var(--d3-hero-text-grad);
   -webkit-background-clip: text;
   background-clip: text;
@@ -164,24 +210,8 @@ html[data-design="3"] #reportTitle::before {
   display: none !important;
 }
 html[data-design="3"] #reportTitle::after {
-  content: 'ARCHIVE & STUDIO';
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: var(--d3-text-muted);
-  -webkit-text-fill-color: var(--d3-text-muted);
-  background-color: var(--d3-bg-dock);
-  border: 1px solid var(--d3-border);
-  box-shadow: inset 0 1px 0 var(--d3-specular-top);
-  border-radius: 9999px;
-  padding: 3.5px 9px;
-  line-height: 1;
-}
-@media (max-width: 639px) {
-  html[data-design="3"] #reportTitle::after {
-    display: none;
-  }
+  display: none !important;
+  content: none !important;
 }
 
 html[data-design="3"] .hdr-ctrl-btn {
@@ -244,40 +274,165 @@ html[data-design="3"] .design-mode-btn.is-active {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 3px 10px -2px rgba(147, 51, 234, 0.40) !important;
 }
 
-/* 3. 均等6列グラスBento KPIストリップ（全6指標を同列・同サイズで整然と表示） */
+/* 3. PROPOSAL C: ORBITAL RINGS & ASTÉRISQUE KPIストリップ（二重天体軌道＋✴/✦縦仕切り＋エディトリアル・セリフ組版）(v317) */
 html[data-design="3"] #kpiSection {
-  margin-top: 8px !important;
-  padding: 15px 22px 14px !important;
-  border-radius: 22px;
-  background-color: var(--d3-bg-surface) !important;
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  border: 1px solid var(--d3-border) !important;
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 16px 38px -18px rgba(88, 56, 168, 0.16);
-  align-items: start;
+  position: relative;
+  isolation: isolate;
+  margin-top: 6px !important;
+  padding: 18px 8px 20px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
+  align-items: stretch;
 }
 html[data-design="3"].dark #kpiSection {
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 20px 44px -18px rgba(0, 0, 0, 0.62);
+  box-shadow: none !important;
+}
+
+/* 背面二重オービタル楕円リング ＋ 8光星(✴) ＋ 四隅の4光星(✦) ベクター装飾 */
+html[data-design="3"] #kpiSection::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: var(--d3-kpi-orbital-bg);
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 @media (min-width: 1024px) {
   html[data-design="3"] #kpiSection {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-    gap: 18px !important;
+    gap: 20px !important;
   }
 }
 
 html[data-design="3"] #kpiSection > div {
+  position: relative;
+  z-index: 1;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: center !important;
   border-bottom: none !important;
   border-right: none !important;
-  border-radius: 14px;
-  padding: 6px 8px 5px !important;
-  margin: -6px -8px -5px;
-  transition: background-color 180ms var(--d3-ease-glide), box-shadow 180ms var(--d3-ease-glide);
+  border-radius: 0 !important;
+  padding: 2px 4px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 1段目：英字マイクロキャプション（STREAMS / HOURS / SINGING / EVENTS / FULL VIDEOS / SHORTS） */
+html[data-design="3"] #kpiSection > div::before {
+  content: attr(data-d3-en);
+  order: 1;
+  display: block;
+  font-family: var(--d3-gothic-title-font) !important;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  line-height: 1.2;
+  color: var(--d3-text-secondary);
+  margin-bottom: 5px;
+}
+
+/* 2段目：大数字（エディトリアル・セリフ体）＋ 単位 */
+html[data-design="3"] #kpiSection > div > div:nth-child(2) {
+  order: 2;
+  justify-content: center !important;
+  align-items: baseline !important;
+  gap: 3px !important;
+  margin-top: 0 !important;
+}
+
+/* 3段目：日本語指標名（6色レインボーを廃し、端正なワントーンへ統一） */
+html[data-design="3"] #kpiSection > div > .kpi-item-label {
+  order: 3;
+  margin-top: 6px !important;
+  font-family: var(--d3-display-font) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.25 !important;
+  color: var(--d3-text-secondary) !important;
+}
+
+/* 4段目：月平均・内訳サブテキスト */
+html[data-design="3"] #kpiSection > div > div:last-child {
+  order: 4;
+  margin-top: 2px !important;
+  max-width: 100%;
+  font-family: var(--d3-display-font) !important;
+  font-size: 9.5px !important;
+  color: var(--d3-text-muted) !important;
+}
+
+html[data-design="3"] #kpiSection .kpi-item-unit {
+  font-family: var(--d3-display-font) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: var(--d3-text-secondary) !important;
+}
+
+/* 列間の極細縦ヘアライン ＋ 4光星(✦) ／ 中央軸の8光星アステリスク(✴) */
+@media (min-width: 1024px) {
+  html[data-design="3"] #kpiSection > div:not(:first-child)::after {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 4px;
+    bottom: 4px;
+    width: 20px;
+    pointer-events: none;
+    background-image: var(--d3-kpi-div-star4);
+    background-size: 18px 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  html[data-design="3"] #kpiSection > div:nth-child(4)::after {
+    background-image: var(--d3-kpi-div-ast8);
+    background-size: 20px 100%;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  html[data-design="3"] #kpiSection > div:not(:nth-child(3n+1))::after {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: 6px;
+    bottom: 6px;
+    width: 16px;
+    pointer-events: none;
+    background-image: var(--d3-kpi-div-star4);
+    background-size: 15px 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+}
+@media (max-width: 639px) {
+  html[data-design="3"] #kpiSection > div:nth-child(even)::after {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: 6px;
+    bottom: 6px;
+    width: 16px;
+    pointer-events: none;
+    background-image: var(--d3-kpi-div-star4);
+    background-size: 15px 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
 }
 
 html[data-design="3"] #kpiStreams,
@@ -286,11 +441,14 @@ html[data-design="3"] #kpiSinging,
 html[data-design="3"] #kpiEvents,
 html[data-design="3"] #kpiFullVideos,
 html[data-design="3"] #kpiShortVideos {
-  font-size: 1.6rem !important;
-  font-weight: 800 !important;
+  font-family: var(--d3-kpi-serif-font) !important;
+  font-size: clamp(1.92rem, 2.28vw, 2.28rem) !important;
+  font-weight: 600 !important;
   font-style: normal !important;
-  line-height: 1.15 !important;
-  letter-spacing: -0.03em !important;
+  line-height: 1.04 !important;
+  letter-spacing: -0.012em !important;
+  font-variant-numeric: lining-nums tabular-nums !important;
+  font-feature-settings: "lnum" 1, "tnum" 1 !important;
   color: var(--d3-text-primary) !important;
   background-image: none !important;
   padding-right: 0;
@@ -402,33 +560,36 @@ html[data-design="3"] .ui-df-popover {
   border-color: var(--d3-border-strong) !important;
 }
 
-/* 5. iPhone Liquid Glass メインウィジェットパネル ＆ インナー屈折グラスカード */
+/* 5. オープン・エディトリアルキャンバス（過剰な外枠カード囲いを全撤廃し、幾何学ヘアラインと✦ノードで空間構成） */
 html[data-design="3"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
   position: relative;
-  background-color: var(--d3-bg-surface) !important;
-  background-image: var(--d3-glass-sheen) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  border: 1px solid var(--d3-border) !important;
-  border-radius: 26px;
-  box-shadow: var(--d3-glass-shadow);
-  padding: 20px 22px 18px;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 0 0 !important;
 }
 @media (max-width: 639px) {
   html[data-design="3"] main > section[id^="tab-"]:not(.cal-fullscreen-active) {
-    border-radius: 22px;
-    padding: 15px 14px 14px;
+    border-radius: 0 !important;
+    padding: 4px 0 0 !important;
   }
 }
 
 html[data-design="3"] main .sec-divider-t {
-  border-top: 1px solid var(--d3-border) !important;
+  position: relative;
+  border-top: 1px solid var(--d3-geo-line) !important;
 }
 html[data-design="3"] main .sec-divider-b {
-  border-bottom: 1px solid var(--d3-border) !important;
+  position: relative;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
 }
 html[data-design="3"] main .sec-divider-r {
-  border-right-color: var(--d3-border) !important;
+  border-right-color: var(--d3-geo-line) !important;
 }
 
 html[data-design="3"] #ovSubPane-monthly > .grid:nth-child(even),
@@ -438,18 +599,18 @@ html[data-design="3"] #tab-event > #eventTrendSummaryWrap,
 html[data-design="3"] #tab-music > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #tab-singing > div.pt-5.sec-divider-t.grid,
 html[data-design="3"] #cmpStatsBar {
-  background-color: var(--d3-bg-band);
-  background-image: var(--d3-glass-sheen);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1px solid var(--d3-border) !important;
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 12px 28px -18px rgba(62, 91, 163, 0.16);
-  border-radius: 20px;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-top: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
   margin-left: 0;
   margin-right: 0;
-  padding: 16px 16px !important;
+  padding: 18px 0 0 !important;
 }
 
 /* 6. カプセルセグメント ＆ スタジオ額装ギャラリーカード (shotreel.app × motionin.design) */
@@ -514,30 +675,23 @@ html[data-design="3"] .bg-purple-600 {
 
 html[data-design="3"] .mv-gallery-card > div:first-child {
   border-radius: 14px !important;
+  border: none !important;
   overflow: hidden;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-    0 10px 26px -10px rgba(88, 56, 168, 0.24),
-    0 0 0 1px var(--d3-border) !important;
+  box-shadow: 0 10px 24px -12px rgba(20, 24, 74, 0.28) !important;
   transition:
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 html[data-design="3"].dark .mv-gallery-card > div:first-child {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 14px 32px -12px rgba(0, 0, 0, 0.72),
-    0 0 0 1px var(--d3-border) !important;
+  border: none !important;
+  box-shadow: 0 14px 30px -12px rgba(0, 2, 20, 0.68) !important;
 }
 html[data-design="3"] .mv-gallery-card > div:first-child img {
   transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 html[data-design="3"] .mv-gallery-card:hover > div:first-child {
-  transform: translateY(-3.5px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    0 18px 36px -10px rgba(139, 92, 246, 0.36),
-    0 0 0 1px var(--d3-border-strong) !important;
+  transform: translateY(-3px);
+  box-shadow: 0 18px 34px -10px rgba(106, 77, 212, 0.36) !important;
 }
 html[data-design="3"] .mv-gallery-card:hover > div:first-child img {
   transform: scale(1.045);
@@ -553,15 +707,17 @@ html[data-design="3"] .mv-gallery-card > div:first-child button:not(.modal-thumb
 }
 
 html[data-design="3"] .sec-table-wrap {
-  background-color: var(--d3-bg-surface) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-radius: 18px !important;
-  border: 1px solid var(--d3-border) !important;
-  box-shadow:
-    inset 0 1px 0 var(--d3-specular-top),
-    0 12px 32px -16px rgba(88, 56, 168, 0.14);
-  overflow: hidden !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-top: 1px solid var(--d3-geo-line) !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
+  overflow: visible !important;
 }
 html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit,
 html[data-design="3"] #archiveYearlySummaryTableWrap.arc-yearly-summary-fit > div {
@@ -1474,7 +1630,7 @@ html[data-design="3"] #wrappedModalPanel button.bg-purple-700 {
   border-color: transparent !important;
   color: #ffffff !important;
 }
-html[data-design="3"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
+html[data-design="3"] #detailModalBody button:not(.modal-d1-line-jump-btn):not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
 }
 html[data-design="3"] #detailModal .ev-setlist-btn,
@@ -1667,30 +1823,18 @@ html[data-design="3"] body::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
-  opacity: 0.034;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: -1;
+  opacity: 0.052;
+  background-image: var(--d3-grain-tile);
   background-repeat: repeat;
-  background-size: 160px 160px;
+  background-size: 150px 150px;
 }
 html[data-design="3"].dark body::before {
-  opacity: 0.044;
+  opacity: 0.068;
   mix-blend-mode: screen;
 }
-html[data-design="3"] body > header,
-html[data-design="3"] body > main,
-html[data-design="3"] body > footer {
-  position: relative;
-  z-index: 1;
-}
 
-/* KPIストリップ・フローティングタブドック・テーブル枠に Liquid Glass の二重屈折リム（上端白スペキュラ＋下端アクア屈折光）を付与 */
-html[data-design="3"] main > #kpiSection {
-  background-image: var(--d3-glass-sheen) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  box-shadow: var(--d3-glass-shadow) !important;
-}
+/* フローティングタブドック・モーダル・ポップオーバー専用 Liquid Glass 二重屈折リム */
 
 html[data-design="3"][data-nav-layout^="float"] main > #mainTabNav {
   background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(218, 232, 251, 0.44) 50%, rgba(242, 210, 255, 0.46) 100%) !important;
@@ -1713,14 +1857,15 @@ html[data-design="3"].dark[data-nav-layout^="float"] main > #mainTabNav {
 }
 
 html[data-design="3"][data-nav-layout="bar"] main > #mainTabNav {
-  padding: 6px 10px !important;
-  border-radius: 9999px;
-  border: 1px solid var(--d3-border) !important;
-  background-color: var(--d3-bg-dock) !important;
-  background-image: var(--d3-glass-sheen) !important;
-  backdrop-filter: blur(26px) saturate(185%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(185%) !important;
-  box-shadow: var(--d3-glass-shadow) !important;
+  padding: 4px 2px 10px !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  background: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 
 /* セグメントスイッチの選択ピルも Liquid Glass 屈折カプセル化 */
@@ -1735,15 +1880,18 @@ html[data-design="3"].dark :is(.seg-btn-on, .seg-sm-on) {
   color: #ffffff !important;
 }
 
-/* Light モードでも内部のベタ白（.bg-white / .bg-purple-50 / .bg-slate-50）を半透明すりガラスへ変換し背面グラデーションを透過 */
-html[data-design="3"]:not(.dark) :is(main, footer) :is(.bg-white, .bg-white\/80, .bg-white\/95) {
-  background-color: rgba(255, 255, 255, 0.52) !important;
+/* メイン領域内の不要な白背景ボックス・カード枠線を透過・フレームレス化（フローティングメニュー類は除く） */
+html[data-design="3"] main :is(#streamSummaryCards, #setlistSummaryCardWrap, #musicPaceSummaryWrap, #eventTrendSummaryWrap, #archiveRecordDuelWrap, #expDirectoryPane, #expDetailPane) :is(.bg-white, .bg-white\/80, .bg-white\/95, .bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/60, .bg-purple-50\/70) {
+  background-color: transparent !important;
+  box-shadow: none !important;
 }
-html[data-design="3"]:not(.dark) :is(main, footer) :is(.bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/70, .bg-slate-50\/80, .bg-slate-100, .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/60, .bg-purple-50\/70, .bg-indigo-50, .bg-violet-50, .bg-pink-50, .bg-fuchsia-50) {
-  background-color: rgba(255, 255, 255, 0.38) !important;
-}
-html[data-design="3"]:not(.dark) :is(main, footer) :is(.border-purple-100, .border-purple-200, .border-purple-200\/70, .border-purple-200\/80, .border-slate-100, .border-slate-200) {
-  border-color: rgba(255, 255, 255, 0.62) !important;
+html[data-design="3"] main :is(#streamSummaryCards, #setlistSummaryCardWrap, #musicPaceSummaryWrap, #eventTrendSummaryWrap, #archiveRecordDuelWrap) :is(.border, .border-purple-100, .border-purple-200, .border-slate-100, .border-slate-200) {
+  border-top-color: transparent !important;
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+  border-bottom-color: var(--d3-geo-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* カレンダーセル＆ヒートマップのすりガラス透過度・内縁スペキュラを最適化 */
@@ -1789,18 +1937,53 @@ html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSea
   box-shadow: var(--d3-glass-shadow) !important;
 }
 
-html[data-design="3"] #detailModalBody .modal-sticky-jump-bar {
-  background-color: var(--d3-bg-surface-strong) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+/* デザイン3 モーダル内ジャンプバー＆列見出し：白ベタ浮きを完全に解消し、Liquid Glass 面に自然に溶け込ませる (v320) */
+html[data-design="3"]:not(.dark) #detailModalJumpSlot {
+  background-color: rgba(255, 255, 255, 0.10) !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
 }
-html[data-design="3"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready {
+html[data-design="3"].dark #detailModalJumpSlot {
+  background-color: rgba(16, 19, 64, 0.22) !important;
+  border-bottom: 1px solid var(--d3-border) !important;
+}
+html[data-design="3"] #detailModalBody :is(.sec-table-wrap, .is-sticky-thead-ready, .is-sticky-thead-inner-pass, div:has(table)) {
   overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  max-height: none !important;
 }
-html[data-design="3"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
-  background-color: var(--d3-bg-surface-strong) !important;
-  backdrop-filter: blur(18px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(175%) !important;
+/* 通常位置（未スタック時）は背面のガラス色を透過させ、白い帯が浮いて見えないようにする */
+html[data-design="3"]:not(.dark) #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead:not(.is-thead-stuck) :is(th, td) {
+  background-color: rgba(18, 22, 46, 0.055) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
+}
+html[data-design="3"].dark #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead:not(.is-thead-stuck) :is(th, td) {
+  background-color: rgba(226, 232, 255, 0.075) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--d3-border) !important;
+  box-shadow: none !important;
+}
+/* スクロール追従中（上端スタック時）はモーダルヘッダーと同トーンの不透明に近いフロスト色で背後行を確実にマスク */
+html[data-design="3"]:not(.dark) #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead.is-thead-stuck :is(th, td) {
+  background-color: var(--d3-modal-stuck-th-bg, rgba(238, 241, 249, 0.96)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--d3-geo-line-strong) !important;
+  box-shadow: 0 2px 8px -2px rgba(13, 15, 28, 0.08) !important;
+}
+html[data-design="3"].dark #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead.is-thead-stuck :is(th, td) {
+  background-color: var(--d3-modal-stuck-th-bg, rgba(8, 10, 46, 0.96)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--d3-border-strong) !important;
+  box-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.45) !important;
+}
+html[data-design="3"] #detailModalBody :is(table.detail-modal-table, table:has(thead)) tbody tr + tr > td {
+  border-top: 1px solid var(--d3-geo-line) !important;
 }
 
 /* 15. デザイン3：NumberFlow 公式 Web Component・Liquid Glass 小パーツ精緻化・共有ピル滑走・Bézier Easing 統一 (v313) */
@@ -1811,17 +1994,17 @@ html[data-design="3"][data-nf-ready="1"] :is(#kpiStreams, #kpiHours, #kpiSinging
 }
 html[data-design="3"][data-nf-ready="1"] number-flow.d3-kpi-number-flow {
   display: inline-block !important;
-  font-family: var(--d3-display-font) !important;
-  font-size: 1.6rem !important;
-  font-weight: 800 !important;
+  font-family: var(--d3-kpi-serif-font) !important;
+  font-size: clamp(1.92rem, 2.28vw, 2.28rem) !important;
+  font-weight: 600 !important;
   font-style: normal !important;
-  line-height: 1.15 !important;
-  letter-spacing: -0.03em !important;
-  font-variant-numeric: tabular-nums !important;
-  font-feature-settings: "tnum" 1 !important;
+  line-height: 1.04 !important;
+  letter-spacing: -0.012em !important;
+  font-variant-numeric: lining-nums tabular-nums !important;
+  font-feature-settings: "lnum" 1, "tnum" 1 !important;
   color: var(--d3-text-primary) !important;
-  --number-flow-mask-height: 0.14em;
-  --number-flow-mask-width: 0.22em;
+  --number-flow-mask-height: 0.11em;
+  --number-flow-mask-width: 0.18em;
   vertical-align: baseline;
 }
 
@@ -1908,12 +2091,6 @@ html[data-design="3"] :is(.hdr-ctrl-btn, .hdr-primary-btn, .ui-df-trigger-btn, .
   transform: scale(0.978) !important;
 }
 
-/* KPI 各セルの繊細なホバー光沢（レイアウトずれゼロ） */
-html[data-design="3"] #kpiSection > div:hover {
-  background-color: var(--d3-bg-hover);
-  box-shadow: inset 0 1px 0 var(--d3-specular-top);
-}
-
 /* 15-D. ドロップダウン開閉時のシェブロン（▾ / SVG）180度スムーズ回転 */
 html[data-design="3"] #yearFilterBtn > svg:last-child,
 html[data-design="3"] #uiDesignFuncChevron,
@@ -1982,4 +2159,327 @@ html[data-design="3"] .d1-copy-check-svg {
   height: 12px;
   flex-shrink: 0;
   animation: d1CopyCheckPop 165ms var(--d3-ease-bar) both;
+}
+
+/* =========================================================================
+   16. デザイン3 v315：脱ボックス（フレームレス空間） × ✦幾何学ベクター装飾 ×
+       モーダル＆フロート専用 Liquid Glass (rdev/liquid-glass-react 光学屈折)
+   ========================================================================= */
+
+/* 16-A. 背面ジオメトリック・コンステレーション＆オービタルワイヤーフレーム層（HYPERION × SANITY studio 参照） */
+html[data-design="3"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201440%20900%27%20fill%3D%27none%27%3E%3Cg%20stroke%3D%27%233e5ba3%27%20stroke-opacity%3D%270.17%27%20stroke-width%3D%270.9%27%3E%3Cline%20x1%3D%2756%27%20y1%3D%270%27%20x2%3D%2756%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%271396%27%20y1%3D%270%27%20x2%3D%271396%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%270%27%20y1%3D%27116%27%20x2%3D%271440%27%20y2%3D%27116%27%20stroke-opacity%3D%270.111%27%2F%3E%3Cline%20x1%3D%2756%27%20y1%3D%27644%27%20x2%3D%27296%27%20y2%3D%27644%27%2F%3E%3Cline%20x1%3D%2756%27%20y1%3D%27764%27%20x2%3D%27236%27%20y2%3D%27764%27%2F%3E%3Cline%20x1%3D%27164%27%20y1%3D%27548%27%20x2%3D%27164%27%20y2%3D%27846%27%2F%3E%3Cline%20x1%3D%271176%27%20y1%3D%27784%27%20x2%3D%271396%27%20y2%3D%27784%27%2F%3E%3Cline%20x1%3D%271286%27%20y1%3D%27696%27%20x2%3D%271286%27%20y2%3D%27868%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%236a4dd4%27%20fill-opacity%3D%270.38%27%3E%3Cpath%20d%3D%27M56.0%20633.5%20C56.0%20642.0%2058.0%20644.0%2066.5%20644.0%20C58.0%20644.0%2056.0%20646.0%2056.0%20654.5%20C56.0%20646.0%2054.0%20644.0%2045.5%20644.0%20C54.0%20644.0%2056.0%20642.0%2056.0%20633.5%20Z%27%2F%3E%3Cpath%20d%3D%27M164.0%20629.0%20C164.0%20641.1%20166.8%20644.0%20179.0%20644.0%20C166.8%20644.0%20164.0%20646.9%20164.0%20659.0%20C164.0%20646.9%20161.2%20644.0%20149.0%20644.0%20C161.2%20644.0%20164.0%20641.1%20164.0%20629.0%20Z%27%2F%3E%3Cpath%20d%3D%27M164.0%20753.0%20C164.0%20761.9%20166.1%20764.0%20175.0%20764.0%20C166.1%20764.0%20164.0%20766.1%20164.0%20775.0%20C164.0%20766.1%20161.9%20764.0%20153.0%20764.0%20C161.9%20764.0%20164.0%20761.9%20164.0%20753.0%20Z%27%2F%3E%3Cpath%20d%3D%27M56.0%20756.5%20C56.0%20762.6%2057.4%20764.0%2063.5%20764.0%20C57.4%20764.0%2056.0%20765.4%2056.0%20771.5%20C56.0%20765.4%2054.6%20764.0%2048.5%20764.0%20C54.6%20764.0%2056.0%20762.6%2056.0%20756.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1396.0%20105.5%20C1396.0%20114.0%201398.0%20116.0%201406.5%20116.0%20C1398.0%20116.0%201396.0%20118.0%201396.0%20126.5%20C1396.0%20118.0%201394.0%20116.0%201385.5%20116.0%20C1394.0%20116.0%201396.0%20114.0%201396.0%20105.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1286.0%20771.5%20C1286.0%20781.6%201288.4%20784.0%201298.5%20784.0%20C1288.4%20784.0%201286.0%20786.4%201286.0%20796.5%20C1286.0%20786.4%201283.6%20784.0%201273.5%20784.0%20C1283.6%20784.0%201286.0%20781.6%201286.0%20771.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1396.0%20775.5%20C1396.0%20782.4%201397.6%20784.0%201404.5%20784.0%20C1397.6%20784.0%201396.0%20785.6%201396.0%20792.5%20C1396.0%20785.6%201394.4%20784.0%201387.5%20784.0%20C1394.4%20784.0%201396.0%20782.4%201396.0%20775.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1338.0%2098.2%20C1338.0%20101.2%201338.8%20102.0%201341.8%20102.0%20C1338.8%20102.0%201338.0%20102.8%201338.0%20105.8%20C1338.0%20102.8%201337.2%20102.0%201334.2%20102.0%20C1337.2%20102.0%201338.0%20101.2%201338.0%2098.2%20Z%27%2F%3E%3Cpath%20d%3D%27M1352.0%2098.2%20C1352.0%20101.2%201352.8%20102.0%201355.8%20102.0%20C1352.8%20102.0%201352.0%20102.8%201352.0%20105.8%20C1352.0%20102.8%201351.2%20102.0%201348.2%20102.0%20C1351.2%20102.0%201352.0%20101.2%201352.0%2098.2%20Z%27%2F%3E%3Cpath%20d%3D%27M1366.0%2098.2%20C1366.0%20101.2%201366.8%20102.0%201369.8%20102.0%20C1366.8%20102.0%201366.0%20102.8%201366.0%20105.8%20C1366.0%20102.8%201365.2%20102.0%201362.2%20102.0%20C1365.2%20102.0%201366.0%20101.2%201366.0%2098.2%20Z%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%230c0d45%27%20stroke-opacity%3D%270.230%27%20stroke-width%3D%271.1%27%20stroke-linecap%3D%27square%27%3E%3Cpath%20d%3D%27M1384%20228%20L1396%20240%20L1408%20228%27%2F%3E%3Cpath%20d%3D%27M1384%20246%20L1396%20258%20L1408%20246%27%2F%3E%3Cpath%20d%3D%27M1384%20264%20L1396%20276%20L1408%20264%27%2F%3E%3Cpath%20d%3D%27M1384%20282%20L1396%20294%20L1408%20282%27%2F%3E%3Cpath%20d%3D%27M296%20639%20v10%20M291%20644%20h10%27%2F%3E%3Cpath%20d%3D%27M159%20548%20h10%20M164%20543%20v10%27%2F%3E%3Cpath%20d%3D%27M1171%20784%20h10%20M1176%20779%20v10%27%2F%3E%3Cpath%20d%3D%27M74%20854%20v10%20M69%20859%20h10%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%230c0d45%27%20fill-opacity%3D%270.264%27%3E%3Crect%20x%3D%2784.0%27%20y%3D%27134.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2779.0%27%20y%3D%27139.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2784.0%27%20y%3D%27139.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2774.0%27%20y%3D%27144.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2779.0%27%20y%3D%27144.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2784.0%27%20y%3D%27144.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271374.0%27%20y%3D%27812.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271369.0%27%20y%3D%27817.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271374.0%27%20y%3D%27817.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271364.0%27%20y%3D%27822.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271369.0%27%20y%3D%27822.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271374.0%27%20y%3D%27822.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27668.0%27%20width%3D%2712%27%20height%3D%272.2%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27672.6%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27676.0%27%20width%3D%2712%27%20height%3D%272.8%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27681.2%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27684.6%27%20width%3D%2712%27%20height%3D%271.6%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27688.6%27%20width%3D%2712%27%20height%3D%273.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27694.0%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27697.4%27%20width%3D%2712%27%20height%3D%271.8%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27701.6%27%20width%3D%2712%27%20height%3D%271.2%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27705.2%27%20width%3D%2712%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27710.0%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27713.4%27%20width%3D%2712%27%20height%3D%272.2%27%2F%3E%3Ccircle%20cx%3D%2776%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2785%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27103%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27112%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2785%27%20cy%3D%27501%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27103%27%20cy%3D%27501%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2776%27%20cy%3D%27510%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2794%27%20cy%3D%27510%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27112%27%20cy%3D%27510%27%20r%3D%271.35%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+html[data-design="3"].dark body::after {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201440%20900%27%20fill%3D%27none%27%3E%3Cg%20stroke%3D%27%23a4a7e3%27%20stroke-opacity%3D%270.17%27%20stroke-width%3D%270.9%27%3E%3Cline%20x1%3D%2756%27%20y1%3D%270%27%20x2%3D%2756%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%271396%27%20y1%3D%270%27%20x2%3D%271396%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%270%27%20y1%3D%27116%27%20x2%3D%271440%27%20y2%3D%27116%27%20stroke-opacity%3D%270.111%27%2F%3E%3Cline%20x1%3D%2756%27%20y1%3D%27644%27%20x2%3D%27296%27%20y2%3D%27644%27%2F%3E%3Cline%20x1%3D%2756%27%20y1%3D%27764%27%20x2%3D%27236%27%20y2%3D%27764%27%2F%3E%3Cline%20x1%3D%27164%27%20y1%3D%27548%27%20x2%3D%27164%27%20y2%3D%27846%27%2F%3E%3Cline%20x1%3D%271176%27%20y1%3D%27784%27%20x2%3D%271396%27%20y2%3D%27784%27%2F%3E%3Cline%20x1%3D%271286%27%20y1%3D%27696%27%20x2%3D%271286%27%20y2%3D%27868%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%2375cbd1%27%20fill-opacity%3D%270.48%27%3E%3Cpath%20d%3D%27M56.0%20633.5%20C56.0%20642.0%2058.0%20644.0%2066.5%20644.0%20C58.0%20644.0%2056.0%20646.0%2056.0%20654.5%20C56.0%20646.0%2054.0%20644.0%2045.5%20644.0%20C54.0%20644.0%2056.0%20642.0%2056.0%20633.5%20Z%27%2F%3E%3Cpath%20d%3D%27M164.0%20629.0%20C164.0%20641.1%20166.8%20644.0%20179.0%20644.0%20C166.8%20644.0%20164.0%20646.9%20164.0%20659.0%20C164.0%20646.9%20161.2%20644.0%20149.0%20644.0%20C161.2%20644.0%20164.0%20641.1%20164.0%20629.0%20Z%27%2F%3E%3Cpath%20d%3D%27M164.0%20753.0%20C164.0%20761.9%20166.1%20764.0%20175.0%20764.0%20C166.1%20764.0%20164.0%20766.1%20164.0%20775.0%20C164.0%20766.1%20161.9%20764.0%20153.0%20764.0%20C161.9%20764.0%20164.0%20761.9%20164.0%20753.0%20Z%27%2F%3E%3Cpath%20d%3D%27M56.0%20756.5%20C56.0%20762.6%2057.4%20764.0%2063.5%20764.0%20C57.4%20764.0%2056.0%20765.4%2056.0%20771.5%20C56.0%20765.4%2054.6%20764.0%2048.5%20764.0%20C54.6%20764.0%2056.0%20762.6%2056.0%20756.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1396.0%20105.5%20C1396.0%20114.0%201398.0%20116.0%201406.5%20116.0%20C1398.0%20116.0%201396.0%20118.0%201396.0%20126.5%20C1396.0%20118.0%201394.0%20116.0%201385.5%20116.0%20C1394.0%20116.0%201396.0%20114.0%201396.0%20105.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1286.0%20771.5%20C1286.0%20781.6%201288.4%20784.0%201298.5%20784.0%20C1288.4%20784.0%201286.0%20786.4%201286.0%20796.5%20C1286.0%20786.4%201283.6%20784.0%201273.5%20784.0%20C1283.6%20784.0%201286.0%20781.6%201286.0%20771.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1396.0%20775.5%20C1396.0%20782.4%201397.6%20784.0%201404.5%20784.0%20C1397.6%20784.0%201396.0%20785.6%201396.0%20792.5%20C1396.0%20785.6%201394.4%20784.0%201387.5%20784.0%20C1394.4%20784.0%201396.0%20782.4%201396.0%20775.5%20Z%27%2F%3E%3Cpath%20d%3D%27M1338.0%2098.2%20C1338.0%20101.2%201338.8%20102.0%201341.8%20102.0%20C1338.8%20102.0%201338.0%20102.8%201338.0%20105.8%20C1338.0%20102.8%201337.2%20102.0%201334.2%20102.0%20C1337.2%20102.0%201338.0%20101.2%201338.0%2098.2%20Z%27%2F%3E%3Cpath%20d%3D%27M1352.0%2098.2%20C1352.0%20101.2%201352.8%20102.0%201355.8%20102.0%20C1352.8%20102.0%201352.0%20102.8%201352.0%20105.8%20C1352.0%20102.8%201351.2%20102.0%201348.2%20102.0%20C1351.2%20102.0%201352.0%20101.2%201352.0%2098.2%20Z%27%2F%3E%3Cpath%20d%3D%27M1366.0%2098.2%20C1366.0%20101.2%201366.8%20102.0%201369.8%20102.0%20C1366.8%20102.0%201366.0%20102.8%201366.0%20105.8%20C1366.0%20102.8%201365.2%20102.0%201362.2%20102.0%20C1365.2%20102.0%201366.0%20101.2%201366.0%2098.2%20Z%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%23e2ecf5%27%20stroke-opacity%3D%270.230%27%20stroke-width%3D%271.1%27%20stroke-linecap%3D%27square%27%3E%3Cpath%20d%3D%27M1384%20228%20L1396%20240%20L1408%20228%27%2F%3E%3Cpath%20d%3D%27M1384%20246%20L1396%20258%20L1408%20246%27%2F%3E%3Cpath%20d%3D%27M1384%20264%20L1396%20276%20L1408%20264%27%2F%3E%3Cpath%20d%3D%27M1384%20282%20L1396%20294%20L1408%20282%27%2F%3E%3Cpath%20d%3D%27M296%20639%20v10%20M291%20644%20h10%27%2F%3E%3Cpath%20d%3D%27M159%20548%20h10%20M164%20543%20v10%27%2F%3E%3Cpath%20d%3D%27M1171%20784%20h10%20M1176%20779%20v10%27%2F%3E%3Cpath%20d%3D%27M74%20854%20v10%20M69%20859%20h10%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23e2ecf5%27%20fill-opacity%3D%270.264%27%3E%3Crect%20x%3D%2784.0%27%20y%3D%27134.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2779.0%27%20y%3D%27139.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2784.0%27%20y%3D%27139.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2774.0%27%20y%3D%27144.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2779.0%27%20y%3D%27144.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2784.0%27%20y%3D%27144.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271374.0%27%20y%3D%27812.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271369.0%27%20y%3D%27817.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271374.0%27%20y%3D%27817.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271364.0%27%20y%3D%27822.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271369.0%27%20y%3D%27822.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%271374.0%27%20y%3D%27822.0%27%20width%3D%273.2%27%20height%3D%273.2%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27668.0%27%20width%3D%2712%27%20height%3D%272.2%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27672.6%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27676.0%27%20width%3D%2712%27%20height%3D%272.8%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27681.2%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27684.6%27%20width%3D%2712%27%20height%3D%271.6%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27688.6%27%20width%3D%2712%27%20height%3D%273.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27694.0%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27697.4%27%20width%3D%2712%27%20height%3D%271.8%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27701.6%27%20width%3D%2712%27%20height%3D%271.2%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27705.2%27%20width%3D%2712%27%20height%3D%272.4%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27710.0%27%20width%3D%2712%27%20height%3D%271.0%27%2F%3E%3Crect%20x%3D%2730%27%20y%3D%27713.4%27%20width%3D%2712%27%20height%3D%272.2%27%2F%3E%3Ccircle%20cx%3D%2776%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2785%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27103%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27112%27%20cy%3D%27492%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2785%27%20cy%3D%27501%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27103%27%20cy%3D%27501%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2776%27%20cy%3D%27510%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%2794%27%20cy%3D%27510%27%20r%3D%271.35%27%2F%3E%3Ccircle%20cx%3D%27112%27%20cy%3D%27510%27%20r%3D%271.35%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+
+/* 16-B. ✦（4光星）＆ 幾何学ライン装飾（見出し・KPI境界・セクション区切り線） */
+html[data-design="3"] #kpiSection .kpi-item-label::before {
+  content: none !important;
+  display: none !important;
+}
+
+html[data-design="3"] main section[id^="tab-"] :is(h2, h3)::before {
+  content: "✦";
+  display: inline-block;
+  margin-right: 6px;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.84em;
+  line-height: 1;
+  background-image: var(--d3-accent-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  vertical-align: baseline;
+}
+
+html[data-design="3"] main > section[id^="tab-"] > div.sec-divider-t::before {
+  content: "✦";
+  position: absolute;
+  left: 0;
+  top: -5.5px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--d3-geo-star);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* 16-C. メイン画面の脱ボックス化（セグメント外枠・比較年ボタン枠・インライン検索枠を撤廃） */
+html[data-design="3"] main :is(.seg-wrap, .seg-wrap-sm) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  gap: 4px !important;
+}
+
+html[data-design="3"] #ovYearBatchPills > button {
+  border-color: transparent !important;
+  border-radius: 9999px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+html[data-design="3"]:not(.dark) #ovYearBatchPills > button {
+  background-color: rgba(106, 77, 212, 0.08) !important;
+}
+html[data-design="3"].dark #ovYearBatchPills > button {
+  background-color: rgba(164, 167, 227, 0.11) !important;
+}
+html[data-design="3"] #ovYearBatchPills > button:is(.opacity-40, .opacity-45, .opacity-50) {
+  background-color: transparent !important;
+}
+html[data-design="3"] #ovYearBatchPills > button:hover {
+  background-color: var(--d3-bg-hover) !important;
+}
+
+html[data-design="3"] main :is(input[type="text"], input[type="search"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line-strong) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding-left: 4px !important;
+  padding-right: 6px !important;
+}
+html[data-design="3"] main :is(input[type="text"], input[type="search"]):focus {
+  border-bottom-color: var(--d3-geo-star) !important;
+  outline: none !important;
+}
+
+/* インライン操作ピル（同月時点・ソート・絞込ボタン）も太い枠線を消して軽やかなフラットティントへ */
+html[data-design="3"] main :is(.fair-cmp-btn-off, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn, #autoCalFsToolsBtn, #autoCalFullscreenBtn) {
+  background-color: var(--d3-bg-track) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-design="3"] main :is(.fair-cmp-btn-off, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn:not(:disabled), #autoCalFsToolsBtn, #autoCalFullscreenBtn):hover {
+  background-color: var(--d3-bg-hover) !important;
+  border-color: var(--d3-geo-line-strong) !important;
+}
+
+/* 16-D. モーダル ＆ フロート要素専用：rdev/liquid-glass-react 光学屈折・色収差リム・ポインタ追従グレア */
+
+/* ① フローティングタブドック（上部／下部 float）・サイドバードロワー・固定ヘッダー */
+html[data-design="3"][data-nav-layout^="float"] main > #mainTabNav,
+html[data-design="3"][data-nav-layout="sidebar"] #mainTabNav,
+html[data-design="3"][data-nav-layout="sidebar"] #navSidebarEdgeBtn,
+html[data-design="3"][data-sticky-header="on"] header.hero-gradient {
+  background-color: var(--d3-lg-float-bg) !important;
+  background-image:
+    radial-gradient(220px circle at var(--d3-lg-mx, 30%) var(--d3-lg-my, 15%), rgba(255, 255, 255, 0.50), transparent 70%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.46) 0%, rgba(218, 232, 251, 0.24) 52%, rgba(149, 128, 212, 0.20) 100%) !important;
+  backdrop-filter: blur(26px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  box-shadow: var(--d3-lg-rim-shadow) !important;
+  border-color: rgba(255, 255, 255, 0.48) !important;
+}
+html[data-design="3"].dark[data-nav-layout^="float"] main > #mainTabNav,
+html[data-design="3"].dark[data-nav-layout="sidebar"] #mainTabNav,
+html[data-design="3"].dark[data-nav-layout="sidebar"] #navSidebarEdgeBtn,
+html[data-design="3"].dark[data-sticky-header="on"] header.hero-gradient {
+  background-image:
+    radial-gradient(240px circle at var(--d3-lg-mx, 30%) var(--d3-lg-my, 15%), rgba(164, 167, 227, 0.24), transparent 72%),
+    linear-gradient(135deg, rgba(106, 77, 212, 0.24) 0%, rgba(12, 13, 69, 0.30) 52%, rgba(117, 203, 209, 0.16) 100%) !important;
+  border-color: rgba(218, 232, 251, 0.24) !important;
+}
+
+/* ② すべてのフローティングポップオーバー＆ドロップダウンメニュー */
+html[data-design="3"] :is(#uiDesignFuncPopover, #guidePopover, #yearFilterMenu, #evTypeFilterMenu, #logTagFilterMenu, #logTimeFilterMenu, #slSongsTypeFilterMenu, #slLogsTypeFilterMenu, #relTypeFilterMenu, #ytChannelFilterMenu, #ytKindFilterMenu, #calExpMonthPickerMenu, #calExpDisplayOptsMenu, .sl-suggest-dropdown) {
+  background-color: var(--d3-lg-popover-bg) !important;
+  background-image:
+    radial-gradient(240px circle at var(--d3-lg-mx, 26%) var(--d3-lg-my, 14%), rgba(255, 255, 255, 0.36), transparent 70%),
+    linear-gradient(140deg, rgba(255, 255, 255, 0.32) 0%, rgba(164, 167, 227, 0.12) 52%, rgba(117, 203, 209, 0.14) 100%) !important;
+  backdrop-filter: blur(28px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(205%) contrast(1.04) brightness(1.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--d3-lg-rim-shadow) !important;
+}
+html[data-design="3"].dark :is(#uiDesignFuncPopover, #guidePopover, #yearFilterMenu, #evTypeFilterMenu, #logTagFilterMenu, #logTimeFilterMenu, #slSongsTypeFilterMenu, #slLogsTypeFilterMenu, #relTypeFilterMenu, #ytChannelFilterMenu, #ytKindFilterMenu, #calExpMonthPickerMenu, #calExpDisplayOptsMenu, .sl-suggest-dropdown) {
+  background-image:
+    radial-gradient(240px circle at var(--d3-lg-mx, 26%) var(--d3-lg-my, 14%), rgba(164, 167, 227, 0.20), transparent 72%),
+    linear-gradient(140deg, rgba(106, 77, 212, 0.20) 0%, rgba(14, 17, 56, 0.24) 52%, rgba(117, 203, 209, 0.14) 100%) !important;
+  border-color: rgba(218, 232, 251, 0.24) !important;
+}
+
+/* ③ すべてのモーダル本体（#detailModal / #editModal / #quickSearchModal / #unusedThumbsModal / ライトボックスカード） */
+html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel),
+html[data-design="3"] #imageLightboxOverlay .lb-caption-card {
+  position: relative;
+  background-color: var(--d3-lg-modal-bg) !important;
+  background-image:
+    radial-gradient(380px circle at var(--d3-lg-mx, 24%) var(--d3-lg-my, 10%), rgba(255, 255, 255, 0.48), transparent 72%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.50) 0%, rgba(218, 232, 251, 0.26) 52%, rgba(164, 167, 227, 0.22) 100%) !important;
+  backdrop-filter: blur(32px) saturate(200%) contrast(1.04) brightness(1.02) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(200%) contrast(1.04) brightness(1.02) !important;
+  border: 1px solid rgba(255, 255, 255, 0.62) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--d3-lg-rim-shadow) !important;
+}
+html[data-design="3"].dark body > :is(#detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel),
+html[data-design="3"].dark #imageLightboxOverlay .lb-caption-card {
+  background-image:
+    radial-gradient(380px circle at var(--d3-lg-mx, 24%) var(--d3-lg-my, 10%), rgba(164, 167, 227, 0.20), transparent 72%),
+    linear-gradient(145deg, rgba(106, 77, 212, 0.22) 0%, rgba(6, 8, 42, 0.38) 52%, rgba(117, 203, 209, 0.16) 100%) !important;
+  border-color: rgba(218, 232, 251, 0.26) !important;
+}
+
+/* モーダル＆ポップオーバー内部の不透明白背景を透過させ、Liquid Glass の屈折感を全面に活かす */
+html[data-design="3"] :is(#detailModal, #editModal, #quickSearchModal, #unusedThumbsModal, #uiDesignFuncPopover, #guidePopover) :is(.bg-white, .bg-slate-50, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/60, .bg-purple-50\/70, .bg-purple-50\/90) {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+}
+html[data-design="3"].dark :is(#detailModal, #editModal, #quickSearchModal, #unusedThumbsModal, #uiDesignFuncPopover, #guidePopover) :is(.bg-white, .bg-slate-50, .bg-slate-50\/80, .bg-purple-50, .bg-purple-50\/60, .bg-purple-50\/70, .bg-purple-50\/90) {
+  background-color: rgba(18, 22, 68, 0.28) !important;
+}
+
+/* Chromium系など SVG backdrop-filter 対応ブラウザでは rdev/liquid-glass-react 方式の RGB色収差＋レンズ屈折フィルタを適用 */
+@supports (backdrop-filter: url(#d3LiquidGlassRefract)) {
+  html[data-design="3"][data-nav-layout^="float"] main > #mainTabNav,
+  html[data-design="3"][data-nav-layout="sidebar"] #navSidebarEdgeBtn,
+  html[data-design="3"] :is(#uiDesignFuncPopover, #guidePopover, #yearFilterMenu, #evTypeFilterMenu, #logTagFilterMenu, #logTimeFilterMenu, #slSongsTypeFilterMenu, #slLogsTypeFilterMenu, #relTypeFilterMenu, #ytChannelFilterMenu, #ytKindFilterMenu, #calExpMonthPickerMenu, #calExpDisplayOptsMenu) {
+    backdrop-filter: url(#d3LiquidGlassRefract) blur(22px) saturate(210%) contrast(1.05) brightness(1.03) !important;
+  }
+  html[data-design="3"] body > :is(#detailModal > div, #editModal > div, #quickSearchModal .qs-modal-panel, #unusedThumbsModal .unused-thumbs-panel),
+  html[data-design="3"] #imageLightboxOverlay .lb-caption-card {
+    backdrop-filter: url(#d3LiquidGlassModalLens) blur(28px) saturate(200%) contrast(1.04) brightness(1.02) !important;
+  }
+}
+html[data-design="3"] :is(.d4-sparkle-swatch, .ov-year-pill > span:first-child:empty, #ovYearBatchPills > button > span:first-child:empty) {
+  display: inline-block;
+  width: 8.5px !important;
+  height: 8.5px !important;
+  min-width: 8.5px !important;
+  min-height: 8.5px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%) !important;
+  transform: scale(1.18);
+  flex-shrink: 0;
+}
+
+/* =========================================================================
+   17. デザイン3 v316：配信ギャラリー・シリーズ・グループ等の残存カード枠完全除去 ＆
+       iPad カレンダー全画面サーフェス保護
+   ========================================================================= */
+html[data-design="3"] :is(.mv-gallery-card, .mv-gallery-card.bg-white, #streamLogGalleryViewWrap .mv-gallery-card),
+html[data-design="3"].dark :is(.mv-gallery-card, .mv-gallery-card.bg-white, #streamLogGalleryViewWrap .mv-gallery-card),
+html[data-design="3"] :is(.mv-gallery-card > div:last-child, #streamLogGalleryViewWrap .mv-gallery-card > div:last-child),
+html[data-design="3"].dark :is(.mv-gallery-card > div:last-child, #streamLogGalleryViewWrap .mv-gallery-card > div:last-child) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html[data-design="3"] :is(#streamSeriesGrid > button, #setlistCardsGrid > div),
+html[data-design="3"].dark :is(#streamSeriesGrid > button, #setlistCardsGrid > div) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+html[data-design="3"] :is(#streamSeriesGrid > button:hover, #setlistCardsGrid > div:is([onclick], .cursor-pointer):hover),
+html[data-design="3"].dark :is(#streamSeriesGrid > button:hover, #setlistCardsGrid > div:is([onclick], .cursor-pointer):hover) {
+  background-color: var(--d3-bg-hover) !important;
+}
+
+html[data-design="3"] main select,
+html[data-design="3"].dark main select {
+  background-color: var(--d3-bg-track) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-design="3"] main select:hover,
+html[data-design="3"].dark main select:hover {
+  background-color: var(--d3-bg-hover) !important;
+}
+
+html[data-design="3"]:not(.dark) #tab-calendar.cal-fullscreen-active {
+  background-color: #e4ecf9 !important;
+  background-image: linear-gradient(135deg, #dae8fb 0%, #e2e5f8 50%, #ebe5f7 100%) !important;
+}
+html[data-design="3"].dark #tab-calendar.cal-fullscreen-active {
+  background-color: #010326 !important;
+  background-image: linear-gradient(160deg, #000229 0%, #060838 48%, #0c0d45 100%) !important;
+}
+
+/* =========================================================================
+   18. デザイン3 v321：グラフィカル・ゴシック／グロテスク文字組み ＆ KPI Cormorant セリフ対比
+   ========================================================================= */
+
+/* 18-A. セクション・グラフ見出し・モーダル見出し：シャープなゴシック／グロテスク体（Space Grotesk × Zen Kaku Gothic New） */
+html[data-design="3"] :is(main h2, main h3) {
+  font-family: var(--d3-gothic-title-font) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  color: var(--d3-text-primary) !important;
+}
+html[data-design="3"] :is(#detailModalTitle, #editModal h3, #unusedThumbsModal h3, #wrappedModalPanel h3) {
+  font-family: var(--d3-gothic-title-font) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.015em !important;
+}
+
+/* 18-B. ナビゲーションタブ・セグメント切替・ヘッダー操作ピル・フィルタボタン */
+html[data-design="3"] :is(.nav-tab-off, .seg-btn-off, .seg-sm-off, .hdr-ctrl-btn, .ui-df-trigger-btn, #kpiToggleBtn, .d2-sidebar-kpi-btn, .d2-sidebar-settings-btn) {
+  font-family: var(--d3-display-font) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+}
+html[data-design="3"] :is(.nav-tab-on, .seg-btn-on, .seg-sm-on) {
+  font-family: var(--d3-display-font) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.025em;
+}
+html[data-design="3"] main :is(.fair-cmp-btn-off, .fair-cmp-btn-on, button[id^="sortBtn-"], #mvGalSortBtn, #evTypeFilterBtn, #logTagFilterBtn, #logTimeFilterBtn, #slSongsTypeFilterBtn, #slLogsTypeFilterBtn, #relTypeFilterBtn, #ytChannelFilterBtn, #ytKindFilterBtn, #stRankLinkMergeBtn, #stResetDefaultBtn, #autoCalFsToolsBtn, #autoCalFullscreenBtn, #ovYearBatchPills > button) {
+  font-family: var(--d3-display-font) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+}
+
+/* 18-C. 数値データ・集計サマリー・等幅フォント（.font-mono）：Space Grotesk ジオメトリック等幅数字 */
+html[data-design="3"] :is(.font-mono, .chart-sum-badge, .ov-line-stat-chip, #heatmapContainer .hm-val-cell, .cal-day-num) {
+  font-family: var(--d3-num-font) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.015em;
+  font-variant-numeric: lining-nums tabular-nums !important;
+  font-feature-settings: "lnum" 1, "tnum" 1 !important;
+}
+
+/* 18-D. テーブル列見出し・ギャラリーカード＆ランキングタイトル */
+html[data-design="3"] :is(.sec-table-wrap thead th, .detail-modal-table thead th, #heatmapContainer th) {
+  font-family: var(--d3-gothic-title-font) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+}
+html[data-design="3"] :is(.mv-gallery-card .log-title-clamp, #streamTopDurationWrap .font-bold, #topSungTableWrap .font-bold, #musicCollabRankingWrap .font-bold) {
+  font-family: var(--d3-display-font) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
 }

@@ -2030,3 +2030,35 @@ html[data-design="2"].dark :is(.mv-gallery-card, .mv-gallery-card > div:last-chi
 html[data-design="2"] #tab-calendar.cal-fullscreen-active {
   background-color: var(--d2-bg-canvas) !important;
 }
+
+/* 16. デザイン2 v324：月別推移「比較年」ピル（#ovYearBatchPills）のカラフル枠・背景塗りを廃止し、モノクロカプセルへ統一 */
+html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill) {
+  border-radius: 9999px !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  background-color: var(--d2-bg-muted) !important;
+  border: 1px solid var(--d2-line-mid) !important;
+  color: var(--d2-text-primary) !important;
+  font-weight: 600 !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill):is(.opacity-40, .opacity-45, .opacity-50, .grayscale, .text-slate-400) {
+  background-color: transparent !important;
+  border-color: var(--d2-line) !important;
+  color: var(--d2-text-muted) !important;
+  font-weight: 500 !important;
+}
+html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill):hover {
+  background-color: var(--d2-bg-hover) !important;
+  border-color: var(--d2-sub-black) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] :is(#ovYearBatchPills > button, .ov-year-pill) > span:first-child:empty {
+  width: 6.5px !important;
+  height: 6.5px !important;
+  min-width: 6.5px !important;
+  min-height: 6.5px !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  box-shadow: none !important;
+}
