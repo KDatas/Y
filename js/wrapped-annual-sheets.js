@@ -14378,7 +14378,13 @@
       try {
         if (typeof window.__syncDesign2InlineColors === 'function') window.__syncDesign2InlineColors();
         if (typeof window.__syncWebRankingAndHeatmapDesign === 'function') window.__syncWebRankingAndHeatmapDesign({ skipInlineSync: true });
+        resizeAllActiveChartInstances();
         syncChartJsAxesForDesignMode({ onlyVisible: true });
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            try { resizeAllActiveChartInstances(); } catch (e) {}
+          });
+        }
       } catch (e) {}
     };
 

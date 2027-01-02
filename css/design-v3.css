@@ -1326,8 +1326,9 @@ html[data-design="3"] .cal-hol-label {
   letter-spacing: 0.03em !important;
 }
 
+/* 左端の種別カラーラインが「(」のように丸く湾曲しないよう左上・左下角丸を 0px に固定し、シャープな垂直直線で着色 (v332) */
 html[data-design="3"] .cal-item-chip:not(.cal-item-excluded) {
-  border-radius: 6px !important;
+  border-radius: 0 5px 5px 0 !important;
   border-top: none !important;
   border-right: none !important;
   border-bottom: none !important;
@@ -1359,7 +1360,7 @@ html[data-design="3"] .cal-item-chip:not(.cal-item-excluded) :is(div, span, p):n
 }
 
 html[data-design="3"] .cal-item-chip-compact:not(.cal-item-excluded) {
-  border-radius: 5px !important;
+  border-radius: 0 4px 4px 0 !important;
   border-top: none !important;
   border-right: none !important;
   border-bottom: none !important;
@@ -1384,6 +1385,65 @@ html[data-design="3"] .cal-item-chip-compact:not(.cal-item-excluded):hover {
 html[data-design="3"] .cal-item-chip-compact:not(.cal-item-excluded) :is(span, div):not(.d3-cal-outline-badge):not(.cal-compact-badge):not(.d3-cal-time-meta) {
   font-family: var(--d3-display-font) !important;
   font-weight: 500 !important;
+}
+
+/* 回数除外項目（.cal-item-excluded）：白グレーベタ塗り＆斜線ストライプを廃止し、カレンダーに溶け込む控えめなフロストグラス＋直線左ラインへ統一 (v332) */
+html[data-design="3"]:not(.dark) :is(.cal-item-chip, .cal-item-chip-compact).cal-item-excluded {
+  background-color: var(--d3-excl-bg, rgba(255, 255, 255, 0.20)) !important;
+  background-image: none !important;
+  border-top: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  border-left-width: 2.5px !important;
+  border-left-style: solid !important;
+  border-left-color: var(--d3-excl-bar, rgba(80, 90, 136, 0.34)) !important;
+  color: var(--d3-text-muted) !important;
+  box-shadow: none !important;
+  opacity: 0.80;
+  transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
+}
+html[data-design="3"].dark :is(.cal-item-chip, .cal-item-chip-compact).cal-item-excluded {
+  background-color: var(--d3-excl-bg, rgba(164, 167, 227, 0.055)) !important;
+  background-image: none !important;
+  border-top: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  border-left-width: 2.5px !important;
+  border-left-style: solid !important;
+  border-left-color: var(--d3-excl-bar, rgba(164, 167, 227, 0.30)) !important;
+  color: var(--d3-text-muted) !important;
+  box-shadow: none !important;
+  opacity: 0.78;
+  transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
+}
+html[data-design="3"] .cal-item-chip.cal-item-excluded {
+  border-radius: 0 5px 5px 0 !important;
+  padding: 4px 6.5px !important;
+  font-family: var(--d3-display-font) !important;
+  font-weight: 500 !important;
+  font-size: 10.75px !important;
+  line-height: 1.36 !important;
+}
+html[data-design="3"] .cal-item-chip-compact.cal-item-excluded {
+  border-radius: 0 4px 4px 0 !important;
+  padding: 2px 5px !important;
+  font-family: var(--d3-display-font) !important;
+  font-weight: 500 !important;
+}
+html[data-design="3"]:not(.dark) :is(.cal-item-chip, .cal-item-chip-compact).cal-item-excluded:hover {
+  background-color: var(--d3-excl-bg-hover, rgba(255, 255, 255, 0.34)) !important;
+  opacity: 0.96;
+  filter: none !important;
+}
+html[data-design="3"].dark :is(.cal-item-chip, .cal-item-chip-compact).cal-item-excluded:hover {
+  background-color: var(--d3-excl-bg-hover, rgba(164, 167, 227, 0.11)) !important;
+  opacity: 0.96;
+  filter: none !important;
+}
+html[data-design="3"] :is(.cal-item-chip, .cal-item-chip-compact).cal-item-excluded :is(div, span, p):not(.d3-cal-outline-badge):not(.cal-compact-badge):not(.d3-cal-time-meta) {
+  font-family: var(--d3-display-font) !important;
+  font-weight: 500 !important;
+  color: var(--d3-text-muted) !important;
 }
 
 /* サムネなし／コンパクトチップ内の配信時刻も Space Grotesk 等幅数字に統一 */
@@ -1422,7 +1482,7 @@ html[data-design="3"] .cal-item-chip-compact .cal-compact-badge {
 }
 
 /* サムネイル表示時（案2：フルブリード全面サムネイル）：ライト／ダーク両モードで全文字を純白（#ffffff）に統一 */
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) {
+html[data-design="3"] .cal-item-chip-thumb {
   position: relative !important;
   isolation: isolate;
   display: flex !important;
@@ -1442,21 +1502,21 @@ html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) {
   font-family: var(--d3-display-font) !important;
   color: #ffffff !important;
 }
-html[data-design="3"].dark .cal-item-chip-thumb:not(.cal-item-excluded) {
+html[data-design="3"].dark .cal-item-chip-thumb {
   box-shadow: 0 8px 20px -8px rgba(0, 1, 14, 0.72) !important;
 }
-html[data-design="3"] .cal-item-chip-thumb.d3-thumb-flat-children:not(.cal-item-excluded) {
+html[data-design="3"] .cal-item-chip-thumb.d3-thumb-flat-children {
   flex-direction: row !important;
   flex-wrap: wrap !important;
   align-content: space-between !important;
   align-items: center !important;
   column-gap: 4px !important;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded):hover {
+html[data-design="3"] .cal-item-chip-thumb:hover {
   filter: none !important;
   transform: translateY(-1px);
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .cal-thumb-box {
+html[data-design="3"] .cal-item-chip-thumb .cal-thumb-box {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
@@ -1467,15 +1527,15 @@ html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .cal-thumb-bo
   z-index: 0 !important;
   background-color: #0d1024 !important;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .cal-thumb-box img {
+html[data-design="3"] .cal-item-chip-thumb .cal-thumb-box img {
   border-radius: 0 !important;
   transition: transform 260ms var(--d3-ease-glide);
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded):hover .cal-thumb-box img {
+html[data-design="3"] .cal-item-chip-thumb:hover .cal-thumb-box img {
   transform: scale(1.04);
 }
 /* 上部ビネット（左上バッジ＆白文字視認性）＋ 下部ダークスクリム（明るいサムネでも白文字がくっきり読める滑らかな暗幕） */
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .cal-thumb-box::after {
+html[data-design="3"] .cal-item-chip-thumb .cal-thumb-box::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1490,11 +1550,11 @@ html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .cal-thumb-bo
     rgba(6, 8, 22, 0.94) 100%
   );
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) > :not(.cal-thumb-box) {
+html[data-design="3"] .cal-item-chip-thumb > :not(.cal-thumb-box) {
   position: relative;
   z-index: 2;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-thumb-inner-col {
+html[data-design="3"] .cal-item-chip-thumb .d3-thumb-inner-col {
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
@@ -1504,7 +1564,7 @@ html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-thumb-inn
   margin: 0 !important;
   padding: 0 !important;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-thumb-top-row {
+html[data-design="3"] .cal-item-chip-thumb .d3-thumb-top-row {
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
@@ -1518,19 +1578,19 @@ html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-thumb-top
 }
 
 /* ライトモード時の Tailwind .text-slate-800 等をすべて上書きし、サムネ上の全テキストを純白 #ffffff に強制固定 */
-html[data-design="3"]:not(.dark) .cal-item-chip-thumb:not(.cal-item-excluded) :is(div, span, p, strong, small, b, em),
-html[data-design="3"].dark .cal-item-chip-thumb:not(.cal-item-excluded) :is(div, span, p, strong, small, b, em) {
+html[data-design="3"]:not(.dark) .cal-item-chip-thumb :is(div, span, p, strong, small, b, em),
+html[data-design="3"].dark .cal-item-chip-thumb :is(div, span, p, strong, small, b, em) {
   color: #ffffff !important;
 }
 
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-cal-outline-badge {
+html[data-design="3"] .cal-item-chip-thumb .d3-cal-outline-badge {
   color: #ffffff !important;
   backdrop-filter: blur(8px) saturate(140%);
   -webkit-backdrop-filter: blur(8px) saturate(140%);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38) !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55) !important;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-thumb-time-chip {
+html[data-design="3"] .cal-item-chip-thumb .d3-thumb-time-chip {
   display: inline-flex !important;
   align-items: center !important;
   flex-shrink: 0 !important;
@@ -1549,7 +1609,7 @@ html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-thumb-tim
   font-feature-settings: "lnum" 1, "tnum" 1 !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88) !important;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) :is(div, span, p):not(.d3-cal-outline-badge):not(.cal-compact-badge):not(.d3-thumb-time-chip):not(.d3-thumb-top-row):not(.d3-thumb-inner-col):not(.cal-thumb-box) {
+html[data-design="3"] .cal-item-chip-thumb :is(div, span, p):not(.d3-cal-outline-badge):not(.cal-compact-badge):not(.d3-thumb-time-chip):not(.d3-thumb-top-row):not(.d3-thumb-inner-col):not(.cal-thumb-box) {
   font-family: var(--d3-display-font) !important;
   font-weight: 600 !important;
   font-size: 10.5px !important;
@@ -1558,17 +1618,28 @@ html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) :is(div, span
   color: #ffffff !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 2px 9px rgba(0, 0, 0, 0.78) !important;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) .d3-thumb-top-row > :not(.d3-cal-outline-badge):not(.d3-thumb-time-chip) {
+html[data-design="3"] .cal-item-chip-thumb .d3-thumb-top-row > :not(.d3-cal-outline-badge):not(.d3-thumb-time-chip) {
   font-size: 9.5px !important;
   font-weight: 500 !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
-html[data-design="3"] .cal-item-chip-thumb:not(.cal-item-excluded) :is(.cal-title-ellipsis, .cal-collab-sub, .cal-setlist-sub) {
+html[data-design="3"] .cal-item-chip-thumb :is(.cal-title-ellipsis, .cal-collab-sub, .cal-setlist-sub) {
   width: 100%;
   margin-top: 0 !important;
   color: #ffffff !important;
+}
+html[data-design="3"] .cal-item-chip-thumb.cal-item-excluded {
+  background-image: none !important;
+  border: none !important;
+  opacity: 0.76;
+}
+html[data-design="3"] .cal-item-chip-thumb.cal-item-excluded:hover {
+  opacity: 0.94;
+}
+html[data-design="3"] .cal-item-chip-thumb.cal-item-excluded .cal-thumb-box img {
+  filter: saturate(0.72);
 }
 
 html[data-design="3"] .fair-cmp-btn-off {

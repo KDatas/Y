@@ -3922,6 +3922,9 @@ function clearAllSetlistTypeOptions() {
     el.style.removeProperty('--d3-chip-bg');
     el.style.removeProperty('--d3-chip-bg-hover');
     el.style.removeProperty('--d3-chip-bar');
+    el.style.removeProperty('--d3-excl-bg');
+    el.style.removeProperty('--d3-excl-bg-hover');
+    el.style.removeProperty('--d3-excl-bar');
     el.__v282CalOrig = null;
   }
 
@@ -4392,10 +4395,12 @@ function clearAllSetlistTypeOptions() {
     roots.forEach(calRoot => {
       const chips = calRoot.querySelectorAll('.cal-item-chip, .cal-item-chip-thumb, .cal-item-chip-compact');
       chips.forEach(chip => {
-        if (!chip || chip.classList.contains('cal-item-excluded')) return;
+        if (!chip) return;
+        const isExcluded = chip.classList.contains('cal-item-excluded');
         const badgeEl = findCalendarChipBadgeSpan(chip);
 
-        if (!isD2 && !isD3 && !isD4) {
+        // デザイン1・2・4では回数除外チップの既存スタイルを維持し、デザイン3からの切替時のみクリーン復元 (v332)
+        if (!isD2 && !isD3 && !isD4 || (isExcluded && !isD3)) {
           clearDesign3ThumbLayoutClasses(chip);
           restoreElemOrigInlineProps(chip);
           chip.style.removeProperty('--d4-chip-bg');
@@ -4433,6 +4438,47 @@ function clearAllSetlistTypeOptions() {
 
           const d3Spec = resolveDesign3CalGlassSpec(badgeLabel, origLeftCol || origBadgeBg || origBadgeCol, dark);
           const isThumbCard = chip.classList.contains('cal-item-chip-thumb') && Boolean(chip.querySelector('.cal-thumb-box'));
+
+          if (isExcluded && !isThumbCard) {
+            clearDesign3ThumbLayoutClasses(chip);
+            chip.style.removeProperty('--d3-chip-bg');
+            chip.style.removeProperty('--d3-chip-bg-hover');
+            chip.style.removeProperty('--d3-chip-bar');
+            const barRgba = parseCssColorToRgba(d3Spec.bar) || [136, 146, 174, 1];
+            const exclBar = `rgba(${barRgba[0]}, ${barRgba[1]}, ${barRgba[2]}, ${dark ? 0.42 : 0.45})`;
+            const exclBg = dark
+              ? `rgba(${barRgba[0]}, ${barRgba[1]}, ${barRgba[2]}, 0.055)`
+              : 'rgba(255, 255, 255, 0.22)';
+            const exclHover = dark
+              ? `rgba(${barRgba[0]}, ${barRgba[1]}, ${barRgba[2]}, 0.11)`
+              : 'rgba(255, 255, 255, 0.36)';
+            chip.style.setProperty('--d3-excl-bar', exclBar);
+            chip.style.setProperty('--d3-excl-bg', exclBg);
+            chip.style.setProperty('--d3-excl-bg-hover', exclHover);
+            chip.style.backgroundColor = exclBg;
+            chip.style.borderLeftColor = exclBar;
+            chip.style.color = dark ? '#8C96C7' : '#505A88';
+
+            if (badgeEl) {
+              badgeEl.classList.remove('d2-cal-unified-badge', 'd4-cal-pastel-badge');
+              badgeEl.classList.add('d3-cal-outline-badge');
+              badgeEl.style.backgroundColor = `rgba(${barRgba[0]}, ${barRgba[1]}, ${barRgba[2]}, ${dark ? 0.13 : 0.095})`;
+              badgeEl.style.borderColor = `rgba(${barRgba[0]}, ${barRgba[1]}, ${barRgba[2]}, ${dark ? 0.38 : 0.34})`;
+              badgeEl.style.color = d3Spec.badgeFg;
+            }
+
+            chip.querySelectorAll('span, div').forEach(node => {
+              if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
+              const tx = String(node.textContent || '').trim();
+              const isLeaf = !node.children || node.children.length === 0;
+              const isTimeMeta = isLeaf && /^\d{1,2}:\d{2}$/.test(tx);
+              saveElemOrigInlineProps(node, ['color']);
+              node.setAttribute('data-d2-cal-ink', '1');
+              if (isTimeMeta) node.classList.add('d3-cal-time-meta');
+              node.style.color = dark ? '#8C96C7' : '#505A88';
+            });
+            return;
+          }
 
           if (isThumbCard) {
             // 案2：フルブリード全面サムネイル表示
@@ -6190,11 +6236,23 @@ function clearAllSetlistTypeOptions() {
     if (!ch || !ch.config) return false;
     const rawCfg = ch.config._config || ch.config;
     const cvId = (ch.canvas && ch.canvas.id) || '';
+    const cTp = String((ch.config && ch.config.type) || (rawCfg && rawCfg.type) || '').toLowerCase();
+    const dss = (ch.data && Array.isArray(ch.data.datasets)) ? ch.data.datasets : [];
+    const isDoughnutOrPie = cTp === 'doughnut' || cTp === 'pie';
+    const isBarChart = !isDoughnutOrPie && cTp !== 'radar' && (cTp === 'bar' || dss.some(d => d && d.type === 'bar'));
+
     if (isPlainJsObject(rawCfg)) {
       applyUnifiedTasteToPlainConfig(rawCfg, cvId);
     }
     if (rawCfg && isPlainJsObject(rawCfg.options)) {
-      ensureBarChartHeadroomPadding(rawCfg.options, Boolean(rawCfg.options.indexAxis === 'y'));
+      if (isBarChart) {
+        ensureBarChartHeadroomPadding(rawCfg.options, Boolean(rawCfg.options.indexAxis === 'y'));
+      } else if (isDoughnutOrPie && isPlainJsObject(rawCfg.options.layout) && isPlainJsObject(rawCfg.options.layout.padding)) {
+        // 円・ドーナツグラフに棒グラフ用の上部余白（24px）が混入して中心文字が下寄りにずれるのを完全防止 (v332)
+        if (rawCfg.options.layout.padding.top === MIN_VERT_BAR_TOP_PAD_PX) {
+          rawCfg.options.layout.padding.top = 0;
+        }
+      }
     }
     const changed = syncLiveChartInstanceColorsAndLegendForDesign(ch, cvId);
     if (!skipUpdate && typeof ch.update === 'function') {
@@ -6220,10 +6278,31 @@ function clearAllSetlistTypeOptions() {
     });
   };
 
+  function resolveDoughnutTrueHoleCenter(chart) {
+    if (!chart) return null;
+    if (typeof chart.getDatasetMeta === 'function' && chart.data && Array.isArray(chart.data.datasets)) {
+      for (let i = 0; i < chart.data.datasets.length; i++) {
+        const meta = chart.getDatasetMeta(i);
+        if (meta && Array.isArray(meta.data) && meta.data.length > 0) {
+          const arc = meta.data.find(a => a && Number.isFinite(a.x) && Number.isFinite(a.y)) || meta.data[0];
+          if (arc && Number.isFinite(arc.x) && Number.isFinite(arc.y)) {
+            return { x: arc.x, y: arc.y };
+          }
+        }
+      }
+    }
+    const ca = chart.chartArea;
+    if (ca && Number.isFinite(ca.left) && Number.isFinite(ca.right) && Number.isFinite(ca.top) && Number.isFinite(ca.bottom)) {
+      return { x: (ca.left + ca.right) / 2, y: (ca.top + ca.bottom) / 2 };
+    }
+    return null;
+  }
+
   function wrapDoughnutCenterPluginForDesign4(pluginObj) {
     if (!pluginObj || typeof pluginObj !== 'object' || pluginObj.__v272D4CenterHooked) return;
     if (pluginObj.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id) return;
     const pid = String(pluginObj.id || '').toLowerCase();
+    if (/^(?:legend|title|subtitle|tooltip|filler|decimation|colors|yukimi)/i.test(pid)) return;
     const looksLikeCenterPlugin = /center|doughnut|total/.test(pid) ||
       (!pid && (typeof pluginObj.beforeDraw === 'function' || typeof pluginObj.afterDraw === 'function' || typeof pluginObj.afterDatasetsDraw === 'function'));
     if (!looksLikeCenterPlugin) return;
@@ -6234,52 +6313,125 @@ function clearAllSetlistTypeOptions() {
       const origHook = pluginObj[hookName];
       pluginObj[hookName] = function (chart) {
         const cTp = String((chart && chart.config && chart.config.type) || '').toLowerCase();
-        const dmNow = getCurrentChartDesignMode();
-        if ((dmNow !== '4' && dmNow !== '3' && dmNow !== '2') || (cTp !== 'doughnut' && cTp !== 'pie') || !chart || !chart.ctx) {
+        if ((cTp !== 'doughnut' && cTp !== 'pie') || !chart || !chart.ctx) {
           return origHook.apply(this, arguments);
         }
+        const dmNow = getCurrentChartDesignMode();
         const ctx = chart.ctx;
         const dk = typeof isDarkMode === 'function' && isDarkMode();
         const origFillText = ctx.fillText;
+        const drawCalls = [];
+
         ctx.fillText = function (txt, px, py, maxW) {
+          let fontToUse = String(ctx.font || '');
+          let fillToUse = ctx.fillStyle;
+          let pxNum = 13;
           try {
-            const fStr = String(ctx.font || '');
-            const mPx = fStr.match(/(\d+(?:\.\d+)?)px/);
-            const pxNum = mPx ? Number(mPx[1]) : 13;
+            const mPx = fontToUse.match(/(\d+(?:\.\d+)?)px/);
+            pxNum = mPx ? Number(mPx[1]) : 13;
             const isMainTotal = pxNum >= 14.2 || /\d/.test(String(txt || ''));
             if (dmNow === '2') {
               if (isMainTotal && pxNum >= 13.5) {
-                ctx.font = `600 ${pxNum}px "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#f3f4f6' : '#17181c';
+                fontToUse = `600 ${pxNum}px "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", sans-serif`;
+                fillToUse = dk ? '#f3f4f6' : '#17181c';
               } else {
-                ctx.font = `500 ${pxNum}px "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#8a909e' : '#7c828e';
+                fontToUse = `500 ${pxNum}px "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", sans-serif`;
+                fillToUse = dk ? '#8a909e' : '#7c828e';
               }
             } else if (dmNow === '3') {
               if (isMainTotal) {
-                ctx.font = `700 ${pxNum}px "Montserrat", "Space Grotesk", "Plus Jakarta Sans", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#f2f6fc' : '#0b0d2e';
+                fontToUse = `700 ${pxNum}px "Space Grotesk", "Plus Jakarta Sans", "Noto Sans JP", "Zen Kaku Gothic New", sans-serif`;
+                fillToUse = dk ? '#f2f6fc' : '#0b0d2e';
               } else {
-                ctx.font = `600 ${pxNum}px "Plus Jakarta Sans", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif`;
-                ctx.fillStyle = dk ? '#8c96c7' : '#505a88';
+                fontToUse = `500 ${pxNum}px "Plus Jakarta Sans", "Noto Sans JP", "Zen Kaku Gothic New", sans-serif`;
+                fillToUse = dk ? '#8c96c7' : '#505a88';
               }
-            } else if (isMainTotal && pxNum >= 13.5) {
-              ctx.font = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
-              ctx.fillStyle = dk ? '#f7edf2' : '#4a3b42';
-            } else {
-              ctx.font = `600 ${pxNum}px "Zen Maru Gothic", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
-              ctx.fillStyle = dk ? '#d9c8d2' : '#7d6873';
+            } else if (dmNow === '4') {
+              if (isMainTotal && pxNum >= 13.5) {
+                fontToUse = `800 ${pxNum}px "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans JP", sans-serif`;
+                fillToUse = dk ? '#f7edf2' : '#4a3b42';
+              } else {
+                fontToUse = `600 ${pxNum}px "Zen Maru Gothic", "Plus Jakarta Sans", "Noto Sans JP", sans-serif`;
+                fillToUse = dk ? '#d9c8d2' : '#7d6873';
+              }
             }
           } catch (e) {}
-          return maxW !== undefined
-            ? origFillText.call(this, txt, px, py, maxW)
-            : origFillText.call(this, txt, px, py);
+
+          drawCalls.push({
+            txt: String(txt == null ? '' : txt),
+            px,
+            py,
+            maxW,
+            pxNum,
+            font: fontToUse,
+            fillStyle: fillToUse,
+            textAlign: ctx.textAlign,
+            textBaseline: ctx.textBaseline
+          });
         };
+
+        let hookRes;
         try {
-          return origHook.apply(this, arguments);
+          hookRes = origHook.apply(this, arguments);
         } finally {
           ctx.fillText = origFillText;
         }
+
+        if (!drawCalls.length) return hookRes;
+
+        // 左サイドバー固定でのタブ切替時や2行見出し折り返し時も、実ドーナツArcElementの幾何学中心(holeCenter.x, holeCenter.y)へ上下左右ピタリと揃える (v332)
+        const holeCenter = resolveDoughnutTrueHoleCenter(chart);
+        ctx.save();
+        try {
+          if (holeCenter && drawCalls.length <= 3) {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            const metricsList = drawCalls.map(item => {
+              ctx.font = item.font;
+              const tm = typeof ctx.measureText === 'function' ? ctx.measureText(item.txt) : null;
+              const asc = (tm && Number.isFinite(tm.actualBoundingBoxAscent) && tm.actualBoundingBoxAscent > 0)
+                ? tm.actualBoundingBoxAscent
+                : item.pxNum * 0.78;
+              const desc = (tm && Number.isFinite(tm.actualBoundingBoxDescent) && tm.actualBoundingBoxDescent >= 0)
+                ? tm.actualBoundingBoxDescent
+                : item.pxNum * 0.14;
+              return { ...item, asc, desc, boxH: asc + desc };
+            });
+
+            if (metricsList.length === 1) {
+              const m0 = metricsList[0];
+              ctx.font = m0.font;
+              ctx.fillStyle = m0.fillStyle;
+              const base0 = holeCenter.y + (m0.asc - m0.desc) / 2;
+              if (m0.maxW !== undefined) origFillText.call(ctx, m0.txt, holeCenter.x, base0, m0.maxW);
+              else origFillText.call(ctx, m0.txt, holeCenter.x, base0);
+            } else {
+              const lineGap = 3.5;
+              const totalVisualH = metricsList.reduce((sum, m) => sum + m.boxH, 0) + lineGap * (metricsList.length - 1);
+              let cursorTop = holeCenter.y - totalVisualH / 2;
+              metricsList.forEach(m => {
+                ctx.font = m.font;
+                ctx.fillStyle = m.fillStyle;
+                const baselineY = cursorTop + m.asc;
+                if (m.maxW !== undefined) origFillText.call(ctx, m.txt, holeCenter.x, baselineY, m.maxW);
+                else origFillText.call(ctx, m.txt, holeCenter.x, baselineY);
+                cursorTop += m.boxH + lineGap;
+              });
+            }
+          } else {
+            drawCalls.forEach(c => {
+              ctx.font = c.font;
+              ctx.fillStyle = c.fillStyle;
+              ctx.textAlign = c.textAlign;
+              ctx.textBaseline = c.textBaseline;
+              if (c.maxW !== undefined) origFillText.call(ctx, c.txt, c.px, c.py, c.maxW);
+              else origFillText.call(ctx, c.txt, c.px, c.py);
+            });
+          }
+        } finally {
+          ctx.restore();
+        }
+        return hookRes;
       };
     });
   }
