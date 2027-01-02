@@ -6483,8 +6483,7 @@ function clearAllSetlistTypeOptions() {
 // =========================================================================
 (function bindEventTabCompactGalleryModule() {
   const EVENT_TYPE_OPTIONS_ORDER = [
-    'ライブ', 'ワンマン', 'ツアー', '対バン', 'LIVE (Guest)', 'フェス',
-    'リリイベ', 'ファンミ', '特典会', 'オンラインライブ', 'オンライン', 'その他'
+    'Live', 'Online Live', 'リリイベ', 'ファンミ', '特典会', 'その他'
   ];
   const DOW_SHORT_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -7259,10 +7258,16 @@ function clearAllSetlistTypeOptions() {
   let _syncingEditCustomPills = false;
   const _editOptUiStateByScope = new Map(); // scopeKey -> { addOpen, delMode, lastDeletedVal, lastDeletedUsedCnt }
 
+  function isDomNodeVisiblyRendered(node) {
+    if (!node || !node.isConnected) return false;
+    if (node.closest && node.closest('.hidden, [hidden]')) return false;
+    return true;
+  }
+
   function detectActiveEditModalEntryKind(editModalEl) {
     if (!editModalEl) return 'general';
-    // 1) 「Event (2027/02/23) を編集中」「Full (...) を編集中」などの編集中ステータス表記から判定
-    const statusNodes = Array.from(editModalEl.querySelectorAll('span, div, p')).filter(n => n.children.length === 0);
+    // 1) 「Event (2027/02/23) を編集中」「Full (...) を編集中」などの表示中ステータス表記から判定
+    const statusNodes = Array.from(editModalEl.querySelectorAll('span, div, p')).filter(n => n.children.length === 0 && isDomNodeVisiblyRendered(n));
     for (let i = 0; i < statusNodes.length; i++) {
       const tx = String(statusNodes[i].textContent || '').trim();
       const m = tx.match(/\b(Stream|Streaming|Full|Short|Setlist|Event|Release|YouTube|Youtube|Record|Notice)\b.*を編集中/i);
@@ -7303,8 +7308,8 @@ function clearAllSetlistTypeOptions() {
 
     // 3) 新規登録タブバー（#createKindTabsBar）の選択中ボタンから判定
     const kindBar = editModalEl.querySelector('#createKindTabsBar');
-    if (kindBar) {
-      const actBtn = kindBar.querySelector('.bg-purple-700, .bg-purple-600, .seg-btn-on, .seg-sm-on, [aria-selected="true"]');
+    if (kindBar && isDomNodeVisiblyRendered(kindBar)) {
+      const actBtn = kindBar.querySelector('.bg-purple-700, .bg-purple-600, .bg-slate-900, .text-white, .seg-btn-on, .seg-sm-on, [aria-selected="true"]');
       if (actBtn) {
         const tx = String(actBtn.textContent || '').trim();
         if (/配信|stream/i.test(tx)) return 'stream';
@@ -7352,6 +7357,21 @@ function clearAllSetlistTypeOptions() {
     return null;
   }
 
+  // 重複・不要な初期候補ピルの既定除外リスト (v305)
+  // - Event 種別：ライブ / LIVE (Guest) / ワンマン / 対バン / オンラインライブ を除外し、Live / Online Live / リリイベ / ファンミ / 特典会 に整理
+  // - Full動画 種別：小文字の Live action を除外し、Solo / Collab / Original / Live Action / Vocaloid に整理
+  const DEFAULT_REMOVED_OPTIONS_BY_SCOPE = {
+    'event::type': ['ライブ', 'LIVE (Guest)', 'LIVE(Guest)', 'ワンマン', 'ワンマンライブ', '対バン', 'オンラインライブ'],
+    'full::type': ['Live action', 'live action']
+  };
+
+  const PREFERRED_PILL_ORDER_BY_SCOPE = {
+    'event::type': ['Live', 'Online Live', 'リリイベ', 'ファンミ', '特典会'],
+    'full::type': ['Solo', 'Collab', 'Original', 'Live Action', 'Vocaloid']
+  };
+
+  const V305_OPT_DEFAULTS_MIGRATION_KEY = 'yukimi_opt_defaults_v305_applied';
+
   function ensureCustomFieldOptionsObject() {
     if (typeof appData !== 'object' || !appData) return {};
     if (!appData.customFieldOptions || typeof appData.customFieldOptions !== 'object' || Array.isArray(appData.customFieldOptions)) {
@@ -7360,15 +7380,50 @@ function clearAllSetlistTypeOptions() {
     if (Object.keys(appData.customFieldOptions).length === 0 && typeof syncCustomFieldOptionsWithLocalStorage === 'function') {
       try { syncCustomFieldOptionsWithLocalStorage(appData, true); } catch (e) {}
     }
+
+    // 既存の localStorage 設定がある場合も一度だけ v305 の不要候補整理を自動反映
+    let alreadyMigrated = false;
+    try {
+      alreadyMigrated = localStorage.getItem(V305_OPT_DEFAULTS_MIGRATION_KEY) === '1';
+    } catch (e) {}
+
+    if (!alreadyMigrated) {
+      let mutated = false;
+      Object.entries(DEFAULT_REMOVED_OPTIONS_BY_SCOPE).forEach(([sk, defRemArr]) => {
+        const cur = appData.customFieldOptions[sk] || { added: [], removed: [] };
+        const addArr = Array.isArray(cur.added) ? cur.added.filter(x => !defRemArr.includes(x)) : [];
+        const remSet = new Set(Array.isArray(cur.removed) ? cur.removed : []);
+        defRemArr.forEach(r => {
+          if (!remSet.has(r)) {
+            remSet.add(r);
+            mutated = true;
+          }
+        });
+        appData.customFieldOptions[sk] = { added: addArr, removed: Array.from(remSet) };
+      });
+      try {
+        localStorage.setItem(V305_OPT_DEFAULTS_MIGRATION_KEY, '1');
+        if (mutated) {
+          localStorage.setItem('yukimi_custom_field_options_v1', JSON.stringify(appData.customFieldOptions));
+        }
+      } catch (e) {}
+    }
     return appData.customFieldOptions;
   }
 
   function getCustomFieldScopeConfig(scopeKey) {
     const store = ensureCustomFieldOptionsObject();
     const cur = store[scopeKey];
+    const defRemoved = DEFAULT_REMOVED_OPTIONS_BY_SCOPE[scopeKey] || [];
+    if (!cur) {
+      return {
+        added: [],
+        removed: defRemoved.slice()
+      };
+    }
     return {
-      added: Array.isArray(cur && cur.added) ? cur.added.slice() : [],
-      removed: Array.isArray(cur && cur.removed) ? cur.removed.slice() : []
+      added: Array.isArray(cur.added) ? cur.added.slice() : [],
+      removed: Array.isArray(cur.removed) ? cur.removed.slice() : []
     };
   }
 
@@ -7377,7 +7432,8 @@ function clearAllSetlistTypeOptions() {
     const added = Array.from(new Set((addedArr || []).map(x => String(x || '').trim()).filter(Boolean)));
     const removed = Array.from(new Set((removedArr || []).map(x => String(x || '').trim()).filter(Boolean)))
       .filter(x => !added.includes(x));
-    if (added.length > 0 || removed.length > 0) {
+    const hasDefaultRem = Boolean(DEFAULT_REMOVED_OPTIONS_BY_SCOPE[scopeKey] && DEFAULT_REMOVED_OPTIONS_BY_SCOPE[scopeKey].length);
+    if (added.length > 0 || removed.length > 0 || hasDefaultRem) {
       store[scopeKey] = { added, removed };
     } else {
       delete store[scopeKey];
@@ -7536,59 +7592,57 @@ function clearAllSetlistTypeOptions() {
 
   function isEditModalInActiveEntryFormMode(editModalEl) {
     if (!editModalEl || editModalEl.classList.contains('hidden')) return false;
-    // 新規登録タブバー（#createKindTabsBar）が表示中、または「← 検索一覧に戻る」「を編集中」「保存して一覧へ」「反映のみ」「登録する」ボタンがある時のみフォーム画面と判定
     const createTabs = editModalEl.querySelector('#createKindTabsBar');
-    if (createTabs && !createTabs.classList.contains('hidden') && createTabs.offsetParent !== null) {
+    if (createTabs && isDomNodeVisiblyRendered(createTabs)) {
       return true;
     }
-    const btns = Array.from(editModalEl.querySelectorAll('button'));
-    if (btns.some(b => /(?:検索一覧に戻る|保存して一覧へ|反映のみ|登録する|追加して登録|保存する)/.test(String(b.textContent || '')))) {
+    const visBtns = Array.from(editModalEl.querySelectorAll('button')).filter(isDomNodeVisiblyRendered);
+    if (visBtns.some(b => /(?:検索一覧に戻る|保存して一覧へ|反映のみ|登録する|追加して登録|保存する)/.test(String(b.textContent || '')))) {
       return true;
     }
     const finderTabs = editModalEl.querySelector('#finderKindTabsBar');
-    if (finderTabs && !finderTabs.classList.contains('hidden')) {
+    if (finderTabs && isDomNodeVisiblyRendered(finderTabs)) {
       return false;
     }
-    return btns.some(b => /^(?:保存|登録|更新)$/.test(String(b.textContent || '').trim()));
+    return visBtns.some(b => /^(?:保存|登録|更新)$/.test(String(b.textContent || '').trim()));
   }
 
   function isValidEditModalTextFieldInput(inp) {
     if (!inp || inp.tagName !== 'INPUT') return false;
+    if (!isDomNodeVisiblyRendered(inp)) return false;
     if (inp.closest('.v295-opt-mgr-panel, #finderKindTabsBar, #createKindTabsBar')) return false;
     if (inp.disabled || inp.readOnly) return false;
     const tp = String(inp.type || 'text').toLowerCase();
-    if (tp !== 'text' && tp !== '') return false;
+    if (tp !== 'text' && tp !== 'search' && tp !== '') return false;
     const idAndName = `${inp.id || ''} ${inp.name || ''}`.toLowerCase();
-    const ph = String(inp.placeholder || '').toLowerCase();
-    if (/(?:^|[-_])(?:finder|search|query|filter|date|time|hour|min|sec|url|origurl)(?:$|[-_])/i.test(idAndName)) return false;
-    if (/検索|絞り込み|タイトル・日付|https?:\/\/|twitcasting\.tv|youtube\.com\/watch|20\d{2}\/\d{1,2}/.test(ph)) return false;
+    if (/(?:^|[-_])(?:finder|date|time|hour|min|sec|url|origurl)(?:$|[-_])/i.test(idAndName)) return false;
     return true;
   }
 
-  function isCandidateOptionPillBarDiv(div) {
-    if (!div || (div.tagName !== 'DIV' && div.tagName !== 'SECTION')) return false;
-    const id = div.id || '';
+  function isCandidateOptionPillBarContainer(barEl) {
+    if (!barEl || !isDomNodeVisiblyRendered(barEl)) return false;
+    const id = barEl.id || '';
     if (id === 'createKindTabsBar' || id === 'finderKindTabsBar') return false;
-    if (div.classList.contains('tc-edit-status-bar') || div.classList.contains('v295-opt-mgr-panel') || div.classList.contains('v295-opt-hdr-actions')) return false;
-    if (div.classList.contains('seg-wrap') || div.classList.contains('seg-wrap-sm')) return false;
-    if (div.closest('#createKindTabsBar, #finderKindTabsBar, .tc-edit-status-bar, .v295-opt-mgr-panel, .v295-opt-hdr-actions, .seg-wrap, .seg-wrap-sm')) return false;
+    if (barEl.classList.contains('tc-edit-status-bar') || barEl.classList.contains('v295-opt-mgr-panel') || barEl.classList.contains('v295-opt-hdr-actions')) return false;
+    if (barEl.classList.contains('seg-wrap') || barEl.classList.contains('seg-wrap-sm')) return false;
+    if (barEl.closest('#createKindTabsBar, #finderKindTabsBar, .tc-edit-status-bar, .v295-opt-mgr-panel, .v295-opt-hdr-actions, .seg-wrap, .seg-wrap-sm')) return false;
 
-    if (id === 'editQuickTagPills' || id === 'editPlatformPills') return true;
+    if (id === 'editQuickTagPills' || id === 'editPlatformPills' || barEl.dataset.v295PillBar === '1') return true;
 
-    const directBtns = Array.from(div.children).filter(ch => ch.tagName === 'BUTTON');
+    const directBtns = Array.from(barEl.children).filter(ch => ch.tagName === 'BUTTON' && isDomNodeVisiblyRendered(ch));
     if (directBtns.length < 1) return false;
-    // 子要素に input / select / textarea / table 等を含むレイアウトコンテナは除外
-    const hasFormControls = Array.from(div.children).some(ch =>
-      ch.tagName !== 'BUTTON' && ch.tagName !== 'SPAN' && ch.querySelector && ch.querySelector('input, select, textarea, button')
-    );
-    if (hasFormControls) return false;
-    if (Array.from(div.children).some(ch => /^(?:INPUT|SELECT|TEXTAREA|LABEL)$/i.test(ch.tagName))) return false;
+    // 内部に入力欄・ラベル・サブフォームを持つ親レイアウト枠は除外
+    const hasNestedFormCtrl = Array.from(barEl.children).some(ch => {
+      if (ch.tagName === 'BUTTON') return false;
+      if (/^(?:INPUT|SELECT|TEXTAREA|LABEL)$/i.test(ch.tagName)) return true;
+      return Boolean(ch.querySelector && ch.querySelector('input, select, textarea, label, button'));
+    });
+    if (hasNestedFormCtrl) return false;
 
     const sampleTexts = directBtns.map(b => String(b.textContent || '').trim()).filter(Boolean);
     if (!sampleTexts.length) return false;
-    if (sampleTexts.some(t => /^(?:閉じる|保存して一覧へ|反映のみ|フォルダ保存|JSON出力|削除|キャンセル|追加|全選択|全解除|クリア|×|←\s*検索一覧に戻る)$/.test(t))) return false;
-    if (sampleTexts.some(t => /(?:枠リンク|シリーズ編集|グループ編集|サムネ整理|再スキャン)/.test(t))) return false;
-    // 「+ あげいん」等のコラボ候補ピルは専用UIがあるため除外
+    if (sampleTexts.some(t => /^(?:新規登録|[+＋]\s*新規登録|データ編集|✎\s*データ編集|閉じる|保存して一覧へ|反映のみ|フォルダ保存|JSON出力|削除|キャンセル|追加|全選択|全解除|クリア|×|✕|←\s*検索一覧に戻る)$/.test(t))) return false;
+    if (sampleTexts.some(t => /(?:枠リンク|シリーズ編集|グループ編集|サムネ整理|再スキャン|他\d+名を表示)/.test(t))) return false;
     if (sampleTexts.every(t => /^[+＋]\s*/.test(t))) return false;
     return true;
   }
@@ -7605,12 +7659,10 @@ function clearAllSetlistTypeOptions() {
   function ensureHeaderRowForMatchedField(rawHeadingEl, inputEl, pillBar) {
     if (!rawHeadingEl || !inputEl) return null;
 
-    // 1) rawHeadingEl が inputEl を内包している場合（<label>種別タグ <span>(...)</span><input ...></label> 等）
     if (rawHeadingEl.contains(inputEl)) {
       const existingHdr = rawHeadingEl.querySelector(':scope > .v295-opt-label-row');
       if (existingHdr) return existingHdr;
 
-      // inputEl より前にある全ノード（テキストノード＋補足span両方）を1行の見出しラッパーへまとめる
       const nodesBeforeInput = [];
       for (let node = rawHeadingEl.firstChild; node && node !== inputEl && !(node.nodeType === 1 && node.contains(inputEl)); node = node.nextSibling) {
         if (node.nodeType === 3) {
@@ -7632,91 +7684,132 @@ function clearAllSetlistTypeOptions() {
       return rowSpan;
     }
 
-    // 2) rawHeadingEl の親要素が既に見出し専用行（inputEl も pillBar も含まない flex 行）なら親行を使う
-    const p = rawHeadingEl.parentElement;
-    if (
-      p &&
-      /^(?:DIV|LABEL)$/i.test(p.tagName) &&
-      !p.contains(inputEl) &&
-      (!pillBar || !p.contains(pillBar)) &&
-      extractCleanFieldHeadingText(p) === extractCleanFieldHeadingText(rawHeadingEl)
+    // 見出し要素の親が見出し専用行（inputEl も pillBar も含まず、見出し文字列全体を持つ行）であればその親行全体を使う
+    let cur = rawHeadingEl;
+    while (
+      cur.parentElement &&
+      cur.parentElement !== pillBar.parentElement?.parentElement &&
+      /^(?:DIV|LABEL|P)$/i.test(cur.parentElement.tagName) &&
+      !cur.parentElement.contains(inputEl) &&
+      (!pillBar || !cur.parentElement.contains(pillBar))
     ) {
-      return p;
+      const pTxt = extractCleanFieldHeadingText(cur.parentElement);
+      if (pTxt && pTxt.length <= 72 && TARGET_OPTION_HEADING_RE.test(pTxt)) {
+        cur = cur.parentElement;
+      } else {
+        break;
+      }
     }
-    return rawHeadingEl;
+    return cur;
+  }
+
+  function sanitizeFieldHeadingHintText(labelNode, entryKind, role) {
+    if (!labelNode) return;
+    const walker = document.createTreeWalker(labelNode, NodeFilter.SHOW_TEXT, null);
+    let tn = walker.nextNode();
+    while (tn) {
+      if (!tn.parentElement || !tn.parentElement.closest('.v295-opt-hdr-actions')) {
+        let v = String(tn.nodeValue || '');
+        if (entryKind === 'full' && role === 'type' && /Live action/.test(v)) {
+          v = v.replace(/Live action/g, 'Live Action');
+          tn.nodeValue = v;
+        } else if (entryKind === 'event' && role === 'type' && /ライブ\s*\/\s*リリイベ/.test(v)) {
+          v = v.replace(/ライブ\s*\/\s*リリイベ/, 'Live / Online Live / リリイベ');
+          tn.nodeValue = v;
+        }
+      }
+      tn = walker.nextNode();
+    }
   }
 
   function discoverCustomizablePillFieldsInEditModal(editModalEl) {
     const results = [];
     if (!isEditModalInActiveEntryFormMode(editModalEl)) return results;
 
-    const allPillBars = Array.from(editModalEl.querySelectorAll('div, section')).filter(isCandidateOptionPillBarDiv);
+    // 1) 表示中のすべての候補ピルコンテナをボタンの親要素および既知IDから直接収集（タグ名不問）
+    const barSet = new Set();
+    ['#editQuickTagPills', '#editPlatformPills', '[data-v295-pill-bar="1"]'].forEach(sel => {
+      editModalEl.querySelectorAll(sel).forEach(el => {
+        if (isCandidateOptionPillBarContainer(el)) barSet.add(el);
+      });
+    });
+    editModalEl.querySelectorAll('button').forEach(btn => {
+      if (!isDomNodeVisiblyRendered(btn)) return;
+      const p = btn.parentElement;
+      if (p && !barSet.has(p) && isCandidateOptionPillBarContainer(p)) {
+        barSet.add(p);
+      }
+    });
+    const allPillBars = Array.from(barSet);
     if (!allPillBars.length) return results;
 
     const allValidInputs = Array.from(editModalEl.querySelectorAll('input')).filter(isValidEditModalTextFieldInput);
     if (!allValidInputs.length) return results;
 
-    // フォーム内の全フィールド見出し候補を収集（最も内側の見出し要素を優先）
-    const headingCandidates = Array.from(editModalEl.querySelectorAll('label, div, span, p')).filter(el => {
-      if (!el || el.closest('#createKindTabsBar, #finderKindTabsBar, .tc-edit-status-bar, .v295-opt-mgr-panel, .v295-opt-hdr-actions')) return false;
-      if (allPillBars.some(pb => pb === el || pb.contains(el))) return false;
+    const allVisibleFormControls = Array.from(editModalEl.querySelectorAll('input, select, textarea')).filter(ctrl =>
+      isDomNodeVisiblyRendered(ctrl) &&
+      !ctrl.closest('.v295-opt-mgr-panel, #finderKindTabsBar, #createKindTabsBar') &&
+      String(ctrl.type || '').toLowerCase() !== 'hidden'
+    );
+
+    const allHeadings = Array.from(editModalEl.querySelectorAll('label, div, span, p, h3, h4, h5, strong')).filter(el => {
+      if (!isDomNodeVisiblyRendered(el)) return false;
+      if (el.closest('#createKindTabsBar, #finderKindTabsBar, .tc-edit-status-bar, .v295-opt-mgr-panel, .v295-opt-hdr-actions')) return false;
+      if (allPillBars.some(pb => pb === el || pb.contains(el) || el.contains(pb))) {
+        // label が input と pillBar を両方内包するケースのみ例外許可
+        if (!(el.tagName === 'LABEL' && el.querySelector('input'))) return false;
+      }
       const txt = extractCleanFieldHeadingText(el);
-      if (!txt || txt.length > 60) return false;
-      if (!TARGET_OPTION_HEADING_RE.test(txt)) return false;
-      // 子要素に同じ TARGET_OPTION_HEADING_RE 全文を持つより内側の要素がある場合は外側コンテナを除外
-      const hasInnerSameHeading = Array.from(el.children).some(ch => {
-        if (ch.classList && ch.classList.contains('v295-opt-hdr-actions')) return false;
-        const cTxt = extractCleanFieldHeadingText(ch);
-        return cTxt === txt && TARGET_OPTION_HEADING_RE.test(cTxt);
-      });
-      return !hasInnerSameHeading;
+      if (!txt || txt.length > 72) return false;
+      return TARGET_OPTION_HEADING_RE.test(txt);
     });
 
-    const usedBars = new Set();
     const usedInputs = new Set();
+    const usedLabels = new Set();
 
-    headingCandidates.forEach((hEl, hIdx) => {
-      const nextHeadingEl = headingCandidates[hIdx + 1] || null;
+    // 2) 各 pillBar から直前のテキスト input → その直前の見出し要素へ逆向きに1対1で確実に紐付け
+    allPillBars.forEach(pb => {
+      const precedingInputs = allValidInputs.filter(inp =>
+        !usedInputs.has(inp) &&
+        Boolean(inp.compareDocumentPosition(pb) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+      if (!precedingInputs.length) return;
+      const matchedInput = precedingInputs[precedingInputs.length - 1];
 
-      // hEl の内部または直後（次の対象見出しより前）にある最初の有効テキスト input を特定
-      const matchedInput = allValidInputs.find(inp => {
-        if (usedInputs.has(inp)) return false;
-        const afterOrInsideH = hEl.contains(inp) || Boolean(hEl.compareDocumentPosition(inp) & Node.DOCUMENT_POSITION_FOLLOWING);
-        if (!afterOrInsideH) return false;
-        if (nextHeadingEl && !nextHeadingEl.contains(inp) && Boolean(nextHeadingEl.compareDocumentPosition(inp) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-          return false;
-        }
-        return true;
-      });
-      if (!matchedInput) return;
+      // matchedInput と pb の間に別のフォーム入力コントロール（別欄の select / textarea / input）が挟まっていないことを確認
+      const hasOtherCtrlBetween = allVisibleFormControls.some(ctrl =>
+        ctrl !== matchedInput &&
+        Boolean(matchedInput.compareDocumentPosition(ctrl) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        Boolean(ctrl.compareDocumentPosition(pb) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+      if (hasOtherCtrlBetween) return;
 
-      // matchedInput の直後（次の対象見出しより前）にある最初の候補ピルバーを特定
-      const matchedBar = allPillBars.find(pb => {
-        if (usedBars.has(pb)) return false;
-        const afterInp = Boolean(matchedInput.compareDocumentPosition(pb) & Node.DOCUMENT_POSITION_FOLLOWING);
-        if (!afterInp) return false;
-        if (nextHeadingEl && Boolean(nextHeadingEl.compareDocumentPosition(pb) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-          return false;
-        }
-        // matchedInput と pb の間に別のテキスト入力欄（コラボ欄など別フィールド）を挟んでいないことを確認
-        const interveningOtherInput = allValidInputs.some(otherInp =>
-          otherInp !== matchedInput &&
-          Boolean(matchedInput.compareDocumentPosition(otherInp) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-          Boolean(otherInp.compareDocumentPosition(pb) & Node.DOCUMENT_POSITION_FOLLOWING)
-        );
-        return !interveningOtherInput;
-      });
-      if (!matchedBar) return;
+      // matchedInput を包むか、または matchedInput の直前にある対象見出し要素を特定
+      const precedingHeadings = allHeadings.filter(hEl =>
+        hEl.contains(matchedInput) ||
+        Boolean(hEl.compareDocumentPosition(matchedInput) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+      if (!precedingHeadings.length) return;
+      const rawHeading = precedingHeadings[precedingHeadings.length - 1];
 
-      const labelNode = ensureHeaderRowForMatchedField(hEl, matchedInput, matchedBar);
-      if (!labelNode) return;
+      // rawHeading と matchedInput の間に別の入力コントロールが挟まっていないことを確認
+      const hasOtherCtrlAfterHeading = allVisibleFormControls.some(ctrl =>
+        ctrl !== matchedInput &&
+        !ctrl.contains(matchedInput) &&
+        Boolean(rawHeading.compareDocumentPosition(ctrl) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        Boolean(ctrl.compareDocumentPosition(matchedInput) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+      if (hasOtherCtrlAfterHeading) return;
+
+      const labelNode = ensureHeaderRowForMatchedField(rawHeading, matchedInput, pb);
+      if (!labelNode || usedLabels.has(labelNode)) return;
       const lblRaw = extractCleanFieldHeadingText(labelNode);
       if (/登録名の削除|コラボ/.test(lblRaw)) return;
 
       usedInputs.add(matchedInput);
-      usedBars.add(matchedBar);
-      matchedBar.dataset.v295PillBar = '1';
-      results.push({ labelNode, inputEl: matchedInput, pillBar: matchedBar });
+      usedLabels.add(labelNode);
+      pb.dataset.v295PillBar = '1';
+      results.push({ labelNode, inputEl: matchedInput, pillBar: pb });
     });
 
     return results;
@@ -7753,6 +7846,7 @@ function clearAllSetlistTypeOptions() {
         if (!classified) return;
         const { role, noun, isMulti } = classified;
         const scopeKey = `${entryKind}::${role}`;
+        sanitizeFieldHeadingHintText(labelNode, entryKind, role);
 
         if (!_editOptUiStateByScope.has(scopeKey)) {
           _editOptUiStateByScope.set(scopeKey, {
@@ -7852,6 +7946,22 @@ function clearAllSetlistTypeOptions() {
             styleCustomAddedEditPill(customBtn, entryKind, role, addVal, selectedSet.has(addVal));
           }
         });
+
+        // 3.5) 優先並び順（Event: Live / Online Live / リリイベ / ファンミ / 特典会 等）がある場合はきれいに整列
+        const prefOrder = PREFERRED_PILL_ORDER_BY_SCOPE[scopeKey];
+        if (Array.isArray(prefOrder) && prefOrder.length > 0) {
+          const curBtns = Array.from(pillBar.querySelectorAll(':scope > button'));
+          const rankOf = (b) => {
+            const v = extractCleanPillOptionValue(b);
+            const idx = prefOrder.indexOf(v);
+            return idx >= 0 ? idx : (1000 + curBtns.indexOf(b));
+          };
+          const sortedBtns = curBtns.slice().sort((a, b) => rankOf(a) - rankOf(b));
+          const orderDiffers = sortedBtns.some((b, i) => b !== curBtns[i]);
+          if (orderDiffers) {
+            sortedBtns.forEach(b => pillBar.appendChild(b));
+          }
+        }
 
         // 4) 削除モード中の「×」マーカー同期
         pillBar.classList.toggle('v295-pill-bar-del-mode', Boolean(uiState.delMode));

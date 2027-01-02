@@ -4310,7 +4310,7 @@ html[data-nav-layout="float-bottom"] #mainTabNav {
   z-index: 44 !important;
 }
 html[data-nav-layout="float-bottom"] body {
-  padding-bottom: 5.4rem !important;
+  padding-bottom: 4.5rem !important;
 }
 
 html[data-nav-layout^="float"] .nav-tabs-bar {
@@ -5354,4 +5354,17 @@ html[data-design="1"].dark #editModal button[onclick*="saveToProjectFolder"]:hov
   background-color: #2b224a !important;
   border-color: #6d58a8 !important;
   color: #ffffff !important;
+}
+
+/* v305 unslop-dashboard 単一スペーシングスケール：メイン領域下端〜フッター〜画面下端の余分な空白を圧縮しリズムを統一 */
+html:not([data-nav-layout="float-bottom"]) body {
+  padding-bottom: 10px !important;
+}
+footer.app-compact-footer {
+  margin-top: 12px !important;
+  padding-top: 10px !important;
+  padding-bottom: 2px !important;
+}
+footer.app-compact-footer #importerPanel:not(.hidden) {
+  margin-bottom: 10px !important;
 }
