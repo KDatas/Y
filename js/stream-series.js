@@ -1628,15 +1628,32 @@ function extractSortKeyFromDomText(rawText) {
   const s = String(rawText || '').trim();
   if (!s) return { sk12: '', sk8: '' };
   const m = s.match(/(20\d{2})[\/\-年](\d{1,2})[\/\-月](\d{1,2})日?(?:[\s\S]*?(\d{1,2}):(\d{2}))?/);
-  if (!m) return { sk12: '', sk8: '' };
-  const y = m[1];
-  const mo = String(Number(m[2])).padStart(2, '0');
-  const d = String(Number(m[3])).padStart(2, '0');
-  const sk8 = `${y}${mo}${d}`;
-  if (m[4] !== undefined && m[5] !== undefined) {
-    const hh = String(Number(m[4])).padStart(2, '0');
-    const mm = String(Number(m[5])).padStart(2, '0');
-    return { sk12: `${sk8}${hh}${mm}`, sk8 };
+  if (m) {
+    const y = m[1];
+    const mo = String(Number(m[2])).padStart(2, '0');
+    const d = String(Number(m[3])).padStart(2, '0');
+    const sk8 = `${y}${mo}${d}`;
+    if (m[4] !== undefined && m[5] !== undefined) {
+      const hh = String(Number(m[4])).padStart(2, '0');
+      const mm = String(Number(m[5])).padStart(2, '0');
+      return { sk12: `${sk8}${hh}${mm}`, sk8 };
+    }
+    return { sk12: '', sk8 };
+  }
+  const selYrRaw = typeof selectedYear !== 'undefined' ? String(selectedYear || '').trim() : '';
+  if (/^20\d{2}$/.test(selYrRaw)) {
+    const mShort = s.match(/(?:^|[^\d:])(\d{1,2})[\/月](\d{1,2})日?(?:\s*[(（][日月火水木金土][)）])?(?:\s+(\d{1,2}):(\d{2}))?/);
+    if (mShort && Number(mShort[1]) >= 1 && Number(mShort[1]) <= 12 && Number(mShort[2]) >= 1 && Number(mShort[2]) <= 31) {
+      const mo2 = String(Number(mShort[1])).padStart(2, '0');
+      const d2 = String(Number(mShort[2])).padStart(2, '0');
+      const sk8 = `${selYrRaw}${mo2}${d2}`;
+      if (mShort[3] !== undefined && mShort[4] !== undefined) {
+        const hh2 = String(Number(mShort[3])).padStart(2, '0');
+        const mm2 = String(Number(mShort[4])).padStart(2, '0');
+        return { sk12: `${sk8}${hh2}${mm2}`, sk8 };
+      }
+      return { sk12: '', sk8 };
+    }
   }
   return { sk12: '', sk8 };
 }
@@ -1648,6 +1665,7 @@ function enhanceStreamDomWithArchiveLinks() {
   const bySkTitle = new Map();
   const bySkList = new Map();
   const byDayTitle = new Map();
+  const byDayList = new Map();
 
   appData.streams.forEach(s => {
     if (!s || typeof s !== 'object') return;
@@ -1660,8 +1678,12 @@ function enhanceStreamDomWithArchiveLinks() {
       bySkList.get(sk).push(s);
     }
     const day8 = sk.slice(0, 8);
-    if (day8 && nt && !byDayTitle.has(`${day8}__${nt}`)) {
-      byDayTitle.set(`${day8}__${nt}`, s);
+    if (day8) {
+      if (!byDayList.has(day8)) byDayList.set(day8, []);
+      byDayList.get(day8).push(s);
+      if (nt && !byDayTitle.has(`${day8}__${nt}`)) {
+        byDayTitle.set(`${day8}__${nt}`, s);
+      }
     }
   });
 
@@ -1703,6 +1725,17 @@ function enhanceStreamDomWithArchiveLinks() {
     if (sk8 && nt && byDayTitle.has(`${sk8}__${nt}`)) {
       return byDayTitle.get(`${sk8}__${nt}`);
     }
+    if (sk8 && byDayList.has(sk8)) {
+      const dList = byDayList.get(sk8);
+      if (dList.length === 1) return dList[0];
+      if (nt) {
+        const subHit = dList.find(x => {
+          const xnt = normalizeStreamDomMatchTitle(x.title);
+          return xnt && (nt.includes(xnt) || xnt.includes(nt));
+        });
+        if (subHit) return subHit;
+      }
+    }
     return null;
   };
 
@@ -1739,13 +1772,68 @@ function enhanceStreamDomWithArchiveLinks() {
     });
   }
 
-  // 2) 配信ランキング TOP10（#streamTopDurationWrap：最長・最短モードの各枠もクリックで詳細モーダルを開く）
+  const extractCleanStreamTitleFromNode = (container) => {
+    if (!container || !container.querySelectorAll) return '';
+    const isMetaOrRankNode = (el, txt) => {
+      if (!txt) return true;
+      if (el.classList && (el.classList.contains('ui-rank-badge') || el.classList.contains('st-link-merge-badge') || el.classList.contains('collab-partner-tag'))) return true;
+      if (el.dataset && el.dataset.origRankNum) return true;
+      if (/^#?\d{1,2}(?:位)?$/.test(txt)) return true;
+      if (/^\d{4}[\/\-年]\d{1,2}[\/\-月]\d{1,2}/.test(txt)) return true;
+      if (/^(?:\d+:)?\d{1,2}:\d{2}$/.test(txt)) return true;
+      if (/^\d+(?:\.\d+)?\s*(?:h|時間|分|回|枠)(?:\s*\d+\s*(?:分|秒))?$/i.test(txt)) return true;
+      return false;
+    };
+    const candidates = container.querySelectorAll('.log-title-clamp, .detail-title-clamp, .truncate, [title], .font-bold, .font-semibold');
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.closest && el.closest('.st-link-merge-badge, .collab-partner-tag, .ev-setlist-btn')) continue;
+      const tAttr = String(el.getAttribute('title') || '').trim();
+      if (tAttr && !/^🔗|^\[1\//.test(tAttr) && !isMetaOrRankNode(el, tAttr)) {
+        return tAttr;
+      }
+      if (el.children && el.children.length > 0 && !el.classList.contains('truncate')) continue;
+      const tx = String(el.textContent || '').trim();
+      if (!isMetaOrRankNode(el, tx)) {
+        return tx;
+      }
+    }
+    return '';
+  };
+
+  // 2) 配信ランキング TOP10（#streamTopDurationWrap：最長・最短の各枠、および1日合計時間・1日最多回数の各日クリックで詳細モーダルを開く）
   const topWrap = document.getElementById('streamTopDurationWrap');
-  if (topWrap && (typeof streamTop10Mode === 'undefined' || streamTop10Mode === 'longest' || streamTop10Mode === 'shortest')) {
-    Array.from(topWrap.children).forEach(row => {
+  if (topWrap) {
+    const modeNow = typeof streamTop10Mode !== 'undefined' ? String(streamTop10Mode) : 'longest';
+    const rankRows = topWrap.querySelectorAll('.ui-rank-row').length > 0
+      ? Array.from(topWrap.querySelectorAll('.ui-rank-row'))
+      : Array.from(topWrap.children);
+    rankRows.forEach(row => {
       if (!row || row.getAttribute('onclick') || row.dataset.rowClickBound) return;
-      const titleEl = row.querySelector('.truncate, .log-title-clamp, .font-bold');
-      const rawTitle = titleEl ? (titleEl.getAttribute('title') || titleEl.textContent || '') : '';
+      if (modeNow === 'dayHours' || modeNow === 'dayCount') {
+        const { sk8 } = extractSortKeyFromDomText(row.textContent || '');
+        const dayStreams = (sk8 && byDayList.has(sk8))
+          ? byDayList.get(sk8).filter(s => s && !s.isExcluded && (modeNow === 'dayHours' || !s.isError))
+          : [];
+        if (!dayStreams.length) return;
+        row.dataset.rowClickBound = '1';
+        row.classList.add('cursor-pointer');
+        row.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest) {
+            const hitAct = ev.target.closest('a, button, input, select, textarea, label, [onclick]');
+            if (hitAct && hitAct !== row) return;
+          }
+          const fmtDay = `${sk8.slice(0, 4)}/${sk8.slice(4, 6)}/${sk8.slice(6, 8)}`;
+          if (dayStreams.length === 1 && dayStreams[0]._uid && typeof window.openSingleStreamModal === 'function') {
+            window.openSingleStreamModal(dayStreams[0]._uid);
+          } else if (typeof window.showStreamDetailModal === 'function') {
+            window.showStreamDetailModal(`${fmtDay} の配信一覧`, dayStreams);
+          }
+        });
+        return;
+      }
+
+      const rawTitle = extractCleanStreamTitleFromNode(row);
       const st = resolveStreamFromDomParts(row, row.textContent || '', rawTitle);
       if (!st || !st._uid) return;
       row.dataset.rowClickBound = '1';
@@ -1755,6 +1843,29 @@ function enhanceStreamDomWithArchiveLinks() {
           if (typeof window.__findSetlistActionTrigger === 'function' && window.__findSetlistActionTrigger(ev.target)) return;
           const hitAct = ev.target.closest('a, button, input, select, textarea, label, [onclick]');
           if (hitAct && hitAct !== row) return;
+        }
+        if (typeof window.openSingleStreamModal === 'function') {
+          window.openSingleStreamModal(st._uid);
+        }
+      });
+    });
+  }
+
+  // 3) 配信ログ（ギャラリー表示 #streamLogGalleryViewWrap：サムネ上の時間バッジやカードどこをクリックしても詳細モーダルを開く）
+  const galWrap = document.getElementById('streamLogGalleryViewWrap');
+  if (galWrap) {
+    Array.from(galWrap.querySelectorAll('.mv-gallery-card')).forEach(card => {
+      if (!card || card.getAttribute('onclick') || card.dataset.rowClickBound) return;
+      const rawTitle = extractCleanStreamTitleFromNode(card);
+      const st = resolveStreamFromDomParts(card, card.textContent || '', rawTitle);
+      if (!st || !st._uid) return;
+      card.dataset.rowClickBound = '1';
+      card.classList.add('cursor-pointer');
+      card.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.closest) {
+          if (typeof window.__findSetlistActionTrigger === 'function' && window.__findSetlistActionTrigger(ev.target)) return;
+          const hitAct = ev.target.closest('a, button, input, select, textarea, label, [onclick]');
+          if (hitAct && hitAct !== card) return;
         }
         if (typeof window.openSingleStreamModal === 'function') {
           window.openSingleStreamModal(st._uid);
@@ -6043,7 +6154,7 @@ function clearAllSetlistTypeOptions() {
     const rowTxt = String(rowEl.textContent || '');
     const { sk12, sk8 } = extractSortKeyFromDomText(rowTxt);
     if (!sk8) return null;
-    const titleNode = rowEl.querySelector('.detail-title-clamp, .log-title-clamp, .font-bold');
+    const titleNode = rowEl.querySelector('.detail-title-clamp, .log-title-clamp, .truncate:not(.ui-rank-badge), .font-bold:not(.ui-rank-badge)');
     const normT = normalizeStreamDomMatchTitle(titleNode ? (titleNode.getAttribute('title') || titleNode.textContent || '') : '');
 
     const scanCols = [

@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v280)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v281)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -411,7 +411,7 @@
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v280)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v281)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -5473,7 +5473,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v280)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v281)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -6479,7 +6479,7 @@
   // 9) 既存 wrapped.js グローバル関数との非破壊フック統合
   // -------------------------------------------------------------------------
 
-  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v280)
+  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v281)
   const V2_RESULT_THEMES = {
     light: {
       bg: '#ffffff',
@@ -6635,7 +6635,7 @@
     return (globalFlat && globalFlat[key]) ? globalFlat[key] : V4_RESULT_THEMES[key];
   };
 
-  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v280D4WlHooked) {
+  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v281D4WlHooked) {
     const origBuildWlTheme = window.buildWorkloadCanvasTheme;
     const wrappedBuildWlTheme = function (themeKey) {
       captureAndSyncFlatResultThemesForDesignMode(getActiveDesignMode());
@@ -6662,7 +6662,7 @@
         kpiColors: v4t.kpiColors.slice()
       };
     };
-    wrappedBuildWlTheme.__v280D4WlHooked = true;
+    wrappedBuildWlTheme.__v281D4WlHooked = true;
     window.buildWorkloadCanvasTheme = wrappedBuildWlTheme;
   }
 
@@ -6831,11 +6831,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v280AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v281AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v280AnnualHooked = true;
+      wrapped.__v281AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -6906,12 +6906,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v280LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v281LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v280LinkCountNormHooked = true;
+      wrappedFn.__v281LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -6929,12 +6929,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v280LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v281LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v280LinkRawUnmasked = true;
+      wrappedRawFn.__v281LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -6993,7 +6993,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v280)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v281)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -7337,7 +7337,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 枠の長さ別（4h~ 〜 ~30m）配信一覧モーダル ＆ 時間別グラフクリック連動 (v280)
+  // 枠の長さ別（4h~ 〜 ~30m）配信一覧モーダル ＆ 時間別グラフクリック連動 (v281)
   // - 枠の長さ別の棒グラフ（月別配信回数・月別配信時間[枠の長さ]・年間推移配信回数・構成比・ヒートマップ[枠の長さ]）
   //   をクリックした際、朝〜深夜ではなく「4h~ / 3h~ / 2h~ / 1.5h~ / 1h~ / 30m~ / ~30m」区分で一覧表を表示
   // -------------------------------------------------------------------------
@@ -7798,131 +7798,398 @@
     );
   }
 
-  function bindDurationChartOnClickIfApplicable(canvasId, config) {
-    if (!config || !config.data) return;
-    const cType = String(config.type || '').toLowerCase();
-    const dss = Array.isArray(config.data.datasets) ? config.data.datasets : [];
-    const labels = Array.isArray(config.data.labels) ? config.data.labels : [];
+  let _lastDurModalOpenedAt = 0;
+  let _modalOpenedDuringClickProbe = false;
 
-    // A) ドーナツグラフ（構成比が「枠の長さ」表示の時）
+  function markDurationModalOpenedNow() {
+    _lastDurModalOpenedAt = Date.now();
+    _modalOpenedDuringClickProbe = true;
+  }
+
+  function resolveLiveChartInstance(chartArg, thisCtx, key, canvasId) {
+    if (chartArg && chartArg.data && typeof chartArg.getElementsAtEventForMode === 'function') return chartArg;
+    if (thisCtx && thisCtx.data && typeof thisCtx.getElementsAtEventForMode === 'function') return thisCtx;
+    const cvEl = domEl(canvasId);
+    if (typeof Chart !== 'undefined' && Chart && typeof Chart.getChart === 'function') {
+      const byCv = (cvEl && Chart.getChart(cvEl)) || Chart.getChart(canvasId);
+      if (byCv && byCv.data) return byCv;
+    }
+    if (typeof chartInstances === 'object' && chartInstances) {
+      if (key && chartInstances[key] && chartInstances[key].data) return chartInstances[key];
+      if (canvasId && chartInstances[canvasId] && chartInstances[canvasId].data) return chartInstances[canvasId];
+    }
+    return (chartArg && chartArg.data) ? chartArg : ((thisCtx && thisCtx.data) ? thisCtx : null);
+  }
+
+  function findCanonicalBucketForRange(parsedRng) {
+    if (!parsedRng) return null;
+    const bucketsDesc = getOrderedDurationBucketsDesc();
+    const exact = bucketsDesc.find(b => Math.abs((Number(b.minSec) || 0) - (Number(parsedRng.minSec) || 0)) < 60);
+    if (exact) return exact;
+    const midSec = Number.isFinite(parsedRng.maxSec)
+      ? ((parsedRng.minSec + parsedRng.maxSec) / 2)
+      : (parsedRng.minSec + 60);
+    for (let i = 0; i < bucketsDesc.length; i++) {
+      const b = bucketsDesc[i];
+      if (midSec >= b.minSec && midSec < b.maxSec) return b;
+    }
+    return null;
+  }
+
+  function handleDurationChartInteraction(key, canvasId, chartInst, nativeEv, eventLike, activeElements, origClickFn, origArgs, origThis) {
+    if (!chartInst || !chartInst.data) return false;
+    if (Date.now() - _lastDurModalOpenedAt < 180) return true;
+
+    const cType = String((chartInst.config && chartInst.config.type) || '').toLowerCase();
+    const labels = Array.isArray(chartInst.data.labels) ? chartInst.data.labels : [];
+    const dss = Array.isArray(chartInst.data.datasets) ? chartInst.data.datasets : [];
+
+    // A) ドーナツ・円グラフ（構成比が「枠の長さ」表示の時）
     if (cType === 'doughnut' || cType === 'pie') {
       const hasDurSliceLabels = labels.length > 0 && labels.some(l => Boolean(parseDurationLabelRangeSec(l)));
-      if (!hasDurSliceLabels) return;
-      config.options = config.options || {};
-      const origPieClick = typeof config.options.onClick === 'function' ? config.options.onClick : null;
-      config.options.onClick = function (event, activeElements, chart) {
-        try {
-          const nativeEv = (event && event.native) || event;
-          const hits = (chart && nativeEv && typeof chart.getElementsAtEventForMode === 'function')
-            ? chart.getElementsAtEventForMode(nativeEv, 'nearest', { intersect: true }, true)
-            : activeElements;
-          if (!hits || !hits.length) return;
-          const sliceIdx = hits[0].index;
-          const rawLbl = String((chart.data.labels && chart.data.labels[sliceIdx]) || '').trim();
-          const parsedRng = parseDurationLabelRangeSec(rawLbl);
-          if (!parsedRng) {
-            if (origPieClick) return origPieClick.apply(this, arguments);
-            return;
+      if (!hasDurSliceLabels) return false;
+
+      let hits = (nativeEv && typeof chartInst.getElementsAtEventForMode === 'function')
+        ? chartInst.getElementsAtEventForMode(nativeEv, 'nearest', { intersect: true }, false)
+        : activeElements;
+      if ((!hits || !hits.length) && activeElements && activeElements.length) {
+        hits = activeElements;
+      }
+      if (!hits || !hits.length) return false;
+
+      const sliceIdx = hits[0].index;
+      const rawLbl = String(labels[sliceIdx] || '').trim();
+      const parsedRng = parseDurationLabelRangeSec(rawLbl);
+      if (!parsedRng) {
+        if (origClickFn && origArgs) origClickFn.apply(origThis, origArgs);
+        return false;
+      }
+      const years = resolveSelectedYearsArrayForMainView();
+      const capM = resolveMainViewCutoffMonth('streaming');
+      const sessions = collectDurationModalSessions(years, capM, null, false);
+      if (!sessions.length) return false;
+      const matchedBucket = findCanonicalBucketForRange(parsedRng);
+      const periodStr = buildDurationModalPeriodPrefix(years, null, capM);
+      markDurationModalOpenedNow();
+      openStreamDurationGroupedModal({
+        title: `${periodStr} 配信一覧（枠の長さ別）`,
+        sessions,
+        initialFilter: matchedBucket ? matchedBucket.label : 'all',
+        isHoursMode: false
+      });
+      return true;
+    }
+
+    // B) 棒グラフ（データセットが ~30m 〜 4h~ 等の枠の長さ区分になっているグラフ全般）
+    const hasDurBarDss = dss.some(d => d && d.type !== 'line' && Boolean(parseDurationLabelRangeSec(d.label)));
+    if (!hasDurBarDss) return false;
+
+    let hit = null;
+    let wasDirectSegmentHit = false;
+    if (nativeEv && typeof chartInst.getElementsAtEventForMode === 'function') {
+      const direct = chartInst.getElementsAtEventForMode(nativeEv, 'nearest', { intersect: true }, false);
+      if (direct && direct.length > 0) {
+        hit = direct[0];
+        wasDirectSegmentHit = true;
+      } else {
+        let ex = eventLike && Number.isFinite(Number(eventLike.x)) ? Number(eventLike.x) : NaN;
+        let ey = eventLike && Number.isFinite(Number(eventLike.y)) ? Number(eventLike.y) : NaN;
+        if ((!Number.isFinite(ex) || !Number.isFinite(ey)) && nativeEv && chartInst.canvas && typeof chartInst.canvas.getBoundingClientRect === 'function') {
+          const rect = chartInst.canvas.getBoundingClientRect();
+          if (Number.isFinite(nativeEv.clientX) && Number.isFinite(nativeEv.clientY)) {
+            ex = nativeEv.clientX - rect.left;
+            ey = nativeEv.clientY - rect.top;
           }
+        }
+        const area = chartInst.chartArea;
+        if (area && Number.isFinite(ex) && Number.isFinite(ey) && ex >= area.left && ex <= area.right && ey >= area.top && ey <= area.bottom) {
+          const colHits = chartInst.getElementsAtEventForMode(nativeEv, 'index', { intersect: false }, false);
+          if (colHits && colHits.length > 0) hit = colHits[0];
+        }
+      }
+    }
+    if (!hit && activeElements && activeElements.length > 0) {
+      hit = activeElements[0];
+      wasDirectSegmentHit = true;
+    }
+    if (!hit || !Number.isFinite(hit.index)) return false;
+
+    const colIdx = hit.index;
+    const clickedDs = dss[hit.datasetIndex] || null;
+    const xLbl = String(labels[colIdx] || '').trim();
+    const clickedSegRng = (wasDirectSegmentHit && clickedDs && clickedDs.type !== 'line')
+      ? parseDurationLabelRangeSec(clickedDs.label)
+      : null;
+    const clickedBucket = findCanonicalBucketForRange(clickedSegRng);
+
+    // 1) 月別棒グラフ（1月〜12月）
+    const mMatch = xLbl.match(/^(\d{1,2})\s*月$/);
+    if (mMatch || (labels.length === 12 && colIdx >= 0 && colIdx < 12)) {
+      const targetMonth = mMatch ? Number(mMatch[1]) : (colIdx + 1);
+      const ctxTab = (canvasId === 'chartOvStreams') ? 'overview' : 'streaming';
+      const capM = resolveMainViewCutoffMonth(ctxTab);
+      if (targetMonth < 1 || targetMonth > capM) return false;
+
+      let years = resolveSelectedYearsArrayForMainView();
+      if (clickedDs && clickedDs.type === 'line') {
+        const ym = String(clickedDs.label || '').match(/(20\d{2})/);
+        if (ym) years = [Number(ym[1])];
+      }
+
+      const isHoursChart = canvasId === 'chartStreamHoursMonthly';
+      const sessions = collectDurationModalSessions(years, capM, targetMonth, isHoursChart);
+      if (!sessions.length) return false;
+      const periodStr = buildDurationModalPeriodPrefix(years, targetMonth, capM);
+      markDurationModalOpenedNow();
+      openStreamDurationGroupedModal({
+        title: `${periodStr} 配信一覧（枠の長さ別）`,
+        sessions,
+        initialFilter: clickedBucket ? clickedBucket.label : 'all',
+        isHoursMode: isHoursChart
+      });
+      return true;
+    }
+
+    // 2) 年別・比較棒グラフ（X軸が「2025年」「2026年」等の場合）
+    const yMatch = xLbl.match(/(20\d{2})/);
+    if (yMatch) {
+      const yr = Number(yMatch[1]);
+      const capM = resolveMainViewCutoffMonth('overview');
+      const sessions = collectDurationModalSessions([yr], capM, null, false);
+      if (!sessions.length) return false;
+      const periodStr = buildDurationModalPeriodPrefix([yr], null, capM);
+      markDurationModalOpenedNow();
+      openStreamDurationGroupedModal({
+        title: `${periodStr} 配信一覧（枠の長さ別）`,
+        sessions,
+        initialFilter: clickedBucket ? clickedBucket.label : 'all',
+        isHoursMode: false
+      });
+      return true;
+    }
+
+    if (origClickFn && origArgs) {
+      origClickFn.apply(origThis, origArgs);
+    }
+    return false;
+  }
+
+  function isDurationConfigApplicable(config) {
+    if (!config || !config.data) return false;
+    const cType = String(config.type || '').toLowerCase();
+    const labels = Array.isArray(config.data.labels) ? config.data.labels : [];
+    const dss = Array.isArray(config.data.datasets) ? config.data.datasets : [];
+    if (cType === 'doughnut' || cType === 'pie') {
+      return labels.length > 0 && labels.some(l => Boolean(parseDurationLabelRangeSec(l)));
+    }
+    return dss.some(d => d && d.type !== 'line' && Boolean(parseDurationLabelRangeSec(d.label)));
+  }
+
+  function bindDurationChartOnClickIfApplicable(key, canvasId, config) {
+    if (!isDurationConfigApplicable(config)) return null;
+    config.options = config.options || {};
+    const origClick = (typeof config.options.onClick === 'function' && !config.options.onClick.__v281DurBound)
+      ? config.options.onClick
+      : null;
+    const handler = function (event, activeElements, chart) {
+      try {
+        const inst = resolveLiveChartInstance(chart, this, key, canvasId);
+        const nativeEv = (event && event.native) || event;
+        handleDurationChartInteraction(key, canvasId, inst, nativeEv, event, activeElements, origClick, arguments, this);
+      } catch (e) {}
+    };
+    handler.__v281DurBound = true;
+    config.options.onClick = handler;
+    return handler;
+  }
+
+  function attachDirectCanvasDurationFallback(key, canvasId) {
+    const cvEl = domEl(canvasId);
+    if (!cvEl || cvEl.__v281DurCanvasClickBound) return;
+    cvEl.__v281DurCanvasClickBound = true;
+    cvEl.addEventListener('click', (domEv) => {
+      try {
+        if (Date.now() - _lastDurModalOpenedAt < 180) return;
+        const inst = resolveLiveChartInstance(null, null, key, canvasId);
+        if (!inst || !isDurationConfigApplicable(inst.config || { type: inst.config?.type, data: inst.data })) return;
+        handleDurationChartInteraction(key, canvasId, inst, domEv, null, null, null, null, inst);
+      } catch (e) {}
+    });
+  }
+
+  // 配信タブ内の「構成比凡例（#legendStreamCat）」「配信ヒートマップ（#heatmapContainer）」「配信サマリー（#streamSummaryCards）」で
+  // 枠ごとの時間（枠の長さ・配信時間区分・平均/最長/最短）をクリックした際も確実にモーダルを開く補完バインダ
+  function syncStreamingDurationDomClickDelegation() {
+    if (typeof document === 'undefined') return;
+
+    // 1) 構成比ドーナツ横のHTML凡例リスト（#legendStreamCat）
+    const legEl = domEl('legendStreamCat');
+    if (legEl) {
+      Array.from(legEl.children || []).forEach(rowEl => {
+        if (!rowEl || rowEl.getAttribute('onclick')) return;
+        const tx = String(rowEl.textContent || '').replace(/\s+/g, ' ').trim();
+        const leadToken = tx.split(/\s+/)[0] || '';
+        const rng = parseDurationLabelRangeSec(leadToken) || parseDurationLabelRangeSec(tx);
+        if (rng) {
+          rowEl.classList.add('cursor-pointer');
+        }
+      });
+      if (!legEl.__v281DurLegendBound) {
+        legEl.__v281DurLegendBound = true;
+        legEl.addEventListener('click', (ev) => {
+          const rowEl = ev.target && ev.target.closest ? ev.target.closest('#legendStreamCat > *') : null;
+          if (!rowEl) return;
+          const tx = String(rowEl.textContent || '').replace(/\s+/g, ' ').trim();
+          const tokens = tx.split(/\s+/);
+          let parsedRng = null;
+          for (let i = 0; i < tokens.length; i++) {
+            parsedRng = parseDurationLabelRangeSec(tokens[i]);
+            if (parsedRng) break;
+          }
+          if (!parsedRng) parsedRng = parseDurationLabelRangeSec(tx);
+          if (!parsedRng) return;
+
+          _modalOpenedDuringClickProbe = false;
+          setTimeout(() => {
+            if (_modalOpenedDuringClickProbe || Date.now() - _lastDurModalOpenedAt < 180) return;
+            const years = resolveSelectedYearsArrayForMainView();
+            const capM = resolveMainViewCutoffMonth('streaming');
+            const sessions = collectDurationModalSessions(years, capM, null, false);
+            if (!sessions.length) return;
+            const matchedBucket = findCanonicalBucketForRange(parsedRng);
+            const periodStr = buildDurationModalPeriodPrefix(years, null, capM);
+            markDurationModalOpenedNow();
+            openStreamDurationGroupedModal({
+              title: `${periodStr} 配信一覧（枠の長さ別）`,
+              sessions,
+              initialFilter: matchedBucket ? matchedBucket.label : 'all',
+              isHoursMode: false
+            });
+          }, 0);
+        });
+      }
+    }
+
+    // 2) 配信ヒートマップ（#heatmapContainer）：「配信時間」軸などのセルクリック時にネイティブモーダルが開かなかった場合の確実なフォールバック
+    const hmWrap = domEl('heatmapContainer');
+    if (hmWrap) {
+      hmWrap.querySelectorAll('.hm-val-cell:not(.heatmap-zero-hatch)').forEach(cell => {
+        cell.classList.add('cursor-pointer');
+      });
+      if (!hmWrap.__v281DurHmClickBound) {
+        hmWrap.__v281DurHmClickBound = true;
+        hmWrap.addEventListener('click', (ev) => {
+          const valEl = ev.target && ev.target.closest ? ev.target.closest('.hm-val-cell') : null;
+          if (!valEl || valEl.classList.contains('heatmap-zero-hatch')) return;
+          const td = valEl.tagName === 'TD' ? valEl : valEl.closest('td');
+          const tr = td ? td.closest('tr') : null;
+          const tbl = tr ? tr.closest('table') : null;
+          if (!td || !tr || !tbl) return;
+
+          const numM = String(valEl.textContent || '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+          if (!numM || Number(numM[0]) <= 0) return;
+
+          _modalOpenedDuringClickProbe = false;
+          setTimeout(() => {
+            if (_modalOpenedDuringClickProbe || Date.now() - _lastDurModalOpenedAt < 180) return;
+            const rowAxis = String(domEl('hmRowAxisSelect')?.value || 'time');
+            const colAxis = String(domEl('hmColAxisSelect')?.value || 'dow');
+            const isHoursHm = Boolean(domEl('hmMetricBtn-hours')?.classList.contains('seg-sm-on'));
+
+            const tdList = Array.from(tr.children);
+            const colIdx = tdList.indexOf(td);
+            const firstCell = tr.children[0];
+            const rowMainSpan = firstCell && firstCell.querySelector ? firstCell.querySelector('span:not(.hm-tod-range-sub)') : null;
+            const rowHdr = cleanOneLine((rowMainSpan ? rowMainSpan.textContent : (firstCell ? firstCell.textContent : '')) || '');
+
+            const headRow = tbl.querySelector('thead tr');
+            const thCell = (headRow && headRow.children && headRow.children[colIdx]) ? headRow.children[colIdx] : null;
+            const colMainSpan = thCell && thCell.querySelector ? thCell.querySelector('span:not(.hm-tod-range-sub)') : null;
+            const colHdr = cleanOneLine((colMainSpan ? colMainSpan.textContent : (thCell ? thCell.textContent : '')) || '');
+            if (!rowHdr || !colHdr) return;
+
+            const years = resolveSelectedYearsArrayForMainView();
+            const capM = resolveMainViewCutoffMonth('streaming');
+            const allSessions = collectDurationModalSessions(years, capM, null, isHoursHm);
+            if (!allSessions.length) return;
+
+            const matchSessionByAxis = (sess, axisKind, hdrLabel) => {
+              if (axisKind === 'duration') {
+                const rng = parseDurationLabelRangeSec(hdrLabel);
+                const bk = findCanonicalBucketForRange(rng);
+                if (bk) return sess.bucketLabel === bk.label;
+                if (rng) return sess.seconds >= rng.minSec && sess.seconds < rng.maxSec;
+                return true;
+              }
+              if (axisKind === 'dow') {
+                const dowMap = { '日': 0, '月': 1, '火': 2, '水': 3, '木': 4, '金': 5, '土': 6 };
+                const ch = hdrLabel.replace(/曜日?$/, '').trim();
+                if (!Object.prototype.hasOwnProperty.call(dowMap, ch)) return true;
+                const dObj = new Date(sess.year, (sess.month || 1) - 1, sess.day || 1);
+                return dObj.getDay() === dowMap[ch];
+              }
+              if (axisKind === 'time') {
+                const key = /^深夜/.test(hdrLabel) ? '深夜' : (/^朝/.test(hdrLabel) ? '朝' : (/^昼/.test(hdrLabel) ? '昼' : (/^夕/.test(hdrLabel) ? '夕方' : (/^夜/.test(hdrLabel) ? '夜' : ''))));
+                if (!key) return true;
+                const hr = ((Number(sess.hour) || 0) % 24 + 24) % 24;
+                const tb = TIME_BANDS.find(b => b.key === key);
+                return tb ? (hr >= tb.from && hr < tb.to) : true;
+              }
+              if (axisKind === 'category') {
+                return Array.isArray(sess.tags) && sess.tags.some(t => cleanOneLine(t) === hdrLabel);
+              }
+              return true;
+            };
+
+            const matched = allSessions.filter(s =>
+              matchSessionByAxis(s, rowAxis, rowHdr) && matchSessionByAxis(s, colAxis, colHdr)
+            );
+            if (!matched.length) return;
+            const periodStr = buildDurationModalPeriodPrefix(years, null, capM);
+            markDurationModalOpenedNow();
+            openStreamDurationGroupedModal({
+              title: `${periodStr} ${rowHdr} × ${colHdr} 配信一覧`,
+              sessions: matched,
+              initialFilter: 'all',
+              isHoursMode: isHoursHm
+            });
+          }, 0);
+        });
+      }
+    }
+
+    // 3) 配信サマリー（#streamSummaryCards）内の「1枠平均／中央値／枠ごとの時間」カード・行フォールバック
+    const sumWrap = domEl('streamSummaryCards');
+    if (sumWrap && !sumWrap.__v281DurSumClickBound) {
+      sumWrap.__v281DurSumClickBound = true;
+      sumWrap.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, textarea, [onclick]')) return;
+        const cardNode = ev.target && ev.target.closest ? ev.target.closest('#streamSummaryCards > *, #streamSummaryCards tr, #streamSummaryCards [class*="rounded"]') : null;
+        if (!cardNode) return;
+        const tx = String(cardNode.textContent || '').replace(/\s+/g, ' ').trim();
+        const isPerFrameDurCard = /(?:1枠|１枠|枠ごと|枠あたり|平均配信時間|平均時間|中央値)/.test(tx);
+        const parsedRng = !isPerFrameDurCard ? parseDurationLabelRangeSec(tx) : null;
+        if (!isPerFrameDurCard && !parsedRng) return;
+
+        _modalOpenedDuringClickProbe = false;
+        setTimeout(() => {
+          if (_modalOpenedDuringClickProbe || Date.now() - _lastDurModalOpenedAt < 180) return;
           const years = resolveSelectedYearsArrayForMainView();
           const capM = resolveMainViewCutoffMonth('streaming');
           const sessions = collectDurationModalSessions(years, capM, null, false);
           if (!sessions.length) return;
-          const matchedBucket = getOrderedDurationBucketsDesc().find(b => b.minSec === parsedRng.minSec);
+          const matchedBucket = findCanonicalBucketForRange(parsedRng);
           const periodStr = buildDurationModalPeriodPrefix(years, null, capM);
+          markDurationModalOpenedNow();
           openStreamDurationGroupedModal({
             title: `${periodStr} 配信一覧（枠の長さ別）`,
             sessions,
             initialFilter: matchedBucket ? matchedBucket.label : 'all',
             isHoursMode: false
           });
-        } catch (e) {}
-      };
-      return;
+        }, 0);
+      });
     }
-
-    // B) 棒グラフ（データセットが ~30m 〜 4h~ の枠の長さ区分になっているグラフ全般）
-    const hasDurBarDss = dss.some(d => d && d.type !== 'line' && Boolean(parseDurationLabelRangeSec(d.label)));
-    if (!hasDurBarDss) return;
-
-    config.options = config.options || {};
-    const origBarClick = typeof config.options.onClick === 'function' ? config.options.onClick : null;
-    config.options.onClick = function (event, activeElements, chart) {
-      try {
-        if (!chart || !chart.data) return;
-        const nativeEv = (event && event.native) || event;
-        let hit = null;
-        if (nativeEv && typeof chart.getElementsAtEventForMode === 'function') {
-          const direct = chart.getElementsAtEventForMode(nativeEv, 'nearest', { intersect: true }, true);
-          if (direct && direct.length > 0) {
-            hit = direct[0];
-          } else if (event && chart.chartArea) {
-            const area = chart.chartArea;
-            const ex = Number(event.x);
-            const ey = Number(event.y);
-            if (Number.isFinite(ex) && Number.isFinite(ey) && ex >= area.left && ex <= area.right && ey >= area.top && ey <= area.bottom) {
-              const colHits = chart.getElementsAtEventForMode(nativeEv, 'index', { intersect: false }, true);
-              if (colHits && colHits.length > 0) hit = colHits[0];
-            }
-          }
-        } else if (activeElements && activeElements.length > 0) {
-          hit = activeElements[0];
-        }
-        if (!hit || !Number.isFinite(hit.index)) return;
-
-        const colIdx = hit.index;
-        const clickedDs = Array.isArray(chart.data.datasets) ? chart.data.datasets[hit.datasetIndex] : null;
-        const xLbl = String((chart.data.labels && chart.data.labels[colIdx]) || '').trim();
-
-        // 1) 月別棒グラフ（1月〜12月）
-        const mMatch = xLbl.match(/^(\d{1,2})\s*月$/);
-        if (mMatch || (chart.data.labels && chart.data.labels.length === 12 && colIdx >= 0 && colIdx < 12)) {
-          const targetMonth = mMatch ? Number(mMatch[1]) : (colIdx + 1);
-          const ctxTab = (canvasId === 'chartOvStreams') ? 'overview' : 'streaming';
-          const capM = resolveMainViewCutoffMonth(ctxTab);
-          if (targetMonth < 1 || targetMonth > capM) return;
-
-          let years = resolveSelectedYearsArrayForMainView();
-          if (clickedDs && clickedDs.type === 'line') {
-            const ym = String(clickedDs.label || '').match(/(20\d{2})/);
-            if (ym) years = [Number(ym[1])];
-          }
-
-          const isHoursChart = canvasId === 'chartStreamHoursMonthly';
-          const sessions = collectDurationModalSessions(years, capM, targetMonth, isHoursChart);
-          if (!sessions.length) return;
-          const periodStr = buildDurationModalPeriodPrefix(years, targetMonth, capM);
-          openStreamDurationGroupedModal({
-            title: `${periodStr} 配信一覧（枠の長さ別）`,
-            sessions,
-            initialFilter: 'all',
-            isHoursMode: isHoursChart
-          });
-          return;
-        }
-
-        // 2) 年別・比較棒グラフ（X軸が「2025年」「2026年」等の場合）
-        const yMatch = xLbl.match(/(20\d{2})/);
-        if (yMatch) {
-          const yr = Number(yMatch[1]);
-          const capM = resolveMainViewCutoffMonth('overview');
-          const sessions = collectDurationModalSessions([yr], capM, null, false);
-          if (!sessions.length) return;
-          const periodStr = buildDurationModalPeriodPrefix([yr], null, capM);
-          openStreamDurationGroupedModal({
-            title: `${periodStr} 配信一覧（枠の長さ別）`,
-            sessions,
-            initialFilter: 'all',
-            isHoursMode: false
-          });
-          return;
-        }
-
-        if (origBarClick) {
-          return origBarClick.apply(this, arguments);
-        }
-      } catch (e) {}
-    };
   }
 
   function attachUnifiedHoursAndDefaultDurationChartHooks() {
@@ -8071,10 +8338,20 @@
               wrapHoursChartTooltipToFixed1(config);
             }
 
-            bindDurationChartOnClickIfApplicable(canvasId, config);
+            var durClickHandler = bindDurationChartOnClickIfApplicable(key, canvasId, config);
           }
         } catch (e) {}
-        return innerCreateChart.apply(this, arguments);
+        const createdInst = innerCreateChart.apply(this, arguments);
+        try {
+          if (durClickHandler) {
+            const liveInst = resolveLiveChartInstance(createdInst, null, key, canvasId);
+            if (liveInst && liveInst.options) {
+              liveInst.options.onClick = durClickHandler;
+            }
+            attachDirectCanvasDurationFallback(key, canvasId);
+          }
+        } catch (e) {}
+        return createdInst;
       };
       outerCreateChart.__v248HoursAndDurDefaultHooked = true;
       window.createChart = outerCreateChart;
@@ -8113,14 +8390,29 @@
       window.resetStreamingChartsToDefault = wrappedResetSt;
     }
 
-    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v280DurModalHooked) {
+    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v281DurProbeHooked) {
+      const origOpenDetail = window.openDetailModal;
+      const wrappedOpenDetail = function () {
+        _modalOpenedDuringClickProbe = true;
+        return origOpenDetail.apply(this, arguments);
+      };
+      wrappedOpenDetail.__v281DurProbeHooked = true;
+      Object.keys(origOpenDetail).forEach(k => {
+        if (k.startsWith('__') && !(k in wrappedOpenDetail)) wrappedOpenDetail[k] = origOpenDetail[k];
+      });
+      window.openDetailModal = wrappedOpenDetail;
+    }
+
+    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v281DurModalHooked) {
       const origShowStreamModal = window.showStreamDetailModal;
       const wrappedShowStreamModal = function (titleArg, listArg) {
+        _modalOpenedDuringClickProbe = true;
         if (typeof titleArg === 'string' && Array.isArray(listArg) && listArg.length > 0) {
-          const hasDurTokenInTitle = /(?:枠の長さ|(?:^|[\s×/／・(（【\[])(?:~30m|30m~|1h~|1\.5h~|2h~|3h~|4h~|\d+(?:\.\d+)?\s*(?:時間|分)(?:以上|未満|[~〜]))(?:$|[\s×/／・)）】\]]))/i.test(titleArg);
+          const hasDurTokenInTitle = /(?:枠の長さ|枠ごと|(?:^|[\s×/／・:：(（【\[])(?:[~〜]?30(?:m|分)[~〜]?|(?:1|1\.5|2|3|4)(?:h|時間)[~〜]|\d+(?:\.\d+)?\s*(?:時間|分)?\s*[~〜\-ー]\s*\d+(?:\.\d+)?\s*(?:時間|分|h|m)|\d+(?:\.\d+)?\s*(?:時間|分)(?:以上|未満|[~〜]))(?:$|[\s×/／・)）】\]]))/i.test(titleArg);
           if (hasDurTokenInTitle) {
             const sessions = convertArbitraryStreamArrayToDurationSessions(listArg);
             if (sessions.length > 0) {
+              markDurationModalOpenedNow();
               openStreamDurationGroupedModal({
                 title: titleArg,
                 sessions,
@@ -8133,7 +8425,7 @@
         }
         return origShowStreamModal.apply(this, arguments);
       };
-      wrappedShowStreamModal.__v280DurModalHooked = true;
+      wrappedShowStreamModal.__v281DurModalHooked = true;
       Object.keys(origShowStreamModal).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedShowStreamModal)) wrappedShowStreamModal[k] = origShowStreamModal[k];
       });
@@ -8148,6 +8440,7 @@
         try {
           syncStreamingDefaultSplitButtonsUI();
           syncCanonicalHoursDomBadges();
+          syncStreamingDurationDomClickDelegation();
         } catch (e) {}
         return res;
       };
@@ -8164,6 +8457,7 @@
   const runInitialNormalizedRefresh = () => {
     attachWrappedAnnualHooks();
     attachUnifiedHoursAndDefaultDurationChartHooks();
+    try { syncStreamingDurationDomClickDelegation(); } catch (e) {}
     if (typeof window.renderAll === 'function' && typeof appData === 'object' && appData && Array.isArray(appData.streams) && appData.streams.length > 0) {
       try { window.renderAll(); } catch (e) {}
     }
@@ -8176,7 +8470,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v280)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v281)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -8187,7 +8481,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v280)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v281)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -9014,7 +9308,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v280)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v281)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -10596,7 +10890,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v280TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v281TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -10612,10 +10906,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v280TruncTracked = true;
+        wrappedShTrunc.__v281TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v280RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v281RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -10634,7 +10928,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v280RectTracked = true;
+        wrappedSharpRect.__v281RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -11551,7 +11845,7 @@
       }
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v280CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v281CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       if (origProtoMeasureText) {
@@ -12083,10 +12377,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v280CalHdrHooked = true;
+      proto.__v281CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v280CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v281CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -12135,7 +12429,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v280CalExportHooked = true;
+      cProto.__v281CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -12188,8 +12482,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v280PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v280PhraseObserved = true;
+      if (prevEl && !prevEl.__v281PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v281PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -12205,8 +12499,8 @@
       }
 
       const pgChk = domEl('calExpOptPageNum');
-      if (pgChk && !pgChk.__v280InitDone) {
-        pgChk.__v280InitDone = true;
+      if (pgChk && !pgChk.__v281InitDone) {
+        pgChk.__v281InitDone = true;
         try {
           const savedCal = localStorage.getItem(CAL_PAGENUM_STORAGE_KEY);
           const initFlag = (savedCal === '1' || savedCal === '0') ? (savedCal === '1') : !!state.showPageNum;
@@ -12231,8 +12525,8 @@
       };
 
       const pagesWrap = domEl('calExpPagesListWrap') || domEl('calExpImagePreviewWrap');
-      if (pagesWrap && !pagesWrap.__v280PagesObserved && typeof MutationObserver === 'function') {
-        pagesWrap.__v280PagesObserved = true;
+      if (pagesWrap && !pagesWrap.__v281PagesObserved && typeof MutationObserver === 'function') {
+        pagesWrap.__v281PagesObserved = true;
         const pagesObs = new MutationObserver(() => {
           schedulePreviewCalPageNumbersSync();
         });
@@ -12259,7 +12553,7 @@
         schedulePreviewCalPageNumbersSync();
       };
 
-      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v280PageNumReset) {
+      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v281PageNumReset) {
         const origResetPrefs = window.resetCalExportPreferences;
         const wrappedResetPrefs = function () {
           state.showPageNum = false;
@@ -12272,12 +12566,12 @@
           schedulePreviewCalPageNumbersSync();
           return res;
         };
-        wrappedResetPrefs.__v280PageNumReset = true;
+        wrappedResetPrefs.__v281PageNumReset = true;
         window.resetCalExportPreferences = wrappedResetPrefs;
       }
 
       ['downloadCalExportPdf', 'downloadCalExportPng', 'downloadCalExportJpg', 'copyCalExportImage'].forEach(expFnName => {
-        if (typeof window[expFnName] === 'function' && !window[expFnName].__v280BatchPageTracked) {
+        if (typeof window[expFnName] === 'function' && !window[expFnName].__v281BatchPageTracked) {
           const origExp = window[expFnName];
           const wrappedExp = async function () {
             const liveTotal = syncAllPreviewCalCanvasesPageNumbers();
@@ -12292,14 +12586,14 @@
               _calBatchExportSeq = 0;
             }
           };
-          wrappedExp.__v280BatchPageTracked = true;
+          wrappedExp.__v281BatchPageTracked = true;
           window[expFnName] = wrappedExp;
         }
       });
 
       schedulePreviewCalPageNumbersSync();
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v280PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v281PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -12317,13 +12611,13 @@
             }
           }
         };
-        wrappedCopyPhrase.__v280PhraseSynced = true;
+        wrappedCopyPhrase.__v281PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v280)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v281)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -12898,7 +13192,7 @@
       scheduleChartsLayoutResize();
     };
 
-    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v280DesignThemeHooked) {
+    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v281DesignThemeHooked) {
       const origToggleThemeD2 = window.toggleThemeMode;
       const wrappedToggleThemeD2 = function () {
         const res = origToggleThemeD2.apply(this, arguments);
@@ -12911,7 +13205,7 @@
         } catch (e) {}
         return res;
       };
-      wrappedToggleThemeD2.__v280DesignThemeHooked = true;
+      wrappedToggleThemeD2.__v281DesignThemeHooked = true;
       window.toggleThemeMode = wrappedToggleThemeD2;
     }
 
@@ -12987,15 +13281,15 @@
     function installSidebarAndKpiHighlightEnhancements() {
       updateStickyHeaderHeightCssVar();
       const hdrEl = typeof document !== 'undefined' ? document.querySelector('header.hero-gradient') : null;
-      if (hdrEl && !hdrEl.__v280HdrResizeObserved && typeof ResizeObserver === 'function') {
-        hdrEl.__v280HdrResizeObserved = true;
+      if (hdrEl && !hdrEl.__v281HdrResizeObserved && typeof ResizeObserver === 'function') {
+        hdrEl.__v281HdrResizeObserved = true;
         const ro = new ResizeObserver(() => updateStickyHeaderHeightCssVar());
         ro.observe(hdrEl);
       }
 
       const tabNav = domEl('mainTabNav');
-      if (tabNav && !tabNav.__v280NavClickBound) {
-        tabNav.__v280NavClickBound = true;
+      if (tabNav && !tabNav.__v281NavClickBound) {
+        tabNav.__v281NavClickBound = true;
         tabNav.addEventListener('click', (ev) => {
           const tabBtn = ev.target && ev.target.closest ? ev.target.closest('button[id^="tabBtn-"]') : null;
           if (!tabBtn) return;
@@ -13010,39 +13304,39 @@
       }
 
       const sec = domEl('kpiSection');
-      if (sec && !sec.__v280KpiObserved && typeof MutationObserver === 'function') {
-        sec.__v280KpiObserved = true;
+      if (sec && !sec.__v281KpiObserved && typeof MutationObserver === 'function') {
+        sec.__v281KpiObserved = true;
         const obs = new MutationObserver(() => {
           syncKpiToggleButtonsState();
         });
         obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
       }
 
-      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v280KpiHooked) {
+      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v281KpiHooked) {
         const origToggleKpi = window.toggleKpiSection;
         const wrappedToggleKpi = function () {
           const res = origToggleKpi.apply(this, arguments);
           syncKpiToggleButtonsState();
           return res;
         };
-        wrappedToggleKpi.__v280KpiHooked = true;
+        wrappedToggleKpi.__v281KpiHooked = true;
         window.toggleKpiSection = wrappedToggleKpi;
       }
 
-      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v280TempTodayHooked) {
+      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v281TempTodayHooked) {
         const origGoToday = window.autoCalGoToToday;
         const wrappedGoToday = function () {
           const res = origGoToday.apply(this, arguments);
           triggerCalendarTodayJumpAndTempFlash();
           return res;
         };
-        wrappedGoToday.__v280TempTodayHooked = true;
+        wrappedGoToday.__v281TempTodayHooked = true;
         window.autoCalGoToToday = wrappedGoToday;
       }
 
       const calBody = domEl('autoCalBodyContainer') || domEl('tab-calendar');
-      if (calBody && !calBody.__v280CalTodayObserved && typeof MutationObserver === 'function') {
-        calBody.__v280CalTodayObserved = true;
+      if (calBody && !calBody.__v281CalTodayObserved && typeof MutationObserver === 'function') {
+        calBody.__v281CalTodayObserved = true;
         const calObs = new MutationObserver(() => {
           if (_calTodayFlashUntil > Date.now()) {
             const activeEl = calBody.querySelector('.cal-today-flash-active');
@@ -13052,8 +13346,8 @@
         calObs.observe(calBody, { childList: true, subtree: true });
       }
 
-      if (typeof document !== 'undefined' && !document.__v280D2SidebarKeyBound) {
-        document.__v280D2SidebarKeyBound = true;
+      if (typeof document !== 'undefined' && !document.__v281D2SidebarKeyBound) {
+        document.__v281D2SidebarKeyBound = true;
         document.addEventListener('click', (ev) => {
           const pop = domEl('uiDesignFuncPopover');
           if (pop && !pop.classList.contains('hidden')) {
