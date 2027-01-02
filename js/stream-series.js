@@ -2747,9 +2747,10 @@ function clearAllSetlistTypeOptions() {
     'その他': '#55a37e'
   };
 
-  // 枠の長さ 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）：彩度を抑えて目に優しく落ち着いたソフトグラデーション
-  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#8bc3da', '#769bcb', '#6eb090', '#9ec082', '#dbbd78', '#d89872', '#d47685'];
-  const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#75aec6', '#5f87ba', '#549979', '#86aa6a', '#c6a862', '#c4845e', '#c06474'];
+  // 枠の長さ 7段階（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）：
+  // メイン帯の 1h~（セルリアンブルー）と 1.5h~（アメジストパープル）を明確に色分けした7色スペクトラム (v297)
+  const STREAM_DURATION_GRADIENT_STOPS_LIGHT = ['#6cc293', '#58b8c4', '#6c8cd8', '#a676dc', '#dfb46b', '#de8764', '#d4657e'];
+  const STREAM_DURATION_GRADIENT_STOPS_DARK  = ['#55ac7e', '#43a2ae', '#5b7bc6', '#9768ce', '#cca058', '#ca7452', '#c2546d'];
 
   const CURATED_HEX_SET = new Set(
     [
@@ -2842,13 +2843,13 @@ function clearAllSetlistTypeOptions() {
   function resolveCanonicalDurationStopColor(minSec, isDark) {
     const stops = isDark ? STREAM_DURATION_GRADIENT_STOPS_DARK : STREAM_DURATION_GRADIENT_STOPS_LIGHT;
     const s = Number(minSec) || 0;
-    if (s < 1800)  return stops[0]; // ~30m  (水色)
-    if (s < 3600)  return stops[1]; // 30m~  (青)
-    if (s < 5400)  return stops[2]; // 1h~   (緑)
-    if (s < 7200)  return stops[3]; // 1.5h~ (黄緑)
-    if (s < 10800) return stops[4]; // 2h~   (黄)
-    if (s < 14400) return stops[5]; // 3h~   (橙)
-    return stops[6];                // 4h~   (赤)
+    if (s < 1800)  return stops[0]; // ~30m  (ミントグリーン)
+    if (s < 3600)  return stops[1]; // 30m~  (ターコイズ水色)
+    if (s < 5400)  return stops[2]; // 1h~   (セルリアンブルー)
+    if (s < 7200)  return stops[3]; // 1.5h~ (アメジストパープル)
+    if (s < 10800) return stops[4]; // 2h~   (ハニーアンバー)
+    if (s < 14400) return stops[5]; // 3h~   (コーラルオレンジ)
+    return stops[6];                // 4h~   (ベリーローズ)
   }
 
   function buildDurationColorMapAndCache(rawLabels, isDark, allowSchemaCache = false) {
@@ -9869,20 +9870,18 @@ function clearAllSetlistTypeOptions() {
     return '1';
   }
 
-  // デザイン3専用：案C（Multi-Hue Tonal Gradient：藍紫ブルー → アイリスバイオレット → オーキッド〜ローズピンク）
+  // デザイン3専用：フラット・トランスルーセントガラス調（3D凸グラデ・上端白ハイライトを廃止し、アイリス〜アメジスト〜オーキッドの平面濃淡へ統一）(v297)
   const D3_MULTI_HUE_STOPS_DARK = [
-    { pos: 0.00, r: 54,  g: 78,  b: 172 },
-    { pos: 0.28, r: 78,  g: 88,  b: 218 },
-    { pos: 0.54, r: 126, g: 78,  b: 230 },
-    { pos: 0.78, r: 194, g: 68,  b: 200 },
-    { pos: 1.00, r: 244, g: 72,  b: 142 }
+    { pos: 0.00, r: 92,  g: 102, b: 196 },
+    { pos: 0.36, r: 122, g: 98,  b: 214 },
+    { pos: 0.70, r: 162, g: 92,  b: 216 },
+    { pos: 1.00, r: 206, g: 90,  b: 174 }
   ];
   const D3_MULTI_HUE_STOPS_LIGHT = [
-    { pos: 0.00, r: 76,  g: 104, b: 212 },
-    { pos: 0.28, r: 84,  g: 94,  b: 222 },
-    { pos: 0.54, r: 125, g: 80,  b: 226 },
-    { pos: 0.78, r: 192, g: 68,  b: 198 },
-    { pos: 1.00, r: 236, g: 62,  b: 134 }
+    { pos: 0.00, r: 96,  g: 110, b: 206 },
+    { pos: 0.36, r: 124, g: 96,  b: 214 },
+    { pos: 0.70, r: 160, g: 88,  b: 212 },
+    { pos: 1.00, r: 204, g: 84,  b: 166 }
   ];
   const ORIG_LEGEND_LAVENDER_ALPHAS = [0.16, 0.32, 0.48, 0.66, 0.84];
 
@@ -9906,28 +9905,18 @@ function clearAllSetlistTypeOptions() {
   }
 
   function applyDesign3MultiHueStyle(el, stepT, dark, isLegendSwatch) {
-    const t = Math.max(0.04, Math.min(1, Number(stepT) || 0.04));
+    const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
     const round3 = v => Math.round(v * 1000) / 1000;
-    const { r: midR, g: midG, b: midB } = sampleD3MultiHueRgb(t, dark);
-    const topR = Math.min(255, midR + 26);
-    const topG = Math.min(255, midG + 24);
-    const topB = Math.min(255, midB + 20);
-    const botR = Math.max(0, midR - 20);
-    const botG = Math.max(0, midG - 18);
-    const botB = Math.max(0, midB - 18);
+    const { r, g, b } = sampleD3MultiHueRgb(t, dark);
+    const alpha = round3(dark ? (0.14 + t * 0.58) : (0.11 + t * 0.65));
 
-    const topA = round3(dark ? (0.30 + t * 0.66) : (0.18 + t * 0.77));
-    const midA = round3(dark ? (0.26 + t * 0.64) : (0.15 + t * 0.75));
-    const botA = round3(dark ? (0.20 + t * 0.54) : (0.12 + t * 0.66));
-    const specA = round3(dark ? (0.12 + t * 0.24) : (0.34 + t * 0.30));
-
-    el.style.backgroundColor = 'transparent';
-    el.style.backgroundImage = `linear-gradient(180deg, rgba(${topR}, ${topG}, ${topB}, ${topA}) 0%, rgba(${midR}, ${midG}, ${midB}, ${midA}) 50%, rgba(${botR}, ${botG}, ${botB}, ${botA}) 100%)`;
-    el.style.boxShadow = `inset 0 1px 0 rgba(255, 255, 255, ${specA})`;
+    el.style.backgroundImage = 'none';
+    el.style.boxShadow = 'none';
+    el.style.backgroundColor = `rgba(${r}, ${g}, ${b}, ${alpha})`;
     if (!isLegendSwatch) {
       el.style.color = dark
-        ? (t >= 0.24 ? '#ffffff' : '#e2e8f0')
-        : (t >= 0.42 ? '#ffffff' : '#1e1b4b');
+        ? (alpha >= 0.38 ? '#ffffff' : '#e9e4f8')
+        : (alpha >= 0.48 ? '#ffffff' : '#251d47');
     }
   }
 
