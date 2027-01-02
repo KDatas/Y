@@ -1880,3 +1880,147 @@ html[data-design="4"].dark #ovSingingBadge { background-color: #262130 !importan
 html[data-design="4"].dark #ovEventsBadge  { background-color: #1F262F !important; border-color: #394E65 !important; color: #A9D3F5 !important; }
 html[data-design="4"].dark #ovFullBadge    { background-color: #2C2127 !important; border-color: #563B48 !important; color: #F0ABC0 !important; }
 html[data-design="4"].dark #ovShortBadge   { background-color: #282223 !important; border-color: #4F423F !important; color: #DFC9BA !important; }
+
+/* 18. デザイン4：蛍光色（fuchsia / cyan / emerald / amber 等の高彩度Tailwind色）の全面パステル調律 ＆ カレンダー種別パステル付箋スタイル (v304) */
+
+/* 18-A. Fuchsia / Violet 系（動画タブ「投稿ペース」Short表記・比率バー等）→ パステルラベンダーへ統一 */
+html[data-design="4"]:not(.dark) :is(.text-fuchsia-950, .text-fuchsia-900, .text-fuchsia-800, .text-fuchsia-700, .text-fuchsia-600, .text-fuchsia-500, .text-violet-900, .text-violet-800, .text-violet-700, .text-violet-600, .text-violet-500) {
+  color: #765CB0 !important;
+}
+html[data-design="4"].dark :is(.text-fuchsia-950, .text-fuchsia-900, .text-fuchsia-800, .text-fuchsia-700, .text-fuchsia-600, .text-fuchsia-500, .text-fuchsia-400, .text-fuchsia-300, .text-violet-900, .text-violet-800, .text-violet-700, .text-violet-600, .text-violet-500, .text-violet-400, .text-violet-300) {
+  color: #D2C2F2 !important;
+}
+html[data-design="4"] :is(.bg-fuchsia-400, .bg-fuchsia-500, .bg-fuchsia-600, .bg-fuchsia-700, .bg-violet-400, .bg-violet-500, .bg-violet-600, .bg-violet-700) {
+  background-color: var(--d4-lavender) !important;
+  background-image: none !important;
+}
+html[data-design="4"] :is(.bg-fuchsia-50, .bg-fuchsia-50\/40, .bg-fuchsia-50\/60, .bg-fuchsia-50\/80, .bg-fuchsia-100, .bg-violet-50, .bg-violet-100) {
+  background-color: var(--d4-lavender-soft) !important;
+}
+html[data-design="4"]:not(.dark) :is(.hover\:bg-fuchsia-50:hover, .hover\:bg-fuchsia-50\/40:hover, .hover\:bg-fuchsia-100:hover, .hover\:bg-fuchsia-100\/80:hover, .hover\:bg-violet-50:hover, .hover\:bg-violet-100:hover) {
+  background-color: #EAE2F8 !important;
+}
+html[data-design="4"].dark :is(.hover\:bg-fuchsia-50:hover, .hover\:bg-fuchsia-50\/40:hover, .hover\:bg-fuchsia-100:hover, .hover\:bg-fuchsia-100\/80:hover, .hover\:bg-violet-50:hover, .hover\:bg-violet-100:hover) {
+  background-color: #302840 !important;
+}
+html[data-design="4"] :is(.border-fuchsia-100, .border-fuchsia-200, .border-fuchsia-300, .border-fuchsia-500, .border-violet-100, .border-violet-200, .border-violet-300, .border-violet-500) {
+  border-color: var(--d4-lavender) !important;
+}
+
+/* 18-B. Pink / Rose / Red 系 → くすみサクラピンクへ統一 */
+html[data-design="4"]:not(.dark) :is(.text-pink-800, .text-pink-700, .text-pink-600, .text-pink-500, .text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500) {
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"].dark :is(.text-pink-800, .text-pink-700, .text-pink-600, .text-pink-500, .text-pink-400, .text-pink-300, .text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500, .text-rose-400, .text-rose-300) {
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] :is(.bg-pink-400, .bg-pink-500, .bg-pink-600, .bg-pink-600\/90, .bg-rose-400, .bg-rose-500, .bg-rose-600, .bg-red-400, .bg-red-500) {
+  background-color: var(--d4-pink) !important;
+  background-image: none !important;
+}
+html[data-design="4"] :is(.bg-pink-50, .bg-pink-100, .bg-rose-50, .bg-rose-100) {
+  background-color: var(--d4-pink-soft) !important;
+}
+html[data-design="4"] :is(.border-pink-100, .border-pink-200, .border-pink-300, .border-rose-100, .border-rose-200, .border-rose-200\/80, .border-rose-300, .border-rose-500) {
+  border-color: var(--d4-border-strong) !important;
+}
+
+/* 18-C. Sky / Blue / Cyan / Indigo 系 → パステルベビーブルーへ統一 */
+html[data-design="4"]:not(.dark) :is(.text-sky-900, .text-sky-800, .text-sky-700, .text-sky-600, .text-sky-500, .text-blue-800, .text-blue-700, .text-blue-600, .text-blue-500, .text-cyan-800, .text-cyan-700, .text-cyan-600, .text-cyan-500, .text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500) {
+  color: #487DA8 !important;
+}
+html[data-design="4"].dark :is(.text-sky-900, .text-sky-800, .text-sky-700, .text-sky-600, .text-sky-500, .text-sky-400, .text-sky-300, .text-blue-800, .text-blue-700, .text-blue-600, .text-blue-500, .text-blue-400, .text-blue-300, .text-cyan-800, .text-cyan-700, .text-cyan-600, .text-cyan-500, .text-cyan-400, .text-cyan-300, .text-indigo-800, .text-indigo-700, .text-indigo-600, .text-indigo-500, .text-indigo-400, .text-indigo-300) {
+  color: #A9D3F5 !important;
+}
+html[data-design="4"] :is(.bg-sky-400, .bg-sky-500, .bg-sky-600, .bg-blue-400, .bg-blue-500, .bg-blue-600, .bg-cyan-400, .bg-cyan-500, .bg-cyan-600, .bg-indigo-400, .bg-indigo-500, .bg-indigo-600) {
+  background-color: var(--d4-blue) !important;
+  background-image: none !important;
+}
+html[data-design="4"] :is(.bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-cyan-50, .bg-cyan-100, .bg-indigo-50, .bg-indigo-50\/55, .bg-indigo-50\/70, .bg-indigo-100) {
+  background-color: var(--d4-blue-soft) !important;
+}
+html[data-design="4"]:not(.dark) :is(.border-sky-200, .border-sky-200\/80, .border-blue-200, .border-blue-500, .border-cyan-200, .border-cyan-200\/80, .border-indigo-200, .border-indigo-200\/60, .border-indigo-200\/70, .border-indigo-200\/80, .border-indigo-300, .border-indigo-500) {
+  border-color: #C8E0F4 !important;
+}
+html[data-design="4"].dark :is(.border-sky-200, .border-sky-200\/80, .border-blue-200, .border-blue-500, .border-cyan-200, .border-cyan-200\/80, .border-indigo-200, .border-indigo-200\/60, .border-indigo-200\/70, .border-indigo-200\/80, .border-indigo-300, .border-indigo-500) {
+  border-color: #3B5168 !important;
+}
+
+/* 18-D. Emerald / Teal / Green 系 → パステルセージミントへ統一 */
+html[data-design="4"]:not(.dark) :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-emerald-500, .text-teal-700, .text-teal-600, .text-green-700, .text-green-600) {
+  color: #38755E !important;
+}
+html[data-design="4"].dark :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-emerald-500, .text-emerald-400, .text-emerald-300, .text-teal-700, .text-teal-600, .text-teal-400, .text-green-700, .text-green-600, .text-green-400) {
+  color: #9EDAC3 !important;
+}
+html[data-design="4"]:not(.dark) :is(.bg-emerald-400, .bg-emerald-500, .bg-emerald-600, .bg-teal-400, .bg-teal-500, .bg-teal-600, .bg-green-400, .bg-green-500, .bg-green-600) {
+  background-color: #84CBB0 !important;
+  background-image: none !important;
+}
+html[data-design="4"].dark :is(.bg-emerald-400, .bg-emerald-500, .bg-emerald-600, .bg-teal-400, .bg-teal-500, .bg-teal-600, .bg-green-400, .bg-green-500, .bg-green-600) {
+  background-color: #72B69C !important;
+  background-image: none !important;
+}
+html[data-design="4"]:not(.dark) :is(.bg-emerald-50, .bg-emerald-50\/70, .bg-emerald-100, .bg-teal-50, .bg-green-50) {
+  background-color: #EAF8F2 !important;
+}
+html[data-design="4"].dark :is(.bg-emerald-50, .bg-emerald-50\/70, .bg-emerald-100, .bg-teal-50, .bg-green-50) {
+  background-color: #1D2A26 !important;
+}
+html[data-design="4"]:not(.dark) :is(.border-emerald-200, .border-emerald-200\/80, .border-teal-200) {
+  border-color: #BFE5D6 !important;
+}
+html[data-design="4"].dark :is(.border-emerald-200, .border-emerald-200\/80, .border-teal-200) {
+  border-color: #355248 !important;
+}
+
+/* 18-E. Amber / Orange / Yellow 系 → パステルハニーアプリコット／ミルクティーへ統一 */
+html[data-design="4"]:not(.dark) :is(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600, .text-amber-500, .text-orange-700, .text-orange-600) {
+  color: #8F653C !important;
+}
+html[data-design="4"].dark :is(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600, .text-amber-500, .text-amber-400, .text-amber-300, .text-orange-700, .text-orange-600, .text-orange-400) {
+  color: #EAD0B3 !important;
+}
+html[data-design="4"]:not(.dark) :is(.bg-amber-400, .bg-amber-500, .bg-amber-600, .bg-orange-400, .bg-orange-500, .bg-yellow-400, .bg-yellow-500) {
+  background-color: #E5B382 !important;
+  background-image: none !important;
+}
+html[data-design="4"].dark :is(.bg-amber-400, .bg-amber-500, .bg-amber-600, .bg-orange-400, .bg-orange-500, .bg-yellow-400, .bg-yellow-500) {
+  background-color: #D4A476 !important;
+  background-image: none !important;
+}
+html[data-design="4"] :is(.bg-amber-50, .bg-amber-50\/35, .bg-amber-50\/40, .bg-amber-50\/70, .bg-amber-100, .bg-amber-100\/50, .bg-amber-200, .bg-orange-50, .bg-orange-100) {
+  background-color: var(--d4-beige-soft) !important;
+}
+html[data-design="4"].dark :is(.bg-amber-100, .bg-amber-100\/50) {
+  color: #EAD0B3 !important;
+}
+html[data-design="4"]:not(.dark) :is(.border-amber-200, .border-amber-200\/70, .border-amber-200\/80, .border-amber-300, .border-amber-500, .border-orange-200) {
+  border-color: #E7D5C5 !important;
+}
+html[data-design="4"].dark :is(.border-amber-200, .border-amber-200\/70, .border-amber-200\/80, .border-amber-300, .border-amber-500, .border-orange-200) {
+  border-color: #52433B !important;
+}
+
+/* 18-F. カレンダー予定チップ ＆ ミルキーパステル種別バッジ（黒・濃茶・原色バッジを廃止） */
+html[data-design="4"] .cal-item-chip:not(.cal-item-excluded),
+html[data-design="4"] .cal-item-chip-thumb:not(.cal-item-excluded),
+html[data-design="4"] .cal-item-chip-compact:not(.cal-item-excluded) {
+  background-color: var(--d4-chip-bg, var(--d4-bg-subtle)) !important;
+  border-left-style: solid !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] .cal-item-chip:not(.cal-item-excluded):hover,
+html[data-design="4"] .cal-item-chip-thumb:not(.cal-item-excluded):hover,
+html[data-design="4"] .cal-item-chip-compact:not(.cal-item-excluded):hover {
+  background-color: var(--d4-chip-bg-hover, var(--d4-pink-soft)) !important;
+  filter: none !important;
+}
+html[data-design="4"] .d4-cal-pastel-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-weight: 700 !important;
+  border: none !important;
+  box-shadow: none !important;
+}

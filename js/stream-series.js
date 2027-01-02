@@ -3270,6 +3270,9 @@ function clearAllSetlistTypeOptions() {
           try { window[fnName](); } catch (e) {}
         }
       }
+      if (typeof window.__syncDesign2InlineColors === 'function') {
+        try { window.__syncDesign2InlineColors(); } catch (e) {}
+      }
       return res;
     };
     wrappedToggleTheme.__v228UnifiedThemeSync = true;
@@ -3799,8 +3802,242 @@ function clearAllSetlistTypeOptions() {
     el.__v282CalOrig = null;
   }
 
-  function syncDesign2CalendarPlanAChips(isD2, dark) {
+  // デザイン4 カレンダー専用：ミルキーパステル・ステーショナリー（手帳付箋）種別パレット (v304)
+  // 黒（Youtube）・濃茶（Record）・原色（雑談/ゲーム/企画/Short/Full）を廃止し、全種別を優しいパステル地＋深みのある同系色インクに統一
+  const D4_CAL_PASTEL_HUE_FAMILIES_LIGHT = {
+    mint:       { bar: '#84CBB0', chipBg: '#F3FBF7', chipHover: '#E5F6EE', badgeBg: '#D6F2E6', badgeFg: '#326B56' },
+    babyBlue:   { bar: '#88B6E2', chipBg: '#F3F8FD', chipHover: '#E5F0FA', badgeBg: '#D6E9FA', badgeFg: '#36628C' },
+    sakura:     { bar: '#E48DA4', chipBg: '#FDF4F7', chipHover: '#FAE7ED', badgeBg: '#FAD8E2', badgeFg: '#9C405B' },
+    apricot:    { bar: '#E5B382', chipBg: '#FDF8F2', chipHover: '#FAEEE1', badgeBg: '#FAE5CE', badgeFg: '#8A5829' },
+    aqua:       { bar: '#82C6D0', chipBg: '#F2FAFB', chipHover: '#E4F4F7', badgeBg: '#D3EFF3', badgeFg: '#2F6871' },
+    peach:      { bar: '#E4A18D', chipBg: '#FDF6F4', chipHover: '#FAEAE5', badgeBg: '#F9DFD7', badgeFg: '#914B37' },
+    orchid:     { bar: '#D68FBE', chipBg: '#FCF4F9', chipHover: '#F8E6F2', badgeBg: '#F4D7EA', badgeFg: '#853D6E' },
+    lavender:   { bar: '#B49CE4', chipBg: '#F7F4FD', chipHover: '#EDE7FA', badgeBg: '#E6DCF9', badgeFg: '#5C4592' },
+    roseLatte:  { bar: '#CFA3AE', chipBg: '#FAF5F6', chipHover: '#F3E9EC', badgeBg: '#EFE0E5', badgeFg: '#784A56' },
+    periwinkle: { bar: '#93A5E3', chipBg: '#F4F6FD', chipHover: '#E7ECFA', badgeBg: '#DCE3FA', badgeFg: '#41538F' },
+    biscuit:    { bar: '#CFB096', chipBg: '#FAF7F4', chipHover: '#F3ECE5', badgeBg: '#EFE2D6', badgeFg: '#76563C' },
+    strawberry: { bar: '#E0809B', chipBg: '#FDF3F6', chipHover: '#FADFE7', badgeBg: '#F9D2DD', badgeFg: '#963651' },
+    taupe:      { bar: '#C2B2BA', chipBg: '#F9F6F8', chipHover: '#F1EBEF', badgeBg: '#EAE1E6', badgeFg: '#6A5861' }
+  };
+
+  const D4_CAL_PASTEL_HUE_FAMILIES_DARK = {
+    mint:       { bar: '#74BA9F', chipBg: '#1D2926', chipHover: '#243430', badgeBg: '#2A433B', badgeFg: '#B8EAD7' },
+    babyBlue:   { bar: '#84B4E0', chipBg: '#1E2631', chipHover: '#25303E', badgeBg: '#2B3D52', badgeFg: '#C2E0FA' },
+    sakura:     { bar: '#E58FA6', chipBg: '#2B1F27', chipHover: '#352630', badgeBg: '#4A2F3D', badgeFg: '#FAD2DF' },
+    apricot:    { bar: '#DDA978', chipBg: '#2A231F', chipHover: '#342B26', badgeBg: '#48382A', badgeFg: '#F5DFC6' },
+    aqua:       { bar: '#78BEC8', chipBg: '#1C282C', chipHover: '#233338', badgeBg: '#284147', badgeFg: '#B8E8EF' },
+    peach:      { bar: '#DE9B87', chipBg: '#2B2221', chipHover: '#352A28', badgeBg: '#4A3530', badgeFg: '#F7D7CE' },
+    orchid:     { bar: '#D48EBC', chipBg: '#2A1F2A', chipHover: '#342634', badgeBg: '#472F44', badgeFg: '#F5D2EA' },
+    lavender:   { bar: '#B8A0E6', chipBg: '#242030', chipHover: '#2D283C', badgeBg: '#3B3252', badgeFg: '#DFD4FA' },
+    roseLatte:  { bar: '#C99CA8', chipBg: '#272025', chipHover: '#31282E', badgeBg: '#42333B', badgeFg: '#EED6DC' },
+    periwinkle: { bar: '#92A4E2', chipBg: '#202331', chipHover: '#282C3E', badgeBg: '#333A54', badgeFg: '#CFD8FA' },
+    biscuit:    { bar: '#CAA98E', chipBg: '#272220', chipHover: '#312B28', badgeBg: '#423830', badgeFg: '#ECDCCB' },
+    strawberry: { bar: '#E2849F', chipBg: '#2C1E26', chipHover: '#37252F', badgeBg: '#4D2E3C', badgeFg: '#FBD0DC' },
+    taupe:      { bar: '#B5A3AC', chipBg: '#252026', chipHover: '#2E2830', badgeBg: '#3B333C', badgeFg: '#E2D6DC' }
+  };
+
+  const D4_CAL_SPECIES_FAMILY_KEY = {
+    '雑談': 'mint',
+    '作業': 'mint',
+    'LIVE (Guest)': 'mint',
+    'LIVE(Guest)': 'mint',
+    'ゲスト': 'mint',
+    'ゲーム': 'babyBlue',
+    '同時視聴': 'babyBlue',
+    '特典会': 'babyBlue',
+    'お話会': 'babyBlue',
+    'チェキ会': 'babyBlue',
+    'LIVE (Comp)': 'babyBlue',
+    'LIVE(Comp)': 'babyBlue',
+    '企画': 'sakura',
+    '参加型企画': 'sakura',
+    'マシュマロ': 'sakura',
+    '歌枠': 'apricot',
+    'カラオケ': 'apricot',
+    '弾き語り': 'apricot',
+    'コラボ歌枠': 'apricot',
+    '記念歌枠': 'apricot',
+    'リリイベ': 'apricot',
+    'リリースイベント': 'apricot',
+    '記念': 'apricot',
+    'コラボ': 'aqua',
+    'ファンミ': 'aqua',
+    'ファンミーティング': 'aqua',
+    'スペース': 'aqua',
+    'Space': 'aqua',
+    'オンラインライブ': 'aqua',
+    'Online Live': 'aqua',
+    'オンライン': 'aqua',
+    'カメラ': 'peach',
+    '実写': 'peach',
+    '対バン': 'peach',
+    'Full': 'orchid',
+    'ツアー': 'orchid',
+    '飲酒': 'orchid',
+    'Short': 'lavender',
+    'フェス': 'lavender',
+    'モノパレ': 'lavender',
+    '凸待ち': 'lavender',
+    'Youtube': 'roseLatte',
+    'YouTube': 'roseLatte',
+    'YouTubeLive': 'strawberry',
+    'YoutubeLive': 'strawberry',
+    'YouTube Live': 'strawberry',
+    'Live': 'strawberry',
+    'LIVE': 'strawberry',
+    'ライブ': 'strawberry',
+    'LIVE (solo)': 'strawberry',
+    'LIVE(solo)': 'strawberry',
+    'ワンマン': 'strawberry',
+    'ワンマンライブ': 'strawberry',
+    'Release': 'periwinkle',
+    '告知': 'periwinkle',
+    'Record': 'biscuit',
+    'メン限': 'biscuit',
+    'Notice': 'taupe',
+    'お知らせ': 'taupe',
+    '別枠': 'taupe',
+    'その他': 'taupe'
+  };
+
+  function resolveDesign4CalPastelSpec(rawLabel, fallbackCssColor, dark) {
+    const fams = dark ? D4_CAL_PASTEL_HUE_FAMILIES_DARK : D4_CAL_PASTEL_HUE_FAMILIES_LIGHT;
+    const clean = String(rawLabel || '').replace(/^[★☆♪♫♬🎤🎬🎥📺💿📀🎵🎶▶▷✦◆●■♡\s]+/, '').trim();
+    let famKey = clean ? D4_CAL_SPECIES_FAMILY_KEY[clean] : '';
+    if (!famKey && clean) {
+      const low = clean.toLowerCase();
+      const exactK = Object.keys(D4_CAL_SPECIES_FAMILY_KEY).find(k => k.toLowerCase() === low);
+      if (exactK) famKey = D4_CAL_SPECIES_FAMILY_KEY[exactK];
+      else if (/^youtube\s*live/i.test(clean)) famKey = 'strawberry';
+      else if (/^youtube/i.test(clean)) famKey = 'roseLatte';
+      else if (/^full/i.test(clean)) famKey = 'orchid';
+      else if (/^short/i.test(clean)) famKey = 'lavender';
+      else if (/^rel/i.test(clean) || /リリース/.test(clean)) famKey = 'periwinkle';
+      else if (/^rec/i.test(clean)) famKey = 'biscuit';
+      else if (/歌枠|カラオケ|弾き語り|sing/i.test(clean)) famKey = 'apricot';
+      else if (/雑談|作業/.test(clean)) famKey = 'mint';
+      else if (/ゲーム|game/i.test(clean)) famKey = 'babyBlue';
+      else if (/企画|マシュマロ/.test(clean)) famKey = 'sakura';
+      else if (/コラボ|スペース|ファンミ|オンライン/.test(clean)) famKey = 'aqua';
+      else if (/カメラ|実写|対バン/.test(clean)) famKey = 'peach';
+      else if (/特典|お話|チェキ/.test(clean)) famKey = 'babyBlue';
+      else if (/リリイベ/.test(clean)) famKey = 'apricot';
+      else if (/live|ライブ|ワンマン/i.test(clean)) famKey = 'strawberry';
+    }
+    if (famKey && fams[famKey]) return fams[famKey];
+
+    // ユーザー追加のカスタムタグ・種別も色相（Hue）を保ったまま自動でミルキーパステル付箋配色へ変換
+    const rgba = parseCssColorToRgba(String(fallbackCssColor || '').trim());
+    if (rgba) {
+      const [h, s] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+      if (s <= 0.10) return fams.roseLatte;
+      if (!dark) {
+        const [br, bg, bb] = hslToRgb(h, 0.54, 0.72);
+        const [cr, cg, cb] = hslToRgb(h, 0.46, 0.965);
+        const [hr, hg, hb] = hslToRgb(h, 0.50, 0.925);
+        const [pbr, pbg, pbb] = hslToRgb(h, 0.58, 0.895);
+        const [pfr, pfg, pfb] = hslToRgb(h, 0.46, 0.36);
+        return {
+          bar: rgbToHexStr(br, bg, bb),
+          chipBg: rgbToHexStr(cr, cg, cb),
+          chipHover: rgbToHexStr(hr, hg, hb),
+          badgeBg: rgbToHexStr(pbr, pbg, pbb),
+          badgeFg: rgbToHexStr(pfr, pfg, pfb)
+        };
+      }
+      const [br, bg, bb] = hslToRgb(h, 0.48, 0.68);
+      const [cr, cg, cb] = hslToRgb(h, 0.24, 0.155);
+      const [hr, hg, hb] = hslToRgb(h, 0.26, 0.195);
+      const [pbr, pbg, pbb] = hslToRgb(h, 0.30, 0.255);
+      const [pfr, pfg, pfb] = hslToRgb(h, 0.62, 0.85);
+      return {
+        bar: rgbToHexStr(br, bg, bb),
+        chipBg: rgbToHexStr(cr, cg, cb),
+        chipHover: rgbToHexStr(hr, hg, hb),
+        badgeBg: rgbToHexStr(pbr, pbg, pbb),
+        badgeFg: rgbToHexStr(pfr, pfg, pfb)
+      };
+    }
+    return fams.sakura;
+  }
+
+  function syncDesign4CalendarFilterPills(isD4, dark) {
     if (typeof document === 'undefined') return;
+    const filterIds = [
+      'autoCalBaseFilters',
+      'autoCalStreamTagFilters',
+      'autoCalEventTypeFilters',
+      'autoCalVideoTypeFilters',
+      'autoCalReleaseTypeFilters',
+      'autoCalYoutubeChannelFilters',
+      'autoCalThumbBaseFilters',
+      'autoCalThumbStreamTagFilters',
+      'autoCalThumbEventTypeFilters',
+      'autoCalThumbVideoTypeFilters',
+      'autoCalThumbReleaseTypeFilters',
+      'autoCalThumbYoutubeChannelFilters'
+    ];
+    filterIds.forEach(fid => {
+      const wrap = document.getElementById(fid);
+      if (!wrap) return;
+      wrap.querySelectorAll('button').forEach(btn => {
+        if (!isD4) {
+          if (btn.__v304D4CalFilterOrig) {
+            Object.keys(btn.__v304D4CalFilterOrig).forEach(p => {
+              btn.style[p] = btn.__v304D4CalFilterOrig[p];
+            });
+            btn.__v304D4CalFilterOrig = null;
+          }
+          btn.querySelectorAll('[data-d4-cal-fdot="1"]').forEach(dot => {
+            if (dot.__v304D4DotOrig !== undefined) {
+              dot.style.backgroundColor = dot.__v304D4DotOrig;
+              delete dot.__v304D4DotOrig;
+            }
+            dot.removeAttribute('data-d4-cal-fdot');
+          });
+          return;
+        }
+
+        if (!btn.__v304D4CalFilterOrig) {
+          btn.__v304D4CalFilterOrig = {
+            backgroundColor: btn.style.backgroundColor || '',
+            borderColor: btn.style.borderColor || '',
+            color: btn.style.color || ''
+          };
+        }
+        const origBg = btn.__v304D4CalFilterOrig.backgroundColor;
+        const origBorder = btn.__v304D4CalFilterOrig.borderColor;
+        const origCol = btn.__v304D4CalFilterOrig.color;
+        const labelClean = String(btn.textContent || '')
+          .replace(/\(\d+\)|\d+件/g, '')
+          .trim();
+        const spec = resolveDesign4CalPastelSpec(labelClean, origBg || origBorder || origCol, dark);
+
+        const isOff = /opacity-(?:30|35|40|45|50)|line-through/.test(String(btn.className || '')) || btn.style.opacity === '0.4';
+        if (!isOff && origBg && origBg !== 'transparent') {
+          btn.style.backgroundColor = spec.badgeBg;
+          btn.style.borderColor = spec.bar;
+          btn.style.color = spec.badgeFg;
+        } else if (!isOff && origBorder) {
+          btn.style.borderColor = spec.bar;
+        }
+        btn.querySelectorAll('span').forEach(dot => {
+          if (dot.children.length === 0 && !String(dot.textContent || '').trim() && dot.style && dot.style.backgroundColor) {
+            if (dot.__v304D4DotOrig === undefined) dot.__v304D4DotOrig = dot.style.backgroundColor;
+            dot.setAttribute('data-d4-cal-fdot', '1');
+            dot.style.backgroundColor = spec.bar;
+          }
+        });
+      });
+    });
+  }
+
+  function syncDesign2CalendarPlanAChips(dMode, dark) {
+    if (typeof document === 'undefined') return;
+    const isD2 = dMode === '2';
+    const isD4 = dMode === '4';
+    syncDesign4CalendarFilterPills(isD4, dark);
+
     const roots = [
       document.getElementById('autoCalBodyContainer'),
       document.getElementById('detailModalBody')
@@ -3813,11 +4050,13 @@ function clearAllSetlistTypeOptions() {
         if (!chip || chip.classList.contains('cal-item-excluded')) return;
         const badgeEl = findCalendarChipBadgeSpan(chip);
 
-        if (!isD2) {
+        if (!isD2 && !isD4) {
           restoreElemOrigInlineProps(chip);
+          chip.style.removeProperty('--d4-chip-bg');
+          chip.style.removeProperty('--d4-chip-bg-hover');
           if (badgeEl) {
             restoreElemOrigInlineProps(badgeEl);
-            badgeEl.classList.remove('d2-cal-unified-badge');
+            badgeEl.classList.remove('d2-cal-unified-badge', 'd4-cal-pastel-badge');
           }
           chip.querySelectorAll('[data-d2-cal-ink="1"]').forEach(tn => {
             restoreElemOrigInlineProps(tn);
@@ -3832,38 +4071,74 @@ function clearAllSetlistTypeOptions() {
         }
 
         const origLeftCol = (chip.__v282CalOrig && chip.__v282CalOrig.borderLeftColor) || chip.style.borderLeftColor || '';
+        const origBadgeBg = (badgeEl && badgeEl.__v282CalOrig && badgeEl.__v282CalOrig.backgroundColor) || (badgeEl && badgeEl.style.backgroundColor) || '';
         const badgeLabel = badgeEl ? String(badgeEl.textContent || '').trim() : '';
+
+        if (isD4) {
+          chip.style.removeProperty('--d2-chip-bg');
+          chip.style.removeProperty('--d2-chip-bg-hover');
+          const d4Spec = resolveDesign4CalPastelSpec(badgeLabel, origBadgeBg || origLeftCol, dark);
+          chip.style.setProperty('--d4-chip-bg', d4Spec.chipBg);
+          chip.style.setProperty('--d4-chip-bg-hover', d4Spec.chipHover);
+          chip.style.backgroundColor = d4Spec.chipBg;
+          chip.style.borderLeftColor = d4Spec.bar;
+          chip.style.color = dark ? '#F6ECF0' : '#4D3B41';
+
+          if (badgeEl) {
+            badgeEl.classList.remove('d2-cal-unified-badge');
+            badgeEl.classList.add('d4-cal-pastel-badge');
+            badgeEl.style.backgroundColor = d4Spec.badgeBg;
+            badgeEl.style.color = d4Spec.badgeFg;
+            badgeEl.style.borderColor = 'transparent';
+          }
+
+          chip.querySelectorAll('span, div').forEach(node => {
+            if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
+            if (node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub')) return;
+            if (node.style && node.style.color) {
+              saveElemOrigInlineProps(node, ['color']);
+              node.setAttribute('data-d2-cal-ink', '1');
+              const isTimeMeta = /^\d{1,2}:\d{2}$/.test(String(node.textContent || '').trim());
+              node.style.color = isTimeMeta
+                ? (dark ? '#A6929C' : '#8A737C')
+                : (dark ? '#F6ECF0' : '#4D3B41');
+            }
+          });
+          return;
+        }
+
+        // デザイン2：左端マット顔料バー ＋ バッジ色を薄くした濁りのない種別背景色 ＋ 濃色タイトル文字
+        chip.style.removeProperty('--d4-chip-bg');
+        chip.style.removeProperty('--d4-chip-bg-hover');
         const pigmentHex = resolveDesign2CalMattePigment(badgeLabel, origLeftCol, dark);
         const chipTints = deriveDesign2ChipTintsFromBadgeHex(pigmentHex, dark);
 
-        // 左端マット顔料バー ＋ バッジ色を薄くした濁りのない種別背景色 ＋ 濃色タイトル文字
         chip.style.setProperty('--d2-chip-bg', chipTints.bg);
         chip.style.setProperty('--d2-chip-bg-hover', chipTints.hover);
         chip.style.backgroundColor = chipTints.bg;
         chip.style.borderLeftColor = pigmentHex;
         chip.style.color = dark ? '#F3F4F6' : '#17181B';
 
-      // 種別バッジ：雑談・歌枠も含め全種別を「マット顔料塗りつぶし ＋ 白抜き文字」に完全統一
-      if (badgeEl) {
-        badgeEl.classList.add('d2-cal-unified-badge');
-        badgeEl.style.backgroundColor = pigmentHex;
-        badgeEl.style.color = '#FFFFFF';
-        badgeEl.style.borderColor = 'transparent';
-      }
-
-      // チップ内のタイトル・時刻テキストに淡色系のインライン文字色が残っていれば読みやすい濃色インクへ統一
-      chip.querySelectorAll('span, div').forEach(node => {
-        if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
-        if (node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub')) return;
-        if (node.style && node.style.color) {
-          saveElemOrigInlineProps(node, ['color']);
-          node.setAttribute('data-d2-cal-ink', '1');
-          const isTimeMeta = /^\d{1,2}:\d{2}$/.test(String(node.textContent || '').trim());
-          node.style.color = isTimeMeta
-            ? (dark ? '#9CA3AF' : '#575A61')
-            : (dark ? '#F3F4F6' : '#17181B');
+        if (badgeEl) {
+          badgeEl.classList.remove('d4-cal-pastel-badge');
+          badgeEl.classList.add('d2-cal-unified-badge');
+          badgeEl.style.backgroundColor = pigmentHex;
+          badgeEl.style.color = '#FFFFFF';
+          badgeEl.style.borderColor = 'transparent';
         }
-      });
+
+        chip.querySelectorAll('span, div').forEach(node => {
+          if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
+          if (node.classList.contains('cal-setlist-sub') || node.classList.contains('cal-collab-sub')) return;
+          if (node.style && node.style.color) {
+            saveElemOrigInlineProps(node, ['color']);
+            node.setAttribute('data-d2-cal-ink', '1');
+            const isTimeMeta = /^\d{1,2}:\d{2}$/.test(String(node.textContent || '').trim());
+            node.style.color = isTimeMeta
+              ? (dark ? '#9CA3AF' : '#575A61')
+              : (dark ? '#F3F4F6' : '#17181B');
+          }
+        });
       });
     });
   }
@@ -3876,7 +4151,6 @@ function clearAllSetlistTypeOptions() {
     const [h, sat, lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
     if (sat <= 0.34) return s;
 
-    // 淡色サーフェス背景（明度85%超の不透明パステル地）を62%の中間色に暗く潰して濁らせないよう明度を保持
     if (!dark && rgba[3] >= 0.99 && lum >= 0.85) {
       const [nr, ng, nb] = hslToRgb(h, Math.min(0.26, sat * 0.36), Math.max(0.93, Math.min(0.97, lum)));
       return rgbToHexStr(nr, ng, nb);
@@ -3908,12 +4182,40 @@ function clearAllSetlistTypeOptions() {
     return rgbToHexStr(nr, ng, nb);
   }
 
-  function harmonizeInlineColorsWithinRootForD2(rootNode, isD2, dark) {
+  // デザイン4専用：JSでインライン付与された蛍光マゼンタ・原色バー・強彩度テキストもマットなパステルへ自動調律 (v304)
+  function calmInlineCssColorValueForDesign4(cssVal, propName, dark) {
+    const s = String(cssVal || '').trim();
+    if (!s || s === 'transparent' || s === 'inherit' || s === 'currentColor' || s === 'none') return s;
+    const rgba = parseCssColorToRgba(s);
+    if (!rgba) return s;
+    const [h, sat, lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    // 彩度が十分低い無彩色・ココア文字色・既存の淡色サーフェスはそのまま保持
+    if (sat <= 0.55) return s;
+    if (!dark && rgba[3] >= 0.99 && lum >= 0.86) return s;
+    if (dark && rgba[3] >= 0.99 && lum <= 0.22) return s;
+
+    if (propName === 'color') {
+      const nextS = dark ? Math.min(0.56, sat * 0.68) : Math.min(0.50, sat * 0.64);
+      const nextL = dark ? Math.min(0.84, Math.max(0.74, lum * 0.5 + 0.44)) : Math.min(0.52, Math.max(0.40, lum * 0.5 + 0.22));
+      const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
+      return rgba[3] < 0.995 ? `rgba(${nr}, ${ng}, ${nb}, ${Math.round(rgba[3] * 1000) / 1000})` : rgbToHexStr(nr, ng, nb);
+    }
+
+    const tunedHex = tuneHexForDesign4Pastel(rgbToHexStr(rgba[0], rgba[1], rgba[2]), dark, false);
+    if (rgba[3] < 0.995) {
+      return hexToRgbaCss(tunedHex, rgba[3]);
+    }
+    return tunedHex;
+  }
+
+  function harmonizeInlineColorsWithinRootForD2(rootNode, dMode, dark) {
     if (!rootNode || !rootNode.querySelectorAll) return;
+    const isD2 = dMode === '2';
+    const isD4 = dMode === '4';
     const nodes = rootNode.querySelectorAll('[style]');
     nodes.forEach(el => {
       if (!el || !el.style || el.tagName === 'CANVAS') return;
-      if (el.closest && el.closest('#heatmapContainer, #autoCalBodyContainer')) return;
+      if (el.closest && el.closest('#heatmapContainer, #autoCalBodyContainer, #autoCalFilterPanel')) return;
       if (el.getAttribute && el.getAttribute('data-jump-focused') === '1') {
         if (isD2) {
           if (!el.__v280OrigInline) el.__v280OrigInline = { backgroundColor: el.style.backgroundColor, borderColor: el.style.borderColor, color: el.style.color };
@@ -3932,7 +4234,7 @@ function clearAllSetlistTypeOptions() {
         return;
       }
 
-      if (isD2) {
+      if (isD2 || isD4) {
         if (!el.__v280OrigInline) el.__v280OrigInline = {};
         if (!el.__v280AppliedInline) el.__v280AppliedInline = {};
         D2_INLINE_COLOR_PROPS.forEach(prop => {
@@ -3943,7 +4245,9 @@ function clearAllSetlistTypeOptions() {
           }
           const origVal = el.__v280OrigInline[prop];
           if (!origVal) return;
-          const nextVal = calmInlineCssColorValueForDesign2(origVal, dark);
+          const nextVal = isD2
+            ? calmInlineCssColorValueForDesign2(origVal, dark)
+            : calmInlineCssColorValueForDesign4(origVal, prop, dark);
           if (nextVal && nextVal !== curVal) {
             el.style[prop] = nextVal;
           }
@@ -3971,12 +4275,12 @@ function clearAllSetlistTypeOptions() {
     _syncingD2InlineDom = true;
     try {
       syncFixedStreamCatGlobalMap();
-      const isD2 = getCurrentChartDesignMode() === '2';
+      const dMode = getCurrentChartDesignMode();
       const dark = typeof isDarkMode === 'function' && isDarkMode();
-      syncDesign2CalendarPlanAChips(isD2, dark);
+      syncDesign2CalendarPlanAChips(dMode, dark);
       ['main', '#detailModal', '#quickSearchModal', '#editModal'].forEach(sel => {
         const rootEl = document.querySelector(sel);
-        if (rootEl) harmonizeInlineColorsWithinRootForD2(rootEl, isD2, dark);
+        if (rootEl) harmonizeInlineColorsWithinRootForD2(rootEl, dMode, dark);
       });
     } finally {
       _d2ColorObserversList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
@@ -3990,7 +4294,8 @@ function clearAllSetlistTypeOptions() {
     let rafPending = false;
     const scheduleSync = () => {
       if (_syncingD2InlineDom || rafPending) return;
-      if (getCurrentChartDesignMode() !== '2') return;
+      const dmNow = getCurrentChartDesignMode();
+      if (dmNow !== '2' && dmNow !== '4') return;
       rafPending = true;
       requestAnimationFrame(() => {
         rafPending = false;
@@ -7867,7 +8172,7 @@ function clearAllSetlistTypeOptions() {
           tcEditScheduled = false;
           try { syncEditModalTwitCastingStatusUI(); } catch (e) {}
           try { syncEditModalCustomFieldOptionPills(); } catch (e) {}
-          if (typeof window.__syncDesign2InlineColors === 'function' && getCurrentChartDesignMode() === '2') {
+          if (typeof window.__syncDesign2InlineColors === 'function' && (getCurrentChartDesignMode() === '2' || getCurrentChartDesignMode() === '4')) {
             try { window.__syncDesign2InlineColors(); } catch (e) {}
           }
         });
@@ -8633,7 +8938,7 @@ function clearAllSetlistTypeOptions() {
       }
     });
 
-    if (typeof window.__syncDesign2InlineColors === 'function' && dMode === '2') {
+    if (typeof window.__syncDesign2InlineColors === 'function' && (dMode === '2' || dMode === '4')) {
       try { window.__syncDesign2InlineColors(); } catch (e) {}
     }
   }
