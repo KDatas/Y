@@ -6378,6 +6378,34 @@ function clearAllSetlistTypeOptions() {
   let _activeSingleRecordCtx = null; // { kind, item }
   let _lastModalSingleRecordCtx = null;
 
+  function detectExternalUrlPlatform(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (/twitcasting\.tv/i.test(u)) return 'twitcasting';
+    if (/youtu\.be|youtube\.com/i.test(u)) return 'youtube';
+    if (/nicovideo\.jp|nico\.ms/i.test(u)) return 'nicovideo';
+    if (/(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com)\//i.test(u)) return 'x';
+    return 'other';
+  }
+
+  function getExternalPlatformSvgHtml(plat) {
+    if (plat === 'youtube') {
+      return '<svg class="ext-plat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"/><polygon points="10 9.2 15.5 12 10 14.8 10 9.2" fill="currentColor" stroke="none"/></svg>';
+    }
+    if (plat === 'twitcasting') {
+      return '<svg class="ext-plat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18a9 9 0 0 1 9-9"/><path d="M5 13a4 4 0 0 1 4-4"/><circle cx="5.5" cy="18.5" r="1.5" fill="currentColor" stroke="none"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg>';
+    }
+    if (plat === 'nicovideo') {
+      return '<svg class="ext-plat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="m8 2 4 4 4-4"/></svg>';
+    }
+    if (plat === 'x') {
+      return '<svg class="ext-plat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20"/></svg>';
+    }
+    return '';
+  }
+
+  window.__detectExternalUrlPlatform = detectExternalUrlPlatform;
+  window.__getExternalPlatformSvgHtml = getExternalPlatformSvgHtml;
+
   function compactExternalLinkBaseLabel(rawUrl, fallbackText) {
     const u = String(rawUrl || '').trim();
     const fb = String(fallbackText || '').replace(/[↗＞>›]+/g, '').trim();
@@ -6717,6 +6745,7 @@ function clearAllSetlistTypeOptions() {
         if (a.dataset.expOrigManaged !== '1') {
           a.className = 'modal-discreet-ext-link';
         }
+        a.setAttribute('data-ext-platform', detectExternalUrlPlatform(href));
         return;
       }
 
@@ -7058,19 +7087,23 @@ function clearAllSetlistTypeOptions() {
         ? ' [非公開]'
         : (tcVis === 'password' ? ' [パスワード付]' : '');
 
+      const plat = detectExternalUrlPlatform(e.url);
+      const platSvg = getExternalPlatformSvgHtml(plat);
       const link = document.createElement('a');
       link.href = e.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
+      link.setAttribute('data-ext-platform', plat);
       link.className = 'modal-discreet-ext-link' +
         (tcVis === 'password' ? ' is-tc-password' : (tcVis === 'private' ? ' is-tc-private' : ''));
       if (isSingleLink) {
-        link.innerHTML = `${visBadgeHtml}<span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
+        link.innerHTML = `${platSvg}${visBadgeHtml}<span class="hidden sm:inline">${escapeHtml(disp)}</span><span class="ext-arrow-mark">↗</span>`;
       } else {
         const shortMobilePrefix = /^本家/.test(disp)
-          ? '本家 '
-          : (labelTotals[e.baseLabel] > 1 ? `${labelSeq[e.baseLabel]} ` : '');
-        link.innerHTML = `${visBadgeHtml}<span class="sm:hidden">${escapeHtml(shortMobilePrefix)}</span><span class="hidden sm:inline">${escapeHtml(disp)} </span><span>↗</span>`;
+          ? '本家'
+          : (labelTotals[e.baseLabel] > 1 ? `${labelSeq[e.baseLabel]}` : '');
+        const mobSpan = shortMobilePrefix ? `<span class="sm:hidden">${escapeHtml(shortMobilePrefix)}</span>` : '';
+        link.innerHTML = `${platSvg}${visBadgeHtml}${mobSpan}<span class="hidden sm:inline">${escapeHtml(disp)}</span><span class="ext-arrow-mark">↗</span>`;
       }
       link.title = `${disp}${visStatusTip} (${e.url})`;
       link.setAttribute('aria-label', `${disp}${visStatusTip}`);
@@ -7295,6 +7328,7 @@ function clearAllSetlistTypeOptions() {
       }
       // 閉じる以外のアクションボタン（セットリスト表示・Release詳細表示など）
       btn.classList.remove('lb-compact-close-btn');
+      btn.classList.add('lb-secondary-action-btn');
       const oc = String(btn.getAttribute('onclick') || '');
       const fnSrc = (!oc && typeof btn.onclick === 'function') ? Function.prototype.toString.call(btn.onclick) : '';
       const combinedOc = `${oc} ${fnSrc}`;
@@ -7342,7 +7376,18 @@ function clearAllSetlistTypeOptions() {
         linkEl.dataset.baseLbTip = cleanTip;
       }
       const baseTip = linkEl.dataset.baseLbTip || linkEl.title || 'リンクを開く';
-      const isTc = /twitcasting\.tv/i.test(href);
+      const plat = typeof window.__detectExternalUrlPlatform === 'function'
+        ? window.__detectExternalUrlPlatform(href)
+        : (/twitcasting\.tv/i.test(href) ? 'twitcasting' : ((/youtu\.be|youtube\.com/i.test(href)) ? 'youtube' : 'other'));
+      const platSvg = typeof window.__getExternalPlatformSvgHtml === 'function'
+        ? window.__getExternalPlatformSvgHtml(plat)
+        : '';
+      const platLabelMap = { twitcasting: 'ツイキャス', youtube: 'YouTube', nicovideo: 'ニコニコ', x: 'X' };
+      const platShort = platLabelMap[plat] || '';
+      const platNameHtml = platShort ? `<span class="hidden sm:inline">${platShort}</span>` : '';
+      linkEl.setAttribute('data-ext-platform', plat);
+
+      const isTc = plat === 'twitcasting';
       const stMatch = (isTc && typeof window.__findStreamByTwitCastingUrl === 'function')
         ? window.__findStreamByTwitCastingUrl(href)
         : null;
@@ -7353,28 +7398,34 @@ function clearAllSetlistTypeOptions() {
       if (isTc && (tcVis === 'password' || tcVis === 'private') && typeof window.__getTwitCastingVisBadgeHtml === 'function') {
         const badgeHtml = window.__getTwitCastingVisBadgeHtml(tcVis);
         const visLabel = tcVis === 'private' ? '（非公開）' : '（パスワード付）';
-        linkEl.innerHTML = `${badgeHtml}<span>↗</span>`;
+        linkEl.innerHTML = `${platSvg}${platNameHtml}${badgeHtml}<span class="ext-arrow-mark">↗</span>`;
         linkEl.classList.add('lb-compact-link-btn', 'has-tc-vis');
+        linkEl.classList.toggle('has-plat-label', Boolean(platShort || platSvg));
         const fullTip = `${baseTip.replace(/（(?:非公開|パスワード付)）/g, '')}${visLabel}`;
         linkEl.title = fullTip;
         linkEl.setAttribute('aria-label', fullTip);
       } else {
         linkEl.classList.remove('has-tc-vis');
-        if (rawTxt !== '↗' || linkEl.children.length > 0) {
-          linkEl.textContent = '↗';
-        }
+        linkEl.innerHTML = `${platSvg}${platNameHtml}<span class="ext-arrow-mark">↗</span>`;
         const cleanBase = baseTip.replace(/（(?:非公開|パスワード付)）/g, '') || 'リンクを開く';
         linkEl.title = cleanBase;
         linkEl.setAttribute('aria-label', cleanBase);
         linkEl.classList.add('lb-compact-link-btn');
+        linkEl.classList.toggle('has-plat-label', Boolean(platShort || platSvg));
       }
     }
 
     const captionCloseBtn = closeBtns.find(b => linkEl && b.parentElement === linkEl.parentElement) || closeBtns[closeBtns.length - 1] || null;
     const btnGroup = (linkEl && linkEl.parentElement) || (captionCloseBtn && captionCloseBtn.parentElement);
-    const captionBar = btnGroup && btnGroup.parentElement;
+    const captionBar = (btnGroup && btnGroup.parentElement) ||
+      (titleNodeId && titleNodeId.closest && titleNodeId.closest('div:not(#imageLightboxOverlay)'));
+
+    if (imgEl && imgEl.parentElement && imgEl.parentElement !== overlay && (!captionBar || !imgEl.parentElement.contains(captionBar))) {
+      imgEl.parentElement.classList.add('lb-img-frame');
+    }
 
     if (captionBar && captionBar !== overlay && (!imgEl || !captionBar.contains(imgEl))) {
+      captionBar.classList.add('lb-caption-card');
       const otherKids = Array.from(captionBar.children).filter(c => c !== btnGroup);
       if (otherKids.length === 1) {
         const textGroup = otherKids[0];
@@ -8334,19 +8385,19 @@ function clearAllSetlistTypeOptions() {
       const pVisBadge = (pVis !== 'public' && typeof window.__getTwitCastingVisBadgeHtml === 'function')
         ? window.__getTwitCastingVisBadgeHtml(pVis)
         : '';
-      return `<div class="flex items-center justify-between gap-2 px-2 py-1 rounded-[3px] bg-indigo-50/55 border border-indigo-200/60">` +
+      return `<div class="v215-linked-row flex items-center justify-between gap-2 px-2 py-1 rounded-[3px] bg-indigo-50/55 border border-indigo-200/60">` +
         `<div class="min-w-0 flex items-center gap-1.5">` +
-          `<span class="shrink-0 px-1.5 py-0.2 rounded-[2px] bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold">${idx + 1}枠目</span>` +
+          `<span class="v215-linked-idx shrink-0 px-1.5 py-0.2 rounded-[2px] bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold">${idx + 1}枠目</span>` +
           `<span class="shrink-0 font-mono text-[10.5px] text-slate-500">${escHtmlSafe(p.dateStr || '')}</span>` +
           pVisBadge +
           `<span class="font-bold text-slate-800 truncate" title="${escHtmlSafe(t)}">${escHtmlSafe(t)}</span>` +
         `</div>` +
-        `<span class="shrink-0 font-mono text-[10.5px] font-bold text-indigo-700">${escHtmlSafe(formatSecBrief(sec))}</span>` +
+        `<span class="v215-linked-dur shrink-0 font-mono text-[10.5px] font-bold text-indigo-700">${escHtmlSafe(formatSecBrief(sec))}</span>` +
       `</div>`;
     }).join('');
 
     panel.innerHTML =
-      `<div class="flex items-center justify-between gap-2 text-[11px] font-bold text-indigo-800">` +
+      `<div class="v215-linked-hdr flex items-center justify-between gap-2 text-[11px] font-bold text-indigo-800">` +
         `<span>🔗 リンク結合中の配信枠（${grp.length}枠）</span>` +
         `<span class="font-mono text-[10.5px] text-slate-500">合算 ${escHtmlSafe(formatSecBrief(totSec))}</span>` +
       `</div>` +

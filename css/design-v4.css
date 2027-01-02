@@ -1115,3 +1115,270 @@ html[data-design="4"][data-nav-layout="sidebar"] .d2-sidebar-settings-btn.is-ope
   border-color: var(--d4-pink) !important;
   color: var(--d4-accent-ink) !important;
 }
+
+/* 12. デザイン4：モーダル内部・フラットパステルライトボックス・ツイキャス（ベビーブルー）／YouTube（くすみピンク）リンク・Resultボタン統一（グラデーションゼロ）(v286) */
+html[data-design="4"] .imp-result-btn {
+  border-radius: 9999px !important;
+  padding: 4.5px 14px !important;
+  background-color: var(--d4-pink) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-pink) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] .imp-result-btn:hover {
+  background-color: var(--d4-pink-hover) !important;
+  border-color: var(--d4-pink-hover) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] #importerPanel button:not(.imp-result-btn) {
+  border-radius: 9999px !important;
+}
+
+html[data-design="4"] #detailModal > div > div:first-child,
+html[data-design="4"] #editModal > div > div:first-child,
+html[data-design="4"] #unusedThumbsModal .unused-thumbs-panel > div:first-child {
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
+  border-bottom: 1.5px dashed var(--d4-border-strong) !important;
+}
+html[data-design="4"] #detailModal > div > div:first-child > button,
+html[data-design="4"] #editModal > div > div:first-child > button,
+html[data-design="4"] #unusedThumbsModal .unused-thumbs-panel > div:first-child > button {
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #detailModal > div > div:first-child > button:hover,
+html[data-design="4"] #editModal > div > div:first-child > button:hover,
+html[data-design="4"] #unusedThumbsModal .unused-thumbs-panel > div:first-child > button:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+
+html[data-design="4"] #detailModal .modal-thumb-sharp,
+html[data-design="4"] #detailModal .modal-thumb-sharp img,
+html[data-design="4"] #editThumbPreviewBox,
+html[data-design="4"] #editThumbPreviewBox img {
+  border-radius: 10px !important;
+}
+
+html[data-design="4"] .v215-linked-streams-panel {
+  border-top: 1.5px dashed var(--d4-border) !important;
+}
+html[data-design="4"] .v215-linked-hdr {
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] .v215-linked-row {
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  border-radius: 12px !important;
+  padding: 6px 10px !important;
+}
+html[data-design="4"] .v215-linked-idx {
+  background-color: var(--d4-pink-soft) !important;
+  color: var(--d4-accent-ink) !important;
+  border-radius: 9999px !important;
+  padding: 1px 7px !important;
+}
+html[data-design="4"] .v215-linked-dur {
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] .modal-cat-sec-hdr,
+html[data-design="4"] .tc-edit-status-bar {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-border-strong) !important;
+  border-radius: 12px !important;
+}
+html[data-design="4"] .tc-edit-status-pill {
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-secondary) !important;
+}
+html[data-design="4"] .tc-edit-status-pill.is-active {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+
+html[data-design="4"] .modal-bottom-right-links {
+  border-top: 1.5px dashed var(--d4-border) !important;
+  padding-top: 10px !important;
+}
+html[data-design="4"] .modal-discreet-ext-link,
+html[data-design="4"] .modal-discreet-ext-link.is-tc-private {
+  border-radius: 9999px !important;
+  padding: 4px 12px !important;
+  gap: 5px !important;
+  background-color: var(--d4-beige-soft) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-beige) !important;
+  color: var(--d4-text-primary) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] .modal-discreet-ext-link:hover,
+html[data-design="4"] .modal-discreet-ext-link.is-tc-private:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+
+html[data-design="4"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="twitcasting"],
+html[data-design="4"]:not(.dark) .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn {
+  background-color: var(--d4-blue-soft) !important;
+  border-color: #BCD9F2 !important;
+  color: #3D709B !important;
+}
+html[data-design="4"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="twitcasting"] .tc-vis-lock-icon {
+  color: #3D709B !important;
+}
+html[data-design="4"].dark .modal-discreet-ext-link[data-ext-platform="twitcasting"],
+html[data-design="4"].dark .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn {
+  background-color: var(--d4-blue-soft) !important;
+  border-color: #455E78 !important;
+  color: #A8D2F2 !important;
+}
+html[data-design="4"] .modal-discreet-ext-link[data-ext-platform="twitcasting"]:hover,
+html[data-design="4"] .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn:hover {
+  background-color: var(--d4-blue) !important;
+  border-color: var(--d4-blue) !important;
+  color: #ffffff !important;
+}
+
+html[data-design="4"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="youtube"] {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"].dark .modal-discreet-ext-link[data-ext-platform="youtube"] {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: #5E4250 !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] .modal-discreet-ext-link[data-ext-platform="youtube"]:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] .modal-discreet-ext-link:hover .tc-vis-lock-icon,
+html[data-design="4"] .modal-discreet-ext-link:hover .ext-plat-svg {
+  color: #ffffff !important;
+}
+
+html[data-design="4"] .tc-vis-link-group.has-quick-btn .modal-discreet-ext-link {
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  padding-right: 9px !important;
+}
+html[data-design="4"] .tc-vis-quick-cycle-btn {
+  border-radius: 0 9999px 9999px 0 !important;
+  padding: 0 8px !important;
+  border-left: none !important;
+  border-width: 1.5px !important;
+  box-shadow: none !important;
+}
+
+html[data-design="4"]:not(.dark) #imageLightboxOverlay {
+  background-color: rgba(77, 59, 65, 0.46) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+html[data-design="4"].dark #imageLightboxOverlay {
+  background-color: rgba(18, 13, 20, 0.80) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+html[data-design="4"] #imageLightboxImg {
+  border-radius: 16px !important;
+  box-shadow:
+    0 0 0 2px var(--d4-border-strong),
+    0 20px 48px -14px rgba(95, 58, 72, 0.30) !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-caption-card {
+  background-color: var(--d4-bg-solid) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  border-radius: 20px !important;
+  padding: 12px 16px !important;
+  box-shadow: var(--d4-shadow-hover) !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-title-full {
+  color: var(--d4-text-primary) !important;
+  font-weight: 700 !important;
+}
+html[data-design="4"] #imageLightboxOverlay .lb-sub-meta {
+  color: var(--d4-text-muted) !important;
+}
+
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) {
+  border-radius: 9999px !important;
+  height: 29px !important;
+  padding: 0 12px !important;
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden) .tc-vis-lock-icon {
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"]:not(.dark) #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="twitcasting"]:not(.hidden) {
+  background-color: var(--d4-blue-soft) !important;
+  border-color: #BCD9F2 !important;
+  color: #3D709B !important;
+}
+html[data-design="4"]:not(.dark) #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="twitcasting"]:not(.hidden) .tc-vis-lock-icon {
+  color: #3D709B !important;
+}
+html[data-design="4"].dark #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="twitcasting"]:not(.hidden) {
+  background-color: var(--d4-blue-soft) !important;
+  border-color: #455E78 !important;
+  color: #A8D2F2 !important;
+}
+html[data-design="4"].dark #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="twitcasting"]:not(.hidden) .tc-vis-lock-icon {
+  color: #A8D2F2 !important;
+}
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="twitcasting"]:not(.hidden):hover {
+  background-color: var(--d4-blue) !important;
+  border-color: var(--d4-blue) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover .tc-vis-lock-icon,
+html[data-design="4"] #imageLightboxOverlay a.lb-compact-link-btn:not(.hidden):hover .ext-plat-svg {
+  color: #ffffff !important;
+}
+
+html[data-design="4"] #imageLightboxOverlay button.lb-compact-close-btn {
+  border-radius: 9999px !important;
+  width: 29px !important;
+  height: 29px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px solid var(--d4-border) !important;
+  color: var(--d4-text-secondary) !important;
+}
+html[data-design="4"] #imageLightboxOverlay button.lb-compact-close-btn:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+html[data-design="4"] #imageLightboxOverlay button.lb-secondary-action-btn {
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+  box-shadow: var(--d4-shadow) !important;
+}
+html[data-design="4"] #imageLightboxOverlay button.lb-secondary-action-btn:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}

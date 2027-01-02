@@ -4655,3 +4655,115 @@ html.dark .ui-df-action-link {
 .sl-top-subbar-flow:not(.hidden) {
   display: contents;
 }
+
+/* v286 データ管理内 Result ボタン ＆ 外部リンク（ツイキャス・YouTube）アイコン・デザイン1配色 */
+.imp-result-btn {
+  background-color: #6d4ec4;
+  color: #ffffff;
+  border: 1px solid #5f41b6;
+  box-shadow: 0 1px 2px rgba(95, 65, 182, 0.22);
+}
+.imp-result-btn:hover {
+  background-color: #5b3db0;
+  border-color: #4f339e;
+  color: #ffffff;
+}
+html.dark .imp-result-btn {
+  background-color: #7c5cc4;
+  border-color: #9374db;
+  color: #ffffff;
+}
+html.dark .imp-result-btn:hover {
+  background-color: #8b6cd1;
+}
+
+.ext-plat-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+.ext-arrow-mark {
+  font-size: 10.5px;
+  line-height: 1;
+  opacity: 0.85;
+}
+#imageLightboxOverlay a.lb-compact-link-btn.has-plat-label:not(.hidden) {
+  width: auto !important;
+  min-width: 28px !important;
+  padding: 0 9px !important;
+  gap: 4.5px !important;
+  font-size: 11px !important;
+}
+
+/* デザイン1（フラットライン）：ツイキャス＝落ち着いたスカイブルー、YouTube＝落ち着いたローズレッドで判別しやすく調和 */
+html[data-design="1"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="twitcasting"] {
+  color: #0369a1;
+  background-color: #f0f9ff;
+  border-color: #bae6fd;
+}
+html[data-design="1"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="twitcasting"]:hover,
+html[data-design="1"]:not(.dark) .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn:hover {
+  color: #075985;
+  background-color: #e0f2fe;
+  border-color: #7dd3fc;
+}
+html[data-design="1"]:not(.dark) .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn {
+  color: #0369a1;
+  background-color: #f0f9ff;
+  border-color: #bae6fd;
+}
+html[data-design="1"].dark .modal-discreet-ext-link[data-ext-platform="twitcasting"],
+html[data-design="1"].dark .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn {
+  color: #7dd3fc !important;
+  background-color: rgba(14, 165, 233, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+}
+html[data-design="1"].dark .modal-discreet-ext-link[data-ext-platform="twitcasting"]:hover,
+html[data-design="1"].dark .tc-vis-link-group:has(.modal-discreet-ext-link[data-ext-platform="twitcasting"]) .tc-vis-quick-cycle-btn:hover {
+  color: #e0f2fe !important;
+  background-color: rgba(14, 165, 233, 0.26) !important;
+  border-color: rgba(125, 211, 252, 0.55) !important;
+}
+
+html[data-design="1"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="youtube"] {
+  color: #be123c;
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+}
+html[data-design="1"]:not(.dark) .modal-discreet-ext-link[data-ext-platform="youtube"]:hover {
+  color: #9f1239;
+  background-color: #ffe4e6;
+  border-color: #fda4af;
+}
+html[data-design="1"].dark .modal-discreet-ext-link[data-ext-platform="youtube"] {
+  color: #fda4af !important;
+  background-color: rgba(244, 63, 94, 0.14) !important;
+  border-color: rgba(251, 113, 133, 0.32) !important;
+}
+html[data-design="1"].dark .modal-discreet-ext-link[data-ext-platform="youtube"]:hover {
+  color: #ffe4e6 !important;
+  background-color: rgba(244, 63, 94, 0.26) !important;
+  border-color: rgba(253, 164, 175, 0.55) !important;
+}
+
+html[data-design="1"] #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="twitcasting"]:not(.hidden) {
+  color: #bae6fd !important;
+  background-color: rgba(14, 165, 233, 0.22) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+}
+html[data-design="1"] #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="twitcasting"]:not(.hidden):hover {
+  color: #ffffff !important;
+  background-color: #0284c7 !important;
+  border-color: #7dd3fc !important;
+}
+html[data-design="1"] #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="youtube"]:not(.hidden) {
+  color: #fecdd3 !important;
+  background-color: rgba(244, 63, 94, 0.22) !important;
+  border-color: rgba(251, 113, 133, 0.45) !important;
+}
+html[data-design="1"] #imageLightboxOverlay a.lb-compact-link-btn[data-ext-platform="youtube"]:not(.hidden):hover {
+  color: #ffffff !important;
+  background-color: #e11d48 !important;
+  border-color: #fda4af !important;
+}
