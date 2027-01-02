@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270102205144" />
+  <meta name="app-build-version" content="20270102210214" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270102205144';
+    window.__APP_BUILD_VERSION__ = '20270102210214';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -138,10 +138,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Allura&family=DM+Sans:opsz,wght@9..40,400..700&family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Parisienne&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270102205144" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270102205144" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270102205144" />
-  <link rel="stylesheet" href="./css/design-v4.css?v=20270102205144" />
+  <link rel="stylesheet" href="./css/style.css?v=20270102210214" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270102210214" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270102210214" />
+  <link rel="stylesheet" href="./css/design-v4.css?v=20270102210214" />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm" />
   <script type="module">
     (async function () {
@@ -1699,7 +1699,7 @@
       <div>・<span class="font-bold text-purple-700">Result 出力（データ管理内）</span>：活動サマリー全8シート（<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">←</span><span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">→</span> 切替）・作業量換算・月間カレンダー／一覧／ハイライト（年一括対応）を 16:9・A4横の PNG / ZIP / PDF / 印刷 / 定型文で出力（ページ数表示 ON/OFF 可）</div>
       <div>・<span class="font-bold text-purple-700">グラフ・カレンダー・詳細</span>：棒・円・セル・行クリックで詳細（右下に元リンク・ツイキャス公開状態バッジ表示）、サムネクリックで拡大。カレンダーの「今日」で当日位置へ移動＆一時ハイライト</div>
       <div>・<span class="font-bold text-purple-700">インデックス＆カルテ</span>：曲名・コラボ相手・制作クレジットをクリックすると該当カルテへ直接移動（ブラウザの戻る操作に対応）</div>
-      <div>・<span class="font-bold text-purple-700">デザイン設定（左下／サイドタブ下部）</span>：<span class="font-bold">デザイン</span> ボタンから、<span class="font-bold">デザイン 1〜4</span>・<span class="font-bold">タブ選択（上部バー ／ 横から出る式 ／ フロート式）</span>・コンテンツ幅・上部ヘッダー固定を自由に組み合わせて切替可能（横から出る式は <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">[</span> で開閉）</div>
+      <div>・<span class="font-bold text-purple-700">デザイン設定（左下／サイドタブ下部）</span>：<span class="font-bold">デザイン</span> ボタンから、<span class="font-bold">デザイン 1〜4（ライン ／ モノクロ ／ グラス ／ パステル）</span>・<span class="font-bold">タブ選択（上部バー ／ 横から出る式 ／ フロート式）</span>・コンテンツ幅・上部ヘッダー固定を自由に組み合わせて切替可能（横から出る式は <span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">[</span> で開閉）</div>
       <div>・<span class="font-bold text-purple-700">データ管理（右下）</span>：右下の <span class="font-bold">⚙ データ管理</span> から、新規登録（URL自動補完・<span class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-100 text-slate-700">Ctrl+V</span> 画像貼付）・データ編集（表記ゆれ修正・配信枠リンク結合）・フォルダ保存・ファイル読込を実行できます（<span class="font-mono text-[10px]">更新して公開.bat</span> で公開）</div>
     </div>
 
@@ -1724,21 +1724,21 @@
           </div>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          <button type="button" id="dfDesignBtn-1" onclick="setUiDesignMode('1')" class="ui-df-card-btn">
+          <button type="button" id="dfDesignBtn-1" onclick="setUiDesignMode('1')" class="ui-df-card-btn" title="標準フラット配色＆6色アクセントライン">
             <span class="ui-df-card-head">1 · ライン</span>
-            <span class="ui-df-card-sub">フラット＆6色線</span>
+            <span class="ui-df-card-sub">標準・6色ライン</span>
           </button>
-          <button type="button" id="dfDesignBtn-2" onclick="setUiDesignMode('2')" class="ui-df-card-btn">
-            <span class="ui-df-card-head">2 · モダン</span>
-            <span class="ui-df-card-sub">枠なし白×サブ黒</span>
+          <button type="button" id="dfDesignBtn-2" onclick="setUiDesignMode('2')" class="ui-df-card-btn" title="モノクロ・グレー基調＋分類箇所のみ落ち着いた着色">
+            <span class="ui-df-card-head">2 · モノクロ</span>
+            <span class="ui-df-card-sub">グレー＆落ち着き色</span>
           </button>
-          <button type="button" id="dfDesignBtn-3" onclick="setUiDesignMode('3')" class="ui-df-card-btn">
+          <button type="button" id="dfDesignBtn-3" onclick="setUiDesignMode('3')" class="ui-df-card-btn" title="iPhone風すりガラス透過＆メッシュグラデーション">
             <span class="ui-df-card-head">3 · グラス</span>
-            <span class="ui-df-card-sub">光彩サテンガラス</span>
+            <span class="ui-df-card-sub">すりガラス＆グラデ</span>
           </button>
-          <button type="button" id="dfDesignBtn-4" onclick="setUiDesignMode('4')" class="ui-df-card-btn">
-            <span class="ui-df-card-head">4 · ガーリー</span>
-            <span class="ui-df-card-sub">フラットウィジェット</span>
+          <button type="button" id="dfDesignBtn-4" onclick="setUiDesignMode('4')" class="ui-df-card-btn" title="ミルキーパステル＆ガーリーな丸角ウィジェット">
+            <span class="ui-df-card-head">4 · パステル</span>
+            <span class="ui-df-card-sub">ガーリー＆丸カード</span>
           </button>
         </div>
       </div>
@@ -2372,36 +2372,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270102205144"></script>
-  <script src="./js/charts.js?v=20270102205144"></script>
-  <script src="./js/sample-data.js?v=20270102205144"></script>
-  <script src="./js/store.js?v=20270102205144"></script>
-  <script src="./js/parser.js?v=20270102205144"></script>
-  <script src="./js/core.js?v=20270102205144"></script>
-  <script src="./js/tabs/overview.js?v=20270102205144"></script>
-  <script src="./js/tabs/event.js?v=20270102205144"></script>
-  <script src="./js/tabs/music.js?v=20270102205144"></script>
-  <script src="./js/tabs/streaming.js?v=20270102205144"></script>
-  <script src="./js/tabs/singing.js?v=20270102205144"></script>
-  <script src="./js/tabs/release.js?v=20270102205144"></script>
-  <script src="./js/tabs/youtube.js?v=20270102205144"></script>
-  <script src="./js/tabs/archive.js?v=20270102205144"></script>
-  <script src="./js/modals.js?v=20270102205144"></script>
-  <script src="./js/tabs/calendar.js?v=20270102205144"></script>
-  <script src="./js/tabs/explorer.js?v=20270102205144"></script>
-  <script src="./js/wrapped.js?v=20270102205144"></script>
-  <script src="./js/wrapped-workload.js?v=20270102205144"></script>
-  <script src="./js/cal-export.js?v=20270102205144"></script>
-  <script src="./js/cal-export-highlight.js?v=20270102205144"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270102205144"></script>
-  <script src="./js/main.js?v=20270102205144"></script>
-  <script src="./js/stream-series.js?v=20270102205144"></script>
-  <script src="./js/quick-search.js?v=20270102205144"></script>
-  <script src="./js/archive-insights.js?v=20270102205144"></script>
-  <script src="./js/variant-fixer.js?v=20270102205144"></script>
-  <script src="./js/create-entry.js?v=20270102205144"></script>
-  <script src="./js/url-autofill.js?v=20270102205144"></script>
-  <script src="./js/router.js?v=20270102205144"></script>
+  <script src="./js/config.js?v=20270102210214"></script>
+  <script src="./js/charts.js?v=20270102210214"></script>
+  <script src="./js/sample-data.js?v=20270102210214"></script>
+  <script src="./js/store.js?v=20270102210214"></script>
+  <script src="./js/parser.js?v=20270102210214"></script>
+  <script src="./js/core.js?v=20270102210214"></script>
+  <script src="./js/tabs/overview.js?v=20270102210214"></script>
+  <script src="./js/tabs/event.js?v=20270102210214"></script>
+  <script src="./js/tabs/music.js?v=20270102210214"></script>
+  <script src="./js/tabs/streaming.js?v=20270102210214"></script>
+  <script src="./js/tabs/singing.js?v=20270102210214"></script>
+  <script src="./js/tabs/release.js?v=20270102210214"></script>
+  <script src="./js/tabs/youtube.js?v=20270102210214"></script>
+  <script src="./js/tabs/archive.js?v=20270102210214"></script>
+  <script src="./js/modals.js?v=20270102210214"></script>
+  <script src="./js/tabs/calendar.js?v=20270102210214"></script>
+  <script src="./js/tabs/explorer.js?v=20270102210214"></script>
+  <script src="./js/wrapped.js?v=20270102210214"></script>
+  <script src="./js/wrapped-workload.js?v=20270102210214"></script>
+  <script src="./js/cal-export.js?v=20270102210214"></script>
+  <script src="./js/cal-export-highlight.js?v=20270102210214"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270102210214"></script>
+  <script src="./js/main.js?v=20270102210214"></script>
+  <script src="./js/stream-series.js?v=20270102210214"></script>
+  <script src="./js/quick-search.js?v=20270102210214"></script>
+  <script src="./js/archive-insights.js?v=20270102210214"></script>
+  <script src="./js/variant-fixer.js?v=20270102210214"></script>
+  <script src="./js/create-entry.js?v=20270102210214"></script>
+  <script src="./js/url-autofill.js?v=20270102210214"></script>
+  <script src="./js/router.js?v=20270102210214"></script>
   <script>
     (function () {
       try {
