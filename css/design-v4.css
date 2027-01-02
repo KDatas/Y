@@ -2043,3 +2043,13 @@ html[data-design="4"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready {
 html[data-design="4"] #detailModalBody .sec-table-wrap.is-sticky-thead-ready .detail-modal-table thead th {
   background-color: var(--d4-pink-soft) !important;
 }
+html[data-design="4"] :is(.mv-gallery-card, .mv-gallery-card > div:last-child),
+html[data-design="4"].dark :is(.mv-gallery-card, .mv-gallery-card > div:last-child) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] #tab-calendar.cal-fullscreen-active {
+  background-color: var(--d4-bg-canvas) !important;
+}

@@ -1036,11 +1036,53 @@
     });
   });
 
+  function syncCalFullscreenRootProtection() {
+    if (typeof document === 'undefined') return;
+    const calSec = document.getElementById('tab-calendar');
+    const isFs = Boolean(
+      (calSec && calSec.classList.contains('cal-fullscreen-active')) ||
+      (typeof autoCalFullscreen !== 'undefined' && autoCalFullscreen)
+    );
+    if (document.documentElement) {
+      document.documentElement.classList.toggle('cal-fs-root-active', isFs);
+    }
+    if (document.body) {
+      document.body.classList.toggle('cal-fs-body-lock', isFs);
+    }
+    if (isFs) {
+      const fsBtn = document.getElementById('autoCalFullscreenBtn');
+      const secRow = document.getElementById('autoCalSecondaryRow');
+      if (secRow && secRow.scrollWidth > secRow.clientWidth) {
+        secRow.scrollLeft = secRow.scrollWidth;
+      }
+      if (fsBtn) {
+        fsBtn.style.pointerEvents = 'auto';
+      }
+    }
+  }
+
+  if (typeof document !== 'undefined' && typeof MutationObserver === 'function') {
+    const bindCalFsObs = () => {
+      const calSec = document.getElementById('tab-calendar');
+      if (!calSec || calSec.__v316CalFsObserved) return;
+      calSec.__v316CalFsObserved = true;
+      const obs = new MutationObserver(syncCalFullscreenRootProtection);
+      obs.observe(calSec, { attributes: true, attributeFilter: ['class'] });
+      syncCalFullscreenRootProtection();
+    };
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bindCalFsObs, { once: true });
+    } else {
+      bindCalFsObs();
+    }
+  }
+
   if (typeof window.setAutoCalFullscreen === 'function') {
     const origSetCalFs = window.setAutoCalFullscreen;
     window.setAutoCalFullscreen = function (flag) {
       const wasFs = typeof autoCalFullscreen !== 'undefined' && !!autoCalFullscreen;
       const res = origSetCalFs.apply(this, arguments);
+      syncCalFullscreenRootProtection();
       const nowFs = typeof autoCalFullscreen !== 'undefined' && !!autoCalFullscreen;
       if (wasFs !== nowFs) {
         if (nowFs) syncOverlayOpenedState();

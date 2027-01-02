@@ -1039,8 +1039,14 @@ button[id^="sortBtn-"], #mvGalSortBtn, #stGalThumbOnlyBtn, #evGalThumbOnlyBtn, #
   border-left-style: solid !important;
 }
 
-.mv-gallery-card {
+.mv-gallery-card,
+html .mv-gallery-card,
+html.dark .mv-gallery-card,
+html .mv-gallery-card.bg-white,
+html.dark .mv-gallery-card.bg-white {
+  background: transparent !important;
   background-color: transparent !important;
+  background-image: none !important;
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -1060,7 +1066,14 @@ html.dark .mv-gallery-card > div:first-child {
   backdrop-filter: blur(8px) saturate(135%);
   -webkit-backdrop-filter: blur(8px) saturate(135%);
 }
-.mv-gallery-card > div:last-child { padding: 7px 2px 4px 2px !important; }
+.mv-gallery-card > div:last-child,
+html.dark .mv-gallery-card > div:last-child {
+  padding: 7px 2px 4px 2px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
 
 #detailModal > div, #editModal > div, #quickSearchModal > div, #unusedThumbsModal > div {
   border-radius: 6px !important;
@@ -1479,9 +1492,15 @@ body.cal-fs-body-lock {
 #tab-calendar.cal-fullscreen-active {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 45 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 46 !important;
   background-color: #ffffff !important;
-  padding: 4px 8px 6px !important;
+  padding-top: max(8px, calc(env(safe-area-inset-top, 0px) + 6px)) !important;
+  padding-right: max(10px, calc(env(safe-area-inset-right, 0px) + 8px)) !important;
+  padding-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) + 6px)) !important;
+  padding-left: max(10px, calc(env(safe-area-inset-left, 0px) + 8px)) !important;
   margin: 0 !important;
   display: flex !important;
   flex-direction: column !important;
@@ -1498,12 +1517,32 @@ html.dark #tab-calendar.cal-fullscreen-active {
 #tab-calendar.cal-fullscreen-active #autoCalTopBar {
   padding-bottom: 3px !important;
   margin-bottom: 0 !important;
+  min-width: 0 !important;
 }
 #tab-calendar.cal-fullscreen-active #autoCalPrimaryRow {
   flex-wrap: nowrap !important;
+  min-width: 0 !important;
 }
 #tab-calendar.cal-fullscreen-active #calMonthNavWrap {
   flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalMonthPills {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalSecondaryRow {
+  overflow: visible !important;
+  flex-wrap: nowrap !important;
+}
+#tab-calendar.cal-fullscreen-active #autoCalFullscreenBtn {
+  position: relative !important;
+  z-index: 5 !important;
+  flex-shrink: 0 !important;
+  min-height: 32px !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  touch-action: manipulation;
 }
 
 /* カレンダー上部バー：スクロールバー非表示＆モバイル2行・PC1行フィット調整 */
@@ -3801,8 +3840,33 @@ html.dark .wr-preview-stage > canvas {
 
 body.cal-fs-body-lock #mainTabNav,
 body.cal-fs-body-lock #navSidebarEdgeBtn,
-body.cal-fs-body-lock #navSidebarBackdrop {
+body.cal-fs-body-lock #navSidebarBackdrop,
+html.cal-fs-root-active #mainTabNav,
+html.cal-fs-root-active #navSidebarEdgeBtn,
+html.cal-fs-root-active #navSidebarBackdrop {
   display: none !important;
+}
+/* カレンダー全画面時は上部固定ヘッダー（data-sticky-header="on"）やフッターが前面へ被さらないよう完全退避 (v316) */
+body.cal-fs-body-lock > header.hero-gradient,
+body:has(#tab-calendar.cal-fullscreen-active) > header.hero-gradient,
+html.cal-fs-root-active body > header.hero-gradient,
+body.cal-fs-body-lock > footer,
+body:has(#tab-calendar.cal-fullscreen-active) > footer,
+html.cal-fs-root-active body > footer {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+}
+body.cal-fs-body-lock > main,
+body:has(#tab-calendar.cal-fullscreen-active) > main,
+html.cal-fs-root-active body > main {
+  position: static !important;
+  z-index: auto !important;
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* --- A) 上部ヘッダー固定制御（全デザイン共通：標準＝スクロール ／ 固定＝上部追従） --- */

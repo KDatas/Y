@@ -106,6 +106,7 @@ html[data-design="3"].dark {
 /* 1. 多点メッシュグラデーション背景 ＆ 微細フロストグレイン質感（Light / Dark 両対応 Liquid Glass 背面光源） */
 html[data-design="3"] body {
   position: relative;
+  isolation: isolate;
   background-color: var(--d3-bg-canvas) !important;
   background-attachment: fixed !important;
   background-image:
@@ -531,30 +532,23 @@ html[data-design="3"] .bg-purple-600 {
 
 html[data-design="3"] .mv-gallery-card > div:first-child {
   border-radius: 14px !important;
+  border: none !important;
   overflow: hidden;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-    0 10px 26px -10px rgba(88, 56, 168, 0.24),
-    0 0 0 1px var(--d3-border) !important;
+  box-shadow: 0 10px 24px -12px rgba(20, 24, 74, 0.28) !important;
   transition:
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 html[data-design="3"].dark .mv-gallery-card > div:first-child {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.20),
-    0 14px 32px -12px rgba(0, 0, 0, 0.72),
-    0 0 0 1px var(--d3-border) !important;
+  border: none !important;
+  box-shadow: 0 14px 30px -12px rgba(0, 2, 20, 0.68) !important;
 }
 html[data-design="3"] .mv-gallery-card > div:first-child img {
   transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 html[data-design="3"] .mv-gallery-card:hover > div:first-child {
-  transform: translateY(-3.5px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    0 18px 36px -10px rgba(139, 92, 246, 0.36),
-    0 0 0 1px var(--d3-border-strong) !important;
+  transform: translateY(-3px);
+  box-shadow: 0 18px 34px -10px rgba(106, 77, 212, 0.36) !important;
 }
 html[data-design="3"] .mv-gallery-card:hover > div:first-child img {
   transform: scale(1.045);
@@ -1686,7 +1680,7 @@ html[data-design="3"] body::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
   opacity: 0.034;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-repeat: repeat;
@@ -1695,12 +1689,6 @@ html[data-design="3"] body::before {
 html[data-design="3"].dark body::before {
   opacity: 0.044;
   mix-blend-mode: screen;
-}
-html[data-design="3"] body > header,
-html[data-design="3"] body > main,
-html[data-design="3"] body > footer {
-  position: relative;
-  z-index: 1;
 }
 
 /* フローティングタブドック・モーダル・ポップオーバー専用 Liquid Glass 二重屈折リム */
@@ -2006,7 +1994,7 @@ html[data-design="3"] body::after {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201440%20900%27%20fill%3D%27none%27%3E%3Cg%20stroke%3D%27%236a4dd4%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%270.9%27%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27175%27%20ry%3D%2756%27%20transform%3D%27rotate%28-16%201270%20150%29%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27108%27%20ry%3D%27108%27%20stroke-dasharray%3D%273%204%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%27108%27%20ry%3D%2742%27%2F%3E%3Cellipse%20cx%3D%271270%27%20cy%3D%27150%27%20rx%3D%2746%27%20ry%3D%27108%27%2F%3E%3Cline%20x1%3D%271075%27%20y1%3D%27150%27%20x2%3D%271425%27%20y2%3D%27150%27%20stroke-opacity%3D%270.165%27%2F%3E%3Cline%20x1%3D%271270%27%20y1%3D%2718%27%20x2%3D%271270%27%20y2%3D%27282%27%20stroke-opacity%3D%270.165%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%235395b8%27%20stroke-opacity%3D%270.22%27%20stroke-width%3D%270.85%27%3E%3Cline%20x1%3D%2776%27%20y1%3D%270%27%20x2%3D%2776%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%270%27%20y1%3D%27218%27%20x2%3D%27280%27%20y2%3D%27218%27%2F%3E%3Cline%20x1%3D%2776%27%20y1%3D%27680%27%20x2%3D%27390%27%20y2%3D%27680%27%2F%3E%3Cline%20x1%3D%27224%27%20y1%3D%27545%27%20x2%3D%27224%27%20y2%3D%27865%27%2F%3E%3Cline%20x1%3D%271364%27%20y1%3D%27520%27%20x2%3D%271364%27%20y2%3D%27900%27%2F%3E%3Cline%20x1%3D%271160%27%20y1%3D%27742%27%20x2%3D%271440%27%20y2%3D%27742%27%2F%3E%3Ccircle%20cx%3D%27224%27%20cy%3D%27680%27%20r%3D%2744%27%20stroke-dasharray%3D%272.5%203.5%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%236a4dd4%27%20fill-opacity%3D%270.34%27%3E%3Cpath%20d%3D%27M76%20207%20C76%20215.2%2078.8%20218%2087%20218%20C78.8%20218%2076%20220.8%2076%20229%20C76%20220.8%2073.2%20218%2065%20218%20C73.2%20218%2076%20215.2%2076%20207%20Z%27%2F%3E%3Cpath%20d%3D%27M224%20666%20C224%20676.5%20227.5%20680%20238%20680%20C227.5%20680%20224%20683.5%20224%20694%20C224%20683.5%20220.5%20680%20210%20680%20C220.5%20680%20224%20676.5%20224%20666%20Z%27%2F%3E%3Cpath%20d%3D%27M76%20672%20C76%20678%2078%20680%2084%20680%20C78%20680%2076%20682%2076%20688%20C76%20682%2074%20680%2068%20680%20C74%20680%2076%20678%2076%20672%20Z%27%2F%3E%3Cpath%20d%3D%27M1112%2079%20C1112%2088.8%201115.2%2092%201125%2092%20C1115.2%2092%201112%2095.2%201112%20105%20C1112%2095.2%201108.8%2092%201099%2092%20C1108.8%2092%201112%2088.8%201112%2079%20Z%27%2F%3E%3Cpath%20d%3D%27M1131%2069%20C1131%2074.2%201132.8%2076%201138%2076%20C1132.8%2076%201131%2077.8%201131%2083%20C1131%2077.8%201129.2%2076%201124%2076%20C1129.2%2076%201131%2074.2%201131%2069%20Z%27%2F%3E%3Cpath%20d%3D%27M1364%20731%20C1364%20739.2%201366.8%20742%201375%20742%20C1366.8%20742%201364%20744.8%201364%20753%20C1364%20744.8%201361.2%20742%201353%20742%20C1361.2%20742%201364%20739.2%201364%20731%20Z%27%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%27%236a4dd4%27%20stroke-opacity%3D%270.253%27%20stroke-width%3D%271%27%3E%3Cpath%20d%3D%27M385%20675%20v10%20M380%20680%20h10%27%2F%3E%3Cpath%20d%3D%27M219%20545%20h10%20M224%20540%20v10%27%2F%3E%3Cpath%20d%3D%27M1155%20742%20h10%20M1160%20737%20v10%27%2F%3E%3Cpath%20d%3D%27M1388%2052%20v-12%20h12%20M40%20848%20v12%20h12%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%236a4dd4%27%20fill-opacity%3D%270.275%27%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27108%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27120%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27132%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27580%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27592%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%27144%27%20cy%3D%27604%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271296%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271308%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271320%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27764%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27776%27%20r%3D%271.3%27%2F%3E%3Ccircle%20cx%3D%271332%27%20cy%3D%27788%27%20r%3D%271.3%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   background-size: cover;
   background-position: center top;
@@ -2224,4 +2212,57 @@ html[data-design="3"] .d4-sparkle-swatch {
   border-radius: 0 !important;
   clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%) !important;
   transform: scale(1.18);
+}
+
+/* =========================================================================
+   17. デザイン3 v316：配信ギャラリー・シリーズ・グループ等の残存カード枠完全除去 ＆
+       iPad カレンダー全画面サーフェス保護
+   ========================================================================= */
+html[data-design="3"] :is(.mv-gallery-card, .mv-gallery-card.bg-white, #streamLogGalleryViewWrap .mv-gallery-card),
+html[data-design="3"].dark :is(.mv-gallery-card, .mv-gallery-card.bg-white, #streamLogGalleryViewWrap .mv-gallery-card),
+html[data-design="3"] :is(.mv-gallery-card > div:last-child, #streamLogGalleryViewWrap .mv-gallery-card > div:last-child),
+html[data-design="3"].dark :is(.mv-gallery-card > div:last-child, #streamLogGalleryViewWrap .mv-gallery-card > div:last-child) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html[data-design="3"] :is(#streamSeriesGrid > button, #setlistCardsGrid > div),
+html[data-design="3"].dark :is(#streamSeriesGrid > button, #setlistCardsGrid > div) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+html[data-design="3"] :is(#streamSeriesGrid > button:hover, #setlistCardsGrid > div:is([onclick], .cursor-pointer):hover),
+html[data-design="3"].dark :is(#streamSeriesGrid > button:hover, #setlistCardsGrid > div:is([onclick], .cursor-pointer):hover) {
+  background-color: var(--d3-bg-hover) !important;
+}
+
+html[data-design="3"] main select,
+html[data-design="3"].dark main select {
+  background-color: var(--d3-bg-track) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-design="3"] main select:hover,
+html[data-design="3"].dark main select:hover {
+  background-color: var(--d3-bg-hover) !important;
+}
+
+html[data-design="3"]:not(.dark) #tab-calendar.cal-fullscreen-active {
+  background-color: #e8eefb !important;
+  background-image: linear-gradient(135deg, #dae8fb 0%, #e9e4f8 50%, #f1e4fa 100%) !important;
+}
+html[data-design="3"].dark #tab-calendar.cal-fullscreen-active {
+  background-color: #060722 !important;
+  background-image: linear-gradient(155deg, #020326 0%, #0c0d45 54%, #130b33 100%) !important;
 }
