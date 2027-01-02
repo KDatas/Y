@@ -1817,7 +1817,22 @@ html[data-design="4"] main section[id^="tab-"] :is(h2, h3)::before {
 }
 
 html[data-design="4"] :is(#legendStreamCat, #legendFullCredits, #legendShortComposers) .d4-sparkle-swatch,
-html[data-design="4"] .ov-year-pill > span:first-child,
+html[data-design="4"] main .d4-sparkle-swatch,
+html[data-design="4"] .ov-year-pill > span:first-child:empty,
+html[data-design="4"] #ovYearBatchPills > button > span:first-child:empty {
+  display: inline-block;
+  width: 9px !important;
+  height: 9px !important;
+  min-width: 9px !important;
+  min-height: 9px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%) !important;
+  transform: scale(1.18);
+  flex-shrink: 0;
+}
 
 html[data-design="4"] #importerCloseBtn {
   width: 28px !important;
