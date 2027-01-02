@@ -1958,7 +1958,7 @@ html[data-design="4"].dark :is(.border-sky-200, .border-sky-200\/80, .border-blu
 
 /* 18-D. Emerald / Teal / Green 系 → パステルセージミントへ統一 */
 html[data-design="4"]:not(.dark) :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-emerald-500, .text-teal-700, .text-teal-600, .text-green-700, .text-green-600) {
-  color: #38755E !important;
+  color: #598D79 !important;
 }
 html[data-design="4"].dark :is(.text-emerald-800, .text-emerald-700, .text-emerald-600, .text-emerald-500, .text-emerald-400, .text-emerald-300, .text-teal-700, .text-teal-600, .text-teal-400, .text-green-700, .text-green-600, .text-green-400) {
   color: #9EDAC3 !important;
@@ -1986,7 +1986,7 @@ html[data-design="4"].dark :is(.border-emerald-200, .border-emerald-200\/80, .bo
 
 /* 18-E. Amber / Orange / Yellow 系 → パステルハニーアプリコット／ミルクティーへ統一 */
 html[data-design="4"]:not(.dark) :is(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600, .text-amber-500, .text-orange-700, .text-orange-600) {
-  color: #8F653C !important;
+  color: #9A7456 !important;
 }
 html[data-design="4"].dark :is(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600, .text-amber-500, .text-amber-400, .text-amber-300, .text-orange-700, .text-orange-600, .text-orange-400) {
   color: #EAD0B3 !important;
@@ -2093,4 +2093,103 @@ html[data-design="4"].dark :is(.mv-gallery-card, .mv-gallery-card > div:last-chi
 }
 html[data-design="4"] #tab-calendar.cal-fullscreen-active {
   background-color: var(--d4-bg-canvas) !important;
+}
+
+/* =========================================================================
+   19. デザイン4 v327：比較年カプセル・レパートリー比率バー・残存高彩度ユーティリティの全面パステル統一
+   ========================================================================= */
+
+/* 19-A. 月別推移「比較年」ピル（#ovYearBatchPills）：角張ったレインボー枠・濃色塗りを廃止し、ミルキーパステルカプセル＋✦スターへ統一 */
+html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill) {
+  border-radius: 9999px !important;
+  padding: 3px 10.5px !important;
+  background-color: var(--d4-bg-solid) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-text-primary) !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill):is(.opacity-40, .opacity-45, .opacity-50, .grayscale, .text-slate-400) {
+  background-color: transparent !important;
+  border: 1.5px dashed var(--d4-border) !important;
+  color: var(--d4-text-muted) !important;
+  font-weight: 600 !important;
+}
+html[data-design="4"] :is(#ovYearBatchPills > button, .ov-year-pill):hover {
+  background-color: var(--d4-pink-soft) !important;
+  border-style: solid !important;
+  border-color: var(--d4-pink) !important;
+  color: var(--d4-accent-ink) !important;
+}
+
+/* 19-B. セットリスト「定番曲 / レア曲」比率バー・スウォッチ・未カバーだった Purple 中間階調＆グラデクラスのパステルラベンダー化 */
+html[data-design="4"] :is(.bg-purple-400, .bg-purple-500, .bg-purple-500\/90, .bg-purple-600\/90),
+html[data-design="4"] :is(#setlistSummaryCardWrap, #musicPaceSummaryWrap, #streamSummaryCards, #eventTrendSummaryWrap, #setlistCardsGrid) :is(div, span):is(.bg-purple-600, .bg-purple-700) {
+  background-color: var(--d4-lavender) !important;
+  background-image: none !important;
+  border-color: var(--d4-lavender) !important;
+}
+html[data-design="4"]:not(.dark) :is(.bg-purple-200, .bg-purple-200\/70, .bg-purple-200\/80, .bg-purple-300, .bg-violet-200, .bg-violet-300, .bg-indigo-200, .bg-indigo-300, .bg-fuchsia-200, .bg-fuchsia-300) {
+  background-color: #EAE3F7 !important;
+  background-image: none !important;
+}
+html[data-design="4"].dark :is(.bg-purple-200, .bg-purple-200\/70, .bg-purple-200\/80, .bg-purple-300, .bg-violet-200, .bg-violet-300, .bg-indigo-200, .bg-indigo-300, .bg-fuchsia-200, .bg-fuchsia-300) {
+  background-color: #322A42 !important;
+  background-image: none !important;
+}
+html[data-design="4"] :is(.bg-pink-200, .bg-pink-300, .bg-rose-200, .bg-rose-300) {
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
+}
+html[data-design="4"] :is(.bg-sky-200, .bg-sky-300, .bg-blue-200, .bg-blue-300, .bg-cyan-200, .bg-cyan-300) {
+  background-color: var(--d4-blue-soft) !important;
+  background-image: none !important;
+}
+html[data-design="4"]:not(.dark) :is(.bg-emerald-200, .bg-emerald-300, .bg-teal-200, .bg-teal-300, .bg-green-200, .bg-green-300) {
+  background-color: #DCF2E8 !important;
+  background-image: none !important;
+}
+html[data-design="4"].dark :is(.bg-emerald-200, .bg-emerald-300, .bg-teal-200, .bg-teal-300, .bg-green-200, .bg-green-300) {
+  background-color: #21342E !important;
+  background-image: none !important;
+}
+html[data-design="4"] :is(.bg-amber-300, .bg-orange-200, .bg-orange-300, .bg-yellow-200, .bg-yellow-300) {
+  background-color: var(--d4-beige-soft) !important;
+  background-image: none !important;
+}
+html[data-design="4"]:not(.dark) :is(.text-purple-500, .text-purple-400) {
+  color: #7D63B8 !important;
+}
+html[data-design="4"].dark :is(.text-purple-500, .text-purple-400, .text-purple-300) {
+  color: #D2C2F2 !important;
+}
+html[data-design="4"] :is(.border-purple-400, .border-purple-500, .border-purple-600) {
+  border-color: var(--d4-lavender) !important;
+}
+
+/* Tailwind グラデーションクラス（from-* / to-*）が付与されたバーも単色フラットパステルへ統一 */
+html[data-design="4"] [class*="bg-gradient-to-"] {
+  background-image: none !important;
+}
+html[data-design="4"] :is([class*="from-purple-"], [class*="from-violet-"], [class*="from-fuchsia-"]) {
+  background-color: var(--d4-lavender) !important;
+}
+html[data-design="4"] :is([class*="from-pink-"], [class*="from-rose-"]) {
+  background-color: var(--d4-pink) !important;
+}
+html[data-design="4"] :is([class*="from-indigo-"], [class*="from-blue-"], [class*="from-sky-"], [class*="from-cyan-"]) {
+  background-color: var(--d4-blue) !important;
+}
+html[data-design="4"] :is([class*="from-amber-"], [class*="from-orange-"], [class*="from-yellow-"]) {
+  background-color: var(--d4-beige) !important;
+}
+html[data-design="4"] :is([class*="from-emerald-"], [class*="from-teal-"], [class*="from-green-"]) {
+  background-color: #88C5AE !important;
+}
+
+/* サマリー内の比率横バー（定番曲/レア曲・投稿ペース・配信サマリー）も丸みのあるカプセル形状へ統一 */
+html[data-design="4"] :is(#setlistSummaryCardWrap, #musicPaceSummaryWrap, #streamSummaryCards) :is(.h-1\.5, .h-2, .h-2\.5, .h-3) {
+  border-radius: 9999px !important;
 }
