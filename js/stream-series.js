@@ -3565,25 +3565,22 @@ function clearAllSetlistTypeOptions() {
     let nextS;
     let nextL;
     if (!isDark) {
+      // ライトモード専用：純白キャンバス上で重たく見えない、軽やかなソフトマット・エディトリアルトーン（明度60〜74%）へ調整 (v310)
       if (isPurple) {
-        nextS = Math.min(0.34, Math.max(0.22, s * 0.46 + 0.04));
-        nextL = Math.min(0.47, Math.max(0.37, l * 0.68 + 0.06));
+        nextS = Math.min(0.32, Math.max(0.21, s * 0.44 + 0.03));
+        nextL = Math.min(0.71, Math.max(0.62, l * 0.44 + 0.38));
       } else if (isOchreGold) {
-        // アンティークオーカー／マスタードブラス（SUNBORN / CINZEL / スタンプ金）
-        nextS = Math.min(0.54, Math.max(0.40, s * 0.74 + 0.06));
-        nextL = Math.min(0.49, Math.max(0.42, l * 0.68 + 0.05));
+        nextS = Math.min(0.44, Math.max(0.33, s * 0.58 + 0.04));
+        nextL = Math.min(0.74, Math.max(0.65, l * 0.42 + 0.40));
       } else if (isTerraCrimson) {
-        // テラコッタ／ブリック／封蝋クリムゾン（Pairings / LATO / スタンプ赤茶）
-        nextS = Math.min(0.48, Math.max(0.35, s * 0.66 + 0.05));
-        nextL = Math.min(0.48, Math.max(0.39, l * 0.70 + 0.05));
+        nextS = Math.min(0.42, Math.max(0.30, s * 0.54 + 0.04));
+        nextL = Math.min(0.71, Math.max(0.63, l * 0.44 + 0.38));
       } else if (isGreenTeal) {
-        // パイン／スプルースティール／フォレストモス（Canva Font / Brasika / Pacifico）
-        nextS = Math.min(0.45, Math.max(0.30, s * 0.64 + 0.05));
-        nextL = Math.min(0.43, Math.max(0.33, l * 0.64 + 0.04));
+        nextS = Math.min(0.36, Math.max(0.25, s * 0.48 + 0.04));
+        nextL = Math.min(0.68, Math.max(0.60, l * 0.44 + 0.36));
       } else {
-        // プルシアン／ペトロールスレートブルー（Playfair Display / OSWALD）
-        nextS = Math.min(0.43, Math.max(0.28, s * 0.60 + 0.05));
-        nextL = Math.min(0.45, Math.max(0.35, l * 0.68 + 0.05));
+        nextS = Math.min(0.36, Math.max(0.25, s * 0.48 + 0.04));
+        nextL = Math.min(0.70, Math.max(0.61, l * 0.44 + 0.37));
       }
     } else {
       if (isPurple) {
@@ -4866,6 +4863,9 @@ function clearAllSetlistTypeOptions() {
                 const segHCss = Math.max(0, Math.abs(b.base - b.y));
                 const effCapV = isTopBarSeg ? Math.min(maxBarCapV, Math.max(0, segHCss * 0.44)) : 0;
                 b.options.borderRadius = { topLeft: effCapV, topRight: effCapV, bottomLeft: 0, bottomRight: 0 };
+                if (!item.ds.__v253OrigSolidBg && typeof item.ds.backgroundColor === 'string' && /^#|rgb/i.test(item.ds.backgroundColor)) {
+                  item.ds.__v253OrigSolidBg = item.ds.backgroundColor;
+                }
                 const arrBg = Array.isArray(item.ds.__v226LockedBg)
                   ? item.ds.__v226LockedBg
                   : (Array.isArray(item.ds.backgroundColor) ? item.ds.backgroundColor : null);
@@ -4886,18 +4886,30 @@ function clearAllSetlistTypeOptions() {
                   } else if (dModeDraw === '2') {
                     const c2b = isCategorizedBarChartForDesign2(chart)
                       ? tuneHexForDesign2Calm(baseHex, isDkNow)
-                      : (isDkNow ? '#c4c9d4' : '#2b2e35');
+                      : (isDkNow ? '#c4c9d4' : '#c8cdd6');
                     b.options.backgroundColor = c2b;
                     b.options.hoverBackgroundColor = c2b;
+                    if (!Array.isArray(item.ds.backgroundColor) && typeof item.ds.__v253OrigSolidBg === 'string') {
+                      item.ds.backgroundColor = c2b;
+                      item.ds.borderColor = c2b;
+                    }
                   } else if (dModeDraw === '4') {
                     const cvIdBar = (chart.canvas && chart.canvas.id) || '';
                     const kpiBarHex = barMetas.length === 1 ? resolveDesign4OvMonthlyKpiHex(cvIdBar, isDkNow) : null;
                     const c4b = kpiBarHex || tuneHexForDesign4Pastel(baseHex, isDkNow, false);
                     b.options.backgroundColor = c4b;
                     b.options.hoverBackgroundColor = c4b;
+                    if (!Array.isArray(item.ds.backgroundColor) && typeof item.ds.__v253OrigSolidBg === 'string') {
+                      item.ds.backgroundColor = c4b;
+                      item.ds.borderColor = c4b;
+                    }
                   } else {
                     b.options.backgroundColor = baseHex;
                     b.options.hoverBackgroundColor = baseHex;
+                    if (!Array.isArray(item.ds.backgroundColor) && typeof item.ds.__v253OrigSolidBg === 'string') {
+                      item.ds.backgroundColor = baseHex;
+                      item.ds.borderColor = baseHex;
+                    }
                   }
                 }
               }
@@ -4958,6 +4970,9 @@ function clearAllSetlistTypeOptions() {
                 const segWCss = Math.max(0, Math.abs(b.x - b.base));
                 const effCapH = isTipBarSeg ? Math.min(maxBarCapH, Math.max(0, segWCss * 0.44)) : 0;
                 b.options.borderRadius = { topLeft: 0, bottomLeft: 0, topRight: effCapH, bottomRight: effCapH };
+                if (!item.ds.__v253OrigSolidBg && typeof item.ds.backgroundColor === 'string' && /^#|rgb/i.test(item.ds.backgroundColor)) {
+                  item.ds.__v253OrigSolidBg = item.ds.backgroundColor;
+                }
                 const arrBg = Array.isArray(item.ds.__v226LockedBg)
                   ? item.ds.__v226LockedBg
                   : (Array.isArray(item.ds.backgroundColor) ? item.ds.backgroundColor : null);
@@ -4978,7 +4993,7 @@ function clearAllSetlistTypeOptions() {
                   } else if (dModeDraw === '2') {
                     const c2h = isCategorizedBarChartForDesign2(chart)
                       ? tuneHexForDesign2Calm(baseHex, isDkNow)
-                      : (isDkNow ? '#c4c9d4' : '#2b2e35');
+                      : (isDkNow ? '#c4c9d4' : '#c8cdd6');
                     b.options.backgroundColor = c2h;
                     b.options.hoverBackgroundColor = c2h;
                   } else if (dModeDraw === '4') {
@@ -5138,7 +5153,7 @@ function clearAllSetlistTypeOptions() {
       if (!isLine && chartRef) {
         const cTpRef = String((chartRef.config && chartRef.config.type) || '').toLowerCase();
         if (cTpRef !== 'doughnut' && cTpRef !== 'pie' && cTpRef !== 'radar' && !isCategorizedBarChartForDesign2(chartRef)) {
-          return isDk ? '#c4c9d4' : '#2b2e35';
+          return isDk ? '#c4c9d4' : '#c8cdd6';
         }
       }
       return tuneHexForDesign2Calm(hex, isDk);
@@ -5581,14 +5596,80 @@ function clearAllSetlistTypeOptions() {
     return '#1e293b';
   }
 
+  function resolveInteriorDarkBarTextHex() {
+    const dm = getCurrentChartDesignMode();
+    if (dm === '2') return '#14161a';
+    if (dm === '4') return '#34242b';
+    if (dm === '3') return '#19122e';
+    return '#182232';
+  }
+
+  function computeCssColorRelativeLuminance(cssCol) {
+    if (typeof cssCol !== 'string' || !cssCol) return null;
+    const rgba = parseCssColorToRgba(cssCol);
+    if (!rgba) return null;
+    const lin = (c) => {
+      const s = Math.max(0, Math.min(255, c)) / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(rgba[0]) + 0.7152 * lin(rgba[1]) + 0.0722 * lin(rgba[2]);
+  }
+
+  function collectVisibleBarSegmentRects(chart, isHoriz) {
+    const segs = [];
+    if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return segs;
+    chart.data.datasets.forEach((ds, dsIdx) => {
+      const meta = chart.getDatasetMeta(dsIdx);
+      if (!meta || meta.hidden || !chart.isDatasetVisible(dsIdx)) return;
+      const mType = meta.type || (ds && ds.type) || (chart.config && chart.config.type);
+      if (mType !== 'bar' || !Array.isArray(meta.data)) return;
+
+      meta.data.forEach((barEl, dIdx) => {
+        if (!barEl) return;
+        let left, right, top, bottom;
+        if (!isHoriz) {
+          if (!Number.isFinite(barEl.x) || !Number.isFinite(barEl.y) || !Number.isFinite(barEl.base)) return;
+          const h = Math.abs(barEl.base - barEl.y);
+          if (h < 1) return;
+          const w = Number.isFinite(barEl.width) && barEl.width > 0 ? barEl.width : 18;
+          left = barEl.x - w * 0.62;
+          right = barEl.x + w * 0.62;
+          top = Math.min(barEl.y, barEl.base);
+          bottom = Math.max(barEl.y, barEl.base);
+        } else {
+          if (!Number.isFinite(barEl.y) || !Number.isFinite(barEl.x) || !Number.isFinite(barEl.base)) return;
+          const w = Math.abs(barEl.x - barEl.base);
+          if (w < 1) return;
+          const h = Number.isFinite(barEl.height) && barEl.height > 0 ? barEl.height : 14;
+          left = Math.min(barEl.x, barEl.base);
+          right = Math.max(barEl.x, barEl.base);
+          top = barEl.y - h * 0.62;
+          bottom = barEl.y + h * 0.62;
+        }
+        let fillCol = (barEl.options && typeof barEl.options.backgroundColor === 'string')
+          ? barEl.options.backgroundColor
+          : '';
+        if (!fillCol && ds) {
+          if (Array.isArray(ds.backgroundColor) && typeof ds.backgroundColor[dIdx] === 'string') {
+            fillCol = ds.backgroundColor[dIdx];
+          } else if (typeof ds.backgroundColor === 'string') {
+            fillCol = ds.backgroundColor;
+          }
+        }
+        segs.push({ left, right, top, bottom, fillCol });
+      });
+    });
+    return segs;
+  }
+
   function wrapBarValueLabelPluginForClearance(pluginObj) {
-    if (!pluginObj || typeof pluginObj !== 'object' || pluginObj.__v301BarClearanceHooked) return;
+    if (!pluginObj || typeof pluginObj !== 'object' || pluginObj.__v310BarClearanceHooked) return;
     if (pluginObj.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id) return;
     const pid = String(pluginObj.id || '').toLowerCase();
     if (/^(?:legend|title|subtitle|tooltip|filler|decimation|colors)$/.test(pid)) return;
     if (typeof pluginObj.afterDatasetsDraw !== 'function' && typeof pluginObj.afterDraw !== 'function') return;
 
-    pluginObj.__v301BarClearanceHooked = true;
+    pluginObj.__v310BarClearanceHooked = true;
 
     ['afterDatasetsDraw', 'afterDraw'].forEach(hookName => {
       if (typeof pluginObj[hookName] !== 'function') return;
@@ -5611,9 +5692,15 @@ function clearAllSetlistTypeOptions() {
         if (!tipBounds.length) {
           return origHook.apply(this, arguments);
         }
+        const segRects = collectVisibleBarSegmentRects(chart, isHoriz);
 
+        const dmNow = getCurrentChartDesignMode();
         const isDkNow = typeof isDarkMode === 'function' && isDarkMode();
         const lightTopInk = resolveLightModeBarTopTextHex();
+        const interiorDarkInk = resolveInteriorDarkBarTextHex();
+        // 棒の内部テキストで濃色文字へ切り替える相対輝度しきい値（明度が高めの棒・淡色セグメントで白文字が埋もれるのを解消）
+        const lumDarkInkThreshold = (dmNow === '2' || dmNow === '4') ? 0.24 : 0.31;
+
         const areaTop = (chart.chartArea && Number.isFinite(chart.chartArea.top)) ? chart.chartArea.top : 24;
         const areaRight = (chart.chartArea && Number.isFinite(chart.chartArea.right)) ? chart.chartArea.right : ((Number(chart.width) || 600) - 24);
         const drawnAboveBarKeys = new Set();
@@ -5622,14 +5709,44 @@ function clearAllSetlistTypeOptions() {
         const origFillText = ctx.fillText;
         const origStrokeText = typeof ctx.strokeText === 'function' ? ctx.strokeText : null;
 
+        const findInteriorBarColorAt = (cx, cy) => {
+          for (let i = segRects.length - 1; i >= 0; i--) {
+            const sr = segRects[i];
+            if (cx >= sr.left - 2 && cx <= sr.right + 2 && cy >= sr.top - 1.5 && cy <= sr.bottom + 1.5) {
+              return sr.fillCol || '';
+            }
+          }
+          return '';
+        };
+
         const computeAdjustedBarLabelPlacement = (txt, px, py) => {
           const str = String(txt == null ? '' : txt).trim();
           if (!str || !/^[+-]?[\d,.]+(?:\s*[%h回本件曲枠作])?$/i.test(str) || !Number.isFinite(px) || !Number.isFinite(py)) {
-            return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+            return { adjX: px, adjY: py, isOutsideTip: false, interiorInk: '', slotKey: '' };
           }
           const mPx = String(ctx.font || '').match(/(\d+(?:\.\d+)?)px/);
           const fontPx = mPx ? Number(mPx[1]) : 11;
           const curIsWhiteFill = isLightOrWhiteCanvasFill(ctx.fillStyle);
+
+          const bl = String(ctx.textBaseline || 'alphabetic').toLowerCase();
+          let bottomOffset = 0;
+          let topOffset = fontPx;
+          if (bl === 'bottom' || bl === 'ideographic') {
+            bottomOffset = 0;
+            topOffset = fontPx * 0.96;
+          } else if (bl === 'middle') {
+            bottomOffset = fontPx * 0.48;
+            topOffset = fontPx * 0.48;
+          } else if (bl === 'top' || bl === 'hanging') {
+            bottomOffset = fontPx * 0.96;
+            topOffset = 0;
+          } else {
+            bottomOffset = fontPx * 0.12;
+            topOffset = fontPx * 0.86;
+          }
+          const glyphTopY = py - topOffset;
+          const glyphBottomY = py + bottomOffset;
+          const glyphMidY = (glyphTopY + glyphBottomY) / 2;
 
           if (!isHoriz) {
             let bestCol = null;
@@ -5643,34 +5760,10 @@ function clearAllSetlistTypeOptions() {
                 bestCol = col;
               }
             }
-            if (!bestCol) return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+            if (!bestCol) return { adjX: px, adjY: py, isOutsideTip: false, interiorInk: '', slotKey: '' };
 
-            const bl = String(ctx.textBaseline || 'alphabetic').toLowerCase();
-            let bottomOffset = 0;
-            let topOffset = fontPx;
-            if (bl === 'bottom' || bl === 'ideographic') {
-              bottomOffset = 0;
-              topOffset = fontPx * 0.96;
-            } else if (bl === 'middle') {
-              bottomOffset = fontPx * 0.48;
-              topOffset = fontPx * 0.48;
-            } else if (bl === 'top' || bl === 'hanging') {
-              bottomOffset = fontPx * 0.96;
-              topOffset = 0;
-            } else {
-              bottomOffset = fontPx * 0.12;
-              topOffset = fontPx * 0.86;
-            }
-
-            const glyphTopY = py - topOffset;
-            const glyphBottomY = py + bottomOffset;
-            const glyphMidY = (glyphTopY + glyphBottomY) / 2;
             const slotKey = `v_${Math.round(bestCol.x)}`;
-
-            // 1) 元々棒の上側（または棒上端に接する位置）に描かれる上部合計ラベル
             const naturallyAbove = glyphMidY <= bestCol.topY + 1.5;
-            // 2) 棒がグラフ上限（areaTop）に達したため chartArea 内にクランプされて押し下げられた上部合計ラベル
-            //    ※すでに棒上ラベルが描画済みの列や、上限に達していない棒の内部白ラベル（セグメント内数値）は絶対に引き上げない
             const barAtCeiling = bestCol.topY <= areaTop + 6;
             const clampedFromCeiling =
               barAtCeiling &&
@@ -5686,9 +5779,19 @@ function clearAllSetlistTypeOptions() {
                 const minCanvasSafeY = topOffset + 1.5;
                 adjY = Math.max(minCanvasSafeY, shiftedY);
               }
-              return { adjX: px, adjY, isOutsideTip: true, slotKey };
+              return { adjX: px, adjY, isOutsideTip: true, interiorInk: '', slotKey };
             }
-            return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+
+            // 棒の内部に描画される数値ラベル：背後の棒セグメント輝度に応じて濃色チャコールまたは白へ自動切替
+            const hitBg = findInteriorBarColorAt(px, glyphMidY);
+            let interiorInk = '';
+            if (hitBg) {
+              const lum = computeCssColorRelativeLuminance(hitBg);
+              if (lum !== null) {
+                interiorInk = lum >= lumDarkInkThreshold ? interiorDarkInk : '#ffffff';
+              }
+            }
+            return { adjX: px, adjY: py, isOutsideTip: false, interiorInk, slotKey: '' };
           }
 
           // 横棒グラフ
@@ -5703,7 +5806,7 @@ function clearAllSetlistTypeOptions() {
               bestRow = row;
             }
           }
-          if (!bestRow) return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+          if (!bestRow) return { adjX: px, adjY: py, isOutsideTip: false, interiorInk: '', slotKey: '' };
 
           const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(str).width : str.length * fontPx * 0.6) || 0;
           const al = String(ctx.textAlign || 'start').toLowerCase();
@@ -5737,9 +5840,18 @@ function clearAllSetlistTypeOptions() {
               const maxCanvasSafeX = Math.max(wantMinLeftX, cvCssW - rightOffset - 2);
               adjX = Math.min(maxCanvasSafeX, shiftedX);
             }
-            return { adjX, adjY: py, isOutsideTip: true, slotKey };
+            return { adjX, adjY: py, isOutsideTip: true, interiorInk: '', slotKey };
           }
-          return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+
+          const hitBgH = findInteriorBarColorAt(glyphMidX, glyphMidY);
+          let interiorInkH = '';
+          if (hitBgH) {
+            const lumH = computeCssColorRelativeLuminance(hitBgH);
+            if (lumH !== null) {
+              interiorInkH = lumH >= lumDarkInkThreshold ? interiorDarkInk : '#ffffff';
+            }
+          }
+          return { adjX: px, adjY: py, isOutsideTip: false, interiorInk: interiorInkH, slotKey: '' };
         };
 
         if (origStrokeText) {
@@ -5747,11 +5859,14 @@ function clearAllSetlistTypeOptions() {
             try {
               const info = computeAdjustedBarLabelPlacement(txt, px, py);
               if (info.isOutsideTip) {
-                // ライトモードで棒の上（外）に出す数値に白い縁取り（strokeText）を描くと二重文字に見えるため抑止
                 if (!isDkNow) return;
                 return maxW !== undefined
                   ? origStrokeText.call(this, txt, info.adjX, info.adjY, maxW)
                   : origStrokeText.call(this, txt, info.adjX, info.adjY);
+              }
+              // 明るい棒の内部で濃色文字を描く際、縁取り（strokeText）が残ると文字が滲むため抑止
+              if (info.interiorInk && info.interiorInk !== '#ffffff') {
+                return;
               }
             } catch (e) {}
             return maxW !== undefined
@@ -5766,31 +5881,50 @@ function clearAllSetlistTypeOptions() {
             if (info.isOutsideTip) {
               const dedupToken = `${info.slotKey}__${String(txt == null ? '' : txt).trim()}`;
               if (drawnAboveBarKeys.has(dedupToken)) {
-                return; // 同一棒上への黒・白2回重ね描きを防止
+                return;
               }
               drawnAboveBarKeys.add(info.slotKey);
               drawnAboveBarKeys.add(dedupToken);
 
+              const prevFill = ctx.fillStyle;
+              const prevShadowCol = ctx.shadowColor;
+              const prevShadowBlur = ctx.shadowBlur;
               if (!isDkNow) {
-                const prevFill = ctx.fillStyle;
-                const prevShadowCol = ctx.shadowColor;
-                const prevShadowBlur = ctx.shadowBlur;
                 ctx.fillStyle = lightTopInk;
                 ctx.shadowColor = 'transparent';
                 ctx.shadowBlur = 0;
-                try {
-                  return maxW !== undefined
-                    ? origFillText.call(this, txt, info.adjX, info.adjY, maxW)
-                    : origFillText.call(this, txt, info.adjX, info.adjY);
-                } finally {
-                  ctx.fillStyle = prevFill;
-                  ctx.shadowColor = prevShadowCol;
-                  ctx.shadowBlur = prevShadowBlur;
-                }
+              } else if (!isLightOrWhiteCanvasFill(ctx.fillStyle)) {
+                ctx.fillStyle = dmNow === '2' ? '#e5e7eb' : (dmNow === '4' ? '#f6ecf0' : '#f1f5f9');
               }
-              return maxW !== undefined
-                ? origFillText.call(this, txt, info.adjX, info.adjY, maxW)
-                : origFillText.call(this, txt, info.adjX, info.adjY);
+              try {
+                return maxW !== undefined
+                  ? origFillText.call(this, txt, info.adjX, info.adjY, maxW)
+                  : origFillText.call(this, txt, info.adjX, info.adjY);
+              } finally {
+                ctx.fillStyle = prevFill;
+                ctx.shadowColor = prevShadowCol;
+                ctx.shadowBlur = prevShadowBlur;
+              }
+            }
+
+            if (info.interiorInk) {
+              const prevFill = ctx.fillStyle;
+              const prevShadowCol = ctx.shadowColor;
+              const prevShadowBlur = ctx.shadowBlur;
+              ctx.fillStyle = info.interiorInk;
+              if (info.interiorInk !== '#ffffff') {
+                ctx.shadowColor = 'transparent';
+                ctx.shadowBlur = 0;
+              }
+              try {
+                return maxW !== undefined
+                  ? origFillText.call(this, txt, px, py, maxW)
+                  : origFillText.call(this, txt, px, py);
+              } finally {
+                ctx.fillStyle = prevFill;
+                ctx.shadowColor = prevShadowCol;
+                ctx.shadowBlur = prevShadowBlur;
+              }
             }
           } catch (e) {}
           return maxW !== undefined
@@ -11019,16 +11153,17 @@ function clearAllSetlistTypeOptions() {
   function applyDesign2MonochromeHmStyle(el, stepT, dark, isLegendSwatch) {
     const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
     const round3 = v => Math.round(v * 1000) / 1000;
-    const alpha = round3(dark ? (0.14 + t * 0.68) : (0.10 + t * 0.74));
+    // ナイトモードの濃淡は維持し、ライトモード時は濃い黒塊にならない軽やかなクールグレー階調（最大0.52）へ調整 (v310)
+    const alpha = round3(dark ? (0.14 + t * 0.68) : (0.09 + t * 0.43));
     el.style.backgroundImage = 'none';
     el.style.boxShadow = 'none';
     el.style.backgroundColor = dark
       ? `rgba(156, 162, 172, ${alpha})`
-      : `rgba(75, 80, 88, ${alpha})`;
+      : `rgba(116, 123, 134, ${alpha})`;
     if (!isLegendSwatch) {
       el.style.color = dark
         ? (alpha >= 0.48 ? '#ffffff' : '#e5e7eb')
-        : (alpha >= 0.52 ? '#ffffff' : '#1f232b');
+        : '#17181c';
     }
   }
 
