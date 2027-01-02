@@ -3492,12 +3492,12 @@ function clearAllSetlistTypeOptions() {
     return rgbToHexStr(nr, ng, nb);
   }
 
-  // デザイン4専用：元の色相（Hue）の判別性を保ったまま、ガーリーUIに馴染むミルキー＆マットなパステル調へ調律 (v299)
+  // デザイン4専用：パステルの柔らかさを保ちつつ白背景で白浮きしない、色素の乗ったガーリーパステル調へ調律 (v300)
   function tuneHexForDesign4Pastel(hexStr, isDark, isLine = false) {
     const sRaw = String(hexStr || '').trim();
-    if (!sRaw) return isDark ? '#d38c9b' : '#e8a6b4';
+    if (!sRaw) return isDark ? '#d67a8d' : '#e4899e';
     const low = sRaw.toLowerCase();
-    if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#312636' : '#f4e8ed';
+    if (low === '#e4e7f0' || low === '#26213b') return isDark ? '#312636' : '#f2e4ea';
     const rgba = parseCssColorToRgba(sRaw);
     if (!rgba) return sRaw;
     const [h, s, l] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
@@ -3506,22 +3506,22 @@ function clearAllSetlistTypeOptions() {
     let nextL;
     if (!isDark) {
       if (isLine) {
-        nextS = Math.min(0.56, Math.max(0.36, s * 0.72 + 0.06));
-        nextL = Math.min(0.74, Math.max(0.66, l * 0.34 + 0.49));
+        nextS = Math.min(0.64, Math.max(0.42, s * 0.82 + 0.08));
+        nextL = Math.min(0.68, Math.max(0.60, l * 0.34 + 0.44));
       } else {
-        nextS = Math.min(0.62, Math.max(0.42, s * 0.82 + 0.07));
-        nextL = Math.min(0.82, Math.max(0.75, l * 0.28 + 0.59));
+        nextS = Math.min(0.70, Math.max(0.48, s * 0.90 + 0.09));
+        nextL = Math.min(0.74, Math.max(0.67, l * 0.28 + 0.53));
         if (h >= 0.08 && h <= 0.19) {
-          nextL = Math.min(0.84, Math.max(0.78, nextL + 0.02));
-          nextS = Math.min(0.66, nextS + 0.04);
+          nextL = Math.min(0.76, Math.max(0.70, nextL + 0.015));
+          nextS = Math.min(0.74, nextS + 0.05);
         }
       }
     } else if (isLine) {
-      nextS = Math.min(0.50, Math.max(0.32, s * 0.65 + 0.05));
-      nextL = Math.min(0.75, Math.max(0.65, l * 0.34 + 0.47));
+      nextS = Math.min(0.58, Math.max(0.38, s * 0.74 + 0.07));
+      nextL = Math.min(0.71, Math.max(0.62, l * 0.34 + 0.45));
     } else {
-      nextS = Math.min(0.48, Math.max(0.30, s * 0.62 + 0.05));
-      nextL = Math.min(0.73, Math.max(0.64, l * 0.32 + 0.47));
+      nextS = Math.min(0.56, Math.max(0.36, s * 0.72 + 0.07));
+      nextL = Math.min(0.69, Math.max(0.60, l * 0.32 + 0.44));
     }
     const [nr, ng, nb] = hslToRgb(h, nextS, nextL);
     return rgbToHexStr(nr, ng, nb);
@@ -10344,7 +10344,7 @@ function clearAllSetlistTypeOptions() {
   function applyDesign4PastelHmStyle(el, stepT, dark, isLegendSwatch) {
     const t = Math.max(0.05, Math.min(1, Number(stepT) || 0.05));
     const round3 = v => Math.round(v * 1000) / 1000;
-    const alpha = round3(dark ? (0.16 + t * 0.64) : (0.14 + t * 0.72));
+    const alpha = round3(dark ? (0.18 + t * 0.66) : (0.18 + t * 0.72));
     el.style.backgroundImage = 'none';
     el.style.boxShadow = 'none';
     el.style.backgroundColor = dark

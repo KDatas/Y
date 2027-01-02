@@ -36,6 +36,7 @@ html[data-design="4"] {
 
   --d4-display-font: 'Plus Jakarta Sans', 'Zen Maru Gothic', 'Noto Sans JP', sans-serif;
   --d4-body-font: 'Zen Maru Gothic', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+  --d4-script-font: 'Allura', 'Parisienne', Georgia, serif;
 }
 
 html[data-design="4"].dark {
@@ -201,101 +202,126 @@ html[data-design="4"] .hdr-primary-btn:hover {
   border-color: var(--d4-pink-hover) !important;
 }
 
-/* 3. KPIセクション：WidgetClub風 フラット単色パステル・ミニウィジェット（6枚・グラデーション＆発光なし） */
+/* 3. KPIセクション：枠囲いを廃止し、筆記体カリグラフィを重ねて敷くガーリー・エディトリアル文字組み（グラデーションなし）(v300) */
 html[data-design="4"] #kpiSection {
-  padding-top: 12px !important;
-  padding-bottom: 4px !important;
-  gap: 12px !important;
+  margin-top: 6px !important;
+  padding: 14px 4px 16px !important;
+  gap: 16px 20px !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1.5px dashed var(--d4-border-strong) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 html[data-design="4"] #kpiSection > div {
-  border-radius: 20px !important;
-  padding: 13px 15px 12px !important;
+  position: relative;
+  isolation: isolate;
+  overflow: visible !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 8px 4px 2px 2px !important;
+  background-color: transparent !important;
   background-image: none !important;
-  box-shadow: var(--d4-shadow) !important;
+  box-shadow: none !important;
   transform: none !important;
   transition: none !important;
   cursor: default;
 }
 
-/* Light Mode: マット＆フラットなパステル単色ウィジェット（ピンク・ミルクティーベージュ・ラベンダー・ベビーブルー） */
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) {
-  background-color: #FCECF1 !important;
-  border: 1.5px solid #F2CED9 !important;
+/* 背面へ軽やかに敷く筆記体あしらい（Streams / Hours / Singing / Events / Movies / Shorts） */
+html[data-design="4"] #kpiSection > div::before {
+  position: absolute;
+  left: 15px;
+  top: -5px;
+  font-family: var(--d4-script-font) !important;
+  font-size: 2.45rem;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transform: rotate(-6deg);
+  transform-origin: left center;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
 }
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) .kpi-item-label { color: #BC5976 !important; }
 
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) {
-  background-color: #F7EFE7 !important;
-  border: 1.5px solid #E7D5C5 !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) .kpi-item-label { color: #8F6D53 !important; }
-
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) {
-  background-color: #F2EEFA !important;
-  border: 1.5px solid #DCD2F0 !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) .kpi-item-label { color: #775FB0 !important; }
-
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) {
-  background-color: #EAF4FC !important;
-  border: 1.5px solid #C8E0F4 !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) .kpi-item-label { color: #4A80AB !important; }
-
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) {
-  background-color: #FDF0F3 !important;
-  border: 1.5px solid #F3D1DA !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) .kpi-item-label { color: #B85C75 !important; }
-
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) {
-  background-color: #F4EFEA !important;
-  border: 1.5px solid #E3D6CA !important;
-}
-html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) .kpi-item-label { color: #856A58 !important; }
-
-/* Dark Mode: ネオン発光を排したマットなダークパステル単色ウィジェット */
-html[data-design="4"].dark #kpiSection > div:nth-child(1) {
-  background-color: #2A2027 !important;
-  border: 1.5px solid #573B49 !important;
-}
-html[data-design="4"].dark #kpiSection > div:nth-child(1) .kpi-item-label { color: #F2A6BA !important; }
-
-html[data-design="4"].dark #kpiSection > div:nth-child(2) {
-  background-color: #282221 !important;
-  border: 1.5px solid #52433B !important;
-}
-html[data-design="4"].dark #kpiSection > div:nth-child(2) .kpi-item-label { color: #E4CCB9 !important; }
-
-html[data-design="4"].dark #kpiSection > div:nth-child(3) {
-  background-color: #25202E !important;
-  border: 1.5px solid #493D61 !important;
-}
-html[data-design="4"].dark #kpiSection > div:nth-child(3) .kpi-item-label { color: #CFC0F2 !important; }
-
-html[data-design="4"].dark #kpiSection > div:nth-child(4) {
-  background-color: #1F262E !important;
-  border: 1.5px solid #394D63 !important;
-}
-html[data-design="4"].dark #kpiSection > div:nth-child(4) .kpi-item-label { color: #A9D3F5 !important; }
-
-html[data-design="4"].dark #kpiSection > div:nth-child(5) {
-  background-color: #2B2026 !important;
-  border: 1.5px solid #563B47 !important;
-}
-html[data-design="4"].dark #kpiSection > div:nth-child(5) .kpi-item-label { color: #F0ABC0 !important; }
-
-html[data-design="4"].dark #kpiSection > div:nth-child(6) {
-  background-color: #272223 !important;
-  border: 1.5px solid #4E423F !important;
-}
-html[data-design="4"].dark #kpiSection > div:nth-child(6) .kpi-item-label { color: #DFC9BA !important; }
+html[data-design="4"] #kpiSection > div:nth-child(1)::before { content: 'Streams'; }
+html[data-design="4"] #kpiSection > div:nth-child(2)::before { content: 'Hours'; }
+html[data-design="4"] #kpiSection > div:nth-child(3)::before { content: 'Singing'; }
+html[data-design="4"] #kpiSection > div:nth-child(4)::before { content: 'Events'; }
+html[data-design="4"] #kpiSection > div:nth-child(5)::before { content: 'Movies'; }
+html[data-design="4"] #kpiSection > div:nth-child(6)::before { content: 'Shorts'; }
 
 html[data-design="4"] #kpiSection .kpi-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
   font-family: var(--d4-body-font) !important;
   font-weight: 700 !important;
+  letter-spacing: 0.02em;
 }
+html[data-design="4"] #kpiSection .kpi-item-label::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+/* Light Mode: 白浮きしない上品なパステルカリグラフィ＆アクセントドット */
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1)::before { color: rgba(224, 122, 152, 0.30); }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) .kpi-item-label { color: #B85572 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(1) .kpi-item-label::before { background-color: #E2849E; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2)::before { color: rgba(212, 154, 114, 0.32); }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) .kpi-item-label { color: #946B4E !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(2) .kpi-item-label::before { background-color: #DBA27B; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3)::before { color: rgba(166, 134, 224, 0.29); }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) .kpi-item-label { color: #765CB0 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(3) .kpi-item-label::before { background-color: #AE90E4; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4)::before { color: rgba(120, 174, 220, 0.31); }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) .kpi-item-label { color: #487DA8 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(4) .kpi-item-label::before { background-color: #80B3E0; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5)::before { color: rgba(222, 128, 156, 0.29); }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) .kpi-item-label { color: #B65772 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(5) .kpi-item-label::before { background-color: #E088A2; }
+
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6)::before { color: rgba(196, 148, 124, 0.31); }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) .kpi-item-label { color: #876956 !important; }
+html[data-design="4"]:not(.dark) #kpiSection > div:nth-child(6) .kpi-item-label::before { background-color: #CCA089; }
+
+/* Dark Mode: ネオン感を排したマットパステルカリグラフィ＆アクセントドット */
+html[data-design="4"].dark #kpiSection > div:nth-child(1)::before { color: rgba(238, 150, 174, 0.25); }
+html[data-design="4"].dark #kpiSection > div:nth-child(1) .kpi-item-label { color: #F2A6BA !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(1) .kpi-item-label::before { background-color: #E58FA6; }
+
+html[data-design="4"].dark #kpiSection > div:nth-child(2)::before { color: rgba(226, 180, 148, 0.25); }
+html[data-design="4"].dark #kpiSection > div:nth-child(2) .kpi-item-label { color: #E4CCB9 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(2) .kpi-item-label::before { background-color: #DEB292; }
+
+html[data-design="4"].dark #kpiSection > div:nth-child(3)::before { color: rgba(192, 166, 238, 0.25); }
+html[data-design="4"].dark #kpiSection > div:nth-child(3) .kpi-item-label { color: #CFC0F2 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(3) .kpi-item-label::before { background-color: #BEA8E6; }
+
+html[data-design="4"].dark #kpiSection > div:nth-child(4)::before { color: rgba(148, 196, 236, 0.25); }
+html[data-design="4"].dark #kpiSection > div:nth-child(4) .kpi-item-label { color: #A9D3F5 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(4) .kpi-item-label::before { background-color: #94C2E8; }
+
+html[data-design="4"].dark #kpiSection > div:nth-child(5)::before { color: rgba(236, 154, 178, 0.25); }
+html[data-design="4"].dark #kpiSection > div:nth-child(5) .kpi-item-label { color: #F0ABC0 !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(5) .kpi-item-label::before { background-color: #E89BB1; }
+
+html[data-design="4"].dark #kpiSection > div:nth-child(6)::before { color: rgba(218, 180, 158, 0.25); }
+html[data-design="4"].dark #kpiSection > div:nth-child(6) .kpi-item-label { color: #DFC9BA !important; }
+html[data-design="4"].dark #kpiSection > div:nth-child(6) .kpi-item-label::before { background-color: #D6B09C; }
+
 html[data-design="4"] #kpiSection .kpi-item-unit {
   color: var(--d4-text-secondary) !important;
   font-family: var(--d4-body-font) !important;
@@ -308,10 +334,10 @@ html[data-design="4"] #kpiFullVideos,
 html[data-design="4"] #kpiShortVideos {
   color: var(--d4-text-primary) !important;
   font-family: var(--d4-display-font) !important;
-  font-size: 1.6rem !important;
+  font-size: 1.78rem !important;
   font-weight: 800 !important;
   letter-spacing: -0.025em !important;
-  line-height: 1.15 !important;
+  line-height: 1.16 !important;
 }
 
 /* 4. メインタブナビゲーション：フラット単色ピルドック（アクティブタブも単色くすみピンク） */
@@ -1768,8 +1794,8 @@ html[data-design="4"] #archiveYearlySummaryTableWrap :is(.text-amber-600, .text-
 
 /* 15. デザイン4：トレンド内訳・比較デュエル等の横棒および比較年ドットもミルキーパステル調へ統一 (v299) */
 html[data-design="4"] .ui-rank-fill:not([data-rank-bar]) {
-  opacity: 0.68 !important;
+  opacity: 0.82 !important;
 }
 html[data-design="4"] .ov-year-pill > span:first-child {
-  opacity: 0.72;
+  opacity: 0.85;
 }
