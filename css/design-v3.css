@@ -1557,3 +1557,10 @@ html[data-design="3"] .v295-opt-mgr-panel {
   background-color: var(--d3-bg-track) !important;
   border-color: var(--d3-border) !important;
 }
+
+html[data-design="3"] #detailModalBody :is(button[data-dur-jump-pill], button.modal-unified-jump-pill) {
+  border-radius: 9999px !important;
+}
+html[data-design="3"] .arc-best-mark {
+  color: var(--d3-accent-main) !important;
+}

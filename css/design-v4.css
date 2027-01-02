@@ -1755,3 +1755,13 @@ html[data-design="4"] .v295-opt-hdr-btn.is-active-add {
   border-color: var(--d4-pink) !important;
   color: var(--d4-accent-ink) !important;
 }
+
+html[data-design="4"] #detailModalBody :is(button[data-dur-jump-pill], button.modal-unified-jump-pill) {
+  border-radius: 9999px !important;
+}
+html[data-design="4"] .arc-best-mark {
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #archiveYearlySummaryTableWrap :is(.text-amber-600, .text-amber-700, .text-purple-700) {
+  color: var(--d4-accent-ink) !important;
+}

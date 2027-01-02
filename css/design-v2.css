@@ -1944,3 +1944,13 @@ html[data-design="2"] .v295-opt-restore-chip:hover {
   background-color: var(--d2-bg-muted) !important;
   color: var(--d2-text-primary) !important;
 }
+
+html[data-design="2"] #detailModalBody :is(button[data-dur-jump-pill], button.modal-unified-jump-pill) {
+  border-radius: 9999px !important;
+}
+html[data-design="2"] .arc-best-mark {
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #archiveYearlySummaryTableWrap :is(.text-amber-600, .text-amber-700, .text-purple-700, .text-rose-600) {
+  color: var(--d2-text-primary) !important;
+}
