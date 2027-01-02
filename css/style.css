@@ -313,14 +313,16 @@ html.dark select option {
 .cal-table th.cal-sticky-month {
   position: sticky; top: 0; z-index: 20;
   background-color: #faf5ff; color: #4c1d95;
-  border-bottom: 2px solid #e9d5ff;
+  border-bottom: 2px solid #b4a9d8 !important;
+  border-right: 1px solid #c6c0da !important;
   width: 156px;
 }
 .cal-table th.cal-sticky-day {
   position: sticky; left: 0; z-index: 20;
   background-color: #f7f5ff; color: #475569;
-  border-left: 1px solid #e6defc;
-  border-right: 2px solid #ddd6fe;
+  border-left: 1px solid #c6c0da;
+  border-right: 2px solid #b4a9d8 !important;
+  border-bottom: 1px solid #c6c0da !important;
   width: 38px;
 }
 .cal-table tr.cal-milestone-row th.cal-sticky-day {
@@ -330,13 +332,15 @@ html.dark select option {
 .cal-table th.cal-sticky-corner {
   position: sticky; top: 0; left: 0; z-index: 30;
   background-color: #f3e8ff; color: #581c87;
-  border-right: 2px solid #e9d5ff;
-  border-bottom: 2px solid #e9d5ff;
+  border-right: 2px solid #b4a9d8 !important;
+  border-bottom: 2px solid #b4a9d8 !important;
   width: 38px;
 }
 .cal-table td {
   vertical-align: top;
   width: 156px;
+  border-bottom: 1px solid #c6c0da !important;
+  border-right: 1px solid #c6c0da !important;
   overflow: hidden;
   transition: background-color 0.12s ease;
 }
@@ -346,7 +350,7 @@ html.dark select option {
 }
 .cal-table tr.cal-milestone-row td,
 .cal-table tr.cal-milestone-row th {
-  border-bottom: 1px solid #d8b4fe;
+  border-bottom: 1.5px solid #9f90cc !important;
 }
 .cal-hatch {
   background-image: none !important;
@@ -386,12 +390,14 @@ html.dark select option {
 
 html.dark .cal-table th.cal-sticky-month {
   background-color: #151424; color: #cbd5e1;
-  border-bottom-color: #27253a;
+  border-bottom-color: #55487d !important;
+  border-right-color: #463c6b !important;
 }
 html.dark .cal-table th.cal-sticky-day {
   background-color: #201937; color: #cbd5e1;
-  border-left-color: #2d254c;
-  border-right-color: #3b2d63;
+  border-left-color: #463c6b;
+  border-right-color: #55487d !important;
+  border-bottom-color: #463c6b !important;
 }
 html.dark .cal-table tr.cal-milestone-row th.cal-sticky-day {
   background-color: #281f45;
@@ -399,8 +405,12 @@ html.dark .cal-table tr.cal-milestone-row th.cal-sticky-day {
 }
 html.dark .cal-table th.cal-sticky-corner {
   background-color: #18172a; color: #e2e8f0;
-  border-right-color: #27253a;
-  border-bottom-color: #27253a;
+  border-right-color: #55487d !important;
+  border-bottom-color: #55487d !important;
+}
+html.dark .cal-table td {
+  border-bottom-color: #463c6b !important;
+  border-right-color: #463c6b !important;
 }
 html.dark .cal-table td.cal-cell-valid:hover,
 html.dark .cal-month-cell:hover {
@@ -408,7 +418,7 @@ html.dark .cal-month-cell:hover {
 }
 html.dark .cal-table tr.cal-milestone-row td,
 html.dark .cal-table tr.cal-milestone-row th {
-  border-bottom-color: #3b2d63;
+  border-bottom-color: #635394 !important;
 }
 html.dark .cal-hatch {
   background-color: #11101c !important;
@@ -540,32 +550,34 @@ html.dark .cal-thumb-box {
   z-index: 20;
   background-color: #faf5ff;
   color: #4c1d95;
-  border-bottom: 2px solid #e9d5ff;
+  border-bottom: 2px solid #b4a9d8 !important;
+  border-right: 1px solid #c6c0da !important;
 }
 .cal-month-table td {
-  border-bottom: 1px solid #f1f5f9;
-  border-right: 1px solid #f1f5f9;
+  border-bottom: 1px solid #c6c0da !important;
+  border-right: 1px solid #c6c0da !important;
   overflow: hidden;
 }
 .cal-month-table td:first-child {
-  border-left: 1px solid #efeaf9;
+  border-left: 1px solid #c6c0da;
 }
 .cal-month-table td:last-child {
-  border-right: 1px solid #efeaf9;
+  border-right: 1px solid #c6c0da;
 }
 html.dark .cal-month-table td:first-child,
 html.dark .cal-month-table td:last-child {
-  border-left-color: #2a2342;
-  border-right-color: #2a2342;
+  border-left-color: #463c6b;
+  border-right-color: #463c6b;
 }
 html.dark .cal-month-table th.cal-sticky-dow {
   background-color: #151424;
   color: #cbd5e1;
-  border-bottom-color: #27253a;
+  border-bottom-color: #55487d !important;
+  border-right-color: #463c6b !important;
 }
 html.dark .cal-month-table td {
-  border-bottom-color: #2a2342;
-  border-right-color: #2a2342;
+  border-bottom-color: #463c6b !important;
+  border-right-color: #463c6b !important;
 }
 
 /* カレンダー内：回数除外項目の斜線入りスタイル */
@@ -1434,8 +1446,8 @@ html:not(.dark) .seg-wrap-sm {
 }
 html:not(.dark) .cal-month-table td {
   background-color: #ffffff;
-  border-bottom-color: #efeaf9;
-  border-right-color: #efeaf9;
+  border-bottom-color: #c6c0da !important;
+  border-right-color: #c6c0da !important;
 }
 html:not(.dark) .cal-table td.cal-cell-valid {
   background-color: #ffffff;
