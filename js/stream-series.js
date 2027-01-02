@@ -5802,9 +5802,9 @@ function clearAllSetlistTypeOptions() {
               return { adjX: px, adjY, isOutsideTip: true, interiorInk: '', slotKey };
             }
 
-            // 棒の内部に描画される数値ラベル：デザイン1はLight/Darkどちらも常に白文字（#ffffff）、デザイン2〜4は背後セグメント輝度に応じて自動切替 (v314)
+            // 棒の内部に描画される数値ラベル：デザイン1・デザイン4はLight/Darkどちらも常に白文字（#ffffff）、デザイン2・3は背後セグメント輝度に応じて自動切替 (v317)
             const hitBg = findInteriorBarColorAt(px, glyphMidY);
-            if (dmNow === '1') {
+            if (dmNow === '1' || dmNow === '4') {
               const isInsideBarCol = Boolean(hitBg) || (glyphMidY > bestCol.topY + 1.5 && glyphMidY <= bestCol.botY + 2);
               return { adjX: px, adjY: py, isOutsideTip: false, interiorInk: isInsideBarCol ? '#ffffff' : '', slotKey: '' };
             }
@@ -5868,7 +5868,7 @@ function clearAllSetlistTypeOptions() {
           }
 
           const hitBgH = findInteriorBarColorAt(glyphMidX, glyphMidY);
-          if (dmNow === '1') {
+          if (dmNow === '1' || dmNow === '4') {
             const isInsideBarRow = Boolean(hitBgH) || (glyphMidX < bestRow.rightX - 1.5 && glyphMidX >= bestRow.leftX - 2);
             return { adjX: px, adjY: py, isOutsideTip: false, interiorInk: isInsideBarRow ? '#ffffff' : '', slotKey: '' };
           }

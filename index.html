@@ -33,9 +33,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-build-version" content="20270102213133" />
+  <meta name="app-build-version" content="20270102213825" />
   <script>
-    window.__APP_BUILD_VERSION__ = '20270102213133';
+    window.__APP_BUILD_VERSION__ = '20270102213825';
     (function () {
       try {
         if (location.search && location.search.indexOf('_v=') !== -1 && window.history && history.replaceState) {
@@ -137,11 +137,11 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Allura&family=DM+Sans:opsz,wght@9..40,400..700&family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Parisienne&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=20270102213133" />
-  <link rel="stylesheet" href="./css/design-v2.css?v=20270102213133" />
-  <link rel="stylesheet" href="./css/design-v3.css?v=20270102213133" />
-  <link rel="stylesheet" href="./css/design-v4.css?v=20270102213133" />
+  <link href="https://fonts.googleapis.com/css2?family=Allura&family=Cormorant+Infant:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400..700&family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Parisienne&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css?v=20270102213825" />
+  <link rel="stylesheet" href="./css/design-v2.css?v=20270102213825" />
+  <link rel="stylesheet" href="./css/design-v3.css?v=20270102213825" />
+  <link rel="stylesheet" href="./css/design-v4.css?v=20270102213825" />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm" />
   <script type="module">
     (async function () {
@@ -251,7 +251,7 @@
 
     <!-- 上部ハイライト（デザイン1の6色下線は維持しつつ、ラベルと単位の太字を抑えて数値を際立たせる） -->
     <section id="kpiSection" class="pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-4 pb-1">
-      <div class="pb-2.5 border-b-2 border-purple-500">
+      <div class="pb-2.5 border-b-2 border-purple-500" data-d3-en="STREAMS">
         <div class="kpi-item-label text-[11px] font-semibold text-purple-600">配信回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiStreams" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
@@ -261,7 +261,7 @@
         <div id="kpiStreamsSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0回</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-indigo-500">
+      <div class="pb-2.5 border-b-2 border-indigo-500" data-d3-en="HOURS">
         <div class="kpi-item-label text-[11px] font-semibold text-indigo-600">総配信時間</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiHours" class="text-xl sm:text-2xl font-bold text-slate-900">0.0</span>
@@ -271,7 +271,7 @@
         <div id="kpiHoursSub" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">月平均 0.0h</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-amber-500">
+      <div class="pb-2.5 border-b-2 border-amber-500" data-d3-en="SINGING">
         <div class="kpi-item-label text-[11px] font-semibold text-amber-600">歌枠回数</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiSinging" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
@@ -281,7 +281,7 @@
         <div id="kpiSingingSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0回</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-rose-500">
+      <div class="pb-2.5 border-b-2 border-rose-500" data-d3-en="EVENTS">
         <div class="kpi-item-label text-[11px] font-semibold text-rose-600">イベント</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiEvents" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
@@ -291,7 +291,7 @@
         <div id="kpiEventsBreakdown" class="text-[10px] text-slate-400 mt-0.5 truncate" title="">内訳：-</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-violet-500">
+      <div class="pb-2.5 border-b-2 border-violet-500" data-d3-en="FULL VIDEOS">
         <div class="kpi-item-label text-[11px] font-semibold text-violet-600">Full動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiFullVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
@@ -301,7 +301,7 @@
         <div id="kpiFullSub" class="text-[10px] text-slate-400 mt-0.5 truncate">月平均 0.0本</div>
       </div>
 
-      <div class="pb-2.5 border-b-2 border-blue-500">
+      <div class="pb-2.5 border-b-2 border-blue-500" data-d3-en="SHORTS">
         <div class="kpi-item-label text-[11px] font-semibold text-blue-600">Short動画</div>
         <div class="mt-0.5 flex items-baseline gap-1">
           <span id="kpiShortVideos" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
@@ -2391,36 +2391,36 @@
   <!-- トースト通知 -->
   <div id="toastEl" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
 
-  <script src="./js/config.js?v=20270102213133"></script>
-  <script src="./js/charts.js?v=20270102213133"></script>
-  <script src="./js/sample-data.js?v=20270102213133"></script>
-  <script src="./js/store.js?v=20270102213133"></script>
-  <script src="./js/parser.js?v=20270102213133"></script>
-  <script src="./js/core.js?v=20270102213133"></script>
-  <script src="./js/tabs/overview.js?v=20270102213133"></script>
-  <script src="./js/tabs/event.js?v=20270102213133"></script>
-  <script src="./js/tabs/music.js?v=20270102213133"></script>
-  <script src="./js/tabs/streaming.js?v=20270102213133"></script>
-  <script src="./js/tabs/singing.js?v=20270102213133"></script>
-  <script src="./js/tabs/release.js?v=20270102213133"></script>
-  <script src="./js/tabs/youtube.js?v=20270102213133"></script>
-  <script src="./js/tabs/archive.js?v=20270102213133"></script>
-  <script src="./js/modals.js?v=20270102213133"></script>
-  <script src="./js/tabs/calendar.js?v=20270102213133"></script>
-  <script src="./js/tabs/explorer.js?v=20270102213133"></script>
-  <script src="./js/wrapped.js?v=20270102213133"></script>
-  <script src="./js/wrapped-workload.js?v=20270102213133"></script>
-  <script src="./js/cal-export.js?v=20270102213133"></script>
-  <script src="./js/cal-export-highlight.js?v=20270102213133"></script>
-  <script src="./js/wrapped-annual-sheets.js?v=20270102213133"></script>
-  <script src="./js/main.js?v=20270102213133"></script>
-  <script src="./js/stream-series.js?v=20270102213133"></script>
-  <script src="./js/quick-search.js?v=20270102213133"></script>
-  <script src="./js/archive-insights.js?v=20270102213133"></script>
-  <script src="./js/variant-fixer.js?v=20270102213133"></script>
-  <script src="./js/create-entry.js?v=20270102213133"></script>
-  <script src="./js/url-autofill.js?v=20270102213133"></script>
-  <script src="./js/router.js?v=20270102213133"></script>
+  <script src="./js/config.js?v=20270102213825"></script>
+  <script src="./js/charts.js?v=20270102213825"></script>
+  <script src="./js/sample-data.js?v=20270102213825"></script>
+  <script src="./js/store.js?v=20270102213825"></script>
+  <script src="./js/parser.js?v=20270102213825"></script>
+  <script src="./js/core.js?v=20270102213825"></script>
+  <script src="./js/tabs/overview.js?v=20270102213825"></script>
+  <script src="./js/tabs/event.js?v=20270102213825"></script>
+  <script src="./js/tabs/music.js?v=20270102213825"></script>
+  <script src="./js/tabs/streaming.js?v=20270102213825"></script>
+  <script src="./js/tabs/singing.js?v=20270102213825"></script>
+  <script src="./js/tabs/release.js?v=20270102213825"></script>
+  <script src="./js/tabs/youtube.js?v=20270102213825"></script>
+  <script src="./js/tabs/archive.js?v=20270102213825"></script>
+  <script src="./js/modals.js?v=20270102213825"></script>
+  <script src="./js/tabs/calendar.js?v=20270102213825"></script>
+  <script src="./js/tabs/explorer.js?v=20270102213825"></script>
+  <script src="./js/wrapped.js?v=20270102213825"></script>
+  <script src="./js/wrapped-workload.js?v=20270102213825"></script>
+  <script src="./js/cal-export.js?v=20270102213825"></script>
+  <script src="./js/cal-export-highlight.js?v=20270102213825"></script>
+  <script src="./js/wrapped-annual-sheets.js?v=20270102213825"></script>
+  <script src="./js/main.js?v=20270102213825"></script>
+  <script src="./js/stream-series.js?v=20270102213825"></script>
+  <script src="./js/quick-search.js?v=20270102213825"></script>
+  <script src="./js/archive-insights.js?v=20270102213825"></script>
+  <script src="./js/variant-fixer.js?v=20270102213825"></script>
+  <script src="./js/create-entry.js?v=20270102213825"></script>
+  <script src="./js/url-autofill.js?v=20270102213825"></script>
+  <script src="./js/router.js?v=20270102213825"></script>
   <script>
     (function () {
       try {
