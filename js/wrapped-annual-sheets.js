@@ -14292,7 +14292,7 @@
         : (mode === '2'
             ? '"Plus Jakarta Sans", "DM Sans", "Inter", "Noto Sans JP", sans-serif'
             : (mode === '3'
-                ? '"Montserrat", "Space Grotesk", "Zen Kaku Gothic New", "Noto Sans JP", sans-serif'
+                ? '"Space Grotesk", "DM Sans", "Plus Jakarta Sans", "Noto Sans JP", "Zen Kaku Gothic New", sans-serif'
                 : '"Inter", "Noto Sans JP", sans-serif'));
       const tickCol = mode === '4'
         ? (dk ? '#d9c8d2' : '#7d6873')

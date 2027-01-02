@@ -4166,7 +4166,7 @@ function clearAllSetlistTypeOptions() {
           timeFg: '#9AA5C4',
           thumbBadgeBg: 'rgba(20, 24, 44, 0.82)',
           thumbBadgeBorder: 'rgba(204, 214, 238, 0.68)',
-          thumbBadgeFg: '#F2F6FC'
+          thumbBadgeFg: '#FFFFFF'
         };
       }
       return {
@@ -4192,7 +4192,7 @@ function clearAllSetlistTypeOptions() {
     const tb = Math.round(30 * 0.66 + bDk * 0.34);
     const thumbBadgeBg = `rgba(${tr}, ${tg}, ${tb}, 0.82)`;
     const thumbBadgeBorder = `rgba(${bdrR}, ${bdrG}, ${bdrB}, 0.74)`;
-    const thumbBadgeFg = rgbToHexStr(fgThR, fgThG, fgThB);
+    const thumbBadgeFg = '#FFFFFF';
 
     if (dark) {
       const [tmR, tmG, tmB] = hslToRgb(h, Math.min(0.45, s * 0.60), 0.74);
@@ -4261,6 +4261,7 @@ function clearAllSetlistTypeOptions() {
     chip.querySelectorAll('.d3-thumb-top-row').forEach(el => el.classList.remove('d3-thumb-top-row'));
     chip.querySelectorAll('.d3-thumb-inner-col').forEach(el => el.classList.remove('d3-thumb-inner-col'));
     chip.querySelectorAll('.d3-thumb-time-chip').forEach(el => el.classList.remove('d3-thumb-time-chip'));
+    chip.querySelectorAll('.d3-cal-time-meta').forEach(el => el.classList.remove('d3-cal-time-meta'));
   }
 
   function syncDesign4CalendarFilterPills(dMode, dark) {
@@ -4462,25 +4463,17 @@ function clearAllSetlistTypeOptions() {
               }
             }
 
-            chip.querySelectorAll('span, div').forEach(node => {
+            chip.querySelectorAll('span, div, p, strong').forEach(node => {
               if (!node || node === badgeEl || node.closest('.cal-thumb-box')) return;
               const tx = String(node.textContent || '').trim();
               const isLeaf = !node.children || node.children.length === 0;
               const isTimeMeta = isLeaf && /^\d{1,2}:\d{2}$/.test(tx);
-              const isTitleNode = node.classList.contains('cal-title-ellipsis');
-              const isCollabSub = node.classList.contains('cal-collab-sub');
-              const isSetlistSub = node.classList.contains('cal-setlist-sub');
-
+              saveElemOrigInlineProps(node, ['color']);
+              node.setAttribute('data-d2-cal-ink', '1');
               if (isTimeMeta) {
-                saveElemOrigInlineProps(node, ['color']);
-                node.setAttribute('data-d2-cal-ink', '1');
                 node.classList.add('d3-thumb-time-chip');
-                node.style.color = '#F8FAFC';
-              } else if (isTitleNode || isCollabSub || isSetlistSub || (node.style && node.style.color)) {
-                saveElemOrigInlineProps(node, ['color']);
-                node.setAttribute('data-d2-cal-ink', '1');
-                node.style.color = isSetlistSub ? '#FFD8EE' : (isCollabSub ? '#C8EEFF' : '#FFFFFF');
               }
+              node.style.color = '#FFFFFF';
             });
           } else {
             // サムネなし通常チップ ＆ コンパクト／年間チップ
@@ -4510,6 +4503,7 @@ function clearAllSetlistTypeOptions() {
               if (isTimeMeta) {
                 saveElemOrigInlineProps(node, ['color']);
                 node.setAttribute('data-d2-cal-ink', '1');
+                node.classList.add('d3-cal-time-meta');
                 node.style.color = d3Spec.timeFg;
               } else if (!isCollabSub && !isSetlistSub && ((node.style && node.style.color) || node.classList.contains('cal-title-ellipsis') || node.classList.contains('truncate'))) {
                 saveElemOrigInlineProps(node, ['color']);
