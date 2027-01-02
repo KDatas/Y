@@ -2506,6 +2506,8 @@ function clearAllSetlistTypeOptions() {
 // - スタイル推移・スタイル比較から不要な「曜日別」を廃止
 // =========================================================================
 (function unifyDistinctEventAndStreamColorsAndCrispBars() {
+  // IIFE初期化先頭で宣言し、data-design="4" 起動時の syncFixedStreamCatGlobalMap() → tuneHexForDesign4Pastel() 呼び出しでの TDZ ReferenceError を完全防止 (v336)
+  var _d4TunedOutputSet = new Set();
   // 全タブ・全Resultシート共通の色相＆明度トーン体系（イベント・ライブ・歌枠・Full・Short・配信を同一色相・ソフトパステル明度で統一）
   const DISTINCT_EVENT_TYPE_COLORS_LIGHT = {
     'ライブ': '#e27b90',
@@ -3525,10 +3527,9 @@ function clearAllSetlistTypeOptions() {
   }
   window.__tuneHexForDesign3Velvet = tuneHexForDesign3Velvet;
 
-  // デザイン4専用：ライトモードはミルキーパステル、ナイトモードは暗色カード(#221B26)上で白浮きしないよう色素量（彩度）を足して明度を引き締めたリッチパステルへ統一＋多重適用による白飛びを完全防止 (v334)
-  const _d4TunedOutputSet = new Set();
-
+  // デザイン4専用：ライトモードはミルキーパステル、ナイトモードは暗色カード(#221B26)上で白浮きしないよう色素量（彩度）を足して明度を引き締めたリッチパステルへ統一＋多重適用による白飛びを完全防止 (v336)
   function tuneHexForDesign4Pastel(hexStr, isDark, isLine = false) {
+    if (!_d4TunedOutputSet) _d4TunedOutputSet = new Set();
     const sRaw = String(hexStr || '').trim();
     if (!sRaw) return isDark ? '#e07a9a' : '#e48da4';
     const low = sRaw.toLowerCase();
@@ -6949,6 +6950,10 @@ function clearAllSetlistTypeOptions() {
       if (typeof pluginObj[hookName] !== 'function') return;
       const origHook = pluginObj[hookName];
       pluginObj[hookName] = function (chart) {
+        if (chart && chart.__v335BarClipActive && chart.ctx) {
+          try { chart.ctx.restore(); } catch (e) {}
+          chart.__v335BarClipActive = false;
+        }
         if (!chart || !chart.ctx || !chart.data || !Array.isArray(chart.data.datasets)) {
           return origHook.apply(this, arguments);
         }
@@ -7425,7 +7430,7 @@ function clearAllSetlistTypeOptions() {
               }
             }
             if (!config.plugins.some(p => p && p.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id)) {
-              config.plugins.push(CRISP_BAR_PIXEL_SNAP_PLUGIN);
+              config.plugins.unshift(CRISP_BAR_PIXEL_SNAP_PLUGIN);
             }
           }
 
@@ -11109,6 +11114,8 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
+  var _relocatingModalLinks = false;
+
   window.__refreshGroupedModalJumpBadges = function () {
     const modalEl = document.getElementById('detailModal');
     const bodyEl = document.getElementById('detailModalBody');
@@ -11215,7 +11222,6 @@ function clearAllSetlistTypeOptions() {
     }
   }
 
-  let _relocatingModalLinks = false;
   function relocateDetailModalLinksToBottomRight() {
     if (_relocatingModalLinks) return;
     const bodyEl = document.getElementById('detailModalBody');
