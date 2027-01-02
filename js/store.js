@@ -4,6 +4,7 @@
 const STORAGE_KEY = 'yukimi_activity_report_state_v2';
 const UNEXPORTED_EDITS_KEY = 'yukimi_has_unexported_edits_v1';
 const LOCAL_SYNCED_DATA_HASH_KEY = 'yukimi_local_synced_data_hash_v1';
+const CUSTOM_FIELD_OPTIONS_KEY = 'yukimi_custom_field_options_v1';
 const sampleDefault = buildSampleData();
 
 let appData = {
@@ -22,7 +23,8 @@ let appData = {
   streamSeriesMeta: {},
   streamGroupMeta: {},
   monthlyHighlights: {},
-  ignoredVariants: { song: [], collab: [], credit: [] }
+  ignoredVariants: { song: [], collab: [], credit: [] },
+  customFieldOptions: {}
 };
 
 function resolveCurrentCalendarDefaultYear() {
@@ -203,6 +205,52 @@ function setHasUnexportedLocalEdits(flag) {
   } catch (e) {}
 }
 
+function normalizeCustomFieldOptionsMap(rawMap) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return out;
+  Object.entries(rawMap).forEach(([scopeKey, val]) => {
+    const sk = String(scopeKey || '').trim();
+    if (!sk || !val || typeof val !== 'object') return;
+    const added = Array.from(new Set((Array.isArray(val.added) ? val.added : []).map(x => String(x || '').trim()).filter(Boolean)));
+    const removed = Array.from(new Set((Array.isArray(val.removed) ? val.removed : []).map(x => String(x || '').trim()).filter(Boolean)))
+      .filter(x => !added.includes(x));
+    if (added.length > 0 || removed.length > 0) {
+      out[sk] = { added, removed };
+    }
+  });
+  return out;
+}
+
+function syncCustomFieldOptionsWithLocalStorage(targetData, preferLocalOverlay = true) {
+  if (!targetData || typeof targetData !== 'object') return;
+  const fromData = normalizeCustomFieldOptionsMap(targetData.customFieldOptions);
+  let fromLs = {};
+  try {
+    const rawLs = localStorage.getItem(CUSTOM_FIELD_OPTIONS_KEY);
+    if (rawLs) fromLs = normalizeCustomFieldOptionsMap(JSON.parse(rawLs));
+  } catch (e) {}
+
+  const merged = { ...fromData };
+  if (preferLocalOverlay) {
+    Object.entries(fromLs).forEach(([sk, cfg]) => {
+      if (!merged[sk]) {
+        merged[sk] = { added: cfg.added.slice(), removed: cfg.removed.slice() };
+      } else {
+        const addSet = new Set([...(merged[sk].added || []), ...(cfg.added || [])]);
+        const remSet = new Set([...(merged[sk].removed || []), ...(cfg.removed || [])]);
+        addSet.forEach(v => remSet.delete(v));
+        merged[sk] = { added: Array.from(addSet), removed: Array.from(remSet) };
+      }
+    });
+  }
+  targetData.customFieldOptions = normalizeCustomFieldOptionsMap(merged);
+  try {
+    if (Object.keys(targetData.customFieldOptions).length > 0) {
+      localStorage.setItem(CUSTOM_FIELD_OPTIONS_KEY, JSON.stringify(targetData.customFieldOptions));
+    }
+  } catch (e) {}
+}
+
 function computeLoadedDataSignature(dataObj) {
   if (!dataObj || typeof dataObj !== 'object') return '';
   const cols = ['streams', 'fullVideos', 'shortVideos', 'setlist', 'events', 'releases', 'records', 'notices', 'youtubeVideos'];
@@ -264,6 +312,19 @@ function computeLoadedDataSignature(dataObj) {
     });
     ssmSig = `${keys.length}_${h.toString(36)}`;
   }
+  let cfoSig = '0';
+  if (dataObj.customFieldOptions && typeof dataObj.customFieldOptions === 'object') {
+    const cKeys = Object.keys(dataObj.customFieldOptions).sort();
+    let ch = cKeys.length;
+    cKeys.forEach(k => {
+      const m = dataObj.customFieldOptions[k] || {};
+      const aStr = Array.isArray(m.added) ? m.added.join(',') : '';
+      const rStr = Array.isArray(m.removed) ? m.removed.join(',') : '';
+      const s = `${k}+${aStr}-${rStr}`;
+      for (let i = 0; i < s.length; i++) ch = (ch * 31 + s.charCodeAt(i)) >>> 0;
+    });
+    cfoSig = `${cKeys.length}_${ch.toString(36)}`;
+  }
   let sgmSig = '0';
   if (dataObj.streamGroupMeta && typeof dataObj.streamGroupMeta === 'object') {
     const gKeys = Object.keys(dataObj.streamGroupMeta).sort();
@@ -286,7 +347,7 @@ function computeLoadedDataSignature(dataObj) {
     if (s.groupExcluded) grpManualCnt += 17;
     if (Array.isArray(s.groups) && s.groups.length) grpManualCnt += s.groups.length;
   });
-  return `${parts.join('|')}|sm:${smSig}|ssm:${ssmSig}:${serExclCnt}:${serManualCnt}|sgm:${sgmSig}:${grpManualCnt}`;
+  return `${parts.join('|')}|sm:${smSig}|ssm:${ssmSig}:${serExclCnt}:${serManualCnt}|sgm:${sgmSig}:${grpManualCnt}|cfo:${cfoSig}`;
 }
 
 function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
@@ -421,6 +482,10 @@ function mergeStreamAndRecordUrlsFromHosted(targetData, hostedData) {
 
 function saveStateToLocal(isUserEdit = false) {
   try {
+    if (appData && appData.customFieldOptions && typeof appData.customFieldOptions === 'object') {
+      appData.customFieldOptions = normalizeCustomFieldOptionsMap(appData.customFieldOptions);
+      localStorage.setItem(CUSTOM_FIELD_OPTIONS_KEY, JSON.stringify(appData.customFieldOptions));
+    }
     if (appData.isSample) return;
     if (isUserEdit) {
       setHasUnexportedLocalEdits(true);
@@ -469,8 +534,10 @@ function loadStateFromLocal() {
         streamSeriesMeta: parsed.streamSeriesMeta || {},
         streamGroupMeta: parsed.streamGroupMeta || {},
         monthlyHighlights: parsed.monthlyHighlights || {},
-        ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
+        ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] },
+        customFieldOptions: normalizeCustomFieldOptionsMap(parsed.customFieldOptions)
       };
+      syncCustomFieldOptionsWithLocalStorage(appData, true);
       sanitizeLoadedDataCollections(appData);
       const filledXTimes = backfillMissingXVideoPostTimes(appData);
       const hadTransient = clearTransientSanitizeFlags(appData);
@@ -767,8 +834,10 @@ async function loadHostedDefaultData(forceOverwrite = false) {
       streamSeriesMeta: parsed.streamSeriesMeta || {},
       streamGroupMeta: parsed.streamGroupMeta || {},
       monthlyHighlights: parsed.monthlyHighlights || {},
-      ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] }
+      ignoredVariants: parsed.ignoredVariants || { song: [], collab: [], credit: [] },
+      customFieldOptions: normalizeCustomFieldOptionsMap(parsed.customFieldOptions)
     };
+    syncCustomFieldOptionsWithLocalStorage(appData, isLocalEnvironment() || hasUnexportedLocalEdits());
     sanitizeLoadedDataCollections(appData);
     backfillMissingXVideoPostTimes(appData);
     clearTransientSanitizeFlags(appData);
@@ -1809,6 +1878,7 @@ async function saveToProjectFolder() {
         }
       } catch (e) {}
     }
+    syncCustomFieldOptionsWithLocalStorage(appData, true);
     const plan = buildSeparatedExportPlan(appData);
 
     // 1. 埋め込み画像を images/thumbs/{year}/ へ直接書き出し

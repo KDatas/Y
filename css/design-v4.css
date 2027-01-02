@@ -1738,3 +1738,20 @@ html[data-design="4"] :is(main, #detailModal, #quickSearchModal, #editModal) but
 html[data-design="4"] :is(main, #detailModal, #quickSearchModal, #editModal) button:has(> img):not(.cal-item-chip-thumb) {
   border-radius: 10px !important;
 }
+
+html[data-design="4"] .v295-opt-mgr-panel {
+  border-radius: 14px !important;
+  background-color: var(--d4-bg-subtle) !important;
+  border: 1.5px solid var(--d4-border) !important;
+}
+html[data-design="4"] .v295-opt-hdr-btn:not(.is-active-del) {
+  background-color: var(--d4-bg-subtle) !important;
+  border-color: var(--d4-border) !important;
+  color: var(--d4-text-secondary) !important;
+}
+html[data-design="4"] .v295-opt-hdr-btn:not(.is-active-del):hover,
+html[data-design="4"] .v295-opt-hdr-btn.is-active-add {
+  background-color: var(--d4-pink-soft) !important;
+  border-color: var(--d4-pink) !important;
+  color: var(--d4-accent-ink) !important;
+}

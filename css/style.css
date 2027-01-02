@@ -5144,3 +5144,135 @@ html[data-design="1"] :is(button, a, [tabindex]):focus-visible {
 html[data-design="1"].dark :is(button, a, [tabindex]):focus-visible {
   outline-color: rgba(192, 132, 252, 0.55) !important;
 }
+
+/* =========================================================================
+   v295 新規登録・データ編集モーダル：全項目の種別・タグ・媒体ピル追加／削除UI ＆ 統一ジャンプピル
+   ========================================================================= */
+.v295-opt-label-row {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.v295-opt-hdr-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.v295-opt-hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #64748b;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 130ms var(--ui-ease-snappy), color 130ms var(--ui-ease-snappy), border-color 130ms var(--ui-ease-snappy);
+}
+.v295-opt-hdr-btn:hover {
+  color: #4c1d95;
+  background-color: #f5f3ff;
+  border-color: #c4b5fd;
+}
+.v295-opt-hdr-btn.is-active-add {
+  color: #5b21b6 !important;
+  background-color: #ede9fe !important;
+  border-color: #a78bfa !important;
+}
+.v295-opt-hdr-btn.is-active-del {
+  color: #be123c !important;
+  background-color: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+html.dark .v295-opt-hdr-btn {
+  color: #94a3b8;
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html.dark .v295-opt-hdr-btn:hover {
+  color: #f3e8ff;
+  background-color: rgba(168, 85, 247, 0.16);
+  border-color: rgba(192, 132, 252, 0.36);
+}
+html.dark .v295-opt-hdr-btn.is-active-add {
+  color: #f3e8ff !important;
+  background-color: rgba(139, 92, 246, 0.28) !important;
+  border-color: rgba(196, 181, 253, 0.50) !important;
+}
+html.dark .v295-opt-hdr-btn.is-active-del {
+  color: #fecdd3 !important;
+  background-color: rgba(225, 29, 72, 0.26) !important;
+  border-color: rgba(251, 113, 133, 0.52) !important;
+}
+
+#editModal button.v295-pill-del-target {
+  border-style: dashed !important;
+  border-color: #fb7185 !important;
+}
+#editModal button.v295-pill-del-target:hover {
+  background-color: #ffe4e6 !important;
+  border-color: #e11d48 !important;
+  color: #be123c !important;
+}
+html.dark #editModal button.v295-pill-del-target {
+  border-color: rgba(251, 113, 133, 0.65) !important;
+}
+html.dark #editModal button.v295-pill-del-target:hover {
+  background-color: rgba(225, 29, 72, 0.28) !important;
+  border-color: #fb7185 !important;
+  color: #ffe4e6 !important;
+}
+.v295-pill-del-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 3px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 800;
+  opacity: 0.88;
+}
+
+.v295-opt-mgr-panel {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+html.dark .v295-opt-mgr-panel {
+  background-color: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.11);
+}
+.v295-opt-sub-btn,
+.v295-opt-restore-chip {
+  color: #475569;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+.v295-opt-sub-btn:hover,
+.v295-opt-restore-chip:hover {
+  color: #4c1d95;
+  background-color: #f5f3ff;
+  border-color: #c4b5fd;
+}
+html.dark .v295-opt-sub-btn,
+html.dark .v295-opt-restore-chip {
+  color: #cbd5e1;
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+html.dark .v295-opt-sub-btn:hover,
+html.dark .v295-opt-restore-chip:hover {
+  color: #f3e8ff;
+  background-color: rgba(168, 85, 247, 0.22);
+  border-color: rgba(192, 132, 252, 0.42);
+}

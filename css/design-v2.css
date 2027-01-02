@@ -1753,7 +1753,7 @@ html[data-design="2"] #wrappedModalPanel button.bg-purple-700:hover {
 }
 html[data-design="2"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not(.modal-thumb-sharp):not(.modal-thumb-release-sq):not(.modal-thumb-fallback-box):not(.rel-jacket-box):not(#editThumbPreviewBox):not(.aspect-video):not([onclick*="openImageLightbox"]):not(:has(img)):not(.modal-cat-sec-hdr):not(.w-full) {
   border-radius: 9999px !important;
-  border-color: var(--d2-line-mid) !important;
+
 }
 html[data-design="2"] #detailModal .ev-setlist-btn,
 html[data-design="2"] #detailModal .collab-partner-tag,
@@ -1921,4 +1921,26 @@ html[data-design="2"] :is(main, #detailModal, #quickSearchModal, #editModal) but
 html[data-design="2"] :is(main, #detailModal, #quickSearchModal, #editModal) button:has(> img):not(.cal-item-chip-thumb) {
   border-radius: 6px !important;
   border-color: transparent !important;
+}
+
+html[data-design="2"] #detailModalBody button:not(.bg-purple-600):not(.bg-purple-700):not(.seg-btn-on):not(.seg-btn-off):not(.seg-sm-on):not(.seg-sm-off):not(.tc-vis-quick-cycle-btn):not(.arc-ins-name-btn):not([data-dur-jump-pill]):not(.modal-unified-jump-pill):not([style*="border-color"]) {
+  border-color: var(--d2-line-mid) !important;
+}
+html[data-design="2"] .v295-opt-mgr-panel {
+  border-radius: 12px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: var(--d2-line) !important;
+}
+html[data-design="2"] .v295-opt-hdr-btn:not(.is-active-del):not(.is-active-add),
+html[data-design="2"] .v295-opt-sub-btn,
+html[data-design="2"] .v295-opt-restore-chip {
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: var(--d2-line-mid) !important;
+  color: var(--d2-text-secondary) !important;
+}
+html[data-design="2"] .v295-opt-hdr-btn:not(.is-active-del):not(.is-active-add):hover,
+html[data-design="2"] .v295-opt-sub-btn:hover,
+html[data-design="2"] .v295-opt-restore-chip:hover {
+  background-color: var(--d2-bg-muted) !important;
+  color: var(--d2-text-primary) !important;
 }
