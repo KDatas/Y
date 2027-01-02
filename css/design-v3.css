@@ -1579,3 +1579,13 @@ html[data-design="3"] #importerCloseBtn:hover {
   border-color: var(--d3-border-strong) !important;
   color: var(--d3-text-primary) !important;
 }
+
+html[data-design="3"] #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100, button.bg-purple-50) {
+  background-color: var(--d3-bg-dock) !important;
+  border: 1px solid var(--d3-border-strong) !important;
+  color: var(--d3-accent-main) !important;
+}
+html[data-design="3"] #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100, button.bg-purple-50):hover {
+  background-color: var(--d3-bg-surface-strong) !important;
+  color: var(--d3-text-primary) !important;
+}

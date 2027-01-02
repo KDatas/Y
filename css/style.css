@@ -5150,10 +5150,11 @@ html[data-design="1"].dark :is(button, a, [tabindex]):focus-visible {
    ========================================================================= */
 .v295-opt-label-row {
   display: flex !important;
+  width: 100%;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: flex-start;
+  gap: 4px;
 }
 .v295-opt-hdr-actions {
   display: inline-flex;
@@ -5331,4 +5332,26 @@ html.dark #importerCloseBtn:hover {
   background-color: #281f45;
   border-color: #6d28d9;
   color: #f3e8ff;
+}
+
+/* v302 データ編集モーダル内「フォルダ保存」ボタン配色を紫トーンへ統一 */
+html[data-design="1"]:not(.dark) #editModal button[onclick*="saveToProjectFolder"] {
+  background-color: #f5f3ff !important;
+  border-color: #ddd6fe !important;
+  color: #5b21b6 !important;
+}
+html[data-design="1"]:not(.dark) #editModal button[onclick*="saveToProjectFolder"]:hover {
+  background-color: #ede9fe !important;
+  border-color: #c4b5fd !important;
+  color: #4c1d95 !important;
+}
+html[data-design="1"].dark #editModal button[onclick*="saveToProjectFolder"] {
+  background-color: #1f1936 !important;
+  border-color: #463973 !important;
+  color: #e9d5ff !important;
+}
+html[data-design="1"].dark #editModal button[onclick*="saveToProjectFolder"]:hover {
+  background-color: #2b224a !important;
+  border-color: #6d58a8 !important;
+  color: #ffffff !important;
 }

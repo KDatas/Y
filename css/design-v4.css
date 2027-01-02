@@ -232,16 +232,16 @@ html[data-design="4"] #kpiSection > div {
 /* 背面へ軽やかに敷く筆記体あしらい（Streams / Hours / Singing / Events / Movies / Shorts） */
 html[data-design="4"] #kpiSection > div::before {
   position: absolute;
-  left: 6px;
-  top: 21px;
+  left: 8px;
+  top: 32px;
   font-family: var(--d4-script-font) !important;
-  font-size: 2.42rem;
+  font-size: 2.38rem;
   font-weight: 400;
   font-style: normal;
   line-height: 1;
   letter-spacing: 0.01em;
   white-space: nowrap;
-  transform: rotate(-5deg);
+  transform: rotate(-3deg);
   transform-origin: left center;
   pointer-events: none;
   user-select: none;
@@ -1838,3 +1838,45 @@ html[data-design="4"] #importerCloseBtn:hover {
   border-color: var(--d4-pink) !important;
   color: #ffffff !important;
 }
+
+/* 17. デザイン4：データ編集「フォルダ保存」等のインディゴ背景解消 ＆ 月別推移6グラフ見出し♡・集計ピルのKPI色連動 (v302) */
+html[data-design="4"] :is(#detailModal, #editModal, #unusedThumbsModal, #wrappedModalPanel, #yearFilterMenu) :is(.bg-indigo-50, .bg-indigo-100, .bg-violet-50, .bg-violet-100, .bg-purple-50, .bg-purple-100) {
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
+  border-color: var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100, button.bg-indigo-600, button.bg-indigo-700) {
+  background-color: var(--d4-pink-soft) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+  box-shadow: none !important;
+}
+html[data-design="4"] #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100, button.bg-indigo-600, button.bg-indigo-700, button.bg-purple-50):hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
+}
+
+/* 月別推移（主要6指標グラフ）の見出し頭「♡」および右上集計ピルも上部6つのKPIカラーと1対1で対応 */
+html[data-design="4"] #ovSubPane-monthly > div:nth-child(1) > div:nth-child(1) h3::before { color: #E2849E !important; }
+html[data-design="4"] #ovSubPane-monthly > div:nth-child(1) > div:nth-child(2) h3::before { color: #DBA27B !important; }
+html[data-design="4"] #ovSubPane-monthly > div:nth-child(2) > div:nth-child(1) h3::before { color: #AE90E4 !important; }
+html[data-design="4"] #ovSubPane-monthly > div:nth-child(2) > div:nth-child(2) h3::before { color: #80B3E0 !important; }
+html[data-design="4"] #ovSubPane-monthly > div:nth-child(3) > div:nth-child(1) h3::before { color: #E088A2 !important; }
+html[data-design="4"] #ovSubPane-monthly > div:nth-child(3) > div:nth-child(2) h3::before { color: #CCA089 !important; }
+
+html[data-design="4"]:not(.dark) #ovStreamsBadge { background-color: #FCECF1 !important; border-color: #F2CED9 !important; color: #B85572 !important; }
+html[data-design="4"]:not(.dark) #ovHoursBadge   { background-color: #F9EFE8 !important; border-color: #EAD4C3 !important; color: #946B4E !important; }
+html[data-design="4"]:not(.dark) #ovSingingBadge { background-color: #F3EEFA !important; border-color: #DDD2F2 !important; color: #765CB0 !important; }
+html[data-design="4"]:not(.dark) #ovEventsBadge  { background-color: #EAF4FC !important; border-color: #C9E1F5 !important; color: #487DA8 !important; }
+html[data-design="4"]:not(.dark) #ovFullBadge    { background-color: #FDF0F4 !important; border-color: #F3D0DC !important; color: #B65772 !important; }
+html[data-design="4"]:not(.dark) #ovShortBadge   { background-color: #F5EFEA !important; border-color: #E4D5CA !important; color: #876956 !important; }
+
+html[data-design="4"].dark #ovStreamsBadge { background-color: #2D2129 !important; border-color: #573B49 !important; color: #F2A6BA !important; }
+html[data-design="4"].dark #ovHoursBadge   { background-color: #2A2321 !important; border-color: #54433A !important; color: #E4CCB9 !important; }
+html[data-design="4"].dark #ovSingingBadge { background-color: #262130 !important; border-color: #4A3E63 !important; color: #CFC0F2 !important; }
+html[data-design="4"].dark #ovEventsBadge  { background-color: #1F262F !important; border-color: #394E65 !important; color: #A9D3F5 !important; }
+html[data-design="4"].dark #ovFullBadge    { background-color: #2C2127 !important; border-color: #563B48 !important; color: #F0ABC0 !important; }
+html[data-design="4"].dark #ovShortBadge   { background-color: #282223 !important; border-color: #4F423F !important; color: #DFC9BA !important; }

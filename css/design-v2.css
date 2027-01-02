@@ -1968,3 +1968,14 @@ html[data-design="2"] #importerCloseBtn:hover {
   background-color: var(--d2-inv-bg) !important;
   color: var(--d2-inv-fg) !important;
 }
+
+html[data-design="2"] #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100, button.bg-purple-50) {
+  background-color: var(--d2-bg-subtle) !important;
+  border-color: var(--d2-line-mid) !important;
+  color: var(--d2-text-primary) !important;
+}
+html[data-design="2"] #editModal :is(button[onclick*="saveToProjectFolder"], button.bg-indigo-50, button.bg-indigo-100, button.bg-purple-50):hover {
+  background-color: var(--d2-bg-muted) !important;
+  border-color: var(--d2-line-strong) !important;
+  color: var(--d2-text-primary) !important;
+}
