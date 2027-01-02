@@ -232,16 +232,16 @@ html[data-design="4"] #kpiSection > div {
 /* 背面へ軽やかに敷く筆記体あしらい（Streams / Hours / Singing / Events / Movies / Shorts） */
 html[data-design="4"] #kpiSection > div::before {
   position: absolute;
-  left: 15px;
-  top: -5px;
+  left: 6px;
+  top: 21px;
   font-family: var(--d4-script-font) !important;
-  font-size: 2.45rem;
+  font-size: 2.42rem;
   font-weight: 400;
   font-style: normal;
   line-height: 1;
   letter-spacing: 0.01em;
   white-space: nowrap;
-  transform: rotate(-6deg);
+  transform: rotate(-5deg);
   transform-origin: left center;
   pointer-events: none;
   user-select: none;
@@ -266,9 +266,10 @@ html[data-design="4"] #kpiSection .kpi-item-label {
 html[data-design="4"] #kpiSection .kpi-item-label::before {
   content: '';
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
   flex-shrink: 0;
 }
 
@@ -1009,7 +1010,9 @@ html[data-design="4"] #heatmapContainer .hm-sticky-bg {
   background-color: var(--d4-bg-card) !important;
 }
 html[data-design="4"] .hm-legend-swatch {
-  border-radius: 9999px !important;
+  border-radius: 0 !important;
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%) !important;
+  transform: scale(1.18);
 }
 
 /* 9. Tailwind既存の紫・スレート系クラスのココアブラウン／くすみピンク／パステル枠線への調和オーバーライド */
@@ -1798,4 +1801,40 @@ html[data-design="4"] .ui-rank-fill:not([data-rank-bar]) {
 }
 html[data-design="4"] .ov-year-pill > span:first-child {
   opacity: 0.85;
+}
+
+/* 16. デザイン4：タブ内セクション見出し頭の「♡」あしらい・凡例マーク「✦」統一・データ管理閉じるボタン (v301) */
+html[data-design="4"] main section[id^="tab-"] :is(h2, h3)::before {
+  content: '♡';
+  display: inline-block;
+  margin-right: 5px;
+  color: var(--d4-pink);
+  font-family: var(--d4-body-font);
+  font-weight: 700;
+  font-size: 0.88em;
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+html[data-design="4"] :is(#legendStreamCat, #legendFullCredits, #legendShortComposers) .d4-sparkle-swatch,
+html[data-design="4"] .ov-year-pill > span:first-child,
+html[data-design="4"] #detailModalBody :is(button[data-dur-jump-pill], button.modal-unified-jump-pill) > span:first-child {
+  border-radius: 0 !important;
+  clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%) !important;
+  transform: scale(1.18);
+}
+
+html[data-design="4"] #importerCloseBtn {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  background-color: var(--d4-bg-solid) !important;
+  border: 1.5px solid var(--d4-border-strong) !important;
+  color: var(--d4-accent-ink) !important;
+}
+html[data-design="4"] #importerCloseBtn:hover {
+  background-color: var(--d4-pink) !important;
+  border-color: var(--d4-pink) !important;
+  color: #ffffff !important;
 }

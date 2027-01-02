@@ -3070,7 +3070,8 @@ function clearAllSetlistTypeOptions() {
           const effSwCol = dmSw === '2' ? tuneHexForDesign2Calm(col, dkSw, idx) : (dmSw === '3' ? tuneHexForDesign3Velvet(col, dkSw) : (dmSw === '4' ? tuneHexForDesign4Pastel(col, dkSw, false) : col));
           sw.style.background = effSwCol;
           sw.style.backgroundColor = effSwCol;
-          sw.style.borderRadius = dmSw === '2' ? '9999px' : ((dmSw === '3' || dmSw === '4') ? '9999px' : '3px');
+          sw.classList.toggle('d4-sparkle-swatch', dmSw === '4');
+          sw.style.borderRadius = dmSw === '4' ? '0' : (dmSw === '2' || dmSw === '3' ? '9999px' : '3px');
           }
         });
         return;
@@ -3098,7 +3099,8 @@ function clearAllSetlistTypeOptions() {
         const effMatchedCol = dmSw2 === '2' ? tuneHexForDesign2Calm(matched.color, dkSw2, matched.idx) : (dmSw2 === '3' ? tuneHexForDesign3Velvet(matched.color, dkSw2) : (dmSw2 === '4' ? tuneHexForDesign4Pastel(matched.color, dkSw2, false) : matched.color));
         sw.style.background = effMatchedCol;
         sw.style.backgroundColor = effMatchedCol;
-        sw.style.borderRadius = dmSw2 === '2' ? '9999px' : ((dmSw2 === '3' || dmSw2 === '4') ? '9999px' : '3px');
+        sw.classList.toggle('d4-sparkle-swatch', dmSw2 === '4');
+        sw.style.borderRadius = dmSw2 === '4' ? '0' : (dmSw2 === '2' || dmSw2 === '3' ? '9999px' : '3px');
       }
     });
   }
@@ -3259,10 +3261,14 @@ function clearAllSetlistTypeOptions() {
         calendar: 'renderAutoCalSection',
         overview: 'renderOverviewSection'
       };
-      const curTab = typeof activeTab !== 'undefined' ? String(activeTab || '') : '';
-      const fnName = tabRenderMap[curTab];
-      if (fnName && typeof window[fnName] === 'function') {
-        try { window[fnName](); } catch (e) {}
+      if (typeof window.renderAll === 'function') {
+        try { window.renderAll(); } catch (e) {}
+      } else {
+        const curTab = typeof activeTab !== 'undefined' ? String(activeTab || '') : '';
+        const fnName = tabRenderMap[curTab];
+        if (fnName && typeof window[fnName] === 'function') {
+          try { window[fnName](); } catch (e) {}
+        }
       }
       return res;
     };
@@ -4711,6 +4717,43 @@ function clearAllSetlistTypeOptions() {
       : hex;
   }
 
+  const _d4SparkleCanvasCache = new Map();
+
+  function getDesign4SparklePointCanvas(colorHex, cssSize = 9.5) {
+    if (typeof document === 'undefined') return 'rectRot';
+    const col = String(colorHex || '#e48da4').trim();
+    const dpr = Math.min(3, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+    const key = `${col}_${cssSize}_${dpr}`;
+    if (_d4SparkleCanvasCache.has(key)) return _d4SparkleCanvasCache.get(key);
+
+    // Chart.js の drawPoint は style.width × style.height (CSS px相当) で drawImage するため、
+    // 視認性の高い4光星（✦）をアンチエイリアス付きでくっきり描画
+    const sz = Math.round(cssSize);
+    const cv = document.createElement('canvas');
+    cv.width = sz;
+    cv.height = sz;
+    const c = cv.getContext('2d');
+    if (c) {
+      const mid = sz / 2;
+      const outerR = mid * 0.96;
+      const innerR = mid * 0.25;
+      c.fillStyle = col;
+      c.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const px = mid + Math.cos(ang) * r;
+        const py = mid + Math.sin(ang) * r;
+        if (i === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.closePath();
+      c.fill();
+    }
+    if (_d4SparkleCanvasCache.size > 160) _d4SparkleCanvasCache.clear();
+    _d4SparkleCanvasCache.set(key, cv);
+    return cv;
+  }
   function unifiedTasteGenerateLabels(chartArg) {
     if (!chartArg || !chartArg.data) return [];
     const cTp = String((chartArg.config && chartArg.config.type) || '').toLowerCase();
@@ -4722,13 +4765,13 @@ function clearAllSetlistTypeOptions() {
 
     const dm = getCurrentChartDesignMode();
     const dk = typeof isDarkMode === 'function' && isDarkMode();
-    const defaultPt = (dm === '2' || dm === '3' || dm === '4') ? 'circle' : 'rectRounded';
+    const defaultPt = (dm === '2' || dm === '3') ? 'circle' : 'rectRounded';
     items.forEach(it => {
       const dsIdx = isDnt ? 0 : it.datasetIndex;
       const d = Array.isArray(chartArg.data.datasets) ? chartArg.data.datasets[dsIdx] : null;
       const isLine = Boolean(d && (d.type === 'line' || (cTp === 'line' && d.type !== 'bar')));
       const col = resolveSolidPreviewHexFromDataset(d, isDnt ? it.index : 0, dm, dk);
-      it.pointStyle = isLine ? 'circle' : defaultPt;
+      it.pointStyle = dm === '4' ? getDesign4SparklePointCanvas(col, 10) : (isLine ? 'circle' : defaultPt);
       it.fillStyle = col;
       it.strokeStyle = 'transparent';
       it.lineWidth = 0;
@@ -4769,8 +4812,8 @@ function clearAllSetlistTypeOptions() {
     if (legLabels) {
       legLabels.usePointStyle = true;
       legLabels.pointStyle = shapeStyle;
-      legLabels.boxWidth = (dMode === '3' || dMode === '4') ? 7 : 8;
-      legLabels.boxHeight = (dMode === '3' || dMode === '4') ? 7 : 8;
+      legLabels.boxWidth = dMode === '4' ? 9 : (dMode === '3' ? 7 : 8);
+      legLabels.boxHeight = dMode === '4' ? 9 : (dMode === '3' ? 7 : 8);
       if (dMode === '4') {
         legLabels.color = isDk ? '#d9c8d2' : '#7d6873';
       }
@@ -4858,10 +4901,18 @@ function clearAllSetlistTypeOptions() {
         };
         cbs.labelPointStyle = function (ctx) {
           const dm = getCurrentChartDesignMode();
+          const dk = typeof isDarkMode === 'function' && isDarkMode();
           const d = ctx && ctx.dataset;
           const isLine = Boolean(d && d.type === 'line');
+          if (dm === '4') {
+            const col = resolveSolidPreviewHexFromDataset(d, ctx && ctx.dataIndex, dm, dk);
+            return {
+              pointStyle: getDesign4SparklePointCanvas(col, 10),
+              rotation: 0
+            };
+          }
           return {
-            pointStyle: isLine ? 'circle' : ((dm === '2' || dm === '3' || dm === '4') ? 'circle' : 'rectRounded'),
+            pointStyle: isLine ? 'circle' : ((dm === '2' || dm === '3') ? 'circle' : 'rectRounded'),
             rotation: 0
           };
         };
@@ -5067,14 +5118,30 @@ function clearAllSetlistTypeOptions() {
     return out;
   }
 
+  function isLightOrWhiteCanvasFill(styleVal) {
+    if (typeof styleVal !== 'string') return false;
+    const rgba = parseCssColorToRgba(styleVal);
+    if (!rgba) return false;
+    const [, , lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    return lum >= 0.78;
+  }
+
+  function resolveLightModeBarTopTextHex() {
+    const dm = getCurrentChartDesignMode();
+    if (dm === '2') return '#17181c';
+    if (dm === '4') return '#3b2c32';
+    if (dm === '3') return '#1c1533';
+    return '#1e293b';
+  }
+
   function wrapBarValueLabelPluginForClearance(pluginObj) {
-    if (!pluginObj || typeof pluginObj !== 'object' || pluginObj.__v296BarClearanceHooked) return;
+    if (!pluginObj || typeof pluginObj !== 'object' || pluginObj.__v301BarClearanceHooked) return;
     if (pluginObj.id === CRISP_BAR_PIXEL_SNAP_PLUGIN.id) return;
     const pid = String(pluginObj.id || '').toLowerCase();
     if (/^(?:legend|title|subtitle|tooltip|filler|decimation|colors)$/.test(pid)) return;
     if (typeof pluginObj.afterDatasetsDraw !== 'function' && typeof pluginObj.afterDraw !== 'function') return;
 
-    pluginObj.__v296BarClearanceHooked = true;
+    pluginObj.__v301BarClearanceHooked = true;
 
     ['afterDatasetsDraw', 'afterDraw'].forEach(hookName => {
       if (typeof pluginObj[hookName] !== 'function') return;
@@ -5098,107 +5165,197 @@ function clearAllSetlistTypeOptions() {
           return origHook.apply(this, arguments);
         }
 
+        const isDkNow = typeof isDarkMode === 'function' && isDarkMode();
+        const lightTopInk = resolveLightModeBarTopTextHex();
+        const areaTop = (chart.chartArea && Number.isFinite(chart.chartArea.top)) ? chart.chartArea.top : 24;
+        const areaRight = (chart.chartArea && Number.isFinite(chart.chartArea.right)) ? chart.chartArea.right : ((Number(chart.width) || 600) - 24);
+        const drawnAboveBarKeys = new Set();
+
         const ctx = chart.ctx;
         const origFillText = ctx.fillText;
-        ctx.fillText = function (txt, px, py, maxW) {
-          let adjX = px;
-          let adjY = py;
-          try {
-            const str = String(txt == null ? '' : txt).trim();
-            if (str && /^[+-]?[\d,.]+(?:\s*[%h回本件曲枠作])?$/i.test(str) && Number.isFinite(px) && Number.isFinite(py)) {
-              const mPx = String(ctx.font || '').match(/(\d+(?:\.\d+)?)px/);
-              const fontPx = mPx ? Number(mPx[1]) : 11;
+        const origStrokeText = typeof ctx.strokeText === 'function' ? ctx.strokeText : null;
 
-              if (!isHoriz) {
-                let bestCol = null;
-                let bestDist = Infinity;
-                for (let i = 0; i < tipBounds.length; i++) {
-                  const col = tipBounds[i];
-                  const dx = Math.abs(px - col.x);
-                  const tolX = Math.max(12, col.width * 0.65);
-                  if (dx <= tolX && dx < bestDist) {
-                    bestDist = dx;
-                    bestCol = col;
-                  }
-                }
-                if (bestCol) {
-                  const barH = Math.max(1, bestCol.botY - bestCol.topY);
-                  const maxInsideProbe = bestCol.topY + Math.min(14, barH * 0.46 + 4);
-                  if (py >= bestCol.topY - 28 && py <= maxInsideProbe) {
-                    const bl = String(ctx.textBaseline || 'alphabetic').toLowerCase();
-                    let bottomOffset = 0;
-                    let topOffset = fontPx;
-                    if (bl === 'bottom' || bl === 'ideographic') {
-                      bottomOffset = 0;
-                      topOffset = fontPx * 0.96;
-                    } else if (bl === 'middle') {
-                      bottomOffset = fontPx * 0.48;
-                      topOffset = fontPx * 0.48;
-                    } else if (bl === 'top' || bl === 'hanging') {
-                      bottomOffset = fontPx * 0.96;
-                      topOffset = 0;
-                    } else {
-                      // alphabetic
-                      bottomOffset = fontPx * 0.12;
-                      topOffset = fontPx * 0.86;
-                    }
-                    const glyphBottomY = py + bottomOffset;
-                    const wantMaxBottomY = bestCol.topY - 5.5;
-                    if (glyphBottomY > wantMaxBottomY) {
-                      const shiftedY = py - (glyphBottomY - wantMaxBottomY);
-                      const minCanvasSafeY = topOffset + 1.5;
-                      adjY = Math.max(minCanvasSafeY, shiftedY);
-                    }
-                  }
-                }
-              } else {
-                let bestRow = null;
-                let bestDistY = Infinity;
-                for (let i = 0; i < tipBounds.length; i++) {
-                  const row = tipBounds[i];
-                  const dy = Math.abs(py - row.y);
-                  const tolY = Math.max(10, row.height * 0.65);
-                  if (dy <= tolY && dy < bestDistY) {
-                    bestDistY = dy;
-                    bestRow = row;
-                  }
-                }
-                if (bestRow) {
-                  const barW = Math.max(1, bestRow.rightX - bestRow.leftX);
-                  const minInsideProbeX = bestRow.rightX - Math.min(18, barW * 0.46 + 4);
-                  if (px >= minInsideProbeX && px <= bestRow.rightX + 36) {
-                    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(str).width : str.length * fontPx * 0.6) || 0;
-                    const al = String(ctx.textAlign || 'start').toLowerCase();
-                    let leftOffset = 0;
-                    let rightOffset = tw;
-                    if (al === 'center') {
-                      leftOffset = -tw / 2;
-                      rightOffset = tw / 2;
-                    } else if (al === 'right' || al === 'end') {
-                      leftOffset = -tw;
-                      rightOffset = 0;
-                    }
-                    const glyphLeftX = px + leftOffset;
-                    const wantMinLeftX = bestRow.rightX + 5.5;
-                    if (glyphLeftX < wantMinLeftX) {
-                      const shiftedX = px + (wantMinLeftX - glyphLeftX);
-                      const cvCssW = Number(chart.width) || 9999;
-                      const maxCanvasSafeX = Math.max(wantMinLeftX, cvCssW - rightOffset - 2);
-                      adjX = Math.min(maxCanvasSafeX, shiftedX);
-                    }
-                  }
+        const computeAdjustedBarLabelPlacement = (txt, px, py) => {
+          const str = String(txt == null ? '' : txt).trim();
+          if (!str || !/^[+-]?[\d,.]+(?:\s*[%h回本件曲枠作])?$/i.test(str) || !Number.isFinite(px) || !Number.isFinite(py)) {
+            return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+          }
+          const mPx = String(ctx.font || '').match(/(\d+(?:\.\d+)?)px/);
+          const fontPx = mPx ? Number(mPx[1]) : 11;
+          const curIsWhiteFill = isLightOrWhiteCanvasFill(ctx.fillStyle);
+
+          if (!isHoriz) {
+            let bestCol = null;
+            let bestDist = Infinity;
+            for (let i = 0; i < tipBounds.length; i++) {
+              const col = tipBounds[i];
+              const dx = Math.abs(px - col.x);
+              const tolX = Math.max(12, col.width * 0.65);
+              if (dx <= tolX && dx < bestDist) {
+                bestDist = dx;
+                bestCol = col;
+              }
+            }
+            if (!bestCol) return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+
+            const bl = String(ctx.textBaseline || 'alphabetic').toLowerCase();
+            let bottomOffset = 0;
+            let topOffset = fontPx;
+            if (bl === 'bottom' || bl === 'ideographic') {
+              bottomOffset = 0;
+              topOffset = fontPx * 0.96;
+            } else if (bl === 'middle') {
+              bottomOffset = fontPx * 0.48;
+              topOffset = fontPx * 0.48;
+            } else if (bl === 'top' || bl === 'hanging') {
+              bottomOffset = fontPx * 0.96;
+              topOffset = 0;
+            } else {
+              bottomOffset = fontPx * 0.12;
+              topOffset = fontPx * 0.86;
+            }
+
+            const glyphTopY = py - topOffset;
+            const glyphBottomY = py + bottomOffset;
+            const glyphMidY = (glyphTopY + glyphBottomY) / 2;
+            const slotKey = `v_${Math.round(bestCol.x)}`;
+
+            // 1) 元々棒の上側（または棒上端に接する位置）に描かれる上部合計ラベル
+            const naturallyAbove = glyphMidY <= bestCol.topY + 1.5;
+            // 2) 棒がグラフ上限（areaTop）に達したため chartArea 内にクランプされて押し下げられた上部合計ラベル
+            //    ※すでに棒上ラベルが描画済みの列や、上限に達していない棒の内部白ラベル（セグメント内数値）は絶対に引き上げない
+            const barAtCeiling = bestCol.topY <= areaTop + 6;
+            const clampedFromCeiling =
+              barAtCeiling &&
+              !drawnAboveBarKeys.has(slotKey) &&
+              glyphTopY <= bestCol.topY + 12 &&
+              (!curIsWhiteFill || bestCol.topY <= areaTop + 2);
+
+            if (naturallyAbove || clampedFromCeiling) {
+              let adjY = py;
+              const wantMaxBottomY = bestCol.topY - 5.5;
+              if (glyphBottomY > wantMaxBottomY) {
+                const shiftedY = py - (glyphBottomY - wantMaxBottomY);
+                const minCanvasSafeY = topOffset + 1.5;
+                adjY = Math.max(minCanvasSafeY, shiftedY);
+              }
+              return { adjX: px, adjY, isOutsideTip: true, slotKey };
+            }
+            return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+          }
+
+          // 横棒グラフ
+          let bestRow = null;
+          let bestDistY = Infinity;
+          for (let i = 0; i < tipBounds.length; i++) {
+            const row = tipBounds[i];
+            const dy = Math.abs(py - row.y);
+            const tolY = Math.max(10, row.height * 0.65);
+            if (dy <= tolY && dy < bestDistY) {
+              bestDistY = dy;
+              bestRow = row;
+            }
+          }
+          if (!bestRow) return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+
+          const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(str).width : str.length * fontPx * 0.6) || 0;
+          const al = String(ctx.textAlign || 'start').toLowerCase();
+          let leftOffset = 0;
+          let rightOffset = tw;
+          if (al === 'center') {
+            leftOffset = -tw / 2;
+            rightOffset = tw / 2;
+          } else if (al === 'right' || al === 'end') {
+            leftOffset = -tw;
+            rightOffset = 0;
+          }
+          const glyphLeftX = px + leftOffset;
+          const glyphMidX = glyphLeftX + tw / 2;
+          const slotKey = `h_${Math.round(bestRow.y)}`;
+
+          const naturallyRight = glyphMidX >= bestRow.rightX - 1.5;
+          const barAtRightEdge = bestRow.rightX >= areaRight - 6;
+          const clampedFromRight =
+            barAtRightEdge &&
+            !drawnAboveBarKeys.has(slotKey) &&
+            glyphLeftX >= bestRow.rightX - (tw + 12) &&
+            (!curIsWhiteFill || bestRow.rightX >= areaRight - 2);
+
+          if (naturallyRight || clampedFromRight) {
+            let adjX = px;
+            const wantMinLeftX = bestRow.rightX + 5.5;
+            if (glyphLeftX < wantMinLeftX) {
+              const shiftedX = px + (wantMinLeftX - glyphLeftX);
+              const cvCssW = Number(chart.width) || 9999;
+              const maxCanvasSafeX = Math.max(wantMinLeftX, cvCssW - rightOffset - 2);
+              adjX = Math.min(maxCanvasSafeX, shiftedX);
+            }
+            return { adjX, adjY: py, isOutsideTip: true, slotKey };
+          }
+          return { adjX: px, adjY: py, isOutsideTip: false, slotKey: '' };
+        };
+
+        if (origStrokeText) {
+          ctx.strokeText = function (txt, px, py, maxW) {
+            try {
+              const info = computeAdjustedBarLabelPlacement(txt, px, py);
+              if (info.isOutsideTip) {
+                // ライトモードで棒の上（外）に出す数値に白い縁取り（strokeText）を描くと二重文字に見えるため抑止
+                if (!isDkNow) return;
+                return maxW !== undefined
+                  ? origStrokeText.call(this, txt, info.adjX, info.adjY, maxW)
+                  : origStrokeText.call(this, txt, info.adjX, info.adjY);
+              }
+            } catch (e) {}
+            return maxW !== undefined
+              ? origStrokeText.call(this, txt, px, py, maxW)
+              : origStrokeText.call(this, txt, px, py);
+          };
+        }
+
+        ctx.fillText = function (txt, px, py, maxW) {
+          try {
+            const info = computeAdjustedBarLabelPlacement(txt, px, py);
+            if (info.isOutsideTip) {
+              const dedupToken = `${info.slotKey}__${String(txt == null ? '' : txt).trim()}`;
+              if (drawnAboveBarKeys.has(dedupToken)) {
+                return; // 同一棒上への黒・白2回重ね描きを防止
+              }
+              drawnAboveBarKeys.add(info.slotKey);
+              drawnAboveBarKeys.add(dedupToken);
+
+              if (!isDkNow) {
+                const prevFill = ctx.fillStyle;
+                const prevShadowCol = ctx.shadowColor;
+                const prevShadowBlur = ctx.shadowBlur;
+                ctx.fillStyle = lightTopInk;
+                ctx.shadowColor = 'transparent';
+                ctx.shadowBlur = 0;
+                try {
+                  return maxW !== undefined
+                    ? origFillText.call(this, txt, info.adjX, info.adjY, maxW)
+                    : origFillText.call(this, txt, info.adjX, info.adjY);
+                } finally {
+                  ctx.fillStyle = prevFill;
+                  ctx.shadowColor = prevShadowCol;
+                  ctx.shadowBlur = prevShadowBlur;
                 }
               }
+              return maxW !== undefined
+                ? origFillText.call(this, txt, info.adjX, info.adjY, maxW)
+                : origFillText.call(this, txt, info.adjX, info.adjY);
             }
           } catch (e) {}
           return maxW !== undefined
-            ? origFillText.call(this, txt, adjX, adjY, maxW)
-            : origFillText.call(this, txt, adjX, adjY);
+            ? origFillText.call(this, txt, px, py, maxW)
+            : origFillText.call(this, txt, px, py);
         };
+
         try {
           return origHook.apply(this, arguments);
         } finally {
           ctx.fillText = origFillText;
+          if (origStrokeText) ctx.strokeText = origStrokeText;
         }
       };
     });

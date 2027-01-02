@@ -1954,3 +1954,17 @@ html[data-design="2"] .arc-best-mark {
 html[data-design="2"] #archiveYearlySummaryTableWrap :is(.text-amber-600, .text-amber-700, .text-purple-700, .text-rose-600) {
   color: var(--d2-text-primary) !important;
 }
+
+html[data-design="2"] #importerCloseBtn {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  background-color: var(--d2-bg-subtle) !important;
+  color: var(--d2-text-secondary) !important;
+  border: none !important;
+}
+html[data-design="2"] #importerCloseBtn:hover {
+  background-color: var(--d2-inv-bg) !important;
+  color: var(--d2-inv-fg) !important;
+}

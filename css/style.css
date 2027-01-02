@@ -5314,3 +5314,21 @@ html[data-design="1"].dark #detailModalBody button.modal-d1-line-jump-btn[data-j
 html.dark .arc-best-mark {
   color: #c084fc;
 }
+
+/* v301 データ管理パネル：読込済バッジ非表示 ＆ 右上閉じる（×）ボタン */
+#loadedFilesStatus {
+  display: none !important;
+}
+#importerAutoSaveRow:not(:has(#autoSaveStatus:not(:empty))) {
+  display: none !important;
+}
+html.dark #importerCloseBtn {
+  background-color: #1a152b;
+  border-color: #322850;
+  color: #94a3b8;
+}
+html.dark #importerCloseBtn:hover {
+  background-color: #281f45;
+  border-color: #6d28d9;
+  color: #f3e8ff;
+}
