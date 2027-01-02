@@ -1,5 +1,5 @@
 // =========================================================================
-// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v321)
+// Result「活動サマリー」カテゴリ別年間シート描画・一括出力 ＆ カレンダー書き出し統一見出しモジュール (v322)
 // - 1P目（総合）およびカレンダーの「年間推移」は元の6指標サマリー(#wrappedCanvas)をそのまま保持
 // - タイトル・KPI・セクション見出し・フォント・グリッド区切り線を「総合（1P目）」のデザインに完全統一
 // - 配信のカテゴリ構成比は重複タグをすべて集計・表示し、合計値が配信枠数と異なる旨の注記を明記
@@ -97,7 +97,7 @@
   };
 
   // 枠の長さ（短め → 長め）：7区分（~30m / 30m~ / 1h~ / 1.5h~ / 2h~ / 3h~ / 4h~）
-  // メイン帯の 1h~（セルリアンブルー）と 1.5h~（アメジストパープル）を明確に色分けした7色スペクトラム (v321)
+  // メイン帯の 1h~（セルリアンブルー）と 1.5h~（アメジストパープル）を明確に色分けした7色スペクトラム (v322)
   const DURATION_STOPS_LIGHT = ['#6cc293', '#58b8c4', '#6c8cd8', '#a676dc', '#dfb46b', '#de8764', '#d4657e'];
   const DURATION_STOPS_DARK  = ['#55ac7e', '#43a2ae', '#5b7bc6', '#9768ce', '#cca058', '#ca7452', '#c2546d'];
 
@@ -412,7 +412,7 @@
     }
   };
 
-  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v321)
+  // デザイン2（2-A: Linear / Vercel Analytics 風 シャープ＆モダン Bento ダッシュボード）出力パレット (v322)
   const UI_DESIGN_STORAGE_KEY = 'yukimi_ui_design_mode_v1';
   const DESIGN2_PALETTES = {
     light: {
@@ -1023,7 +1023,7 @@
       ctx.fillRect(0, 0, widthPt, heightPt);
     });
 
-    // グラフィカル座標ヘアライン・アウトライン4光星(✧)・スラッシュバー(///) (v321)
+    // グラフィカル座標ヘアライン・アウトライン4光星(✧)・スラッシュバー(///) (v322)
     const geoStroke = isDark ? 'rgba(226, 232, 255, 0.16)' : 'rgba(18, 22, 46, 0.14)';
     const starCol = isDark ? 'rgba(167, 139, 250, 0.44)' : 'rgba(91, 61, 245, 0.36)';
     ctx.strokeStyle = geoStroke;
@@ -1351,7 +1351,7 @@
     const midY = y + 7.2;
 
     if (d4) {
-      // デザイン4：タイトル先頭は二重丸（◎）ではなくガーリーな白抜きハート「♡」に統一 (v321)
+      // デザイン4：タイトル先頭は二重丸（◎）ではなくガーリーな白抜きハート「♡」に統一 (v322)
       ctx.save();
       ctx.font = '700 8.8px "Zen Maru Gothic", "Plus Jakarta Sans", "Noto Sans JP", sans-serif';
       ctx.fillStyle = secAccent;
@@ -1360,7 +1360,7 @@
       ctx.fillText('♡', x + 0.2, midY + 0.2);
       ctx.restore();
     } else if (d3) {
-      // デザイン3：4光星（✦）ジオメトリック・ベクターエンブレム (v321)
+      // デザイン3：4光星（✦）ジオメトリック・ベクターエンブレム (v322)
       drawVectorSparkle4(ctx, x + 3.2, midY + 0.1, 4.3, tuneResultHexForDesign3(secAccent, isDark));
     } else if (d2) {
       // デザイン2：メインフレームはモノクロ（墨黒／ライトグレー）の細身縦アクセントラインに統一
@@ -2670,7 +2670,7 @@
 
     const mode = getActiveDesignMode();
     if (mode === '3') {
-      // デザイン3（PROPOSAL C: ORBITAL RINGS & ASTÉRISQUE）：二重天体軌道＋✴/✦縦仕切り＋エディトリアル・セリフ組版 (v321)
+      // デザイン3（PROPOSAL C: ORBITAL RINGS & ASTÉRISQUE）：二重天体軌道＋✴/✦縦仕切り＋エディトリアル・セリフ組版 (v322)
       const kpiGap = 12.0;
       const itemW = (w - kpiGap * (n - 1)) / n;
       const lineCol = isDark ? 'rgba(164, 167, 227, 0.22)' : 'rgba(106, 77, 212, 0.18)';
@@ -2691,7 +2691,7 @@
       drawVectorSparkle4(ctx, x + 2.5, y + h - 3.6, 2.3, starCol);
       drawVectorSparkle4(ctx, x + w - 2.5, y + h - 3.6, 2.3, starCol);
 
-      // 中央の惑星・軌道楕円マークは非表示（四隅の✦と列間の縦仕切り✴/✦のみで構成）(v321)
+      // 中央の惑星・軌道楕円マークは非表示（四隅の✦と列間の縦仕切り✴/✦のみで構成）(v322)
 
       // 3) 列間の縦ヘアライン ＋ ✦（中央軸は8光星 ✴）
       const centerDivIdx = Math.floor(n / 2);
@@ -2870,7 +2870,7 @@
       const d4LblCol   = isDark ? d4LabelsD[idx % 6]  : d4LabelsL[idx % 6];
 
       if (isD4) {
-        // 背面へ軽やかに敷く筆記体カリグラフィ：上部ラベルと被らず、数値・単位（548回 / 43本 等）のちょうど背景になる高さ（y + 26.8）へ配置 (v321)
+        // 背面へ軽やかに敷く筆記体カリグラフィ：上部ラベルと被らず、数値・単位（548回 / 43本 等）のちょうど背景になる高さ（y + 26.8）へ配置 (v322)
         const scriptWord = resolveD4KpiScriptWord(k.label, idx);
         ctx.save();
         ctx.beginPath();
@@ -5929,7 +5929,7 @@
     drawGridDividerLine(ctx, padX + leftW + colGap / 2, botY, padX + leftW + colGap / 2, botY + botH, pal);
   }
 
-  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v321)
+  // デザイン2専用：1P目「総合」Bento ダッシュボードシート（6連Mini-Bento KPI ＋ 2×3 月別積み上げ棒Bentoカード）(v322)
   function renderOverviewAnnualBentoSheet(ctx, frame, ds, showAvg, pal, isDark) {
     const { padX, contentW } = frame;
     const st = ds.streaming;
@@ -6927,7 +6927,7 @@
   // 9) 既存 wrapped.js グローバル関数との非破壊フック統合
   // -------------------------------------------------------------------------
 
-  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v321)
+  // デザイン4専用：総合4:5縦出力（wrapped.js）＆ 作業量・時間換算シート（wrapped-workload.js）連動テーマ (v322)
   const V2_RESULT_THEMES = {
     light: {
       bg: '#ffffff',
@@ -7093,7 +7093,7 @@
     return { ...fb, ...whiteLightPatch };
   };
 
-  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v321D4WlHooked) {
+  if (typeof window.buildWorkloadCanvasTheme === 'function' && !window.buildWorkloadCanvasTheme.__v322D4WlHooked) {
     const origBuildWlTheme = window.buildWorkloadCanvasTheme;
     const wrappedBuildWlTheme = function (themeKey) {
       captureAndSyncFlatResultThemesForDesignMode(getActiveDesignMode());
@@ -7134,7 +7134,7 @@
         kpiColors: v4t.kpiColors.slice()
       };
     };
-    wrappedBuildWlTheme.__v321D4WlHooked = true;
+    wrappedBuildWlTheme.__v322D4WlHooked = true;
     window.buildWorkloadCanvasTheme = wrappedBuildWlTheme;
   }
 
@@ -7305,11 +7305,11 @@
   function attachWrappedAnnualHooks() {
     ensureOrigWrappedCanvasCalmGreenFilter();
     const hook = (fnName, handlerFactory) => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v321AnnualHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v322AnnualHooked) return;
       const orig = window[fnName];
       _origRenderFns[fnName] = orig;
       const wrapped = handlerFactory(orig);
-      wrapped.__v321AnnualHooked = true;
+      wrapped.__v322AnnualHooked = true;
       Object.keys(orig).forEach(k => {
         if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
       });
@@ -7391,12 +7391,12 @@
       'renderStreamingSection',
       'setStreamMonthlyMode'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v321LinkCountNormHooked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v322LinkCountNormHooked) return;
       const origFn = window[fnName];
       const wrappedFn = function () {
         return runWithNormalizedLinkedStreamCounts(origFn, this, arguments);
       };
-      wrappedFn.__v321LinkCountNormHooked = true;
+      wrappedFn.__v322LinkCountNormHooked = true;
       Object.keys(origFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedFn)) wrappedFn[k] = origFn[k];
       });
@@ -7414,12 +7414,12 @@
       'saveStateToLocal',
       'exportStateJson'
     ].forEach(fnName => {
-      if (typeof window[fnName] !== 'function' || window[fnName].__v321LinkRawUnmasked) return;
+      if (typeof window[fnName] !== 'function' || window[fnName].__v322LinkRawUnmasked) return;
       const origRawFn = window[fnName];
       const wrappedRawFn = function () {
         return runUnmaskedRawStreams(origRawFn, this, arguments);
       };
-      wrappedRawFn.__v321LinkRawUnmasked = true;
+      wrappedRawFn.__v322LinkRawUnmasked = true;
       Object.keys(origRawFn).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedRawFn)) wrappedRawFn[k] = origRawFn[k];
       });
@@ -7478,7 +7478,7 @@
   });
 
   // -------------------------------------------------------------------------
-  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v321)
+  // 9-B) Web本体（上部KPI・年間推移タブ・配信タブ）の配信時間端数統一 ＆ デフォルト回数棒グラフ＝枠の長さ化 (v322)
   // -------------------------------------------------------------------------
   let _streamMonthlyExplicitOverride = false;
 
@@ -7822,7 +7822,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 枠の長さ別（4h~ 〜 ~30m）配信一覧モーダル ＆ 時間別グラフクリック連動 (v321)
+  // 枠の長さ別（4h~ 〜 ~30m）配信一覧モーダル ＆ 時間別グラフクリック連動 (v322)
   // - 枠の長さ別の棒グラフ（月別配信回数・月別配信時間[枠の長さ]・年間推移配信回数・構成比・ヒートマップ[枠の長さ]）
   //   をクリックした際、朝〜深夜ではなく「4h~ / 3h~ / 2h~ / 1.5h~ / 1h~ / 30m~ / ~30m」区分で一覧表を表示
   // -------------------------------------------------------------------------
@@ -8196,7 +8196,7 @@
     const dateArrow = sortMode === 'dateAsc' ? '↑' : '↓';
     const durArrow = sortMode === 'durAsc' ? '↑' : '↓';
 
-    // 2区分以上ある場合は全デザイン共通でデザイン1と同一の「四角スウォッチ＋色文字＋件数/時間＋選択2pxカラー下線」形式で上部に固定表示 (v321)
+    // 2区分以上ある場合は全デザイン共通でデザイン1と同一の「四角スウォッチ＋色文字＋件数/時間＋選択2pxカラー下線」形式で上部に固定表示 (v322)
     const curDesignForModal = getActiveDesignMode();
     const jumpBarHtml = activeBuckets.length >= 2
       ? `<div class="modal-sticky-jump-bar flex flex-wrap items-center gap-2 sec-divider-b">` +
@@ -8717,7 +8717,7 @@
   function bindDurationChartOnClickIfApplicable(key, canvasId, config) {
     if (!isDurationConfigApplicable(config)) return null;
     config.options = config.options || {};
-    const origClick = (typeof config.options.onClick === 'function' && !config.options.onClick.__v321DurBound)
+    const origClick = (typeof config.options.onClick === 'function' && !config.options.onClick.__v322DurBound)
       ? config.options.onClick
       : null;
     const handler = function (event, activeElements, chart) {
@@ -8727,15 +8727,15 @@
         handleDurationChartInteraction(key, canvasId, inst, nativeEv, event, activeElements, origClick, arguments, this);
       } catch (e) { console.error('[DurationChartClick]', e); }
     };
-    handler.__v321DurBound = true;
+    handler.__v322DurBound = true;
     config.options.onClick = handler;
     return handler;
   }
 
   function attachDirectCanvasDurationFallback(key, canvasId) {
     const cvEl = domEl(canvasId);
-    if (!cvEl || cvEl.__v321DurCanvasClickBound) return;
-    cvEl.__v321DurCanvasClickBound = true;
+    if (!cvEl || cvEl.__v322DurCanvasClickBound) return;
+    cvEl.__v322DurCanvasClickBound = true;
     cvEl.addEventListener('click', (domEv) => {
       try {
         if (Date.now() - _lastDurModalOpenedAt < 180) return;
@@ -8763,8 +8763,8 @@
           rowEl.classList.add('cursor-pointer');
         }
       });
-      if (!legEl.__v321DurLegendBound) {
-        legEl.__v321DurLegendBound = true;
+      if (!legEl.__v322DurLegendBound) {
+        legEl.__v322DurLegendBound = true;
         legEl.addEventListener('click', (ev) => {
           const rowEl = ev.target && ev.target.closest ? ev.target.closest('#legendStreamCat > *') : null;
           if (!rowEl) return;
@@ -8802,8 +8802,8 @@
       hmWrap.querySelectorAll('.hm-val-cell:not(.heatmap-zero-hatch)').forEach(cell => {
         cell.classList.add('cursor-pointer');
       });
-      if (!hmWrap.__v321DurHmClickBound) {
-        hmWrap.__v321DurHmClickBound = true;
+      if (!hmWrap.__v322DurHmClickBound) {
+        hmWrap.__v322DurHmClickBound = true;
         hmWrap.addEventListener('click', (ev) => {
           const valEl = ev.target && ev.target.closest ? ev.target.closest('.hm-val-cell') : null;
           if (!valEl || valEl.classList.contains('heatmap-zero-hatch')) return;
@@ -9121,32 +9121,32 @@
       window.resetStreamingChartsToDefault = wrappedResetSt;
     }
 
-    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v321DurProbeHooked) {
+    if (typeof window.openDetailModal === 'function' && !window.openDetailModal.__v322DurProbeHooked) {
       const origOpenDetail = window.openDetailModal;
       const wrappedOpenDetail = function () {
         _modalOpenedDuringClickProbe = true;
         return origOpenDetail.apply(this, arguments);
       };
-      wrappedOpenDetail.__v321DurProbeHooked = true;
+      wrappedOpenDetail.__v322DurProbeHooked = true;
       Object.keys(origOpenDetail).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedOpenDetail)) wrappedOpenDetail[k] = origOpenDetail[k];
       });
       window.openDetailModal = wrappedOpenDetail;
     }
 
-    if (typeof document !== 'undefined' && !document.__v321DurPtrTracked) {
-      document.__v321DurPtrTracked = true;
+    if (typeof document !== 'undefined' && !document.__v322DurPtrTracked) {
+      document.__v322DurPtrTracked = true;
       const rememberPtr = (ev) => {
         if (ev && ev.target && ev.target.nodeType === 1) {
-          window.__v321LastStreamClickEl = ev.target;
-          window.__v321LastStreamClickAt = Date.now();
+          window.__v322LastStreamClickEl = ev.target;
+          window.__v322LastStreamClickAt = Date.now();
         }
       };
       document.addEventListener('pointerdown', rememberPtr, true);
       document.addEventListener('click', rememberPtr, true);
     }
 
-    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v321DurModalHooked) {
+    if (typeof window.showStreamDetailModal === 'function' && !window.showStreamDetailModal.__v322DurModalHooked) {
       const origShowStreamModal = window.showStreamDetailModal;
       const wrappedShowStreamModal = function (titleArg, listArg) {
         if (Date.now() - _lastDurModalOpenedAt < 250) {
@@ -9175,8 +9175,8 @@
 
           // クリック発生元の要素・現在の表示モードからも「枠の長さ」文脈か判定
           let fromDurContext = false;
-          const recentEl = (Date.now() - (Number(window.__v321LastStreamClickAt) || 0) < 600)
-            ? window.__v321LastStreamClickEl
+          const recentEl = (Date.now() - (Number(window.__v322LastStreamClickAt) || 0) < 600)
+            ? window.__v322LastStreamClickEl
             : null;
           if (recentEl && recentEl.closest) {
             const cv = recentEl.closest('canvas');
@@ -9258,7 +9258,7 @@
         }
         return origShowStreamModal.apply(this, arguments);
       };
-      wrappedShowStreamModal.__v321DurModalHooked = true;
+      wrappedShowStreamModal.__v322DurModalHooked = true;
       Object.keys(origShowStreamModal).forEach(k => {
         if (k.startsWith('__') && !(k in wrappedShowStreamModal)) wrappedShowStreamModal[k] = origShowStreamModal[k];
       });
@@ -9303,7 +9303,7 @@
 
   // -------------------------------------------------------------------------
   // 10) 総合・他シート・カレンダー書き出しのタイトル完全統一 ＆ 右上表記・右下日付の廃止
-  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v321)
+  //     ＋ カレンダー書き出し（一覧・カレンダー）余白活用マルチライン折り返し強化版 (v322)
   // -------------------------------------------------------------------------
   (function installCleanCalendarExportHeaderHooks() {
     const EN_MONTH_MAP = {
@@ -9314,7 +9314,7 @@
     const RESTORE_SUMMARY_KEY = 'yukimi_cal_exp_restore_summary_v221';
 
     // -----------------------------------------------------------------------
-    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v321)
+    // 日付・時刻・種別コンテキスト完全一致型の省略タイトル全文復元システム (v322)
     // - 同一月内で前方部分が同じタイトル（例: ツアーの大阪/福岡/東京やシリーズ配信 #21〜#25、同日の1部/2部）が
     //   単一の省略キー上書きによって最後の項目（東京・#25等）に化ける問題を根本解消
     // -----------------------------------------------------------------------
@@ -10143,7 +10143,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v321)
+    // カレンダー書き出し（一覧 ＆ カレンダー）：余白活用タイトル自動折り返し描画エンジン (v322)
     // -----------------------------------------------------------------------
     const NO_LINE_START_RE = /^[、。，．・：；？！?!）】\]｝」』〕〉》›»…‥ー〜~ゝゞ々ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ]/;
     const NO_LINE_END_RE = /[（【\[｛「『〔〈《‹«]$/;
@@ -11728,7 +11728,7 @@
       sh.drawExportHeaderBarPt = function (ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt) {
         return drawCleanCalExportHeaderBarPt(ctx, topY, widthPt, headerHPt, tagText, heading, subLine, badges, palOpt, null, '');
       };
-      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v321TruncTracked) {
+      if (typeof sh.truncateCanvasText === 'function' && !sh.truncateCanvasText.__v322TruncTracked) {
         const origShTrunc = sh.truncateCanvasText;
         const wrappedShTrunc = function (ctx, text, maxW) {
           const fullS = String(text == null ? '' : text);
@@ -11744,10 +11744,10 @@
             _inShTruncCall = prevInSh;
           }
         };
-        wrappedShTrunc.__v321TruncTracked = true;
+        wrappedShTrunc.__v322TruncTracked = true;
         sh.truncateCanvasText = wrappedShTrunc;
       }
-      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v321RectTracked) {
+      if (typeof sh.drawSharpRoundedRect === 'function' && !sh.drawSharpRoundedRect.__v322RectTracked) {
         const origSharpRect = sh.drawSharpRoundedRect;
         const wrappedSharpRect = function (ctx, x, y, w, h, r) {
           try {
@@ -11766,7 +11766,7 @@
           } catch (e) {}
           return origSharpRect.apply(this, arguments);
         };
-        wrappedSharpRect.__v321RectTracked = true;
+        wrappedSharpRect.__v322RectTracked = true;
         sh.drawSharpRoundedRect = wrappedSharpRect;
       }
       if (typeof sh.getEffectiveHeadingText === 'function' && !sh.getEffectiveHeadingText.__v229Clean) {
@@ -12684,7 +12684,7 @@
       }
     }
 
-    // デザイン4の Result「カレンダー」出力キャンバスでも、黒(Youtube)・濃茶(Record)・原色の種別色をパステル調へ自動調和 (v321)
+    // デザイン4の Result「カレンダー」出力キャンバスでも、黒(Youtube)・濃茶(Record)・原色の種別色をパステル調へ自動調和 (v322)
     const D4_EXPORT_PROTECTED_HEXES = new Set([
       '#ffffff', '#fff', '#fcf6f8', '#fceef2', '#f5ecee', '#dbaec0', '#ce96ac', '#e3becd',
       '#4d3b41', '#786169', '#a18a92', '#fcecf1', '#f2ced9', '#eed6df', '#faf3f5', '#f6e8ed',
@@ -12791,7 +12791,7 @@
       return isRgba ? hexToRgbaSafe(tuned, a) : tuned;
     }
 
-    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v321CalHdrHooked) {
+    if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.__v322CalHdrHooked) {
       const proto = CanvasRenderingContext2D.prototype;
 
       const fillStyleDesc = Object.getOwnPropertyDescriptor(proto, 'fillStyle');
@@ -13369,10 +13369,10 @@
         return origProtoDrawImage.apply(this, arguments);
       };
 
-      proto.__v321CalHdrHooked = true;
+      proto.__v322CalHdrHooked = true;
     }
 
-    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v321CalExportHooked) {
+    if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype.__v322CalExportHooked) {
       const cProto = HTMLCanvasElement.prototype;
       const origToDataURL = cProto.toDataURL;
       const origToBlob = cProto.toBlob;
@@ -13421,7 +13421,7 @@
           return origToBlob.apply(this, arguments);
         };
       }
-      cProto.__v321CalExportHooked = true;
+      cProto.__v322CalExportHooked = true;
     }
 
     function restoreCalSummaryDefaultOnce() {
@@ -13474,8 +13474,8 @@
 
     function syncPhrasePreviewAndCopyHooks() {
       const prevEl = domEl('calExpPhraseLivePreview');
-      if (prevEl && !prevEl.__v321PhraseObserved && typeof MutationObserver === 'function') {
-        prevEl.__v321PhraseObserved = true;
+      if (prevEl && !prevEl.__v322PhraseObserved && typeof MutationObserver === 'function') {
+        prevEl.__v322PhraseObserved = true;
         let syncing = false;
         const obs = new MutationObserver(() => {
           if (syncing) return;
@@ -13492,8 +13492,8 @@
       }
 
       const pgChk = domEl('calExpOptPageNum');
-      if (pgChk && !pgChk.__v321InitDone) {
-        pgChk.__v321InitDone = true;
+      if (pgChk && !pgChk.__v322InitDone) {
+        pgChk.__v322InitDone = true;
         try {
           const savedCal = localStorage.getItem(CAL_PAGENUM_STORAGE_KEY);
           const initFlag = (savedCal === '1' || savedCal === '0') ? (savedCal === '1') : !!state.showPageNum;
@@ -13518,8 +13518,8 @@
       };
 
       const pagesWrap = domEl('calExpPagesListWrap') || domEl('calExpImagePreviewWrap');
-      if (pagesWrap && !pagesWrap.__v321PagesObserved && typeof MutationObserver === 'function') {
-        pagesWrap.__v321PagesObserved = true;
+      if (pagesWrap && !pagesWrap.__v322PagesObserved && typeof MutationObserver === 'function') {
+        pagesWrap.__v322PagesObserved = true;
         const pagesObs = new MutationObserver(() => {
           schedulePreviewCalPageNumbersSync();
         });
@@ -13546,7 +13546,7 @@
         schedulePreviewCalPageNumbersSync();
       };
 
-      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v321PageNumReset) {
+      if (typeof window.resetCalExportPreferences === 'function' && !window.resetCalExportPreferences.__v322PageNumReset) {
         const origResetPrefs = window.resetCalExportPreferences;
         const wrappedResetPrefs = function () {
           state.showPageNum = false;
@@ -13559,12 +13559,12 @@
           schedulePreviewCalPageNumbersSync();
           return res;
         };
-        wrappedResetPrefs.__v321PageNumReset = true;
+        wrappedResetPrefs.__v322PageNumReset = true;
         window.resetCalExportPreferences = wrappedResetPrefs;
       }
 
       ['downloadCalExportPdf', 'downloadCalExportPng', 'downloadCalExportJpg', 'copyCalExportImage'].forEach(expFnName => {
-        if (typeof window[expFnName] === 'function' && !window[expFnName].__v321BatchPageTracked) {
+        if (typeof window[expFnName] === 'function' && !window[expFnName].__v322BatchPageTracked) {
           const origExp = window[expFnName];
           const wrappedExp = async function () {
             const liveTotal = syncAllPreviewCalCanvasesPageNumbers();
@@ -13579,14 +13579,14 @@
               _calBatchExportSeq = 0;
             }
           };
-          wrappedExp.__v321BatchPageTracked = true;
+          wrappedExp.__v322BatchPageTracked = true;
           window[expFnName] = wrappedExp;
         }
       });
 
       schedulePreviewCalPageNumbersSync();
 
-      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v321PhraseSynced) {
+      if (typeof window.copyCalExportFixedPhrase === 'function' && !window.copyCalExportFixedPhrase.__v322PhraseSynced) {
         const origCopyPhrase = window.copyCalExportFixedPhrase;
         const wrappedCopyPhrase = async function () {
           const clip = navigator && navigator.clipboard;
@@ -13604,13 +13604,13 @@
             }
           }
         };
-        wrappedCopyPhrase.__v321PhraseSynced = true;
+        wrappedCopyPhrase.__v322PhraseSynced = true;
         window.copyCalExportFixedPhrase = wrappedCopyPhrase;
       }
     }
 
     // -----------------------------------------------------------------------
-    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v321)
+    // デザイン 1 (Classic Line) ⇄ デザイン 2 (Linear / Vercel Modern Bento) 統合コントローラ (v322)
     // -----------------------------------------------------------------------
     function applyCalExportPaletteForDesignMode(modeStr) {
       const shRef = getShared();
@@ -14310,7 +14310,7 @@
       scheduleChartsLayoutResize();
     };
 
-    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v321DesignThemeHooked) {
+    if (typeof window.toggleThemeMode === 'function' && !window.toggleThemeMode.__v322DesignThemeHooked) {
       const origToggleThemeD2 = window.toggleThemeMode;
       const wrappedToggleThemeD2 = function () {
         const res = origToggleThemeD2.apply(this, arguments);
@@ -14323,7 +14323,7 @@
         } catch (e) {}
         return res;
       };
-      wrappedToggleThemeD2.__v321DesignThemeHooked = true;
+      wrappedToggleThemeD2.__v322DesignThemeHooked = true;
       window.toggleThemeMode = wrappedToggleThemeD2;
     }
 
@@ -14399,15 +14399,15 @@
     function installSidebarAndKpiHighlightEnhancements() {
       updateStickyHeaderHeightCssVar();
       const hdrEl = typeof document !== 'undefined' ? document.querySelector('header.hero-gradient') : null;
-      if (hdrEl && !hdrEl.__v321HdrResizeObserved && typeof ResizeObserver === 'function') {
-        hdrEl.__v321HdrResizeObserved = true;
+      if (hdrEl && !hdrEl.__v322HdrResizeObserved && typeof ResizeObserver === 'function') {
+        hdrEl.__v322HdrResizeObserved = true;
         const ro = new ResizeObserver(() => updateStickyHeaderHeightCssVar());
         ro.observe(hdrEl);
       }
 
       const tabNav = domEl('mainTabNav');
-      if (tabNav && !tabNav.__v321NavClickBound) {
-        tabNav.__v321NavClickBound = true;
+      if (tabNav && !tabNav.__v322NavClickBound) {
+        tabNav.__v322NavClickBound = true;
         tabNav.addEventListener('click', (ev) => {
           const tabBtn = ev.target && ev.target.closest ? ev.target.closest('button[id^="tabBtn-"]') : null;
           if (!tabBtn) return;
@@ -14422,39 +14422,39 @@
       }
 
       const sec = domEl('kpiSection');
-      if (sec && !sec.__v321KpiObserved && typeof MutationObserver === 'function') {
-        sec.__v321KpiObserved = true;
+      if (sec && !sec.__v322KpiObserved && typeof MutationObserver === 'function') {
+        sec.__v322KpiObserved = true;
         const obs = new MutationObserver(() => {
           syncKpiToggleButtonsState();
         });
         obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
       }
 
-      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v321KpiHooked) {
+      if (typeof window.toggleKpiSection === 'function' && !window.toggleKpiSection.__v322KpiHooked) {
         const origToggleKpi = window.toggleKpiSection;
         const wrappedToggleKpi = function () {
           const res = origToggleKpi.apply(this, arguments);
           syncKpiToggleButtonsState();
           return res;
         };
-        wrappedToggleKpi.__v321KpiHooked = true;
+        wrappedToggleKpi.__v322KpiHooked = true;
         window.toggleKpiSection = wrappedToggleKpi;
       }
 
-      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v321TempTodayHooked) {
+      if (typeof window.autoCalGoToToday === 'function' && !window.autoCalGoToToday.__v322TempTodayHooked) {
         const origGoToday = window.autoCalGoToToday;
         const wrappedGoToday = function () {
           const res = origGoToday.apply(this, arguments);
           triggerCalendarTodayJumpAndTempFlash();
           return res;
         };
-        wrappedGoToday.__v321TempTodayHooked = true;
+        wrappedGoToday.__v322TempTodayHooked = true;
         window.autoCalGoToToday = wrappedGoToday;
       }
 
       const calBody = domEl('autoCalBodyContainer') || domEl('tab-calendar');
-      if (calBody && !calBody.__v321CalTodayObserved && typeof MutationObserver === 'function') {
-        calBody.__v321CalTodayObserved = true;
+      if (calBody && !calBody.__v322CalTodayObserved && typeof MutationObserver === 'function') {
+        calBody.__v322CalTodayObserved = true;
         let calFlashBusy = false;
         const calObs = new MutationObserver(() => {
           if (calFlashBusy) return;
@@ -14475,8 +14475,8 @@
       // フッターおよび左サイドバーの「?」ボタンへのホバープレビュー連動 ＆「⚙ データ管理」開閉時の自動スクロール補助
       ['footerGuideBtn', 'd2SidebarGuideBtn'].forEach(gId => {
         const gBtn = domEl(gId);
-        if (gBtn && !gBtn.__v321GuideHoverBound) {
-          gBtn.__v321GuideHoverBound = true;
+        if (gBtn && !gBtn.__v322GuideHoverBound) {
+          gBtn.__v322GuideHoverBound = true;
           gBtn.addEventListener('mouseenter', () => {
             if (_guideHoverCloseTimer) {
               clearTimeout(_guideHoverCloseTimer);
@@ -14504,8 +14504,8 @@
       });
 
       const guidePopEl = domEl('guidePopover');
-      if (guidePopEl && !guidePopEl.__v321GuidePopHoverBound) {
-        guidePopEl.__v321GuidePopHoverBound = true;
+      if (guidePopEl && !guidePopEl.__v322GuidePopHoverBound) {
+        guidePopEl.__v322GuidePopHoverBound = true;
         guidePopEl.addEventListener('mouseenter', () => {
           if (_guideHoverCloseTimer) {
             clearTimeout(_guideHoverCloseTimer);
@@ -14588,8 +14588,8 @@
 
       syncImporterPanelSingleActionButtons();
       const impPanelEl = domEl('importerPanel');
-      if (impPanelEl && !impPanelEl.__v321ImpDedupObserved && typeof MutationObserver === 'function') {
-        impPanelEl.__v321ImpDedupObserved = true;
+      if (impPanelEl && !impPanelEl.__v322ImpDedupObserved && typeof MutationObserver === 'function') {
+        impPanelEl.__v322ImpDedupObserved = true;
         let dedupBusy = false;
         const impObs = new MutationObserver(() => {
           if (dedupBusy) return;
@@ -14601,7 +14601,7 @@
         impObs.observe(impPanelEl, { childList: true, subtree: true });
       }
 
-      if (typeof window.toggleImporter === 'function' && !window.toggleImporter.__v321DataManageHooked) {
+      if (typeof window.toggleImporter === 'function' && !window.toggleImporter.__v322DataManageHooked) {
         const origToggleImp = window.toggleImporter;
         const wrappedToggleImp = function () {
           syncImporterPanelSingleActionButtons();
@@ -14620,12 +14620,12 @@
           }
           return res;
         };
-        wrappedToggleImp.__v321DataManageHooked = true;
+        wrappedToggleImp.__v322DataManageHooked = true;
         window.toggleImporter = wrappedToggleImp;
       }
 
-      if (typeof document !== 'undefined' && !document.__v321D2SidebarKeyBound) {
-        document.__v321D2SidebarKeyBound = true;
+      if (typeof document !== 'undefined' && !document.__v322D2SidebarKeyBound) {
+        document.__v322D2SidebarKeyBound = true;
         document.addEventListener('click', (ev) => {
           const tNode = ev.target && ev.target.closest ? ev.target : null;
           const pop = domEl('uiDesignFuncPopover');
@@ -14727,7 +14727,7 @@
   })();
 
   // -------------------------------------------------------------------------
-  // 12) デザイン1（1 · ライン）専用マイクロインタラクション＆操作感コントローラ (v321)
+  // 12) デザイン1（1 · ライン）専用マイクロインタラクション＆操作感コントローラ (v322)
   //     - ① 上部ハイライト6指標の滑らかな数値カウント遷移（MutationObserver不使用・等幅安定）
   //     - ② メインタブ下線 ＆ セグメント切替ピルのFLIPスライド追従（追加DOMゼロ）
   //     - ④ コピーボタン完了表示（✓ コピー済）＆ ドロップダウン矢印回転同期
@@ -15028,8 +15028,8 @@
     function installKpiSpanMutationObserver() {
       if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
       const kpiSec = domEl('kpiSection');
-      if (!kpiSec || kpiSec.__v321NfObserved) return;
-      kpiSec.__v321NfObserved = true;
+      if (!kpiSec || kpiSec.__v322NfObserved) return;
+      kpiSec.__v322NfObserved = true;
       const obs = new MutationObserver((mutations) => {
         for (let i = 0; i < mutations.length; i++) {
           const t = mutations[i].target;
@@ -15193,21 +15193,21 @@
         'toggleFairCompareMode',
         'setFairCompareMonth'
       ].forEach(fnName => {
-        if (typeof window[fnName] !== 'function' || window[fnName].__v321D13KpiHooked) return;
+        if (typeof window[fnName] !== 'function' || window[fnName].__v322D13KpiHooked) return;
         const orig = window[fnName];
         const wrapped = function () {
           const res = orig.apply(this, arguments);
           scheduleDesign1KpiCheck();
           return res;
         };
-        wrapped.__v321D13KpiHooked = true;
+        wrapped.__v322D13KpiHooked = true;
         Object.keys(orig).forEach(k => {
           if (k.startsWith('__') && !(k in wrapped)) wrapped[k] = orig[k];
         });
         window[fnName] = wrapped;
       });
 
-      if (typeof window.switchTab === 'function' && !window.switchTab.__v321D13TabGlideHooked) {
+      if (typeof window.switchTab === 'function' && !window.switchTab.__v322D13TabGlideHooked) {
         const origSwitch = window.switchTab;
         const wrappedSwitch = function () {
           const navBar = typeof document !== 'undefined' ? document.querySelector('#mainTabNav .nav-tabs-bar') : null;
@@ -15220,14 +15220,14 @@
           scheduleDesign1KpiCheck();
           return res;
         };
-        wrappedSwitch.__v321D13TabGlideHooked = true;
+        wrappedSwitch.__v322D13TabGlideHooked = true;
         Object.keys(origSwitch).forEach(k => {
           if (k.startsWith('__') && !(k in wrappedSwitch)) wrappedSwitch[k] = origSwitch[k];
         });
         window.switchTab = wrappedSwitch;
       }
 
-      if (typeof window.setWrappedAnnualSheet === 'function' && !window.setWrappedAnnualSheet.__v321D13SheetGlideHooked) {
+      if (typeof window.setWrappedAnnualSheet === 'function' && !window.setWrappedAnnualSheet.__v322D13SheetGlideHooked) {
         const origSetSheet = window.setWrappedAnnualSheet;
         const wrappedSetSheet = function () {
           const sheetWrap = domEl('wrSumSheetTabsWrap');
@@ -15239,7 +15239,7 @@
           if (snap) playFlipGlideFromSnapshot(snap);
           return res;
         };
-        wrappedSetSheet.__v321D13SheetGlideHooked = true;
+        wrappedSetSheet.__v322D13SheetGlideHooked = true;
         Object.keys(origSetSheet).forEach(k => {
           if (k.startsWith('__') && !(k in wrappedSetSheet)) wrappedSetSheet[k] = origSetSheet[k];
         });
@@ -15252,7 +15252,7 @@
         'copyCalExportFixedPhrase',
         'copyCalExportText'
       ].forEach(fnName => {
-        if (typeof window[fnName] !== 'function' || window[fnName].__v321D13CopyFeedbackHooked) return;
+        if (typeof window[fnName] !== 'function' || window[fnName].__v322D13CopyFeedbackHooked) return;
         const origCopy = window[fnName];
         const wrappedCopy = async function () {
           const targetBtn = resolveRecentCopyButton(fnName);
@@ -15260,7 +15260,7 @@
           if (targetBtn) flashCopyButtonSuccessForDesign1And3(targetBtn);
           return res;
         };
-        wrappedCopy.__v321D13CopyFeedbackHooked = true;
+        wrappedCopy.__v322D13CopyFeedbackHooked = true;
         Object.keys(origCopy).forEach(k => {
           if (k.startsWith('__') && !(k in wrappedCopy)) wrappedCopy[k] = origCopy[k];
         });
@@ -15269,8 +15269,8 @@
     }
 
     function bindDesign1And3DocumentListeners() {
-      if (typeof document === 'undefined' || document.__v321D13MicroBound) return;
-      document.__v321D13MicroBound = true;
+      if (typeof document === 'undefined' || document.__v322D13MicroBound) return;
+      document.__v322D13MicroBound = true;
 
       window.addEventListener('yukimi:number-flow-ready', () => {
         syncDesign3NumberFlowKpis(true);

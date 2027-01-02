@@ -5443,9 +5443,9 @@ footer.app-compact-footer #importerPanel:not(.hidden) {
 }
 
 /* =========================================================================
-   v320 詳細・月別推移モーダル（#detailModal）：
-   - 区分ジャンプバーをスクロール領域外（#detailModalJumpSlot）へ分離固定（背景色浮きゼロ・隙間ゼロ）
-   - 全月別モーダル（月別配信数・時間帯別・歌枠・イベント・Full・Short等）の6列テーブル幅最適化＆列見出し完全固定
+   v322 詳細・月別推移モーダル（#detailModal）：
+   - overflow: clip および fitsHoriz 分岐による sticky 解除を撤廃し、全デザイン・全ブラウザ（iPad Safari 含む）でネイティブ position: sticky を常時有効化
+   - 6列一覧テーブル（タグ群 flex-wrap・連結バッジ幅制限）の最適化と border-collapse: separate による角丸・境界線維持
    ========================================================================= */
 #detailModal > div {
   display: flex !important;
@@ -5453,8 +5453,9 @@ footer.app-compact-footer #importerPanel:not(.hidden) {
   max-height: min(86vh, 86dvh) !important;
   overflow: hidden !important;
 }
-#detailModal.is-compact-list-modal > div {
-  max-width: min(54rem, calc(100vw - 24px)) !important;
+#detailModal.is-compact-list-modal > div,
+#detailModal:has(table thead) > div {
+  max-width: min(56rem, calc(100vw - 24px)) !important;
 }
 #detailModal > div > div:first-child {
   flex-shrink: 0 !important;
@@ -5482,16 +5483,20 @@ html.dark #detailModalJumpSlot {
   background: transparent !important;
 }
 #detailModalBody {
-  flex: 1 1 0% !important;
+  flex: 1 1 auto !important;
   min-height: 0 !important;
   overflow-y: auto !important;
+  overflow-x: auto !important;
+  position: relative !important;
   padding-top: 8px !important;
   padding-bottom: 10px !important;
 }
-#detailModal.is-compact-list-modal #detailModalBody {
+#detailModal.is-compact-list-modal #detailModalBody,
+#detailModal:has(table thead) #detailModalBody {
   padding-top: 0 !important;
 }
-#detailModal.is-compact-list-modal #detailModalBody > :first-child {
+#detailModal.is-compact-list-modal #detailModalBody > :first-child,
+#detailModal:has(table thead) #detailModalBody > :first-child {
   padding-top: 8px;
 }
 #detailModal.is-compact-list-modal #detailModalCount,
@@ -5505,65 +5510,70 @@ html.dark #detailModalJumpSlot {
 #detailModalBody .modal-hidden-ctrl {
   display: none !important;
 }
-/* 6列一覧テーブル（サムネ・日時・タイトル・タグ・Setlist・時間）でも右端列が見切れず収まるよう自動折り返し最適化 */
+/* 6列一覧テーブル（サムネ・日時・タイトル・タグ・Setlist・時間）の折り返し＆幅最適化 */
 @media (min-width: 640px) {
-  #detailModalBody table.detail-modal-table {
+  #detailModalBody :is(table.detail-modal-table, table:has(thead)) {
     width: 100% !important;
   }
   #detailModalBody .detail-modal-table td.detail-title-cell {
-    min-width: 11rem !important;
-    max-width: 21rem !important;
+    min-width: 10.5rem !important;
+    max-width: 19.5rem !important;
   }
+}
+#detailModalBody .detail-modal-table td.detail-title-cell :is(.flex, .inline-flex):not(.st-link-merge-badge):not(.collab-partner-tag) {
+  flex-wrap: wrap !important;
 }
 #detailModalBody .detail-modal-table td.detail-wrap-badges-cell {
   white-space: normal !important;
-  min-width: 5.5rem;
-  max-width: 11.5rem;
+  min-width: 5.2rem;
+  max-width: 10.5rem;
+}
+#detailModalBody .detail-modal-table td.detail-wrap-badges-cell div {
+  flex-wrap: wrap !important;
+  white-space: normal !important;
 }
 #detailModalBody .detail-modal-table .st-link-merge-badge {
-  max-width: min(19rem, 100%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
+  max-width: min(15.5rem, 100%) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  vertical-align: middle;
 }
-/* 各一覧ごとの列見出し固定（overflow: clip で角丸はみ出しゼロ、top: 0px で浮き・隙間ゼロ） */
-#detailModalBody .is-sticky-thead-ready {
-  overflow: clip !important;
-  overflow-x: clip !important;
-  overflow-y: clip !important;
-  max-height: none !important;
-}
-#detailModalBody .is-sticky-thead-inner-pass {
+/* #detailModalBody と table の間にあるすべての中間ラッパーの overflow 制限を完全解除（WebKit / Chrome 共通で sticky を #detailModalBody に直結） */
+#detailModalBody :is(.sec-table-wrap, .is-sticky-thead-ready, .is-sticky-thead-inner-pass, div:has(table)) {
   overflow: visible !important;
   overflow-x: visible !important;
   overflow-y: visible !important;
   max-height: none !important;
 }
-#detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
+/* 各一覧ごとの列見出しを常時ネイティブ position: sticky で上端 0px へ固定 */
+#detailModalBody :is(table.detail-modal-table, table:has(thead)) {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+#detailModalBody :is(table.detail-modal-table, table:has(thead)) :is(thead, thead tr) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+}
+#detailModalBody :is(table.detail-modal-table, table:has(thead)) thead :is(th, td) {
   position: sticky !important;
   top: 0 !important;
-  z-index: 18 !important;
-  background-color: #f8fafc;
-  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.09);
+  z-index: 22 !important;
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
 }
-html.dark #detailModalBody .is-sticky-thead-ready :is(table.detail-modal-table, table) thead th {
-  background-color: #171329;
-  box-shadow: inset 0 -1px 0 rgba(226, 232, 240, 0.10);
+html.dark #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead :is(th, td) {
+  background-color: #171329 !important;
+  border-bottom-color: rgba(226, 232, 240, 0.10) !important;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.26);
 }
-/* 小画面で横スクロールが必要なテーブル用の垂直追従ヘッダー */
-#detailModalBody .is-js-sticky-thead :is(table.detail-modal-table, table) thead {
-  position: relative;
-  z-index: 18;
-  will-change: transform;
+#detailModalBody :is(table.detail-modal-table, table:has(thead)) tbody tr + tr > td {
+  border-top: 1px solid #f1f5f9;
 }
-#detailModalBody .is-js-sticky-thead :is(table.detail-modal-table, table) thead th {
-  background-color: #f8fafc;
-  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.09);
-}
-html.dark #detailModalBody .is-js-sticky-thead :is(table.detail-modal-table, table) thead th {
-  background-color: #171329;
-  box-shadow: inset 0 -1px 0 rgba(226, 232, 240, 0.10);
+html.dark #detailModalBody :is(table.detail-modal-table, table:has(thead)) tbody tr + tr > td {
+  border-top-color: rgba(226, 232, 240, 0.08);
 }
 
 /* v313 公式 <number-flow> Web Component 表示制御（デザイン3かつハイドレーション完了時のみ有効化） */

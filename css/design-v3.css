@@ -1945,36 +1945,44 @@ html[data-design="3"].dark #detailModalJumpSlot {
   background-color: rgba(16, 19, 64, 0.22) !important;
   border-bottom: 1px solid var(--d3-border) !important;
 }
-html[data-design="3"] #detailModalBody .is-sticky-thead-ready {
-  overflow: clip !important;
-  overflow-x: clip !important;
-  overflow-y: clip !important;
+html[data-design="3"] #detailModalBody :is(.sec-table-wrap, .is-sticky-thead-ready, .is-sticky-thead-inner-pass, div:has(table)) {
+  overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  max-height: none !important;
 }
 /* 通常位置（未スタック時）は背面のガラス色を透過させ、白い帯が浮いて見えないようにする */
-html[data-design="3"]:not(.dark) #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead:not(.is-thead-stuck) th {
-  background-color: rgba(106, 77, 212, 0.075) !important;
+html[data-design="3"]:not(.dark) #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead:not(.is-thead-stuck) :is(th, td) {
+  background-color: rgba(18, 22, 46, 0.055) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  box-shadow: inset 0 -1px 0 var(--d3-geo-line) !important;
+  border-bottom: 1px solid var(--d3-geo-line) !important;
+  box-shadow: none !important;
 }
-html[data-design="3"].dark #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead:not(.is-thead-stuck) th {
-  background-color: rgba(164, 167, 227, 0.095) !important;
+html[data-design="3"].dark #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead:not(.is-thead-stuck) :is(th, td) {
+  background-color: rgba(226, 232, 255, 0.075) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  box-shadow: inset 0 -1px 0 var(--d3-border) !important;
+  border-bottom: 1px solid var(--d3-border) !important;
+  box-shadow: none !important;
 }
-/* スクロール追従中（上端スタック時）のみ、モーダルタイトルバーと同系色のラベンダーフロストガラスで背後行をマスク */
-html[data-design="3"]:not(.dark) #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead.is-thead-stuck th {
-  background-color: var(--d3-modal-stuck-th-bg, rgba(196, 186, 228, 0.90)) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-  box-shadow: inset 0 -1px 0 var(--d3-geo-line) !important;
+/* スクロール追従中（上端スタック時）はモーダルヘッダーと同トーンの不透明に近いフロスト色で背後行を確実にマスク */
+html[data-design="3"]:not(.dark) #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead.is-thead-stuck :is(th, td) {
+  background-color: var(--d3-modal-stuck-th-bg, rgba(238, 241, 249, 0.96)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--d3-geo-line-strong) !important;
+  box-shadow: 0 2px 8px -2px rgba(13, 15, 28, 0.08) !important;
 }
-html[data-design="3"].dark #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead.is-thead-stuck th {
-  background-color: var(--d3-modal-stuck-th-bg, rgba(18, 21, 66, 0.92)) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-  box-shadow: inset 0 -1px 0 var(--d3-border) !important;
+html[data-design="3"].dark #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead.is-thead-stuck :is(th, td) {
+  background-color: var(--d3-modal-stuck-th-bg, rgba(16, 18, 30, 0.96)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--d3-border-strong) !important;
+  box-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.45) !important;
+}
+html[data-design="3"] #detailModalBody :is(table.detail-modal-table, table:has(thead)) tbody tr + tr > td {
+  border-top: 1px solid var(--d3-geo-line) !important;
 }
 
 /* 15. デザイン3：NumberFlow 公式 Web Component・Liquid Glass 小パーツ精緻化・共有ピル滑走・Bézier Easing 統一 (v313) */

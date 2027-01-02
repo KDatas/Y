@@ -2012,9 +2012,13 @@ html[data-design="2"] #detailModalJumpSlot {
   background-color: var(--d2-bg-surface) !important;
   border-bottom: 1px solid var(--d2-line) !important;
 }
-html[data-design="2"] #detailModalBody :is(.is-sticky-thead-ready, .is-js-sticky-thead) :is(table.detail-modal-table, table) thead th {
+html[data-design="2"] #detailModalBody :is(table.detail-modal-table, table:has(thead)) thead :is(th, td) {
   background-color: var(--d2-bg-surface) !important;
-  box-shadow: inset 0 -1px 0 var(--d2-line-mid) !important;
+  border-bottom: 1px solid var(--d2-line-mid) !important;
+  box-shadow: none !important;
+}
+html[data-design="2"] #detailModalBody :is(table.detail-modal-table, table:has(thead)) tbody tr + tr > td {
+  border-top: 1px solid var(--d2-line) !important;
 }
 html[data-design="2"] :is(.mv-gallery-card, .mv-gallery-card > div:last-child),
 html[data-design="2"].dark :is(.mv-gallery-card, .mv-gallery-card > div:last-child) {

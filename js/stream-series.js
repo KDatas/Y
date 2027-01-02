@@ -9474,7 +9474,7 @@ function clearAllSetlistTypeOptions() {
   }
 
   function markMultiBadgeCellsForCleanTableFit(tbl) {
-    if (!tbl || tbl.dataset.v320CellsMarked === '1') return;
+    if (!tbl || tbl.dataset.v322CellsMarked === '1') return;
     const headRow = tbl.querySelector('thead tr');
     if (!headRow) return;
     const ths = Array.from(headRow.children);
@@ -9483,7 +9483,7 @@ function clearAllSetlistTypeOptions() {
     ths.forEach((th, idx) => {
       const hTx = String(th.textContent || '').replace(/\s+/g, ' ').trim();
       if (/タイトル|曲名/.test(hTx)) titleColIdx = idx;
-      else if (/^(?:タグ|種別|種別タグ|分類|カテゴリ|共演|コラボ|クレジット|媒体)/.test(hTx)) {
+      else if (/(?:タグ|種別|分類|カテゴリ|共演|コラボ|クレジット|媒体|チャンネル|メンバー|参加|会場|備考)/.test(hTx)) {
         wrapColIndices.push(idx);
       }
     });
@@ -9499,7 +9499,7 @@ function clearAllSetlistTypeOptions() {
         });
       });
     }
-    tbl.dataset.v320CellsMarked = '1';
+    tbl.dataset.v322CellsMarked = '1';
   }
 
   function updateStuckTheadStatesAndJsFallback(bodyEl) {
@@ -9507,7 +9507,7 @@ function clearAllSetlistTypeOptions() {
     const bodyRect = bodyEl.getBoundingClientRect();
     if (bodyRect.height <= 0) return;
 
-    // デザイン3用：上端スタック中の thead が #detailModalHeaderBar と完全に同トーンになるよう実効背景色をサンプル同期
+    // デザイン3用：上端スタック中の thead が #detailModalHeaderBar と同トーンになるよう実効背景色をサンプル同期
     if (getCurrentChartDesignMode() === '3' && !bodyEl.dataset.v320D3ThToneSynced) {
       const hdrBar = document.getElementById('detailModalHeaderBar');
       if (hdrBar) {
@@ -9515,7 +9515,7 @@ function clearAllSetlistTypeOptions() {
         const effHex = resolveCanvasEffectiveBgColor(hdrBar, dark);
         const rgba = parseCssColorToRgba(effHex);
         if (rgba) {
-          bodyEl.style.setProperty('--d3-modal-stuck-th-bg', `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${dark ? 0.92 : 0.90})`);
+          bodyEl.style.setProperty('--d3-modal-stuck-th-bg', `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${dark ? 0.96 : 0.95})`);
           bodyEl.dataset.v320D3ThToneSynced = '1';
         }
       }
@@ -9526,31 +9526,18 @@ function clearAllSetlistTypeOptions() {
     tables.forEach(tbl => {
       const thead = tbl.querySelector('thead');
       if (!thead) return;
+      if (thead.style.transform) thead.style.transform = '';
+      const firstTh = thead.querySelector('th, td') || thead;
       const tblRect = tbl.getBoundingClientRect();
-      const theadH = thead.offsetHeight || 28;
-      const cardWrap = tbl._v320CardWrap;
-
-      if (cardWrap && cardWrap.classList.contains('is-js-sticky-thead')) {
-        // 小画面で横スクロールが有効なテーブル：translate3d で垂直方向のみ上端に固定追従
-        if (tblRect.top < stickyEdgeY - 0.5 && tblRect.bottom > stickyEdgeY + theadH + 4) {
-          const maxDy = Math.max(0, tblRect.height - theadH);
-          const dy = Math.min(maxDy, Math.max(0, stickyEdgeY - tblRect.top));
-          thead.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
-          thead.classList.add('is-thead-stuck');
-        } else {
-          if (thead.style.transform) thead.style.transform = '';
-          thead.classList.remove('is-thead-stuck');
-        }
-      } else {
-        if (thead.style.transform) thead.style.transform = '';
-        const thRect = thead.getBoundingClientRect();
-        const isStuckNow =
-          bodyEl.scrollTop > 2 &&
-          tblRect.top < stickyEdgeY - 1 &&
-          tblRect.bottom > stickyEdgeY + theadH + 2 &&
-          Math.abs(thRect.top - stickyEdgeY) <= 3.5;
-        thead.classList.toggle('is-thead-stuck', isStuckNow);
-      }
+      const thRect = firstTh.getBoundingClientRect();
+      const theadH = firstTh.offsetHeight || thead.offsetHeight || 28;
+      // 注意：sticky は <th> に掛かるため <thead> ではなく <th>（および <table> の上下端）で吸着状態を判定する (v322)
+      const isStuckNow =
+        bodyEl.scrollTop > 1 &&
+        tblRect.top < stickyEdgeY - 0.5 &&
+        tblRect.bottom > stickyEdgeY + theadH * 0.45 &&
+        Math.abs(thRect.top - stickyEdgeY) <= 6;
+      thead.classList.toggle('is-thead-stuck', isStuckNow);
     });
   }
 
@@ -9566,7 +9553,8 @@ function clearAllSetlistTypeOptions() {
       }
       markMultiBadgeCellsForCleanTableFit(tbl);
 
-      // tbl から #detailModalBody 直下までの全祖先要素を収集し、途中の overflow:hidden / overflow:auto トラップをすべて解除可能にする
+      // tbl から #detailModalBody 直下までの全祖先要素の overflow / max-height 制限を常時解除し、
+      // 横幅超過時でも sticky を解除せず #detailModalBody 単一スクロールコンテナへ直結させる (v322)
       const ancestorsToBody = [];
       let cur = tbl.parentElement;
       while (cur && cur !== bodyEl) {
@@ -9575,7 +9563,6 @@ function clearAllSetlistTypeOptions() {
       }
       if (!ancestorsToBody.length) return;
 
-      // 単一テーブルだけを囲むカード枠（.sec-table-wrap または角丸ボーダー枠）を特定
       let cardWrap = tbl.closest('.sec-table-wrap');
       if (!cardWrap || !bodyEl.contains(cardWrap)) {
         cardWrap = ancestorsToBody.find(anc => {
@@ -9584,29 +9571,23 @@ function clearAllSetlistTypeOptions() {
           return /\b(?:rounded|border)\b/.test(cls);
         }) || ancestorsToBody[0];
       }
-      tbl._v320CardWrap = cardWrap;
 
-      // 一旦全祖先の overflow 制限を解除した状態で実テーブル幅を正確に計測
       ancestorsToBody.forEach(anc => {
+        anc.classList.remove('is-js-sticky-thead');
+        if (anc.style) {
+          if (anc.style.overflow) anc.style.overflow = 'visible';
+          if (anc.style.overflowX) anc.style.overflowX = 'visible';
+          if (anc.style.overflowY) anc.style.overflowY = 'visible';
+          if (anc.style.maxHeight) anc.style.maxHeight = 'none';
+        }
         if (anc === cardWrap) {
-          anc.classList.remove('is-js-sticky-thead', 'is-sticky-thead-inner-pass');
+          anc.classList.remove('is-sticky-thead-inner-pass');
           anc.classList.add('is-sticky-thead-ready');
         } else {
-          anc.classList.remove('is-sticky-thead-ready', 'is-js-sticky-thead');
+          anc.classList.remove('is-sticky-thead-ready');
           anc.classList.add('is-sticky-thead-inner-pass');
         }
       });
-
-      const availW = cardWrap.clientWidth || Math.max(0, bodyEl.clientWidth - 24);
-      const fitsHoriz = availW <= 0 || tbl.scrollWidth <= availW + 8;
-
-      if (!fitsHoriz) {
-        // スマホ等の狭幅画面で横スクロールが必要な場合：最も内側のラッパーの横スクロールを残し、JS translate3d 垂直固定を有効化
-        ancestorsToBody.forEach(anc => {
-          anc.classList.remove('is-sticky-thead-ready', 'is-sticky-thead-inner-pass');
-        });
-        cardWrap.classList.add('is-js-sticky-thead');
-      }
     });
 
     updateStuckTheadStatesAndJsFallback(bodyEl);
@@ -9824,8 +9805,7 @@ function clearAllSetlistTypeOptions() {
   window.__refreshGroupedModalJumpBadges = function () {
     const bodyEl = document.getElementById('detailModalBody');
     if (bodyEl) delete bodyEl.dataset.v320D3ThToneSynced;
-    normalizeGroupedModalJumpBadges(false);
-    compactifyDetailModalSpaceAndSticky();
+    runFullDetailModalDomSync(false);
   };
 
   function runFullDetailModalDomSync(isFreshOpen = false) {
