@@ -1321,9 +1321,9 @@ html[data-design="3"] #detailModal,
 html[data-design="3"] #editModal,
 html[data-design="3"] #quickSearchModal,
 html[data-design="3"] #unusedThumbsModal {
-  background-color: rgba(14, 9, 32, 0.54) !important;
-  backdrop-filter: blur(10px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+  background-color: rgba(14, 9, 32, 0.56) !important;
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
 }
 html[data-design="3"] #yearFilterMenu,
 html[data-design="3"] #calExpMonthPickerMenu,

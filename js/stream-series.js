@@ -3900,6 +3900,8 @@ function clearAllSetlistTypeOptions() {
     });
   }
 
+  const _d2ColorObserversList = [];
+
   function syncDesign2InlineElementColors() {
     if (_syncingD2InlineDom || typeof document === 'undefined') return;
     _syncingD2InlineDom = true;
@@ -3913,6 +3915,7 @@ function clearAllSetlistTypeOptions() {
         if (rootEl) harmonizeInlineColorsWithinRootForD2(rootEl, isD2, dark);
       });
     } finally {
+      _d2ColorObserversList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
       _syncingD2InlineDom = false;
     }
   }
@@ -3930,12 +3933,13 @@ function clearAllSetlistTypeOptions() {
         syncDesign2InlineElementColors();
       });
     };
-    ['main', '#detailModalBody', '#quickSearchResultsList', '#editModal'].forEach(sel => {
+    ['main', '#detailModalBody', '#quickSearchResultsList'].forEach(sel => {
       const target = document.querySelector(sel);
-      if (target && !target.__v280D2ColorObserved) {
-        target.__v280D2ColorObserved = true;
+      if (target && !target.__v290D2ColorObserved) {
+        target.__v290D2ColorObserved = true;
         const obs = new MutationObserver(scheduleSync);
         obs.observe(target, { childList: true, subtree: true });
+        _d2ColorObserversList.push(obs);
       }
     });
     syncDesign2InlineElementColors();
@@ -6206,8 +6210,14 @@ function clearAllSetlistTypeOptions() {
     if (!barEl) return;
     Array.from(barEl.querySelectorAll('[data-tc-status]')).forEach(btn => {
       const st = btn.getAttribute('data-tc-status');
-      btn.classList.toggle('is-active', st === activeStatus);
-      btn.setAttribute('aria-pressed', st === activeStatus ? 'true' : 'false');
+      const wantOn = st === activeStatus;
+      if (btn.classList.contains('is-active') !== wantOn) {
+        btn.classList.toggle('is-active', wantOn);
+      }
+      const wantPressed = wantOn ? 'true' : 'false';
+      if (btn.getAttribute('aria-pressed') !== wantPressed) {
+        btn.setAttribute('aria-pressed', wantPressed);
+      }
     });
   }
 
@@ -6277,6 +6287,9 @@ function clearAllSetlistTypeOptions() {
       }
       updateEditTcBarActivePills(bar, _editModalTcState.selectedStatus);
     } finally {
+      if (editModalEl && Array.isArray(editModalEl.__v290TcVisObsList)) {
+        editModalEl.__v290TcVisObsList.forEach(o => { try { o.takeRecords(); } catch (e) {} });
+      }
       _mountingEditTcBar = false;
     }
   }
@@ -6303,10 +6316,25 @@ function clearAllSetlistTypeOptions() {
 
   function attachEditModalAndPersistenceHooks() {
     const editModalEl = document.getElementById('editModal');
-    if (editModalEl && !editModalEl.__v241TcVisObserved && typeof MutationObserver === 'function') {
-      editModalEl.__v241TcVisObserved = true;
-      const obs = new MutationObserver(() => syncEditModalTwitCastingStatusUI());
-      obs.observe(editModalEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    if (editModalEl && !editModalEl.__v290TcVisObserved && typeof MutationObserver === 'function') {
+      editModalEl.__v290TcVisObserved = true;
+      let tcEditScheduled = false;
+      const scheduleTcEditSync = () => {
+        if (_mountingEditTcBar || tcEditScheduled) return;
+        tcEditScheduled = true;
+        requestAnimationFrame(() => {
+          tcEditScheduled = false;
+          syncEditModalTwitCastingStatusUI();
+          if (typeof window.__syncDesign2InlineColors === 'function' && getCurrentChartDesignMode() === '2') {
+            window.__syncDesign2InlineColors();
+          }
+        });
+      };
+      const obsRootAttr = new MutationObserver(scheduleTcEditSync);
+      obsRootAttr.observe(editModalEl, { attributes: true, attributeFilter: ['class'] });
+      const obsTree = new MutationObserver(scheduleTcEditSync);
+      obsTree.observe(editModalEl, { childList: true, subtree: true });
+      editModalEl.__v290TcVisObsList = [obsRootAttr, obsTree];
 
       editModalEl.addEventListener('input', (ev) => {
         const t = ev && ev.target;
@@ -7395,30 +7423,38 @@ function clearAllSetlistTypeOptions() {
         ? window.resolveTwitCastingVisibility(stMatch, href)
         : 'public';
 
+      let wantLinkHtml = '';
+      let wantHasTcVis = false;
+      let wantTip = '';
       if (isTc && (tcVis === 'password' || tcVis === 'private') && typeof window.__getTwitCastingVisBadgeHtml === 'function') {
         const badgeHtml = window.__getTwitCastingVisBadgeHtml(tcVis);
         const visLabel = tcVis === 'private' ? '（非公開）' : '（パスワード付）';
-        linkEl.innerHTML = `${platSvg}${platNameHtml}${badgeHtml}<span class="ext-arrow-mark">↗</span>`;
-        linkEl.classList.add('lb-compact-link-btn', 'has-tc-vis');
-        linkEl.classList.toggle('has-plat-label', Boolean(platShort || platSvg));
-        const fullTip = `${baseTip.replace(/（(?:非公開|パスワード付)）/g, '')}${visLabel}`;
-        linkEl.title = fullTip;
-        linkEl.setAttribute('aria-label', fullTip);
+        wantLinkHtml = `${platSvg}${platNameHtml}${badgeHtml}<span class="ext-arrow-mark">↗</span>`;
+        wantHasTcVis = true;
+        wantTip = `${baseTip.replace(/（(?:非公開|パスワード付)）/g, '')}${visLabel}`;
       } else {
-        linkEl.classList.remove('has-tc-vis');
-        linkEl.innerHTML = `${platSvg}${platNameHtml}<span class="ext-arrow-mark">↗</span>`;
-        const cleanBase = baseTip.replace(/（(?:非公開|パスワード付)）/g, '') || 'リンクを開く';
-        linkEl.title = cleanBase;
-        linkEl.setAttribute('aria-label', cleanBase);
-        linkEl.classList.add('lb-compact-link-btn');
-        linkEl.classList.toggle('has-plat-label', Boolean(platShort || platSvg));
+        wantLinkHtml = `${platSvg}${platNameHtml}<span class="ext-arrow-mark">↗</span>`;
+        wantHasTcVis = false;
+        wantTip = baseTip.replace(/（(?:非公開|パスワード付)）/g, '') || 'リンクを開く';
       }
-    }
 
-    // 以前のクラス付与を一旦リセットして二重カード化を防止
-    overlay.querySelectorAll('.lb-caption-card, .lb-caption-top-row, .lb-caption-extra-row, .lb-modal-inner, .lb-sibling-panel').forEach(el => {
-      el.classList.remove('lb-caption-card', 'lb-caption-top-row', 'lb-caption-extra-row', 'lb-modal-inner', 'lb-sibling-panel');
-    });
+      if (linkEl.dataset.v290LbLinkHtml !== wantLinkHtml || linkEl.children.length === 0) {
+        linkEl.innerHTML = wantLinkHtml;
+        linkEl.dataset.v290LbLinkHtml = wantLinkHtml;
+      }
+      if (!linkEl.classList.contains('lb-compact-link-btn')) {
+        linkEl.classList.add('lb-compact-link-btn');
+      }
+      if (linkEl.classList.contains('has-tc-vis') !== wantHasTcVis) {
+        linkEl.classList.toggle('has-tc-vis', wantHasTcVis);
+      }
+      const wantHasPlat = Boolean(platShort || platSvg);
+      if (linkEl.classList.contains('has-plat-label') !== wantHasPlat) {
+        linkEl.classList.toggle('has-plat-label', wantHasPlat);
+      }
+      if (linkEl.title !== wantTip) linkEl.title = wantTip;
+      if (linkEl.getAttribute('aria-label') !== wantTip) linkEl.setAttribute('aria-label', wantTip);
+    }
 
     const captionCloseBtn = closeBtns.find(b => linkEl && b.parentElement === linkEl.parentElement) || closeBtns[closeBtns.length - 1] || null;
     const btnGroup = (linkEl && linkEl.parentElement) || (captionCloseBtn && captionCloseBtn.parentElement);
@@ -7426,76 +7462,90 @@ function clearAllSetlistTypeOptions() {
       (titleNodeId && titleNodeId.parentElement) ||
       (titleNodeId && titleNodeId.closest && titleNodeId.closest('div:not(#imageLightboxOverlay)'));
 
-    // 画像を含まない最外周のキャプションパネル（タイトル行＋クレジット行＋下部ボタン行を包む親枠）を特定
-    let outerCaptionPanel = topRow;
+    // 画像を含まない最外周のキャプションパネル（タイトル行＋クレジット行＋下部ボタン行を包む親枠）を安全に特定
+    let outerCaptionPanel = (topRow && overlay.contains(topRow)) ? topRow : null;
+    let climbSteps = 0;
     while (
       outerCaptionPanel &&
+      climbSteps < 16 &&
       outerCaptionPanel.parentElement &&
       outerCaptionPanel.parentElement !== overlay &&
+      overlay.contains(outerCaptionPanel.parentElement) &&
       (!imgEl || !outerCaptionPanel.parentElement.contains(imgEl))
     ) {
       outerCaptionPanel = outerCaptionPanel.parentElement;
+      climbSteps += 1;
     }
 
+    const wantModalInner = (outerCaptionPanel && outerCaptionPanel.parentElement && outerCaptionPanel.parentElement !== overlay)
+      ? outerCaptionPanel.parentElement
+      : null;
+    const wantTopRow = (topRow && outerCaptionPanel && topRow !== outerCaptionPanel && (!imgEl || !topRow.contains(imgEl)))
+      ? topRow
+      : null;
+    const wantExtraRows = new Set(
+      (wantTopRow && outerCaptionPanel)
+        ? Array.from(outerCaptionPanel.children).filter(ch => ch !== wantTopRow)
+        : []
+    );
+    const wantSibPanels = new Set(
+      wantModalInner
+        ? Array.from(wantModalInner.children).filter(sib => sib !== outerCaptionPanel && sib !== imgEl && (!imgEl || !sib.contains(imgEl)))
+        : []
+    );
+
+    // 対象から外れた古いクラスのみ除去（冪等性を保ち不要なDOM変更を起こさない）
+    overlay.querySelectorAll('.lb-caption-card, .lb-caption-top-row, .lb-caption-extra-row, .lb-modal-inner, .lb-sibling-panel').forEach(el => {
+      if (el !== outerCaptionPanel && el.classList.contains('lb-caption-card')) el.classList.remove('lb-caption-card');
+      if (el !== wantTopRow && el.classList.contains('lb-caption-top-row')) el.classList.remove('lb-caption-top-row');
+      if (!wantExtraRows.has(el) && el.classList.contains('lb-caption-extra-row')) el.classList.remove('lb-caption-extra-row');
+      if (el !== wantModalInner && el.classList.contains('lb-modal-inner')) el.classList.remove('lb-modal-inner');
+      if (!wantSibPanels.has(el) && el.classList.contains('lb-sibling-panel')) el.classList.remove('lb-sibling-panel');
+    });
+
+    const addClsOnce = (el, cls) => {
+      if (el && el.classList && !el.classList.contains(cls)) el.classList.add(cls);
+    };
+
     if (imgEl && imgEl.parentElement && imgEl.parentElement !== overlay && (!outerCaptionPanel || !imgEl.parentElement.contains(outerCaptionPanel))) {
-      imgEl.parentElement.classList.add('lb-img-frame');
+      addClsOnce(imgEl.parentElement, 'lb-img-frame');
     }
 
     if (outerCaptionPanel && outerCaptionPanel !== overlay && (!imgEl || !outerCaptionPanel.contains(imgEl))) {
-      outerCaptionPanel.classList.add('lb-caption-card');
-      const modalInner = outerCaptionPanel.parentElement;
-      if (modalInner && modalInner !== overlay) {
-        modalInner.classList.add('lb-modal-inner');
-        Array.from(modalInner.children).forEach(sib => {
-          if (sib === outerCaptionPanel || sib === imgEl || (imgEl && sib.contains(imgEl))) return;
-          sib.classList.add('lb-sibling-panel');
-        });
+      addClsOnce(outerCaptionPanel, 'lb-caption-card');
+      if (wantModalInner) {
+        addClsOnce(wantModalInner, 'lb-modal-inner');
+        wantSibPanels.forEach(sib => addClsOnce(sib, 'lb-sibling-panel'));
       }
     }
 
     if (topRow && topRow !== overlay && (!imgEl || !topRow.contains(imgEl))) {
-      if (outerCaptionPanel && topRow !== outerCaptionPanel) {
-        topRow.classList.add('lb-caption-top-row');
-        Array.from(outerCaptionPanel.children).forEach(ch => {
-          if (ch !== topRow) ch.classList.add('lb-caption-extra-row');
-        });
+      if (wantTopRow) {
+        addClsOnce(wantTopRow, 'lb-caption-top-row');
+        wantExtraRows.forEach(ch => addClsOnce(ch, 'lb-caption-extra-row'));
       }
       const otherKids = Array.from(topRow.children).filter(c => c !== btnGroup);
       if (otherKids.length === 1) {
         const textGroup = otherKids[0];
         const textKids = Array.from(textGroup.children);
         if (textKids.length >= 1) {
-          topRow.classList.add('lb-caption-grid');
-          textGroup.classList.add('lb-text-contents');
-          textKids[0].classList.add('lb-title-full');
+          addClsOnce(topRow, 'lb-caption-grid');
+          addClsOnce(textGroup, 'lb-text-contents');
+          addClsOnce(textKids[0], 'lb-title-full');
           for (let i = 1; i < textKids.length; i++) {
-            textKids[i].classList.add('lb-sub-meta');
+            addClsOnce(textKids[i], 'lb-sub-meta');
           }
-          if (btnGroup) btnGroup.classList.add('lb-actions-br');
+          if (btnGroup) addClsOnce(btnGroup, 'lb-actions-br');
         }
       } else if (otherKids.length >= 2) {
-        topRow.classList.add('lb-caption-grid');
-        otherKids[0].classList.add('lb-title-full');
+        addClsOnce(topRow, 'lb-caption-grid');
+        addClsOnce(otherKids[0], 'lb-title-full');
         for (let i = 1; i < otherKids.length; i++) {
-          otherKids[i].classList.add('lb-sub-meta');
+          addClsOnce(otherKids[i], 'lb-sub-meta');
         }
-        if (btnGroup) btnGroup.classList.add('lb-actions-br');
+        if (btnGroup) addClsOnce(btnGroup, 'lb-actions-br');
       }
     }
-  }
-
-  let _lbMutBusy = false;
-  function ensureLightboxOverlayObserver() {
-    const overlay = document.getElementById('imageLightboxOverlay');
-    if (!overlay || overlay.__v288LbObserved || typeof MutationObserver !== 'function') return;
-    overlay.__v288LbObserved = true;
-    const obs = new MutationObserver(() => {
-      if (_lbMutBusy || overlay.classList.contains('hidden')) return;
-      _lbMutBusy = true;
-      try { compactifyImageLightboxLayout(); } catch (e) {}
-      _lbMutBusy = false;
-    });
-    obs.observe(overlay, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
   function attachYearAndLightboxHooks() {
@@ -7505,12 +7555,7 @@ function clearAllSetlistTypeOptions() {
       const origOpenLb = window.openImageLightbox;
       const wrappedOpenLb = function () {
         const res = origOpenLb.apply(this, arguments);
-        try {
-          _lbMutBusy = true;
-          compactifyImageLightboxLayout();
-          ensureLightboxOverlayObserver();
-        } catch (e) {}
-        _lbMutBusy = false;
+        try { compactifyImageLightboxLayout(); } catch (e) {}
         return res;
       };
       wrappedOpenLb.__v191CompactLbHooked = true;
@@ -7520,10 +7565,7 @@ function clearAllSetlistTypeOptions() {
       window.openImageLightbox = wrappedOpenLb;
     }
 
-    try {
-      compactifyImageLightboxLayout();
-      ensureLightboxOverlayObserver();
-    } catch (e) {}
+    try { compactifyImageLightboxLayout(); } catch (e) {}
   }
 
   attachYearAndLightboxHooks();
@@ -8781,6 +8823,8 @@ function clearAllSetlistTypeOptions() {
         });
       }
     } finally {
+      const hmW = document.getElementById('heatmapContainer');
+      if (hmW && hmW.__v290CalmHmObs) { try { hmW.__v290CalmHmObs.takeRecords(); } catch (e) {} }
       _patchingHeatmapDom = false;
     }
   }
@@ -8791,6 +8835,7 @@ function clearAllSetlistTypeOptions() {
       wrap.__v270CalmHmObserved = true;
       const obs = new MutationObserver(() => softenHeatmapDomCells());
       obs.observe(wrap, { childList: true, subtree: true });
+      wrap.__v290CalmHmObs = obs;
     }
     softenHeatmapDomCells();
   }
@@ -8940,8 +8985,10 @@ function clearAllSetlistTypeOptions() {
           rootEl.__v270RankObserved = true;
           const obs = new MutationObserver(() => syncAllWebRankingDom());
           obs.observe(rootEl, { childList: true, subtree: true });
+          rootEl.__v290RankObs = obs;
         }
         polishRankingContainer(rootEl, dMode);
+        if (rootEl.__v290RankObs) { try { rootEl.__v290RankObs.takeRecords(); } catch (e) {} }
       });
     } finally {
       _syncingRankDom = false;
@@ -9084,8 +9131,10 @@ function clearAllSetlistTypeOptions() {
           root.__v267DedupObserved = true;
           const obs = new MutationObserver(() => cleanAllGalleryContainers());
           obs.observe(root, { childList: true, subtree: true });
+          root.__v290DedupObs = obs;
         }
         root.querySelectorAll('.mv-gallery-card').forEach(cleanSingleGalleryCard);
+        if (root.__v290DedupObs) { try { root.__v290DedupObs.takeRecords(); } catch (e) {} }
       });
     } finally {
       _cleaningGalleryDom = false;
