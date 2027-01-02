@@ -4648,6 +4648,190 @@
     renderSlBuilderRows();
   };
 
+  function bindSlBuilderPointerDragSort(wrap) {
+    if (!wrap || wrap.__v341SlDragSortBound) return;
+    wrap.__v341SlDragSortBound = true;
+
+    let dragState = null;
+
+    function finishDrag(commitMove) {
+      if (!dragState) return;
+      const st = dragState;
+      dragState = null;
+      if (st.scrollRaf) {
+        cancelAnimationFrame(st.scrollRaf);
+        st.scrollRaf = 0;
+      }
+      try {
+        if (st.handleEl && st.handleEl.hasPointerCapture && st.handleEl.hasPointerCapture(st.pointerId)) {
+          st.handleEl.releasePointerCapture(st.pointerId);
+        }
+      } catch (e) {}
+
+      wrap.classList.remove('is-sl-sorting-active');
+      st.rowEls.forEach(rEl => {
+        rEl.classList.remove('is-sl-dragging');
+        rEl.style.transform = '';
+      });
+
+      if (commitMove && st.targetIdx !== st.fromIdx && st.fromIdx >= 0 && st.fromIdx < slBuilderRows.length) {
+        const destIdx = Math.max(0, Math.min(slBuilderRows.length - 1, st.targetIdx));
+        if (destIdx !== st.fromIdx) {
+          const wasSeq = isSequentialNumericOrders(slBuilderRows);
+          const movedList = slBuilderRows.splice(st.fromIdx, 1);
+          if (movedList.length) {
+            slBuilderRows.splice(destIdx, 0, movedList[0]);
+            if (wasSeq) {
+              slBuilderRows.forEach((r, i) => { r.order = String(i + 1); });
+            }
+            renderSlBuilderRows();
+            const droppedEl = wrap.querySelector(`.sl-builder-row-item[data-sl-row-idx="${destIdx}"]`);
+            if (droppedEl) {
+              droppedEl.classList.add('sl-row-just-dropped');
+              setTimeout(() => { droppedEl.classList.remove('sl-row-just-dropped'); }, 450);
+            }
+          }
+        }
+      }
+    }
+
+    function updateDragPositions(clientY) {
+      if (!dragState) return;
+      const scrollDelta = dragState.scrollBox ? (dragState.scrollBox.scrollTop - dragState.startScrollTop) : 0;
+      const rawDy = (clientY - dragState.startY) + scrollDelta;
+      const dy = Math.max(dragState.minDy, Math.min(dragState.maxDy, rawDy));
+      dragState.dragEl.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
+
+      const draggedCenterY = dragState.dragCenterY0 + dy;
+      let nextTarget = dragState.fromIdx;
+      if (dy > 0) {
+        for (let i = dragState.fromIdx + 1; i < dragState.centers.length; i++) {
+          if (draggedCenterY >= dragState.centers[i]) nextTarget = i;
+          else break;
+        }
+      } else if (dy < 0) {
+        for (let i = dragState.fromIdx - 1; i >= 0; i--) {
+          if (draggedCenterY <= dragState.centers[i]) nextTarget = i;
+          else break;
+        }
+      }
+      dragState.targetIdx = nextTarget;
+
+      const shiftPx = dragState.shiftSpanPx;
+      dragState.rowEls.forEach((rEl, idx) => {
+        if (idx === dragState.fromIdx) return;
+        let offset = 0;
+        if (dragState.fromIdx < nextTarget && idx > dragState.fromIdx && idx <= nextTarget) {
+          offset = -shiftPx;
+        } else if (nextTarget < dragState.fromIdx && idx >= nextTarget && idx < dragState.fromIdx) {
+          offset = shiftPx;
+        }
+        rEl.style.transform = offset !== 0 ? `translate3d(0, ${offset.toFixed(1)}px, 0)` : '';
+      });
+    }
+
+    wrap.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      const handleEl = ev.target && ev.target.closest ? ev.target.closest('[data-sl-drag-handle]') : null;
+      if (!handleEl || !wrap.contains(handleEl)) return;
+      if (slBuilderRows.length <= 1) return;
+
+      const rowEl = handleEl.closest('.sl-builder-row-item');
+      const fromIdx = Number(handleEl.getAttribute('data-sl-drag-handle'));
+      if (!rowEl || !Number.isFinite(fromIdx) || !slBuilderRows[fromIdx]) return;
+
+      ev.preventDefault();
+      closeSongSuggestDropdown();
+      if (document.activeElement && typeof document.activeElement.blur === 'function' && wrap.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+
+      const rowEls = Array.from(wrap.querySelectorAll(':scope > .sl-builder-row-item'));
+      if (rowEls.length <= 1) return;
+      const rects = rowEls.map(elNode => elNode.getBoundingClientRect());
+      const centers = rects.map(r => r.top + r.height / 2);
+      const dragRect = rects[fromIdx];
+      let gapPx = 6;
+      if (fromIdx + 1 < rects.length) {
+        gapPx = Math.max(0, rects[fromIdx + 1].top - dragRect.bottom);
+      } else if (fromIdx > 0) {
+        gapPx = Math.max(0, dragRect.top - rects[fromIdx - 1].bottom);
+      }
+
+      let scrollBox = wrap.parentElement;
+      while (scrollBox && scrollBox !== document.body) {
+        const oy = window.getComputedStyle(scrollBox).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && scrollBox.scrollHeight > scrollBox.clientHeight + 8) break;
+        scrollBox = scrollBox.parentElement;
+      }
+      if (scrollBox === document.body) scrollBox = null;
+
+      dragState = {
+        pointerId: ev.pointerId,
+        handleEl,
+        dragEl: rowEl,
+        rowEls,
+        centers,
+        fromIdx,
+        targetIdx: fromIdx,
+        startY: ev.clientY,
+        lastClientY: ev.clientY,
+        dragCenterY0: dragRect.top + dragRect.height / 2,
+        shiftSpanPx: dragRect.height + gapPx,
+        minDy: (rects[0].top - dragRect.top) - 6,
+        maxDy: (rects[rects.length - 1].bottom - dragRect.bottom) + 6,
+        scrollBox,
+        startScrollTop: scrollBox ? scrollBox.scrollTop : 0,
+        scrollRaf: 0
+      };
+
+      wrap.classList.add('is-sl-sorting-active');
+      rowEl.classList.add('is-sl-dragging');
+      try { handleEl.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+
+    wrap.addEventListener('pointermove', (ev) => {
+      if (!dragState || ev.pointerId !== dragState.pointerId) return;
+      ev.preventDefault();
+      dragState.lastClientY = ev.clientY;
+      updateDragPositions(ev.clientY);
+
+      if (dragState.scrollBox && !dragState.scrollRaf) {
+        const sb = dragState.scrollBox;
+        const sbRect = sb.getBoundingClientRect();
+        const edgeZone = 44;
+        let vScroll = 0;
+        if (ev.clientY < sbRect.top + edgeZone) {
+          vScroll = -Math.ceil(((sbRect.top + edgeZone - ev.clientY) / edgeZone) * 7);
+        } else if (ev.clientY > sbRect.bottom - edgeZone) {
+          vScroll = Math.ceil(((ev.clientY - (sbRect.bottom - edgeZone)) / edgeZone) * 7);
+        }
+        if (vScroll !== 0) {
+          const tickScroll = () => {
+            if (!dragState || !dragState.scrollBox) return;
+            dragState.scrollRaf = 0;
+            const prevTop = dragState.scrollBox.scrollTop;
+            dragState.scrollBox.scrollTop += vScroll;
+            if (dragState.scrollBox.scrollTop !== prevTop) {
+              updateDragPositions(dragState.lastClientY);
+            }
+          };
+          dragState.scrollRaf = requestAnimationFrame(tickScroll);
+        }
+      }
+    });
+
+    wrap.addEventListener('pointerup', (ev) => {
+      if (!dragState || ev.pointerId !== dragState.pointerId) return;
+      finishDrag(true);
+    });
+
+    wrap.addEventListener('pointercancel', (ev) => {
+      if (!dragState || ev.pointerId !== dragState.pointerId) return;
+      finishDrag(false);
+    });
+  }
+
   function renderSlBuilderRows() {
     const wrap = el('slBuilderRowsWrap');
     if (!wrap) return;
@@ -4666,8 +4850,11 @@
       const hasComment = !!String(row.comment || '').trim();
       const showCommentRow = isReleaseMode && (hasComment || !!row.showComment || showAllReleaseTrackComments);
       return `
-      <div class="space-y-1">
+      <div class="sl-builder-row-item space-y-1" data-sl-row-idx="${idx}">
         <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+          <button type="button" data-sl-drag-handle="${idx}" class="sl-drag-handle" title="ドラッグして曲順を並べ替え" aria-label="ドラッグして曲順を並べ替え">
+            <svg viewBox="0 0 12 16" width="11" height="14" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.25"/><circle cx="8.5" cy="3.5" r="1.25"/><circle cx="3.5" cy="8" r="1.25"/><circle cx="8.5" cy="8" r="1.25"/><circle cx="3.5" cy="12.5" r="1.25"/><circle cx="8.5" cy="12.5" r="1.25"/></svg>
+          </button>
           <input type="text" inputmode="numeric" data-sl-order="${idx}" value="${escapeHtml(String(row.order == null ? '' : row.order))}" placeholder="${isReleaseMode ? 'Tr.' : '曲順'}" class="w-10 sm:w-11 px-1 py-1.5 border border-purple-200 text-center font-mono text-xs focus:outline-none focus:ring-2 focus:ring-purple-400 shrink-0" title="${isReleaseMode ? 'トラック番号（例: 1, 2, Disc2-1）' : '曲順を手打ち入力（空欄で曲順なし・例: 1, 2, EN1）'}" />
           <div class="relative flex-1 min-w-[115px]">
             <input type="text" data-sl-title="${idx}" value="${escapeHtml(row.title)}" placeholder="${idx + 1}曲目のタイトル（候補から選択可）" class="w-full px-2.5 py-1.5 border border-purple-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-400" autocomplete="off" />
@@ -4702,7 +4889,7 @@
           </div>
         </div>
         ${showCommentRow
-          ? `<div class="pl-11 sm:pl-12 pr-1 flex items-center gap-1.5">
+          ? `<div class="pl-16 sm:pl-[4.25rem] pr-1 flex items-center gap-1.5">
               <span class="text-[10px] font-bold text-purple-500 shrink-0">└ コメント:</span>
               <input type="text" data-sl-comment="${idx}" value="${escapeHtml(String(row.comment || ''))}" placeholder="この曲のコメント・ライナーノーツ・収録メモを入力（任意）..." class="flex-1 min-w-0 px-2.5 py-1 rounded-[3px] border border-purple-200/90 bg-purple-50/30 text-[11px] focus:outline-none focus:ring-2 focus:ring-purple-400" />
             </div>`
@@ -4775,6 +4962,8 @@
         }
       });
     });
+
+    bindSlBuilderPointerDragSort(wrap);
 
     const titleInputs = wrap.querySelectorAll('input[data-sl-title]');
     titleInputs.forEach((inp, idx) => {

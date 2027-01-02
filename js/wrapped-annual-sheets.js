@@ -15266,8 +15266,11 @@
     }
 
     function isDesign1Or3MotionEnabled() {
-      const dm = getActiveDesignMode();
-      return (dm === '1' || dm === '3') && !isReducedMotionPreferred();
+      if (isReducedMotionPreferred()) return false;
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.hasAttribute('data-design-switching')) {
+        return false;
+      }
+      return true;
     }
 
     function isNumberFlowCustomElementReady() {
@@ -15308,16 +15311,19 @@
       }
     }
 
-    // --- ①-A デザイン3専用：jsDelivr 公式 <number-flow> Web Component 同期＆ハイドレーション ---
+    // --- ①-A デザイン2・3・4共通：jsDelivr 公式 <number-flow> Web Component 同期＆ハイドレーション (v341) ---
     function syncDesign3NumberFlowKpis(forceInstant) {
       if (typeof document === 'undefined' || !isNumberFlowCustomElementReady()) return;
       const rootEl = document.documentElement;
-      const isD3 = getActiveDesignMode() === '3';
+      const curDm = getActiveDesignMode();
+      const useNf = curDm === '2' || curDm === '3' || curDm === '4';
+      const isSwitchingDesign = Boolean(rootEl && rootEl.hasAttribute('data-design-switching'));
       const kpiSec = domEl('kpiSection');
       const kpiHidden = Boolean(kpiSec && kpiSec.classList.contains('hidden'));
       const shouldAnimateNow = Boolean(
-        isD3 &&
+        useNf &&
         !forceInstant &&
+        !isSwitchingDesign &&
         _d1BootSettled &&
         !kpiHidden &&
         !isReducedMotionPreferred()
@@ -15360,8 +15366,8 @@
           } catch (e) {}
         }
 
-        if (nfEl.getAttribute('aria-hidden') !== (isD3 ? 'false' : 'true')) {
-          nfEl.setAttribute('aria-hidden', isD3 ? 'false' : 'true');
+        if (nfEl.getAttribute('aria-hidden') !== (useNf ? 'false' : 'true')) {
+          nfEl.setAttribute('aria-hidden', useNf ? 'false' : 'true');
         }
 
         if (nfSt.hydrated && nfSt.lastRaw === parsed.raw && nfSt.lastNum === parsed.num) {
@@ -15390,25 +15396,25 @@
     }
 
     window.__syncDesign3NumberFlowOnModeSwitch = function (nextMode) {
-      if (String(nextMode) === '3') {
+      const mStr = String(nextMode || '');
+      if (mStr === '2' || mStr === '3' || mStr === '4') {
         syncDesign3NumberFlowKpis(true);
-      } else {
-        syncAndAnimateDesign1KpiNumbers(true);
       }
+      syncAndAnimateDesign1KpiNumbers(true);
     };
 
-    // --- ①-B デザイン1（およびオフライン時のデザイン3フォールバック）KPI数値遷移 ---
+    // --- ①-B デザイン1（およびオフライン時のデザイン2・3・4フォールバック）KPI数値遷移 ---
     function syncAndAnimateDesign1KpiNumbers(forceInstant) {
       if (typeof document === 'undefined') return;
       syncDesign3NumberFlowKpis(forceInstant);
 
       const dm = getActiveDesignMode();
-      const d3UsingNativeNf = dm === '3' && isNumberFlowCustomElementReady();
-      if (d3UsingNativeNf) return;
+      const usingNativeNf = (dm === '2' || dm === '3' || dm === '4') && isNumberFlowCustomElementReady();
+      if (usingNativeNf) return;
 
       const kpiSec = domEl('kpiSection');
       const kpiHidden = Boolean(kpiSec && kpiSec.classList.contains('hidden'));
-      const canAnimate = !forceInstant && _d1BootSettled && !kpiHidden && (dm === '1' || dm === '3') && !isReducedMotionPreferred();
+      const canAnimate = !forceInstant && _d1BootSettled && !kpiHidden && !isReducedMotionPreferred();
 
       D1_KPI_IDS.forEach(id => {
         const el = domEl(id);
@@ -15488,7 +15494,7 @@
           const curNow = Number.isFinite(nowTs) ? nowTs : Date.now();
           const rawT = Math.min(1, Math.max(0, (curNow - startTs) / durMs));
           const activeDm = getActiveDesignMode();
-          if (rawT >= 1 || (activeDm !== '1' && activeDm !== '3')) {
+          if (rawT >= 1 || ((activeDm === '2' || activeDm === '3' || activeDm === '4') && isNumberFlowCustomElementReady())) {
             st.rafId = 0;
             st.currentVal = toVal;
             st.lastFrameTxt = parsed.raw;
@@ -15585,8 +15591,8 @@
       const isNavGroup = snap.groupEl.classList.contains('nav-tabs-bar');
       const effNav = getActiveEffectiveNavLayout();
       const dm = getActiveDesignMode();
-      // デザイン3では上部バー方式(bar)も含め常にカプセルピル滑走（d1-pill-sliding）を適用
-      const slideClass = (dm === '1' && isNavGroup && effNav === 'bar') ? 'd1-tab-sliding' : 'd1-pill-sliding';
+      // デザイン1・2の上部バー方式(bar)は下線バー滑走（d1-tab-sliding）、それ以外（デザイン3・4全方式および全セグメントピル）はカプセル滑走（d1-pill-sliding）
+      const slideClass = ((dm === '1' || dm === '2') && isNavGroup && effNav === 'bar') ? 'd1-tab-sliding' : 'd1-pill-sliding';
 
       if (nextBtn.__d1SlideCleanupTimer) {
         clearTimeout(nextBtn.__d1SlideCleanupTimer);
@@ -15613,13 +15619,12 @@
 
     // --- ③ コピー完了インライン表示（✓ コピー済）＆ ドロップダウン矢印回転同期（デザイン1 ＆ デザイン3共通） ---
     function flashCopyButtonSuccessForDesign1And3(btn) {
-      const dm = getActiveDesignMode();
-      if (!btn || (dm !== '1' && dm !== '3')) return;
+      if (!btn) return;
       if (!btn.__d1CopyOrigSaved) {
         btn.__d1CopyOrigSaved = true;
         btn.__d1CopyOrigHtml = btn.innerHTML;
         btn.__d1CopyOrigMinW = btn.style.minWidth || '';
-        btn.__d1CopyWasSolid = btn.classList.contains('bg-purple-700') || btn.classList.contains('bg-purple-600');
+        btn.__d1CopyWasSolid = btn.classList.contains('bg-purple-700') || btn.classList.contains('bg-purple-600') || btn.classList.contains('hdr-primary-btn') || btn.classList.contains('imp-result-btn');
       }
       if (btn.__d1CopyRestoreTimer) {
         clearTimeout(btn.__d1CopyRestoreTimer);

@@ -2966,3 +2966,18 @@ html[data-design="3"] :is(.mv-gallery-card .log-title-clamp, #streamTopDurationW
   font-weight: 700 !important;
   letter-spacing: 0.01em;
 }
+
+/* v341 デザイン3：セットリスト／収録曲ビルダーのドラッグハンドル調和 */
+html[data-design="3"] .sl-drag-handle {
+  color: var(--d3-text-muted) !important;
+  border-radius: 9999px !important;
+}
+html[data-design="3"] .sl-drag-handle:hover,
+html[data-design="3"] .sl-builder-row-item.is-sl-dragging .sl-drag-handle {
+  color: var(--d3-accent-main) !important;
+  background-color: var(--d3-bg-hover) !important;
+}
+html[data-design="3"] .sl-builder-row-item.is-sl-dragging {
+  background-color: var(--d3-bg-dock) !important;
+  box-shadow: 0 10px 26px -6px rgba(12, 13, 69, 0.36), 0 0 0 1.5px var(--d3-geo-line-strong) !important;
+}

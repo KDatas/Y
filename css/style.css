@@ -5576,9 +5576,10 @@ html.dark #detailModalBody :is(table.detail-modal-table, table:has(thead)) tbody
   border-top-color: rgba(226, 232, 240, 0.08);
 }
 
-/* v313 公式 <number-flow> Web Component 表示制御（デザイン3かつハイドレーション完了時のみ有効化） */
-html:not([data-design="3"]) number-flow.d3-kpi-number-flow,
-html[data-design="3"]:not([data-nf-ready="1"]) number-flow.d3-kpi-number-flow {
+/* v341 公式 <number-flow> Web Component 表示制御（デザイン2・3・4かつハイドレーション完了時に有効化） */
+html[data-design="1"] number-flow.d3-kpi-number-flow,
+html:not([data-design="2"]):not([data-design="3"]):not([data-design="4"]) number-flow.d3-kpi-number-flow,
+html:not([data-nf-ready="1"]) number-flow.d3-kpi-number-flow {
   display: none !important;
 }
 
@@ -5611,4 +5612,67 @@ html[data-design="1"] :is(#ovYearBatchPills > button, .ov-year-pill)[data-ov-pil
   box-sizing: border-box !important;
   background-color: transparent !important;
   border: 1.5px solid #94a3b8 !important;
+}
+
+/* v341 編集モーダル：セットリスト／リリース収録曲ビルダーのドラッグ＆ドロップ並べ替え */
+.sl-builder-row-item {
+  position: relative;
+  border-radius: 6px;
+}
+#slBuilderRowsWrap.is-sl-sorting-active {
+  user-select: none;
+  -webkit-user-select: none;
+}
+#slBuilderRowsWrap.is-sl-sorting-active .sl-builder-row-item:not(.is-sl-dragging) {
+  transition: transform 165ms var(--ui-ease-snappy);
+}
+.sl-builder-row-item.is-sl-dragging {
+  z-index: 30;
+  background-color: #ffffff;
+  box-shadow: 0 8px 22px -6px rgba(30, 20, 60, 0.22), 0 0 0 1.5px rgba(124, 92, 196, 0.45);
+  opacity: 0.96;
+}
+html.dark .sl-builder-row-item.is-sl-dragging {
+  background-color: #1f1b33;
+  box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.62), 0 0 0 1.5px rgba(192, 132, 252, 0.45);
+}
+@keyframes slRowDropFlash {
+  0% { background-color: rgba(124, 92, 196, 0.14); }
+  100% { background-color: transparent; }
+}
+.sl-builder-row-item.sl-row-just-dropped {
+  animation: slRowDropFlash 420ms var(--ui-ease-glide);
+}
+.sl-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.sl-drag-handle:hover {
+  color: #6d28d9;
+  background-color: rgba(124, 92, 196, 0.08);
+}
+.sl-drag-handle:active,
+.sl-builder-row-item.is-sl-dragging .sl-drag-handle {
+  cursor: grabbing;
+  color: #6d28d9;
+}
+html.dark .sl-drag-handle {
+  color: #64748b;
+}
+html.dark .sl-drag-handle:hover,
+html.dark .sl-builder-row-item.is-sl-dragging .sl-drag-handle {
+  color: #c084fc;
+  background-color: rgba(192, 132, 252, 0.12);
 }

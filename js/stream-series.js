@@ -4805,6 +4805,41 @@ function clearAllSetlistTypeOptions() {
     });
   }
 
+  function monochromeInlineCssColorValueForDesign2Summary(cssVal, propName, dark) {
+    const s = String(cssVal || '').trim();
+    if (!s || s === 'transparent' || s === 'inherit' || s === 'currentColor' || s === 'none') return s;
+    const rgba = parseCssColorToRgba(s);
+    if (!rgba) return s;
+    const [, sat, lum] = rgbToHsl(rgba[0], rgba[1], rgba[2]);
+    if (sat <= 0.06) return s;
+    if (propName === 'color') {
+      return dark ? '#D1D5DB' : '#3F434A';
+    }
+    if (propName === 'borderColor' || propName === 'borderLeftColor' || propName === 'borderTopColor' || propName === 'borderBottomColor') {
+      return dark ? '#2D3039' : '#D5D8DF';
+    }
+    // 背景色（ドット・比率バー）：元が淡いトラック色なら淡グレー、主色なら濃黒（Dark時は明グレー/オフホワイト）
+    if (!dark && lum >= 0.76) return '#E5E7EB';
+    if (dark && lum <= 0.30) return '#2B2E37';
+    if (rgba[3] < 0.35) return dark ? 'rgba(255, 255, 255, 0.06)' : '#F3F4F6';
+    return dark ? '#F4F5F7' : '#17181B';
+  }
+
+  function isDesign2NonCategoricalSummaryElement(el) {
+    if (!el || !el.closest) return false;
+    const sumRoot = el.closest('#streamSummaryCards, #musicPaceSummaryWrap, #setlistSummaryCardWrap, #cmpStatsBar, #archiveRecordDuelWrap');
+    if (!sumRoot) return false;
+    // 配信サマリーの「種別平均」リスト行（雑談・歌枠・ゲーム等の種別ドット）だけは種別識別色を維持
+    if (sumRoot.id === 'streamSummaryCards') {
+      const rowEl = el.parentElement;
+      const rowTxt = String((rowEl && rowEl.textContent) || '').trim();
+      if (/^(?:[●■◆✦]?\s*)?(?:雑談|歌枠|カラオケ|弾き語り|ゲーム|コラボ|企画|参加型企画|カメラ|実写|別枠|告知|凸待ち|飲酒|スペース|マシュマロ|記念|同時視聴|作業|YoutubeLive|YouTube\s*Live)(?:\s|$)/i.test(rowTxt)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function calmInlineCssColorValueForDesign2(cssVal, dark) {
     const s = String(cssVal || '').trim();
     if (!s || s === 'transparent' || s === 'inherit' || s === 'currentColor' || s === 'none') return s;
@@ -4900,7 +4935,9 @@ function clearAllSetlistTypeOptions() {
           const origVal = el.__v280OrigInline[prop];
           if (!origVal) return;
           const nextVal = isD2
-            ? calmInlineCssColorValueForDesign2(origVal, dark)
+            ? (isDesign2NonCategoricalSummaryElement(el)
+                ? monochromeInlineCssColorValueForDesign2Summary(origVal, prop, dark)
+                : calmInlineCssColorValueForDesign2(origVal, dark))
             : calmInlineCssColorValueForDesign4(origVal, prop, dark);
           if (nextVal && nextVal !== curVal) {
             el.style[prop] = nextVal;
